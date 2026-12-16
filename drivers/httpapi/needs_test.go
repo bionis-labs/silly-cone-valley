@@ -1,0 +1,180 @@
+package httpapi_test
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/drivers/enginehttp"
+)
+
+type needsShape struct {
+	AsOfSeq uint64 `json:"as_of_seq"`
+	Needs   []struct {
+		Key    string `json:"key"`
+		Kind   string `json:"kind"`
+		Detail string `json:"detail"`
+		Href   string `json:"href"`
+		Card   string `json:"card"`
+	} `json:"needs"`
+}
+
+func (h *harness) needs(t *testing.T) needsShape {
+	t.Helper()
+	resp := h.do(t, http.MethodGet, "/api/v1/snapshot/needs", "", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	return decode[needsShape](t, resp)
+}
+
+func TestNeeds_AnIdleEngineHasNoneAndAnswersWithAnEmptyList(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	got := h.needs(t)
+
+	require.NotNil(t, got.Needs)
+	require.Empty(t, got.Needs)
+}
+
+func TestNeeds_ACardWaitingAndAGoalReadyToPushAreTwoNeedsInTheWordsTheInboxUses(t *testing.T) {
+	r := startConfirming(t)
+	card := r.seedCard(t, 1, "dinesh", domain.CauseRuntimeAsk, "Read", `{"file_path":"/srv/outside"}`)
+	ready := r.readyGoal(t, r.addProject(t).ID)
+
+	got := r.needs(t)
+
+	byKey := map[string]string{}
+	for _, need := range got.Needs {
+		byKey[need.Key] = need.Detail
+	}
+	require.Equal(t, map[string]string{
+		"approval:" + card:           "Dinesh is waiting for your approval.",
+		"goal:" + ready.ID + ":ship": "A goal is ready to push.",
+	}, byKey)
+	require.NotZero(t, got.AsOfSeq)
+}
+
+func TestNeeds_AreTheNeedsOfTheSameRuleOverTheFiveSnapshotsTheShellUsedToRead(t *testing.T) {
+	r := startConfirming(t)
+	r.seedCard(t, 1, "dinesh", domain.CauseRuntimeAsk, "Read", `{"file_path":"/srv/outside"}`)
+	r.seedCard(t, 2, "jared", domain.CauseRuntimeAsk, "Read", `{"file_path":"/srv/other"}`)
+	r.readyGoal(t, r.addProject(t).ID)
+
+	got := r.needs(t)
+
+	desk := decode[struct {
+		Runs []struct {
+			PersonaID string `json:"persona_id"`
+			Approvals []struct {
+				ID string `json:"id"`
+			} `json:"approvals"`
+		} `json:"runs"`
+	}](t, r.do(t, http.MethodGet, "/api/v1/snapshot/desk", "", nil))
+	goals := decode[struct {
+		Goals []struct {
+			ID    string `json:"id"`
+			State string `json:"state"`
+		} `json:"goals"`
+	}](t, r.do(t, http.MethodGet, "/api/v1/snapshot/goals", "", nil))
+	var facts domain.NeedFacts
+	names := map[string]string{"dinesh": "Dinesh", "jared": "Jared"}
+	for _, run := range desk.Runs {
+		for _, approval := range run.Approvals {
+			facts.Approvals = append(facts.Approvals, domain.NeedApprovalFact{ID: approval.ID, Persona: names[run.PersonaID]})
+		}
+	}
+	for _, goal := range goals.Goals {
+		facts.Goals = append(facts.Goals, domain.NeedGoalFact{ID: goal.ID, State: goal.State})
+	}
+	var want []string
+	for _, need := range domain.NeedsOf(facts) {
+		want = append(want, need.Key+"|"+string(need.Kind)+"|"+need.Detail+"|"+need.Href)
+	}
+	var have []string
+	for _, need := range got.Needs {
+		have = append(have, need.Key+"|"+need.Kind+"|"+need.Detail+"|"+need.Href)
+	}
+	require.ElementsMatch(t, want, have)
+	require.Len(t, have, 3)
+}
+
+func TestNeeds_OnlyAPlainCardCarriesItsIdAndAPushingOneAndEveryOtherNeedNeverDo(t *testing.T) {
+	r := startConfirming(t)
+	plain := r.seedCard(t, 1, "dinesh", domain.CauseRuntimeAsk, "Read", `{"file_path":"/srv/outside"}`)
+	pushing := r.seedCard(t, 2, "jared", domain.CauseRuntimeAsk, "Bash", `{"command":"git push origin main"}`)
+	ready := r.readyGoal(t, r.addProject(t).ID)
+
+	got := r.needs(t)
+
+	cards := map[string]string{}
+	for _, need := range got.Needs {
+		cards[need.Key] = need.Card
+	}
+	require.Equal(t, map[string]string{
+		"approval:" + plain:          plain,
+		"approval:" + pushing:        "",
+		"goal:" + ready.ID + ":ship": "",
+	}, cards)
+}
+
+func (n needsShape) keys() map[string]string {
+	byKey := map[string]string{}
+	for _, need := range n.Needs {
+		byKey[need.Key] = need.Kind
+	}
+	return byKey
+}
+
+func TestNeeds_AGoalTaskForARoleNobodyHoldsIsAHireNeed(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	h.runningGoal(t, h.addProject(t).ID)
+	for _, p := range h.roster(t).Personas {
+		if p.Role == "builder" {
+			require.Equal(t, http.StatusOK, h.send(t, "persona.dismiss", `{"persona_id":"`+p.ID+`"}`).StatusCode)
+		}
+	}
+
+	got := h.needs(t).keys()
+
+	require.Equal(t, "hire", got["hire:builder"], "the board's hire list reaches the needs")
+}
+
+func TestNeeds_ATaskThatWaitsForTheOwnerIsATaskNeedAndOneThatWaitsForATaskIsNot(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	running := h.runningGoal(t, h.addProject(t).ID)
+	first, second := running.Tasks[0].TaskID, running.Tasks[1].TaskID
+	require.Empty(t, h.needs(t).keys(), "a task that waits for another asks nothing of the owner")
+
+	require.Equal(t, http.StatusOK, h.send(t, "task.cancel", `{"task_id":"`+first+`"}`).StatusCode)
+	got := h.needs(t).keys()
+
+	require.Equal(t, "task", got["task:"+second], "waiting on a cancelled task is the owner's to settle")
+}
+
+func TestNeeds_NeedASession(t *testing.T) {
+	h := start(t)
+
+	require.Equal(t, http.StatusUnauthorized, h.do(t, http.MethodGet, "/api/v1/snapshot/needs", "", nil).StatusCode)
+}
+
+func TestNeeds_TheAnswerOfANotificationButtonIsTheCommandTheInboxSendsAndTheCardLeavesTheNeeds(t *testing.T) {
+	for _, action := range []domain.NoticeAction{domain.NoticeApprove, domain.NoticeDeny} {
+		t.Run(string(action), func(t *testing.T) {
+			r := startConfirming(t)
+			card := r.liveCard(t, "Read", `{"file_path":"/srv/outside"}`)
+			require.Contains(t, r.needs(t).keys(), "approval:"+card.ID)
+			c, err := enginehttp.Dial(t.Context(), r.base+"/#t="+launchToken)
+			require.NoError(t, err)
+			id, err := domain.ParseApprovalID(card.ID)
+			require.NoError(t, err)
+
+			require.NoError(t, c.Command(t.Context(), "notice-"+string(action)+"-"+card.ID, "approval.decide", map[string]string{"approval_id": id.String(), "decision": string(action.Decision()), "note": ""}))
+
+			require.NotContains(t, r.needs(t).keys(), "approval:"+card.ID)
+		})
+	}
+}

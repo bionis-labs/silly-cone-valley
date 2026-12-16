@@ -1,0 +1,44 @@
+role	host	-	Erlich
+role	architect	document	Richard
+role	pm	document,research	Jared
+role	builder	code,document	Dinesh,Big Head,Carla,Gabe,Gwart
+role	qa	code,document	Jian-Yang
+role	reviewer	-	Gilfoyle
+role	researcher	research	Laurie
+role	legal	document,research	LaFlamme
+role	growth	document,research	Russ
+role	devops	code,document	John
+role	ux	code,document,research	Monica
+platform	host	ask-the-owner,plan-for-the-floor,keep-what-the-next-one-needs,speak-in-the-room,scv-docs,share-with-the-owner
+platform	architect	hand-in-your-work,ask-the-owner,keep-what-the-next-one-needs,speak-in-the-room,write-the-document,scv-docs,share-with-the-owner
+platform	pm	hand-in-your-work,ask-the-owner,plan-for-the-floor,research-with-sources,keep-what-the-next-one-needs,write-the-document,scv-docs,share-with-the-owner
+platform	builder	hand-in-your-work,ask-the-owner,keep-what-the-next-one-needs,speak-in-the-room,write-the-document,find-the-edge-cases,change-safely,scv-docs,share-with-the-owner
+platform	qa	hand-in-your-work,ask-the-owner,keep-what-the-next-one-needs,speak-in-the-room,write-the-document,find-the-edge-cases,change-safely,scv-docs,share-with-the-owner
+platform	reviewer	review-with-the-verdict,keep-what-the-next-one-needs
+platform	researcher	ask-the-owner,research-with-sources,keep-what-the-next-one-needs,speak-in-the-room,scv-docs,share-with-the-owner
+platform	legal	hand-in-your-work,ask-the-owner,research-with-sources,keep-what-the-next-one-needs,write-the-document,flag-the-risk,scv-docs,share-with-the-owner
+platform	growth	hand-in-your-work,ask-the-owner,research-with-sources,keep-what-the-next-one-needs,write-the-document,scv-docs,share-with-the-owner
+platform	devops	hand-in-your-work,ask-the-owner,keep-what-the-next-one-needs,speak-in-the-room,write-the-document,find-the-edge-cases,change-safely,scv-docs,share-with-the-owner
+platform	ux	hand-in-your-work,ask-the-owner,research-with-sources,keep-what-the-next-one-needs,speak-in-the-room,write-the-document,find-the-edge-cases,change-safely,scv-docs,share-with-the-owner
+core	host	grilling,to-tickets,principle-sequence-verifiable-units,principle-outcome-oriented-execution,prioritization-frameworks
+core	architect	codebase-design,domain-modeling,to-spec,architect,principle-model-the-domain,principle-boundary-discipline,principle-redesign-from-first-principles,diagram-design,technical-writing
+core	pm	create-prd,user-stories,job-stories,prioritize-features,analyze-feature-requests,opportunity-solution-tree,outcome-roadmap,north-star-metric,diagram-design
+core	builder	ponytail,karpathy-guidelines,tdd,diagnosing-bugs,principle-prove-it-works,principle-fix-root-causes,principle-test-behavior-not-implementation,no-comments
+core	qa	test-scenarios,principle-test-behavior-not-implementation,diagnosing-bugs,break,tdd,principle-prove-it-works
+core	reviewer	security-audit,ponytail-review,interrogate,blast-radius,principle-test-behavior-not-implementation,principle-prove-it-works,principle-boundary-discipline,principle-minimize-reader-load
+core	researcher	research,principle-explain-the-number,competitor-analysis,competitor-profiling,customer-research,market-sizing,summarize-interview,humanizer
+core	legal	draft-nda,privacy-policy,grammar-check,copy-editing,docx,pdf
+core	growth	product-marketing,copywriting,cro,seo-audit,content-strategy,emails,analytics,ab-testing,pricing,launch
+core	devops	security-audit,git-guardrails-claude-code,principle-make-operations-idempotent,principle-separate-before-serializing-shared-state,blast-radius,principle-prove-it-works,diagram-design
+core	ux	better-interface,better-accessibility,better-layout,better-typography,better-colors,better-writing,better-ui,impeccable,design-taste-frontend,diagram-design
+also	host	prioritize-features,product-strategy,create-prd,sprint-plan,opportunity-solution-tree,outcome-roadmap,pre-mortem,wayfinder,triage,domain-modeling,grill-me,grill-with-docs,principle-exhaust-the-design-space,interrogate
+also	architect	security-audit,archify,improve-codebase-architecture,principle-exhaust-the-design-space,principle-foundational-thinking,principle-minimize-reader-load,principle-type-system-discipline,prototype,grill-with-docs,state-machine,blast-radius,interrogate,how,why,humanizer,unslop,no-ai-slop,docx,pdf,pptx,xlsx
+also	pm	wwas,product-vision,product-strategy,lean-canvas,business-model,beachhead-segment,market-segments,market-sizing,ideal-customer-profile,user-personas,user-segmentation,value-proposition,value-prop-statements,positioning-ideas,customer-journey-map,interview-script,summarize-interview,survey-design,brainstorm-ideas-existing,brainstorm-ideas-new,brainstorm-experiments-existing,brainstorm-experiments-new,identify-assumptions-existing,identify-assumptions-new,prioritize-assumptions,prioritization-frameworks,brainstorm-okrs,metrics-dashboard,pre-mortem,stakeholder-map,sprint-plan,retro,release-notes,summarize-meeting,test-scenarios,sentiment-analysis,cohort-analysis,ab-test-analysis,sql-queries,monetization-strategy,pricing-strategy,gtm-strategy,gtm-motions,growth-loops,competitive-battlecard,competitor-analysis,swot-analysis,pestle-analysis,porters-five-forces,ansoff-matrix,startup-canvas,strategy-red-team,product-name,grammar-check,dummy-dataset,archify
+also	builder	security-audit,principle-subtract-before-you-add,principle-laziness-protocol,principle-type-system-discipline,principle-boundary-discipline,principle-minimize-reader-load,principle-build-the-lever,principle-make-operations-idempotent,principle-migrate-callers-then-delete-legacy-apis,git-guardrails-claude-code,codebase-design,domain-modeling,how,why,unslop,technical-writing,humanizer,dummy-dataset,sql-queries,test-scenarios,docx,pdf,pptx,xlsx,design-taste-frontend,impeccable,better-ui,better-layout,better-typography,better-colors,better-accessibility,better-writing,build-design,hallmark
+also	qa	security-audit,dummy-dataset,sql-queries,better-accessibility,state-machine,interrogate,blast-radius,benchmark-checklist,principle-explain-the-number,grammar-check,summarize-meeting,retro
+also	reviewer	principle-fix-root-causes,principle-type-system-discipline,principle-subtract-before-you-add,no-comments,better-interface,interface-review,better-accessibility,benchmark-checklist,ponytail-audit,improve-codebase-architecture,how,why
+also	researcher	no-ai-slop,unslop,technical-writing,survey-design,interview-script,sentiment-analysis,cohort-analysis,ab-test-analysis,swot-analysis,pestle-analysis,porters-five-forces,reverse-engineer-marketing,marketing-council,value-proposition,ideal-customer-profile,user-segmentation,docx,pdf,xlsx,sql-queries,dummy-dataset,diagram-design
+also	legal	humanizer,unslop,technical-writing,no-ai-slop,pre-mortem,strategy-red-team,stakeholder-map,summarize-meeting
+also	growth	marketing-plan,marketing-ideas,marketing-loops,marketing-psychology,marketing-council,ads,ad-creative,ai-seo,aso,attribution,churn-prevention,co-marketing,cold-email,community-marketing,competitors,competitor-profiling,conversion-tracking,copy-editing,directory-submissions,events,free-tools,image,influencer-marketing,lead-magnets,link-building,offers,onboarding,paywalls,popups,programmatic-seo,prospecting,public-relations,referrals,reverse-engineer-marketing,revops,sales-enablement,schema,signup,site-architecture,sms,social,video,humanizer,no-ai-slop,unslop,gtm-strategy,gtm-motions,growth-loops,ab-test-analysis,cohort-analysis,metrics-dashboard,north-star-metric
+also	devops	principle-fix-root-causes,principle-laziness-protocol,principle-subtract-before-you-add,principle-boundary-discipline,diagnosing-bugs,how,why,technical-writing,ponytail,archify
+also	ux	build-design,hallmark,archify,state-machine,break,variant,interface-review,explain-interface,principle-experience-first,customer-journey-map,user-personas,interview-script,summarize-interview,survey-design,logo-design,image,video,humanizer

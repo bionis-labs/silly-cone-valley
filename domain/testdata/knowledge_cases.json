@@ -1,0 +1,20 @@
+[
+ {"name": "a plain entry", "title": "API tests need Postgres on port 5433", "when": "Running the API tests", "text": "Use the `pg-test` container.", "stored": {"title": "API tests need Postgres on port 5433", "when": "Running the API tests", "text": "Use the `pg-test` container."}},
+ {"name": "spaces around are trimmed", "title": "  Trimmed title  ", "when": "  ", "text": "\n\n  body  \n", "stored": {"title": "Trimmed title", "when": "", "text": "body"}},
+ {"name": "carriage returns become line feeds", "title": "Line ends", "when": "", "text": "one\r\ntwo\rthree", "stored": {"title": "Line ends", "when": "", "text": "one\ntwo\nthree"}},
+ {"name": "80 characters of title are allowed", "title": "", "pad_title": 80, "when": "", "text": "x", "stored_runes": {"title": 80}},
+ {"name": "81 characters of title are refused", "title": "", "pad_title": 81, "when": "", "text": "x", "field": "title", "refused": "The title is 81 characters; it may have at most 80."},
+ {"name": "an empty title", "title": "   ", "when": "", "text": "x", "field": "title", "refused": "An entry needs a title."},
+ {"name": "a title on two lines", "title": "one\ntwo", "when": "", "text": "x", "field": "title", "refused": "The title must be one line, with no control or direction characters."},
+ {"name": "a title with a direction mark", "title": "abc‮def", "when": "", "text": "x", "field": "title", "refused": "The title must be one line, with no control or direction characters."},
+ {"name": "160 characters of when are allowed", "title": "t", "when": "", "pad_when": 160, "text": "x", "stored_runes": {"when": 160}},
+ {"name": "161 characters of when are refused", "title": "t", "when": "", "pad_when": 161, "text": "x", "field": "when", "refused": "The when line is 161 characters; it may have at most 160."},
+ {"name": "a when line on two lines", "title": "t", "when": "a\nb", "text": "x", "field": "when", "refused": "The when line must be one line, with no control or direction characters."},
+ {"name": "1500 characters of text are allowed", "title": "t", "when": "", "text": "", "pad_text": 1500, "stored_runes": {"text": 1500}},
+ {"name": "1501 characters of text are refused and never clipped", "title": "t", "when": "", "text": "", "pad_text": 1501, "field": "text", "refused": "The text is 1,501 characters; it may have at most 1,500. Say less, or keep it as two entries."},
+ {"name": "a text of 12000 characters says its count", "title": "t", "when": "", "text": "", "pad_text": 12000, "field": "text", "refused": "The text is 12,000 characters; it may have at most 1,500. Say less, or keep it as two entries."},
+ {"name": "an empty text", "title": "t", "when": "", "text": " \n ", "field": "text", "refused": "An entry needs a text."},
+ {"name": "a text with a NUL", "title": "t", "when": "", "text": "a\u0000b", "field": "text", "refused": "The text holds characters that are not text."},
+ {"name": "what looks like a credential is kept as written", "title": "Demo login", "when": "", "text": "user demo, password hunter2, token ghp_0123456789abcdefghijklmnopqrstuvwxyzAB\n-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----", "stored": {"title": "Demo login", "when": "", "text": "user demo, password hunter2, token ghp_0123456789abcdefghijklmnopqrstuvwxyzAB\n-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----"}},
+ {"name": "hostile markup is kept as text", "title": "<script>alert(1)</script>", "when": "<img src=x onerror=alert(1)>", "text": "[click](javascript:alert(1)) <iframe src=x>", "stored": {"title": "<script>alert(1)</script>", "when": "<img src=x onerror=alert(1)>", "text": "[click](javascript:alert(1)) <iframe src=x>"}}
+]

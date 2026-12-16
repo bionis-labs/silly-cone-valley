@@ -1,0 +1,15 @@
+AskUserQuestion
+EnterPlanMode
+ExitPlanMode
+TodoWrite
+TaskCreate
+TaskGet
+TaskList
+TaskUpdate
+CronCreate
+CronDelete
+CronList
+ScheduleWakeup
+RemoteTrigger
+EnterWorktree
+ExitWorktree

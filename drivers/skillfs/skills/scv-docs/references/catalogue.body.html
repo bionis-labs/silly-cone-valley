@@ -1,0 +1,156 @@
+<section id="start" data-label="Start" data-icon="welcome">
+  <header class="page-head" data-demo>
+    <div class="page-head-text">
+      <h1>SCV document components</h1>
+      <p class="page-purpose">Every piece a document page can use, drawn in the app's own style, with the markup under each one.</p>
+    </div>
+    <dl class="page-numbers">
+      <div class="page-number"><dt>Sections</dt><dd data-digits>7</dd></div>
+    </dl>
+  </header>
+</section>
+
+<section id="structure" data-label="Layout" data-icon="projects">
+  <h2>A page</h2>
+  <p>The body holds sections and nothing else. A section with an <code>id</code> and a <code>data-label</code> gets a button on the rail; <code>data-icon</code> picks its pixel icon: floor, inbox, goals, tasks, projects, records, knowledge, activity, skills, usage, team, footprint, settings, welcome, plus, check, alert, close, more or info.</p>
+  <pre class="command" tabindex="0"><code>&lt;section id="start" data-label="Start" data-icon="welcome"&gt;
+  &lt;header class="page-head"&gt; … &lt;/header&gt;
+&lt;/section&gt;
+&lt;section id="plan" data-label="Plan" data-icon="goals"&gt;
+  &lt;h2&gt;The plan&lt;/h2&gt;
+&lt;/section&gt;</code></pre>
+  <h3>Two columns with a pinned panel</h3>
+  <div class="stage" data-demo>
+    <div class="panel">
+      <h4>The long part</h4>
+      <p>Text, tables or a diagram go in the first column.</p>
+    </div>
+    <aside class="panel" aria-label="Facts">
+      <h4>Stays in view</h4>
+      <dl class="facts"><dt>State</dt><dd>Built</dd><dt>Owner</dt><dd>You</dd></dl>
+    </aside>
+  </div>
+</section>
+
+<section id="blocks" data-label="Blocks" data-icon="tasks">
+  <h2>Blocks</h2>
+  <h3>Cards</h3>
+  <div class="grid" data-demo>
+    <div class="card"><p class="eyebrow">Today</p><p>Plain card for one idea.</p></div>
+    <div class="card" data-tone="ok"><p class="eyebrow">Recommended</p><p>The choice you suggest.</p></div>
+    <div class="card" data-tone="warning"><p class="eyebrow">Cost</p><p>What it takes away.</p></div>
+    <div class="card" data-tone="signal"><p class="eyebrow">Waiting for you</p><p>A question only the owner can answer.</p></div>
+  </div>
+  <h3>Numbers</h3>
+  <dl class="figures" data-demo>
+    <div class="figure"><dt>lines of code</dt><dd data-digits>107,651</dd></div>
+    <div class="figure"><dt>items done</dt><dd data-digits>87 of 103</dd></div>
+    <div class="figure"><dt>open questions</dt><dd data-digits>3</dd></div>
+  </dl>
+  <h3>Chips</h3>
+  <p class="chips" data-demo>
+    <span class="chip">Idle</span>
+    <span class="chip" data-tone="live">Working</span>
+    <span class="chip" data-tone="ok">Built</span>
+    <span class="chip" data-tone="warning">Partly</span>
+    <span class="chip" data-tone="danger">Failed</span>
+    <span class="chip" data-tone="signal">Needs you</span>
+  </p>
+  <h3>Alerts</h3>
+  <div class="alert" data-tone="warning" data-demo>
+    <p class="alert-title">This push cannot be undone</p>
+    <p class="alert-body">Say the specific thing the reader cannot see or cannot take back.</p>
+  </div>
+  <h3>Steps</h3>
+  <ol class="stepper" aria-label="Progress" data-demo>
+    <li class="stepper-item" data-state="done">Design</li>
+    <li class="stepper-item" data-state="current">Build</li>
+    <li class="stepper-item" data-state="next">Ship</li>
+  </ol>
+  <h3>Rows</h3>
+  <ul class="rows" data-demo>
+    <li class="row"><a class="row-title" href="#blocks">Name of a thing</a><span class="chip" data-tone="ok">Built</span><span class="row-meta">One line about it</span></li>
+    <li class="row"><a class="row-title" href="#blocks">Another thing</a><span class="chip">Later</span><span class="row-meta">One line about it</span></li>
+  </ul>
+  <h3>Command or output</h3>
+  <pre class="command" tabindex="0" data-demo><code>sh scripts/build.sh body.html page.html "Title"</code></pre>
+  <h3>Nothing yet</h3>
+  <div class="empty-panel" data-icon="inbox" data-demo>
+    <p class="empty-title">Nothing needs you</p>
+    <p>Say what will appear here and when.</p>
+  </div>
+</section>
+
+<section id="tables" data-label="Tables" data-icon="usage">
+  <h2>Tables</h2>
+  <p>The first cell of a row is its heading. On a narrow screen each row becomes a card and every cell keeps its column's name.</p>
+  <table class="table" data-demo>
+    <thead><tr><th scope="col">Piece</th><th scope="col">State</th><th scope="col">What it does</th><th scope="col" class="n">Tests</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Scheduler</th><td><span class="chip" data-tone="ok">Built</span></td><td>Starts ready tasks on idle builders.</td><td class="n">212</td></tr>
+      <tr><th scope="row">Meetings</th><td><span class="chip">Cut</span></td><td>Replaced by war rooms.</td><td class="n">0</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="diagrams" data-label="Diagrams" data-icon="knowledge">
+  <h2>Diagrams</h2>
+  <h3>Things inside things</h3>
+  <div class="nest" data-demo>
+    <p class="eyebrow">All projects</p>
+    <div class="item-box"><strong>A rule for everyone</strong><small>kept by the owner</small></div>
+    <div class="nest">
+      <p class="eyebrow">Project: Storefront</p>
+      <div class="nest-row">
+        <div class="item-box" data-on><strong>The one this page is about</strong><small>root api</small></div>
+        <div class="item-box"><strong>Another entry</strong><small>root notes</small></div>
+      </div>
+    </div>
+  </div>
+  <h3>One thing leading to the next</h3>
+  <ol class="flow" data-demo>
+    <li><p class="eyebrow">Tuesday, Dinesh</p><p><strong>Keeps what he found</strong></p></li>
+    <li data-via="saved at once" data-on><p class="eyebrow">The vault</p><p><strong>One Markdown file</strong></p></li>
+    <li data-via="next run"><p class="eyebrow">Friday, Gilfoyle</p><p><strong>Starts with it</strong></p></li>
+  </ol>
+  <h3>Blocks by layer</h3>
+  <p>Write a list of layers, each with a list of blocks. The page draws it in isometric and keeps the list for narrow screens and screen readers. <code>data-state</code> is built, partial or planned; <code>data-size</code> is 1 to 5.</p>
+  <figure class="iso" data-demo>
+    <ul>
+      <li data-note="What the owner touches">Pages
+        <ul>
+          <li data-size="4">Floor</li>
+          <li data-size="3">Inbox</li>
+          <li data-size="2" data-state="partial">Records</li>
+          <li data-size="1" data-state="planned">Chat sharing</li>
+        </ul>
+      </li>
+      <li data-note="Where the work happens">Engine
+        <ul>
+          <li data-size="5">Scheduler</li>
+          <li data-size="3">Verify</li>
+          <li data-size="2">Records vault</li>
+        </ul>
+      </li>
+    </ul>
+  </figure>
+</section>
+
+<section id="detail" data-label="Detail" data-icon="records">
+  <h2>Folded detail</h2>
+  <details data-demo>
+    <summary>Why not the other option?</summary>
+    <p>Anything most readers can skip goes here.</p>
+  </details>
+</section>
+
+<section id="colours" data-label="Colours" data-icon="settings">
+  <h2>Colours</h2>
+  <p>Two colours go to the build command: the primary and the accent from the app's Settings page. Everything else is derived, in light and dark, with the same rule the app uses, so text and controls stay readable. Without them a page is Blue.</p>
+  <div class="actions" data-demo>
+    <button type="button" class="primary">Primary action</button>
+    <button type="button">Other action</button>
+    <button type="button" class="quiet">Quiet</button>
+    <button type="button" class="quiet-danger">Remove</button>
+  </div>
+</section>

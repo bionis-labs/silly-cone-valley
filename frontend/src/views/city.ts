@@ -1,0 +1,421 @@
+import { fetchCity, messageOf } from "../api.ts";
+import { bustUrl } from "../bust.ts";
+import { centreOn, fitCamera, layoutOf, panBy, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
+import { anchorOf, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
+import { carsAt, lanesOf } from "../citylife.ts";
+import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
+import { h } from "../dom.ts";
+import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
+import { bytes, dateTime, tabTitle, visible } from "../format.ts";
+import { lookOfPersona, showPack } from "../pack.ts";
+import { motionAllowed, nightOn, sitePrefs } from "../prefs.ts";
+import { hrefOf } from "../router.ts";
+import type { Store } from "../store.ts";
+import { openCityFile } from "./cityfile.ts";
+import { alertBox, emptyState, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
+
+const DRAG_PIXELS = 5;
+const KEY_PAN = 48;
+
+type Mode = "map" | "list";
+
+export function mountCity(host: HTMLElement, store: Store, projectId: string): () => void {
+  const toggle = h("button", { type: "button" }, "Show the list");
+  const rescan = h("button", { type: "button" }, "Scan again");
+  const head = pageHead({ title: "City", purpose: "", actions: [toggle, rescan] });
+  const heading = head.querySelector<HTMLElement>("h1")!;
+  const purpose = head.querySelector<HTMLElement>("p")!;
+  const crumb = h("p", { class: "crumb" }, h("a", { href: hrefOf.projects }, "Projects"), " / ", h("a", { href: hrefOf.project(projectId) }, "Project"));
+  const loading = skeleton(4, "Scanning the project");
+  const problem = h("div", { hidden: true });
+  const notes = h("div", { class: "city-notes" });
+  const canvas = h("canvas", { class: "city-canvas", tabindex: 0, role: "img", "aria-label": "Map of the project as a city. Enter opens the selected file. The list shows the same data." });
+  const popup = h("div", { class: "city-popup", hidden: true });
+  const tools = h("div", { class: "city-tools", role: "group", "aria-label": "Camera" });
+  const stage = h("section", { class: "city-stage", hidden: true, "aria-label": "City map" }, canvas, popup, tools);
+  const listing = h("section", { class: "city-list", hidden: true, "aria-label": "Folders and busiest files" });
+  host.append(crumb, head, loading, problem, notes, stage, listing);
+
+  const canvasContext = canvas.getContext("2d");
+  let city: City | null = null;
+  let scannedAt = "";
+  let camera: CityCamera = { x: 0, y: 0, k: 1, r: 0 };
+  let layout: CityLayout | null = null;
+  let picks: Pick[] = [];
+  let hover: number | null = null;
+  let selected: number | null = null;
+  let lit: Lit[] = [];
+  let mode: Mode = "map";
+  let closed = false;
+  let frame = 0;
+  let wake = 0;
+  let dirty = true;
+  let lastTick = 0;
+  const still = document.createElement("canvas");
+  let stillKey = "";
+  let stillPalette: Palette | null = null;
+  let built: Frame | null = null;
+  let size = { w: 0, h: 0, ratio: 1 };
+  const people = new Map<string, HTMLImageElement>();
+
+  const night = () => nightOn(sitePrefs.get().theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const motion = () => motionAllowed(sitePrefs.get().motion, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  const animates = () => city !== null && mode === "map" && !document.hidden && motion() && lanesOf(city).length > 0;
+
+  function request() {
+    if (frame !== 0 || closed) return;
+    frame = requestAnimationFrame((now) => {
+      frame = 0;
+      if (!dirty && now - lastTick < 33) return request();
+      dirty = false;
+      lastTick = now;
+      paint();
+      if (animates()) request();
+    });
+  }
+
+  function schedule() {
+    dirty = true;
+    request();
+  }
+
+  function personFor(runId: string): HTMLImageElement | null {
+    const run = store.runs.find((candidate) => candidate.id === runId);
+    if (run === undefined) return null;
+    const known = people.get(run.persona_id);
+    if (known !== undefined) return known;
+    const url = bustUrl(lookOfPersona(showPack, store.bustOf(run.persona_id)), "sm");
+    if (url === null) return null;
+    const image = new Image();
+    image.onload = schedule;
+    image.src = url;
+    people.set(run.persona_id, image);
+    return image;
+  }
+
+  function paint() {
+    if (city === null || canvasContext === null || size.w === 0) return;
+    layout = layoutOf(city, size.w, size.h, camera);
+    const palette = readPalette(getComputedStyle(document.documentElement), night());
+    const base = { city, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [] };
+    const key = [size.w, size.h, size.ratio, camera.x, camera.y, camera.k, camera.r, lit.map((entry) => entry.building).join(",")].join("|");
+    if (built === null || key !== stillKey || palette !== stillPalette) {
+      const stillContext = still.getContext("2d");
+      if (stillContext === null) return;
+      stillContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
+      built = renderCity(stillContext, base);
+      stillKey = key;
+      stillPalette = palette;
+      picks = built.picks;
+    }
+    canvasContext.setTransform(1, 0, 0, 1, 0, 0);
+    canvasContext.clearRect(0, 0, canvas.width, canvas.height);
+    canvasContext.drawImage(still, 0, 0);
+    canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
+    renderOverlay(canvasContext, { ...base, cars: animates() ? carsAt(city, performance.now() / 1000) : [] }, built);
+    for (const entry of lit) {
+      const image = personFor(entry.runId);
+      const building = city.buildings[entry.building];
+      if (image === null || !image.complete || image.naturalWidth === 0) continue;
+      const [x, y] = anchorOf(layout, building);
+      canvasContext.imageSmoothingEnabled = false;
+      canvasContext.drawImage(image, Math.round(x) - 12, Math.round(y) - 46, 24, 24);
+    }
+    placePopup();
+  }
+
+  function resize() {
+    const box = stage.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    if (box.width === size.w && box.height === size.h && ratio === size.ratio) return;
+    size = { w: box.width, h: box.height, ratio };
+    canvas.width = Math.round(box.width * ratio);
+    canvas.height = Math.round(box.height * ratio);
+    still.width = canvas.width;
+    still.height = canvas.height;
+    built = null;
+    schedule();
+  }
+
+  function shownBuilding(): Building | null {
+    const id = hover ?? selected;
+    return city === null || id === null ? null : city.buildings[id];
+  }
+
+  function placePopup() {
+    const building = shownBuilding();
+    popup.hidden = building === null || mode !== "map";
+    if (building === null || city === null || layout === null) return;
+    const [x, y] = anchorOf(layout, building);
+    popup.replaceChildren(
+      h("p", { class: "city-popup-name" }, h("bdi", {}, visible(building.name))),
+      h("p", { class: "mono city-popup-path" }, h("bdi", {}, visible(pathOf(building)))),
+      h("p", { class: "row-meta" }, numbersLine(building, city.days), ", ", bytes(building.size)),
+      h("p", { class: "row-meta" }, "Click to open it."),
+    );
+    const width = popup.offsetWidth || 240;
+    const height = popup.offsetHeight || 80;
+    popup.style.left = `${Math.max(8, Math.min(size.w - width - 8, x - width / 2))}px`;
+    popup.style.top = `${Math.max(8, Math.min(size.h - height - 8, y - height - 40))}px`;
+  }
+
+  function setCamera(next: CityCamera) {
+    if (city === null) return;
+    camera = next;
+    schedule();
+  }
+
+  function lightUp() {
+    window.clearTimeout(wake);
+    if (city === null) return;
+    const now = Date.now();
+    const known = new Set(store.runs.map((run) => run.id));
+    const before = JSON.stringify(lit);
+    lit = litOf(city, seenOf(store.activityMarks), now, (runId) => known.has(runId) && store.taskOfRun(runId)?.project_id === projectId);
+    if (JSON.stringify(lit) !== before) schedule();
+    const due = litDue(lit);
+    if (due !== null) wake = window.setTimeout(lightUp, Math.max(50, due - now + 20));
+  }
+
+  function turnTo(quarters: number) {
+    const from = camera.r;
+    if (!motion()) return setCamera({ ...camera, r: quarters });
+    const start = performance.now();
+    const step = (now: number) => {
+      if (closed) return;
+      const t = Math.min(1, (now - start) / 240);
+      setCamera({ ...camera, r: from + (quarters - from) * (1 - (1 - t) ** 3) });
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function openFile(id: number, opener: HTMLElement) {
+    if (city !== null) openCityFile(projectId, city.buildings[id], opener);
+  }
+
+  function select(id: number | null) {
+    selected = id;
+    schedule();
+  }
+
+  function focusOn(district: District) {
+    if (city === null) return;
+    const [best] = topFiles(city, district, 1);
+    show("map");
+    setCamera(centreOn(city, camera, district.rect.x + district.rect.w / 2, district.rect.y + district.rect.d / 2));
+    select(best?.id ?? null);
+    canvas.focus();
+  }
+
+  const point = (event: { clientX: number; clientY: number }): [number, number] => {
+    const box = canvas.getBoundingClientRect();
+    return [event.clientX - box.left, event.clientY - box.top];
+  };
+
+  let gesture: { kind: "pan" | "turn"; x: number; y: number; from: CityCamera; moved: boolean } | null = null;
+
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  canvas.addEventListener("pointerdown", (event) => {
+    if (city === null || layout === null) return;
+    const turning = event.button === 2 || event.ctrlKey;
+    if (event.button !== 0 && !turning) return;
+    gesture = { kind: turning ? "turn" : "pan", x: event.clientX, y: event.clientY, from: camera, moved: false };
+    if (turning) canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (gesture === null || city === null || layout === null) {
+      if (city === null) return;
+      const [x, y] = point(event);
+      const next = pickAt(picks, x, y);
+      if (next !== hover) {
+        hover = next;
+        schedule();
+      }
+      return;
+    }
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.moved && Math.hypot(dx, dy) < DRAG_PIXELS) return;
+    if (!gesture.moved) {
+      gesture.moved = true;
+      hover = null;
+      if (gesture.kind === "pan") canvas.setPointerCapture(event.pointerId);
+    }
+    if (gesture.kind === "turn") setCamera({ ...camera, r: dragTurn(gesture.from.r, dx) });
+    else if (gesture.from.k > 1) setCamera(panBy(city, layoutOf(city, size.w, size.h, gesture.from), dx, dy));
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    const was = gesture;
+    gesture = null;
+    if (was === null || city === null) return;
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (was.moved && was.kind === "turn") turnTo(snapTurn(camera.r));
+    if (!was.moved && was.kind === "pan") {
+      const [x, y] = point(event);
+      const picked = pickAt(picks, x, y);
+      select(picked);
+      if (picked !== null) openFile(picked, canvas);
+    }
+  });
+  canvas.addEventListener("pointerleave", () => {
+    if (hover !== null && gesture === null) {
+      hover = null;
+      schedule();
+    }
+  });
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      if (city === null || layout === null) return;
+      event.preventDefault();
+      const [x, y] = point(event);
+      setCamera(zoomAt(city, layout, wheelFactor(event.deltaY, event.deltaMode === 1), x, y));
+    },
+    { passive: false },
+  );
+  canvas.addEventListener("dblclick", () => city !== null && setCamera(fitCamera(city, Math.round(camera.r))));
+  canvas.addEventListener("keydown", (event) => {
+    if (city === null || layout === null) return;
+    const handled = ((): boolean => {
+      switch (event.key) {
+        case "ArrowLeft": return setCamera(panBy(city, layout, KEY_PAN, 0)), true;
+        case "ArrowRight": return setCamera(panBy(city, layout, -KEY_PAN, 0)), true;
+        case "ArrowUp": return setCamera(panBy(city, layout, 0, KEY_PAN)), true;
+        case "ArrowDown": return setCamera(panBy(city, layout, 0, -KEY_PAN)), true;
+        case "+":
+        case "=": return setCamera(zoomAt(city, layout, 1.4, size.w / 2, size.h / 2)), true;
+        case "-": return setCamera(zoomAt(city, layout, 1 / 1.4, size.w / 2, size.h / 2)), true;
+        case "q": return turnTo(Math.round(camera.r) - 1), true;
+        case "e": return turnTo(Math.round(camera.r) + 1), true;
+        case "0": return setCamera(fitCamera(city, Math.round(camera.r))), true;
+        case "Enter": return selected !== null && (openFile(selected, canvas), true);
+        case "Escape": return select(null), true;
+        default: return false;
+      }
+    })();
+    if (handled) event.preventDefault();
+  });
+
+  const tool = (label: string, text: string, run: () => void) => h("button", { type: "button", "aria-label": label, title: label, onclick: run }, text);
+  tools.append(
+    tool("Turn left", "↶", () => turnTo(Math.round(camera.r) - 1)),
+    tool("Turn right", "↷", () => turnTo(Math.round(camera.r) + 1)),
+    tool("Zoom in", "+", () => city !== null && layout !== null && setCamera(zoomAt(city, layout, 1.4, size.w / 2, size.h / 2))),
+    tool("Zoom out", "−", () => city !== null && layout !== null && setCamera(zoomAt(city, layout, 1 / 1.4, size.w / 2, size.h / 2))),
+    tool("Fit the city", "Fit", () => city !== null && setCamera(fitCamera(city, Math.round(camera.r)))),
+  );
+
+  function show(next: Mode) {
+    mode = next;
+    stage.hidden = city === null || next !== "map";
+    listing.hidden = city === null || next !== "list";
+    toggle.textContent = next === "map" ? "Show the list" : "Show the map";
+    toggle.disabled = city === null;
+    if (next === "map") {
+      resize();
+      schedule();
+    }
+    request();
+  }
+
+  function renderList(data: City) {
+    const rows = folderRows(data);
+    const buttons: HTMLButtonElement[] = [];
+    const body = rows.map((district, index) => {
+      const button = h("button", { type: "button", class: "city-folder", tabindex: index === 0 ? 0 : -1, onclick: () => focusOn(district) }, h("bdi", {}, visible(district.depth === 0 ? district.name : district.path)));
+      buttons.push(button);
+      const best = topFiles(data, district, 3);
+      return h(
+        "tr",
+        {},
+        h("th", { scope: "row" }, button),
+        h("td", { class: "num" }, String(district.files)),
+        h("td", { class: "num" }, bytes(district.bytes)),
+        h("td", { class: "num" }, String(district.churn)),
+        h("td", {}, best.length === 0 ? "" : h("ul", { class: "city-top" }, ...best.map((file) => h("li", { class: "mono" }, h("button", { type: "button", class: "quiet city-file-open", onclick: (event: Event) => openFile(file.id, event.currentTarget as HTMLElement) }, h("bdi", {}, visible(file.name))), file.churn > 0 ? ` ${file.churn}` : "")))),
+      );
+    });
+    const roving = (event: KeyboardEvent) => {
+      const at = buttons.indexOf(event.target as HTMLButtonElement);
+      if (at < 0) return;
+      const to = event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : -1;
+      if (to < 0 || to >= buttons.length) return;
+      event.preventDefault();
+      for (const button of buttons) button.tabIndex = -1;
+      buttons[to].tabIndex = 0;
+      buttons[to].focus();
+    };
+    const table = h(
+      "table",
+      { class: "city-table", onkeydown: roving as EventListener },
+      h("caption", {}, `Folders of ${visible(data.name)}, busiest first. Changed lines count the last ${data.days} days.`),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Folder"), h("th", { scope: "col", class: "num" }, "Files"), h("th", { scope: "col", class: "num" }, "Size"), h("th", { scope: "col", class: "num" }, "Changed lines"), h("th", { scope: "col" }, "Busiest files"))),
+      h("tbody", {}, ...body),
+    );
+    listing.replaceChildren(table);
+  }
+
+  function render(wire: Awaited<ReturnType<typeof fetchCity>>) {
+    city = layoutCity(wire);
+    scannedAt = wire.scanned_at;
+    camera = fitCamera(city);
+    selected = null;
+    hover = null;
+    heading.textContent = `City of ${visible(city.name)}`;
+    document.title = tabTitle(heading.textContent);
+    purpose.textContent = `Scanned ${dateTime(scannedAt)}. Folders are districts, a taller building has more changed lines in the last ${city.days} days.`;
+    const files = city.buildings.length;
+    showHeadNumbers(head, [{ label: "Files", value: files }, { label: "Folders", value: city.districts.filter((district) => district.depth > 0).length }]);
+    notes.replaceChildren(
+      ...city.roots.filter((root) => root.truncated).map((root) => h("p", { class: "row-meta" }, `Only the first part of ${visible(root.id)} is drawn: the scan stops at 4000 files.`)),
+      ...city.roots.filter((root) => root.failed).map((root) => alertBox("warning", `${visible(root.id)} could not be read`, root.path)),
+    );
+    if (files === 0) {
+      stage.hidden = true;
+      listing.replaceChildren(emptyState({ icon: "footprint", title: "Nothing to draw", body: "The scan found no files in this project's roots." }));
+      listing.hidden = false;
+      toggle.disabled = true;
+      return;
+    }
+    renderList(city);
+    show(mode);
+    lightUp();
+  }
+
+  async function load() {
+    rescan.disabled = true;
+    problem.hidden = true;
+    try {
+      const wire = await fetchCity(projectId);
+      if (!closed) render(wire);
+    } catch (error) {
+      problem.replaceChildren(alertBox("danger", "Could not scan the project", messageOf(error)));
+      problem.hidden = false;
+    } finally {
+      loading.hidden = true;
+      rescan.disabled = false;
+    }
+  }
+
+  toggle.addEventListener("click", () => show(mode === "map" ? "list" : "map"));
+  rescan.addEventListener("click", () => {
+    loading.hidden = false;
+    void load();
+  });
+  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
+  observer?.observe(stage);
+  const unsubscribe = store.subscribe(lightUp);
+  const wakeUp = () => animates() && request();
+  document.addEventListener("visibilitychange", wakeUp);
+  void load();
+  return () => {
+    closed = true;
+    document.removeEventListener("visibilitychange", wakeUp);
+    window.clearTimeout(wake);
+    cancelAnimationFrame(frame);
+    observer?.disconnect();
+    unsubscribe();
+  };
+}

@@ -1,0 +1,216 @@
+{
+  "as_of_seq": 412,
+  "open": [
+    {
+      "id": "ask-db",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-7",
+      "task_id": "task-cache",
+      "goal_id": "goal-1",
+      "room_id": "",
+      "asked_in": "task",
+      "asked_at": "2026-12-08T14:02:00Z",
+      "why": "The task says cache the lookups but not where. The choice changes the migration.",
+      "blocking": true,
+      "decide_by": "",
+      "state": "open",
+      "body": {
+        "questions": [
+          {
+            "header": "Database",
+            "question": "Which database should the cache layer use?",
+            "multi_select": false,
+            "recommended": ["Postgres"],
+            "options": [
+              { "label": "Postgres", "description": "Already running; one more table.", "preview": "CREATE TABLE cache (\n  key text PRIMARY KEY,\n  value jsonb NOT NULL,\n  expires_at timestamptz\n);" },
+              { "label": "Redis", "description": "Faster, but one more service to run.", "preview": "SET cache:{key} {value} EX 300" },
+              { "label": "SQLite", "description": "A file beside the app; nothing to run.", "preview": "" }
+            ]
+          },
+          {
+            "header": "Invalidate",
+            "question": "When should a cached entry be dropped?",
+            "multi_select": true,
+            "recommended": ["On write", "After 5 minutes"],
+            "options": [
+              { "label": "On write", "description": "Drop the key when its row changes.", "preview": "" },
+              { "label": "After 5 minutes", "description": "A time to live on every key.", "preview": "" },
+              { "label": "Never", "description": "Keep entries until the process restarts.", "preview": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ask-plan",
+      "kind": "plan",
+      "persona_id": "gilfoyle",
+      "run_id": "run-9",
+      "task_id": "task-cache",
+      "goal_id": "goal-1",
+      "room_id": "",
+      "asked_in": "review",
+      "asked_at": "2026-12-08T14:10:00Z",
+      "why": "",
+      "blocking": false,
+      "decide_by": "2026-12-08T15:20:00Z",
+      "state": "open",
+      "body": {
+        "title": "Cache layer review plan",
+        "plan": "## What I will check\n\n1. The migration runs twice without error.\n2. Every read goes through `cache.get`.\n\n## What I will not check\n\n- Load. That needs a real dataset.\n\n[docs](https://pkg.go.dev/database/sql)"
+      }
+    },
+    {
+      "id": "ask-name",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-3",
+      "task_id": "",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "conversation",
+      "asked_at": "2026-12-08T14:05:00Z",
+      "why": "",
+      "blocking": false,
+      "decide_by": "",
+      "state": "open",
+      "body": {
+        "questions": [
+          {
+            "header": "",
+            "question": "What should the cache package be called?",
+            "multi_select": false,
+            "recommended": [],
+            "options": [
+              { "label": "cache", "description": "Short and plain.", "preview": "" },
+              { "label": "memo", "description": "Says what it does to a function.", "preview": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ask-hostile",
+      "kind": "question",
+      "persona_id": "laurie",
+      "run_id": "run-11",
+      "task_id": "task-research",
+      "goal_id": "goal-1",
+      "room_id": "",
+      "asked_in": "research",
+      "asked_at": "2026-12-08T13:58:00Z",
+      "why": "Two sources disagree.‮edis‬ And this line is long enough to wrap across the whole pane without a single space breaking it: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "blocking": false,
+      "decide_by": "",
+      "state": "open",
+      "body": {
+        "questions": [
+          {
+            "header": "Sou​rce",
+            "question": "Which source should the report trust? ‫مصدر‬",
+            "multi_select": false,
+            "recommended": ["The paper"],
+            "options": [
+              { "label": "The paper", "description": "Peer reviewed, 2024.", "preview": "" },
+              { "label": "The‮ blog", "description": "Newer, single author.", "preview": "" }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "past_deadline": [
+    {
+      "id": "ask-late",
+      "kind": "question",
+      "persona_id": "jared",
+      "run_id": "run-5",
+      "task_id": "",
+      "goal_id": "goal-2",
+      "room_id": "",
+      "asked_in": "planning",
+      "asked_at": "2026-12-08T09:00:00Z",
+      "why": "",
+      "blocking": false,
+      "decide_by": "2026-12-08T10:00:00Z",
+      "state": "open",
+      "body": {
+        "questions": [
+          {
+            "header": "Scope",
+            "question": "Should the plan include the admin page?",
+            "multi_select": false,
+            "recommended": ["Not now"],
+            "options": [
+              { "label": "Yes", "description": "One more task.", "preview": "" },
+              { "label": "Not now", "description": "A later goal.", "preview": "" }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "recent": [
+    {
+      "id": "ask-old",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-2",
+      "task_id": "",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "conversation",
+      "asked_at": "2026-12-08T11:00:00Z",
+      "why": "",
+      "blocking": false,
+      "decide_by": "",
+      "state": "answered",
+      "answer": { "answers": [{ "picked": ["Postgres"], "other": "" }], "note": "", "at": "2026-12-08T11:04:00Z" },
+      "body": {
+        "questions": [
+          {
+            "header": "Database",
+            "question": "Which database?",
+            "multi_select": false,
+            "recommended": ["Postgres"],
+            "options": [
+              { "label": "Postgres", "description": "Already running.", "preview": "" },
+              { "label": "Redis", "description": "One more service.", "preview": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ask-gone",
+      "kind": "question",
+      "persona_id": "jared",
+      "run_id": "run-4",
+      "task_id": "",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "conversation",
+      "asked_at": "2026-12-08T10:00:00Z",
+      "why": "",
+      "blocking": true,
+      "decide_by": "",
+      "state": "withdrawn",
+      "withdrawn_reason": "found it in the README.",
+      "body": {
+        "questions": [
+          {
+            "header": "Port",
+            "question": "Which port does the engine use?",
+            "multi_select": false,
+            "recommended": [],
+            "options": [
+              { "label": "8080", "description": "The usual.", "preview": "" },
+              { "label": "Random", "description": "Whatever is free.", "preview": "" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

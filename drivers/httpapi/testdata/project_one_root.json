@@ -1,0 +1,48 @@
+[
+  {
+    "auto_approval": {
+      "hold_seconds": 30,
+      "kinds": [
+        "code",
+        "document",
+        "research"
+      ],
+      "max_items": 12,
+      "max_size": "L",
+      "on": true
+    },
+    "last_check": null,
+    "name": "Kept",
+    "roots": [
+      {
+        "branch": "main",
+        "id": "nofile",
+        "kind": "repository",
+        "path": "/home/me/nofile"
+      }
+    ]
+  },
+  {
+    "auto_approval": {
+      "hold_seconds": 30,
+      "kinds": [
+        "code",
+        "document",
+        "research"
+      ],
+      "max_items": 12,
+      "max_size": "L",
+      "on": true
+    },
+    "last_check": null,
+    "name": "Filed",
+    "roots": [
+      {
+        "branch": "main",
+        "id": "repo",
+        "kind": "repository",
+        "path": "/home/me/repo"
+      }
+    ]
+  }
+]

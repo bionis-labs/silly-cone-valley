@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import type { Thread, ThreadItem } from "../api.ts";
+import { routeHref } from "../mobilemodel.ts";
+import { Store } from "../store.ts";
+import { installPage } from "../testing/pageenv.ts";
+import { TestElement } from "../testing/testdom.ts";
+import { createMobileTalk } from "./mobiletalk.ts";
+
+const page = installPage();
+const css = readFileSync(new URL("../../public/style.css", import.meta.url), "utf8");
+
+class QuietEventSource {
+  static readonly CLOSED = 2;
+  readyState = 1;
+  addEventListener() {}
+  close() {
+    this.readyState = QuietEventSource.CLOSED;
+  }
+}
+(globalThis as unknown as { EventSource: typeof QuietEventSource }).EventSource = QuietEventSource;
+
+const said = (seq: number, kind: string, text: string) => ({ seq, at: null, run_id: "r1", message_id: `m${seq}`, text, kind, goal: null, task: null, room: null }) as unknown as ThreadItem;
+
+const threadOf = (items: ThreadItem[], extra: Partial<Thread> = {}): Thread => ({
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+  context_tokens: 0, context_window: 0, suggestions: [], items, ...extra,
+});
+
+async function open(items: ThreadItem[] = [said(1, "persona", "Hello there")], extra: Partial<Thread> = {}) {
+  page.reset({
+    "/api/v1/snapshot/thread/": () => ({ status: 200, body: threadOf(items, extra) }),
+    "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: {} } }),
+  });
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  const screen = createMobileTalk(store, "dinesh");
+  screen.render();
+  await page.settle();
+  const node = screen.node as unknown as TestElement;
+  return { store, screen, node };
+}
+
+const rule = (selector: string): string => {
+  const escaped = selector.replace(/[.[\]]/g, "\\$&");
+  const match = new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`).exec(css);
+  assert.ok(match, `no rule for ${selector}`);
+  return match[1]!;
+};
+
+test("the screen is one section whose heading is the person's name, with a Back link to People", async () => {
+  const { node, screen } = await open();
+  assert.equal(node.localName, "section");
+  assert.equal(node.className, "mobile-screen mobile-talk");
+  assert.equal(node.getAttribute("aria-labelledby"), "mobile-title");
+  const heading = node.find("h1")[0]!;
+  assert.equal(heading.textContent, "Dinesh");
+  assert.equal(heading.getAttribute("tabindex"), "-1");
+  const back = node.find("a").find((link) => link.className.includes("mobile-back"))!;
+  assert.equal(back.getAttribute("href"), routeHref("people"));
+  assert.equal(back.textContent, "Back to People");
+  screen.stop();
+});
+
+test("the screen shows the thread and a composer, and no share viewer", async () => {
+  const { node, screen } = await open();
+  assert.ok(node.textContent.includes("Hello there"));
+  assert.equal(node.find("textarea").length, 1);
+  assert.equal(node.find("aside").length, 0);
+  screen.stop();
+});
+
+test("a rename shows in the heading without reloading the thread", async () => {
+  const { node, screen, store } = await open();
+  store.upsertPersona({ id: "dinesh", name: "Dinesh K", role: "builder" });
+  screen.render();
+  assert.equal(node.find("h1")[0]!.textContent, "Dinesh K");
+  screen.stop();
+});
+
+test("sending posts one thread.send, also when Send is pressed twice while it goes out", async () => {
+  const { node, screen } = await open();
+  const composer = node.find("textarea")[0] as TestElement & { value: string };
+  composer.value = "ship it";
+  const send = node.find("button").find((button) => button.textContent === "Send")!;
+  send.fire("click");
+  send.fire("click");
+  await page.settle();
+  const sent = page.commands().map((call) => JSON.parse(call.body) as { type: string; payload: { persona_id: string; text: string } });
+  assert.deepEqual(sent, [{ type: "thread.send", payload: { persona_id: "dinesh", text: "ship it" } }]);
+  screen.stop();
+});
+
+test("a reply that is still streaming is plain text, and the finished one is formatted", async () => {
+  const { node, screen, store } = await open([said(1, "persona", "Done with **this**")], { live: true, live_run_id: "r9", chat: true, turn_running: true });
+  store.appendLive("r9", "## Working\n\n- a **bold** item");
+  const live = node.find("li").find((item) => item.textContent.startsWith("Replying…") && !item.hidden)!;
+  const said1 = live.find("p").find((part) => part.className === "said")!;
+  assert.equal(said1.textContent, "## Working\n\n- a **bold** item");
+  assert.equal(said1.find("strong").length + said1.find("li").length + said1.find("h4").length, 0);
+  assert.equal(node.find("strong").filter((part) => part.textContent === "this").length, 1);
+  screen.stop();
+});
+
+test("stop closes the thread's timers and subscriptions so nothing runs after the screen is left", async () => {
+  const { screen } = await open();
+  screen.stop();
+  const before = page.calls.length;
+  await page.settle();
+  assert.equal(page.calls.length, before);
+});
+
+test("the talk screen fills the viewport and the composer sits below the thread in the flow, with no sticky and no magic height", () => {
+  assert.match(rule('.mobile[data-screen="talk"]'), /height: 100dvh/);
+  assert.match(rule(".mobile-talk"), /min-height: 0/);
+  assert.match(rule(".mobile-talk .thread"), /flex: 1 1 auto/);
+  assert.match(rule(".mobile-talk .thread"), /min-height: 0/);
+  const scroller = rule(".mobile-talk .scroller");
+  assert.match(scroller, /flex: 1 1 auto/);
+  assert.match(scroller, /min-height: 0/);
+  assert.match(scroller, /max-height: none/);
+  const talkRules = css.split("\n").filter((line) => line.startsWith(".mobile-talk") || line.startsWith(".mobile-back"));
+  assert.ok(talkRules.length > 8);
+  assert.ok(talkRules.every((line) => !line.includes("position: sticky") && !line.includes("calc(100dvh")));
+});
+
+test("the bottom safe area is kept by the tab bar the composer sits above, its controls are at least 44 px and a long name in its hint wraps", () => {
+  assert.match(rule(".mobile-tabs"), /env\(safe-area-inset-bottom\)/);
+  assert.match(rule(".mobile-talk textarea"), /min-height: var\(--touch\)/);
+  assert.match(rule(".mobile-back"), /min-height: var\(--touch\)/);
+  const hint = rule(".mobile-talk .composer .hint");
+  assert.match(hint, /min-width: 0/);
+  assert.match(hint, /overflow-wrap: anywhere/);
+});
+
+test("Jump to latest is in the flow between the thread and the composer, so nothing covers it", () => {
+  const jump = rule(".mobile-talk .jump");
+  assert.match(jump, /position: static/);
+});
+
+test("a long name does not widen the heading", () => {
+  assert.match(rule(".mobile-talk"), /min-width: 0/);
+  assert.match(rule(".mobile-talk h1"), /overflow-wrap: anywhere/);
+});

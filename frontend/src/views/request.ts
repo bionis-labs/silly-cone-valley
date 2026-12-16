@@ -1,0 +1,140 @@
+import { ApiError, decideApproval, messageOf, type Approval, type ApprovalDecision, type ApprovalKeep, type Run } from "../api.ts";
+import { h } from "../dom.ts";
+import { askTitle, everyField, expiresIn, visible } from "../format.ts";
+import { onceKey } from "../idempotency.ts";
+import type { Store } from "../store.ts";
+import { settle } from "./confirmdialog.ts";
+import { heldBy, holdsLine } from "./holdsup.ts";
+import { toast } from "./ui.ts";
+
+type Names = (personaId: string) => string;
+
+function failure(error: unknown): string {
+  if (error instanceof ApiError && error.code === "approval_closed") return "This request was already closed. Nothing was sent.";
+  return `Not sent. ${messageOf(error)}`;
+}
+
+let made = 0;
+
+export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecided: () => void = () => {}, store?: Store): HTMLElement {
+  const name = nameOf(run.persona_id);
+  const key = `${approval.id}-${++made}`;
+  const noteId = `note-${key}`;
+  const note = h("textarea", { id: noteId, rows: 2, maxlength: 500, autocomplete: "off" });
+  const problem = h("p", { class: "field-error", role: "alert", hidden: true });
+  const allow = h("button", { type: "button", class: "primary" }, "Allow once");
+  const forTask = approval.keeps.includes("task") ? h("button", { type: "button" }, "Allow for this task") : null;
+  const always = approval.keeps.includes("always") ? h("button", { type: "button" }, "Always allow") : null;
+  const deny = h("button", { type: "button", class: "quiet-danger" }, "Deny");
+  const buttons = [allow, forTask, always, deny].filter((button) => button !== null);
+  const send = sender(approval, buttons, problem, onDecided, store);
+  const decide = (from: HTMLButtonElement, decision: "allow" | "deny", keep?: ApprovalKeep) =>
+    send({ from, decision, keep, note: note.value.trim(), said: decision === "deny" ? `Denied for ${name}.` : allowedText(keep, name) });
+  allow.addEventListener("click", () => void decide(allow, "allow"));
+  forTask?.addEventListener("click", () => void decide(forTask, "allow", "task"));
+  always?.addEventListener("click", () => void decide(always, "allow", "always"));
+  deny.addEventListener("click", () => void decide(deny, "deny"));
+
+  const command = h("pre", { class: "command", tabindex: 0, "aria-label": "What it will do" }, everyField(approval.input));
+  const cue = h("p", { class: "scroll-cue", hidden: true }, "More below. Scroll the box to read all of it.");
+  const syncCue = () => {
+    cue.hidden = !(command.scrollHeight > command.clientHeight + 1 && command.scrollTop + command.clientHeight < command.scrollHeight - 1);
+  };
+  command.addEventListener("scroll", syncCue);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncCue).observe(command);
+  if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(syncCue);
+
+  const holds = store === undefined ? null : holdsLine(store, heldBy(store, run.persona_id, store.taskOfRun(run.id)?.id ?? ""));
+  return h(
+    "article",
+    { class: "request", "aria-labelledby": `title-${key}`, "data-approval": approval.id },
+    h("header", { class: "request-head" }, h("h3", { id: `title-${key}` }, askTitle(name, approval.tool, approval.input))),
+    holds,
+    command,
+    cue,
+    h("p", { class: "request-reason" }, reasonLine(approval)),
+    h(
+      "p",
+      { class: "request-meta" },
+      h("span", { "data-expires": approval.expires_at }, expiresIn(approval.expires_at, Date.now())),
+      ", then it is denied. ",
+      h("span", { class: "hash", title: approval.hash }, `Hash ${approval.hash.slice(0, 12)}`),
+    ),
+    h("label", { class: "field-label", for: noteId }, `Note for ${name} (optional)`),
+    note,
+    problem,
+    h("div", { class: "actions" }, ...buttons),
+    keepHint(approval),
+  );
+}
+
+type Send = { from: HTMLButtonElement; decision: "allow" | "deny"; note: string; keep?: ApprovalKeep; said: string };
+
+function sameButton(approvalId: string, from: HTMLButtonElement): HTMLElement | null {
+  if (from.isConnected) return from;
+  const card = [...document.querySelectorAll<HTMLElement>("[data-approval]")].find((node) => node.isConnected && node.getAttribute("data-approval") === approvalId);
+  return [...(card?.querySelectorAll<HTMLElement>("button") ?? [])].find((button) => button.textContent === from.textContent) ?? null;
+}
+
+export const waitsInInbox = "This request waits for your confirmation in the Inbox.";
+
+function sender(approval: Approval, buttons: HTMLButtonElement[], problem: HTMLElement, onDecided: () => void, store: Store | undefined) {
+  const attempt = onceKey();
+  return async ({ from, decision, note, keep, said }: Send) => {
+    for (const button of buttons) button.disabled = true;
+    problem.hidden = true;
+    try {
+      const body: ApprovalDecision = { approval_id: approval.id, decision, note, ...(keep === undefined ? {} : { keep }) };
+      const pending = decideApproval(body, attempt.for(JSON.stringify(body)));
+      const outcome = store === undefined ? await pending.then((sent) => (sent.kind === "done" ? ({ kind: "done" } as const) : ({ kind: "left" } as const))) : await settle(pending, store, () => sameButton(approval.id, from), attempt);
+      if (outcome.kind === "done") {
+        attempt.done();
+        toast(said);
+        onDecided();
+        return;
+      }
+      if (outcome.kind === "left") toast(waitsInInbox, { tone: "info" });
+      if (outcome.kind === "failed") {
+        problem.textContent = outcome.reason;
+        problem.hidden = false;
+      }
+      for (const button of buttons) button.disabled = false;
+    } catch (error) {
+      problem.textContent = failure(error);
+      problem.hidden = false;
+      for (const button of buttons) button.disabled = false;
+    }
+  };
+}
+
+function allowedText(keep: ApprovalKeep | undefined, name: string): string {
+  switch (keep) {
+    case "task":
+      return `Allowed for the rest of this task for ${name}.`;
+    case "always":
+      return `Always allowed in this repository for ${name}.`;
+  }
+  return `Allowed once for ${name}.`;
+}
+
+function keepHint(approval: Approval): HTMLElement {
+  if (approval.keeps.length === 0) {
+    return h("p", { class: "hint" }, "This comes from a regular Claude session. Allow it once. Your own Claude settings are where Always allow lives.");
+  }
+  const lines = [`The rule Claude Code offers: ${approval.rules.map(visible).join(", ")}.`];
+  if (approval.keeps.includes("task")) lines.push("Allow for this task gives the rule to this task's later runs too, until the task ends.");
+  if (approval.keeps.includes("always")) {
+    lines.push("Always allow has Claude Code write the rule to the repository's .claude/settings.local.json, so no Claude Code session in it asks again, yours included.");
+  }
+  return h("div", { class: "hint" }, ...lines.map((line) => h("p", {}, line)));
+}
+
+export function refreshExpiries(root: ParentNode) {
+  for (const node of root.querySelectorAll<HTMLElement>("[data-expires]")) {
+    node.textContent = expiresIn(node.getAttribute("data-expires") ?? "", Date.now());
+  }
+}
+
+export function reasonLine(approval: Approval): string {
+  return `Your Claude settings ask before ${visible(approval.tool)}.`;
+}

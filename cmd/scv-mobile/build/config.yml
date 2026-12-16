@@ -1,0 +1,10 @@
+version: '3'
+
+info:
+  companyName: "Bionis Labs"
+  productName: "Silly-Cone Valley"
+  productIdentifier: "com.bionislabs.scvmobile"
+  description: "Silly-Cone Valley on the phone"
+  copyright: "Bionis Labs"
+  comments: "Silly-Cone Valley mobile"
+  version: "0.1.0"

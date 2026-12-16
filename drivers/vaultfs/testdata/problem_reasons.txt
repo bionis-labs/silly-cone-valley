@@ -1,0 +1,17 @@
+vault git folder is not trusted
+vault git is busy
+vault git took too long
+vault git failed
+vault git is on a detached HEAD
+vault merge in progress
+vault cherry-pick in progress
+vault revert in progress
+vault rebase in progress
+vault-pattern the folder * is a link or a file, so no record can be kept there. Replace it with a folder
+vault-pattern the folder * is named *, so its records are not listed. Rename it to *
+vault-pattern the folder * could not be made
+vault-pattern the folders * cannot hold records. Replace them with plain folders named in lower case
+vault some records could not be read
+vault the decisions of approved plans could not be checked against the vault's history
+history git is busy
+history the history could not be read

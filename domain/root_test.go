@@ -1,0 +1,165 @@
+package domain_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+)
+
+func repositoryRoot(t *testing.T, id, path, branch string) domain.Root {
+	t.Helper()
+	repository, err := domain.ParseRepository(path)
+	require.NoError(t, err)
+	b, err := domain.ParseBranch(branch)
+	require.NoError(t, err)
+	return domain.NewRepositoryRoot(domain.RootID(id), repository, b)
+}
+
+func twoRootProject(t *testing.T) domain.Project {
+	t.Helper()
+	id, err := domain.ParseProjectID(projectUID)
+	require.NoError(t, err)
+	name, err := domain.ParseName("Portfolio")
+	require.NoError(t, err)
+	project, _ := domain.AddProject(id, name, repositoryRoot(t, "shop", "/work/shop", "main"), at)
+	project, events, err := project.AddRoot(repositoryRoot(t, "docs", "/work/docs", "trunk"), at)
+	require.NoError(t, err)
+	require.Equal(t, []domain.Event{domain.ProjectRootAdded{ProjectID: project.ID(), Root: "docs", Kind: domain.RootRepository, Repository: "/work/docs", Branch: "trunk", At: at}}, events)
+	return project
+}
+
+func TestRootID_IsLowerCaseLettersDigitsAndInnerHyphensUpTo40(t *testing.T) {
+	for _, good := range []string{"shop", "a", "web-2", strings.Repeat("a", 40)} {
+		_, err := domain.ParseRootID(good)
+		require.NoError(t, err, good)
+	}
+	for _, bad := range []string{"", "Shop", "-shop", "shop-", "my shop", "shop/web", "café", strings.Repeat("a", 41)} {
+		_, err := domain.ParseRootID(bad)
+		require.ErrorIs(t, err, domain.ErrInvalid, bad)
+	}
+}
+
+func TestRootIDOf_ComesFromTheFoldersBaseNameAndIsAlwaysAValidID(t *testing.T) {
+	cases := map[string]domain.RootID{
+		"/Users/u/dev/shop":                      "shop",
+		"/Users/u/dev/Silly-Cone_Valley":         "silly-cone-valley",
+		"/srv/.dotfiles":                         "dotfiles",
+		"/srv/" + strings.Repeat("ab", 30):       domain.RootID(strings.Repeat("ab", 20)),
+		"/srv/___":                               "root",
+		"/srv/a" + strings.Repeat("-", 38) + "b": "a-b",
+	}
+	for path, want := range cases {
+		repository, err := domain.ParseRepository(path)
+		require.NoError(t, err)
+		got := domain.RootIDOf(repository)
+		require.Equal(t, want, got, path)
+		_, err = domain.ParseRootID(got.String())
+		require.NoError(t, err, path)
+	}
+}
+
+func TestProject_AddRootKeepsTheOrderAndTheFirstRootStaysHome(t *testing.T) {
+	project := twoRootProject(t)
+
+	require.Equal(t, domain.RootID("shop"), project.Home().ID())
+	require.Equal(t, []domain.RootID{"shop", "docs"}, rootIDs(project))
+	docs, ok := project.Root("docs")
+	require.True(t, ok)
+	require.Equal(t, "trunk", docs.Branch().String())
+	_, ok = project.Root("nowhere")
+	require.False(t, ok)
+}
+
+func rootIDs(p domain.Project) []domain.RootID {
+	var out []domain.RootID
+	for _, r := range p.Roots() {
+		out = append(out, r.ID())
+	}
+	return out
+}
+
+func TestProject_AddRootRefusesATakenNameAndRootsThatNest(t *testing.T) {
+	project := twoRootProject(t)
+	for name, root := range map[string]domain.Root{
+		"the same name":      repositoryRoot(t, "docs", "/work/other", "main"),
+		"the same folder":    repositoryRoot(t, "again", "/work/shop", "main"),
+		"inside a root":      repositoryRoot(t, "web", "/work/shop/web", "main"),
+		"above a root":       repositoryRoot(t, "work", "/work", "main"),
+		"the filesystem top": repositoryRoot(t, "top", "/", "main"),
+	} {
+		_, events, err := project.AddRoot(root, at)
+		require.ErrorIs(t, err, domain.ErrConflict, name)
+		require.Empty(t, events, name)
+	}
+	_, _, err := project.AddRoot(repositoryRoot(t, "", "/work/api", "main"), at)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	_, _, err = project.AddRoot(repositoryRoot(t, "shopping", "/work/shopping", "main"), at)
+	require.NoError(t, err, "a sibling whose name starts like another root's does not nest")
+}
+
+func TestProject_RemoveRootKeepsTheHomeRootAndRefusesAnUnknownOne(t *testing.T) {
+	project := twoRootProject(t)
+
+	_, _, err := project.RemoveRoot("shop", at)
+	require.ErrorIs(t, err, domain.ErrConflict, "the home root is where every run starts")
+	_, _, err = project.RemoveRoot("nowhere", at)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+
+	removed, events, err := project.RemoveRoot("docs", at)
+	require.NoError(t, err)
+	require.Equal(t, []domain.Event{domain.ProjectRootRemoved{ProjectID: project.ID(), Root: "docs", At: at}}, events)
+	require.Equal(t, []domain.RootID{"shop"}, rootIDs(removed))
+	require.Equal(t, []domain.RootID{"shop", "docs"}, rootIDs(project), "the change made a new value")
+}
+
+func TestProject_ChangeRootMovesTheBranchOnceAndOnlyOfThatRoot(t *testing.T) {
+	project := twoRootProject(t)
+	release, err := domain.ParseBranch("release")
+	require.NoError(t, err)
+
+	changed, events, err := project.ChangeRoot("docs", release, at)
+
+	require.NoError(t, err)
+	require.Equal(t, []domain.Event{domain.ProjectRootChanged{ProjectID: project.ID(), Root: "docs", Branch: "release", At: at}}, events)
+	docs, _ := changed.Root("docs")
+	require.Equal(t, release, docs.Branch())
+	require.Equal(t, "main", changed.Home().Branch().String())
+	_, again, err := changed.ChangeRoot("docs", release, at)
+	require.NoError(t, err)
+	require.Empty(t, again, "the same branch writes nothing")
+	_, _, err = project.ChangeRoot("nowhere", release, at)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+}
+
+func TestOutsideTheEngine_RefusesTheAppsFolderWhatHoldsItAndWhatIsInsideIt(t *testing.T) {
+	for _, path := range []string{"/Users/u/.scv", "/Users/u", "/", "/Users/u/.scv/vault"} {
+		repository, err := domain.ParseRepository(path)
+		require.NoError(t, err)
+		require.ErrorIs(t, domain.OutsideTheEngine(repository, "/Users/u/.scv"), domain.ErrInvalid, path)
+	}
+	for _, path := range []string{"/Users/u/dev/shop", "/Users/u/.scvx", "/Users/zed"} {
+		repository, err := domain.ParseRepository(path)
+		require.NoError(t, err)
+		require.NoError(t, domain.OutsideTheEngine(repository, "/Users/u/.scv"), path)
+	}
+}
+
+func TestRemoteKey_TheSpellingsOfOneRemoteAreOneKeyAndOtherRemotesAreNot(t *testing.T) {
+	same := []string{
+		"git@github.com:pied-piper/web.git",
+		"ssh://git@github.com/pied-piper/web",
+		"https://github.com/pied-piper/web.git",
+		"https://owner@GitHub.com/pied-piper/web/",
+		"github.com:pied-piper/web",
+	}
+	for _, remote := range same {
+		require.Equal(t, "github.com/pied-piper/web", domain.RemoteKey(remote), remote)
+	}
+	for _, other := range []string{"git@github.com:pied-piper/api.git", "https://gitlab.com/pied-piper/web.git", "/srv/git/web.git", `C:\git\web`, ""} {
+		require.NotEqual(t, "github.com/pied-piper/web", domain.RemoteKey(other), other)
+	}
+	require.Equal(t, "/srv/git/web", domain.RemoteKey("/srv/git/web.git/"), "a local remote is its path")
+}

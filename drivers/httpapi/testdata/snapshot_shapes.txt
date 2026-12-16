@@ -1,0 +1,861 @@
+board .as_of_seq number
+board .claims[].first string
+board .claims[].more number
+board .claims[].patterns[].first string
+board .claims[].patterns[].second string
+board .claims[].second string
+board .claims_too_many bool
+board .hires[] empty
+board .projects[].auto_approval.hold_seconds number
+board .projects[].auto_approval.kinds[] string
+board .projects[].auto_approval.max_items number
+board .projects[].auto_approval.max_size string
+board .projects[].auto_approval.on bool
+board .projects[].id string
+board .projects[].last_check null
+board .projects[].name string
+board .projects[].roots[].branch string
+board .projects[].roots[].id string
+board .projects[].roots[].kind string
+board .projects[].roots[].path string
+board .tasks[].attempts number
+board .tasks[].attention string
+board .tasks[].bases[] empty
+board .tasks[].bases[].commit string
+board .tasks[].bases[].root string
+board .tasks[].blocker string
+board .tasks[].branch string
+board .tasks[].checklist[] empty
+board .tasks[].checklist[].criterion string
+board .tasks[].checklist[].evidence string
+board .tasks[].checklist[].met bool
+board .tasks[].commit string
+board .tasks[].constraints[] empty
+board .tasks[].criteria[].id string
+board .tasks[].criteria[].text string
+board .tasks[].delivery[] empty
+board .tasks[].delivery[].commit string
+board .tasks[].delivery[].root string
+board .tasks[].delivery[].tree string
+board .tasks[].deps[] empty
+board .tasks[].deps[] string
+board .tasks[].frozen string
+board .tasks[].goal_id string
+board .tasks[].id string
+board .tasks[].kind string
+board .tasks[].landings[] empty
+board .tasks[].merge string
+board .tasks[].objective string
+board .tasks[].owner string
+board .tasks[].persona_id string
+board .tasks[].progress null
+board .tasks[].project_id string
+board .tasks[].review.by string
+board .tasks[].review.level string
+board .tasks[].review.reason string
+board .tasks[].role string
+board .tasks[].run_id string
+board .tasks[].scope[] empty
+board .tasks[].scope[] string
+board .tasks[].size string
+board .tasks[].stalled string
+board .tasks[].state string
+board .tasks[].state_since string
+board .tasks[].title string
+board .tasks[].waiting string
+board .tasks[].waiting_needs_you bool
+board .tasks[].work_type string
+confirmations .as_of_seq number
+confirmations .open[] empty
+confirmations .recent[].approval_id string
+confirmations .recent[].command string
+confirmations .recent[].decided_at string
+confirmations .recent[].finished_at string
+confirmations .recent[].id string
+confirmations .recent[].outcome string
+confirmations .recent[].persona_id string
+confirmations .recent[].reason string
+confirmations .recent[].requested_at string
+confirmations .recent[].state string
+confirmations .recent[].text string
+goal planning .goal.answer string
+goal planning .goal.answered bool
+goal planning .goal.auto_approval.approved_by string
+goal planning .goal.auto_approval.checked bool
+goal planning .goal.auto_approval.held_until null
+goal planning .goal.auto_approval.note string
+goal planning .goal.auto_approval.reason string
+goal planning .goal.branch string
+goal planning .goal.brief string
+goal planning .goal.cancelled number
+goal planning .goal.folder_roots[] empty
+goal planning .goal.id string
+goal planning .goal.landings[] empty
+goal planning .goal.merged number
+goal planning .goal.note string
+goal planning .goal.plan.items[] empty
+goal planning .goal.plan.rationale string
+goal planning .goal.plan.team_needs[] empty
+goal planning .goal.plan_wait string
+goal planning .goal.problem string
+goal planning .goal.project_id string
+goal planning .goal.published bool
+goal planning .goal.state string
+goal planning .goal.tasks[] empty
+goal planning .goal.total number
+goal planning .ship null
+goal planning .tasks[] empty
+goal ready .goal.answer string
+goal ready .goal.answered bool
+goal ready .goal.auto_approval.approved_by string
+goal ready .goal.auto_approval.checked bool
+goal ready .goal.auto_approval.held_until null
+goal ready .goal.auto_approval.note string
+goal ready .goal.auto_approval.reason string
+goal ready .goal.branch string
+goal ready .goal.brief string
+goal ready .goal.cancelled number
+goal ready .goal.folder_roots[] empty
+goal ready .goal.id string
+goal ready .goal.landings[] empty
+goal ready .goal.merged number
+goal ready .goal.note string
+goal ready .goal.plan.items[].constraints[] empty
+goal ready .goal.plan.items[].criteria[] string
+goal ready .goal.plan.items[].depends_on[] empty
+goal ready .goal.plan.items[].depends_on[] string
+goal ready .goal.plan.items[].depends_on_keys[] empty
+goal ready .goal.plan.items[].depends_on_keys[] string
+goal ready .goal.plan.items[].key string
+goal ready .goal.plan.items[].kind string
+goal ready .goal.plan.items[].objective string
+goal ready .goal.plan.items[].review.by string
+goal ready .goal.plan.items[].review.level string
+goal ready .goal.plan.items[].review.reason string
+goal ready .goal.plan.items[].role string
+goal ready .goal.plan.items[].scope[] empty
+goal ready .goal.plan.items[].scope[] string
+goal ready .goal.plan.items[].size string
+goal ready .goal.plan.items[].task_id string
+goal ready .goal.plan.items[].title string
+goal ready .goal.plan.rationale string
+goal ready .goal.plan.team_needs[] empty
+goal ready .goal.plan_wait string
+goal ready .goal.problem string
+goal ready .goal.project_id string
+goal ready .goal.published bool
+goal ready .goal.state string
+goal ready .goal.tasks[].attempts number
+goal ready .goal.tasks[].attention string
+goal ready .goal.tasks[].key string
+goal ready .goal.tasks[].kind string
+goal ready .goal.tasks[].persona_id string
+goal ready .goal.tasks[].state string
+goal ready .goal.tasks[].task_id string
+goal ready .goal.tasks[].title string
+goal ready .goal.total number
+goal ready .ship.diff.added number
+goal ready .ship.diff.files[].added number
+goal ready .ship.diff.files[].kind string
+goal ready .ship.diff.files[].path string
+goal ready .ship.diff.files[].removed number
+goal ready .ship.diff.removed number
+goal ready .ship.diff.total number
+goal ready .ship.diff.truncated bool
+goal ready .ship.diff_problem string
+goal ready .ship.folder_roots[] empty
+goal ready .ship.roots[] string
+goal ready .ship.tasks[].commit string
+goal ready .ship.tasks[].own[].commit string
+goal ready .ship.tasks[].own[].ended_at string
+goal ready .ship.tasks[].own[].evidence[] empty
+goal ready .ship.tasks[].own[].evidence[].kind string
+goal ready .ship.tasks[].own[].evidence[].notes[] empty
+goal ready .ship.tasks[].own[].evidence[].ref string
+goal ready .ship.tasks[].own[].evidence[].summary string
+goal ready .ship.tasks[].own[].gate string
+goal ready .ship.tasks[].own[].id string
+goal ready .ship.tasks[].own[].review null
+goal ready .ship.tasks[].own[].review.categories[].category string
+goal ready .ship.tasks[].own[].review.categories[].evidence[].line number
+goal ready .ship.tasks[].own[].review.categories[].evidence[].path string
+goal ready .ship.tasks[].own[].review.categories[].evidence[].quote string
+goal ready .ship.tasks[].own[].review.categories[].result string
+goal ready .ship.tasks[].own[].review.dropped number
+goal ready .ship.tasks[].own[].review.findings[].category string
+goal ready .ship.tasks[].own[].review.findings[].fix string
+goal ready .ship.tasks[].own[].review.findings[].line number
+goal ready .ship.tasks[].own[].review.findings[].path string
+goal ready .ship.tasks[].own[].review.findings[].severity string
+goal ready .ship.tasks[].own[].review.findings[].text string
+goal ready .ship.tasks[].own[].review.reasoning string
+goal ready .ship.tasks[].own[].review.verdict string
+goal ready .ship.tasks[].own[].started_at string
+goal ready .ship.tasks[].own[].verdict string
+goal ready .ship.tasks[].task_id string
+goal ready .ship.tasks[].title string
+goal ready .tasks[].attempts number
+goal ready .tasks[].attention string
+goal ready .tasks[].deps[] empty
+goal ready .tasks[].deps[] string
+goal ready .tasks[].key string
+goal ready .tasks[].kind string
+goal ready .tasks[].merge string
+goal ready .tasks[].persona_id string
+goal ready .tasks[].review null
+goal ready .tasks[].review.dropped number
+goal ready .tasks[].review.findings number
+goal ready .tasks[].review.verdict string
+goal ready .tasks[].role string
+goal ready .tasks[].size string
+goal ready .tasks[].stalled string
+goal ready .tasks[].state string
+goal ready .tasks[].task_id string
+goal ready .tasks[].title string
+goal ready .tasks[].waiting string
+goal ready .tasks[].waiting_needs_you bool
+goal shipped .goal.answer string
+goal shipped .goal.answered bool
+goal shipped .goal.auto_approval.approved_by string
+goal shipped .goal.auto_approval.checked bool
+goal shipped .goal.auto_approval.held_until null
+goal shipped .goal.auto_approval.note string
+goal shipped .goal.auto_approval.reason string
+goal shipped .goal.branch string
+goal shipped .goal.brief string
+goal shipped .goal.cancelled number
+goal shipped .goal.folder_roots[] empty
+goal shipped .goal.id string
+goal shipped .goal.landings[].branch string
+goal shipped .goal.landings[].compare string
+goal shipped .goal.landings[].pull_request string
+goal shipped .goal.landings[].root string
+goal shipped .goal.merged number
+goal shipped .goal.note string
+goal shipped .goal.plan.items[].constraints[] empty
+goal shipped .goal.plan.items[].criteria[] string
+goal shipped .goal.plan.items[].depends_on[] empty
+goal shipped .goal.plan.items[].depends_on[] string
+goal shipped .goal.plan.items[].depends_on_keys[] empty
+goal shipped .goal.plan.items[].depends_on_keys[] string
+goal shipped .goal.plan.items[].key string
+goal shipped .goal.plan.items[].kind string
+goal shipped .goal.plan.items[].objective string
+goal shipped .goal.plan.items[].review.by string
+goal shipped .goal.plan.items[].review.level string
+goal shipped .goal.plan.items[].review.reason string
+goal shipped .goal.plan.items[].role string
+goal shipped .goal.plan.items[].scope[] empty
+goal shipped .goal.plan.items[].scope[] string
+goal shipped .goal.plan.items[].size string
+goal shipped .goal.plan.items[].task_id string
+goal shipped .goal.plan.items[].title string
+goal shipped .goal.plan.rationale string
+goal shipped .goal.plan.team_needs[] empty
+goal shipped .goal.plan_wait string
+goal shipped .goal.problem string
+goal shipped .goal.project_id string
+goal shipped .goal.published bool
+goal shipped .goal.state string
+goal shipped .goal.tasks[].attempts number
+goal shipped .goal.tasks[].attention string
+goal shipped .goal.tasks[].key string
+goal shipped .goal.tasks[].kind string
+goal shipped .goal.tasks[].persona_id string
+goal shipped .goal.tasks[].state string
+goal shipped .goal.tasks[].task_id string
+goal shipped .goal.tasks[].title string
+goal shipped .goal.total number
+goal shipped .ship.diff null
+goal shipped .ship.diff_problem string
+goal shipped .ship.folder_roots[] empty
+goal shipped .ship.roots[] string
+goal shipped .ship.tasks[].commit string
+goal shipped .ship.tasks[].own[].commit string
+goal shipped .ship.tasks[].own[].ended_at string
+goal shipped .ship.tasks[].own[].evidence[] empty
+goal shipped .ship.tasks[].own[].evidence[].kind string
+goal shipped .ship.tasks[].own[].evidence[].notes[] empty
+goal shipped .ship.tasks[].own[].evidence[].ref string
+goal shipped .ship.tasks[].own[].evidence[].summary string
+goal shipped .ship.tasks[].own[].gate string
+goal shipped .ship.tasks[].own[].id string
+goal shipped .ship.tasks[].own[].review null
+goal shipped .ship.tasks[].own[].review.categories[].category string
+goal shipped .ship.tasks[].own[].review.categories[].evidence[].line number
+goal shipped .ship.tasks[].own[].review.categories[].evidence[].path string
+goal shipped .ship.tasks[].own[].review.categories[].evidence[].quote string
+goal shipped .ship.tasks[].own[].review.categories[].result string
+goal shipped .ship.tasks[].own[].review.dropped number
+goal shipped .ship.tasks[].own[].review.findings[].category string
+goal shipped .ship.tasks[].own[].review.findings[].fix string
+goal shipped .ship.tasks[].own[].review.findings[].line number
+goal shipped .ship.tasks[].own[].review.findings[].path string
+goal shipped .ship.tasks[].own[].review.findings[].severity string
+goal shipped .ship.tasks[].own[].review.findings[].text string
+goal shipped .ship.tasks[].own[].review.reasoning string
+goal shipped .ship.tasks[].own[].review.verdict string
+goal shipped .ship.tasks[].own[].started_at string
+goal shipped .ship.tasks[].own[].verdict string
+goal shipped .ship.tasks[].task_id string
+goal shipped .ship.tasks[].title string
+goal shipped .tasks[].attempts number
+goal shipped .tasks[].attention string
+goal shipped .tasks[].deps[] empty
+goal shipped .tasks[].deps[] string
+goal shipped .tasks[].key string
+goal shipped .tasks[].kind string
+goal shipped .tasks[].merge string
+goal shipped .tasks[].persona_id string
+goal shipped .tasks[].review null
+goal shipped .tasks[].review.dropped number
+goal shipped .tasks[].review.findings number
+goal shipped .tasks[].review.verdict string
+goal shipped .tasks[].role string
+goal shipped .tasks[].size string
+goal shipped .tasks[].stalled string
+goal shipped .tasks[].state string
+goal shipped .tasks[].task_id string
+goal shipped .tasks[].title string
+goal shipped .tasks[].waiting string
+goal shipped .tasks[].waiting_needs_you bool
+goals .as_of_seq number
+goals .goals[].answer string
+goals .goals[].answered bool
+goals .goals[].auto_approval.approved_by string
+goals .goals[].auto_approval.checked bool
+goals .goals[].auto_approval.held_until null
+goals .goals[].auto_approval.note string
+goals .goals[].auto_approval.reason string
+goals .goals[].branch string
+goals .goals[].brief string
+goals .goals[].cancelled number
+goals .goals[].folder_roots[] empty
+goals .goals[].id string
+goals .goals[].landings[] empty
+goals .goals[].merged number
+goals .goals[].note string
+goals .goals[].plan.items[] empty
+goals .goals[].plan.items[].constraints[] empty
+goals .goals[].plan.items[].criteria[] string
+goals .goals[].plan.items[].depends_on[] empty
+goals .goals[].plan.items[].depends_on[] string
+goals .goals[].plan.items[].depends_on_keys[] empty
+goals .goals[].plan.items[].depends_on_keys[] string
+goals .goals[].plan.items[].key string
+goals .goals[].plan.items[].kind string
+goals .goals[].plan.items[].objective string
+goals .goals[].plan.items[].review.by string
+goals .goals[].plan.items[].review.level string
+goals .goals[].plan.items[].review.reason string
+goals .goals[].plan.items[].role string
+goals .goals[].plan.items[].scope[] empty
+goals .goals[].plan.items[].scope[] string
+goals .goals[].plan.items[].size string
+goals .goals[].plan.items[].task_id string
+goals .goals[].plan.items[].title string
+goals .goals[].plan.rationale string
+goals .goals[].plan.team_needs[] empty
+goals .goals[].plan_wait string
+goals .goals[].problem string
+goals .goals[].project_id string
+goals .goals[].published bool
+goals .goals[].state string
+goals .goals[].tasks[] empty
+goals .goals[].tasks[].attempts number
+goals .goals[].tasks[].attention string
+goals .goals[].tasks[].key string
+goals .goals[].tasks[].kind string
+goals .goals[].tasks[].persona_id string
+goals .goals[].tasks[].state string
+goals .goals[].tasks[].task_id string
+goals .goals[].tasks[].title string
+goals .goals[].total number
+knowledge .counts[].count number
+knowledge .counts[].level string
+knowledge .counts[].project_id string
+knowledge .counts[].root_id string
+knowledge .entries[].author string
+knowledge .entries[].base_hash string
+knowledge .entries[].created string
+knowledge .entries[].id string
+knowledge .entries[].item string
+knowledge .entries[].level string
+knowledge .entries[].project_id string
+knowledge .entries[].retired_by string
+knowledge .entries[].retired_reason string
+knowledge .entries[].root_id string
+knowledge .entries[].run string
+knowledge .entries[].stale bool
+knowledge .entries[].status string
+knowledge .entries[].text string
+knowledge .entries[].title string
+knowledge .entries[].updated string
+knowledge .entries[].updated_by string
+knowledge .entries[].when string
+knowledge .matched number
+knowledge .retired number
+knowledge .stale number
+knowledge .unreadable number
+knowledge diff .commit string
+knowledge diff .text string
+knowledge diff .truncated bool
+knowledge entry .entry.author string
+knowledge entry .entry.base_hash string
+knowledge entry .entry.created string
+knowledge entry .entry.id string
+knowledge entry .entry.item string
+knowledge entry .entry.level string
+knowledge entry .entry.project_id string
+knowledge entry .entry.retired_by string
+knowledge entry .entry.retired_reason string
+knowledge entry .entry.root_id string
+knowledge entry .entry.run string
+knowledge entry .entry.stale bool
+knowledge entry .entry.status string
+knowledge entry .entry.text string
+knowledge entry .entry.title string
+knowledge entry .entry.updated string
+knowledge entry .entry.updated_by string
+knowledge entry .entry.when string
+knowledge entry .history[].at string
+knowledge entry .history[].author string
+knowledge entry .history[].commit string
+knowledge entry .history[].subject string
+knowledge entry .history_problem string
+knowledge none .counts[].count number
+knowledge none .counts[].level string
+knowledge none .counts[].project_id string
+knowledge none .counts[].root_id string
+knowledge none .entries[] empty
+knowledge none .matched number
+knowledge none .retired number
+knowledge none .stale number
+knowledge none .unreadable number
+needs .as_of_seq number
+needs .needs[].detail string
+needs .needs[].href string
+needs .needs[].key string
+needs .needs[].kind string
+record .backlinks[].id string
+record .backlinks[].title string
+record .backlinks[].type string
+record .base_hash string
+record .body string
+record .editable bool
+record .history[].at string
+record .history[].author string
+record .history[].commit string
+record .history[].subject string
+record .history_problem string
+record .links[] empty
+record .record.author string
+record .record.created string
+record .record.decided_by string
+record .record.id string
+record .record.item string
+record .record.problem string
+record .record.project string
+record .record.readable bool
+record .record.run string
+record .record.status string
+record .record.title string
+record .record.type string
+record .record.untrusted bool
+record .record.updated string
+record .sources[] empty
+record linking .backlinks[] empty
+record linking .base_hash string
+record linking .body string
+record linking .editable bool
+record linking .history[].at string
+record linking .history[].author string
+record linking .history[].commit string
+record linking .history[].subject string
+record linking .history_problem string
+record linking .links[].id string
+record linking .links[].target string
+record linking .links[].title string
+record linking .record.author string
+record linking .record.created string
+record linking .record.decided_by string
+record linking .record.id string
+record linking .record.item string
+record linking .record.problem string
+record linking .record.project string
+record linking .record.readable bool
+record linking .record.run string
+record linking .record.status string
+record linking .record.title string
+record linking .record.type string
+record linking .record.untrusted bool
+record linking .record.updated string
+record linking .sources[] empty
+record research .backlinks[] empty
+record research .base_hash string
+record research .body string
+record research .editable bool
+record research .history[].at string
+record research .history[].author string
+record research .history[].commit string
+record research .history[].subject string
+record research .history_problem string
+record research .links[] empty
+record research .record.author string
+record research .record.created string
+record research .record.decided_by string
+record research .record.id string
+record research .record.item string
+record research .record.problem string
+record research .record.project string
+record research .record.readable bool
+record research .record.run string
+record research .record.status string
+record research .record.title string
+record research .record.type string
+record research .record.untrusted bool
+record research .record.updated string
+record research .sources[].id string
+record research .sources[].opened bool
+record research .sources[].record string
+record research .sources[].title string
+record research .sources[].url string
+record unreadable .backlinks[] empty
+record unreadable .base_hash string
+record unreadable .body string
+record unreadable .editable bool
+record unreadable .history[].at string
+record unreadable .history[].author string
+record unreadable .history[].commit string
+record unreadable .history[].subject string
+record unreadable .history_problem string
+record unreadable .links[] empty
+record unreadable .record.author string
+record unreadable .record.created string
+record unreadable .record.decided_by string
+record unreadable .record.id string
+record unreadable .record.item string
+record unreadable .record.problem string
+record unreadable .record.project string
+record unreadable .record.readable bool
+record unreadable .record.run string
+record unreadable .record.status string
+record unreadable .record.title string
+record unreadable .record.type string
+record unreadable .record.untrusted bool
+record unreadable .record.updated string
+record unreadable .sources[] empty
+records .counts.decision number
+records .counts.knowledge number
+records .counts.note number
+records .counts.research number
+records .counts.standup number
+records .indexing bool
+records .not_records number
+records .partial bool
+records .records[].author string
+records .records[].created string
+records .records[].id string
+records .records[].item string
+records .records[].problem string
+records .records[].project string
+records .records[].readable bool
+records .records[].snippet string
+records .records[].snippet_end number
+records .records[].snippet_start number
+records .records[].status string
+records .records[].title string
+records .records[].type string
+records .records[].updated string
+records .state.problem string
+records .state.waiting number
+records .vault string
+records found .counts.decision number
+records found .counts.knowledge number
+records found .counts.note number
+records found .counts.research number
+records found .counts.standup number
+records found .indexing bool
+records found .not_records number
+records found .partial bool
+records found .records[].author string
+records found .records[].created string
+records found .records[].id string
+records found .records[].item string
+records found .records[].problem string
+records found .records[].project string
+records found .records[].readable bool
+records found .records[].snippet string
+records found .records[].snippet_end number
+records found .records[].snippet_start number
+records found .records[].status string
+records found .records[].title string
+records found .records[].type string
+records found .records[].updated string
+records found .state.problem string
+records found .state.waiting number
+records found .vault string
+records none .counts.decision number
+records none .counts.knowledge number
+records none .counts.note number
+records none .counts.research number
+records none .counts.standup number
+records none .indexing bool
+records none .not_records number
+records none .partial bool
+records none .records[] empty
+records none .state.problem string
+records none .state.waiting number
+records none .vault string
+revision diff .commit string
+revision diff .text string
+revision diff .truncated bool
+room decided .attempt number
+room decided .closed_by string
+room decided .conversed bool
+room decided .decision.at string
+room decided .decision.by string
+room decided .decision.rationale string
+room decided .decision.record string
+room decided .decision.replaces string
+room decided .decision.text string
+room decided .ended_at string
+room decided .ending string
+room decided .facts string
+room decided .goal_id string
+room decided .hold string
+room decided .id string
+room decided .kind string
+room decided .moderator.id string
+room decided .moderator.name string
+room decided .moderator.role string
+room decided .opened_at string
+room decided .other_task_id string
+room decided .parties[].id string
+room decided .parties[].name string
+room decided .parties[].role string
+room decided .project_id string
+room decided .said[].at string
+room decided .said[].name string
+room decided .said[].part string
+room decided .said[].persona_id string
+room decided .said[].rationale string
+room decided .said[].refs[] empty
+room decided .said[].round number
+room decided .said[].run_id string
+room decided .said[].stance string
+room decided .said[].text string
+room decided .said[].turn number
+room decided .state string
+room decided .statements number
+room decided .task_id string
+room decided .topic string
+room decided .turn_run_id string
+room decided .waiting string
+room live .attempt number
+room live .closed_by string
+room live .conversed bool
+room live .decision null
+room live .ended_at null
+room live .ending string
+room live .facts string
+room live .goal_id string
+room live .hold string
+room live .id string
+room live .kind string
+room live .moderator.id string
+room live .moderator.name string
+room live .moderator.role string
+room live .opened_at string
+room live .other_task_id string
+room live .parties[].id string
+room live .parties[].name string
+room live .parties[].role string
+room live .project_id string
+room live .said[] empty
+room live .state string
+room live .statements number
+room live .task_id string
+room live .topic string
+room live .turn_run_id string
+room live .waiting string
+rooms .as_of_seq number
+rooms .rooms[].attempt number
+rooms .rooms[].closed_by string
+rooms .rooms[].conversed bool
+rooms .rooms[].ended_at null
+rooms .rooms[].ended_at string
+rooms .rooms[].ending string
+rooms .rooms[].goal_id string
+rooms .rooms[].hold string
+rooms .rooms[].id string
+rooms .rooms[].kind string
+rooms .rooms[].moderator.id string
+rooms .rooms[].moderator.name string
+rooms .rooms[].moderator.role string
+rooms .rooms[].opened_at string
+rooms .rooms[].other_task_id string
+rooms .rooms[].parties[].id string
+rooms .rooms[].parties[].name string
+rooms .rooms[].parties[].role string
+rooms .rooms[].project_id string
+rooms .rooms[].state string
+rooms .rooms[].statements number
+rooms .rooms[].task_id string
+rooms .rooms[].topic string
+rooms .rooms[].turn_run_id string
+rooms .rooms[].waiting string
+runs .next number
+runs .runs[] empty
+settings .entries[].editable bool
+settings .entries[].group string
+settings .entries[].input string
+settings .entries[].key string
+settings .entries[].label string
+settings .entries[].source string
+settings .entries[].value string
+settings .entries[].variable string
+task .events[].at string
+task .events[].data.checklist[] empty
+task .events[].data.commit string
+task .events[].data.contract.constraints[] empty
+task .events[].data.contract.criteria[] string
+task .events[].data.contract.objective string
+task .events[].data.contract.scope[] empty
+task .events[].data.contract.title string
+task .events[].data.delivery[].commit string
+task .events[].data.delivery[].root string
+task .events[].data.delivery[].tree string
+task .events[].data.deps[] empty
+task .events[].data.goal_id string
+task .events[].data.priority number
+task .events[].data.project_id string
+task .events[].data.review.by string
+task .events[].data.review.level string
+task .events[].data.review.reason string
+task .events[].data.role string
+task .events[].data.run_id string
+task .events[].data.size string
+task .events[].data.task_id string
+task .events[].data.tree string
+task .events[].seq number
+task .events[].type string
+task .events[].v number
+task .more bool
+task .next_after number
+task .receipts[].commit string
+task .receipts[].ended_at string
+task .receipts[].evidence[] empty
+task .receipts[].evidence[].kind string
+task .receipts[].evidence[].notes[] empty
+task .receipts[].evidence[].ref string
+task .receipts[].evidence[].summary string
+task .receipts[].gate string
+task .receipts[].id string
+task .receipts[].review null
+task .receipts[].review.categories[].category string
+task .receipts[].review.categories[].evidence[].line number
+task .receipts[].review.categories[].evidence[].path string
+task .receipts[].review.categories[].evidence[].quote string
+task .receipts[].review.categories[].result string
+task .receipts[].review.dropped number
+task .receipts[].review.findings[].category string
+task .receipts[].review.findings[].fix string
+task .receipts[].review.findings[].line number
+task .receipts[].review.findings[].path string
+task .receipts[].review.findings[].severity string
+task .receipts[].review.findings[].text string
+task .receipts[].review.reasoning string
+task .receipts[].review.verdict string
+task .receipts[].started_at string
+task .receipts[].verdict string
+task .task.attempts number
+task .task.attention string
+task .task.bases[].commit string
+task .task.bases[].root string
+task .task.blocker string
+task .task.branch string
+task .task.checklist[].criterion string
+task .task.checklist[].evidence string
+task .task.checklist[].met bool
+task .task.commit string
+task .task.constraints[] empty
+task .task.criteria[].id string
+task .task.criteria[].text string
+task .task.delivery[].commit string
+task .task.delivery[].root string
+task .task.delivery[].tree string
+task .task.deps[] empty
+task .task.frozen string
+task .task.goal_id string
+task .task.id string
+task .task.kind string
+task .task.landings[] empty
+task .task.merge string
+task .task.objective string
+task .task.owner string
+task .task.persona_id string
+task .task.progress null
+task .task.project_id string
+task .task.review.by string
+task .task.review.level string
+task .task.review.reason string
+task .task.role string
+task .task.run_id string
+task .task.scope[] empty
+task .task.size string
+task .task.stalled string
+task .task.state string
+task .task.state_since string
+task .task.title string
+task .task.waiting string
+task .task.waiting_needs_you bool
+task .task.work_type string
+thread room .chat bool
+thread room .context_tokens number
+thread room .context_window number
+thread room .conversation string
+thread room .from_seq number
+thread room .items[].ask null
+thread room .items[].at null
+thread room .items[].goal null
+thread room .items[].kind string
+thread room .items[].message_id string
+thread room .items[].room.decision string
+thread room .items[].room.goal_id string
+thread room .items[].room.id string
+thread room .items[].room.role string
+thread room .items[].room.state string
+thread room .items[].room.task_id string
+thread room .items[].room.topic string
+thread room .items[].run_id string
+thread room .items[].seq number
+thread room .items[].share null
+thread room .items[].task null
+thread room .items[].text string
+thread room .live bool
+thread room .live_run_id string
+thread room .persona_id string
+thread room .role string
+thread room .suggestions[] empty
+thread room .takes_messages bool
+thread room .turn_running bool
+usage .as_of_seq number
+usage .chip bool
+usage .lane.detail string
+usage .lane.paused bool
+usage .lane.reason string
+usage .lane.resumes_at null
+usage .limits number
+usage .personas[] empty
+usage .rooms.cache_read_tokens number
+usage .rooms.cache_write_tokens number
+usage .rooms.closed number
+usage .rooms.decided number
+usage .rooms.input_tokens number
+usage .rooms.opened number
+usage .rooms.output_tokens number
+usage .rooms.runs number
+usage .rooms.to_you number
+usage .rooms.turns number
+usage .windows[] empty

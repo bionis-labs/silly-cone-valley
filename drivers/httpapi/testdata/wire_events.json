@@ -1,0 +1,2261 @@
+[
+  {
+    "seq": 16,
+    "type": "persona.created",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "name": "Erlich Bachman",
+      "role": "host",
+      "custom": false
+    }
+  },
+  {
+    "seq": 17,
+    "type": "persona.updated",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "from": "Erlich Bachman",
+      "to": "Erlich B."
+    }
+  },
+  {
+    "seq": 18,
+    "type": "persona.created",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "name": "Celeste",
+      "role": "pm",
+      "custom": true
+    }
+  },
+  {
+    "seq": 19,
+    "type": "persona.dismissed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "dinesh"
+    }
+  },
+  {
+    "seq": 20,
+    "type": "persona.rehired",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "dinesh",
+      "name": "Dinesh",
+      "role": "builder",
+      "custom": false
+    }
+  },
+  {
+    "seq": 21,
+    "type": "persona.rehired",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "name": "Celeste",
+      "role": "pm",
+      "custom": true
+    }
+  },
+  {
+    "seq": 22,
+    "type": "persona.role_changed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": "pm",
+      "to": "host"
+    }
+  },
+  {
+    "seq": 23,
+    "type": "persona.desk_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": null,
+      "to": "stealth-garage-3-4"
+    }
+  },
+  {
+    "seq": 24,
+    "type": "persona.desk_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": "stealth-garage-3-4",
+      "to": null
+    }
+  },
+  {
+    "seq": 25,
+    "type": "persona.brief_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste"
+    }
+  },
+  {
+    "seq": 26,
+    "type": "persona.look_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "look": {
+        "skin": "#f0d6c2",
+        "hair": "#8fb4d9",
+        "hair2": "#2f5d9a",
+        "style": "long",
+        "shirt": "#eef1f8",
+        "outfit": "ziphoodie",
+        "pattern": "stripes",
+        "accent": "#e07a5f",
+        "under": "#b4bccb",
+        "bottom": "skirt",
+        "pants": "#2d3552",
+        "shoes": "#e8e8ee",
+        "frame": "#d8dee8",
+        "beard": "#3a2a22",
+        "acc": [
+          "headset",
+          "freckles"
+        ]
+      }
+    }
+  },
+  {
+    "seq": 27,
+    "type": "persona.look_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "look": null
+    }
+  },
+  {
+    "seq": 28,
+    "type": "owner.look_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "look": {
+        "skin": "#f0d6c2",
+        "hair": "#8fb4d9",
+        "hair2": "#2f5d9a",
+        "style": "long",
+        "shirt": "#eef1f8",
+        "outfit": "ziphoodie",
+        "pattern": "stripes",
+        "accent": "#e07a5f",
+        "under": "#b4bccb",
+        "bottom": "skirt",
+        "pants": "#2d3552",
+        "shoes": "#e8e8ee",
+        "frame": "#d8dee8",
+        "beard": "#3a2a22",
+        "acc": [
+          "headset",
+          "freckles"
+        ]
+      }
+    }
+  },
+  {
+    "seq": 29,
+    "type": "owner.look_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "look": null
+    }
+  },
+  {
+    "seq": 30,
+    "type": "persona.title_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "title": "Chief of Vibes"
+    }
+  },
+  {
+    "seq": 31,
+    "type": "persona.title_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "title": null
+    }
+  },
+  {
+    "seq": 32,
+    "type": "persona.props_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "props": [
+        "plant",
+        "mug",
+        "books"
+      ]
+    }
+  },
+  {
+    "seq": 33,
+    "type": "persona.props_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "props": []
+    }
+  },
+  {
+    "seq": 34,
+    "type": "persona.memory_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "notes_enabled": false,
+      "proposals": false
+    }
+  },
+  {
+    "seq": 35,
+    "type": "persona.memory_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "notes_enabled": true,
+      "proposals": false
+    }
+  },
+  {
+    "seq": 36,
+    "type": "persona.memory_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "notes_enabled": true,
+      "proposals": true
+    }
+  },
+  {
+    "seq": 37,
+    "type": "persona.setup_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "gilfoyle",
+      "own_setup": true
+    }
+  },
+  {
+    "seq": 38,
+    "type": "persona.setup_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "gilfoyle",
+      "own_setup": false
+    }
+  },
+  {
+    "seq": 39,
+    "type": "persona.runtime_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "gilfoyle",
+      "runtime": "codex"
+    }
+  },
+  {
+    "seq": 40,
+    "type": "persona.send_home_pending",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "dinesh"
+    }
+  },
+  {
+    "seq": 41,
+    "type": "persona.send_home_dropped",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "dinesh",
+      "reason": "hired"
+    }
+  },
+  {
+    "seq": 42,
+    "type": "persona.host_swap_pending",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "old_host_role": "builder"
+    }
+  },
+  {
+    "seq": 43,
+    "type": "persona.host_swap_dropped",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "reason": "refused",
+      "note": "Celeste is the only pm. Pick pm for Erlich, or add another pm first."
+    }
+  },
+  {
+    "seq": 44,
+    "type": "persona.host_swap_dropped",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "reason": "cancelled",
+      "note": ""
+    }
+  },
+  {
+    "seq": 45,
+    "type": "memory.proposed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "proposal_id": "00000000-0000-4000-8000-000000000001",
+      "persona_id": "gilfoyle",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "title": "Reviews"
+    }
+  },
+  {
+    "seq": 46,
+    "type": "memory.accepted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "proposal_id": "00000000-0000-4000-8000-000000000001",
+      "persona_id": "gilfoyle",
+      "record_id": "personas/gilfoyle/notes/20261125-120000-reviews"
+    }
+  },
+  {
+    "seq": 47,
+    "type": "memory.rejected",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "proposal_id": "00000000-0000-4000-8000-000000000002",
+      "persona_id": "gilfoyle",
+      "reason": "Too vague."
+    }
+  },
+  {
+    "seq": 48,
+    "type": "ask.opened",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000001",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_id": "task-1",
+      "goal_id": "goal-1",
+      "room_id": "",
+      "asked_in": "task",
+      "body": {
+        "questions": [
+          {
+            "header": "Database",
+            "question": "Which database?",
+            "options": [
+              {
+                "label": "SQLite",
+                "description": "One file.",
+                "preview": "  a\nb"
+              },
+              {
+                "label": "Postgres",
+                "description": "A server.",
+                "preview": ""
+              }
+            ],
+            "recommended": [
+              "SQLite"
+            ],
+            "multi_select": false
+          }
+        ],
+        "title": "",
+        "plan": ""
+      },
+      "why": "The cache needs a store.",
+      "blocking": true,
+      "decide_by": "2026-11-25T13:30:15.123456Z",
+      "to": ""
+    }
+  },
+  {
+    "seq": 49,
+    "type": "ask.opened",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000002",
+      "kind": "plan",
+      "persona_id": "erlich",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_id": "",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "conversation",
+      "body": {
+        "questions": [],
+        "title": "Cache layer",
+        "plan": "1. Store."
+      },
+      "why": "",
+      "blocking": false,
+      "decide_by": null,
+      "to": ""
+    }
+  },
+  {
+    "seq": 50,
+    "type": "ask.answered",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000001",
+      "answers": [
+        {
+          "picked": [
+            "Postgres"
+          ],
+          "other": ""
+        },
+        {
+          "picked": [],
+          "other": "Redis"
+        }
+      ],
+      "verdict": "",
+      "note": "We run it.",
+      "by": ""
+    }
+  },
+  {
+    "seq": 51,
+    "type": "ask.answered",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000002",
+      "answers": [],
+      "verdict": "send_back",
+      "note": "Split it.",
+      "by": ""
+    }
+  },
+  {
+    "seq": 52,
+    "type": "ask.dismissed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000002",
+      "note": "Not now."
+    }
+  },
+  {
+    "seq": 53,
+    "type": "ask.withdrawn",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000001",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "reason": "Found it."
+    }
+  },
+  {
+    "seq": 54,
+    "type": "ask.delivered",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000001",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "route": "conversation",
+      "persona_id": ""
+    }
+  },
+  {
+    "seq": 55,
+    "type": "ask.opened",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000001",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_id": "",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "body": {
+        "questions": [
+          {
+            "header": "Database",
+            "question": "Which database?",
+            "options": [
+              {
+                "label": "SQLite",
+                "description": "One file.",
+                "preview": "  a\nb"
+              },
+              {
+                "label": "Postgres",
+                "description": "A server.",
+                "preview": ""
+              }
+            ],
+            "recommended": [
+              "SQLite"
+            ],
+            "multi_select": false
+          }
+        ],
+        "title": "",
+        "plan": ""
+      },
+      "why": "",
+      "blocking": false,
+      "decide_by": null,
+      "to": "pm"
+    }
+  },
+  {
+    "seq": 56,
+    "type": "ask.delivered",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000001",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "route": "colleague",
+      "persona_id": "jared"
+    }
+  },
+  {
+    "seq": 57,
+    "type": "ask.answered",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "ask_id": "00000000-0000-4000-9000-000000000001",
+      "answers": [
+        {
+          "picked": [
+            "SQLite"
+          ],
+          "other": ""
+        }
+      ],
+      "verdict": "",
+      "note": "",
+      "by": "jared"
+    }
+  },
+  {
+    "seq": 58,
+    "type": "share.added",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "share_id": "00000000-0000-4000-9000-000000000003",
+      "persona_id": "dinesh",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_id": "task-1",
+      "title": "Result",
+      "note": "Look.",
+      "files": [
+        {
+          "n": 1,
+          "name": "shot <1>.png",
+          "kind": "image",
+          "media": "image/png",
+          "size": 11,
+          "hash": "ab",
+          "table": false,
+          "url": "/shared/00000000-0000-4000-9000-000000000003/1/shot%20%3C1%3E.png"
+        },
+        {
+          "n": 2,
+          "name": "t.csv",
+          "kind": "text",
+          "media": "text/plain",
+          "size": 4,
+          "hash": "cd",
+          "table": true,
+          "url": "/shared/00000000-0000-4000-9000-000000000003/2/t.csv"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 59,
+    "type": "share.added",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "share_id": "00000000-0000-4000-9000-000000000003",
+      "persona_id": "erlich",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_id": "",
+      "title": "Chat",
+      "note": "",
+      "files": [
+        {
+          "n": 1,
+          "name": "shot <1>.png",
+          "kind": "image",
+          "media": "image/png",
+          "size": 11,
+          "hash": "ab",
+          "table": false,
+          "url": "/shared/00000000-0000-4000-9000-000000000003/1/shot%20%3C1%3E.png"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 60,
+    "type": "share.removed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "share_id": "00000000-0000-4000-9000-000000000003"
+    }
+  },
+  {
+    "seq": 61,
+    "type": "progress.set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "dinesh",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_id": "task-1",
+      "items": [
+        {
+          "text": "Read the store",
+          "state": "done"
+        },
+        {
+          "text": "Write the \"cache\" tests <é>",
+          "state": "doing"
+        },
+        {
+          "text": "Wire it",
+          "state": "pending"
+        },
+        {
+          "text": "Ask about eviction",
+          "state": "blocked"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 62,
+    "type": "progress.set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_id": "",
+      "items": [
+        {
+          "text": "Read the store",
+          "state": "done"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 63,
+    "type": "confirmation.requested",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "confirmation_id": "00000000-0000-4000-8000-0000000000c1",
+      "command": "goal.ship",
+      "persona_id": "",
+      "approval_id": ""
+    }
+  },
+  {
+    "seq": 64,
+    "type": "confirmation.requested",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "confirmation_id": "00000000-0000-4000-8000-0000000000c2",
+      "command": "approval.decide",
+      "persona_id": "dinesh",
+      "approval_id": "00000000-0000-4000-8000-0000000000a1"
+    }
+  },
+  {
+    "seq": 65,
+    "type": "confirmation.decided",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "confirmation_id": "00000000-0000-4000-8000-0000000000c1",
+      "decision": "allow"
+    }
+  },
+  {
+    "seq": 66,
+    "type": "confirmation.finished",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "confirmation_id": "00000000-0000-4000-8000-0000000000c1",
+      "outcome": "ok",
+      "reason": ""
+    }
+  },
+  {
+    "seq": 67,
+    "type": "confirmation.decided",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "confirmation_id": "00000000-0000-4000-8000-0000000000c2",
+      "decision": "deny"
+    }
+  },
+  {
+    "seq": 68,
+    "type": "confirmation.finished",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "confirmation_id": "00000000-0000-4000-8000-0000000000c1",
+      "outcome": "failed",
+      "reason": "The goal is not ready to push."
+    }
+  },
+  {
+    "seq": 69,
+    "type": "settings.changed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "key": "max_live",
+      "from": null,
+      "to": "2"
+    }
+  },
+  {
+    "seq": 70,
+    "type": "settings.changed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "key": "model_fast",
+      "from": "claude-haiku-4-5",
+      "to": null
+    }
+  },
+  {
+    "seq": 71,
+    "type": "persona.conversation_started",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "session": "0b6c3a52-6f0e-4b53-9a53-1d7d2f1c9e01"
+    }
+  },
+  {
+    "seq": 72,
+    "type": "persona.conversation_ended",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "session": "0b6c3a52-6f0e-4b53-9a53-1d7d2f1c9e01"
+    }
+  },
+  {
+    "seq": 73,
+    "type": "persona.message_queued",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "message_id": "33333333-3333-4333-8333-333333333333",
+      "text": "while you plan, what about the logo?"
+    }
+  },
+  {
+    "seq": 74,
+    "type": "persona.message_delivered",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "message_id": "33333333-3333-4333-8333-333333333333",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 75,
+    "type": "persona.goal_suggested",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "suggestion_id": "44444444-4444-4444-8444-444444444444",
+      "brief": "Add a logo to the landing page"
+    }
+  },
+  {
+    "seq": 76,
+    "type": "persona.goal_suggested",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "suggestion_id": "44444444-4444-4444-8444-444444444444",
+      "brief": "Redo the header",
+      "from": "dinesh",
+      "project_id": "11111111-1111-4111-8111-111111111111"
+    }
+  },
+  {
+    "seq": 77,
+    "type": "persona.suggestion_resolved",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "erlich",
+      "suggestion_id": "44444444-4444-4444-8444-444444444444",
+      "outcome": "accepted",
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 78,
+    "type": "persona.model_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": null,
+      "to": "deep"
+    }
+  },
+  {
+    "seq": 79,
+    "type": "persona.model_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": "deep",
+      "to": "fast"
+    }
+  },
+  {
+    "seq": 80,
+    "type": "persona.model_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": "fast",
+      "to": null
+    }
+  },
+  {
+    "seq": 81,
+    "type": "persona.model_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": "fast",
+      "to": null,
+      "model": "claude-haiku-4-5"
+    }
+  },
+  {
+    "seq": 82,
+    "type": "persona.model_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "persona_id": "celeste",
+      "from": null,
+      "to": null,
+      "from_model": "claude-haiku-4-5"
+    }
+  },
+  {
+    "seq": 83,
+    "type": "run.started",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "persona_id": "erlich",
+      "workspace": "/data/ws/run-1",
+      "model": "haiku",
+      "confined": true,
+      "skills": [
+        {
+          "id": "small-changes",
+          "hash": "0123456789abcdef"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 84,
+    "type": "run.init.validated",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "cli_version": "2.1.332",
+      "tools": [
+        "Read",
+        "Bash"
+      ],
+      "permission_mode": "default"
+    }
+  },
+  {
+    "seq": 85,
+    "type": "run.message",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "role": "assistant",
+      "text": "Résumé: \"quoted\" and <tagged> text\nwith a newline"
+    }
+  },
+  {
+    "seq": 86,
+    "type": "run.turn.completed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "is_error": true,
+      "terminal_reason": "aborted_tools",
+      "turns": 3,
+      "input": 11,
+      "output": 22,
+      "cache_read": 33,
+      "cache_write": 44,
+      "cost_usd": 0.0125,
+      "context_tokens": 55
+    }
+  },
+  {
+    "seq": 87,
+    "type": "run.compacted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "result": "done",
+      "pre_tokens": 123456,
+      "detail": "auto"
+    }
+  },
+  {
+    "seq": 88,
+    "type": "run.turn.interrupted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "escalated": true
+    }
+  },
+  {
+    "seq": 89,
+    "type": "run.interrupted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "reason": "engine_restart"
+    }
+  },
+  {
+    "seq": 90,
+    "type": "run.hibernated",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 91,
+    "type": "run.resumed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "cli_version": "2.1.333",
+      "note": "Claude Code started this run in the \"default\" permission mode instead of auto mode, so it may ask you before it uses a tool."
+    }
+  },
+  {
+    "seq": 92,
+    "type": "run.ended",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "outcome": "auth_failed",
+      "exit_code": 1,
+      "swept": 2
+    }
+  },
+  {
+    "seq": 93,
+    "type": "tool.requested",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "tool_use_id": "toolu_1",
+      "tool": "Bash",
+      "input": "{\"command\":\"rm -rf build\"}",
+      "input_hash": "ab12",
+      "verdict": "ask",
+      "tier": "T2"
+    }
+  },
+  {
+    "seq": 94,
+    "type": "tool.completed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "tool_use_id": "toolu_1",
+      "is_error": true,
+      "size": 512
+    }
+  },
+  {
+    "seq": 95,
+    "type": "approval.opened",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "approval_id": "11111111-1111-4111-8111-111111111111",
+      "tool_use_id": "toolu_1",
+      "tool": "Bash",
+      "input": "{\"command\":\"rm -rf build\"}",
+      "hash": "ab12",
+      "tier": "T2",
+      "reason": "runtime_ask",
+      "rules": [],
+      "keeps": [],
+      "expires_at": "2026-11-26T12:30:15.123456Z"
+    }
+  },
+  {
+    "seq": 96,
+    "type": "approval.decided",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "approval_id": "11111111-1111-4111-8111-111111111111",
+      "tool_use_id": "toolu_1",
+      "decision": "deny",
+      "keep": "",
+      "rules": [],
+      "note": "not this one"
+    }
+  },
+  {
+    "seq": 97,
+    "type": "approval.opened",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "approval_id": "11111111-1111-4111-8111-111111111111",
+      "tool_use_id": "toolu_3",
+      "tool": "Bash",
+      "input": "{\"command\":\"touch x.txt\"}",
+      "hash": "ef56",
+      "tier": "T2",
+      "reason": "runtime_ask",
+      "rules": [
+        "Bash(touch x.txt)",
+        "Read(//tmp/**)"
+      ],
+      "keeps": [
+        "task",
+        "always"
+      ],
+      "expires_at": "2026-11-26T12:30:15.123456Z"
+    }
+  },
+  {
+    "seq": 98,
+    "type": "approval.decided",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "approval_id": "11111111-1111-4111-8111-111111111111",
+      "tool_use_id": "toolu_3",
+      "decision": "allow",
+      "keep": "task",
+      "rules": [
+        "Bash(touch x.txt)",
+        "Read(//tmp/**)"
+      ],
+      "note": ""
+    }
+  },
+  {
+    "seq": 99,
+    "type": "approval.decided",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "approval_id": "11111111-1111-4111-8111-111111111111",
+      "tool_use_id": "toolu_4",
+      "decision": "allow",
+      "keep": "",
+      "rules": [],
+      "note": ""
+    }
+  },
+  {
+    "seq": 100,
+    "type": "approval.expired",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "approval_id": "11111111-1111-4111-8111-111111111111",
+      "tool_use_id": "toolu_1",
+      "reason": "turn_ended"
+    }
+  },
+  {
+    "seq": 101,
+    "type": "runtime.unknown_event",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "raw": "{\"type\":\"mystery\"}"
+    }
+  },
+  {
+    "seq": 102,
+    "type": "run.breaker_tripped",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "breaker": "tool_loop",
+      "action": "stop",
+      "tool": "Bash",
+      "count": 8,
+      "detail": "repeated the same call 8 times",
+      "enforced": true
+    }
+  },
+  {
+    "seq": 103,
+    "type": "tool.requested",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "tool_use_id": "toolu_2",
+      "tool": "Read",
+      "input": "{\"file_path\":\"/home/me/.ssh/id_rsa\"}",
+      "input_hash": "cd34",
+      "verdict": "deny",
+      "tier": "T4"
+    }
+  },
+  {
+    "seq": 104,
+    "type": "project.added",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "name": "Silly-Cone Valley",
+      "root": "repo",
+      "kind": "repository",
+      "repository": "/data/repo",
+      "base_branch": "main"
+    }
+  },
+  {
+    "seq": 105,
+    "type": "project.added",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "name": "Silly-Cone Valley",
+      "root": "notes",
+      "kind": "folder",
+      "repository": "/data/notes",
+      "base_branch": ""
+    }
+  },
+  {
+    "seq": 106,
+    "type": "task.created",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "contract": {
+        "title": "Add rate limiting",
+        "objective": "Requests over 100 per minute get HTTP 429. Résumé: \"quoted\"",
+        "criteria": [
+          "Above the limit returns 429.",
+          "Limits are configurable."
+        ],
+        "constraints": [
+          "Keep endpoint signatures."
+        ],
+        "scope": [
+          "internal/api/**"
+        ]
+      }
+    }
+  },
+  {
+    "seq": 107,
+    "type": "task.edited",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "contract": {
+        "title": "Renamed",
+        "objective": "",
+        "criteria": [],
+        "constraints": [],
+        "scope": []
+      }
+    }
+  },
+  {
+    "seq": 108,
+    "type": "task.edited",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "contract": {
+        "title": "Renamed",
+        "objective": "",
+        "criteria": [],
+        "constraints": [],
+        "scope": []
+      },
+      "role": "qa"
+    }
+  },
+  {
+    "seq": 109,
+    "type": "task.ready",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 110,
+    "type": "task.started",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "persona_id": "erlich",
+      "attempt": 2,
+      "bases": [
+        {
+          "root": "repo",
+          "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "root": "web",
+          "commit": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 111,
+    "type": "task.submitted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "tree": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "delivery": [
+        {
+          "root": "repo"
+        },
+        {
+          "root": "web",
+          "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "tree": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        }
+      ],
+      "checklist": [
+        {
+          "criterion": "a1",
+          "met": true,
+          "evidence": "TestLimit"
+        },
+        {
+          "criterion": "a2",
+          "met": false,
+          "evidence": "not yet <done>"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 112,
+    "type": "task.submitted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "tree": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "delivery": [
+        {
+          "root": "repo",
+          "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "tree": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        },
+        {
+          "root": "notes",
+          "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "tree": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+          "changes": {
+            "added": [
+              "2026/plan.md"
+            ],
+            "changed": [
+              "index.md",
+              "run.sh"
+            ],
+            "removed": [
+              "old notes.md"
+            ],
+            "left": 3
+          }
+        }
+      ],
+      "checklist": []
+    }
+  },
+  {
+    "seq": 113,
+    "type": "task.blocked",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "reason": "need the API key"
+    }
+  },
+  {
+    "seq": 114,
+    "type": "task.noted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "text": "halfway there <3>"
+    }
+  },
+  {
+    "seq": 115,
+    "type": "task.released",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "reason": "run_stopped"
+    }
+  },
+  {
+    "seq": 116,
+    "type": "task.changes_requested",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "gate": "test",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+  },
+  {
+    "seq": 117,
+    "type": "task.verified",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+  },
+  {
+    "seq": 118,
+    "type": "task.verified",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "review": "none"
+    }
+  },
+  {
+    "seq": 119,
+    "type": "task.review_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "from": "none",
+      "to": "full",
+      "by": "engine",
+      "reason": "web: \"a_test.go\" was emptied <here>"
+    }
+  },
+  {
+    "seq": 120,
+    "type": "task.review_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "from": "full",
+      "to": "light",
+      "by": "owner",
+      "reason": ""
+    }
+  },
+  {
+    "seq": 121,
+    "type": "task.review_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "from": "light",
+      "to": "light",
+      "by": "builder",
+      "reason": "",
+      "consults": [
+        {
+          "role": "ux",
+          "ask": "Does the \"empty\" state <say> what to do next?"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 122,
+    "type": "task.landed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "landings": [
+        {
+          "root": "repo",
+          "branch": "scv/7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+          "pull_request": "https://github.com/o/r/pull/1",
+          "compare": "https://github.com/o/r/compare/x"
+        },
+        {
+          "root": "web",
+          "branch": "scv/7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+          "pull_request": "",
+          "compare": "https://github.com/o/web/compare/x"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 123,
+    "type": "task.frozen",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "reason": "breaker tripped"
+    }
+  },
+  {
+    "seq": 124,
+    "type": "task.unfrozen",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 125,
+    "type": "task.deferred",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 126,
+    "type": "task.undeferred",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 127,
+    "type": "task.cancelled",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 128,
+    "type": "receipt.recorded",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "receipt_id": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "root": "web",
+      "gate": "guard",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "verdict": "fail"
+    }
+  },
+  {
+    "seq": 129,
+    "type": "task.created",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "contract": {
+        "title": "Fix the limit",
+        "objective": "The limit is 100.",
+        "criteria": [
+          "The limit is 100."
+        ],
+        "constraints": [],
+        "scope": []
+      },
+      "work_type": "fix",
+      "owner": "erlich",
+      "size": "XL",
+      "review": {
+        "level": "light",
+        "by": "owner",
+        "reason": ""
+      }
+    }
+  },
+  {
+    "seq": 130,
+    "type": "goal.submitted",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "brief": "Add a /version endpoint. <with> a test",
+      "root_bases": [
+        {
+          "root": "repo",
+          "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+        },
+        {
+          "root": "web",
+          "commit": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 131,
+    "type": "goal.plan_proposed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "plan": {
+        "rationale": "Endpoint first, then the docs. Résumé: \"quoted\"",
+        "items": [
+          {
+            "key": "endpoint",
+            "contract": {
+              "title": "Add /version",
+              "objective": "Serve the version.",
+              "criteria": [
+                "GET /version returns 200."
+              ],
+              "constraints": [],
+              "scope": [
+                "internal/api/**"
+              ]
+            },
+            "role": "builder",
+            "size": "S",
+            "depends_on": [],
+            "review": {
+              "level": "full",
+              "by": "",
+              "reason": "The test plan asks for the whole review."
+            }
+          },
+          {
+            "key": "docs",
+            "contract": {
+              "title": "Document it",
+              "objective": "One README line.",
+              "criteria": [
+                "README mentions /version."
+              ],
+              "constraints": [
+                "Keep it short."
+              ],
+              "scope": []
+            },
+            "role": "builder",
+            "size": "S",
+            "depends_on": [
+              "endpoint"
+            ],
+            "review": {
+              "level": "full",
+              "by": "",
+              "reason": "The test plan asks for the whole review."
+            }
+          }
+        ],
+        "team_needs": []
+      }
+    }
+  },
+  {
+    "seq": 132,
+    "type": "goal.plan_failed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "problem": "the host did not answer"
+    }
+  },
+  {
+    "seq": 133,
+    "type": "goal.plan_sent_back",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "note": "split the docs from the code"
+    }
+  },
+  {
+    "seq": 134,
+    "type": "goal.approved",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_ids": [
+        "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+        "8a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      ],
+      "approved_by": "owner",
+      "note": ""
+    }
+  },
+  {
+    "seq": 135,
+    "type": "goal.ready",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 136,
+    "type": "goal.shipped",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "landings": [
+        {
+          "root": "repo",
+          "branch": "scv/goal-9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+          "pull_request": "https://github.com/o/r/pull/1",
+          "compare": "https://github.com/o/r/compare/x"
+        },
+        {
+          "root": "web",
+          "branch": "scv/goal-9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+          "pull_request": "",
+          "compare": "https://github.com/o/web/compare/x"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 137,
+    "type": "goal.cancelled",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 138,
+    "type": "task.goal_created",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "deps": [
+        "8a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      ],
+      "role": "builder",
+      "size": "M",
+      "priority": 2,
+      "contract": {
+        "title": "Add /version",
+        "objective": "Serve the version.",
+        "criteria": [
+          "GET /version returns 200."
+        ],
+        "constraints": [],
+        "scope": [
+          "internal/api/**"
+        ]
+      }
+    }
+  },
+  {
+    "seq": 139,
+    "type": "task.merged",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+  },
+  {
+    "seq": 140,
+    "type": "task.merge_failed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "root": "repo",
+      "report": "conflict in <internal/api/server.go>",
+      "base": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    }
+  },
+  {
+    "seq": 141,
+    "type": "task.review_waiting",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "role": "ux"
+    }
+  },
+  {
+    "seq": 142,
+    "type": "task.check_stalled",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "gate": "review",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "reason": "no reviewer is free <now>"
+    }
+  },
+  {
+    "seq": 143,
+    "type": "goal.replanning",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 144,
+    "type": "goal.replied",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "answer": "It lives in `internal/limit`; <b>nothing</b> to build.\n\n- one\n- two"
+    }
+  },
+  {
+    "seq": 145,
+    "type": "goal.plan_proposed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "plan": {
+        "rationale": "A contract first.",
+        "items": [
+          {
+            "key": "contract",
+            "contract": {
+              "title": "Write the contract",
+              "objective": "One page.",
+              "criteria": [
+                "The page names the limits."
+              ],
+              "constraints": [],
+              "scope": [
+                "docs/**"
+              ]
+            },
+            "kind": "document",
+            "role": "architect",
+            "size": "S",
+            "depends_on": [],
+            "review": {
+              "level": "full",
+              "by": "",
+              "reason": "The test plan asks for the whole review.",
+              "consults": [
+                {
+                  "role": "legal",
+                  "ask": "Does the contract name the licence?"
+                }
+              ]
+            }
+          }
+        ],
+        "team_needs": [
+          {
+            "role": "builder",
+            "count": 2,
+            "reason": "Two code tasks can run side by side."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "seq": 146,
+    "type": "task.goal_created",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "deps": [],
+      "role": "architect",
+      "kind": "document",
+      "size": "S",
+      "priority": 3,
+      "contract": {
+        "title": "Write the contract",
+        "objective": "One page.",
+        "criteria": [
+          "The page names the limits."
+        ],
+        "constraints": [],
+        "scope": [
+          "docs/**"
+        ]
+      },
+      "review": {
+        "level": "none",
+        "by": "host",
+        "reason": "A one-page note, \"résumé\" <short>.",
+        "consults": [
+          {
+            "role": "legal",
+            "ask": "Does the contract name the licence?"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "seq": 147,
+    "type": "task.published",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "record": "research/2026-11-27-compare-libraries",
+      "commit": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+  },
+  {
+    "seq": 148,
+    "type": "goal.published",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 149,
+    "type": "task.page_fetched",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "requested": "https://example.org/a/docs/limits",
+      "final": "https://www.example.org/a/docs/limits/",
+      "status": 200
+    }
+  },
+  {
+    "seq": 150,
+    "type": "task.review_page_fetched",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "requested": "https://www.example.org/a/docs/limits/",
+      "final": "https://www.example.org/a/docs/limits/",
+      "status": 200
+    }
+  },
+  {
+    "seq": 151,
+    "type": "task.breaker_tripped",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "breaker": "gate_failures",
+      "action": "freeze",
+      "count": 3,
+      "detail": "three gate failures in a row",
+      "enforced": true
+    }
+  },
+  {
+    "seq": 152,
+    "type": "firstrun.closed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "state": "skipped"
+    }
+  },
+  {
+    "seq": 153,
+    "type": "project.auto_approval_set",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "auto_approval": {
+        "on": true,
+        "max_items": 6,
+        "max_size": "L",
+        "kinds": [
+          "code",
+          "research"
+        ],
+        "hold_seconds": 45
+      }
+    }
+  },
+  {
+    "seq": 154,
+    "type": "project.root_added",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "root": "docs",
+      "kind": "repository",
+      "repository": "/data/docs",
+      "branch": "trunk"
+    }
+  },
+  {
+    "seq": 155,
+    "type": "project.root_added",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "root": "notes",
+      "kind": "folder",
+      "repository": "/data/notes",
+      "branch": ""
+    }
+  },
+  {
+    "seq": 156,
+    "type": "project.root_changed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "root": "docs",
+      "branch": "release"
+    }
+  },
+  {
+    "seq": 157,
+    "type": "project.root_removed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "root": "docs"
+    }
+  },
+  {
+    "seq": 158,
+    "type": "goal.auto_approval_held",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "until": "2026-11-25T12:30:45.123456Z"
+    }
+  },
+  {
+    "seq": 159,
+    "type": "goal.auto_approval_stopped",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+    }
+  },
+  {
+    "seq": 160,
+    "type": "goal.approved",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "task_ids": [
+        "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      ],
+      "approved_by": "engine",
+      "note": "Approved automatically by Erlich <B.>: 1 item, size S, rule: project auto-approval"
+    }
+  },
+  {
+    "seq": 161,
+    "type": "room.opened",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "room_id": "6d1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "trigger": {
+        "kind": "merge_conflict",
+        "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+        "other_task_id": "8a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+        "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+        "project_id": "5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+        "attempt": 2
+      },
+      "parties": [
+        "dinesh",
+        "gilfoyle"
+      ],
+      "moderator": "erlich",
+      "topic": "Merge conflict on Rate limit: <internal/api/server.go>",
+      "facts": "Both tasks changed internal/api/server.go. Résumé: \"quoted\"",
+      "state": "open",
+      "ending": ""
+    }
+  },
+  {
+    "seq": 162,
+    "type": "room.said",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "room_id": "6d1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "turn": 1,
+      "part": "statement",
+      "persona_id": "dinesh",
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "round": 1,
+      "stance": "propose",
+      "text": "Keep my handler and rebase the other task <on it>.",
+      "rationale": "",
+      "refs": [
+        "internal/api/server.go:42"
+      ]
+    }
+  },
+  {
+    "seq": 163,
+    "type": "room.turn_failed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "room_id": "6d1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "turn": 2,
+      "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "reason": "the turn ended without its tool call"
+    }
+  },
+  {
+    "seq": 164,
+    "type": "room.decided",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "room_id": "6d1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "decision": "Keep one handler.",
+      "rationale": "Both parties wanted a single route.",
+      "by": "owner",
+      "replaces": "decisions/2026-11-30-war-room"
+    }
+  },
+  {
+    "seq": 165,
+    "type": "room.escalated",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "room_id": "6d1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "reason": "Gilfoyle objected: it leaves the scope."
+    }
+  },
+  {
+    "seq": 166,
+    "type": "room.closed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "room_id": "6d1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "by": "engine",
+      "reason": "the task was cancelled"
+    }
+  },
+  {
+    "seq": 167,
+    "type": "task.merge_failed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "task_id": "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "root": "web",
+      "report": "conflict in <internal/api/server.go>",
+      "conflicts": [
+        "internal/api/server.go",
+        "internal/api/limit.go"
+      ],
+      "base": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    }
+  }
+]

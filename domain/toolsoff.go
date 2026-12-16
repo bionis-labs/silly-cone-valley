@@ -1,0 +1,59 @@
+package domain
+
+import (
+	"slices"
+	"strings"
+)
+
+const (
+	useAsk      = "Use " + GatewayToolPrefix + "owner_ask."
+	usePropose  = "Use " + GatewayToolPrefix + "owner_propose."
+	useProgress = "Use " + GatewayToolPrefix + progressToolName + "."
+	scheduling  = "The app schedules work itself."
+	worktrees   = "The app gives you your worktree."
+)
+
+var sessionToolsOff = []struct{ name, instead string }{
+	{"AskUserQuestion", useAsk},
+	{"EnterPlanMode", usePropose},
+	{"ExitPlanMode", usePropose},
+	{"TodoWrite", useProgress},
+	{"TaskCreate", useProgress},
+	{"TaskGet", useProgress},
+	{"TaskList", useProgress},
+	{"TaskUpdate", useProgress},
+	{"CronCreate", scheduling},
+	{"CronDelete", scheduling},
+	{"CronList", scheduling},
+	{"ScheduleWakeup", scheduling},
+	{"RemoteTrigger", scheduling},
+	{"EnterWorktree", worktrees},
+	{"ExitWorktree", worktrees},
+}
+
+func SessionToolsOff() []string {
+	names := make([]string, len(sessionToolsOff))
+	for i, t := range sessionToolsOff {
+		names[i] = t.name
+	}
+	return names
+}
+
+func toolOff(tool string) (instead string, off bool) {
+	i := slices.IndexFunc(sessionToolsOff, func(t struct{ name, instead string }) bool { return t.name == tool })
+	if i < 0 {
+		return "", false
+	}
+	return sessionToolsOff[i].instead, true
+}
+
+func SessionToolsGuidance(gateway []string) string {
+	names := SessionToolsOff()
+	off := "Claude Code's " + strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1] + " are off in this app." +
+		" There is no plan mode: when you plan before you build, do it in your reply and go on." +
+		" The app schedules work itself and gives you your worktree."
+	if asks := AskGuidance(gateway); asks != "" {
+		return asks + " " + off
+	}
+	return off
+}

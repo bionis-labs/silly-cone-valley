@@ -1,0 +1,109 @@
+package httpapi_test
+
+import (
+	"context"
+	"net/http"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
+)
+
+type prefsMemory struct {
+	mu    sync.Mutex
+	prefs domain.NotifyPrefs
+	saved bool
+}
+
+func (m *prefsMemory) Load(context.Context) (domain.NotifyPrefs, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.prefs, m.saved, nil
+}
+
+func (m *prefsMemory) Save(_ context.Context, prefs domain.NotifyPrefs) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.prefs, m.saved = prefs, true
+	return nil
+}
+
+func notifyPrefsForTests() *notifyprefs.Service {
+	standupQuiet, _ := domain.NewNotifyPrefs(nil, "23:00-06:30")
+	return notifyprefs.New(&prefsMemory{}, standupQuiet)
+}
+
+type notifySnapshot struct {
+	Kinds    []string `json:"kinds"`
+	Disabled []string `json:"disabled"`
+	Quiet    string   `json:"quiet"`
+}
+
+func (h *harness) notifySnapshot(t *testing.T) notifySnapshot {
+	t.Helper()
+	resp := h.do(t, http.MethodGet, "/api/v1/snapshot/notify", "", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "no-store", resp.Header.Get("Cache-Control"))
+	return decode[notifySnapshot](t, resp)
+}
+
+func TestNotify_TheDefaultsAreAllKindsOnAndTheQuietHoursOfTheStandup(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	got := h.notifySnapshot(t)
+
+	require.Equal(t, []string{"approval", "ask", "plan", "ship", "task", "room", "hire", "lane"}, got.Kinds)
+	require.Empty(t, got.Disabled)
+	require.Equal(t, "23:00-06:30", got.Quiet)
+}
+
+func TestNotify_ASavedChoiceIsReadBackAndReplacesTheDefault(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	resp := h.command(t, "notify-1", `{"type":"notify.set","payload":{"disabled":["hire","plan"],"quiet":""}}`)
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	got := h.notifySnapshot(t)
+	require.Equal(t, []string{"hire", "plan"}, got.Disabled)
+	require.Empty(t, got.Quiet, "the owner turned the quiet hours off, so the standup's do not come back")
+}
+
+func TestNotify_ARefusedChoiceChangesNothing(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	for key, body := range map[string]string{
+		"notify-sound": `{"type":"notify.set","payload":{"disabled":["sound"],"quiet":""}}`,
+		"notify-time":  `{"type":"notify.set","payload":{"disabled":[],"quiet":"25:00-07:00"}}`,
+		"notify-same":  `{"type":"notify.set","payload":{"disabled":[],"quiet":"07:00-07:00"}}`,
+		"notify-extra": `{"type":"notify.set","payload":{"disabled":[],"quiet":"","sound":true}}`,
+	} {
+		require.Equal(t, "invalid", h.code(t, h.command(t, key, body), http.StatusBadRequest), key)
+	}
+	require.Equal(t, "23:00-06:30", h.notifySnapshot(t).Quiet)
+}
+
+func TestNotify_OnlyTheSignedInOwnerReachesTheCommandAndTheSnapshot(t *testing.T) {
+	h := start(t)
+
+	set := h.command(t, "notify-anon", `{"type":"notify.set","payload":{"disabled":[],"quiet":""}}`)
+	snapshot := h.do(t, http.MethodGet, "/api/v1/snapshot/notify", "", nil)
+
+	require.Equal(t, http.StatusUnauthorized, set.StatusCode)
+	require.Equal(t, http.StatusUnauthorized, snapshot.StatusCode)
+}
+
+func TestNotify_TheHelloNamesTheCommandAndTheSnapshot(t *testing.T) {
+	h := start(t)
+
+	got := decode[struct {
+		Capabilities []string `json:"capabilities"`
+	}](t, h.do(t, http.MethodGet, "/api/v1/hello", "", nil)).Capabilities
+
+	require.Subset(t, got, []string{"notify.set", "snapshot.notify"})
+}

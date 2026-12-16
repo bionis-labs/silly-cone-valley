@@ -1,0 +1,48 @@
+### a task of a project with entries at every level and a research entry
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 BEGIN =====
+Knowledge the team kept for Storefront: 4 entries (2 for the root api, 1 for the whole project, 1 for all projects).
+They come from whoever worked here before. Your task's contract wins over them, and an entry for a root wins over one for the whole project.
+An entry can be out of date: if one is wrong, change it with mcp__scv__knowledge_save or retire it with mcp__scv__knowledge_retire. To keep something for whoever works here next, use mcp__scv__knowledge_save.
+Every entry is also a file in /home/owner/.scv/skills/runs/11111111-1111-4111-8111-111111111111/knowledge; search them with Grep.
+
+## API tests need Postgres on port 5433
+Root api. When: Running the API tests. Dinesh, 3 December 2026. Id knowledge/0b6f2c1e-4a7d-4c55-9a1e-2f8d5e7c9a10/api/api-tests-need-postgres-on-port-5433
+Use the pg-test container: docker compose up pg-test.
+
+## The staging database is reset nightly
+Whole project. When: Testing against staging. Gilfoyle, 2 December 2026. Id knowledge/0b6f2c1e-4a7d-4c55-9a1e-2f8d5e7c9a10/the-staging-database-is-reset-nightly
+Anything you write there is gone at 03:00.
+
+## Write commit messages in the imperative
+All projects. Owner, 1 December 2026. Id knowledge/global/write-commit-messages-in-the-imperative
+One line, then a blank line.
+
+Also kept (the text is in the file):
+- Payment providers compared (root api, Laurie, 4 December 2026): roots/api/payment-providers-compared.md
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 END =====
+
+### the conversation, with entries kept for projects
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 BEGIN =====
+Knowledge the team kept for all projects: 1 entry.
+Each project's entries are files in its folder:
+- Storefront: 3 entries in /home/owner/.scv/skills/runs/11111111-1111-4111-8111-111111111111/knowledge/projects/storefront
+- Billing: 1 entry in /home/owner/.scv/skills/runs/11111111-1111-4111-8111-111111111111/knowledge/projects/billing
+They come from whoever worked there before. The owner's words win over them, and an entry for a root wins over one for its whole project.
+An entry can be out of date: if one is wrong, change it with mcp__scv__knowledge_save or retire it with mcp__scv__knowledge_retire. To keep something for whoever works here next, use mcp__scv__knowledge_save.
+Every entry is also a file in /home/owner/.scv/skills/runs/11111111-1111-4111-8111-111111111111/knowledge; search them with Grep.
+
+## Write commit messages in the imperative
+All projects. Owner, 1 December 2026. Id knowledge/global/write-commit-messages-in-the-imperative
+One line, then a blank line.
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 END =====
+
+### a task of a project with nothing kept
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 BEGIN =====
+No knowledge is kept for Storefront yet. To keep something for whoever works here next, use mcp__scv__knowledge_save.
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 END =====
+
+### the conversation with nothing kept anywhere
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 BEGIN =====
+No knowledge is kept yet. To keep something for whoever works on a project next, use mcp__scv__knowledge_save.
+===== KNOWLEDGE 11111111-1111-4111-8111-111111111111 END =====
+

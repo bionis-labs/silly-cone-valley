@@ -1,0 +1,1836 @@
+{
+ "secret": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+ "cases": [
+  {
+   "name": "every kind of need at once, with the waiting that is not a need left out",
+   "desk": {
+    "lane": {
+     "paused": true,
+     "reason": "usage_limit",
+     "detail": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+    },
+    "runs": [
+     {
+      "persona_id": "richard",
+      "approvals": [
+       {
+        "id": "ap1",
+        "tool": "Bash",
+        "input": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+        "reason": "runtime_ask"
+       }
+      ]
+     },
+     {
+      "persona_id": "dinesh",
+      "approvals": [
+       {
+        "id": "ap2",
+        "tool": "Bash",
+        "input": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+        "reason": "runtime_ask"
+       },
+       {
+        "id": "ap3",
+        "tool": "Bash",
+        "input": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+        "reason": "runtime_ask"
+       }
+      ]
+     },
+     {
+      "persona_id": "ghost",
+      "approvals": [
+       {
+        "id": "ap4",
+        "tool": "Bash",
+        "input": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+        "reason": "runtime_ask"
+       }
+      ]
+     },
+     {
+      "persona_id": "jared",
+      "approvals": []
+     }
+    ],
+    "runtimes": {
+     "claude": {
+      "blocked": false,
+      "printed": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    }
+   },
+   "board": {
+    "tasks": [
+     {
+      "id": "t1",
+      "state": "active",
+      "goal_id": "g3",
+      "attention": "blocked",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t2",
+      "state": "active",
+      "goal_id": "g3",
+      "attention": "frozen",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t3",
+      "state": "verified",
+      "goal_id": "",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t4",
+      "state": "active",
+      "goal_id": "g3",
+      "attention": "",
+      "waiting_needs_you": true,
+      "attempts": 1,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t5",
+      "state": "active",
+      "goal_id": "g3",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t6",
+      "state": "ready",
+      "goal_id": "g4",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t7",
+      "state": "active",
+      "goal_id": "g3",
+      "attention": "",
+      "waiting_needs_you": true,
+      "attempts": 2,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t8",
+      "state": "verified",
+      "goal_id": "g3",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     },
+     {
+      "id": "t9",
+      "state": "active",
+      "goal_id": "g3",
+      "attention": "stalled",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    ],
+    "hires": [
+     {
+      "role": "tester",
+      "reason": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+      "tasks": [
+       {
+        "id": "t6",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     }
+    ]
+   },
+   "goals": {
+    "goals": [
+     {
+      "id": "g1",
+      "state": "proposed",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": []
+     },
+     {
+      "id": "g2",
+      "state": "ready_to_ship",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": []
+     },
+     {
+      "id": "g3",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": [
+       {
+        "task_id": "t1",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       },
+       {
+        "task_id": "t2",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       },
+       {
+        "task_id": "t4",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       },
+       {
+        "task_id": "t5",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       },
+       {
+        "task_id": "t7",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       },
+       {
+        "task_id": "t8",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       },
+       {
+        "task_id": "t9",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     },
+     {
+      "id": "g4",
+      "state": "cancelled",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": [
+       {
+        "task_id": "t6",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     },
+     {
+      "id": "g5",
+      "state": "proposed",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": "2026-12-03T10:02:00Z"
+      },
+      "tasks": []
+     },
+     {
+      "id": "g6",
+      "state": "planning",
+      "problem": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa problem",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": []
+     },
+     {
+      "id": "g7",
+      "state": "planning",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": []
+     },
+     {
+      "id": "g8",
+      "state": "shipped",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": []
+     },
+     {
+      "id": "g9",
+      "state": "planning",
+      "problem": "",
+      "answer": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa answer",
+      "answered": true,
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": []
+     },
+     {
+      "id": "g10",
+      "state": "planning",
+      "problem": "",
+      "answer": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa answer",
+      "answered": false,
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": []
+     }
+    ]
+   },
+   "rooms": {
+    "rooms": [
+     {
+      "id": "r1",
+      "state": "escalated",
+      "task_id": "t4",
+      "attempt": 1,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     },
+     {
+      "id": "r2",
+      "state": "closed",
+      "task_id": "t7",
+      "attempt": 2,
+      "closed_by": "owner",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     },
+     {
+      "id": "r3",
+      "state": "escalated",
+      "task_id": "",
+      "attempt": 0,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     },
+     {
+      "id": "r4",
+      "state": "open",
+      "task_id": "t5",
+      "attempt": 0,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     },
+     {
+      "id": "r5",
+      "state": "escalated",
+      "task_id": "t5",
+      "attempt": 3,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     }
+    ]
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "‮Richard⁩"
+     },
+     {
+      "id": "dinesh",
+      "name": "  Dinesh "
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [
+     {
+      "id": "q2",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-q2",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Database",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa preview"
+          },
+          {
+           "label": "SQLite",
+           "description": "One file.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "SQLite"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": true,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run"
+     },
+     {
+      "id": "q3",
+      "kind": "plan",
+      "persona_id": "dinesh",
+      "run_id": "run-q3",
+      "task_id": "",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "conversation",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [],
+       "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+       "plan": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa plan"
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": false,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run"
+     },
+     {
+      "id": "q1",
+      "kind": "question",
+      "persona_id": "richard",
+      "run_id": "run-q1",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "review",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Database",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa preview"
+          },
+          {
+           "label": "SQLite",
+           "description": "One file.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "SQLite"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": false,
+      "decide_by": "2099-12-03T11:00:00Z",
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run"
+     },
+     {
+      "id": "q4",
+      "kind": "question",
+      "persona_id": "ghost",
+      "run_id": "run-q4",
+      "task_id": "",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "planning",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Database",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa preview"
+          },
+          {
+           "label": "SQLite",
+           "description": "One file.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "SQLite"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": false,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run"
+     }
+    ],
+    "past_deadline": [
+     {
+      "id": "q5",
+      "kind": "question",
+      "persona_id": "richard",
+      "run_id": "run-q5",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Database",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa preview"
+          },
+          {
+           "label": "SQLite",
+           "description": "One file.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "SQLite"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": false,
+      "decide_by": "2026-12-03T09:00:00Z",
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run"
+     }
+    ],
+    "recent": [
+     {
+      "id": "q7",
+      "kind": "plan",
+      "persona_id": "richard",
+      "run_id": "run-q7",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [],
+       "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+       "plan": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa plan"
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": false,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "answered",
+      "answer": {
+       "answers": [],
+       "verdict": "approve",
+       "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+       "at": "2026-12-03T10:05:00Z"
+      },
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "pending",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run"
+     },
+     {
+      "id": "q6",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-q6",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Database",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa preview"
+          },
+          {
+           "label": "SQLite",
+           "description": "One file.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "SQLite"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": false,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "withdrawn",
+      "answer": null,
+      "withdrawn_reason": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa reason",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run"
+     }
+    ]
+   },
+   "notices": {
+    "approval:ap1": {
+     "title": "Needs your approval",
+     "body": "Richard is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "approval:ap2": {
+     "title": "Needs your approval",
+     "body": "Dinesh is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "approval:ap3": {
+     "title": "Needs your approval",
+     "body": "Dinesh is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "approval:ap4": {
+     "title": "Needs your approval",
+     "body": "A request is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "ask:q1": {
+     "title": "A question for you",
+     "body": "Richard asks you a question.",
+     "href": "#/questions/q1"
+    },
+    "ask:q2": {
+     "title": "A question for you",
+     "body": "Dinesh is waiting for your answer.",
+     "href": "#/questions/q2"
+    },
+    "ask:q3": {
+     "title": "A question for you",
+     "body": "Dinesh proposes a plan.",
+     "href": "#/questions/q3"
+    },
+    "ask:q4": {
+     "title": "A question for you",
+     "body": "Someone asks you a question.",
+     "href": "#/questions/q4"
+    },
+    "goal:g1:plan": {
+     "title": "A plan needs you",
+     "body": "A plan is ready for you to read.",
+     "href": "#/goals/g1"
+    },
+    "goal:g2:ship": {
+     "title": "Ready to push",
+     "body": "A goal is ready to push.",
+     "href": "#/goals/g2"
+    },
+    "goal:g4:cancel_open": {
+     "title": "A task needs you",
+     "body": "A cancelled goal still has open tasks.",
+     "href": "#/goals/g4"
+    },
+    "goal:g6:plan_failed": {
+     "title": "A plan needs you",
+     "body": "Planning a goal failed.",
+     "href": "#/goals/g6"
+    },
+    "task:t1": {
+     "title": "A task needs you",
+     "body": "A task is blocked.",
+     "href": "#/tasks/t1"
+    },
+    "task:t2": {
+     "title": "A task needs you",
+     "body": "A task was stopped and frozen.",
+     "href": "#/tasks/t2"
+    },
+    "task:t3": {
+     "title": "A task needs you",
+     "body": "A task is ready for you to approve.",
+     "href": "#/tasks/t3"
+    },
+    "room:r1": {
+     "title": "War room escalated",
+     "body": "A war room could not settle and is waiting for you.",
+     "href": "#/rooms/r1"
+    },
+    "task:t7": {
+     "title": "A task needs you",
+     "body": "A task is waiting for you.",
+     "href": "#/tasks/t7"
+    },
+    "task:t9": {
+     "title": "A task needs you",
+     "body": "A task has stalled.",
+     "href": "#/tasks/t9"
+    },
+    "room:r3": {
+     "title": "War room escalated",
+     "body": "A war room could not settle and is waiting for you.",
+     "href": "#/rooms/r3"
+    },
+    "hire:tester": {
+     "title": "Someone needs to be hired",
+     "body": "Waiting tasks need someone to be hired.",
+     "href": "#/inbox"
+    },
+    "lane:usage_limit": {
+     "title": "Work is on hold",
+     "body": "Work is paused at the usage limit.",
+     "href": "#/usage"
+    },
+    "goal:g9:answered": {
+     "title": "A plan needs you",
+     "body": "The host answered a goal instead of planning it.",
+     "href": "#/goals/g9"
+    }
+   },
+   "summary": {
+    "title": "22 things need you",
+    "body": "4 requests, 4 questions, 3 plans, 1 push, 6 tasks, 2 war rooms, 1 hire, 1 hold waiting.",
+    "href": "#/inbox"
+   },
+   "needs": [
+    "approval:ap1",
+    "approval:ap2",
+    "approval:ap3",
+    "approval:ap4",
+    "ask:q1",
+    "ask:q2",
+    "ask:q3",
+    "ask:q4",
+    "goal:g1:plan",
+    "goal:g2:ship",
+    "goal:g4:cancel_open",
+    "goal:g6:plan_failed",
+    "task:t1",
+    "task:t2",
+    "task:t3",
+    "room:r1",
+    "task:t7",
+    "task:t9",
+    "room:r3",
+    "hire:tester",
+    "lane:usage_limit",
+    "goal:g9:answered"
+   ],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [],
+    "recent": []
+   }
+  },
+  {
+   "name": "Claude Code blocked and a failed sign-in pause are one hold, and an owner pause is not a need",
+   "desk": {
+    "lane": {
+     "paused": true,
+     "reason": "login",
+     "detail": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+    },
+    "runs": [],
+    "runtimes": {
+     "claude": {
+      "blocked": true,
+      "printed": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    }
+   },
+   "board": {
+    "tasks": [],
+    "hires": []
+   },
+   "goals": {
+    "goals": []
+   },
+   "rooms": {
+    "rooms": []
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "‮Richard⁩"
+     },
+     {
+      "id": "dinesh",
+      "name": "  Dinesh "
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [],
+    "past_deadline": [],
+    "recent": []
+   },
+   "notices": {
+    "runtime:claude": {
+     "title": "Work is on hold",
+     "body": "Claude Code is not ready, so people who run on it cannot start runs.",
+     "href": "#/settings"
+    }
+   },
+   "needs": [
+    "runtime:claude"
+   ],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [],
+    "recent": []
+   }
+  },
+  {
+   "name": "a failed sign-in pause with a passing check is a hold of its own",
+   "desk": {
+    "lane": {
+     "paused": true,
+     "reason": "login",
+     "detail": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+    },
+    "runs": [],
+    "runtimes": {
+     "claude": {
+      "blocked": false
+     }
+    }
+   },
+   "board": {
+    "tasks": [],
+    "hires": []
+   },
+   "goals": {
+    "goals": []
+   },
+   "rooms": {
+    "rooms": []
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "‮Richard⁩"
+     },
+     {
+      "id": "dinesh",
+      "name": "  Dinesh "
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [],
+    "past_deadline": [],
+    "recent": []
+   },
+   "notices": {
+    "lane:login": {
+     "title": "Work is on hold",
+     "body": "A run reported a failed sign-in.",
+     "href": "#/settings"
+    }
+   },
+   "needs": [
+    "lane:login"
+   ],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [],
+    "recent": []
+   }
+  },
+  {
+   "name": "an owner pause and a quiet floor need nothing",
+   "desk": {
+    "lane": {
+     "paused": true,
+     "reason": "owner"
+    },
+    "runs": [
+     {
+      "persona_id": "richard",
+      "approvals": []
+     }
+    ],
+    "runtimes": {
+     "claude": {
+      "blocked": false
+     }
+    }
+   },
+   "board": {
+    "tasks": [
+     {
+      "id": "t1",
+      "state": "active",
+      "goal_id": "",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    ],
+    "hires": []
+   },
+   "goals": {
+    "goals": [
+     {
+      "id": "g1",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": [
+       {
+        "task_id": "t1",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     }
+    ]
+   },
+   "rooms": {
+    "rooms": [
+     {
+      "id": "r1",
+      "state": "decided",
+      "task_id": "t1",
+      "attempt": 0,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     }
+    ]
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "‮Richard⁩"
+     },
+     {
+      "id": "dinesh",
+      "name": "  Dinesh "
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [],
+    "past_deadline": [],
+    "recent": []
+   },
+   "notices": {},
+   "needs": [],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [],
+    "recent": []
+   }
+  },
+  {
+   "name": "a guarded request waits as an approval, named for the persona whose push it is, never shows its text, and the push card it is for is not counted again",
+   "desk": {
+    "lane": {
+     "paused": true,
+     "reason": "owner"
+    },
+    "runs": [
+     {
+      "persona_id": "richard",
+      "approvals": []
+     },
+     {
+      "persona_id": "dinesh",
+      "approvals": [
+       {
+        "id": "ap9",
+        "tool": "Bash",
+        "input": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+        "reason": "runtime_ask"
+       }
+      ]
+     }
+    ],
+    "runtimes": {
+     "claude": {
+      "blocked": false
+     }
+    }
+   },
+   "board": {
+    "tasks": [
+     {
+      "id": "t1",
+      "state": "active",
+      "goal_id": "",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    ],
+    "hires": []
+   },
+   "goals": {
+    "goals": [
+     {
+      "id": "g1",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": [
+       {
+        "task_id": "t1",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     }
+    ]
+   },
+   "rooms": {
+    "rooms": [
+     {
+      "id": "r1",
+      "state": "decided",
+      "task_id": "t1",
+      "attempt": 0,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     }
+    ]
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "‮Richard⁩"
+     },
+     {
+      "id": "dinesh",
+      "name": "  Dinesh "
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [],
+    "past_deadline": [],
+    "recent": []
+   },
+   "notices": {
+    "confirmation:c1": {
+     "title": "Needs your approval",
+     "body": "A request waits for your confirmation.",
+     "href": "#/inbox"
+    },
+    "confirmation:c2": {
+     "title": "Needs your approval",
+     "body": "Dinesh's push waits for your confirmation.",
+     "href": "#/inbox"
+    }
+   },
+   "needs": [
+    "confirmation:c1",
+    "confirmation:c2"
+   ],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [
+     {
+      "id": "c1",
+      "command": "project.set_auto_approval",
+      "text": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa text",
+      "persona_id": "",
+      "approval_id": "",
+      "requested_at": "2026-12-08T14:05:00Z",
+      "state": "open",
+      "decided_at": "",
+      "outcome": "",
+      "reason": "",
+      "finished_at": ""
+     },
+     {
+      "id": "c2",
+      "command": "approval.decide",
+      "text": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa text",
+      "persona_id": "dinesh",
+      "approval_id": "ap9",
+      "requested_at": "2026-12-08T14:05:00Z",
+      "state": "open",
+      "decided_at": "",
+      "outcome": "",
+      "reason": "",
+      "finished_at": ""
+     }
+    ],
+    "recent": [
+     {
+      "id": "c3",
+      "command": "goal.ship",
+      "text": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa text",
+      "persona_id": "",
+      "approval_id": "",
+      "requested_at": "2026-12-08T14:05:00Z",
+      "state": "denied",
+      "decided_at": "",
+      "outcome": "",
+      "reason": "",
+      "finished_at": ""
+     }
+    ]
+   },
+   "summary": {
+    "title": "2 things need you",
+    "body": "2 requests waiting.",
+    "href": "#/inbox"
+   }
+  },
+  {
+   "name": "a question to a colleague is the owner's need only while nobody of its role is on the floor, named for the asker and the role",
+   "desk": {
+    "lane": {
+     "paused": false,
+     "reason": ""
+    },
+    "runs": [
+     {
+      "persona_id": "richard",
+      "approvals": []
+     }
+    ],
+    "runtimes": {
+     "claude": {
+      "blocked": false
+     }
+    }
+   },
+   "board": {
+    "tasks": [
+     {
+      "id": "t1",
+      "state": "active",
+      "goal_id": "",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    ],
+    "hires": []
+   },
+   "goals": {
+    "goals": [
+     {
+      "id": "g1",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": [
+       {
+        "task_id": "t1",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     }
+    ]
+   },
+   "rooms": {
+    "rooms": [
+     {
+      "id": "r1",
+      "state": "decided",
+      "task_id": "t1",
+      "attempt": 0,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     }
+    ]
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "‮Richard⁩"
+     },
+     {
+      "id": "dinesh",
+      "name": "  Dinesh "
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [
+     {
+      "id": "c1",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-c1",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Scope",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": ""
+          },
+          {
+           "label": "No",
+           "description": "Later.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "No"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": true,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run",
+      "colleague": {
+       "role": "pm",
+       "handed_to": "",
+       "handed_at": null,
+       "waits": "hire"
+      }
+     },
+     {
+      "id": "c2",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-c2",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Scope",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": ""
+          },
+          {
+           "label": "No",
+           "description": "Later.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "No"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": true,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run",
+      "colleague": {
+       "role": "ux",
+       "handed_to": "monica",
+       "handed_at": "2026-12-03T10:01:00Z",
+       "waits": ""
+      }
+     },
+     {
+      "id": "c3",
+      "kind": "question",
+      "persona_id": "dinesh",
+      "run_id": "run-c3",
+      "task_id": "t1",
+      "goal_id": "",
+      "room_id": "",
+      "asked_in": "task",
+      "place": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa place",
+      "body": {
+       "questions": [
+        {
+         "header": "Scope",
+         "question": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa question",
+         "options": [
+          {
+           "label": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa a",
+           "description": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa description",
+           "preview": ""
+          },
+          {
+           "label": "No",
+           "description": "Later.",
+           "preview": ""
+          }
+         ],
+         "recommended": [
+          "No"
+         ],
+         "multi_select": false
+        }
+       ],
+       "title": "",
+       "plan": ""
+      },
+      "why": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa why",
+      "blocking": false,
+      "decide_by": null,
+      "asked_at": "2026-12-03T10:00:00Z",
+      "state": "open",
+      "answer": null,
+      "withdrawn_reason": "",
+      "delivery": {
+       "state": "none",
+       "run_id": "",
+       "route": "",
+       "at": null
+      },
+      "goes_to": "run",
+      "colleague": {
+       "role": "qa",
+       "handed_to": "",
+       "handed_at": null,
+       "waits": "free"
+      }
+     }
+    ],
+    "past_deadline": [],
+    "recent": []
+   },
+   "notices": {
+    "ask:c1": {
+     "title": "A question for you",
+     "body": "Dinesh's question for a PM waits for you to hire one.",
+     "href": "#/questions/c1"
+    }
+   },
+   "needs": [
+    "ask:c1"
+   ],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [],
+    "recent": []
+   }
+  },
+  {
+   "name": "Codex blocked holds work only while someone on the floor runs on Codex",
+   "desk": {
+    "lane": {
+     "paused": true,
+     "reason": "owner"
+    },
+    "runs": [
+     {
+      "persona_id": "richard",
+      "approvals": []
+     }
+    ],
+    "runtimes": {
+     "claude": {
+      "blocked": false
+     },
+     "codex": {
+      "blocked": true
+     }
+    }
+   },
+   "board": {
+    "tasks": [
+     {
+      "id": "t1",
+      "state": "active",
+      "goal_id": "",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    ],
+    "hires": []
+   },
+   "goals": {
+    "goals": [
+     {
+      "id": "g1",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": [
+       {
+        "task_id": "t1",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     }
+    ]
+   },
+   "rooms": {
+    "rooms": [
+     {
+      "id": "r1",
+      "state": "decided",
+      "task_id": "t1",
+      "attempt": 0,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     }
+    ]
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "Richard",
+      "runtime": "codex"
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [],
+    "past_deadline": [],
+    "recent": []
+   },
+   "notices": {
+    "runtime:codex": {
+     "title": "Work is on hold",
+     "body": "Codex is not ready, so people who run on it cannot start runs.",
+     "href": "#/settings"
+    }
+   },
+   "needs": [
+    "runtime:codex"
+   ],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [],
+    "recent": []
+   }
+  },
+  {
+   "name": "only a plain approval card carries its id for the buttons of a notice: a push, a command that cannot be read and an input that is no command never do",
+   "desk": {
+    "lane": {
+     "paused": true,
+     "reason": "owner"
+    },
+    "runs": [
+     {
+      "persona_id": "richard",
+      "approvals": [
+       {
+        "id": "p1",
+        "tool": "Bash",
+        "input": "{\"command\": \"go test ./... SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa\"}",
+        "reason": "runtime_ask"
+       },
+       {
+        "id": "p2",
+        "tool": "Bash",
+        "input": "{\"command\": \"git push origin main SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa\"}",
+        "reason": "runtime_ask"
+       },
+       {
+        "id": "p3",
+        "tool": "Read",
+        "input": "{\"file_path\": \"/tmp/a SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa\"}",
+        "reason": "runtime_ask"
+       },
+       {
+        "id": "p4",
+        "tool": "Bash",
+        "input": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+        "reason": "runtime_ask"
+       }
+      ]
+     },
+     {
+      "persona_id": "dinesh",
+      "approvals": [
+       {
+        "id": "p5",
+        "tool": "Bash",
+        "input": "{\"command\": \"go test ./...\"}",
+        "reason": "something_else"
+       }
+      ]
+     }
+    ],
+    "runtimes": {
+     "claude": {
+      "blocked": false
+     }
+    }
+   },
+   "board": {
+    "tasks": [
+     {
+      "id": "t1",
+      "state": "active",
+      "goal_id": "",
+      "attention": "",
+      "waiting_needs_you": false,
+      "attempts": 0,
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "objective": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa objective",
+      "waiting": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa waiting",
+      "blocker": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa blocker",
+      "frozen": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa frozen",
+      "branch": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+     }
+    ],
+    "hires": []
+   },
+   "goals": {
+    "goals": [
+     {
+      "id": "g1",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa note",
+      "auto_approval": {
+       "held_until": null
+      },
+      "tasks": [
+       {
+        "task_id": "t1",
+        "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa"
+       }
+      ]
+     }
+    ]
+   },
+   "rooms": {
+    "rooms": [
+     {
+      "id": "r1",
+      "state": "decided",
+      "task_id": "t1",
+      "attempt": 0,
+      "closed_by": "",
+      "topic": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa topic",
+      "ending": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa ending"
+     }
+    ]
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "richard",
+      "name": "‮Richard⁩"
+     },
+     {
+      "id": "dinesh",
+      "name": "  Dinesh "
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": [],
+    "past_deadline": [],
+    "recent": []
+   },
+   "notices": {
+    "approval:p1": {
+     "title": "Needs your approval",
+     "body": "Richard is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "approval:p2": {
+     "title": "Needs your approval",
+     "body": "Richard is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "approval:p3": {
+     "title": "Needs your approval",
+     "body": "Richard is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "approval:p4": {
+     "title": "Needs your approval",
+     "body": "Richard is waiting for your approval.",
+     "href": "#/inbox"
+    },
+    "approval:p5": {
+     "title": "Needs your approval",
+     "body": "Dinesh is waiting for your approval.",
+     "href": "#/inbox"
+    }
+   },
+   "needs": [
+    "approval:p1",
+    "approval:p2",
+    "approval:p3",
+    "approval:p4",
+    "approval:p5"
+   ],
+   "confirmations": {
+    "as_of_seq": 0,
+    "open": [],
+    "recent": []
+   },
+   "cards": {
+    "approval:p1": "p1",
+    "approval:p3": "p3"
+   },
+   "summary": {
+    "title": "5 things need you",
+    "body": "5 requests waiting.",
+    "href": "#/inbox"
+   }
+  }
+ ]
+}

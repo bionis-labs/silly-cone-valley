@@ -1,0 +1,1031 @@
+{
+ "scenarios": [
+  {
+   "name": "the needs already waiting at the start never notify, a new one does once, and one that goes away and comes back notifies again",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": {
+      "title": "A plan needs you",
+      "body": "A plan is ready for you to read.",
+      "href": "#/goals/g1",
+      "keys": [
+       "goal:g1:plan"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-03T10:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:02:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:03:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": {
+      "title": "A plan needs you",
+      "body": "A plan is ready for you to read.",
+      "href": "#/goals/g1",
+      "keys": [
+       "goal:g1:plan"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a need that arises while the window is focused is seen and never notifies, even after the window loses focus",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": true,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:10",
+     "focused": true,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:02:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "a need that arises within five seconds of leaving the window may be the owner's own doing, so it is held and posted when the five seconds are over if it still waits",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": true,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:03",
+     "focused": false,
+     "needs": [
+      {
+       "key": "task:t1",
+       "kind": "task",
+       "detail": "A task is blocked.",
+       "href": "#/tasks/t1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:04",
+     "focused": false,
+     "needs": [
+      {
+       "key": "task:t1",
+       "kind": "task",
+       "detail": "A task is blocked.",
+       "href": "#/tasks/t1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:06",
+     "focused": false,
+     "needs": [
+      {
+       "key": "task:t1",
+       "kind": "task",
+       "detail": "A task is blocked.",
+       "href": "#/tasks/t1"
+      }
+     ],
+     "expect": {
+      "title": "A task needs you",
+      "body": "A task is blocked.",
+      "href": "#/tasks/t1",
+      "keys": [
+       "task:t1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a need that is resolved inside the five seconds after leaving the window is never posted",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": true,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:02",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:04",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:06",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "a kind that is off never notifies, and switching it on later does not announce what was already there",
+   "disabled": [
+    "plan"
+   ],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null,
+     "disabled": []
+    },
+    {
+     "at": "2026-12-03T10:02:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": {
+      "title": "Ready to push",
+      "body": "A goal is ready to push.",
+      "href": "#/goals/g2",
+      "keys": [
+       "goal:g2:ship"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "during quiet hours needs are held, not lost, and one summary follows when the hours end, naming only what is still waiting",
+   "disabled": [],
+   "quiet": "22:00-07:00",
+   "steps": [
+    {
+     "at": "2026-12-03T21:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T23:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T01:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T03:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T06:59:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T07:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": {
+      "title": "2 things need you",
+      "body": "1 request, 1 push waiting.",
+      "href": "#/inbox",
+      "keys": [
+       "approval:a1",
+       "goal:g2:ship"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-04T07:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "one held need that is still waiting after quiet hours is posted as itself",
+   "disabled": [],
+   "quiet": "22:00-07:00",
+   "steps": [
+    {
+     "at": "2026-12-03T21:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T23:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T07:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": {
+      "title": "A plan needs you",
+      "body": "A plan is ready for you to read.",
+      "href": "#/goals/g1",
+      "keys": [
+       "goal:g1:plan"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a need that is resolved before the quiet hours end is never posted",
+   "disabled": [],
+   "quiet": "22:00-07:00",
+   "steps": [
+    {
+     "at": "2026-12-03T21:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T23:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T07:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T07:01:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "a burst of needs in one moment becomes one summary and a need close behind it waits for the gap",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "approval:a2",
+       "kind": "approval",
+       "detail": "Dinesh is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": {
+      "title": "4 things need you",
+      "body": "2 requests, 1 plan, 1 push waiting.",
+      "href": "#/inbox",
+      "keys": [
+       "approval:a1",
+       "approval:a2",
+       "goal:g1:plan",
+       "goal:g2:ship"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-03T10:01:04",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "approval:a2",
+       "kind": "approval",
+       "detail": "Dinesh is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      },
+      {
+       "key": "task:t1",
+       "kind": "task",
+       "detail": "A task is blocked.",
+       "href": "#/tasks/t1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:09",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "approval:a2",
+       "kind": "approval",
+       "detail": "Dinesh is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      },
+      {
+       "key": "task:t1",
+       "kind": "task",
+       "detail": "A task is blocked.",
+       "href": "#/tasks/t1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:11",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "approval:a2",
+       "kind": "approval",
+       "detail": "Dinesh is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "goal:g2:ship",
+       "kind": "ship",
+       "detail": "A goal is ready to push.",
+       "href": "#/goals/g2"
+      },
+      {
+       "key": "task:t1",
+       "kind": "task",
+       "detail": "A task is blocked.",
+       "href": "#/tasks/t1"
+      }
+     ],
+     "expect": {
+      "title": "A task needs you",
+      "body": "A task is blocked.",
+      "href": "#/tasks/t1",
+      "keys": [
+       "task:t1"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "two needs that arise inside the gap are held together and posted as one summary",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": {
+      "title": "Needs your approval",
+      "body": "Richard is waiting for your approval.",
+      "href": "#/inbox",
+      "keys": [
+       "approval:a1"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-03T10:01:03",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:06",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "hire:tester",
+       "kind": "hire",
+       "detail": "Waiting tasks need someone to be hired.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:01:10",
+     "focused": false,
+     "needs": [
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      },
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "hire:tester",
+       "kind": "hire",
+       "detail": "Waiting tasks need someone to be hired.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": {
+      "title": "2 things need you",
+      "body": "1 plan, 1 hire waiting.",
+      "href": "#/inbox",
+      "keys": [
+       "goal:g1:plan",
+       "hire:tester"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "looking at the window clears what was held, so nothing is posted for what the owner has seen",
+   "disabled": [],
+   "quiet": "22:00-07:00",
+   "steps": [
+    {
+     "at": "2026-12-03T21:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T23:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T23:30:00",
+     "focused": true,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-04T07:00:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    }
+   ]
+  },
+  {
+   "name": "a question or a plan from a persona notifies with its own title, switching questions off silences them, and a summary counts them as questions",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-03T10:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "ask:q1",
+       "kind": "ask",
+       "detail": "Dinesh is waiting for your answer.",
+       "href": "#/questions/q1"
+      }
+     ],
+     "expect": {
+      "title": "A question for you",
+      "body": "Dinesh is waiting for your answer.",
+      "href": "#/questions/q1",
+      "keys": [
+       "ask:q1"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-03T10:05:00",
+     "focused": false,
+     "disabled": [
+      "ask"
+     ],
+     "needs": [
+      {
+       "key": "ask:q1",
+       "kind": "ask",
+       "detail": "Dinesh is waiting for your answer.",
+       "href": "#/questions/q1"
+      },
+      {
+       "key": "ask:q2",
+       "kind": "ask",
+       "detail": "Dinesh proposes a plan.",
+       "href": "#/questions/q2"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:10:00",
+     "focused": false,
+     "disabled": [],
+     "needs": [
+      {
+       "key": "ask:q1",
+       "kind": "ask",
+       "detail": "Dinesh is waiting for your answer.",
+       "href": "#/questions/q1"
+      },
+      {
+       "key": "ask:q2",
+       "kind": "ask",
+       "detail": "Dinesh proposes a plan.",
+       "href": "#/questions/q2"
+      },
+      {
+       "key": "ask:q3",
+       "kind": "ask",
+       "detail": "Richard asks you a question.",
+       "href": "#/questions/q3"
+      },
+      {
+       "key": "approval:a1",
+       "kind": "approval",
+       "detail": "Richard is waiting for your approval.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": {
+      "title": "2 things need you",
+      "body": "1 request, 1 question waiting.",
+      "href": "#/inbox",
+      "keys": [
+       "approval:a1",
+       "ask:q3"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a goal the host answered instead of planning notifies as a plan once, never with the answer's text, and asking for a plan ends it",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-10T10:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-10T10:00:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:answered",
+       "kind": "plan",
+       "detail": "The host answered a goal instead of planning it.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": {
+      "title": "A plan needs you",
+      "body": "The host answered a goal instead of planning it.",
+      "href": "#/goals/g1",
+      "keys": [
+       "goal:g1:answered"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-10T10:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "goal:g1:answered",
+       "kind": "plan",
+       "detail": "The host answered a goal instead of planning it.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-10T10:05:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    }
+   ]
+  }
+ ]
+}

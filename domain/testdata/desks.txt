@@ -1,0 +1,16 @@
+pitch-deck host
+stealth-garage-1-1 dinesh
+stealth-garage-1-2 jared
+stealth-garage-1-3 jianyang
+stealth-garage-1-4 monica
+stealth-garage-2-1 richard
+stealth-garage-2-2 bighead
+stealth-garage-2-3 carla
+stealth-garage-2-4 gabe
+stealth-garage-3-1 gwart
+stealth-garage-3-2 russ
+stealth-garage-3-3 john
+goethe gilfoyle
+bansuri laurie
+fife laflamme
+stealth-garage-3-4 spare

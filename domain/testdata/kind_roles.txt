@@ -1,0 +1,3 @@
+code: builder qa devops ux
+document: architect builder pm qa legal growth devops ux
+research: researcher pm growth legal ux

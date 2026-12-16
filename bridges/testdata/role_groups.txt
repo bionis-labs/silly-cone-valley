@@ -1,0 +1,11 @@
+host	host	-
+architect	builder	memory_builder,compact_builder
+pm	builder	memory_builder,compact_builder,memory_research
+builder	builder	memory_builder,compact_builder
+qa	builder	memory_builder,compact_builder
+reviewer	reviewer	memory_reviewer
+researcher	builder	memory_research
+legal	builder	memory_builder,compact_builder,memory_research
+growth	builder	memory_builder,compact_builder,memory_research
+devops	builder	memory_builder,compact_builder
+ux	builder	memory_builder,compact_builder,memory_research

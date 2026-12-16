@@ -1,0 +1,495 @@
+import { behind, itemsOf, orderOf, type Box, type Item } from "./citydepth.ts";
+import { project, type CityLayout } from "./citycamera.ts";
+import type { Car } from "./citylife.ts";
+import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
+import { hash32, shapeOf, type Tone } from "./cityshape.ts";
+import { darken, lighten, mix } from "./colour.ts";
+
+export type Palette = {
+  night: boolean;
+  bg: string;
+  text: string;
+  line: string;
+  road: string;
+  pave: string;
+  neutral: string;
+  tints: [string, string, string];
+  toys: string[];
+  grass: string;
+  leaf: string;
+  trunk: string;
+  window: string;
+  glow: string;
+  quiet: string;
+  warm: string;
+  hot: string;
+};
+
+type Tri = { top: string; left: string; right: string; glassLeft: string; glassRight: string };
+type Colours = { body: Tri; base: Tri; roof: Tri; accent: Tri };
+
+export type Face = { points: [number, number][] };
+export type Pick = { building: number; faces: Face[]; depth: number };
+export type Visible = { index: number; x0: number; y0: number; x1: number; y1: number };
+export type Frame = { picks: Pick[]; visible: Visible[]; quarter: number };
+export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[] };
+
+const WINDOW_LIT_NIGHT = 55;
+
+const paletteMemo = new Map<string, Palette>();
+
+export function readPalette(style: { getPropertyValue: (name: string) => string }, night: boolean): Palette {
+  const get = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  const bg = get("--bg", night ? "#060c14" : "#f4f8fd");
+  const primary = get("--primary", "#1668c2");
+  const accent = get("--accent", "#0092a7");
+  const muted = get("--muted", "#566a85");
+  const text = get("--text", "#0d1f35");
+  const success = get("--success", "#2e8f4e");
+  const sunken = get("--sunken", bg);
+  const key = [night, bg, primary, accent, muted, text, success, sunken, get("--border-strong", "#748aa6")].join("|");
+  const known = paletteMemo.get(key);
+  if (known !== undefined) return known;
+  const road = night ? mix(bg, muted, 0.22) : mix(bg, muted, 0.3);
+  const made: Palette = {
+    night,
+    bg,
+    text,
+    line: get("--border-strong", "#748aa6"),
+    road,
+    pave: night ? mix(road, text, 0.3) : lighten(road, 0.62),
+    neutral: night ? mix(muted, bg, 0.35) : lighten(mix(muted, bg, 0.2), 0.35),
+    tints: [primary, accent, mix(primary, accent, 0.5)],
+    toys: ["#e8826b", "#e9c46a", "#7bc8a4", "#a99bd6", "#6fb4e8"].map((toy) => mix(toy, primary, night ? 0.18 : 0.12)),
+    grass: mix(success, night ? bg : "#ffffff", night ? 0.55 : 0.4),
+    leaf: mix(success, accent, 0.2),
+    trunk: mix("#7a5638", muted, 0.25),
+    window: night ? "#ffd479" : "#ffe7a6",
+    glow: "#ffc861",
+    quiet: mix(muted, bg, night ? 0.45 : 0.3),
+    warm: primary,
+    hot: accent,
+  };
+  if (paletteMemo.size > 8) paletteMemo.clear();
+  paletteMemo.set(key, made);
+  return made;
+}
+
+export function heatOf(churn: number): number {
+  if (churn <= 0) return 0;
+  return Math.round(Math.min(1, Math.log2(1 + churn) / 14) * 10) / 10;
+}
+
+const triMemo = new Map<string, Tri>();
+
+function triOf(colour: string, night: boolean): Tri {
+  const key = `${colour}${night ? "n" : "d"}`;
+  const known = triMemo.get(key);
+  if (known !== undefined) return known;
+  const left = night ? darken(colour, 0.06) : colour;
+  const right = darken(colour, night ? 0.4 : 0.3);
+  const made: Tri = { top: lighten(colour, night ? 0.14 : 0.24), left, right, glassLeft: darken(left, 0.4), glassRight: darken(right, 0.35) };
+  if (triMemo.size > 4000) triMemo.clear();
+  triMemo.set(key, made);
+  return made;
+}
+
+const colourMemo = new WeakMap<Palette, WeakMap<Building, Colours>>();
+
+function coloursOf(palette: Palette, b: Building): Colours {
+  let byBuilding = colourMemo.get(palette);
+  if (byBuilding === undefined) {
+    byBuilding = new WeakMap();
+    colourMemo.set(palette, byBuilding);
+  }
+  const known = byBuilding.get(b);
+  if (known !== undefined) return known;
+  const index = hash32(`${b.root}/${b.folder}`) % 3;
+  const tint = palette.tints[index];
+  const body = mix(palette.neutral, tint, 0.1 + 0.42 * heatOf(b.churn));
+  const toy = hash32(`${b.root}/${b.path}`);
+  const made: Colours = {
+    body: triOf(body, palette.night),
+    base: triOf(darken(body, 0.16), palette.night),
+    roof: triOf(mix(palette.toys[toy % palette.toys.length], body, 0.3), palette.night),
+    accent: triOf(palette.toys[(toy >>> 5) % palette.toys.length], palette.night),
+  };
+  byBuilding.set(b, made);
+  return made;
+}
+
+type Geo = { ratio: number; s: number; c: number; w: number; h: number; lift: number; px: (x: number, y: number, z: number) => [number, number] };
+
+function geoOf(layout: CityLayout, ratio: number): Geo {
+  const { cam, scale, lift, shift } = layout;
+  const ox = layout.w / 2 - (cam.x * layout.c - cam.y * layout.s) * scale;
+  const oy = layout.h / 2 + shift - (cam.x * layout.s + cam.y * layout.c) * scale * SQUASH_RATIO;
+  const snap = (v: number) => Math.round(v * ratio) / ratio;
+  return {
+    ratio,
+    s: layout.s,
+    c: layout.c,
+    w: layout.w,
+    h: layout.h,
+    lift,
+    px: (x, y, z) => [snap(ox + (x * layout.c - y * layout.s) * scale), snap(oy + (x * layout.s + y * layout.c) * scale * SQUASH_RATIO - z * lift)],
+  };
+}
+
+function quad(ctx: CanvasRenderingContext2D, colour: string, stroke: boolean, a: [number, number], b: [number, number], c: [number, number], d: [number, number]) {
+  ctx.beginPath();
+  ctx.moveTo(a[0], a[1]);
+  ctx.lineTo(b[0], b[1]);
+  ctx.lineTo(c[0], c[1]);
+  ctx.lineTo(d[0], d[1]);
+  ctx.closePath();
+  ctx.fillStyle = colour;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = colour;
+    ctx.stroke();
+  }
+}
+
+type BoxStyle = { tri: Tri; stroke: boolean; windows: boolean; lit: boolean; night: boolean; window: string; seed: number };
+
+function side(ctx: CanvasRenderingContext2D, g: Geo, ax: number, ay: number, bx: number, by: number, z0: number, z1: number, nx: number, ny: number, style: BoxStyle) {
+  if (nx * g.s + ny * g.c <= 1e-6) return;
+  const left = nx * g.c - ny * g.s <= 0;
+  quad(ctx, left ? style.tri.left : style.tri.right, style.stroke, g.px(ax, ay, z0), g.px(bx, by, z0), g.px(bx, by, z1), g.px(ax, ay, z1));
+  if (!style.windows) return;
+  const dx = Math.sign(bx - ax);
+  const dy = Math.sign(by - ay);
+  const n = Math.abs(bx - ax) + Math.abs(by - ay);
+  const faceId = nx * 3 + ny + 7;
+  const dark = new Path2D();
+  const warm = new Path2D();
+  let any = false;
+  for (let i = 1; i + 1 <= n; i += 2) {
+    for (let z = z0 + 1; z + 1 <= z1; z += 2) {
+      const pick = (Math.imul(style.seed ^ Math.imul(i + 1, 2654435761) ^ Math.imul(z + 1, 40503) ^ (faceId * 97), 0x9e3779b1) >>> 0) % 100;
+      const on = style.lit || (style.night && pick < WINDOW_LIT_NIGHT);
+      const path = on ? warm : dark;
+      const p = g.px(ax + dx * i, ay + dy * i, z);
+      const q = g.px(ax + dx * (i + 1), ay + dy * (i + 1), z);
+      const r = g.px(ax + dx * (i + 1), ay + dy * (i + 1), z + 1);
+      const t = g.px(ax + dx * i, ay + dy * i, z + 1);
+      path.moveTo(p[0], p[1]);
+      path.lineTo(q[0], q[1]);
+      path.lineTo(r[0], r[1]);
+      path.lineTo(t[0], t[1]);
+      path.closePath();
+      any = true;
+    }
+  }
+  if (!any) return;
+  ctx.fillStyle = left ? style.tri.glassLeft : style.tri.glassRight;
+  ctx.fill(dark);
+  ctx.fillStyle = style.window;
+  ctx.fill(warm);
+}
+
+function drawBox(ctx: CanvasRenderingContext2D, g: Geo, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, style: BoxStyle) {
+  side(ctx, g, x1, y0, x1, y1, z0, z1, 1, 0, style);
+  side(ctx, g, x0, y0, x0, y1, z0, z1, -1, 0, style);
+  side(ctx, g, x0, y1, x1, y1, z0, z1, 0, 1, style);
+  side(ctx, g, x0, y0, x1, y0, z0, z1, 0, -1, style);
+  quad(ctx, style.tri.top, style.stroke, g.px(x0, y0, z1), g.px(x1, y0, z1), g.px(x1, y1, z1), g.px(x0, y1, z1));
+}
+
+const toneOf = (colours: Colours, tone: Tone): Tri => colours[tone];
+
+export const anchorOf = (layout: CityLayout, b: Building): [number, number] => project(layout, b.footprint.x + b.footprint.w / 2, b.footprint.y + b.footprint.d / 2, shapeOf(b).top);
+
+function drawSlab(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
+  const { city, palette, layout } = scene;
+  const m = MARGIN;
+  const c = 3;
+  const x0 = -m;
+  const y0 = -m;
+  const x1 = city.world.w + m;
+  const y1 = city.world.d + m;
+  const ring: [number, number][] = [
+    [x0 + c, y0],
+    [x1 - c, y0],
+    [x1, y0 + c],
+    [x1, y1 - c],
+    [x1 - c, y1],
+    [x0 + c, y1],
+    [x0, y1 - c],
+    [x0, y0 + c],
+  ];
+  const tri = triOf(palette.road, palette.night);
+  if (palette.night) {
+    const [cx, cy] = g.px(city.world.w / 2, city.world.d / 2, 0);
+    const radius = (city.world.w + city.world.d) * layout.scale * 0.55;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    glow.addColorStop(0, `${palette.tints[1]}33`);
+    glow.addColorStop(1, `${palette.tints[1]}00`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, g.w, g.h);
+  }
+  ctx.save();
+  ctx.shadowColor = palette.night ? "rgba(0,0,0,0.6)" : "rgba(20,30,50,0.28)";
+  ctx.shadowBlur = 30 * g.ratio;
+  ctx.shadowOffsetY = 16 * g.ratio;
+  ctx.beginPath();
+  ring.forEach(([x, y], i) => {
+    const p = g.px(x, y, -SLAB_DEPTH);
+    if (i === 0) ctx.moveTo(p[0], p[1]);
+    else ctx.lineTo(p[0], p[1]);
+  });
+  ctx.closePath();
+  ctx.fillStyle = tri.right;
+  ctx.fill();
+  ctx.restore();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, ay] = ring[i];
+    const [bx, by] = ring[(i + 1) % ring.length];
+    const nx = by - ay;
+    const ny = ax - bx;
+    const length = Math.hypot(nx, ny);
+    if ((nx / length) * g.s + (ny / length) * g.c <= 1e-6) continue;
+    const left = (nx / length) * g.c - (ny / length) * g.s <= 0;
+    quad(ctx, left ? tri.left : tri.right, true, g.px(ax, ay, -SLAB_DEPTH), g.px(bx, by, -SLAB_DEPTH), g.px(bx, by, 0), g.px(ax, ay, 0));
+  }
+  ctx.beginPath();
+  ring.forEach(([x, y], i) => {
+    const p = g.px(x, y, 0);
+    if (i === 0) ctx.moveTo(p[0], p[1]);
+    else ctx.lineTo(p[0], p[1]);
+  });
+  ctx.closePath();
+  ctx.fillStyle = palette.road;
+  ctx.fill();
+  ctx.strokeStyle = palette.road;
+  ctx.stroke();
+}
+
+function levelOf(scale: number): 0 | 1 | 2 {
+  return scale < 1.4 ? 0 : scale < 2.4 ? 1 : 2;
+}
+
+function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: Item, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
+  const { palette } = scene;
+  const colours = coloursOf(palette, item.building);
+  const stroke = level >= 1;
+  const b = item.box;
+  if (item.kind === "pad") {
+    const plaza = hash32(`${item.building.root}/${item.building.path}`) % 3 === 0;
+    const tri = triOf(plaza ? palette.pave : mix(palette.pave, palette.grass, 0.65), palette.night);
+    drawBox(ctx, g, b.x0, b.y0, b.x1, b.y1, b.z0, b.z1, { tri, stroke, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 });
+    return;
+  }
+  if (item.kind === "building") {
+    const shape = shapeOf(item.building);
+    const lit = litSet.has(item.building.id);
+    for (const part of shape.parts) {
+      const tri = toneOf(colours, part.tone);
+      drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows: part.windows && level === 2, lit, night: palette.night, window: palette.window, seed: shape.seed });
+    }
+    return;
+  }
+  const prop = item.prop!;
+  const plain = { stroke, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 };
+  const x = prop.x;
+  const y = prop.y;
+  if (prop.kind === "tree") {
+    quad(ctx, palette.grass, stroke, g.px(x + 0.1, y + 0.1, GROUND), g.px(x + 0.9, y + 0.1, GROUND), g.px(x + 0.9, y + 0.9, GROUND), g.px(x + 0.1, y + 0.9, GROUND));
+    drawBox(ctx, g, x + 0.38, y + 0.38, x + 0.62, y + 0.62, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
+    const leaf = triOf((prop.seed >>> 6) % 2 === 0 ? palette.leaf : lighten(palette.leaf, 0.14), palette.night);
+    drawBox(ctx, g, x + 0.08, y + 0.08, x + 0.92, y + 0.92, GROUND + 1, GROUND + 2, { ...plain, tri: leaf });
+    drawBox(ctx, g, x + 0.26, y + 0.26, x + 0.74, y + 0.74, GROUND + 2, GROUND + 3, { ...plain, tri: leaf });
+  } else if (prop.kind === "lamp") {
+    drawBox(ctx, g, x + 0.42, y + 0.42, x + 0.58, y + 0.58, GROUND, GROUND + 2, { ...plain, tri: triOf(mix(palette.text, palette.bg, 0.35), palette.night) });
+    drawBox(ctx, g, x + 0.3, y + 0.3, x + 0.7, y + 0.7, GROUND + 2, GROUND + 3, { ...plain, tri: triOf(palette.window, palette.night) });
+    if (palette.night && level === 2) {
+      const [cx, cy] = g.px(x + 0.5, y + 0.5, GROUND + 2.5);
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 3.2 * scene.layout.scale);
+      glow.addColorStop(0, "rgba(255,200,97,0.38)");
+      glow.addColorStop(1, "rgba(255,200,97,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - 4 * scene.layout.scale, cy - 4 * scene.layout.scale, 8 * scene.layout.scale, 8 * scene.layout.scale);
+    }
+  } else {
+    drawBox(ctx, g, x + 0.12, y + 0.12, x + 0.88, y + 0.88, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.leaf, palette.night) });
+  }
+}
+
+function pixelBounds(g: Geo, b: Box): [number, number, number, number] {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const x of [b.x0, b.x1]) {
+    for (const y of [b.y0, b.y1]) {
+      const top = g.px(x, y, b.z1);
+      const bottom = g.px(x, y, b.z0);
+      x0 = Math.min(x0, top[0]);
+      x1 = Math.max(x1, top[0]);
+      y0 = Math.min(y0, top[1]);
+      y1 = Math.max(y1, bottom[1]);
+    }
+  }
+  return [x0, y0, x1, y1];
+}
+
+function pickFaces(g: Geo, b: Building, top: number): Face[] {
+  const { x, y, w, d } = b.footprint;
+  const faces: Face[] = [{ points: [g.px(x, y, top), g.px(x + w, y, top), g.px(x + w, y + d, top), g.px(x, y + d, top)] }];
+  const sides: [number, number, number, number, number, number][] = [
+    [x + w, y, x + w, y + d, 1, 0],
+    [x, y, x, y + d, -1, 0],
+    [x, y + d, x + w, y + d, 0, 1],
+    [x, y, x + w, y, 0, -1],
+  ];
+  for (const [ax, ay, bx, by, nx, ny] of sides) if (nx * g.s + ny * g.c > 1e-6) faces.push({ points: [g.px(ax, ay, GROUND), g.px(bx, by, GROUND), g.px(bx, by, top), g.px(ax, ay, top)] });
+  return faces;
+}
+
+export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
+  const { city, layout } = scene;
+  const g = geoOf(layout, scene.ratio);
+  const quarter = Math.round(layout.cam.r);
+  ctx.clearRect(0, 0, layout.w, layout.h);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1;
+  drawSlab(ctx, g, scene);
+  const items = itemsOf(city);
+  const order = orderOf(city, quarter);
+  const level = levelOf(layout.scale);
+  const litSet = new Set(scene.lit.map((entry) => entry.building));
+  const picks: Pick[] = [];
+  const visible: Visible[] = [];
+  const pad = 2;
+  for (const index of order) {
+    const item = items[index];
+    if (item.kind === "prop" && level < 2) continue;
+    const [x0, y0, x1, y1] = pixelBounds(g, item.box);
+    if (x1 < -pad || x0 > layout.w + pad || y1 < -pad || y0 > layout.h + pad) continue;
+    paintItem(ctx, g, scene, item, level, litSet);
+    visible.push({ index, x0, y0, x1, y1 });
+    if (item.kind === "building") picks.push({ building: item.building.id, faces: pickFaces(g, item.building, item.box.z1), depth: picks.length });
+  }
+  drawLabels(ctx, g, scene);
+  return { picks, visible, quarter };
+}
+
+export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame: Frame) {
+  const { city, layout, palette } = scene;
+  const g = geoOf(layout, scene.ratio);
+  const items = itemsOf(city);
+  const level = levelOf(layout.scale);
+  const litSet = new Set(scene.lit.map((entry) => entry.building));
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 1;
+  for (const car of scene.cars) {
+    const box: Box = { x0: car.x0, y0: car.y0, x1: car.x1, y1: car.y1, z0: 0, z1: 1 };
+    const [bx0, by0, bx1, by1] = pixelBounds(g, box);
+    if (bx1 < 0 || bx0 > layout.w || by1 < 0 || by0 > layout.h) continue;
+    const tri = triOf(car.warm ? palette.window : palette.tints[car.tone % 3], palette.night);
+    drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, 1, { tri, stroke: level >= 1, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx0 - 1, by0 - 1, bx1 - bx0 + 2, by1 - by0 + 2);
+    ctx.clip();
+    for (const entry of frame.visible) {
+      if (entry.x1 < bx0 || entry.x0 > bx1 || entry.y1 < by0 || entry.y0 > by1) continue;
+      const item = items[entry.index];
+      if (item.kind === "prop" && level < 2) continue;
+      if (behind(box, item.box, frame.quarter) < 0) paintItem(ctx, g, scene, item, level, litSet);
+    }
+    ctx.restore();
+  }
+  for (const entry of scene.lit) {
+    const b = city.buildings[entry.building];
+    const [x, y] = anchorOf(layout, b);
+    const radius = Math.max(16, layout.scale * Math.max(b.footprint.w, b.footprint.d) * 1.6);
+    const glow = ctx.createRadialGradient(x, y + radius * 0.3, 0, x, y + radius * 0.3, radius);
+    glow.addColorStop(0, "rgba(255,200,97,0.34)");
+    glow.addColorStop(1, "rgba(255,200,97,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - radius, y - radius * 0.7, radius * 2, radius * 2);
+    const tip = Math.round(y - 12);
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x) - 4, tip - 8);
+    ctx.lineTo(Math.round(x) + 4, tip - 8);
+    ctx.lineTo(Math.round(x), tip);
+    ctx.closePath();
+    ctx.fillStyle = palette.glow;
+    ctx.fill();
+  }
+  for (const id of [scene.selected, scene.hover]) if (id !== null) outline(ctx, g, scene, id);
+}
+
+function outline(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, id: number) {
+  const b = scene.city.buildings[id];
+  const { x, y, w, d } = b.footprint;
+  const top = shapeOf(b).top;
+  const corners: [number, number][] = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
+  ctx.strokeStyle = scene.palette.text;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  corners.forEach(([cx, cy], i) => {
+    const p = g.px(cx, cy, top);
+    if (i === 0) ctx.moveTo(p[0], p[1]);
+    else ctx.lineTo(p[0], p[1]);
+  });
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  for (const [cx, cy] of corners) {
+    const near = g.px(cx, cy, GROUND);
+    const far = g.px(cx, cy, top);
+    ctx.moveTo(near[0], near[1]);
+    ctx.lineTo(far[0], far[1]);
+  }
+  ctx.globalAlpha = 0.5;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 1;
+}
+
+function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
+  const { city, palette } = scene;
+  ctx.font = "600 12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  let drawn = 0;
+  for (const district of city.districts) {
+    if (district.depth > 1 || district.files === 0 || drawn >= 30) continue;
+    const r = district.rect;
+    const corners = [g.px(r.x, r.y, 0), g.px(r.x + r.w, r.y, 0), g.px(r.x + r.w, r.y + r.d, 0), g.px(r.x, r.y + r.d, 0)];
+    const width = Math.max(...corners.map((p) => p[0])) - Math.min(...corners.map((p) => p[0]));
+    const label = district.name;
+    if (width < ctx.measureText(label).width * 1.6 + 24) continue;
+    const front = corners.reduce((best, p) => (p[1] > best[1] ? p : best), corners[0]);
+    const x = Math.round(front[0]);
+    const y = Math.round(front[1] + 11);
+    if (x < 0 || x > g.w || y < 0 || y > g.h) continue;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = palette.bg;
+    ctx.strokeText(label, x, y);
+    ctx.fillStyle = palette.text;
+    ctx.fillText(label, x, y);
+    drawn += 1;
+  }
+  ctx.lineWidth = 1;
+}
+
+function inside(poly: readonly [number, number][], x: number, y: number): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+export function pickAt(picks: readonly Pick[], x: number, y: number): number | null {
+  for (let i = picks.length - 1; i >= 0; i--) if (picks[i].faces.some((face) => inside(face.points, x, y))) return picks[i].building;
+  return null;
+}

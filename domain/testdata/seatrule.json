@@ -1,0 +1,1862 @@
+[
+	{
+		"name": "the default full roster",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "architect",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "bighead",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "carla",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gabe",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gwart",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jianyang",
+				"role": "qa",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laurie",
+				"role": "researcher",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "russ",
+				"role": "growth",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laflamme",
+				"role": "legal",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "john",
+				"role": "devops",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "richard",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "bighead",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "carla",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "gabe",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "gwart",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "goethe"
+			},
+			{
+				"id": "jianyang",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "laurie",
+				"desk": "bansuri"
+			},
+			{
+				"id": "russ",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "laflamme",
+				"desk": "fife"
+			},
+			{
+				"id": "john",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "monica",
+				"desk": "stealth-garage-1-4"
+			}
+		]
+	},
+	{
+		"name": "the host alone",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			}
+		]
+	},
+	{
+		"name": "the host and one custom persona sit at the spare desk",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	},
+	{
+		"name": "a custom sixteenth persona fills the last desk",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "architect",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "bighead",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "carla",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gabe",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gwart",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jianyang",
+				"role": "qa",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laurie",
+				"role": "researcher",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "russ",
+				"role": "growth",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laflamme",
+				"role": "legal",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "john",
+				"role": "devops",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "richard",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "bighead",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "carla",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "gabe",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "gwart",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "goethe"
+			},
+			{
+				"id": "jianyang",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "laurie",
+				"desk": "bansuri"
+			},
+			{
+				"id": "russ",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "laflamme",
+				"desk": "fife"
+			},
+			{
+				"id": "john",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "monica",
+				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	},
+	{
+		"name": "a custom persona made host, the old host demoted",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "architect",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "bighead",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "carla",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gabe",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gwart",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jianyang",
+				"role": "qa",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laurie",
+				"role": "researcher",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "russ",
+				"role": "growth",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laflamme",
+				"role": "legal",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "john",
+				"role": "devops",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "host",
+				"desk": "stealth-garage-1-1",
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "richard",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "bighead",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "carla",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "gabe",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "gwart",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "goethe"
+			},
+			{
+				"id": "jianyang",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "laurie",
+				"desk": "bansuri"
+			},
+			{
+				"id": "russ",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "laflamme",
+				"desk": "fife"
+			},
+			{
+				"id": "john",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "monica",
+				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "celeste",
+				"desk": "pitch-deck"
+			}
+		]
+	},
+	{
+		"name": "a pack persona made host, the old host and a custom persona take the spare and the vacated desks",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "bighead",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "carla",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gabe",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gwart",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jianyang",
+				"role": "qa",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laurie",
+				"role": "researcher",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "russ",
+				"role": "growth",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laflamme",
+				"role": "legal",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "john",
+				"role": "devops",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "richard",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "bighead",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "carla",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "gabe",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "gwart",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "goethe"
+			},
+			{
+				"id": "jianyang",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "laurie",
+				"desk": "bansuri"
+			},
+			{
+				"id": "russ",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "laflamme",
+				"desk": "fife"
+			},
+			{
+				"id": "john",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "monica",
+				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-2-1"
+			}
+		]
+	},
+	{
+		"name": "a pack persona made host, nobody takes the vacated desk",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "bighead",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "carla",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gabe",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gwart",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jianyang",
+				"role": "qa",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laurie",
+				"role": "researcher",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "russ",
+				"role": "growth",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laflamme",
+				"role": "legal",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "john",
+				"role": "devops",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "richard",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "bighead",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "carla",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "gabe",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "gwart",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "goethe"
+			},
+			{
+				"id": "jianyang",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "laurie",
+				"desk": "bansuri"
+			},
+			{
+				"id": "russ",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "laflamme",
+				"desk": "fife"
+			},
+			{
+				"id": "john",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "monica",
+				"desk": "stealth-garage-1-4"
+			}
+		]
+	},
+	{
+		"name": "an explicit desk for a custom persona",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "fife",
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "celeste",
+				"desk": "fife"
+			}
+		]
+	},
+	{
+		"name": "an explicit desk on the desk of a pack persona who is not hired",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "stealth-garage-1-1",
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-1-1"
+			}
+		]
+	},
+	{
+		"name": "a swap leaves both with explicit desks",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "architect",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": "stealth-garage-1-1",
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": "stealth-garage-1-2",
+				"home": false
+			},
+			{
+				"id": "bighead",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "carla",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gabe",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gwart",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jianyang",
+				"role": "qa",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laurie",
+				"role": "researcher",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "russ",
+				"role": "growth",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laflamme",
+				"role": "legal",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "john",
+				"role": "devops",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "richard",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "bighead",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "carla",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "gabe",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "gwart",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "goethe"
+			},
+			{
+				"id": "jianyang",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "laurie",
+				"desk": "bansuri"
+			},
+			{
+				"id": "russ",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "laflamme",
+				"desk": "fife"
+			},
+			{
+				"id": "john",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "monica",
+				"desk": "stealth-garage-1-4"
+			}
+		]
+	},
+	{
+		"name": "the spare desk taken on purpose",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "architect",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "bighead",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "carla",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gabe",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gwart",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jianyang",
+				"role": "qa",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laurie",
+				"role": "researcher",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "russ",
+				"role": "growth",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "laflamme",
+				"role": "legal",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "john",
+				"role": "devops",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "stealth-garage-3-4",
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "richard",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "bighead",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "carla",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "gabe",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "gwart",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "goethe"
+			},
+			{
+				"id": "jianyang",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "laurie",
+				"desk": "bansuri"
+			},
+			{
+				"id": "russ",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "laflamme",
+				"desk": "fife"
+			},
+			{
+				"id": "john",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "monica",
+				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	},
+	{
+		"name": "an explicit desk on a hired pack persona's own desk sends them to the spare desk",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "richard",
+				"role": "architect",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "jared",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "stealth-garage-1-1",
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "richard",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "jared",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	},
+	{
+		"name": "an explicit desk of a sent-home persona is ignored",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "stealth-garage-1-1",
+				"home": true
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			}
+		]
+	},
+	{
+		"name": "the host desk is never an explicit desk of someone else",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "pitch-deck",
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	},
+	{
+		"name": "two explicit claims on one desk: the first in roster order wins",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "bansuri",
+				"home": false
+			},
+			{
+				"id": "guest-a",
+				"role": "qa",
+				"desk": "bansuri",
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "celeste",
+				"desk": "bansuri"
+			},
+			{
+				"id": "guest-a",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	},
+	{
+		"name": "personas with no desk of their own take absent desks after the spare desk",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-a",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-b",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-c",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-d",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "guest-a",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "guest-b",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "guest-c",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "guest-d",
+				"desk": "stealth-garage-1-3"
+			}
+		]
+	},
+	{
+		"name": "a roster with no host leaves the host desk empty",
+		"roster": [
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	},
+	{
+		"name": "sixteen custom personas fill every desk",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-a",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-b",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-c",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-d",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-e",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-f",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-g",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-h",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-i",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-j",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-k",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-l",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-m",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-n",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-o",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "guest-a",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "guest-b",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "guest-c",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "guest-d",
+				"desk": "stealth-garage-1-3"
+			},
+			{
+				"id": "guest-e",
+				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "guest-f",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "guest-g",
+				"desk": "stealth-garage-2-2"
+			},
+			{
+				"id": "guest-h",
+				"desk": "stealth-garage-2-3"
+			},
+			{
+				"id": "guest-i",
+				"desk": "stealth-garage-2-4"
+			},
+			{
+				"id": "guest-j",
+				"desk": "stealth-garage-3-1"
+			},
+			{
+				"id": "guest-k",
+				"desk": "stealth-garage-3-2"
+			},
+			{
+				"id": "guest-l",
+				"desk": "stealth-garage-3-3"
+			},
+			{
+				"id": "guest-m",
+				"desk": "goethe"
+			},
+			{
+				"id": "guest-n",
+				"desk": "bansuri"
+			},
+			{
+				"id": "guest-o",
+				"desk": "fife"
+			}
+		]
+	},
+	{
+		"name": "a pack host, the old host, a custom persona and two guests: spare, then the vacated desk, then the absent desks",
+		"roster": [
+			{
+				"id": "richard",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "erlich",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-a",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-b",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "richard",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "erlich",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-2-1"
+			},
+			{
+				"id": "guest-a",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "guest-b",
+				"desk": "stealth-garage-1-2"
+			}
+		]
+	},
+	{
+		"name": "an explicit desk leaves its own desk vacated and a second pack host vacates another: vacated desks in desk order before absent ones",
+		"roster": [
+			{
+				"id": "jared",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": "fife",
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-a",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-b",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-c",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "jared",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "dinesh",
+				"desk": "fife"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "guest-a",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "guest-b",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "guest-c",
+				"desk": "stealth-garage-1-3"
+			}
+		]
+	},
+	{
+		"name": "a hired pack persona's own desk is taken by an explicit claim, the absent desks come last",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "dinesh",
+				"role": "builder",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "stealth-garage-1-1",
+				"home": false
+			},
+			{
+				"id": "guest-a",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-b",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "dinesh",
+				"desk": "stealth-garage-3-4"
+			},
+			{
+				"id": "celeste",
+				"desk": "stealth-garage-1-1"
+			},
+			{
+				"id": "guest-a",
+				"desk": "stealth-garage-1-2"
+			},
+			{
+				"id": "guest-b",
+				"desk": "stealth-garage-1-3"
+			}
+		]
+	},
+	{
+		"name": "an explicit claim on a booth displaces its pack owner",
+		"roster": [
+			{
+				"id": "erlich",
+				"role": "host",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "celeste",
+				"role": "pm",
+				"desk": "goethe",
+				"home": false
+			},
+			{
+				"id": "gilfoyle",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			}
+		],
+		"seats": [
+			{
+				"id": "erlich",
+				"desk": "pitch-deck"
+			},
+			{
+				"id": "celeste",
+				"desk": "goethe"
+			},
+			{
+				"id": "gilfoyle",
+				"desk": "stealth-garage-3-4"
+			}
+		]
+	}
+]

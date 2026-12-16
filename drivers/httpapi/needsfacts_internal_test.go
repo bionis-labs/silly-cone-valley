@@ -1,0 +1,67 @@
+package httpapi
+
+import (
+	"encoding/json/v2"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+)
+
+type fixtureNotice struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	Href  string `json:"href"`
+}
+
+func (n fixtureNotice) notice() domain.Notice {
+	return domain.Notice{Title: n.Title, Body: n.Body, Href: n.Href}
+}
+
+func TestNeedFacts_TheWireSnapshotsOfTheSharedFixtureGiveTheSameNeedsAndTheSameWordsTheInboxPagesShow(t *testing.T) {
+	raw, err := os.ReadFile("../../domain/testdata/needs_wire.json")
+	require.NoError(t, err)
+	var file struct {
+		Secret string `json:"secret"`
+		Cases  []struct {
+			Name    string                   `json:"name"`
+			Desk    deskResponse             `json:"desk"`
+			Board   boardResponse            `json:"board"`
+			Goals   goalsResponse            `json:"goals"`
+			Rooms   roomsResponse            `json:"rooms"`
+			Roster  rosterSnapshotResponse   `json:"roster"`
+			Asks    asksResponse             `json:"asks"`
+			Confirm confirmationsDTO         `json:"confirmations"`
+			Needs   []string                 `json:"needs"`
+			Notices map[string]fixtureNotice `json:"notices"`
+			Cards   map[string]string        `json:"cards"`
+			Summary *fixtureNotice           `json:"summary"`
+		} `json:"cases"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &file))
+	require.NotEmpty(t, file.Cases)
+	require.NotEmpty(t, file.Secret)
+	for _, c := range file.Cases {
+		t.Run(c.Name, func(t *testing.T) {
+			needs := domain.NeedsOf(needFactsOf(c.Desk, c.Board, c.Goals, c.Rooms, c.Roster, c.Asks, c.Confirm))
+			var keys []string
+			for _, need := range needs {
+				keys = append(keys, need.Key)
+				notice := domain.NoticeOf([]domain.Need{need})
+				want := c.Notices[need.Key].notice()
+				want.Card = c.Cards[need.Key]
+				require.Equal(t, want, notice, need.Key)
+				require.NotContains(t, notice.Title+notice.Body+notice.Href, "SECRET", need.Key)
+			}
+			require.ElementsMatch(t, c.Needs, keys)
+			if c.Summary != nil {
+				summary := domain.NoticeOf(needs)
+				require.Equal(t, c.Summary.notice(), summary)
+				require.False(t, strings.Contains(summary.Title+summary.Body, "SECRET"))
+			}
+		})
+	}
+}

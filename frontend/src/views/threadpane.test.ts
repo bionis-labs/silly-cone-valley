@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import type { Thread, ThreadItem } from "../api.ts";
+import { Store } from "../store.ts";
+import { installPage } from "../testing/pageenv.ts";
+import { TestElement } from "../testing/testdom.ts";
+import { readFileSync } from "node:fs";
+import { parseAskList, type AskList } from "../askmodel.ts";
+import { createThreadPane, type ThreadPaneOptions } from "./threadpane.ts";
+
+const page = installPage();
+
+class QuietEventSource {
+  static readonly CLOSED = 2;
+  readyState = 1;
+  addEventListener() {}
+  close() {
+    this.readyState = QuietEventSource.CLOSED;
+  }
+}
+(globalThis as unknown as { EventSource: typeof QuietEventSource }).EventSource = QuietEventSource;
+
+const item = (seq: number, kind: string, text: string, extra: Record<string, unknown> = {}) => ({ seq, at: null, run_id: "r1", message_id: `m${seq}`, text, kind, goal: null, task: null, room: null, ...extra }) as unknown as ThreadItem;
+
+const share = { id: "s1", persona_id: "dinesh", run_id: "r1", task_id: "", title: "Report", note: "", created_at: "2026-12-03T10:00:00Z", removed_at: "", files: [{ n: 1, name: "report.html", kind: "html", media: "text/html", size: 2048, table: false, url: "/shared/s1/1/report.html" }] };
+
+const threadOf = (items: ThreadItem[]): Thread => ({
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+  context_tokens: 0, context_window: 0, suggestions: [], items,
+});
+
+const wire = JSON.parse(readFileSync(new URL("../testdata/asks_wire.json", import.meta.url), "utf8")) as Parameters<typeof parseAskList>[0];
+
+async function open(items: ThreadItem[], mobile?: boolean, askHref?: string) {
+  page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: threadOf(items) }) });
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  store.now = () => Date.parse("2026-12-08T14:30:00Z");
+  store.asks = parseAskList(wire) as AskList;
+  const options: ThreadPaneOptions = { composerId: "c", render: () => pane.paint(), announceHolds: false, ...(mobile === undefined ? {} : { mobile }), ...(askHref === undefined ? {} : { askHref }) };
+  const pane = createThreadPane(store, "dinesh", options);
+  const host = new TestElement("div", page.fake);
+  host.append(pane.viewer.element as unknown as TestElement, pane.node as unknown as TestElement);
+  await page.settle();
+  return { pane, host, store };
+}
+
+const linkText = "See [the docs](https://pkg.go.dev/net/http).";
+
+test("by default a reply's web link is a button that opens it through the engine, and the share viewer stands beside the thread", async () => {
+  const { pane, host } = await open([item(1, "persona", linkText)]);
+  assert.equal(host.find("button").filter((node) => node.className === "md-open").length, 1);
+  assert.equal(host.find("aside").filter((node) => node.className === "share-pane").length, 1);
+  pane.close();
+});
+
+test("with mobile on there is no share viewer, and a reply's link shows its address as plain text with no button", async () => {
+  const { pane, host } = await open([item(1, "persona", linkText)], true);
+  assert.equal(host.find("aside").filter((node) => node.className === "share-pane").length, 0);
+  assert.equal(host.find("button").filter((node) => node.className === "md-open").length, 0);
+  assert.ok(host.textContent.includes("the docs (https://pkg.go.dev/net/http)"));
+  pane.close();
+});
+
+test("with mobile on a share is a card with a download link per file, never a button that opens a frame", async () => {
+  const { pane, host } = await open([item(2, "share", "", { share })], true);
+  assert.equal(host.find("button").filter((node) => node.className === "share-pill").length, 0);
+  const links = host.find("a").filter((node) => node.getAttribute("href")?.startsWith("/shared/s1/1/report.html") === true);
+  assert.equal(links.length, 1);
+  assert.equal(links[0]!.getAttribute("href"), "/shared/s1/1/report.html?download=1");
+  assert.ok(links[0]!.textContent.includes("report.html"));
+  assert.equal(host.find("iframe").length, 0);
+  pane.close();
+});
+
+test("by default a share is the pill that opens the viewer", async () => {
+  const { pane, host } = await open([item(2, "share", "", { share })]);
+  assert.equal(host.find("button").filter((node) => node.className === "share-pill").length, 1);
+  pane.close();
+});
+
+test("with mobile on a goal, a task and a room card name the work without a link to a page the phone does not have", async () => {
+  const goal = { id: "g1", brief: "Ship it", state: "planning", problem: "", plan_wait: "", total: 0, tasks: [], auto_approval: { note: "" }, auto: { held_until: null }, project_id: "p1" };
+  const task = { id: "t1", title: "Fix the build", state: "working", attempts: 1, review_verdict: "" };
+  const room = { id: "rm1", topic: "Which database", state: "open", role: "builder", decision: "", moderator: { id: "x" }, parties: [] };
+  const { pane, host } = await open([item(3, "goal", "", { goal }), item(4, "task", "", { task }), item(5, "room", "", { room })], true);
+  for (const words of ["Ship it", "Fix the build", "Which database"]) assert.ok(host.textContent.includes(words), words);
+  assert.equal(host.find("a").length, 0);
+  pane.close();
+  const desktop = await open([item(3, "goal", "", { goal }), item(4, "task", "", { task }), item(5, "room", "", { room })]);
+  assert.equal(desktop.host.find("a").length, 3);
+  desktop.pane.close();
+});
+
+const askItem = (id: string, state: string) => item(6, "ask", "", { ask: { id, kind: "question", title: "Database", state } });
+
+test("with mobile on a waiting question the Needs screen lists is a link there, and one it does not list or a closed one has no link", async () => {
+  const listed = await open([askItem("ask-db", "open")], true, "#/needs");
+  const links = listed.host.find("a");
+  assert.deepEqual(links.map((link) => [link.getAttribute("href"), link.textContent]), [["#/needs", "Answer"]]);
+  assert.equal(listed.host.find("button").filter((node) => node.className === "ask-open").length, 0);
+  listed.pane.close();
+
+  const unlisted = await open([askItem("ask-nowhere", "open")], true, "#/needs");
+  assert.equal(unlisted.host.find("a").length, 0);
+  assert.equal(unlisted.host.find("button").filter((node) => node.className === "ask-open").length, 0);
+  unlisted.pane.close();
+
+  const closed = await open([askItem("ask-db", "answered")], true, "#/needs");
+  assert.ok(!closed.host.find("a").some((link) => link.textContent.startsWith("Open")));
+  closed.pane.close();
+});
+
+test("by default a closed question keeps its Open the question link", async () => {
+  const { pane, host } = await open([askItem("ask-gone", "answered")]);
+  assert.ok(host.find("a").some((link) => link.textContent === "Open the question"));
+  pane.close();
+});
+
+test("with mobile on the composer asks the keyboard for a Send key, and by default it does not", async () => {
+  const phone = await open([], true);
+  assert.equal(phone.pane.composer.text.getAttribute("enterkeyhint"), "send");
+  phone.pane.close();
+  const desk = await open([]);
+  assert.equal(desk.pane.composer.text.getAttribute("enterkeyhint"), null);
+  desk.pane.close();
+});
+
+test("with mobile on a reply has no Keep this or Make it a goal and the thread has no minimap, and by default it has both; the presence bust stays on both", async () => {
+  const shown = async (mobile?: boolean) => {
+    const { pane, host, store } = await open([item(1, "persona", "Retries live in the client.")], mobile);
+    store.capabilities = ["knowledge.save", "goal.submit", "thread.send"];
+    store.board = { projects: [{ id: "p1", name: "Solaz" }], tasks: [] } as never;
+    pane.paint();
+    const seen = {
+      actions: host.find("button").filter((node) => node.className.includes("reply-action")).map((node) => node.textContent),
+      minimap: host.find("div").filter((node) => node.className === "minimap" || node.className === "scroll-frame").length,
+      presence: host.find("div").filter((node) => node.className === "presence").length,
+    };
+    pane.close();
+    return seen;
+  };
+  assert.deepEqual(await shown(true), { actions: [], minimap: 0, presence: 1 });
+  assert.deepEqual(await shown(), { actions: ["Keep this", "Make it a goal"], minimap: 2, presence: 1 });
+});
+
+test("a goal a colleague asked the host for names who asked and starts on the project they were working in", async () => {
+  const thread = { ...threadOf([]), persona_id: "erlich", role: "host", suggestions: [{ id: "s1", brief: "Redo the header", at: null, from: "dinesh", project_id: "p2" }, { id: "s2", brief: "Add a logo", at: null }] };
+  page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: thread }) });
+  const store = new Store();
+  store.setPersonas([{ id: "erlich", name: "Erlich", role: "host" }, { id: "dinesh", name: "Dinesh", role: "builder" }]);
+  store.now = () => Date.parse("2026-12-08T14:30:00Z");
+  store.board = { projects: [{ id: "p1", name: "Portfolio" }, { id: "p2", name: "Shop" }] } as unknown as Store["board"];
+  const options: ThreadPaneOptions = { composerId: "c", render: () => pane.paint(), announceHolds: false };
+  const pane = createThreadPane(store, "erlich", options);
+  const host = new TestElement("div", page.fake);
+  host.append(pane.node as unknown as TestElement);
+  await page.settle();
+
+  const cards = host.find("li").filter((node) => node.getAttribute("data-kind") === "suggestion");
+  assert.equal(cards.length, 2);
+  assert.ok(cards[0]!.textContent.includes("Dinesh asks Erlich for work"));
+  assert.equal(cards[0]!.find("select")[0]!.value, "p2");
+  assert.ok(cards[1]!.textContent.includes("Erlich suggests a goal"));
+  assert.equal(cards[1]!.find("select")[0]!.value, "p1");
+  pane.close();
+});

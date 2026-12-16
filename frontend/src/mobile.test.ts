@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { installPage } from "./testing/pageenv.ts";
+import { TestElement } from "./testing/testdom.ts";
+
+const page = installPage();
+const { fake } = page;
+
+Object.assign(fake, {
+  documentElement: {
+    setAttribute: () => {},
+    removeAttribute: () => {},
+    style: { setProperty: () => {} },
+  },
+  hidden: false,
+});
+const fakeWindow = (globalThis as unknown as { window: { location: object } }).window;
+Object.assign(fakeWindow, { matchMedia: () => ({ matches: false }) });
+Object.assign(globalThis, { location: fakeWindow.location, history: { replaceState: () => {} } });
+
+page.reset({ "/api/v1/hello": () => ({ status: 401, body: { error: { code: "unauthorized", message: "no" } } }) });
+const main = new TestElement("main", fake);
+main.className = "mobile";
+main.setAttribute("id", "mobile");
+page.body.append(main);
+
+const entry = readFileSync(new URL("../mobile.html", import.meta.url), "utf8");
+
+test("the entry page is a phone screen with the fixed head", () => {
+  assert.match(entry, /<html lang="en" data-mobile>/);
+  assert.match(entry, /<meta name="viewport" content="width=device-width, initial-scale=1\.0, viewport-fit=cover">/);
+  assert.match(entry, /<meta name="color-scheme" content="light dark">/);
+  assert.match(entry, /<script src="\/early\.js"><\/script>/);
+  assert.match(entry, /<link rel="stylesheet" href="\/style\.css">/);
+  assert.match(entry, /<main class="mobile" id="mobile"/);
+  assert.match(entry, /<p id="announce"[^>]*role="status">/);
+  assert.match(entry, /<script type="module" src="\/src\/mobile\.ts"><\/script>/);
+  assert.doesNotMatch(entry, /style=|<style|<script>[^<]/);
+});
+
+test("the build lists the entry", () => {
+  assert.match(readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8"), /mobile: join\(import\.meta\.dirname, "mobile\.html"\)/);
+});
+
+test("importing the entry mounts into main.mobile, loads no hand and says the session ended with no token", async () => {
+  await import("./mobile.ts");
+  await page.settle();
+  const section = main.find("section")[0];
+  assert.ok(section, "a screen section is mounted");
+  assert.match(main.textContent, /Your session ended\. Reopen the app to continue\./);
+  assert.equal(page.calls.filter((call) => call.path.includes("/hands/")).length, 0);
+});
+
+test("the entry imports no hand, notification, intro, dock, drag or hologram module", () => {
+  const imports = readFileSync(new URL("./mobile.ts", import.meta.url), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("import "));
+  assert.ok(imports.length > 0);
+  for (const line of imports) assert.doesNotMatch(line, /pagehand|notif|launchintro|dock|drag|hologram/i);
+});
+
+test("the phone styles keep touch targets, the safe area and one spacing mechanism", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  const phone = css.slice(css.indexOf("html[data-mobile] { --touch"), css.indexOf(".launch-intro {"));
+  assert.match(phone, /--touch: 2\.75rem/);
+  assert.match(phone, /\.mobile-tab \{[^}]*min-height: var\(--touch\)/);
+  assert.match(phone, /\.mobile-tabs \{[^}]*env\(safe-area-inset-bottom\)/);
+  assert.match(phone, /\.mobile \{[^}]*min-height: 100dvh/);
+  assert.doesNotMatch(phone, /a\.button/);
+  assert.doesNotMatch(phone, /min-height: 100%/);
+  assert.doesNotMatch(phone, /\.mobile-screen \{[^}]*gap/);
+  assert.doesNotMatch(phone, /style=/);
+});

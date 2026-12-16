@@ -1,0 +1,307 @@
+import { looseEscape } from "../escape.ts";
+import { pixelIcon } from "./ui.ts";
+import { announce, h } from "../dom.ts";
+import { personaBust } from "../bust.ts";
+import { announcementOf, dockButtonLabel, dockHidden, dockLayout, dockPaneLabel, dockShortcutKey, isDockShortcut, latestHostSeq, newHostMessages, onHostThread, settledSeen, unreadCount, type DockLayout, type Seen } from "../dockmodel.ts";
+import type { PrefStore } from "../prefs.ts";
+import { hrefOf, type Route } from "../router.ts";
+import type { Store } from "../store.ts";
+import { createAskList, type AskListView } from "./asklist.ts";
+import { createConfirmList, type ConfirmListView } from "./confirmlist.ts";
+import { createProgressLine } from "./progress.ts";
+import { refreshExpiries, requestCard } from "./request.ts";
+import { createThreadPane, liveChip, type ThreadPane } from "./threadpane.ts";
+
+export type DockEnv = {
+  app: HTMLElement;
+  pane: HTMLElement;
+  toggle: HTMLElement;
+  prefs: PrefStore;
+  route: () => Route;
+  wide: { matches: boolean; addEventListener: (type: "change", listener: (event: { matches: boolean }) => void) => void };
+  modalOpen: () => boolean;
+  visibility: { visible: () => boolean; addEventListener: (type: "visibilitychange", listener: () => void) => void };
+  keys: { addEventListener: (type: "keydown", listener: (event: KeyboardEvent) => void) => void };
+};
+
+export function createDock(store: Store, env: DockEnv) {
+  const { app, pane: aside, toggle, prefs } = env;
+  const title = h("h2", { id: "dock-title" });
+  const state = h("div", { class: "chips" });
+  const thread = h("a", { class: "link-button quiet", id: "dock-thread", href: "#/floor" }, "Open the full thread");
+  const close = h("button", { type: "button", class: "dock-close", id: "dock-close", "aria-label": "Close the chat" }, pixelIcon("close"));
+  const waiting = h("section", { class: "dock-cards", "aria-label": "Waiting for you", hidden: true });
+  const asksPlace = h("section", { class: "dock-asks-list", "aria-label": "Questions, plans and confirmations", hidden: true });
+  const decisions = h("div", { class: "dock-asks", id: "dock-asks" }, asksPlace, waiting);
+  const pill = h("button", { type: "button", class: "dock-asks-pill", id: "dock-asks-pill", "aria-expanded": "false", "aria-controls": "dock-asks", hidden: true });
+  let decisionsOpen = false;
+  let decisionCount = 0;
+  const progress = createProgressLine("dock-progress");
+  const shownCards = new Map<string, HTMLElement>();
+  let refocus = false;
+  const face = h("span", { class: "dock-face" });
+  const headFace = h("span", { class: "dock-head-face" });
+  const label = h("span", { class: "dock-label" });
+  const dot = h("span", { class: "dock-dot", "aria-hidden": "true", hidden: true });
+  const keyHint = h("kbd", { class: "dock-key", "aria-hidden": "true" }, dockShortcutKey);
+  toggle.replaceChildren(face, label, dot, keyHint);
+  toggle.setAttribute("aria-controls", aside.id);
+  aside.setAttribute("aria-labelledby", title.id);
+  aside.append(h("header", { class: "dock-head" }, headFace, title, state, close, h("div", { class: "actions dock-head-actions" }, thread)), progress.element, pill, decisions);
+
+  let open = false;
+  let hostId = "";
+  let guest = "";
+  let pane: ThreadPane | null = null;
+  let asks: AskListView | null = null;
+  let confirms: ConfirmListView | null = null;
+  let layout: DockLayout = dockLayout(env.wide.matches);
+  let announced: number | null = null;
+  let catchUp = false;
+
+  const seen = (): Seen => ({ persona: prefs.get().dockPersona, seq: prefs.get().dockSeq });
+
+  function remember(next: Seen) {
+    const now = seen();
+    if (now.persona !== next.persona || now.seq !== next.seq) prefs.set({ dockPersona: next.persona, dockSeq: next.seq });
+  }
+
+  const shownId = () => (guest !== "" && store.roster.some((persona) => persona.id === guest) ? guest : store.hostId());
+  const hiddenHere = () => dockHidden(env.route(), shownId());
+
+  function paintCards() {
+    const cards = store.openCards.filter(({ run }) => run.persona_id === hostId);
+    const open = new Set(cards.map(({ approval }) => approval.id));
+    let lost = false;
+    for (const [id, node] of shownCards) {
+      if (open.has(id)) continue;
+      lost = lost || node.contains(document.activeElement);
+      node.remove();
+      shownCards.delete(id);
+    }
+    for (const { run, approval } of cards) {
+      if (shownCards.has(approval.id)) continue;
+      const node = requestCard(run, approval, (id) => store.nameOf(id), () => {
+        refocus = true;
+      }, store);
+      shownCards.set(approval.id, node);
+      waiting.append(node);
+    }
+    waiting.hidden = cards.length === 0;
+    refreshExpiries(waiting);
+    if (refocus && (lost || focusIsFree())) pane?.composer.text.focus({ preventScroll: true });
+    refocus = false;
+  }
+
+  function dropCards() {
+    for (const node of shownCards.values()) node.remove();
+    shownCards.clear();
+    waiting.hidden = true;
+  }
+
+  let askCount = 0;
+
+  function paintAsks() {
+    if (asks === null) return;
+    askCount = asks.render(store.asksOf(hostId)) + (confirms?.render(store.confirmationsOf(hostId)) ?? 0);
+    asksPlace.hidden = asks.element.hidden && (confirms?.element.hidden ?? true);
+  }
+
+  function paintDecisions(cards: number) {
+    decisionCount = askCount + cards;
+    if (decisionCount === 0) decisionsOpen = false;
+    pill.hidden = decisionCount === 0;
+    pill.setAttribute("aria-expanded", String(decisionsOpen));
+    pill.replaceChildren(h("span", { class: "dock-asks-count" }, `Waiting for you (${decisionCount})`), h("span", { class: "dock-asks-verb" }, decisionsOpen ? "Hide" : "Show"));
+    aside.dataset.asks = decisionsOpen ? "open" : "closed";
+  }
+
+  function toggleDecisions(next: boolean) {
+    decisionsOpen = next;
+    paintDecisions(shownCards.size);
+    if (!next) pill.focus({ preventScroll: true });
+  }
+
+  function dropPane() {
+    if (pane === null) return;
+    asks?.stop();
+    asks?.element.remove();
+    asks = null;
+    confirms?.stop();
+    confirms?.element.remove();
+    confirms = null;
+    asksPlace.hidden = true;
+    askCount = 0;
+    decisionsOpen = false;
+    pane.close();
+    pane.node.remove();
+    pane.viewer.element.remove();
+    pane.problem.remove();
+    pane = null;
+    announced = null;
+    dropCards();
+  }
+
+  function ensurePane() {
+    const id = shownId();
+    if (pane !== null && hostId === id) return;
+    dropPane();
+    hostId = id;
+    aside.setAttribute("data-drop-persona", id);
+    const list = createAskList(store, { level: 3, group: false, away: () => pane?.composer.text ?? null });
+    asks = list;
+    confirms = createConfirmList(store, { level: 3, away: () => pane?.composer.text ?? null });
+    asksPlace.append(list.element, confirms.element);
+    pane = createThreadPane(store, id, {
+      openAsk: (askId) => {
+        pane?.viewer.close();
+        decisionsOpen = true;
+        paintDecisions(shownCards.size);
+        void list.open(askId);
+      },
+      viewerShown: (shown) => void (aside.dataset.viewer = String(shown)),
+      composerId: "dock-composer",
+      render: () => paint(),
+      announceHolds: false,
+      lean: () => !open,
+      labels: id === store.hostId() ? { composer: "Message the host", conversation: "Conversation with the host" } : { composer: `Message ${store.nameOf(id)}`, conversation: `Conversation with ${store.nameOf(id)}` },
+    });
+    aside.append(pane.problem, pane.viewer.element, pane.node);
+  }
+
+  function focusIsFree(): boolean {
+    const active = document.activeElement;
+    return active === null || active === document.body || aside.contains(active);
+  }
+
+  function setOpen(next: boolean) {
+    if (next === open) return;
+    const returnFocus = !next && focusIsFree();
+    open = next;
+    if (!next) guest = "";
+    pane?.scroll.follow();
+    update();
+    if (open) {
+      pane?.composer.text.focus({ preventScroll: true });
+      void pane?.load();
+    } else if (returnFocus) toggle.focus({ preventScroll: true });
+  }
+
+  let faceKey = "";
+  function paintFace(waiting: boolean) {
+    const persona = store.bustOf(hostId);
+    const front = store.bustOf(store.hostId());
+    const key = `${hostId}|${store.hostId()}|${JSON.stringify(persona.look ?? null)}|${JSON.stringify(front.look ?? null)}|${waiting}`;
+    if (key === faceKey || hostId === "") return;
+    faceKey = key;
+    face.replaceChildren(personaBust(front, "sm", waiting ? "waiting" : "idle"));
+    headFace.replaceChildren(personaBust(persona, "md", waiting ? "waiting" : "idle"));
+  }
+
+  function paint() {
+    const host = store.nameOf(hostId);
+    const hosting = hostId === store.hostId();
+    const t = pane?.thread ?? null;
+    let unread = 0;
+    if (hosting && t !== null && pane !== null && !hiddenHere()) {
+      const latest = latestHostSeq(t);
+      if (announced === null) announced = latest;
+      else if (latest > announced) {
+        if (env.visibility.visible()) announce(announcementOf(host, newHostMessages(t, announced), open));
+        announced = latest;
+      }
+      const next = settledSeen(t, seen(), (open && env.visibility.visible()) || catchUp, store.desk?.as_of_seq ?? null);
+      catchUp = false;
+      remember(next);
+      unread = unreadCount(t, next);
+    }
+    label.textContent = store.nameOf(store.hostId());
+    paintFace(unread > 0);
+    dot.hidden = unread === 0;
+    toggle.setAttribute("aria-label", dockButtonLabel(store.nameOf(store.hostId()), unread > 0));
+    title.textContent = dockPaneLabel(host);
+    close.setAttribute("aria-label", hosting ? "Close the chat" : `Close the chat with ${host}`);
+    thread.setAttribute("href", hrefOf.persona(hostId));
+    if (open && t !== null && pane !== null) {
+      state.replaceChildren(liveChip(t));
+      progress.render(store.progressOf(hostId));
+      paintAsks();
+      paintCards();
+      paintDecisions(shownCards.size);
+      pane.paint();
+    }
+  }
+
+  function update() {
+    const gone = hiddenHere();
+    if (gone) {
+      if (guest !== "") {
+        guest = "";
+        open = false;
+      }
+      dropPane();
+      catchUp = catchUp || onHostThread(env.route(), store.hostId());
+    } else ensurePane();
+    const showing = !gone && open;
+    toggle.hidden = gone;
+    if (store.hostId() === "") toggle.removeAttribute("data-drop-persona");
+    else toggle.setAttribute("data-drop-persona", store.hostId());
+    aside.hidden = !showing;
+    toggle.setAttribute("aria-expanded", String(showing));
+    app.dataset.dock = showing ? "open" : "closed";
+    app.dataset.dockLayout = layout;
+    const keys = prefs.get().shortcuts;
+    if (keys) toggle.setAttribute("aria-keyshortcuts", dockShortcutKey);
+    else toggle.removeAttribute("aria-keyshortcuts");
+    keyHint.hidden = !keys;
+    if (!gone) paint();
+  }
+
+  toggle.addEventListener("click", () => setOpen(!open));
+  close.addEventListener("click", () => setOpen(false));
+  pill.addEventListener("click", () => toggleDecisions(!decisionsOpen));
+  aside.addEventListener("keydown", (event) => {
+    const key = event as KeyboardEvent;
+    if (key.key !== "Escape" || key.isComposing || !open) return;
+    event.preventDefault();
+    setOpen(false);
+  });
+  env.keys.addEventListener("keydown", (event) => {
+    if (open && !hiddenHere() && looseEscape(event, env.modalOpen())) {
+      event.preventDefault();
+      setOpen(false);
+      return;
+    }
+    if (hiddenHere() || !isDockShortcut(event, prefs.get().shortcuts, env.modalOpen())) return;
+    event.preventDefault();
+    setOpen(!open);
+  });
+  env.wide.addEventListener("change", (event) => {
+    layout = dockLayout(event.matches);
+    update();
+  });
+  env.visibility.addEventListener("visibilitychange", () => update());
+  prefs.subscribe(() => update());
+  store.subscribe(() => update());
+  update();
+
+  return {
+    update,
+    open: () => {
+      guest = "";
+      update();
+      setOpen(true);
+    },
+    openFor: (personaId: string) => {
+      guest = personaId === store.hostId() ? "" : personaId;
+      update();
+      if (open) {
+        pane?.composer.text.focus({ preventScroll: true });
+        void pane?.load();
+      } else setOpen(true);
+    },
+    get layout() {
+      return layout;
+    },
+  };
+}

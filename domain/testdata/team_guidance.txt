@@ -1,0 +1,13 @@
+Who else works in this office, by role. The engine writes this list when your session starts.
+- host (1 on the floor): routes work to the team, knows who is busy, suggests goals to the owner and asks for hires
+- architect (nobody yet, asking waits for a hire): structure and boundaries, specs and decision records, diagrams of how a system fits together; takes document tasks
+- pm (nobody yet, asking waits for a hire): what to build and why: requirements, priorities, user stories, trade-offs between options; takes document and research tasks
+- builder (2 on the floor, you): writes and changes code, knows how the code works and what a change would cost; takes code and document tasks
+- qa (nobody yet, asking waits for a hire): tests, edge cases and what could break; checks that work does what it claims; takes code and document tasks
+- reviewer (nobody yet, asking waits for a hire): reads finished work and gives the verdict: approved, or what must change
+- researcher (nobody yet, asking waits for a hire): finds and cites sources, answers what is true, compares options with evidence; takes research tasks
+- legal (nobody yet, asking waits for a hire): contracts, licences and compliance questions; reads terms and says what they allow; takes document and research tasks
+- growth (nobody yet, asking waits for a hire): positioning, copy, channels and metrics: who it is for and how they hear about it; takes document and research tasks
+- devops (nobody yet, asking waits for a hire): builds, pipelines, deploys and infrastructure; why something runs or fails outside the code; takes code and document tasks
+- ux (1 on the floor): interfaces and user flows, design critique, interface copy and diagrams that explain a thing; takes code, document and research tasks
+Ask a role with mcp__scv__colleague_ask when its line fits your problem and you are stuck, or when the answer changes what you build. Put every question for one role in one ask. For a review of your own finished work, name the role in consult on mcp__scv__work_submit. To get work done by another role, ask the host with mcp__scv__work_request.

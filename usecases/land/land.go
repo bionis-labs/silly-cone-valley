@@ -1,0 +1,330 @@
+package land
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/task"
+)
+
+const maxBodyRunes = 20000
+
+type Service struct {
+	repo     Repository
+	personas task.Personas
+	lander   task.Lander
+	after    func(ctx context.Context, t domain.Task)
+	env      task.Environment
+	mu       sync.Mutex
+	busy     map[domain.TaskID]struct{}
+}
+
+func New(repo Repository, lander task.Lander, env task.Environment) *Service {
+	return &Service{repo: repo, lander: lander, env: env, busy: map[domain.TaskID]struct{}{}}
+}
+
+func (s *Service) WithPersonas(personas task.Personas) *Service {
+	s.personas = personas
+	return s
+}
+
+func (s *Service) AfterLand(after func(ctx context.Context, t domain.Task)) *Service {
+	s.after = after
+	return s
+}
+
+type Result struct {
+	Task task.TaskView
+	Note string
+}
+
+func (s *Service) Approve(ctx context.Context, taskID string) (Result, error) {
+	id, err := domain.ParseTaskID(taskID)
+	if err != nil {
+		return Result{}, err
+	}
+	if !s.claim(id) {
+		return Result{}, fmt.Errorf("%w: this task is already being pushed", domain.ErrConflict)
+	}
+	defer s.release(id)
+	current, err := s.repo.GetTask(ctx, id)
+	if err != nil {
+		return Result{}, err
+	}
+	if current.State() != domain.TaskStateVerified {
+		return Result{}, fmt.Errorf("%w: a %s task has nothing to push", domain.ErrConflict, current.State())
+	}
+	if current.InGoal() {
+		return Result{}, fmt.Errorf("%w: a task of a goal is merged into its goal and shipped with it, not pushed alone", domain.ErrConflict)
+	}
+	project, err := s.repo.GetProject(ctx, current.ProjectID())
+	if err != nil {
+		return Result{}, err
+	}
+	receipts, err := s.repo.Receipts(ctx, id)
+	if err != nil {
+		return Result{}, err
+	}
+	var landings []domain.RootLanding
+	var notes []RootNote
+	for _, d := range current.Delivery().Roots() {
+		if !d.Changed() || d.InFolder() {
+			continue
+		}
+		root, ok := project.Root(d.Root)
+		if !ok {
+			return Result{}, fmt.Errorf("%w: the root %s this task changed is no longer in the project, nothing more was pushed", domain.ErrConflict, d.Root)
+		}
+		landed, err := s.lander.Land(ctx, task.LandRequest{
+			Repository: root.Repository(), Task: id, Commit: d.Subject.Commit(),
+			Base: root.Branch(), Title: current.Contract().Title().String(), Body: BuildBody(current, receipts, NamesOf(ctx, s.personas)),
+		})
+		if err != nil {
+			return Result{}, fmt.Errorf("land: push the branch of the root %s: %w", d.Root, err)
+		}
+		landings = append(landings, domain.RootLanding{Root: d.Root, Landing: landed.Landing})
+		notes = append(notes, RootNote{Root: d.Root, Note: landed.Note})
+	}
+	done, err := s.repo.UpdateTask(context.WithoutCancel(ctx), id, func(t domain.Task) (domain.Task, []domain.Event, error) {
+		return t.Land(landings, s.env.Now())
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	if s.after != nil {
+		s.after(context.WithoutCancel(ctx), done)
+	}
+	return Result{Task: task.ViewOfTask(done), Note: JoinNotes(notes)}, nil
+}
+
+func (s *Service) claim(id domain.TaskID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, taken := s.busy[id]; taken {
+		return false
+	}
+	s.busy[id] = struct{}{}
+	return true
+}
+
+func (s *Service) release(id domain.TaskID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.busy, id)
+}
+
+type Names func(domain.PersonaID) string
+
+func NamesOf(ctx context.Context, personas task.Personas) Names {
+	return func(id domain.PersonaID) string {
+		if personas == nil {
+			return ""
+		}
+		persona, err := personas.Get(ctx, id)
+		if err != nil {
+			return ""
+		}
+		return persona.Name().String()
+	}
+}
+
+func BuildBody(t domain.Task, receipts []domain.Receipt, names Names) string {
+	var b strings.Builder
+	contract := t.Contract()
+	fmt.Fprintf(&b, "%s\n\nAcceptance criteria\n", contract.Objective())
+	evidence := map[string]domain.ChecklistEntry{}
+	for _, e := range t.Checklist().Entries() {
+		evidence[e.Criterion] = e
+	}
+	for _, c := range contract.Criteria() {
+		entry := evidence[c.ID]
+		mark := " "
+		if entry.Met {
+			mark = "x"
+		}
+		fmt.Fprintf(&b, "- [%s] %s. %s: %s\n", mark, c.ID, c.Text, codeSpan(domain.FirstLine(entry.Evidence)))
+	}
+	fmt.Fprintf(&b, "\nChecks on %s\n", shortDelivery(t.Delivery()))
+	for _, r := range receipts {
+		if !r.On(t.Delivery()) {
+			continue
+		}
+		fmt.Fprintf(&b, "- %s\n", receiptLine(r))
+	}
+	fmt.Fprintf(&b, "%s\n", reviewLine(t, receipts, names))
+	fmt.Fprintf(&b, "\nMade by %s in Silly-Cone Valley, task %s.\n", t.Persona(), t.ID())
+	return domain.ClipRunes(b.String(), maxBodyRunes)
+}
+
+func BuildGoalBody(g domain.Goal, tasks []domain.Task, receipts map[domain.TaskID][]domain.Receipt, names Names) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n", g.Brief())
+	for i, t := range tasks {
+		fmt.Fprintf(&b, "\nTask %d of %d: %s%s\n", i+1, len(tasks), codeSpan(t.Contract().Title().String()), kindNote(t))
+		fmt.Fprintf(&b, "Checks on %s\n", shortDelivery(t.Delivery()))
+		for _, r := range receipts[t.ID()] {
+			if r.On(t.Delivery()) {
+				fmt.Fprintf(&b, "- %s\n", receiptLine(r))
+			}
+		}
+		fmt.Fprintln(&b, reviewLine(t, receipts[t.ID()], names))
+		fmt.Fprintln(&b, outcomeLine(g, t))
+	}
+	fmt.Fprintf(&b, "\nMade in Silly-Cone Valley, goal %s.\n", g.ID())
+	return domain.ClipRunes(b.String(), maxBodyRunes)
+}
+
+func outcomeLine(g domain.Goal, t domain.Task) string {
+	switch {
+	case t.State() != domain.TaskStateDone:
+		return fmt.Sprintf("Not merged: the task is %s.", t.State())
+	case t.Kind().InRepository():
+		return fmt.Sprintf("Merged into %s.", g.Branch())
+	}
+	return fmt.Sprintf("Published to Records as %s. It is not part of this branch.", codeSpan(t.Record().String()))
+}
+
+var choosers = map[domain.ReviewChooser]string{
+	domain.ChosenByHost:    "the host's choice",
+	domain.ChosenByBuilder: "the builder asked for it",
+	domain.ChosenByEngine:  "the engine raised it",
+	domain.ChosenByOwner:   "the owner's choice",
+}
+
+func reviewLine(t domain.Task, receipts []domain.Receipt, names Names) string {
+	choice := t.Review()
+	level := choice.Level().String()
+	who, chosen := choosers[choice.By()]
+	by := reviewerOf(t, receipts, names)
+	detail := ""
+	switch {
+	case !chosen:
+	case choice.Reason() == "":
+		if by == "" {
+			detail = who
+		}
+	default:
+		detail = who + ": " + codeSpan(choice.Reason())
+	}
+	if by != "" {
+		level += ", by " + by
+	}
+	if detail == "" {
+		return "Review: " + level + "."
+	}
+	return "Review: " + level + " (" + detail + ")."
+}
+
+func reviewerOf(t domain.Task, receipts []domain.Receipt, names Names) string {
+	for _, r := range slices.Backward(receipts) {
+		if r.Gate().String() != "review" || r.Review().Reviewer() == "" || !r.On(t.Delivery()) {
+			continue
+		}
+		if names == nil {
+			return "a reviewer"
+		}
+		if name := names(r.Review().Reviewer()); name != "" {
+			return name
+		}
+		return "a reviewer"
+	}
+	return ""
+}
+
+func kindNote(t domain.Task) string {
+	if t.Kind() == domain.KindCode {
+		return ""
+	}
+	return " (" + t.Kind().String() + ")"
+}
+
+func shortDelivery(d domain.Delivery) string {
+	roots := d.Roots()
+	if len(roots) < 2 {
+		return short(d.Subject().Commit())
+	}
+	parts := make([]string, 0, len(roots))
+	for _, r := range roots {
+		switch {
+		case r.InFolder():
+			parts = append(parts, r.Root.String()+" changed in place")
+		case r.Changed():
+			parts = append(parts, r.Root.String()+" "+short(r.Subject.Commit()))
+		default:
+			parts = append(parts, r.Root.String()+" unchanged")
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+type RootNote struct {
+	Root domain.RootID
+	Note string
+}
+
+func JoinNotes(notes []RootNote) string {
+	var parts []string
+	for _, n := range notes {
+		switch {
+		case n.Note == "":
+		case len(notes) > 1:
+			parts = append(parts, n.Root.String()+": "+n.Note)
+		default:
+			parts = append(parts, n.Note)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+func receiptLine(r domain.Receipt) string {
+	name := r.Gate().String()
+	if r.Root() != "" {
+		name = r.Root().String() + " " + name
+	}
+	line := fmt.Sprintf("%s: %s", name, r.Verdict())
+	if first := firstEvidence(r); first != "" {
+		line += " (" + codeSpan(first) + ")"
+	}
+	return line
+}
+
+func codeSpan(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	longest, run := 0, 0
+	for _, r := range s {
+		if r == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", longest+1)
+	if strings.HasPrefix(s, "`") || strings.HasSuffix(s, "`") {
+		s = " " + s + " "
+	}
+	return fence + s + fence
+}
+
+func firstEvidence(r domain.Receipt) string {
+	for _, e := range r.Evidence() {
+		if line := domain.FirstLine(e.Summary); line != "" {
+			return line
+		}
+	}
+	return ""
+}
+
+func short(h domain.GitHash) string {
+	if s := h.String(); len(s) > 12 {
+		return s[:12]
+	}
+	return h.String()
+}

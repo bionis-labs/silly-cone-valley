@@ -1,0 +1,60 @@
+version: '3'
+
+vars:
+  APP_ID: '{{.APP_ID | default "com.bionislabs.scvmobile"}}'
+  MIN_SDK: '21'
+  SDK_ROOT:
+    sh: 'echo "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"'
+
+tasks:
+  build:
+    summary: Builds libwails.so for ARCH (arm64 or amd64) from cmd/scv-mobile
+    deps:
+      - overlay
+      - frontend
+    cmds:
+      - task: compile
+
+  frontend:
+    internal: true
+    dir: ../../frontend
+    cmds:
+      - npm run build:mobile
+
+  overlay:
+    internal: true
+    cmds:
+      - wails3 android overlay:gen -out build/android/overlay.json -config build/config.yml
+
+  compile:
+    internal: true
+    cmds:
+      - |
+        NDK_ROOT="${ANDROID_NDK_HOME:-$(ls -d "{{.SDK_ROOT}}"/ndk/* | sort -V | tail -1)}"
+        TOOLCHAIN="$NDK_ROOT/toolchains/llvm/prebuilt/darwin-x86_64"
+        case "{{.ARCH | default "arm64"}}" in
+          arm64) TRIPLE=aarch64; export GOARCH=arm64; JNI_DIR=arm64-v8a ;;
+          amd64) TRIPLE=x86_64; export GOARCH=amd64; JNI_DIR=x86_64 ;;
+          *) echo "unsupported ARCH"; exit 1 ;;
+        esac
+        export CC="$TOOLCHAIN/bin/${TRIPLE}-linux-android{{.MIN_SDK}}-clang"
+        export CXX="${CC}++"
+        export CGO_ENABLED=1 GOOS=android
+        mkdir -p build/android/app/src/main/jniLibs/$JNI_DIR
+        go build -buildmode=c-shared -overlay build/android/overlay.json -tags android,production -buildvcs=false -gcflags=all="-l" -o build/android/app/src/main/jniLibs/$JNI_DIR/libwails.so .
+        rm -rf build/android/gen build/android/overlay.json
+
+  patch:
+    summary: Applies the SCV changes to the generated Android project (safe to repeat)
+    cmds:
+      - bash ../../scripts/mobile-android-patch.sh
+
+  assemble:apk:
+    summary: Assembles the debug APK into bin/scvmobile.apk
+    deps:
+      - patch
+    cmds:
+      - mkdir -p {{.BIN_DIR}}
+      - cd build/android && chmod +x gradlew && ./gradlew assembleDebug
+      - cp build/android/app/build/outputs/apk/debug/app-debug.apk {{.BIN_DIR}}/{{.APP_NAME}}.apk
+      - echo "APK created {{.BIN_DIR}}/{{.APP_NAME}}.apk"

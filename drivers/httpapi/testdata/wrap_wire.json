@@ -1,0 +1,90 @@
+{
+  "biggest_goal": "",
+  "busiest": {
+    "count": 2,
+    "personas": [
+      "dinesh"
+    ]
+  },
+  "current": false,
+  "days": [
+    {
+      "date": "2026-12-07",
+      "shipped": 0,
+      "starts": 1,
+      "verified": 0
+    },
+    {
+      "date": "2026-12-08",
+      "shipped": 0,
+      "starts": 0,
+      "verified": 0
+    },
+    {
+      "date": "2026-12-09",
+      "shipped": 0,
+      "starts": 2,
+      "verified": 1
+    },
+    {
+      "date": "2026-12-10",
+      "shipped": 1,
+      "starts": 0,
+      "verified": 0
+    },
+    {
+      "date": "2026-12-11",
+      "shipped": 0,
+      "starts": 0,
+      "verified": 0
+    },
+    {
+      "date": "2026-12-12",
+      "shipped": 0,
+      "starts": 0,
+      "verified": 0
+    },
+    {
+      "date": "2026-12-13",
+      "shipped": 0,
+      "starts": 0,
+      "verified": 0
+    }
+  ],
+  "decisions": [],
+  "end": "2026-12-13",
+  "longest": null,
+  "next": "2026-W51",
+  "partial": false,
+  "previous": "2026-W49",
+  "reviewers": {
+    "count": 0,
+    "personas": []
+  },
+  "rooms": [
+    {
+      "ending": "agreed",
+      "id": "55555555-5555-4555-8555-555555555555",
+      "kind": "owner",
+      "moderator": "erlich",
+      "opened": "2026-12-08T15:00:00Z",
+      "parties": [
+        "dinesh",
+        "gilfoyle"
+      ],
+      "topic": "Tabs or spaces"
+    }
+  ],
+  "shipments": [
+    {
+      "at": "2026-12-10T15:00:00Z",
+      "goal": "33333333-3333-4333-8333-333333333333",
+      "published": false,
+      "tasks": 0,
+      "title": ""
+    }
+  ],
+  "start": "2026-12-07",
+  "verified": 1,
+  "week": "2026-W50"
+}

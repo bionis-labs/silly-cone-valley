@@ -1,0 +1,15 @@
+erlich	Erlich	host
+richard	Richard	architect
+jared	Jared	pm
+dinesh	Dinesh	builder
+bighead	Big Head	builder
+carla	Carla	builder
+gabe	Gabe	builder
+gwart	Gwart	builder
+gilfoyle	Gilfoyle	reviewer
+jianyang	Jian-Yang	qa
+laurie	Laurie	researcher
+russ	Russ	growth
+laflamme	LaFlamme	legal
+john	John	devops
+monica	Monica	ux

@@ -1,0 +1,8 @@
+version: '3'
+
+includes:
+  android: ./build/android/Taskfile.yml
+
+vars:
+  APP_NAME: scvmobile
+  BIN_DIR: bin

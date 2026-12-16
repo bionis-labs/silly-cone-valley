@@ -1,0 +1,646 @@
+</main>
+</div>
+</div>
+<script>
+(() => {
+const doc_clamp = (value        , low        , high        )         => Math.min(high, Math.max(low, value));
+
+                                    
+
+const doc_hexRgb = (hex        )      => {
+  const digits = hex.replace("#", "");
+  return [parseInt(digits.slice(0, 2), 16), parseInt(digits.slice(2, 4), 16), parseInt(digits.slice(4, 6), 16)];
+};
+
+const doc_rgbHex = ([r, g, b]     )         => `#${[r, g, b].map((part) => doc_clamp(Math.round(part), 0, 255).toString(16).padStart(2, "0")).join("")}`;
+
+const mixed = new Map                ();
+
+function mix(from        , to        , amount        )         {
+  const key = `${from}${to}${amount}`;
+  const known = mixed.get(key);
+  if (known !== undefined) return known;
+  const a = doc_hexRgb(from);
+  const b = doc_hexRgb(to);
+  const result = doc_rgbHex([a[0] + (b[0] - a[0]) * amount, a[1] + (b[1] - a[1]) * amount, a[2] + (b[2] - a[2]) * amount]);
+  mixed.set(key, result);
+  return result;
+}
+
+const doc_lighten = (colour        , amount        )         => mix(colour, "#ffffff", amount);
+const doc_darken = (colour        , amount        )         => mix(colour, "#000000", amount);
+
+function rgba(hex        , alpha        )         {
+  const [r, g, b] = doc_hexRgb(hex);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function mulberry(seed        )               {
+  let state = seed;
+  return () => {
+    state |= 0;
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+                                                     
+
+const hexPattern = /^#[0-9a-f]{6}$/;
+
+function parseHex(value         )             {
+  if (typeof value !== "string") return null;
+  const lower = value.trim().toLowerCase();
+  return hexPattern.test(lower) ? (lower       ) : null;
+}
+
+function hexConstant(value        )      {
+  const parsed = parseHex(value);
+  if (parsed === null) throw new Error(`not a colour: ${value}`);
+  return parsed;
+}
+
+                                                                                 
+
+const toLinear = (part        )         => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
+const toGamma = (part        )         => (part <= 0.0031308 ? 12.92 * part : 1.055 * part ** (1 / 2.4) - 0.055);
+const linearRgb = (hex     )      => doc_hexRgb(hex).map((part) => toLinear(part / 255))       ;
+
+function linearToLab([r, g, b]     )      {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function labToLinear([lightness, a, b]     )      {
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+function lchOf(hex     )      {
+  const [l, a, b] = linearToLab(linearRgb(hex));
+  const degrees = (Math.atan2(b, a) * 180) / Math.PI;
+  return { l, c: Math.hypot(a, b), h: degrees < 0 ? degrees + 360 : degrees };
+}
+
+const lchToLinear = (l        , c        , h        )      => labToLinear([l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]);
+const inGamut = (rgb     )          => rgb.every((part) => part >= -1e-4 && part <= 1 + 1e-4);
+
+function fromLch(lightness        , chroma        , hue        )      {
+  const l = doc_clamp(lightness, 0, 1);
+  const c = Math.max(0, chroma);
+  let linear = lchToLinear(l, c, hue);
+  if (!inGamut(linear)) {
+    let low = 0;
+    let high = c;
+    for (let i = 0; i < 22; i++) {
+      const middle = (low + high) / 2;
+      if (inGamut(lchToLinear(l, middle, hue))) low = middle;
+      else high = middle;
+    }
+    linear = lchToLinear(l, low, hue);
+  }
+  return doc_rgbHex(linear.map((part) => toGamma(doc_clamp(part, 0, 1)) * 255)       )       ;
+}
+
+function luminance(hex     )         {
+  const [r, g, b] = linearRgb(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a     , b     )         {
+  const x = luminance(a);
+  const y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+function distance(a     , b     )         {
+  const [l1, a1, b1] = linearToLab(linearRgb(a));
+  const [l2, a2, b2] = linearToLab(linearRgb(b));
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
+}
+
+                        
+
+function solve(start        , c        , h        , against                , target        , direction           )         {
+  const passes = (l        )          => against.every((ground) => contrast(fromLch(l, c, h), ground) >= target);
+  if (passes(start)) return start;
+  const end = direction > 0 ? 1 : 0;
+  if (!passes(end)) return end;
+  let failing = start;
+  let passing         = end;
+  for (let i = 0; i < 26; i++) {
+    const middle = (failing + passing) / 2;
+    if (passes(middle)) passing = middle;
+    else failing = middle;
+  }
+  return passing;
+}
+
+const solved = (seed     , against                , target        , direction           )      =>
+  fromLch(solve(seed.l, seed.c, seed.h, against, target, direction), seed.c, seed.h);
+
+                                    
+
+const tokenNames = [
+  "bg",
+  "rail",
+  "surface",
+  "raised",
+  "sunken",
+  "hover",
+  "selected",
+  "line",
+  "lineStrong",
+  "text",
+  "text2",
+  "muted",
+  "primary",
+  "primaryFill",
+  "onPrimary",
+  "accent",
+  "focus",
+  "surfaceLo",
+  "primaryLo",
+]         ;
+
+                                                    
+                                                      
+
+const cssToken                                      = {
+  bg: "bg",
+  rail: "rail",
+  surface: "surface",
+  raised: "raised",
+  sunken: "sunken",
+  hover: "hover",
+  selected: "selected",
+  line: "border",
+  lineStrong: "border-strong",
+  text: "text",
+  text2: "text-2",
+  muted: "muted",
+  primary: "primary",
+  primaryFill: "primary-fill",
+  onPrimary: "on-primary",
+  accent: "accent",
+  focus: "focus",
+  surfaceLo: "surface-lo",
+  primaryLo: "primary-lo",
+};
+
+                                                         
+                                                                                                                                         
+
+const ladders                                    = {
+  night: {
+    bg: [0.15, 0.44],
+    rail: [0.122, 0.4],
+    surface: [0.185, 0.72],
+    raised: [0.221, 0.865],
+    sunken: [0.15, 0.44],
+    hover: [0.283, 1.21],
+    line: [0.293, 1.05],
+    lineStrong: [0.525, 1.42],
+    text: [0.95, 0.5],
+    text2: [0.778, 1.06],
+    muted: [0.67, 1.23],
+    surfaceLo: [0.1, 0.5],
+  },
+  day: {
+    bg: [0.977, 0.18],
+    rail: [0.93, 0.5],
+    surface: [1, 0],
+    raised: [1, 0],
+    sunken: [0.951, 0.33],
+    hover: [0.958, 0.31],
+    line: [0.864, 0.63],
+    lineStrong: [0.626, 1.04],
+    text: [0.237, 1.02],
+    text2: [0.432, 1.15],
+    muted: [0.521, 1.02],
+    surfaceLo: [0.85, 0.75],
+  },
+};
+
+const neutralTint = 0.3;
+const neutralCap = 0.065;
+const achromatic = 0.03;
+const white = hexConstant("#ffffff");
+
+const staticDanger                               = { night: hexConstant("#ff6a4d"), day: hexConstant("#8a0700") };
+
+                                                                                                     
+
+function fillPair(seed     , ink     , theme       , surfaces                )       {
+  const outward            = theme === "night" ? 1 : -1;
+  const options = [white, ink].map((on)       => {
+    const away            = luminance(on) > 0.5 ? -1 : 1;
+    const labelled = solve(seed.l, seed.c, seed.h, [on], 4.5, away);
+    const l = solve(labelled, seed.c, seed.h, surfaces, 3, outward);
+    const fill = fromLch(l, seed.c, seed.h);
+    const score = Math.min(contrast(fill, on) / 4.5, ...surfaces.map((surface) => contrast(fill, surface) / 3));
+    return { fill, on, moved: Math.abs(l - seed.l), score };
+  });
+  const passing = options.filter((option) => option.score >= 1).sort((a, b) => a.moved - b.moved);
+  return passing.find((option) => option.on === white && option.moved < 0.09) ?? passing[0] ?? [...options].sort((a, b) => b.score - a.score)[0];
+}
+
+const lighterOrDarker = (now     , picked        )         => (lchOf(now).l > picked ? "lighter" : "darker");
+
+                                                                                     
+
+function deriveWithNotes(primary     , accent     , theme       )          {
+  const night = theme === "night";
+  const up            = night ? 1 : -1;
+  const p = lchOf(primary);
+  const a = lchOf(accent);
+  const plainPrimary = p.c < achromatic;
+  const plainAccent = a.c < achromatic;
+  const hue = plainPrimary ? (plainAccent ? 0 : a.h) : p.h;
+  const tint = plainPrimary ? 0 : Math.min(p.c * neutralTint, neutralCap);
+  const ladder = ladders[theme];
+  const step = (ramp      )      => ({ l: ladder[ramp][0], c: tint * ladder[ramp][1], h: hue });
+  const neutral = (ramp      )      => fromLch(ladder[ramp][0], tint * ladder[ramp][1], hue);
+
+  const bg = neutral("bg");
+  const rail = neutral("rail");
+  const surface = neutral("surface");
+  const raised = neutral("raised");
+  const sunken = neutral("sunken");
+  const hover = neutral("hover");
+  const selected = night ? fromLch(0.3, Math.min(p.c * 0.38, 0.065), p.h) : fromLch(0.931, Math.min(p.c * 0.17, 0.04), p.h);
+  const grounds = [bg, rail, surface, raised, sunken, hover];
+
+  const primarySeed      = plainPrimary ? { l: night ? 0.93 : 0.22, c: 0, h: hue } : p;
+  const fill = fillPair(primarySeed, fromLch(0.17, tint * 0.4, hue), theme, [bg, surface, raised, sunken]);
+  const accentSeed      = plainAccent ? { l: night ? 0.95 : 0.25, c: 0, h: hue } : a;
+  const accentMark = solved(accentSeed, [bg, rail, surface, raised, sunken], 3, up);
+  const filled = lchOf(fill.fill);
+
+  const notes           = [];
+  if (fill.moved > 0.03) notes.push(`The button colour is ${lighterOrDarker(fill.fill, primarySeed.l)} than the one you picked, so its label and its edge stay readable.`);
+  if (Math.abs(lchOf(accentMark).l - accentSeed.l) > 0.04) notes.push(`The accent is ${lighterOrDarker(accentMark, accentSeed.l)} than the one you picked, so it stands out on every panel.`);
+
+  const tokens         = {
+    bg,
+    rail,
+    surface,
+    raised,
+    sunken,
+    hover,
+    selected,
+    line: neutral("line"),
+    lineStrong: solved(step("lineStrong"), [bg, surface, raised, sunken], 3, up),
+    text: solved(step("text"), [...grounds, selected], 4.5, up),
+    text2: solved(step("text2"), [...grounds, selected], 4.5, up),
+    muted: solved(step("muted"), [...grounds, selected], 4.5, up),
+    primary: solved(primarySeed, [...grounds, selected], 4.5, up),
+    primaryFill: fill.fill,
+    onPrimary: fill.on,
+    accent: accentMark,
+    focus: solved(accentSeed, [...grounds, selected], 3, up),
+    surfaceLo: neutral("surfaceLo"),
+    primaryLo: fromLch(filled.l - 0.13, filled.c, filled.h),
+  };
+  return { tokens, notes };
+}
+
+const derive = (primary     , accent     , theme       )         => deriveWithNotes(primary, accent, theme).tokens;
+
+                                                                                                                                   
+
+function readout(tokens        , theme       )            {
+  const rows                               = [
+    ["Text on the page", tokens.text, tokens.bg, 4.5],
+    ["Text on a selected row", tokens.text, tokens.selected, 4.5],
+    ["Secondary text on a panel", tokens.text2, tokens.surface, 4.5],
+    ["Menu labels on the rail", tokens.text2, tokens.rail, 4.5],
+    ["Muted text on a panel", tokens.muted, tokens.surface, 4.5],
+    ["Muted text in an input", tokens.muted, tokens.sunken, 4.5],
+    ["Button label", tokens.onPrimary, tokens.primaryFill, 4.5],
+    ["Button edge on a panel", tokens.primaryFill, tokens.surface, 3],
+    ["Link on a panel", tokens.primary, tokens.surface, 4.5],
+    ["Link on a selected row", tokens.primary, tokens.selected, 4.5],
+    ["Accent mark on the rail", tokens.accent, tokens.rail, 3],
+    ["Accent mark on a panel", tokens.accent, tokens.surface, 3],
+    ["Focus ring on the page", tokens.focus, tokens.bg, 3],
+    ["Control border on a panel", tokens.lineStrong, tokens.surface, 3],
+    ["Error text on a panel", staticDanger[theme], tokens.surface, 4.5],
+  ];
+  return rows.map(([label, fg, bg, min]) => ({ label, fg, bg, min, ratio: contrast(fg, bg) }));
+}
+
+                                                                                                                 
+
+const presets                    = [
+  { id: "blue", name: "Blue", primary: hexConstant("#1f6fc9"), accent: hexConstant("#3be3ff") },
+  { id: "violet", name: "Violet", primary: hexConstant("#7c5cff"), accent: hexConstant("#ffb48c") },
+  { id: "purple", name: "Purple", primary: hexConstant("#a23bd6"), accent: hexConstant("#d8b4fe") },
+  { id: "black", name: "Plain black", primary: hexConstant("#111214"), accent: hexConstant("#f2f2f2") },
+  { id: "graphite", name: "Graphite", primary: hexConstant("#2a2833"), accent: hexConstant("#8b7bff") },
+  { id: "laguna", name: "Laguna", primary: hexConstant("#236263"), accent: hexConstant("#e26d2d") },
+];
+
+const blue = presets[0];
+
+const presetOf = (primary     , accent     )                => presets.find((preset) => preset.primary === primary && preset.accent === accent) ?? null;
+
+const pixelIcons = {
+  floor: ["############", "#..........#", "#.##.##.##.#", "#..........#", "#.##.##.##.#", "#..........#", "#####..#####", "#...#..#...#", "#...#..#...#", "#...#..#...#", "############", "............"],
+  inbox: ["............", ".##########.", ".#........#.", ".#.######.#.", ".#........#.", ".#.####...#.", ".#........#.", ".####..####.", ".#..####..#.", ".#........#.", ".##########.", "............"],
+  goals: ["............", "..#.........", "..########..", "..#########.", "..#########.", "..########..", "..#.........", "..#.........", "..#.........", "..#.........", ".###........", "............"],
+  tasks: ["............", ".###.###.###", ".###.###.###", "............", ".###.###.###", ".###.###.###", "............", ".###.###....", ".###.###....", "............", ".###........", ".###........"],
+  projects: ["............", "............", ".####.......", ".#..#######.", ".#........#.", ".##########.", ".#........#.", ".#........#.", ".#........#.", ".##########.", "............", "............"],
+  records: ["............", "..########..", "..#......##.", "..#.####.##.", "..#......##.", "..#.###..##.", "..#......##.", "..#.####.##.", "..#......##.", "..########..", "............", "............"],
+  knowledge: ["............", "..###..###..", ".#...##...#.", ".#.#.##.#.#.", ".#...##...#.", ".#.#.##.#.#.", ".#...##...#.", ".#.#.##.#.#.", ".#...##...#.", ".##########.", "............", "............"],
+  activity: ["............", "............", "....#.......", "....#.......", "...#.#......", "...#.#...#..", "###...#.#.##", "......#.#...", ".......#....", "............", "............", "............"],
+  skills: ["............", "......###...", ".....###....", "....###.....", "...###......", "..########..", "......###...", ".....###....", "....###.....", "...##.......", "..#.........", "............"],
+  usage: ["............", ".........###", ".........###", ".....###.###", ".....###.###", ".....###.###", ".###.###.###", ".###.###.###", ".###.###.###", ".###.###.###", "############", "............"],
+  team: ["............", "............", "..##....##..", "..##....##..", "............", ".####..####.", ".####..####.", ".####..####.", ".####..####.", "............", "............", "............"],
+  footprint: ["............", "............", ".##########.", ".#........#.", ".#........#.", ".##########.", ".#........#.", ".#.....##.#.", ".#........#.", ".##########.", "............", "............"],
+  settings: ["............", "...##.......", ".##########.", "...##.......", "............", ".......##...", ".##########.", ".......##...", "............", "....##......", ".##########.", "....##......"],
+  welcome: ["............", ".....##.....", ".########...", ".#########..", ".########...", ".....##.....", "...########.", "..#########.", "...########.", ".....##.....", ".....##.....", "....####...."],
+  chat: ["............", ".##########.", ".#........#.", ".#........#.", ".#..#..#..#.", ".#........#.", ".#........#.", ".##########.", "...###......", "...##.......", "...#........", "............"],
+  room: ["............", "....####....", "..########..", ".##########.", ".##########.", ".##########.", ".##########.", "..########..", "....####....", "............", "............", "............"],
+  profile: ["............", "....####....", "...######...", "...######...", "....####....", "............", "..########..", ".##########.", ".##########.", ".##########.", "............", "............"],
+  stop: ["............", "............", "..########..", "..########..", "..########..", "..########..", "..########..", "..########..", "..########..", "..########..", "............", "............"],
+  home: ["............", ".....##.....", "....####....", "...######...", "..########..", ".##########.", "..##....##..", "..##....##..", "..##.##.##..", "..##.##.##..", "............", "............"],
+  plus: ["............", "............", "............", ".....##.....", ".....##.....", "...######...", "...######...", ".....##.....", ".....##.....", "............", "............", "............"],
+  check: ["............", "............", "............", ".........##.", "........##..", ".##....##...", "..##..##....", "...####.....", "....##......", "............", "............", "............"],
+  alert: ["............", ".....##.....", ".....##.....", "....####....", "....#..#....", "...##..##...", "...##..##...", "..###..###..", "..########..", ".####..####.", ".##########.", "............"],
+  close: ["............", "............", "..##....##..", "..###..###..", "...######...", "....####....", "....####....", "...######...", "..###..###..", "..##....##..", "............", "............"],
+  more: ["............", "............", "............", "............", "............", ".##..##..##.", ".##..##..##.", "............", "............", "............", "............", "............"],
+  monitor: ["............", ".##########.", ".#........#.", ".#.####...#.", ".#........#.", ".#.##.....#.", ".#........#.", ".##########.", ".....##.....", "..########..", "............", "............"],
+  info: ["............", ".....##.....", ".....##.....", "............", "....###.....", ".....##.....", ".....##.....", ".....##.....", ".....##.....", "....####....", "............", "............"],
+  kindCode: ["............", "............", "...#....#...", "..#......#..", ".#........#.", "#....##....#", ".#........#.", "..#......#..", "...#....#...", "............", "............", "............"],
+  kindDocument: ["............", "..#####.....", "..#...##....", "..#...#.#...", "..#...####..", "..#......#..", "..#.####.#..", "..#......#..", "..#.####.#..", "..#......#..", "..########..", "............"],
+  kindResearch: ["............", "..#####.....", ".#.....#....", "#.......#...", "#.......#...", "#.......#...", ".#.....#....", "..#####.#...", ".........#..", "..........#.", "...........#", "............"],
+  doorClosed: ["............", "....####....", "...######...", "..########..", "..########..", "..########..", "..########..", "..######.#..", "..########..", "..########..", "..########..", "............"],
+  doorOpen: ["............", "....####....", "...#....#...", "..#......#..", "..#.##...#..", "..#.###..#..", "..#.###..#..", "..#.###..#..", "..#.##...#..", "..#......#..", "..########..", "............"],
+  bang: ["............", ".....##.....", ".....##.....", ".....##.....", ".....##.....", ".....##.....", ".....##.....", "............", ".....##.....", ".....##.....", "............", "............"],
+  question: ["............", "....####....", "...##..##...", "...##..##...", "......##....", ".....##.....", ".....##.....", "............", ".....##.....", ".....##.....", "............", "............"],
+  dot: ["............", "............", "............", "....####....", "...######...", "...######...", "...######...", "...######...", "....####....", "............", "............", "............"],
+  diamond: ["............", "............", ".....##.....", "....####....", "...######...", "..########..", "..########..", "...######...", "....####....", ".....##.....", "............", "............"],
+  swap: ["............", "........#...", "........##..", ".##########.", "........##..", "........#...", "...#........", "..##........", ".##########.", "..##........", "...#........", "............"],
+  chevronRight: ["............", "............", "...##.......", "....##......", ".....##.....", "......##....", ".......##...", "......##....", ".....##.....", "....##......", "...##.......", "............"],
+  chevronDown: ["............", "............", "............", ".##......##.", "..##....##..", "...##..##...", "....####....", ".....##.....", "............", "............", "............", "............"],
+  arrowDown: ["............", ".....##.....", ".....##.....", ".....##.....", ".....##.....", ".....##.....", "..########..", "...######...", "....####....", ".....##.....", "............", "............"],
+  play: ["............", "............", "...##.......", "...####.....", "...######...", "...#######..", "...########.", "...#######..", "...######...", "...####.....", "...##.......", "............"],
+  ring: ["............", "....####....", "..##....##..", "..#......#..", ".#........#.", ".#........#.", ".#........#.", ".#........#.", "..#......#..", "..##....##..", "....####....", "............"],
+  ban: ["............", "....####....", "..##....##..", "..#.....##..", ".#.....#..#.", ".#....#...#.", ".#...#....#.", ".#..#.....#.", "..##.....#..", "..##....##..", "....####....", "............"],
+}         ;
+
+                                                
+
+const digitGlyphs = ["####.##.##.####", ".#.##..#..#.###", "###..#####..###", "###..####..####", "#.##.####..#..#", "####..###..####", "####..####.####", "###..#..#..#..#", "####.#####.####", "####.####..####"];
+
+function pixelPath(rows                   , offset = 0)         {
+  let path = "";
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      if (row[x] !== "#") {
+        x++;
+        continue;
+      }
+      let run = 1;
+      while (row[x + run] === "#") run++;
+      path += `M${x + offset} ${y}h${run}v1h-${run}z`;
+      x += run;
+    }
+  });
+  return path;
+}
+
+const iconPath = (name           )         => pixelPath(pixelIcons[name]);
+
+                                                                       
+
+function digitsOf(count        )         {
+  const text = String(Math.max(0, Math.floor(count)));
+  const path = [...text]
+    .map((character, index) => {
+      const glyph = digitGlyphs[Number(character)];
+      return pixelPath([0, 1, 2, 3, 4].map((row) => glyph.slice(row * 3, row * 3 + 3)), index * 4);
+    })
+    .join("");
+  return { path, width: text.length * 4 - 1 };
+}
+
+const doc = document.documentElement;
+const body = document.body;
+const SVG = "http://www.w3.org/2000/svg";
+const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
+
+function node(tag, attrs = {}, ...children) {
+  const element = tag.startsWith("svg:") ? document.createElementNS(SVG, tag.slice(4)) : document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+  element.append(...children);
+  return element;
+}
+
+const primary = parseHex(body.dataset.primary) ?? blue.primary;
+const accent = parseHex(body.dataset.accent) ?? blue.accent;
+for (const theme of ["day", "night"]) {
+  const tokens = derive(primary, accent, theme);
+  for (const name of tokenNames) doc.style.setProperty(`--${theme}-${cssToken[name]}`, tokens[name]);
+}
+
+const glyph = (name) => node("svg:svg", { class: "px-icon", viewBox: "0 0 12 12", "aria-hidden": "true", focusable: "false" }, node("svg:path", { d: iconPath(name in pixelIcons ? name : "records") }));
+
+function digits(element, text = element.textContent.trim()) {
+  const parts = text.split(/(\d+)/).filter(Boolean);
+  const drawn = parts.map((part) => {
+    if (!/^\d+$/.test(part)) return node("span", { "aria-hidden": "true" }, part);
+    const cell = digitsOf(0).width + 1;
+    const path = [...part].map((character, at) => `<path transform="translate(${at * cell} 0)" d="${digitsOf(Number(character)).path}"/>`).join("");
+    const svg = node("svg:svg", { class: "px-digits", viewBox: `0 0 ${part.length * cell - 1} 5`, "aria-hidden": "true", focusable: "false" });
+    svg.innerHTML = path;
+    return svg;
+  });
+  element.replaceChildren(node("span", { class: "px-number" }, text), ...drawn);
+}
+
+$$("[data-demo]").forEach((demo) => {
+  const lines = demo.innerHTML.replace(/^\s*\n/, "").trimEnd().split("\n");
+  const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => line.length - line.trimStart().length));
+  const code = node("code", {}, lines.map((line) => line.slice(indent)).join("\n"));
+  demo.after(node("details", {}, node("summary", {}, "Markup"), node("pre", { class: "command", tabindex: "0" }, code)));
+});
+
+$$("[data-digits]").forEach((element) => digits(element));
+$$(".alert").forEach((alert) => alert.prepend(glyph("alert")));
+$$(".empty-panel[data-icon]").forEach((panel) => panel.prepend(glyph(panel.dataset.icon)));
+
+$$(".stepper-item").forEach((item) => {
+  const state = item.dataset.state === "current" ? "current" : item.dataset.state;
+  if (state === "current") item.setAttribute("aria-current", "step");
+  const mark = node("span", { class: "stepper-mark", "aria-hidden": "true" });
+  const at = [...item.parentElement.children].indexOf(item) + 1;
+  if (state === "done") mark.append(glyph("check"));
+  else {
+    digits(mark, String(at));
+    mark.firstChild.remove();
+  }
+  item.prepend(mark);
+  if (state === "done") item.append(node("span", { class: "px-number" }, " (done)"));
+});
+
+$$("table.table").forEach((table) => {
+  if (!table.parentElement.classList.contains("table-box")) {
+    const box = node("div", { class: "table-box" });
+    table.replaceWith(box);
+    box.append(table);
+  }
+  const heads = $$("thead th", table).map((th) => th.textContent.trim());
+  $$("tbody tr", table).forEach((row) => [...row.children].forEach((cell, at) => heads[at] && cell.setAttribute("data-label", heads[at])));
+});
+
+const themes = ["auto", "light", "dark"];
+const themeNames = { auto: "Match system", light: "Daylight", dark: "Night" };
+const stored = doc.dataset.theme ?? "auto";
+const picker = node(
+  "div",
+  { class: "theme-pick seg", role: "group", "aria-label": "Theme" },
+  ...themes.map((theme) => {
+    const button = node("button", { type: "button", "aria-pressed": String(theme === stored), "data-theme-set": theme }, themeNames[theme]);
+    button.addEventListener("click", () => {
+      if (theme === "auto") delete doc.dataset.theme;
+      else doc.dataset.theme = theme;
+      try {
+        localStorage.setItem("scv-docs-theme", theme);
+      } catch {}
+      $$("[data-theme-set]").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+    });
+    return button;
+  }),
+);
+document.querySelector("main").prepend(picker);
+
+const cone = ["....##....", "....##....", "...####...", "...#..#...", "..######..", "..#....#..", ".########.", ".########.", "##########", "##########"];
+const rail = document.querySelector("[data-rail]");
+const sections = $$("main > section[id][data-label]");
+const links = sections.map((section) => node("a", { href: `#${section.id}` }, glyph(section.dataset.icon ?? "records"), node("span", { class: "nav-label" }, section.dataset.label)));
+const brand = node(
+  "div",
+  { class: "brand" },
+  node("svg:svg", { class: "logo", viewBox: "0 0 10 10", "aria-hidden": "true", focusable: "false" }, node("svg:path", { d: pixelPath(cone) })),
+);
+const toggle = node("button", { type: "button", class: "nav-toggle", "aria-expanded": "false" }, glyph("more"), "Sections");
+rail.dataset.menu = "closed";
+toggle.addEventListener("click", () => {
+  const open = rail.dataset.menu !== "open";
+  rail.dataset.menu = open ? "open" : "closed";
+  toggle.setAttribute("aria-expanded", String(open));
+});
+const list = node("ul", { class: "nav" }, ...links.map((link) => node("li", {}, link)));
+list.addEventListener("click", () => {
+  rail.dataset.menu = "closed";
+  toggle.setAttribute("aria-expanded", "false");
+});
+rail.append(brand, toggle, node("nav", { "aria-label": "Sections" }, list));
+
+function markCurrent() {
+  if (!sections.length) return;
+  const line = window.innerHeight * 0.3;
+  const atEnd = window.innerHeight + window.scrollY >= doc.scrollHeight - 2;
+  let current = atEnd ? sections.length - 1 : 0;
+  if (!atEnd && window.scrollY > 8) sections.forEach((section, at) => section.getBoundingClientRect().top <= line && (current = at));
+  links.forEach((link, at) => (at === current ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current")));
+}
+window.addEventListener("scroll", markCurrent, { passive: true });
+markCurrent();
+
+const U = 20;
+const SIDE = 3.6;
+const GAP = 1.4;
+const EDGE = 1.6;
+const PLATE = 8;
+const NS = (tag, attrs, ...children) => node(`svg:${tag}`, attrs, ...children);
+
+function cuboid(i, j, w, d, z, height) {
+  const p = (a, b, c) => `${((a - b) * U).toFixed(1)},${(((a + b) * U) / 2 - c).toFixed(1)}`;
+  return {
+    top: [p(i, j, z + height), p(i + w, j, z + height), p(i + w, j + d, z + height), p(i, j + d, z + height)].join(" "),
+    left: [p(i, j + d, z), p(i + w, j + d, z), p(i + w, j + d, z + height), p(i, j + d, z + height)].join(" "),
+    right: [p(i + w, j, z), p(i + w, j + d, z), p(i + w, j + d, z + height), p(i + w, j, z + height)].join(" "),
+    middle: [(i + w / 2 - j - d / 2) * U, ((i + w / 2 + j + d / 2) * U) / 2 - z - height],
+  };
+}
+
+const faces = (box) => [NS("polygon", { class: "lf", points: box.left }), NS("polygon", { class: "rt", points: box.right }), NS("polygon", { class: "tp", points: box.top })];
+
+function wrap(text, room) {
+  const lines = [""];
+  for (const word of text.split(/\s+/)) {
+    const last = lines.length - 1;
+    if (lines[last] && `${lines[last]} ${word}`.length > room) lines.push(word);
+    else lines[last] = `${lines[last]} ${word}`.trim();
+  }
+  return lines;
+}
+
+const ownText = (item) => [...item.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent).join(" ").trim();
+
+function drawIso(figure) {
+  const layers = $$(":scope > ul > li", figure).map((item) => ({
+    name: ownText(item),
+    note: item.dataset.note ?? "",
+    blocks: $$(":scope > ul > li", item).map((block) => ({ name: ownText(block), state: block.dataset.state ?? "built", size: Number(block.dataset.size ?? 2) })),
+  }));
+  if (!layers.length) return;
+  const svg = NS("svg", { "aria-hidden": "true", focusable: "false" });
+  const pitch = SIDE + GAP;
+  let cursor = 0;
+  let left = 0;
+  let right = 0;
+  for (const layer of layers) {
+    const columns = Math.ceil(Math.sqrt(layer.blocks.length * 1.8)) || 1;
+    const rows = Math.ceil(layer.blocks.length / columns) || 1;
+    const width = columns * pitch - GAP + 2 * EDGE;
+    const depth = rows * pitch - GAP + 2 * EDGE;
+    const heights = layer.blocks.map((block) => (block.state === "planned" ? 14 : 10 + Math.min(5, Math.max(1, block.size)) * 10));
+    const tall = Math.max(10, ...heights);
+    const middle = ((width - depth) / 2) * U;
+    const group = NS("g", { transform: `translate(${-middle} ${cursor + 52 + tall + PLATE})` });
+    group.append(NS("g", { class: "plate" }, ...faces(cuboid(0, 0, width, depth, 0, PLATE))));
+    group.append(NS("text", { class: "layer-name", x: middle, y: -tall - PLATE - 28 }, layer.name));
+    group.append(NS("text", { class: "layer-note", x: middle, y: -tall - PLATE - 10 }, layer.note));
+    layer.blocks.forEach((block, at) => {
+      const box = cuboid(EDGE + (at % columns) * pitch, EDGE + Math.floor(at / columns) * pitch, SIDE, SIDE, PLATE, heights[at]);
+      const lines = wrap(block.name, 12);
+      const label = NS("text", { class: "label" });
+      lines.forEach((line, n) => label.append(NS("tspan", { x: box.middle[0], y: box.middle[1] + 4 + (n - (lines.length - 1) / 2) * 13 }, line)));
+      group.append(NS("g", { class: "blk", "data-state": block.state }, ...faces(box), label));
+    });
+    svg.append(group);
+    left = Math.max(left, depth * U + middle);
+    right = Math.max(right, width * U - middle);
+    cursor += 52 + tall + PLATE + ((width + depth) * U) / 2 + 36;
+  }
+  const half = Math.max(left, right, 240) + 20;
+  svg.setAttribute("viewBox", `${-half} 0 ${half * 2} ${Math.round(cursor)}`);
+  svg.style.maxWidth = `${half * 2}px`;
+  figure.prepend(svg);
+  figure.dataset.drawn = "";
+}
+
+$$("figure.iso").forEach(drawIso);
+})();
+</script>
+</body>
+</html>
