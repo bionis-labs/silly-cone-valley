@@ -311,7 +311,7 @@ test("the filters are kept in the address as they change, and the Clear filters 
   }
 });
 
-test("the tasks of goals can be shown as columns by stage, each card naming its goal, and the list comes back with the same switch", () => {
+test("the tasks of goals can be shown as columns by stage, each card showing only its own title and facts, and the list comes back with the same switch", () => {
   const { host, stop } = open([inGoal("a", "ready"), inGoal("b", "active"), inGoal("c", "deferred"), t("s", "ready")], [goalOf(["a", "ready"], ["b", "active"], ["c", "deferred"])]);
   assert.equal(columns(host).length, 7, "only the single tasks have columns at first");
   assert.equal(field(host, "goal-view-list").checked, true);
@@ -323,7 +323,7 @@ test("the tasks of goals can be shown as columns by stage, each card naming its 
   assert.deepEqual(goalColumns.map((node) => node.getAttribute("aria-label")), ["Planning", "Ready", "Working", "Checking", "Needs changes", "Ready to push", "Done"]);
   assert.deepEqual(titlesIn(goalColumns[1]), ["a"]);
   assert.deepEqual(titlesIn(goalColumns[2]), ["b"]);
-  assert.ok(goalColumns[1].textContent.includes("Ship it"), "the card names its goal");
+  assert.equal(goalColumns[1].textContent.includes("Ship it"), false, "the card does not repeat the goal's long brief");
   assert.ok(goalBoard.textContent.includes("1 task is deferred, frozen or cancelled"));
   assert.equal(host.find("button").some((node) => node.className.includes("card-move") && goalBoard.contains(node)), false, "goal tasks have no Move to menu");
   assert.equal(byClass(host, "div", "goal-groups").length, 0);

@@ -88,7 +88,6 @@ function goalTaskItem(task: Task, store: Store, check: (task: Task) => void, cla
 }
 
 function goalBoardCard(task: Task, store: Store, claim: (task: Task) => HTMLElement | null): HTMLElement {
-  const goal = store.goalById(task.goal_id);
   const chips: HTMLElement[] = [];
   const kind = kindChip(task.kind);
   if (kind) chips.push(kind);
@@ -105,7 +104,6 @@ function goalBoardCard(task: Task, store: Store, claim: (task: Task) => HTMLElem
       "a",
       { class: "task-card", href: hrefOf.task(task.id), draggable: "false" },
       h("strong", {}, task.title),
-      h("span", { class: "row-meta" }, goal ? goalTitle(goal.brief) : "Unknown goal"),
       task.persona_id ? who(task.persona_id, store, task.state === "active" ? "working" : "idle") : null,
       deps.length > 0 && task.state === "ready" ? h("span", { class: "row-meta" }, `Waits for ${deps.join(", ")}`) : null,
       task.waiting ? h("span", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(task.waiting)) : null,
