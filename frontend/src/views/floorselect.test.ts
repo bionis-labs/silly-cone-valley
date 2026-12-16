@@ -195,7 +195,7 @@ test("a click selects a desk and opens Details beside it; Enter opens its page; 
   assert.equal(details.find("h2")[0].textContent, "Gwart");
   assert.match(details.textContent, /builder, Stealth garage/);
   assert.match(details.textContent, /Idle/);
-  assert.deepEqual(details.find("a").map((link) => [link.textContent, link.getAttribute("href")]), [["Open profile", "#/team/gwart/profile"], ["Open conversation", "#/team/gwart"], ["Open a war room", "#/rooms/new/gwart"], ["Open Gwart's notes", "#/team/gwart/profile/memory"], ["Open Gwart's skills", "#/team/gwart/profile/skills"]]);
+  assert.deepEqual(details.find("a").map((link) => [link.textContent, link.getAttribute("href")]), [["Open profile", "#/team/gwart/profile"], ["Open conversation", "#/team/gwart"], ["Open a war room", "#/rooms/new/gwart"], ["Open Gwart's notes", "#/team/gwart/profile/memory"]]);
   assert.deepEqual(h.t.spoken, [], "a selection says nothing aloud: the focus stays on the desk and the pressed state is its own announcement");
   assert.deepEqual(h.t.opened, []);
   const enter = tagOf(h.host, "gwart").fire("keydown", { key: "Enter" });
@@ -267,15 +267,23 @@ test("the Details follow the desk while it is selected, and a focused link in th
   const h = open({ runs: [run("r1", "carla")], tasks: [task("t1", { title: "Build it", persona_id: "carla", run_id: "r1", state: "active" })] });
   tagOf(h.host, "carla").fire("click");
   const links = () => detailsOf(h.host).find("a");
-  assert.deepEqual(links().map((link) => link.textContent), ["Open profile", "Open conversation", "Open the task", "Open a war room", "Watch Carla's run", "Open Carla's notes", "Open Carla's skills"]);
+  assert.deepEqual(links().map((link) => link.textContent), ["Open profile", "Open conversation", "Open the task", "Open a war room", "Watch Carla's run", "Open Carla's notes"]);
   links()[1].focus();
   reload(h, [run("r1", "carla")], [task("t1", { title: "Build it better", persona_id: "carla", run_id: "r1", state: "active" })]);
   assert.match(detailsOf(h.host).textContent, /Build it better/);
   assert.equal(fake.activeElement?.getAttribute("href"), "#/team/carla");
   assert.ok(detailsOf(h.host).contains(fake.activeElement));
   reload(h, [run("r1", "carla", { approvals: [approval("a1")] })], [task("t1", { title: "Build it better", persona_id: "carla", run_id: "r1", state: "active" })]);
-  assert.deepEqual(links().map((link) => link.textContent), ["Open profile", "Open conversation", "Open a war room", "Watch Carla's run", "Open Carla's notes", "Open Carla's skills", "Open the request"]);
-  assert.deepEqual(links().map((link) => link.getAttribute("href")), ["#/team/carla/profile", "#/team/carla", "#/rooms/new/carla", "#/runs/r1", "#/team/carla/profile/memory", "#/team/carla/profile/skills", "#/inbox"]);
+  assert.deepEqual(links().map((link) => link.textContent), ["Open profile", "Open conversation", "Open a war room", "Watch Carla's run", "Open Carla's notes", "Open the request"]);
+  assert.deepEqual(links().map((link) => link.getAttribute("href")), ["#/team/carla/profile", "#/team/carla", "#/rooms/new/carla", "#/runs/r1", "#/team/carla/profile/memory", "#/inbox"]);
+});
+
+test("the shortcuts that do not apply are disabled and say nothing more, so their labels stay short", () => {
+  const h = open();
+  tagOf(h.host, "gwart").fire("click");
+  const disabled = detailsOf(h.host).find("button").filter((button) => button.getAttribute("disabled") !== null);
+  assert.ok(disabled.length > 0);
+  for (const button of disabled) assert.doesNotMatch(button.getAttribute("data-label") ?? "", /\(/);
 });
 
 test("a person with no live run gets a link to their latest run once the history answers, in Details and in the right-click bar", async () => {
@@ -651,7 +659,7 @@ test("when a focused link in Details goes away the focus falls to the Details he
   const taskLink = detailsOf(h.host).find("a").find((link) => link.textContent === "Open the task")!;
   taskLink.focus();
   reload(h, [run("r1", "carla", { approvals: [approval("a1")] })], [task("t1", { title: "Build it", persona_id: "carla", run_id: "r1", state: "active" })]);
-  assert.deepEqual(detailsOf(h.host).find("a").map((link) => link.textContent), ["Open profile", "Open conversation", "Open a war room", "Watch Carla's run", "Open Carla's notes", "Open Carla's skills", "Open the request"]);
+  assert.deepEqual(detailsOf(h.host).find("a").map((link) => link.textContent), ["Open profile", "Open conversation", "Open a war room", "Watch Carla's run", "Open Carla's notes", "Open the request"]);
   assert.notEqual(fake.activeElement, null);
   assert.equal(fake.activeElement, detailsOf(h.host).find("h2")[0]);
 });
