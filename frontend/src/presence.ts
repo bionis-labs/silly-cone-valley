@@ -2,8 +2,7 @@ import type { ThreadItem } from "./api.ts";
 import { animates, FIGURE_FRAME_MS, poseFor } from "./floorpose.ts";
 import { stateWord, type FloorView, type StateKind } from "./floormodel.ts";
 import type { Pack } from "./pack.ts";
-import { replyTextOf } from "./replyactions.ts";
-import { itemKey } from "./threadmodel.ts";
+import { itemKey, replyTextOf } from "./threadmodel.ts";
 import type { Look, Pose } from "./voxel.js";
 
 export const PRESENCE_FRAME_MS = FIGURE_FRAME_MS;

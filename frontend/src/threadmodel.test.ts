@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { Goal, Thread, ThreadItem } from "./api.ts";
 import { decodeEvent } from "./events.ts";
-import { conversationOf, itemKey, sendHint, sentText, compactionText, contextText, controlsKey, eventTouchesThread, newConversationWarning, planningNote, suggestionsKey, threadSignature, type ThreadScope } from "./threadmodel.ts";
+import { conversationOf, itemKey, replyTextOf, sendHint, sentText, compactionText, contextText, controlsKey, eventTouchesThread, newConversationWarning, planningNote, suggestionsKey, threadSignature, type ThreadScope } from "./threadmodel.ts";
 
 const blank = (id: string): Goal => ({
   id, project_id: "p1", brief: "ship it", state: "planning", branch: "", problem: "", note: "", answer: "", answered: false, plan: { rationale: "", items: [] }, tasks: [],
@@ -195,4 +195,12 @@ test("a share added for this persona reloads the thread, a removal reloads every
   assert.equal(eventTouchesThread(added("dinesh"), host), false);
   assert.equal(eventTouchesThread(wire("share.removed", { share_id: "s1" }), host), true);
   assert.equal(itemKey({ seq: 4, at: null, run_id: "r", message_id: "", text: "", kind: "share", goal: null, task: null, share: { id: "s1" } }), "share:s1");
+});
+
+test("only a finished persona reply with words in it counts as a reply", () => {
+  assert.equal(replyTextOf(message("persona", 1, "Use the retry wrapper.")), "Use the retry wrapper.");
+  assert.equal(replyTextOf(message("persona", 1, "  \n ")), null);
+  assert.equal(replyTextOf(message("owner", 1, "Use the retry wrapper.")), null);
+  assert.equal(replyTextOf(message("queued", 1, "Use the retry wrapper.")), null);
+  assert.equal(replyTextOf(message("compaction", 1, "done")), null);
 });

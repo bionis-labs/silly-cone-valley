@@ -106,6 +106,10 @@ export function eventTouchesThread(event: AnyEvent, scope: ThreadScope): boolean
   }
 }
 
+export function replyTextOf(item: ThreadItem): string | null {
+  return item.kind === "persona" && item.text.trim() !== "" ? item.text : null;
+}
+
 export const showOlderLabel = "Show older conversation";
 
 export type ConversationHistory = Map<string, ThreadItem>;

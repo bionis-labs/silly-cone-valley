@@ -10,8 +10,6 @@ import { createPresenceBust } from "./presencebust.ts";
 import { createShareViewer, type ShareViewer } from "./shareviewer.ts";
 import { drafts } from "./threaddrafts.ts";
 import { createThreadMinimap, type MinimapEntry } from "./threadminimap.ts";
-import { replyActions } from "./replyactions.ts";
-import { projectOfThread, replyTextOf } from "../replyactions.ts";
 import { parseShare, removedText, sizeText, type Share } from "../sharemodel.ts";
 import { openerOf, sharePill } from "./sharepill.ts";
 import { webLinks } from "./weblink.ts";
@@ -25,7 +23,7 @@ import { createComposer, followScroll, holdCountdown, holdStopButton, liveReply,
 import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.ts";
 import { runtimeBlocked } from "../runtimemodel.ts";
 import { conversationFrom, sitePrefs, startConversationAfter } from "../prefs.ts";
-import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, sendHint, sentText, showOlderLabel, suggestionsKey, threadSignature, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
+import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, olderText, planningNote, remember, sendHint, sentText, showOlderLabel, suggestionsKey, threadSignature, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
 
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
@@ -119,7 +117,7 @@ function compactionLine(item: ThreadItem): HTMLElement {
   return h("li", { class: "step is-notice" }, item.at ? h("time", { datetime: item.at }, timeOfDay(item.at)) : null, h("span", { class: "line" }, compactionText(item.text)));
 }
 
-function messageNode(item: ThreadItem, who: string, phone: boolean, ...actions: (HTMLElement | null)[]): HTMLElement {
+function messageNode(item: ThreadItem, who: string, phone: boolean): HTMLElement {
   const queued = item.kind === "queued";
   const mine = item.kind === "owner" || queued;
   return h(
@@ -128,7 +126,6 @@ function messageNode(item: ThreadItem, who: string, phone: boolean, ...actions: 
     h("p", { class: "who" }, mine ? "You" : who, item.at ? " " : null, item.at ? h("time", { datetime: item.at }, timeOfDay(item.at)) : null, queued ? " " : null, queued ? chip("Queued", "signal") : null),
     mine ? h("p", { class: "said" }, item.text) : markdownBody(item.text, "said md", { link: phone ? undefined : webLinks, image: imageRefs(item.run_id) }),
     queued ? h("p", { class: "row-meta" }, `Waits until ${who}'s current run ends.`) : null,
-    ...actions,
   );
 }
 
@@ -359,8 +356,6 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     keepFocus(suggestions, () => suggestions.replaceChildren(...waiting.map((g) => suggestionCard(g, who))));
   }
 
-  const findRow = (key: string) => list.querySelector<HTMLElement>(`[data-reply-key="${CSS.escape(key)}"]`);
-
   function nodeOf(item: ThreadItem, who: string, hostName: string): HTMLElement | null {
     if (item.kind === "goal") return goalCard(item, hostName, stopButton, store.rootsOf(item.goal.project_id), !phone);
     if (item.kind === "task") return taskCard(item, !phone);
@@ -368,11 +363,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     if (item.kind === "ask") return askLine(item, who, store.askById(item.ask.id), options.openAsk, (id) => store.nameOf(id), !phone, phone && options.askHref !== undefined && store.asksWaiting.some((ask) => ask.id === item.ask.id) ? options.askHref : null);
     if (item.kind === "share") return shareLine(item.share, who, store.shareById(shareIdOf(item.share)), phone ? null : (share) => viewer.open(share, who));
     if (item.kind === "compaction") return compactionLine(item);
-    const text = phone ? null : replyTextOf(item);
-    const key = itemKey(item);
-    const node = messageNode(item, who, phone, text === null ? null : replyActions({ key, who, text, projectId: projectOfThread(thread?.items ?? [], item, (id) => store.goalById(id)?.project_id ?? ""), store, findRow }));
-    if (text !== null) node.dataset.replyKey = key;
-    return node;
+    return messageNode(item, who, phone);
   }
 
   function paint() {
@@ -381,9 +372,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     const hostName = store.hostName();
     const markers = thread.items.flatMap((item) => (item.kind === "ask" ? [item.ask.id] : []));
     const sharedIds = thread.items.flatMap((item) => (item.kind === "share" ? [shareIdOf(item.share)] : []));
-    const keepable = store.can("knowledge.save");
-    const startable = store.can("goal.submit") && (store.board?.projects.length ?? 0) > 0;
-    const signature = threadSignature(thread, who, hostName) + JSON.stringify([keepable, startable]) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null));
+    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null));
     if (signature !== shown) {
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));

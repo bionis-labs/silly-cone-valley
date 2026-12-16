@@ -127,22 +127,18 @@ test("with mobile on the composer asks the keyboard for a Send key, and by defau
   desk.pane.close();
 });
 
-test("with mobile on a reply has no Keep this or Make it a goal and the thread has no minimap, and by default it has both; the presence bust stays on both", async () => {
+test("with mobile on the thread has no minimap, and by default it has one; the presence bust stays on both", async () => {
   const shown = async (mobile?: boolean) => {
-    const { pane, host, store } = await open([item(1, "persona", "Retries live in the client.")], mobile);
-    store.capabilities = ["knowledge.save", "goal.submit", "thread.send"];
-    store.board = { projects: [{ id: "p1", name: "Solaz" }], tasks: [] } as never;
-    pane.paint();
+    const { pane, host } = await open([item(1, "persona", "Retries live in the client.")], mobile);
     const seen = {
-      actions: host.find("button").filter((node) => node.className.includes("reply-action")).map((node) => node.textContent),
       minimap: host.find("div").filter((node) => node.className === "minimap" || node.className === "scroll-frame").length,
       presence: host.find("div").filter((node) => node.className === "presence").length,
     };
     pane.close();
     return seen;
   };
-  assert.deepEqual(await shown(true), { actions: [], minimap: 0, presence: 1 });
-  assert.deepEqual(await shown(), { actions: ["Keep this", "Make it a goal"], minimap: 2, presence: 1 });
+  assert.deepEqual(await shown(true), { minimap: 0, presence: 1 });
+  assert.deepEqual(await shown(), { minimap: 2, presence: 1 });
 });
 
 test("a goal a colleague asked the host for names who asked and starts on the project they were working in", async () => {
