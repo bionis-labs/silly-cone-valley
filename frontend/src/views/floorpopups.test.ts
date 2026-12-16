@@ -93,6 +93,12 @@ test("with nothing waiting the needs popup says so, lists nothing and still has 
   assert.equal(needs.find("a").filter((link) => link.textContent === "Open the Inbox").length, 1);
 });
 
+test("Open the Inbox in the needs popup is drawn as a button, not a bare link", () => {
+  const h = open();
+  const link = popupOf(h.host, "needs").find("a").find((node) => node.textContent === "Open the Inbox")!;
+  assert.equal(link.className, "link-button");
+});
+
 test("the N key opens the needs popup, and Escape closes it and gives the focus back to the cone", () => {
   const h = open();
   const cone = buttonOf(h.host, "tag-cone");

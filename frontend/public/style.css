@@ -1493,7 +1493,7 @@ mark { color: var(--text); background: var(--warning-subtle); font-weight: 600; 
 .floor-popup-close .px-icon { width: 12px; height: 12px; }
 :is(.dock-close, .dialog-close, .toast-close) { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: var(--press) 0 calc(var(--face) - var(--press)); color: var(--text-2); }
 :is(.dock-close, .dialog-close, .toast-close) .px-icon { width: 12px; height: 12px; }
-.floor-popup-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.75rem 0 0; font-weight: 600; }
+.floor-popup-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; font-weight: 600; }
 .floor-needs-list { display: grid; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; overflow-wrap: anywhere; }
 .floor-needs-list .need-about { color: var(--muted); font-size: 0.8125rem; }
 .floor-needs-list .need-about::before { content: "\A"; white-space: pre; }

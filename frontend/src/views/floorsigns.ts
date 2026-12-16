@@ -19,7 +19,7 @@ export function createWallSign(pack: Pack, level: "h2" | "h3" = "h2"): Sign {
     h("p", { class: "hint" }, "Each note on the task wall is a task, in the colour of its column on the Board."),
     list,
     extra,
-    h("p", { class: "floor-popup-links" }, h("a", { href: hrefOf.tasks }, "Open the Board")),
+    h("p", { class: "floor-popup-links" }, h("a", { class: "link-button", href: hrefOf.tasks }, "Open the Board")),
   );
   let shown = "";
   return {
@@ -59,7 +59,7 @@ export function createUsageSign(pack: Pack, level: "h2" | "h3" = "h2"): Sign {
     h(level, { tabindex: "-1" }, "Usage windows"),
     hint,
     list,
-    h("p", { class: "floor-popup-links" }, h("a", { href: hrefOf.usage }, "Open the Usage page")),
+    h("p", { class: "floor-popup-links" }, h("a", { class: "link-button", href: hrefOf.usage }, "Open the Usage page")),
   );
   let shown = "";
   return {

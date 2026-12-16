@@ -93,7 +93,7 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
   const needsTitleNode = h("h2", { tabindex: "-1" }, needsTitle(0));
   const needsItems = h("ul", { class: "floor-needs-list" });
   const needsMore = h("p", { class: "hint", hidden: true });
-  const needsBox = h("section", { class: "floor-needs" }, needsTitleNode, needsItems, needsMore, h("p", { class: "floor-popup-links" }, h("a", { href: hrefOf.inbox }, "Open the Inbox")));
+  const needsBox = h("section", { class: "floor-needs" }, needsTitleNode, needsItems, needsMore, h("p", { class: "floor-popup-links" }, h("a", { class: "link-button", href: hrefOf.inbox }, "Open the Inbox")));
 
   const hireTitle = h("h2", { tabindex: "-1" }, "Hire people");
   const hireList = hooks.hireList(
@@ -148,7 +148,7 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     ),
     outsideLine,
     note,
-    h("p", { class: "floor-popup-links" }, h("a", { href: hrefOf.knowledge() }, "Knowledge"), " ", h("a", { href: hrefOf.settings }, "Colours, theme and motion in Settings")),
+    h("p", { class: "floor-popup-links" }, h("a", { class: "link-button", href: hrefOf.knowledge() }, "Knowledge"), " ", h("a", { class: "link-button", href: hrefOf.settings }, "Colours, theme and motion in Settings")),
   );
 
   const boardBox = h("div", { class: "floor-board-popup", "aria-labelledby": "floor-board-title" }, hooks.board);
