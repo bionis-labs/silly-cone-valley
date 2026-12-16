@@ -975,6 +975,29 @@ a.row-title { color: var(--primary); text-decoration: underline; text-decoration
 .rl { margin: 0; padding: 0.125rem 0; padding-inline-start: 0.625rem; border-inline-start: 0.1875rem solid transparent; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .rl[data-change="added"], .rl[data-change="removed"], .rl[data-change="changed"] { border-inline-start-color: var(--accent); }
 .rl-blank { min-height: 1.55em; }
+.rl-code { font: 0.8125rem/1.55 var(--mono); }
+.rl-heading { font-weight: 600; font-size: 1.0625rem; margin-top: 0.5rem; }
+.rl-list { padding-inline-start: 1.125rem; }
+.rl-quote { color: var(--text-2); font-style: italic; }
+.rl-table { font: 0.8125rem/1.55 var(--mono); }
+.cx-kw { color: var(--signal); }
+.cx-str { color: var(--success); }
+.cx-com { color: var(--muted); font-style: italic; }
+.cx-num { color: var(--warning); }
+.cx-mark { color: var(--muted); }
+.cx-code { font-family: var(--mono); font-size: 0.9em; padding: 0 0.25em; color: var(--text); background: var(--sunken); border-radius: 2px; }
+.cx-bold { font-weight: 600; }
+.command.diff .df { display: block; padding-inline-start: 6.25rem; position: relative; }
+.command.diff .df::before, .command.diff .df::after { position: absolute; top: 0; width: 2.5rem; padding-inline-end: 0.5rem; text-align: end; color: var(--muted); user-select: none; font-variant-numeric: tabular-nums; }
+.command.diff .df::before { inset-inline-start: 0; content: attr(data-old); }
+.command.diff .df::after { inset-inline-start: 2.75rem; content: attr(data-new); }
+.diff-image-frame { padding: 0.5rem; background: var(--sunken); border: 1px solid var(--border); border-radius: 2px; width: fit-content; max-width: 100%; }
+.diff-image { display: block; max-width: 100%; max-height: 24rem; object-fit: contain; image-rendering: auto; }
+.df-add { background: var(--success-subtle); }
+.df-del { background: var(--danger-subtle); }
+.df-meta { color: var(--muted); }
+.df-hunk { color: var(--primary); background: var(--sunken); padding-block: 0.125rem; }
+.command.diff .df-meta, .command.diff .df-hunk { padding-inline-start: 0.625rem; }
 .rl ins { color: var(--success); background: var(--success-subtle); text-decoration: underline; text-underline-offset: 0.2em; }
 .rl del { color: var(--danger); background: var(--danger-subtle); text-decoration: line-through; }
 .rl-note { display: block; color: var(--muted); font-size: 0.8125rem; }

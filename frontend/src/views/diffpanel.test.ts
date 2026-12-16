@@ -269,3 +269,88 @@ test("a cut diff does not show its last file as having no lines changed", async 
   assert.ok(host.textContent.includes("The diff is cut here"));
   stop();
 });
+
+const mixed = `diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+ const total = 1;
+-const name = "old";
++const name = "new";
+diff --git a/assets/logo.png b/assets/logo.png
+new file mode 100644
+--- /dev/null
++++ b/assets/logo.png
+@@ -0,0 +1 @@
++�PNG\u0000
+diff --git a/docs/n.md b/docs/n.md
+--- a/docs/n.md
++++ b/docs/n.md
+@@ -1,2 +1,2 @@
+-## Old title
++## New title
++Run \`npm test\` now
+`;
+
+const mixedReview = (): Review => ({ commit: "d".repeat(40), files: [], text: mixed, truncated: false });
+const classes = (host: TestElement, name: string) => host.find("*").filter((node) => node.className.split(" ").includes(name));
+
+test("a redline of code is set in monospace with its keywords and strings coloured, and the text itself is unchanged", async () => {
+  const { host, stop } = await open(documentTask(), mixedReview());
+
+  const rows = classes(host, "rl-code");
+  assert.ok(rows.length > 0);
+  assert.deepEqual(classes(host, "cx-kw").map((node) => node.textContent).slice(0, 2), ["const", "const"]);
+  assert.ok(classes(host, "cx-str").some((node) => node.textContent === "new"));
+  assert.ok(rows.some((row) => row.textContent.includes("const total = 1;")));
+  stop();
+});
+
+test("a redline of markdown styles headings and marks inline code instead of showing the backticks as text", async () => {
+  const { host, stop } = await open(documentTask(), mixedReview());
+
+  assert.ok(classes(host, "rl-heading").length > 0);
+  assert.deepEqual(classes(host, "cx-code").map((node) => node.textContent), ["npm test"]);
+  stop();
+});
+
+test("a binary file says so instead of showing its bytes, in the redline and in the plain diff", async () => {
+  const redline = await open(documentTask(), mixedReview());
+  assert.ok(redline.host.find("p").some((node) => node.textContent === "Binary file, its bytes are not shown here."));
+  assert.equal(redline.host.textContent.includes("PNG"), false);
+  redline.stop();
+
+  const plain = await open(codeTask(), mixedReview());
+  const text = diffBlock(plain.host)!.textContent;
+  assert.equal(text.includes("PNG"), false);
+  assert.ok(text.includes("Binary file, its bytes are not shown here."));
+  plain.stop();
+});
+
+test("the plain diff marks added and removed lines, numbers them from the hunk header, and colours the code in them", async () => {
+  const { host, stop } = await open(codeTask(), mixedReview());
+
+  const added = classes(host, "df-add");
+  assert.equal(added[0].getAttribute("data-new"), "2");
+  assert.equal(classes(host, "df-del")[0].getAttribute("data-old"), "2");
+  assert.deepEqual(classes(host, "df-hunk").map((node) => node.textContent.trim()).slice(0, 1), ["@@ -1,2 +1,2 @@"]);
+  assert.ok(classes(host, "df-meta").some((node) => node.textContent.startsWith("diff --git")));
+  assert.ok(classes(host, "cx-str").some((node) => node.textContent === '"new"'));
+  stop();
+});
+
+test("a picture the task added is shown from the engine in the redline and in the plain diff, and a deleted one is not", async () => {
+  const deletedPng = mixed.replace("new file mode 100644\n--- /dev/null\n+++ b/assets/logo.png", "deleted file mode 100644\n--- a/assets/logo.png\n+++ /dev/null");
+  const redline = await open(documentTask(), mixedReview());
+  const pictures = (host: TestElement) => classes(host, "diff-image").map((node) => node.getAttribute("src"));
+  assert.deepEqual(pictures(redline.host), ["/api/v1/snapshot/task/task-1/image?path=assets%2Flogo.png"]);
+  redline.stop();
+
+  const plain = await open(codeTask(), mixedReview());
+  assert.deepEqual(pictures(plain.host), ["/api/v1/snapshot/task/task-1/image?path=assets%2Flogo.png"]);
+  plain.stop();
+
+  const gone = await open(codeTask(), { ...mixedReview(), text: deletedPng });
+  assert.deepEqual(pictures(gone.host), []);
+  gone.stop();
+});
