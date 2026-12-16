@@ -11,7 +11,14 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
 
-const chipUtilization = 0.8
+const (
+	chipUtilization = 0.8
+	usagePoll       = 3 * time.Minute
+)
+
+type UsageSource interface {
+	UsageWindows(ctx context.Context) ([]Status, error)
+}
 
 type WindowView struct {
 	Kind          string
@@ -48,7 +55,34 @@ func (s *Service) recordWindow(st Status) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.windows[st.Window] = WindowView{Kind: st.Window, Status: string(st.Kind), Utilization: st.Utilization, NoUtilization: st.NoUtilization, ResetsAt: st.ResetsAt, SeenAt: s.env.Now()}
+	now := s.env.Now()
+	w := WindowView{Kind: st.Window, Status: string(st.Kind), Utilization: st.Utilization, NoUtilization: st.NoUtilization, ResetsAt: st.ResetsAt, SeenAt: now}
+	if prev, ok := s.windows[st.Window]; ok && st.NoUtilization && !prev.NoUtilization && (prev.ResetsAt.IsZero() || prev.ResetsAt.After(now)) {
+		w.Utilization, w.NoUtilization, w.ResetsAt = prev.Utilization, false, prev.ResetsAt
+	}
+	s.windows[st.Window] = w
+}
+
+func (s *Service) WithUsageSource(source UsageSource) *Service {
+	go s.pollUsage(source)
+	return s
+}
+
+func (s *Service) pollUsage(source UsageSource) {
+	for {
+		windows, err := source.UsageWindows(s.compacting)
+		if err != nil {
+			s.settings.Logger.Warn("run: the usage windows could not be read", "error", err)
+		}
+		for _, w := range windows {
+			s.recordWindow(w)
+		}
+		select {
+		case <-s.env.After(usagePoll):
+		case <-s.laneStop:
+			return
+		}
+	}
 }
 
 func (s *Service) diagnose(st Status) {

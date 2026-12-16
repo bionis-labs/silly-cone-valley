@@ -260,7 +260,11 @@ export const taskStateLabel = (state: string) => taskStateLabels[state] ?? state
 export const attentionLabel = (attention: string) => attentionLabels[attention] ?? attention;
 export const gateLabel = (gate: string) => gateLabels[gate] ?? gate;
 export const verdictLabel = (verdict: string) => verdictLabels[verdict] ?? verdict;
-export const windowLabel = (kind: string) => windowLabels[kind] ?? kind;
+const modelWeek = /^seven_day_(.+)$/;
+export const windowLabel = (kind: string) => {
+  const model = modelWeek.exec(kind)?.[1];
+  return windowLabels[kind] ?? (model ? `Weekly window, ${model.charAt(0).toUpperCase()}${model.slice(1).replaceAll("_", " ")}` : kind);
+};
 export const laneLabel = (reason: string) => laneLabels[reason] ?? reason;
 
 export function percent(fraction: number): string {

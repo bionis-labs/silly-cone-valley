@@ -90,6 +90,9 @@ func (b *Bridges) installRuntimes(entries []runtimeEntry) {
 func (b *Bridges) withProviders(service *run.Service) *run.Service {
 	for _, entry := range b.runtimes {
 		service.WithProvider(entry.kind, entry.provider)
+		if source, ok := entry.runtime.(run.UsageSource); ok {
+			service.WithUsageSource(source)
+		}
 	}
 	return service
 }

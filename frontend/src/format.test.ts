@@ -63,6 +63,8 @@ test("task states and gates read as plain words, and unknown ones pass through",
   assert.equal(gateLabel("guard"), "Protected files");
   assert.equal(gateLabel("build"), "build");
   assert.equal(windowLabel("five_hour"), "5-hour window");
+  assert.equal(windowLabel("seven_day_fable"), "Weekly window, Fable");
+  assert.equal(windowLabel("seven_day_sonnet_5"), "Weekly window, Sonnet 5");
 });
 
 test("a fraction shows as a whole percent and a textarea turns into trimmed lines", () => {
