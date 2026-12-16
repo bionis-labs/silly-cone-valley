@@ -342,7 +342,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       "li",
       { class: "thread-card", "data-kind": "suggestion" },
       h("p", { class: "who" }, g.from ? `${store.nameOf(g.from)} asks ${who} for work` : `${who} suggests a goal`),
-      h("p", { class: "said" }, g.brief),
+      h("p", { class: "said", tabindex: 0, role: "region", "aria-label": "Goal brief" }, g.brief),
       h("div", { class: "actions" }, projects.length === 0 ? h("span", { class: "hint" }, "Add a project first.") : select, start, dismiss),
     );
   }

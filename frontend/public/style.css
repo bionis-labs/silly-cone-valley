@@ -1156,7 +1156,8 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .thread { position: relative; max-width: 52rem; }
 .thread .scroller { max-height: clamp(18rem, calc(100dvh - 18rem), 50rem); }
 .thread-card { max-width: 46rem; padding: 0.625rem 0.75rem; border-radius: 2px; background: var(--surface, var(--raised)); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); }
-.suggestions { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.5rem; }
+.suggestions { flex: 0 0 auto; max-height: 45dvh; overflow-y: auto; list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.5rem; }
+.thread-card[data-kind="suggestion"] .said { max-height: 14rem; overflow-y: auto; }
 .thread-card[data-kind="suggestion"] { border-inline-start-color: var(--signal, var(--accent)); }
 .thread-card[data-kind="suggestion"] .actions { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .thread-card[data-kind="task"] { border-inline-start-color: var(--muted); }
