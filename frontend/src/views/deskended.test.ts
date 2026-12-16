@@ -93,3 +93,19 @@ test("a run that handed its work in before the engine stopped it says so instead
   assert.doesNotMatch(host.textContent, /Stopped/);
   stop();
 });
+
+test("a shell command in the feed is coloured word by word and still reads as the same text", async () => {
+  const at = "2026-12-16T17:25:28Z";
+  const command = "git log --oneline -5 && grep -n 'a b' src | head";
+  const events = [{ seq: 1, type: "tool.requested", v: 1, at, data: { run_id: "sh", tool_use_id: "b1", tool: "Bash", input: JSON.stringify({ command }), input_hash: "h", verdict: "allow", tier: "T0" } }];
+  const { host, stop } = open("sh", { "/api/v1/snapshot/run/sh": () => ({ status: 200, body: { run: run("sh", "erlich", { state: "ended", ended_as: "stopped" }), events, next_after: 1, more: false } }) });
+
+  await page.settle();
+
+  const painted = (kind: string) => host.find("span").filter((node) => node.className === `sh-${kind}`).map((node) => node.textContent);
+  assert.deepEqual(painted("cmd"), ["git", "grep", "head"]);
+  assert.deepEqual(painted("flag"), ["--oneline", "-5", "-n"]);
+  assert.deepEqual(painted("str"), ["'a b'"]);
+  assert.match(host.textContent, new RegExp(`Bash: ${command.replace(/[|]/g, "\\|")}`));
+  stop();
+});

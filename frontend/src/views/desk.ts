@@ -5,24 +5,33 @@ import { closeLabel, interruptLabel, isActive, outcomeLabel, stateLabel, timeOfD
 import type { Feed, FeedEntry } from "../feed.ts";
 import { onceKey } from "../idempotency.ts";
 import { hrefOf } from "../router.ts";
+import { shellTokens } from "../shellsyntax.ts";
 import type { Store } from "../store.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { createRunBarcode } from "./runbarcode.ts";
 import { createComposer, followScroll, liveReply, plainButton as button, watchLive } from "./shared.ts";
 import { emptyState, pageHead, sectionHead, skeleton, toast } from "./ui.ts";
 
-function describeEntry(entry: FeedEntry): { line: string; badge?: [string, string] } {
+function shellNodes(command: string): (Node | string)[] {
+  return shellTokens(command).map((token) => (token.kind === "text" ? token.text : h("span", { class: `sh-${token.kind}` }, token.text)));
+}
+
+function describeEntry(entry: FeedEntry): { line: string; shell?: string; badge?: [string, string] } {
   const first = (entry.detail ?? "").split("\n")[0];
   switch (entry.kind) {
-    case "tool":
-      if (entry.status === "denied") return { line: `${entry.title}: ${whatItDoes(entry.title, first)}`, badge: ["Blocked by policy", "danger"] };
-      return { line: `${entry.title}: ${whatItDoes(entry.title, entry.detail ?? "")}`, badge: entry.status === "failed" ? ["Failed", "danger"] : undefined };
+    case "tool": {
+      const denied = entry.status === "denied";
+      const what = whatItDoes(entry.title, denied ? first : entry.detail ?? "");
+      const badge: [string, string] | undefined = denied ? ["Blocked by policy", "danger"] : entry.status === "failed" ? ["Failed", "danger"] : undefined;
+      return entry.title === "Bash" ? { line: "Bash: ", shell: what, badge } : { line: `${entry.title}: ${what}`, badge };
+    }
     case "request": {
-      const line = `Asked to ${entry.title === "Bash" ? "run" : `use ${entry.title}:`} ${whatItDoes(entry.title, entry.detail ?? "")}`;
-      if (entry.status === "allowed") return { line, badge: ["You allowed it", "ok"] };
-      if (entry.status === "denied") return { line, badge: ["You denied it", "danger"] };
-      if (entry.status === "expired") return { line, badge: [closeLabel(entry.note ?? "expired"), "idle"] };
-      return { line, badge: ["Waiting for you", "signal"] };
+      const what = whatItDoes(entry.title, entry.detail ?? "");
+      const said = entry.title === "Bash" ? { line: "Asked to run ", shell: what } : { line: `Asked to use ${entry.title}: ${what}` };
+      if (entry.status === "allowed") return { ...said, badge: ["You allowed it", "ok"] };
+      if (entry.status === "denied") return { ...said, badge: ["You denied it", "danger"] };
+      if (entry.status === "expired") return { ...said, badge: [closeLabel(entry.note ?? "expired"), "idle"] };
+      return { ...said, badge: ["Waiting for you", "signal"] };
     }
     case "problem":
       return { line: entry.title + (entry.detail ? `: ${interruptLabel(entry.detail)}` : "") };
@@ -38,8 +47,8 @@ function entryNode(entry: FeedEntry): HTMLElement {
   if (entry.kind === "owner" || entry.kind === "assistant") {
     return h("li", { class: `msg ${entry.kind}`, "data-key": entry.key }, h("p", { class: "who" }, entry.title, " ", time), h("p", { class: "said" }, entry.detail ?? ""));
   }
-  const { line, badge } = describeEntry(entry);
-  const node = h("li", { class: `step is-${entry.kind}`, "data-key": entry.key }, time, h("span", { class: entry.mono ? "line mono" : "line" }, line));
+  const { line, shell, badge } = describeEntry(entry);
+  const node = h("li", { class: `step is-${entry.kind}`, "data-key": entry.key }, time, h("span", { class: entry.mono ? "line mono" : "line" }, line, ...(shell === undefined ? [] : shellNodes(shell))));
   if (badge) node.append(chip(badge[0], badge[1]));
   return node;
 }
