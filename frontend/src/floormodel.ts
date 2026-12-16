@@ -12,7 +12,7 @@ import type { Outside } from "./floorweather.ts";
 import { wallOf, type WallView } from "./floorwall.ts";
 import { knownProps, type PropId } from "./deskmodel.ts";
 import { assignDesks, lookOfPersona, type Pack, type PackDesk, type RoomId, type Seat } from "./pack.ts";
-import { currentList, doingNow, NOW_LIMIT, type Progress, type ProgressFacts } from "./progressmodel.ts";
+import { currentList, doingNow, NOW_LIMIT, settled, type Progress, type ProgressFacts } from "./progressmodel.ts";
 import { hrefOf } from "./router.ts";
 import type { Look } from "./voxel.js";
 import { isLive, liveRoomsOf, needText, roleIn, roomsNeedingYou, withWhom, type Role } from "./roommodel.ts";
@@ -251,6 +251,13 @@ function activityOf(state: DeskState, personaId: string, runIds: ReadonlySet<str
   return state.kind === "in_review" && state.reviewer === "" ? { ...quiet, activity: [app("Waiting for a reviewer")] } : quiet;
 }
 
+const stillDoing: ReadonlySet<StateKind> = new Set(["working", "in_war_room", "away", "coned_off", "needs_you"]);
+
+function progressOf(facts: ProgressFacts | undefined, personaId: string, runIds: ReadonlySet<string>, state: DeskState): Progress | null {
+  const list = facts === undefined ? null : currentList(facts, personaId, runIds, taskIn(state));
+  return list === null || stillDoing.has(state.kind) ? list : settled(list);
+}
+
 function workingSinceOf(state: DeskState, tasks: Task[]): number | null {
   if (state.kind !== "working" || state.doing.kind !== "task") return null;
   const id = state.doing.task.id;
@@ -282,7 +289,7 @@ export function floorOf(input: FloorInput): FloorView {
       atWarRoom: places.has(persona.id),
       state,
       ...activityOf(state, persona.id, runIds, input),
-      progress: input.progress === undefined ? null : currentList(input.progress, persona.id, runIds, taskIn(state)),
+      progress: progressOf(input.progress, persona.id, runIds, state),
       needs: sorted.map((p) => p.need),
       warRooms: liveRoomsOf(input.rooms, persona.id).map((room) => roomRefOf(room, persona, input)),
       runId: input.runs.find((run) => run.persona_id === persona.id && isActive(run))?.id ?? null,

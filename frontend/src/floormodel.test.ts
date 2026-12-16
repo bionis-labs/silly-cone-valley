@@ -546,3 +546,17 @@ test("the line separates the words the app wrote from the words a model wrote", 
   assert.deepEqual(kinds(deskOfPersona(away, "dinesh")), []);
 });
 
+
+const listOf = (runId: string, at: string, ...items: [string, "pending" | "doing" | "done"][]) => ({ runId, at, items: items.map(([text, state]) => ({ text, state })) });
+const factsOf = (...lists: ReturnType<typeof listOf>[]) => ({ lists, conversations: new Map(), tasks: new Map() });
+
+test("a person who is not working any more does not show an item as being done right now", () => {
+  const list = listOf("r1", "2026-11-27T11:50:00Z", ["Write the plan", "done"], ["Hand it in", "doing"], ["Tidy up", "pending"]);
+  const states = (view: FloorView, id: string) => deskOfPersona(view, id).progress?.items.map((item) => item.state);
+
+  const ended = floor({ runs: [run("r1", "erlich", { state: "ended" })], progress: factsOf(list) });
+  assert.deepEqual(states(ended, "erlich"), ["done", "done", "pending"]);
+
+  const working = floor({ runs: [run("r1", "erlich")], tasks: [task("t1", { persona_id: "erlich", run_id: "r1", state: "active" })], progress: factsOf(list) });
+  assert.deepEqual(states(working, "erlich"), ["done", "doing", "pending"]);
+});

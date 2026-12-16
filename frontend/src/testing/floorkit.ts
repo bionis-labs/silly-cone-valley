@@ -3,6 +3,7 @@ import type { DoneMark, FloorInput } from "../floormodel.ts";
 import { goalsNeedingYou, noAutoApproval, tasksNeedingYou } from "../goalmodel.ts";
 import { defaultAutoApproval } from "../holdmodel.ts";
 import { hostDeskOf, showPack, spareDesksOf, type PackDesk } from "../pack.ts";
+import type { ProgressFacts } from "../progressmodel.ts";
 
 export const everySeat: Record<string, PackDesk> = Object.fromEntries([["erlich", hostDeskOf(showPack)], ...showPack.desks.flatMap((desk) => (desk.own === undefined ? [] : [[desk.own, desk]]))]);
 export const hostSeat = hostDeskOf(showPack);
@@ -48,7 +49,7 @@ export const rootAt = (path: string, branch: string, id = "r"): Root => ({ id, k
 export const projectAt = (id: string, name: string, ...roots: Root[]): Project => ({ id, name, auto_approval: defaultAutoApproval, last_check: null, roots });
 export const boardOf = (tasks: Task[]): Board => ({ as_of_seq: 1, projects: [projectAt("p", "Demo", rootAt("/r", "main"))], tasks });
 
-export type World = { roster: Persona[]; runs: Run[]; tasks: Task[]; goals: Goal[]; rooms: Room[]; hires: HireNeed[]; lane: Lane | null; now: number; done: DoneMark[]; usage: Usage | null };
+export type World = { roster: Persona[]; runs: Run[]; tasks: Task[]; goals: Goal[]; rooms: Room[]; hires: HireNeed[]; lane: Lane | null; now: number; done: DoneMark[]; usage: Usage | null; progress: ProgressFacts };
 
 export function inputOf(world: Partial<World> & { roster: Persona[] }): FloorInput {
   const runs = world.runs ?? [];
@@ -69,6 +70,7 @@ export function inputOf(world: Partial<World> & { roster: Persona[] }): FloorInp
     now: world.now ?? Date.parse("2026-11-27T12:00:00Z"),
     done: world.done ?? [],
     usage: world.usage ?? null,
+    ...(world.progress ? { progress: world.progress } : {}),
   };
 }
 

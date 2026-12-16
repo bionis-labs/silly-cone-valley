@@ -44,6 +44,8 @@ export function currentList(facts: ProgressFacts, personaId: string, runIds: Rea
   return newest(facts.lists.filter((list) => runIds.has(list.runId))) ?? (taskId === null ? undefined : facts.tasks.get(taskId)) ?? facts.conversations.get(personaId) ?? null;
 }
 
+export const settled = (list: Progress): Progress => ({ ...list, items: list.items.map((item) => (item.state === "doing" ? { ...item, state: "done" } : item)) });
+
 const fresh = (list: Progress, now: number): boolean => now - timeOf(list) < PROGRESS_MS;
 
 const doingItem = (list: Progress): ProgressItem | undefined => list.items.find((item) => item.state === "doing");
