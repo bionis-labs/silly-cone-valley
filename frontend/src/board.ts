@@ -147,9 +147,9 @@ export const taskSizes: TaskSize[] = ["S", "M", "L", "XL"];
 
 export const workTypeLabel = (id: string): string => workTypes.find((type) => type.id === id)?.label ?? "";
 
-export type BoardFilters = { project: string; goal: string; persona: string; kind: "" | TaskKind; workType: "" | WorkType; owner: string; size: "" | TaskSize; needsYou: boolean; group: "none" | "project" };
+export type BoardFilters = { project: string; goal: string; persona: string; kind: "" | TaskKind; workType: "" | WorkType; owner: string; size: "" | TaskSize; needsYou: boolean; group: "none" | "project"; goals: "list" | "board" };
 
-export const noFilters: BoardFilters = { project: "", goal: "", persona: "", kind: "", workType: "", owner: "", size: "", needsYou: false, group: "none" };
+export const noFilters: BoardFilters = { project: "", goal: "", persona: "", kind: "", workType: "", owner: "", size: "", needsYou: false, group: "none", goals: "list" };
 
 const filterKinds: TaskKind[] = ["code", "document", "research"];
 
@@ -160,6 +160,7 @@ export function filtersToQuery(filters: BoardFilters): string {
   }
   if (filters.needsYou) params.set("needs", "1");
   if (filters.group === "project") params.set("group", "project");
+  if (filters.goals === "board") params.set("goals", "board");
   return params.toString();
 }
 
@@ -177,6 +178,7 @@ export function filtersFromQuery(params: URLSearchParams): BoardFilters {
     size: taskSizes.find((known) => known === size) ?? "",
     needsYou: params.get("needs") === "1",
     group: params.get("group") === "project" ? "project" : "none",
+    goals: params.get("goals") === "board" ? "board" : "list",
   };
 }
 

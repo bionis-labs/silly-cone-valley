@@ -87,6 +87,33 @@ function goalTaskItem(task: Task, store: Store, check: (task: Task) => void, cla
   );
 }
 
+function goalBoardCard(task: Task, store: Store, claim: (task: Task) => HTMLElement | null): HTMLElement {
+  const goal = store.goalById(task.goal_id);
+  const chips: HTMLElement[] = [];
+  const kind = kindChip(task.kind);
+  if (kind) chips.push(kind);
+  if (task.attention) chips.push(chip(attentionLabel(task.attention), task.attention === "approve" ? "signal" : "interrupted"));
+  if (task.attempts > 1) chips.push(chip(`Attempt ${task.attempts}`, "idle"));
+  chips.push(...factChips([sizeFact(task), ...reviewFacts(task), checkFact(task)]));
+  const overlap = claim(task);
+  if (overlap) chips.push(overlap);
+  const deps = dependencyTitles(task, store.tasks);
+  return h(
+    "li",
+    { class: "board-card" },
+    h(
+      "a",
+      { class: "task-card", href: hrefOf.task(task.id), draggable: "false" },
+      h("strong", {}, task.title),
+      h("span", { class: "row-meta" }, goal ? goalTitle(goal.brief) : "Unknown goal"),
+      task.persona_id ? who(task.persona_id, store, task.state === "active" ? "working" : "idle") : null,
+      deps.length > 0 && task.state === "ready" ? h("span", { class: "row-meta" }, `Waits for ${deps.join(", ")}`) : null,
+      task.waiting ? h("span", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(task.waiting)) : null,
+      chips.length > 0 ? h("span", { class: "chips" }, ...chips) : null,
+    ),
+  );
+}
+
 function goalGroup(group: TaskGroup, store: Store, check: (task: Task) => void, claim: (task: Task) => HTMLElement | null): HTMLElement {
   const goal = group.goal;
   const title = goal ? goalTitle(goal.brief) : "Unknown goal";
@@ -145,7 +172,14 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const noProjects = h("p", { class: "hint", hidden: true }, "Add a project first, then give it tasks. ", h("a", { href: hrefOf.projects }, "Go to Projects"));
   const board = h("div", { class: "board" });
-  const goalsSection = sectionHead("Tasks of goals");
+  const goalViewChoices = (["list", "board"] as const).map((value) => ({ value, input: h("input", { type: "radio", name: "goal-view", id: `goal-view-${value}` }) }));
+  const goalView = h(
+    "fieldset",
+    { class: "choices seg goal-view" },
+    h("legend", { class: "visually-hidden" }, "Show the tasks of goals as"),
+    ...goalViewChoices.map(({ value, input }) => h("label", { class: "choice", for: input.id }, input, value === "list" ? "List" : "Board")),
+  );
+  const goalsSection = sectionHead("Tasks of goals", { actions: [goalView] });
   const goalsBox = h("div", { class: "goal-groups" });
   const standaloneSection = sectionHead("Single tasks");
   const checkProblem = h("p", { class: "field-error", role: "alert", hidden: true });
@@ -271,11 +305,20 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
       size: filterSize.value as BoardFilters["size"],
       needsYou: filterNeeds.checked,
       group: filterGroup.value as BoardFilters["group"],
+      goals: filters.goals,
     });
     render();
     announce(summary.textContent ?? "");
   }
   for (const control of [filterProject, filterGoal, filterPersona, filterKind, filterType, filterOwner, filterSize, filterGroup, filterNeeds]) control.addEventListener("change", changeFilters);
+  for (const { value, input } of goalViewChoices) {
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      setFilters({ ...filters, goals: value });
+      render();
+      announce(value === "board" ? "Tasks of goals shown as a board." : "Tasks of goals shown as a list.");
+    });
+  }
   claimsToggle.addEventListener("change", () => {
     showClaims = claimsToggle.checked;
     render();
@@ -291,7 +334,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   });
 
   function clearFilters() {
-    setFilters({ ...noFilters, group: filters.group });
+    setFilters({ ...noFilters, group: filters.group, goals: filters.goals });
     render();
     announce(summary.textContent ?? "");
   }
@@ -527,6 +570,20 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     });
   }
 
+  function goalColumnsOf(tasks: Task[]): HTMLElement[] {
+    const groups = groupByStage(tasks);
+    const parked = groups.off.length;
+    const columns = stages.map((stage) =>
+      h(
+        "section",
+        { class: "column", "data-stage": stage.id, "aria-label": stage.title },
+        h("h3", {}, stage.title, " ", h("span", { class: "count-quiet" }, String(groups[stage.id].length))),
+        groups[stage.id].length > 0 ? h("ul", { class: "task-list", "data-arrivals": "goal-board" }, ...groups[stage.id].map((task) => goalBoardCard(task, store, overlapChip))) : h("p", { class: "hint" }, isFiltering(filters) ? "No matching tasks." : stage.empty),
+      ),
+    );
+    return parked === 0 ? columns : [...columns, h("p", { class: "hint goal-board-parked" }, `${countText(parked, "task is", "tasks are")} deferred, frozen or cancelled. They show in the list.`)];
+  }
+
   function render() {
     people.update();
     if (moved !== null && store.taskById(moved.id)?.state !== moved.state) moved = null;
@@ -594,7 +651,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
       ages.forget();
       headings.clear();
       headings.set(headingKey(offGroup, "off"), drawerSummary);
-      goalsBox.replaceChildren(...goalGroups.map((group) => goalGroup(group, store, check, overlapChip)));
+      goalsBox.replaceChildren(...(filters.goals === "board" ? goalColumnsOf(goalGroups.flatMap((group) => group.tasks)) : goalGroups.map((group) => goalGroup(group, store, check, overlapChip))));
       board.replaceChildren(
         ...(filters.group === "project"
           ? projectGroups.length > 0
@@ -625,6 +682,8 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     noMatch.hidden = !nothing;
     noTasks.hidden = !bare;
     board.className = filters.group === "project" ? "board-groups" : "board";
+    goalsBox.className = filters.goals === "board" ? "board goal-board" : "goal-groups";
+    for (const { value, input } of goalViewChoices) input.checked = value === filters.goals;
     board.hidden = nothing || bare;
     filterBar.hidden = summary.hidden = store.tasks.length === 0;
     goalsSection.head.hidden = goalsSection.heading.hidden = goalsBox.hidden = goalGroups.length === 0;

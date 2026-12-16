@@ -25,8 +25,9 @@ test("every address parses back to where it came from", () => {
   assert.deepEqual(parse(hrefOf.tasks), { name: "tasks", filters: noFilters, create: false });
   assert.deepEqual(parse(hrefOf.tasksOf("g 1")), { name: "tasks", filters: { ...noFilters, goal: "g 1" }, create: false });
   assert.deepEqual(parse("#/tasks?goal="), { name: "tasks", filters: noFilters, create: false });
-  const several = { ...noFilters, project: "p 1", persona: "dinesh", kind: "research" as const, size: "XL" as const, needsYou: true, group: "project" as const };
+  const several = { ...noFilters, project: "p 1", persona: "dinesh", kind: "research" as const, size: "XL" as const, needsYou: true, group: "project" as const, goals: "board" as const };
   assert.deepEqual(parse(hrefOf.tasksWhere(several)), { name: "tasks", filters: several, create: false });
+  assert.equal(hrefOf.tasksWhere({ goals: "board" }), "#/tasks?goals=board");
   assert.deepEqual(parse("#/tasks?kind=nonsense&size=huge&type=odd"), { name: "tasks", filters: noFilters, create: false });
   assert.equal(hrefOf.tasksWhere({}), "#/tasks");
   assert.deepEqual(parse(hrefOf.tasksNew), { name: "tasks", filters: noFilters, create: true });
