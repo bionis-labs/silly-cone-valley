@@ -47,17 +47,6 @@ brew install --cask bionis-labs/tap/silly-cone-valley
 
 The app is not signed with an Apple developer certificate yet. The cask clears the quarantine flag so it opens normally.
 
-## Try it without spending anything
-
-There is a fake `claude` built in, so you can see the whole office run on a scratch repository with no login and no tokens:
-
-```sh
-./scripts/demo-m2.sh
-```
-
-Add `--real` to use your own Claude login instead.
-
-
 ## Build it
 
 It is early, and it is built by one person. To build it yourself you need Go, Node 22 or newer, git, the [Wails 3](https://v3.wails.io) CLI and at least one of the agent CLIs above.
