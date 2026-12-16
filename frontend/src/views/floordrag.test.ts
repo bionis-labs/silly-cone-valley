@@ -400,12 +400,10 @@ test("a person whose command is still running cannot be picked up again", async 
   assert.equal(lifting(h.host), true);
 });
 
-test("someone without the capability to move people cannot lift anyone and sees no menu", () => {
+test("someone without the capability to move people cannot lift anyone", () => {
   const h = open({ can: [] });
   lift(h, "dinesh");
   assert.equal(lifting(h.host), false);
-  tagOf(h.host, "dinesh").fire("click");
-  assert.equal(byClass(h.host, "div", "floor-move")[0].hidden, true);
 });
 
 test("a press that does not move is a click: it selects the figure and lifts nothing", () => {
@@ -507,193 +505,11 @@ function select(h: Harness, id: string) {
   tagOf(h.host, id).fire("click");
 }
 
-const moveBox = (h: Harness) => byClass(h.host, "div", "floor-move")[0];
-type Field = TestElement & { value: string; disabled: boolean };
-const selectOf = (h: Harness) => moveBox(h).byId("move-select") as Field;
-const goOf = (h: Harness) => moveBox(h).byId("move-go") as Field;
-const choose = (h: Harness, deskId: string) => {
-  const field = selectOf(h);
-  field.value = deskId;
-  field.fire("change");
-};
-const groupsOf = (h: Harness) => selectOf(h).find("optgroup").map((group) => [group.getAttribute("label"), group.find("option").map((option) => option.textContent)] as const);
-const questionOf = (h: Harness) => byClass(moveBox(h), "div", "desk-note")[0];
 const regionKey = (h: Harness, key: string) => byClass(h.host, "section", "floor-region")[0].fire("keydown", { key, ctrlKey: false, metaKey: false, altKey: false, target: fake.activeElement ?? undefined });
 
-test("the Move to desk menu is one labelled select with two groups and a Move button: one Tab stop, free desks and swap partners by room", async () => {
-  const h = open();
-  select(h, "dinesh");
-  const box = moveBox(h);
-  assert.equal(box.hidden, false);
-  assert.equal(box.find("label")[0].getAttribute("for"), "move-select");
-  assert.equal(box.find("label")[0].textContent, "Move to desk");
-  assert.equal(selectOf(h).tag, "select");
-  assert.equal(box.find("select").length, 1);
-  assert.deepEqual(groupsOf(h).map(([label]) => label), ["Free desks", "Swap with"]);
-  const [free, swap] = groupsOf(h);
-  assert.deepEqual(free[1], ["Stealth garage, desk 3-4"]);
-  assert.ok(swap[1].includes("Goethe: swap with Gilfoyle"));
-  assert.ok(swap[1].includes("Stealth garage, desk 1-2: swap with Jared"));
-  assert.ok(![...free[1], ...swap[1]].some((label) => label.startsWith("Pitch deck")), "the host desk is not offered");
-  assert.equal(selectOf(h).find("option")[0].textContent, "Choose a desk");
-  assert.equal(goOf(h).disabled, true, "Move waits for a choice");
-  assert.equal(box.find("button").length, 1, "one button, not one per desk");
-
-  choose(h, "stealth-garage-3-4");
-  assert.equal(goOf(h).disabled, false);
-  goOf(h).fire("click");
-  await page.settle();
-
-  assert.deepEqual(sent(), [{ type: "persona.set_desk", payload: { persona_id: "dinesh", desk: "stealth-garage-3-4" } }]);
-  assert.equal(region.textContent, "Dinesh moved to Stealth garage, desk 3-4.");
-  assert.equal(selectOf(h).value, "", "the choice is cleared");
-  assert.equal(focused(), "move-select", "focus stays on the control");
-  h.t.flush();
-  assert.equal(walkLine(h.host), "Walking to their desk", "the figure walks from its desk, as nobody dropped it");
-});
-
-test("a swap from the menu sends persona.swap_desks at once, says who swapped with whom, and keeps focus on the select", async () => {
-  const h = open();
-  select(h, "dinesh");
-  choose(h, "goethe");
-  goOf(h).fire("click");
-  assert.equal(questionOf(h), undefined, "no question stands between the choice and the swap");
-  await page.settle();
-
-  assert.deepEqual(sent(), [{ type: "persona.swap_desks", payload: { a: "dinesh", b: "gilfoyle" } }]);
-  assert.equal(region.textContent, "Dinesh and Gilfoyle swapped desks.");
-  assert.equal(focused(), "move-select");
-});
-
-test("a swap from the menu that the engine refuses shows the sentence beside the control and keeps the choice", async () => {
-  const h = open({ refuse: "Gilfoyle has no desk to swap." });
-  select(h, "dinesh");
-  choose(h, "goethe");
-  goOf(h).fire("click");
-  await page.settle();
-
-  const failure = moveBox(h).find("p").find((node) => node.className.includes("field-error"))!;
-  assert.equal(failure.textContent, "Gilfoyle has no desk to swap.");
-  assert.equal(region.textContent, "Dinesh and Gilfoyle were not swapped. Gilfoyle has no desk to swap.");
-  assert.equal(selectOf(h).value, "goethe");
-  assert.equal(focused(), "move-select");
-});
-
-test("the engine's refusal shows beside the control, the choice stays for another try, and the control keeps its focus", async () => {
-  const h = open({ refuse: "The office is moving." });
-  select(h, "dinesh");
-  choose(h, "stealth-garage-3-4");
-  goOf(h).fire("click");
-  await page.settle();
-
-  const failure = moveBox(h).find("p").find((node) => node.className.includes("field-error"))!;
-  assert.equal(failure.textContent, "The office is moving.");
-  assert.equal(selectOf(h).getAttribute("aria-describedby"), failure.id);
-  assert.equal(region.textContent, "Dinesh was not moved. The office is moving.");
-  assert.equal(selectOf(h).value, "stealth-garage-3-4");
-  assert.equal(focused(), "move-select");
-  choose(h, "bansuri");
-  assert.equal(moveBox(h).find("p").some((node) => node.className.includes("field-error")), false, "a new choice clears the sentence");
-});
-
-test("a refused move of one person never shows its sentence on the next person's menu", async () => {
-  const h = open({ refuse: "The office is moving." });
-  select(h, "dinesh");
-  choose(h, "stealth-garage-3-4");
-  const release = gate();
-  goOf(h).fire("click");
-  select(h, "jared");
-  release();
-  await page.settle();
-
-  assert.equal(moveBox(h).find("p").some((node) => node.className.includes("field-error")), false);
-  assert.equal(selectOf(h).value, "");
-  assert.notEqual(focused(), "move-select", "and does not steal the focus either");
-});
-
-test("the host's select and Move are disabled with the reason beside them", () => {
-  const h = open();
-  select(h, "erlich");
-  assert.equal(moveBox(h).hidden, false);
-  assert.equal(selectOf(h).disabled, true);
-  assert.equal(goOf(h).disabled, true);
-  assert.match(moveBox(h).byId("move-note")!.textContent, /keeps the host desk/);
-  assert.equal(selectOf(h).getAttribute("aria-describedby"), "move-note");
-});
-
-test("a person who is busy moving has the select and Move disabled until the engine answers", async () => {
-  const h = open();
-  select(h, "dinesh");
-  choose(h, "stealth-garage-3-4");
-  const release = gate();
-  goOf(h).fire("click");
-
-  assert.equal(selectOf(h).disabled, true);
-  assert.equal(goOf(h).disabled, true);
-  assert.equal(goOf(h).textContent, "Moving…");
-  release();
-  await page.settle();
-  assert.equal(selectOf(h).disabled, false);
-  assert.equal(goOf(h).textContent, "Move");
-});
-
-test("a person whose move from the menu is still running cannot be lifted by the pointer, and one who is walking cannot be lifted by their tag", async () => {
-  const h = open();
-  select(h, "dinesh");
-  choose(h, "stealth-garage-3-4");
-  const release = gate();
-  goOf(h).fire("click");
-  lift(h, "dinesh");
-  assert.equal(lifting(h.host), false, "the engine has not answered yet");
-  release();
-  await page.settle();
-  h.t.flush();
-
-  const tag = tagOf(h.host, "dinesh");
-  tag.fire("pointerdown", { button: 0, clientX: 300, clientY: 300, ...pointer });
-  move(h, [340, 330]);
-  assert.equal(lifting(h.host), false, "the figure is walking to its new desk");
-  finish(h);
-  tag.fire("pointerdown", { button: 0, clientX: 300, clientY: 300, ...pointer });
-  move(h, [340, 330]);
-  assert.equal(lifting(h.host), true, "once it has arrived it can be lifted again");
-});
-
-test("M on a focused tag selects the person and moves focus to the Move to desk select, and the tag says so with aria-keyshortcuts", () => {
-  const h = open();
-  const tag = tagOf(h.host, "jared");
-  assert.equal(tag.getAttribute("aria-keyshortcuts"), "M");
-  tag.focus();
-  const event = regionKey(h, "m");
-
-  assert.equal(event.defaultPrevented, true);
-  assert.equal(details(h.host).find("h2")[0].textContent, "Jared");
-  assert.equal(focused(), "move-select");
-  assert.equal(details(h.host).hidden, false, "Details is open beside the person");
-});
-
-test("with single-key shortcuts off M does nothing and the tags advertise no key", () => {
-  const h = open({ shortcuts: false });
-  const tag = tagOf(h.host, "jared");
-  assert.equal(tag.getAttribute("aria-keyshortcuts"), null);
-  tag.focus();
-  const event = regionKey(h, "m");
-  assert.equal(event.defaultPrevented, false);
-  assert.notEqual(focused(), "move-select");
-});
-
-test("M on the host does not move focus into a disabled select, and typing M inside Details is left to the control", () => {
-  const h = open();
-  tagOf(h.host, "erlich").focus();
-  assert.equal(regionKey(h, "m").defaultPrevented, false);
-  select(h, "dinesh");
-  selectOf(h).focus();
-  assert.equal(regionKey(h, "m").defaultPrevented, false, "type-ahead in the select is not stolen");
-});
-
-test("the floor's help text names Move to desk and the M key, and the version without letters names the office menu", async () => {
+test("the floor has no Move to desk menu or M key, so the help text names neither, and the version without letters names the office menu", async () => {
   const { floorHelp, floorHelpWithoutLetters } = await import("../floornav.ts");
-  assert.match(floorHelp, /M opens Move to desk for the person you are on/);
+  assert.doesNotMatch(floorHelp, /Move to desk/);
   assert.match(floorHelpWithoutLetters, /office menu/);
 });
 

@@ -94,7 +94,6 @@ export type StageHooks = {
   pet: () => void;
   noticed: () => void;
   shortcuts: () => boolean;
-  moveDesk: () => boolean;
   monitor: (personaId: string) => void;
   thing: (id: ThingId, opener: HTMLElement) => void;
   hire: (desk: PackDesk, opener: HTMLElement) => void;
@@ -386,11 +385,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
 
   function applyRoving() {
     const stop = stopId();
-    const keys = hooks.shortcuts();
     for (const [key, node] of tagNodes) {
       const id = key.slice("tag-".length);
-      if (keys) node.setAttribute("aria-keyshortcuts", "M");
-      else node.removeAttribute("aria-keyshortcuts");
       node.setAttribute("tabindex", id === stop ? "0" : "-1");
       node.setAttribute("aria-pressed", String(id === selected));
     }
@@ -1468,12 +1464,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
         if (id === null) return false;
         hooks.monitor(id);
         return true;
-      }
-      case "move-desk": {
-        const id = focusedId() ?? selected;
-        if (id === null) return false;
-        choose(id);
-        return hooks.moveDesk();
       }
       case "move":
       case "room":

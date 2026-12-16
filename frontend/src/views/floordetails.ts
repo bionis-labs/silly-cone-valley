@@ -19,6 +19,7 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
   const sub = h("p", { class: "hint" });
   const state = h("p", { class: "floor-details-state" });
   const portrait = h("span", { class: "floor-details-portrait" });
+  const links = h("p", { class: "floor-details-links" });
   const body = h("div", { class: "floor-details-body" });
   const walk = h("p", { class: "hint floor-details-walk", hidden: true });
   const record = h("p", { class: "hint floor-details-record", hidden: true });
@@ -26,7 +27,7 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
   canvas.setAttribute("class", "floor-closeup");
   canvas.setAttribute("aria-hidden", "true");
   canvas.hidden = true;
-  const element = h("section", { class: "panel floor-details", "aria-label": "Details" }, h("div", { class: "floor-details-head" }, portrait, h("div", {}, heading, sub, state)), canvas, walk, record, body, ...extras);
+  const element = h("section", { class: "panel floor-details", "aria-label": "Details" }, h("div", { class: "floor-details-head" }, portrait, h("div", {}, heading, sub, state)), canvas, links, walk, record, body, ...extras);
   let shot = createShot(env.canvas);
   let station: Station | null = null;
   let away = false;
@@ -94,7 +95,6 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
             { class: "floor-details-rooms", "aria-label": "War rooms" },
             ...details.warRooms.map((room) => h("li", {}, h("a", { href: room.href }, "War room: ", bdi(room.topic)), h("span", { class: "row-meta" }, `${room.role}, with `, bdi(room.with)))),
           ),
-      h("p", { class: "floor-details-links" }, ...shortcutNodes(details, "details", shortcuts)),
     ];
   }
 
@@ -118,9 +118,10 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
       state.replaceChildren(...(details === null ? [] : [stateChip(details.state, pack), ...(details.parts.length === 0 ? [] : [" ", ...details.parts.map(partNode)])]));
       station = details === null ? null : { personaId: details.personaId, look: details.look, title: details.title, props: details.props, state: details.state, room: details.roomId, away };
       redraw();
-      const hadFocus = body.contains(document.activeElement);
+      const hadFocus = body.contains(document.activeElement) || links.contains(document.activeElement);
+      keepFocus(links, () => links.replaceChildren(...(details === null ? [] : shortcutNodes(details, "details", shortcuts))));
       keepFocus(body, () => body.replaceChildren(...(details === null ? [] : below(details).filter((node): node is Node => node !== null))));
-      if (hadFocus && !body.contains(document.activeElement)) heading.focus();
+      if (hadFocus && !body.contains(document.activeElement) && !links.contains(document.activeElement)) heading.focus();
     },
     walking(text) {
       walk.hidden = text === null;

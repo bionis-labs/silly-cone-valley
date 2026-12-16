@@ -274,8 +274,8 @@ test("the Details follow the desk while it is selected, and a focused link in th
   assert.equal(fake.activeElement?.getAttribute("href"), "#/team/carla");
   assert.ok(detailsOf(h.host).contains(fake.activeElement));
   reload(h, [run("r1", "carla", { approvals: [approval("a1")] })], [task("t1", { title: "Build it better", persona_id: "carla", run_id: "r1", state: "active" })]);
-  assert.deepEqual(links().map((link) => link.textContent), ["Open the request", "Open profile", "Open conversation", "Open a war room", "Open Carla's notes", "Open Carla's skills"]);
-  assert.deepEqual(links().map((link) => link.getAttribute("href")), ["#/inbox", "#/team/carla/profile", "#/team/carla", "#/rooms/new/carla", "#/team/carla/profile/memory", "#/team/carla/profile/skills"]);
+  assert.deepEqual(links().map((link) => link.textContent), ["Open profile", "Open conversation", "Open a war room", "Open Carla's notes", "Open Carla's skills", "Open the request"]);
+  assert.deepEqual(links().map((link) => link.getAttribute("href")), ["#/team/carla/profile", "#/team/carla", "#/rooms/new/carla", "#/team/carla/profile/memory", "#/team/carla/profile/skills", "#/inbox"]);
 });
 
 test("every need of a selected desk is a link of its own, to the request, the task or the goal", () => {
@@ -634,7 +634,7 @@ test("when a focused link in Details goes away the focus falls to the Details he
   const taskLink = detailsOf(h.host).find("a").find((link) => link.textContent === "Open the task")!;
   taskLink.focus();
   reload(h, [run("r1", "carla", { approvals: [approval("a1")] })], [task("t1", { title: "Build it", persona_id: "carla", run_id: "r1", state: "active" })]);
-  assert.deepEqual(detailsOf(h.host).find("a").map((link) => link.textContent), ["Open the request", "Open profile", "Open conversation", "Open a war room", "Open Carla's notes", "Open Carla's skills"]);
+  assert.deepEqual(detailsOf(h.host).find("a").map((link) => link.textContent), ["Open profile", "Open conversation", "Open a war room", "Open Carla's notes", "Open Carla's skills", "Open the request"]);
   assert.notEqual(fake.activeElement, null);
   assert.equal(fake.activeElement, detailsOf(h.host).find("h2")[0]);
 });
@@ -821,4 +821,17 @@ test("zooming from the menu keeps the selected desk on the stage when the focus 
   }
   const spot = positionOf(tagOf(h.host, "gilfoyle"));
   assert.ok(spot.x > 100 && spot.x <= 660.5, `the camera followed the desk instead of leaving its tag pushed to the edge: ${JSON.stringify(spot)}`);
+});
+
+test("the quick buttons sit directly under the close-up of the desk, before the progress and the rest of the Details", () => {
+  const h = open({ runs: [run("r1", "carla")], tasks: [task("t1", { title: "Build it", persona_id: "carla", run_id: "r1", state: "active" })] });
+  tagOf(h.host, "carla").fire("click");
+  const panel = detailsOf(h.host);
+  const order = panel.children.map((node) => node.getAttribute("class") ?? node.className);
+  const closeup = order.findIndex((name) => name.includes("floor-closeup"));
+  const links = order.findIndex((name) => name.includes("floor-details-links"));
+  const body = order.findIndex((name) => name.includes("floor-details-body"));
+  assert.ok(closeup >= 0 && links === closeup + 1 && body > links, order.join(" | "));
+  assert.ok(panel.children[links].find("a").length > 0);
+  assert.equal(h.host.find("div").some((node) => node.className === "floor-move"), false);
 });

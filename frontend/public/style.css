@@ -1523,13 +1523,7 @@ mark { color: var(--text); background: var(--warning-subtle); font-weight: 600; 
 .desk-note .actions { margin-top: 0.5rem; }
 .desk-note-text { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
 .floor-drop-notes .desk-note { position: absolute; left: 0; top: 0; z-index: 7; width: max-content; max-width: min(16rem, 90%); pointer-events: auto; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); }
-.floor-move { margin-top: 1rem; }
-.floor-move-label { display: block; font-weight: 600; }
-.floor-move-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.375rem; }
-.floor-move-row select { flex: 1 1 12rem; min-width: 0; }
-.floor-move > * + * { margin-top: 0.5rem; }
 .hire-card { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.floor-move .field-error { margin: 0.5rem 0 0; }
 .floor-glows { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .floor-glow { position: absolute; left: -50px; top: -50px; width: 100px; height: 100px; display: none; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, var(--glow), transparent); }
 .floor-glow[data-state="needs_you"] { --glow: var(--signal); }

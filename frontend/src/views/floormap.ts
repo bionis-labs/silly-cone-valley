@@ -8,7 +8,7 @@ import { commandOf, detailsOf, floorGestures, floorHelp, floorHelpWithoutLetters
 import { moreLine, needsListOf, needsTitle } from "../floorneeds.ts";
 import { placeSign, type Box } from "../floorpopover.ts";
 import type { ThingId } from "../floorscene.ts";
-import { deskPlace, seatedMover, targetsOf } from "../deskmove.ts";
+import { deskPlace } from "../deskmove.ts";
 import type { EmptySign } from "../hiremodel.ts";
 import type { Pack, PackDesk } from "../pack.ts";
 import { hrefOf } from "../router.ts";
@@ -20,7 +20,6 @@ import { createTaskDrop } from "./floortaskdrop.ts";
 import type { Persona, Task } from "../api.ts";
 import type { Store } from "../store.ts";
 import { shortcutNodes, type ShortcutHooks } from "./shortcuts.ts";
-import { createMoveMenu } from "./floormove.ts";
 import { browserMotion } from "./motion.ts";
 import { motionOn } from "../floormotion.ts";
 import { createMonitor, type MonitorHooks } from "./floormonitor.ts";
@@ -80,13 +79,12 @@ const helpList = (label: string, lines: readonly HelpLine[], keys: boolean) =>
 export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): FloorMap {
   let latest: FloorView | null = null;
   let spot: PackDesk | null = null;
-  const move = createMoveMenu(hooks.desks);
   const chatButton = h("button", { type: "button", class: "floor-details-chat", onclick: () => hooks.chat() }, "Chat");
   const chatLine = h("p", { class: "floor-details-chat-line", hidden: true }, chatButton);
   const focusDetails = () => details.element.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   const pending = hooks.pending?.(focusDetails) ?? null;
   const actions: ShortcutHooks = { ...hooks.shortcutActions, monitor: (id) => openMonitor(id) };
-  const details = createDetails(pack, env, actions, chatLine, pending?.element ?? null, hooks.asks?.element ?? null, move.element);
+  const details = createDetails(pack, env, actions, chatLine, pending?.element ?? null, hooks.asks?.element ?? null);
   const monitor = createMonitor(pack, env, { read: hooks.readMonitor, moving: () => motionOn(hooks.motion.get(), env.reduced()) });
   const wall = createWallSign(pack);
   const usage = createUsageSign(pack);
@@ -228,8 +226,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     const id = stage.selected();
     const desk = id === null ? undefined : latest?.desks.find((candidate) => candidate.personaId === id);
     details.render(desk === undefined ? null : detailsOf(desk, pack));
-    const mover = desk === undefined ? null : seatedMover(desk.personaId, desk.name, desk.role);
-    move.render(mover === null || latest === null ? null : { mover, targets: targetsOf(pack, latest, mover) });
     details.walking(id === null || desk === undefined ? null : stage.walkingTo(id));
     details.record(id === null || desk === undefined ? null : hooks.standing.line(id));
     hooks.asks?.show(desk === undefined ? null : desk.personaId);
@@ -346,7 +342,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
       zone: taskDrop.zone,
       alt: (held) => tip.alt(held),
       shortcuts: hooks.shortcuts,
-      moveDesk: () => move.focus(),
       monitor: openMonitor,
       walking: () => {
         const id = stage.selected();
@@ -510,7 +505,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
       stopEscape?.();
       unsubscribe();
       cancelToast?.();
-      move.stop();
       monitor.stop();
       details.stop();
       hireList.stop();

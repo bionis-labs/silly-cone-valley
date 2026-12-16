@@ -126,7 +126,7 @@ test("each key is one command, a modified key is none, and a single letter works
   assert.deepEqual(key("?"), { kind: "help" });
   assert.deepEqual([key("o"), key("O")], [{ kind: "menu" }, { kind: "menu" }]);
   assert.deepEqual([key("n"), key("N")], [{ kind: "needs" }, { kind: "needs" }]);
-  assert.deepEqual([key("m"), key("M")], [{ kind: "move-desk" }, { kind: "move-desk" }]);
+  assert.equal(key("m"), null);
   assert.deepEqual([key("q"), key("Q")], [{ kind: "turn", way: "left" }, { kind: "turn", way: "left" }]);
   assert.deepEqual([key("e"), key("E")], [{ kind: "turn", way: "right" }, { kind: "turn", way: "right" }]);
   assert.equal(key("z"), null);
@@ -141,7 +141,7 @@ test("each key is one command, a modified key is none, and a single letter works
 });
 
 test("the help sentence names every key the floor answers to", () => {
-  for (const word of ["Arrow keys", "Page Up", "Page Down", "Home", "End", "Space", "Enter", "Escape", "M opens", "N shows", "O opens", "question mark", "L shows", "D describes", "Plus and minus", "zero fits", "Q and E"]) assert.ok(floorHelp.includes(word), word);
+  for (const word of ["Arrow keys", "Page Up", "Page Down", "Home", "End", "Space", "Enter", "Escape", "N shows", "O opens", "question mark", "L shows", "D describes", "Plus and minus", "zero fits", "Q and E"]) assert.ok(floorHelp.includes(word), word);
   assert.ok(!floorHelp.includes("Z "));
 });
 
@@ -152,7 +152,7 @@ test("with single-key shortcuts off the help names no letter key and points at t
 
 test("the keys list names every command key and the gestures list every pointer gesture of the office", () => {
   const keys = floorKeys.map((line) => line.keys).join(" | ");
-  for (const name of ["Arrow keys", "Page Up", "Page Down", "Home", "End", "Space", "Enter", "Escape", "M", "N", "O", "L", "D", "Plus", "0", "Q, E", "?"]) assert.ok(keys.split(" | ").some((entry) => entry.includes(name)), name);
+  for (const name of ["Arrow keys", "Page Up", "Page Down", "Home", "End", "Space", "Enter", "Escape", "N", "O", "L", "D", "Plus", "0", "Q, E", "?"]) assert.ok(keys.split(" | ").some((entry) => entry.includes(name)), name);
   const gestures = floorGestures.map((line) => line.keys).join(" | ");
   for (const word of ["Click a person", "Double-click a person", "Drag a person", "empty desk", "cone", "console", "lamp", "wall", "wheel", "Right-drag", "Double-click the floor"]) assert.ok(gestures.includes(word), word);
   for (const line of [...floorKeys, ...floorGestures]) assert.ok(line.keys.trim() !== "" && line.does.trim() !== "");
@@ -161,7 +161,7 @@ test("the keys list names every command key and the gestures list every pointer 
 
 test("every letter key that commandOf answers to appears in the keys list", () => {
   const listed = new Set(floorKeys.flatMap((line) => line.keys.split(/,\s*| /)).map((word) => word.toUpperCase()));
-  for (const letter of ["l", "d", "o", "n", "m", "q", "e"]) {
+  for (const letter of ["l", "d", "o", "n", "q", "e"]) {
     assert.notEqual(commandOf(letter, noMods), null, letter);
     assert.ok(listed.has(letter.toUpperCase()), letter);
   }
