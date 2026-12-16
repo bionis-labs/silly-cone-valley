@@ -5,16 +5,11 @@ import { closeLabel, interruptLabel, isActive, outcomeLabel, stateLabel, timeOfD
 import type { Feed, FeedEntry } from "../feed.ts";
 import { onceKey } from "../idempotency.ts";
 import { hrefOf } from "../router.ts";
-import { shellTokens } from "../shellsyntax.ts";
 import type { Store } from "../store.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { createRunBarcode } from "./runbarcode.ts";
-import { createComposer, followScroll, liveReply, plainButton as button, watchLive } from "./shared.ts";
+import { createComposer, followScroll, liveReply, plainButton as button, shellNodes, watchLive } from "./shared.ts";
 import { emptyState, pageHead, sectionHead, skeleton, toast } from "./ui.ts";
-
-function shellNodes(command: string): (Node | string)[] {
-  return shellTokens(command).map((token) => (token.kind === "text" ? token.text : h("span", { class: `sh-${token.kind}` }, token.text)));
-}
 
 function describeEntry(entry: FeedEntry): { line: string; shell?: string; badge?: [string, string] } {
   const first = (entry.detail ?? "").split("\n")[0];

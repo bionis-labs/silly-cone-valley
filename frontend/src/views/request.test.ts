@@ -95,6 +95,24 @@ test("a request of the regular session shows every field of the tool, the ones a
   assert.equal(shown(bash), "command: make deploy\ndescription: Run the tests\ntimeout: 5000");
 });
 
+test("the command of a shell request is coloured word by word, and the box still reads as the same text", () => {
+  page.reset({});
+  const command = "git log --oneline && grep -n 'a b' src";
+  const card = requestCard(run, withInput("runtime_ask", "Bash", { command, description: "Look at history" }), () => "Celeste") as unknown as TestElement;
+  const painted = (kind: string) => card.find("span").filter((node) => node.className === `sh-${kind}`).map((node) => node.textContent);
+
+  assert.deepEqual(painted("cmd"), ["git", "grep"]);
+  assert.deepEqual(painted("flag"), ["--oneline", "-n"]);
+  assert.equal(shown(card), `command: ${command}\ndescription: Look at history`);
+
+  const several = requestCard(run, withInput("runtime_ask", "Bash", { command: "cd src\nls -la" }), () => "Celeste") as unknown as TestElement;
+  assert.equal(shown(several), "command:\n  cd src\n  ls -la");
+  assert.deepEqual(several.find("span").filter((node) => node.className === "sh-cmd").map((node) => node.textContent), ["cd", "ls"]);
+
+  const other = requestCard(run, withInput("runtime_ask", "Grep", { pattern: "git log" }), () => "Celeste") as unknown as TestElement;
+  assert.equal(other.find("span").filter((node) => node.className.startsWith("sh-")).length, 0);
+});
+
 test("invisible and bidirectional characters show as visible escapes on every card, whatever the tool and the reason", () => {
   page.reset({});
   const samples: [Approval, RegExp][] = [

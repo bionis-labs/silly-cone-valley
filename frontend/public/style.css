@@ -707,11 +707,16 @@ a.row-title { color: var(--primary); text-decoration: underline; text-decoration
 .step time, .msg time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .step .line { min-width: 0; overflow-wrap: anywhere; }
 .step .line.mono { font-family: var(--mono); }
-.step .sh-cmd { color: var(--signal); }
-.step .sh-flag { color: var(--primary); }
-.step .sh-str { color: var(--success); }
-.step .sh-var { color: var(--warning); }
-.step .sh-op { color: var(--muted); }
+.step .sh-cmd,
+.request .command .sh-cmd { color: var(--signal); }
+.step .sh-flag,
+.request .command .sh-flag { color: var(--primary); }
+.step .sh-str,
+.request .command .sh-str { color: var(--success); }
+.step .sh-var,
+.request .command .sh-var { color: var(--warning); }
+.step .sh-op,
+.request .command .sh-op { color: var(--muted); }
 .step.is-problem .line { color: var(--danger); }
 .step.is-turn .line, .step.is-notice .line { color: var(--muted); }
 .jump { position: absolute; inset-inline-end: 1rem; bottom: 8.5rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }

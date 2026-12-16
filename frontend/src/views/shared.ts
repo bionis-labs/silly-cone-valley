@@ -4,6 +4,7 @@ import { conflictText, goalFailureText, isActive, noRemoteText, noteParts, visib
 import { firstLine, kindLabel } from "../goalmodel.ts";
 import { countdownText, secondsLeft } from "../holdmodel.ts";
 import { changedFilesOf, headingOf, pushedLinesOf, type PushLine } from "../rootsmodel.ts";
+import { shellTokens } from "../shellsyntax.ts";
 import type { Store } from "../store.ts";
 import { toast } from "./ui.ts";
 
@@ -269,4 +270,8 @@ export function liveReply() {
       said.textContent = text;
     },
   };
+}
+
+export function shellNodes(command: string): (Node | string)[] {
+  return shellTokens(command).map((token) => (token.kind === "text" ? token.text : h("span", { class: `sh-${token.kind}` }, token.text)));
 }

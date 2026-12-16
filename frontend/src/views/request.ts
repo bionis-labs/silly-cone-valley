@@ -5,6 +5,7 @@ import { onceKey } from "../idempotency.ts";
 import type { Store } from "../store.ts";
 import { settle } from "./confirmdialog.ts";
 import { heldBy, holdsLine } from "./holdsup.ts";
+import { shellNodes } from "./shared.ts";
 import { toast } from "./ui.ts";
 
 type Names = (personaId: string) => string;
@@ -12,6 +13,31 @@ type Names = (personaId: string) => string;
 function failure(error: unknown): string {
   if (error instanceof ApiError && error.code === "approval_closed") return "This request was already closed. Nothing was sent.";
   return `Not sent. ${messageOf(error)}`;
+}
+
+function shellCommandOf(approval: Approval): string | null {
+  if (approval.tool !== "Bash") return null;
+  try {
+    const parsed: unknown = JSON.parse(approval.input);
+    const command = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>).command : undefined;
+    return typeof command === "string" ? command : null;
+  } catch {
+    return null;
+  }
+}
+
+function commandNodes(approval: Approval): (Node | string)[] {
+  const text = everyField(approval.input);
+  const command = shellCommandOf(approval);
+  if (command === null) return [text];
+  const shown = visible(command);
+  const multiline = shown.includes("\n");
+  const lead = multiline ? "command:\n" : "command: ";
+  const value = multiline ? shown.replace(/^/gm, "  ") : shown;
+  const at = text.indexOf(lead + value);
+  if (at < 0) return [text];
+  const from = at + lead.length;
+  return [text.slice(0, from), ...shellNodes(value), text.slice(from + value.length)];
 }
 
 let made = 0;
@@ -35,7 +61,7 @@ export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecid
   always?.addEventListener("click", () => void decide(always, "allow", "always"));
   deny.addEventListener("click", () => void decide(deny, "deny"));
 
-  const command = h("pre", { class: "command", tabindex: 0, "aria-label": "What it will do" }, everyField(approval.input));
+  const command = h("pre", { class: "command", tabindex: 0, "aria-label": "What it will do" }, ...commandNodes(approval));
   const cue = h("p", { class: "scroll-cue", hidden: true }, "More below. Scroll the box to read all of it.");
   const syncCue = () => {
     cue.hidden = !(command.scrollHeight > command.clientHeight + 1 && command.scrollTop + command.clientHeight < command.scrollHeight - 1);
