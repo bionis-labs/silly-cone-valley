@@ -37,6 +37,16 @@ Surprise you. Every push and every pull request waits for your yes. Anything a p
 It also does not pretend to be a sandbox. The people work like a normal agent session on your machine, with your files and your tools. The safety is the branch, the review and you.
 
 
+## Install it
+
+On a Mac with Homebrew:
+
+```sh
+brew install --cask bionis-labs/tap/silly-cone-valley
+```
+
+The app is not signed with an Apple developer certificate yet. The cask clears the quarantine flag so it opens normally.
+
 ## Try it without spending anything
 
 There is a fake `claude` built in, so you can see the whole office run on a scratch repository with no login and no tokens:
@@ -50,7 +60,7 @@ Add `--real` to use your own Claude login instead.
 
 ## Build it
 
-It is early, and it is built by one person, so there is no installer yet. You need Go, Node 22 or newer, git, the [Wails 3](https://v3.wails.io) CLI and at least one of the agent CLIs above.
+It is early, and it is built by one person. To build it yourself you need Go, Node 22 or newer, git, the [Wails 3](https://v3.wails.io) CLI and at least one of the agent CLIs above.
 
 ```sh
 (cd frontend && npm ci)

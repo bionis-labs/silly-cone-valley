@@ -10,8 +10,12 @@ permissions:
   contents: write
 
 jobs:
-  dmg:
+  build:
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -28,17 +32,98 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF_TYPE" in tag) ;; *) version="0.0.0-${GITHUB_SHA::7}" ;; esac
+          echo "VERSION=$version" >> "$GITHUB_ENV"
           sed -i '' "s/0\.1\.0/$version/g" build/darwin/Info.plist
+      - name: Build the app
+        run: wails3 task darwin:package ARCH=${{ matrix.arch }}
+      - name: Check the architecture
+        run: |
+          lipo -archs bin/scv.app/Contents/MacOS/scv
+          lipo -archs bin/scv.app/Contents/MacOS/scvd
+      - name: Zip the app
+        run: ditto -c -k --keepParent bin/scv.app "scv_${VERSION}_darwin_${{ matrix.arch }}.zip"
       - name: Build the DMG
-        run: wails3 task darwin:package:dmg
-      - name: Name the DMG
-        run: mv bin/scv.dmg "bin/Silly-Cone-Valley-${GITHUB_REF_NAME//\//-}.dmg"
+        run: |
+          wails3 task darwin:create:dmg
+          mv bin/scv.dmg "Silly-Cone-Valley_${VERSION}_${{ matrix.arch }}.dmg"
       - uses: actions/upload-artifact@v4
         with:
-          name: dmg
-          path: bin/Silly-Cone-Valley-*.dmg
-      - name: Attach the DMG to the release
-        if: github.ref_type == 'tag'
-        run: gh release create "$GITHUB_REF_NAME" bin/Silly-Cone-Valley-*.dmg --title "$GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" bin/Silly-Cone-Valley-*.dmg --clobber
+          name: app-${{ matrix.arch }}
+          path: |
+            scv_*.zip
+            Silly-Cone-Valley_*.dmg
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          merge-multiple: true
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" scv_*.zip Silly-Cone-Valley_*.dmg --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes || gh release upload "$GITHUB_REF_NAME" scv_*.zip Silly-Cone-Valley_*.dmg --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  tap:
+    if: github.ref_type == 'tag'
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          merge-multiple: true
+      - name: Write the cask
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          arm="$(sha256sum "scv_${version}_darwin_arm64.zip" | cut -d' ' -f1)"
+          intel="$(sha256sum "scv_${version}_darwin_amd64.zip" | cut -d' ' -f1)"
+          cat > silly-cone-valley.rb <<CASK
+          cask "silly-cone-valley" do
+            version "${version}"
+
+            on_arm do
+              sha256 "${arm}"
+              url "https://github.com/${GITHUB_REPOSITORY}/releases/download/v#{version}/scv_#{version}_darwin_arm64.zip"
+            end
+            on_intel do
+              sha256 "${intel}"
+              url "https://github.com/${GITHUB_REPOSITORY}/releases/download/v#{version}/scv_#{version}_darwin_amd64.zip"
+            end
+
+            name "Silly-Cone Valley"
+            desc "A company of AI personas on your machine"
+            homepage "https://github.com/${GITHUB_REPOSITORY}"
+
+            depends_on macos: ">= :monterey"
+
+            app "scv.app", target: "Silly-Cone Valley.app"
+
+            postflight do
+              system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/Silly-Cone Valley.app"]
+            end
+
+            uninstall quit: "com.bionislabs.scv"
+          end
+          CASK
+      - name: Push the cask to the tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "HOMEBREW_TAP_TOKEN is not set on this repository. Add it, then re-run this job." >&2
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/bionis-labs/homebrew-tap.git" tap
+          mkdir -p tap/Casks
+          cp silly-cone-valley.rb tap/Casks/silly-cone-valley.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/silly-cone-valley.rb
+          git diff --cached --quiet && exit 0
+          git commit -m "Brew cask update for silly-cone-valley version ${GITHUB_REF_NAME}"
+          git push
