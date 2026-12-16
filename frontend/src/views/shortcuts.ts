@@ -27,10 +27,13 @@ export function shortcutItems(details: Details, surface: Surface, hooks: Shortcu
   const stop: Item = details.runId === null ? { label: `Stop ${name}'s current run`, icon: "stop", off: `${name} has no run to stop` } : { label: `Stop ${name}'s current run`, icon: "stop", run: () => hooks.stop(details.runId!, name) };
   const items = [slotOf(details, "profile", ""), slotOf(details, "chat", ""), slotOf(details, "tasks", `${name} has no task right now`), slotOf(details, "room", `${name} moderates rooms, so there is no war room to open here`)];
   const monitor: Item = { label: `Open ${name}'s monitor`, icon: "monitor", run: () => hooks.monitor(details.personaId) };
-  if (surface === "bar") return [...items.filter((item) => item.off === undefined), monitor, ...(details.runId === null ? [] : [stop])];
+  const label = `Watch ${name}'s run`;
+  const watch: Item = details.runId === null ? { label, icon: "activity", off: `${name} has no run right now` } : { label, icon: "activity", href: hrefOf.run(details.runId) };
+  if (surface === "bar") return [...items.filter((item) => item.off === undefined), monitor, ...(details.runId === null ? [] : [watch, stop])];
   return [
     ...items,
     monitor,
+    watch,
     { label: `Open ${name}'s notes`, icon: "records", href: hrefOf.profile(details.personaId, "memory") },
     { label: `Open ${name}'s skills`, icon: "skills", href: hrefOf.profile(details.personaId, "skills") },
     stop,

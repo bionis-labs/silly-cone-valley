@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Thread } from "../api.ts";
+import type { Run, Thread } from "../api.ts";
 import { Store } from "../store.ts";
+import { boardOf, deskOf, run } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { bustUrl } from "../bust.ts";
@@ -79,6 +80,40 @@ test("the persona's header links its profile page", async () => {
   assert.equal(tasks.textContent, "Their tasks");
   assert.equal(tasks.getAttribute("href"), "#/tasks?persona=dinesh");
   stop();
+});
+
+async function personaWithRuns(live: Run[], past: Run[]) {
+  page.reset({
+    "/api/v1/snapshot/thread/": () => ({ status: 200, body: { ...threadOf(true), items: [] } }),
+    "/api/v1/snapshot/runs": () => ({ status: 200, body: { runs: past.slice(0, 1), next: 0 } }),
+  });
+  const store = new Store();
+  store.load(deskOf(live), null, { board: boardOf([]), usage: null as never, goals: [] });
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh");
+  await page.settle();
+  return { link: host.byId("open-persona-run")!, stop };
+}
+
+test("the persona's header watches the live run, which a task run is as much as a chat run", async () => {
+  const { link, stop } = await personaWithRuns([run("r7", "dinesh"), run("r8", "carla")], []);
+
+  assert.equal(link.hidden, false);
+  assert.equal(link.textContent, "Watch the run");
+  assert.equal(link.getAttribute("href"), "#/runs/r7");
+  stop();
+});
+
+test("with no live run the persona's header offers the latest one, and with none at all it offers nothing", async () => {
+  const past = await personaWithRuns([], [run("r3", "dinesh", { state: "ended" })]);
+  assert.equal(past.link.hidden, false);
+  assert.equal(past.link.textContent, "Latest run");
+  assert.equal(past.link.getAttribute("href"), "#/runs/r3");
+  past.stop();
+
+  const none = await personaWithRuns([], []);
+  assert.equal(none.link.hidden, true);
+  none.stop();
 });
 
 test("a room card in the thread is a card with the topic, the persona's role, the state and the decision, linking the room page", async () => {

@@ -1,7 +1,7 @@
 import { ApiError, messageOf, newConversation } from "../api.ts";
 import { personaBust, personaRing, portraitVisible } from "../bust.ts";
 import { chip, h } from "../dom.ts";
-import { tabTitle, tokens } from "../format.ts";
+import { isActive, tabTitle, tokens } from "../format.ts";
 import { pendingOf, toAcceptText } from "../proposalsmodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
@@ -21,8 +21,9 @@ import { contextText, controlsKey, newConversationWarning } from "../threadmodel
 export function mountPersona(host: HTMLElement, store: Store, personaId: string): () => void {
   const profileLink = h("a", { class: "link-button quiet", id: "open-profile", href: hrefOf.profile(personaId) }, "Open profile");
   const tasksLink = h("a", { class: "link-button quiet", id: "open-persona-tasks", href: hrefOf.tasksWhere({ persona: personaId }) }, "Their tasks");
+  const runLink = h("a", { class: "link-button quiet", id: "open-persona-run", hidden: true });
   const controls = h("div", { class: "actions" });
-  const head = pageHead({ title: "", purpose: "", actions: [profileLink, tasksLink, controls] });
+  const head = pageHead({ title: "", purpose: "", actions: [profileLink, tasksLink, runLink, controls] });
   const title = head.querySelector<HTMLElement>("h1")!;
   const jobTitle = title.parentElement!.querySelector<HTMLElement>("p")!;
   jobTitle.className = "page-purpose desk-job-title";
@@ -120,6 +121,16 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     controls.querySelector<HTMLElement>(`#${id}`)?.focus({ preventScroll: true });
   }
 
+  function renderRunLink() {
+    const live = store.runs.find((run) => run.persona_id === personaId && isActive(run));
+    const run = live ?? store.latestRunOf(personaId) ?? null;
+    runLink.hidden = run === null;
+    if (run === null) return;
+    runLink.setAttribute("href", hrefOf.run(run.id));
+    const text = live === undefined ? "Latest run" : "Watch the run";
+    if (runLink.textContent !== text) runLink.textContent = text;
+  }
+
   function renderControls() {
     const thread = pane.thread;
     const key = controlsKey(thread, confirming);
@@ -163,6 +174,7 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     portrait.setAttribute("data-state", personaRing(thread));
     chips.replaceChildren(chip(thread.role, "idle"), liveChip(thread));
     renderControls();
+    renderRunLink();
     context.textContent = `Conversation size: ${contextText(thread, tokens)}.`;
     progress.render(store.progressOf(personaId));
     barcode.paint(thread.live && thread.live_run_id !== "" ? thread.live_run_id : (store.latestRunOf(personaId)?.id ?? ""));
