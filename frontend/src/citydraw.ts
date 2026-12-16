@@ -4,6 +4,7 @@ import type { Car } from "./citylife.ts";
 import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
 import { hash32, shapeOf, type Tone } from "./cityshape.ts";
 import { darken, lighten, mix } from "./colour.ts";
+import { drawPixelText, textHeight, textWidth } from "./pixeltext.ts";
 
 export type Palette = {
   night: boolean;
@@ -452,31 +453,29 @@ function outline(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, id: number
   ctx.lineWidth = 1;
 }
 
+const LABEL_SCALE = 2;
+
 function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
   const { city, palette } = scene;
-  ctx.font = "600 12px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  let drawn = 0;
+  const taken: { left: number; right: number; top: number; bottom: number }[] = [];
+  const room = LABEL_SCALE * 2;
   for (const district of city.districts) {
-    if (district.depth > 1 || district.files === 0 || drawn >= 30) continue;
+    if (district.depth > 1 || district.files === 0 || taken.length >= 30) continue;
     const r = district.rect;
     const corners = [g.px(r.x, r.y, 0), g.px(r.x + r.w, r.y, 0), g.px(r.x + r.w, r.y + r.d, 0), g.px(r.x, r.y + r.d, 0)];
     const width = Math.max(...corners.map((p) => p[0])) - Math.min(...corners.map((p) => p[0]));
     const label = district.name;
-    if (width < ctx.measureText(label).width * 1.6 + 24) continue;
+    const span = textWidth(label, LABEL_SCALE);
+    if (width < span * 1.6 + 24) continue;
     const front = corners.reduce((best, p) => (p[1] > best[1] ? p : best), corners[0]);
     const x = Math.round(front[0]);
     const y = Math.round(front[1] + 11);
     if (x < 0 || x > g.w || y < 0 || y > g.h) continue;
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = palette.bg;
-    ctx.strokeText(label, x, y);
-    ctx.fillStyle = palette.text;
-    ctx.fillText(label, x, y);
-    drawn += 1;
+    const box = { left: x - span / 2 - room, right: x + span / 2 + room, top: y - textHeight(LABEL_SCALE) / 2 - room, bottom: y + textHeight(LABEL_SCALE) / 2 + room };
+    if (taken.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) continue;
+    taken.push(box);
+    drawPixelText(ctx, label, x, y, LABEL_SCALE, palette.text, palette.bg);
   }
-  ctx.lineWidth = 1;
 }
 
 function inside(poly: readonly [number, number][], x: number, y: number): boolean {

@@ -1,10 +1,11 @@
+import { BAND_LAYERS, CAP_FROM, DIAMETERS, LAYERS, PLAN } from "./launchintro.ts";
 import { build } from "./floormodels.ts";
 import { STACK_DEPTH, STACK_HEIGHT, STACK_WIDTH } from "./floorstack.ts";
 import { blueTint, type Tint } from "./floortint.ts";
 import type { FixtureId, Theme } from "./pack.ts";
 import type { VoxelModel } from "./voxel.js";
 
-export const FIXTURE_SIZES: Record<FixtureId, [number, number, number]> = { cone: [8, 8, 14], console: [6, 4, 3], lamp: [4, 4, 18], stack: [STACK_WIDTH, STACK_DEPTH, STACK_HEIGHT] };
+export const FIXTURE_SIZES: Record<FixtureId, [number, number, number]> = { cone: [10, 10, 10], console: [6, 4, 3], lamp: [4, 4, 18], stack: [STACK_WIDTH, STACK_DEPTH, STACK_HEIGHT] };
 
 export type FixtureLook = "lit" | "dim";
 
@@ -18,14 +19,14 @@ const KEYS = ["#ff52d9", "#ffc857", "#25b583", "#3be3ff"];
 
 function cone(lit: boolean): VoxelModel {
   const [wd, dd, hd] = FIXTURE_SIZES.cone;
-  const body = lit ? "#ff7a1a" : "#c4692f";
+  const body = lit ? "#ff8a1f" : "#c4692f";
+  const top = lit ? "#ff9d43" : "#d0824f";
   const band = lit ? "#ffffff" : "#d3cdc1";
-  const foot = "#2f3346";
   return build(wd, dd, hd, (x, y, z) => {
-    if (z === 0) return (x === 0 || x === wd - 1) && (y === 0 || y === dd - 1) ? undefined : foot;
-    const radius = 3.4 - (z - 1) * 0.21;
-    if (!round(x, y, wd, radius)) return undefined;
-    return z === 4 || z === 5 || z === 9 ? band : body;
+    const layer = Math.floor((z * LAYERS) / hd);
+    if (!round(x, y, wd, (DIAMETERS[layer] * wd) / PLAN / 2)) return undefined;
+    if (BAND_LAYERS.includes(layer)) return band;
+    return layer >= CAP_FROM ? top : body;
   });
 }
 

@@ -301,7 +301,7 @@ export const showPack: Pack = {
     ],
     rug: { rect: { x: 1.2, y: 22.9, w: 6.8, h: 3.2 }, night: ["#2f4a86", "#d4c9a8"], day: ["#5a7cc0", "#efe6c8"] },
     fixtures: [
-      { id: "cone", room: "office", at: [2.8, 6.1], zb: 0 },
+      { id: "cone", room: "office", at: [1.9, 4.6], zb: 0 },
       { id: "console", room: "office", at: [4.85, 2.85], zb: 6, key: [5.4, 2.7] },
       { id: "lamp", room: "office", at: [0.75, 0.95], zb: 0 },
       { id: "stack", room: "pitch-deck", at: [1.6, 14.7], zb: 0 },

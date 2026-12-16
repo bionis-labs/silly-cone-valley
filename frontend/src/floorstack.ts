@@ -108,7 +108,7 @@ export function markHeight(reading: Reading): number {
 export function paintStackMark(ctx: CanvasRenderingContext2D, x: number, y: number, S: number, reading: Reading, colours: StackColours) {
   const warn = reading.kind === "known" && (reading.fraction >= HIGH_AT || limitReached(reading));
   if (!warn && reading.kind === "known") return;
-  const cell = Math.max(1, S * 0.06);
+  const cell = Math.max(2, Math.round(S * 0.1));
   const at = y - S * 1.1;
   if (reading.kind === "unknown") sprite(ctx, x, at, cell, QUESTION, { O: INK, c: CARDBOARD });
   else sprite(ctx, x, at, cell, WARNING, { O: INK, I: INK, F: colours[limitReached(reading) ? "full" : reading.level] });

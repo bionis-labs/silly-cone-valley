@@ -10,6 +10,7 @@ import { startConnection, type ConnectionState } from "./connection";
 import { hashAction } from "./hashchange";
 import { followInputMode } from "./inputmode";
 import { suppressNativeMenu } from "./nativemenu";
+import { installSelectBoxes } from "./selectbox";
 import { holdAt } from "./leaveguard";
 import { goStep, goTargets } from "./gokeys";
 import { hrefOf, onHashReplaced, parse, type Route } from "./router";
@@ -75,6 +76,7 @@ startMotion(document, motion);
 playIntro(browserIntro());
 followInputMode(document, document.documentElement);
 suppressNativeMenu(document);
+installSelectBoxes(document);
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 

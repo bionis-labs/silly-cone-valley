@@ -317,6 +317,14 @@ select {
     linear-gradient(currentColor, currentColor) right 16px top calc(50% + 2px) / 2px 2px no-repeat,
     var(--sunken);
 }
+.selectbox { position: fixed; z-index: 60; box-sizing: border-box; display: grid; align-content: start; gap: 2px; max-width: calc(100vw - 1rem); padding: 0.25rem; overflow-y: auto; color: var(--text); background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.22); font-size: 0.9375rem; }
+.selectbox-option { position: relative; display: flex; align-items: center; min-height: 2rem; padding: 0.25rem 0.75rem 0.25rem 2rem; cursor: pointer; user-select: none; -webkit-user-select: none; overflow-wrap: anywhere; }
+.selectbox-option .px-icon { position: absolute; inset-inline-start: 0.5rem; width: 18px; height: 18px; }
+.selectbox-option[data-grouped] { padding-inline-start: 2.75rem; }
+.selectbox-option[data-grouped] .px-icon { inset-inline-start: 1.25rem; }
+.selectbox-option[data-active] { color: var(--on-primary); background: var(--primary-fill); }
+.selectbox-option[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.selectbox-group { padding: 0.375rem 0.75rem 0.125rem; color: var(--text-2); font-size: 0.8125rem; font-weight: 600; }
 input:disabled, select:disabled, textarea:disabled { opacity: 0.55; }
 select:disabled { cursor: not-allowed; }
 
@@ -392,6 +400,8 @@ input[type="checkbox"][role="switch"]:disabled { opacity: 0.55; cursor: not-allo
   input[type="checkbox"][role="switch"] { forced-color-adjust: none; background: linear-gradient(CanvasText, CanvasText) 3px 50% / 0.875rem 0.875rem no-repeat, Canvas; border-color: CanvasText; }
   input[type="checkbox"][role="switch"]:checked { background: linear-gradient(HighlightText, HighlightText) calc(100% - 3px) 50% / 0.875rem 0.875rem no-repeat, Highlight; border-color: Highlight; }
   select { appearance: auto; background-image: none; }
+  .selectbox { border-color: CanvasText; }
+  .selectbox-option[data-active] { forced-color-adjust: none; color: HighlightText; background: Highlight; }
 }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
