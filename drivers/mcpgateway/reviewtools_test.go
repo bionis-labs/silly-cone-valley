@@ -229,16 +229,15 @@ func TestReviewTools_ClosingARunRevokesItsReviewToolsToo(t *testing.T) {
 	require.Equal(t, 401, status)
 }
 
-func TestReviewTools_ARunThatOpensAgainLosesItsOldToken(t *testing.T) {
+func TestReviewTools_ARunThatOpensAgainKeepsItsToken(t *testing.T) {
 	box, client, reviewer := reviewRig(t)
 	first, _ := box.OpenReview(t.Context(), "run-1", reviewer)
 	second, _ := box.OpenReview(t.Context(), "run-1", reviewer)
 
-	oldStatus, _ := call(client, tokenOf(t, first), "review_context", `{}`)
-	newStatus, _ := call(client, tokenOf(t, second), "review_context", `{}`)
+	status, _ := call(client, tokenOf(t, first), "review_context", `{}`)
 
-	require.Equal(t, 401, oldStatus)
-	require.Equal(t, 200, newStatus)
+	require.Equal(t, tokenOf(t, first), tokenOf(t, second))
+	require.Equal(t, 200, status)
 }
 
 func TestReviewTools_OpeningWithoutAnAgentIsRefused(t *testing.T) {

@@ -331,15 +331,28 @@ func TestToolbox_ClosingARunRevokesItsToken(t *testing.T) {
 	require.Equal(t, []textCall{{"run-2", "still here"}}, agent.noted)
 }
 
-func TestToolbox_OpeningARunAgainRevokesTheEarlierToken(t *testing.T) {
+func TestToolbox_OpeningARunAgainKeepsTheTokenTheRunningProcessAlreadyHolds(t *testing.T) {
 	box, client, agent := toolboxRig(t)
 	first, _ := box.Open(t.Context(), "run-1", agent)
 	second, _ := box.Open(t.Context(), "run-1", agent)
 
-	status, _ := call(client, tokenOf(t, first), "work_note", `{"text":"old"}`)
-	require.Equal(t, 401, status)
-	status, _ = call(client, tokenOf(t, second), "work_note", `{"text":"new"}`)
+	require.Equal(t, tokenOf(t, first), tokenOf(t, second))
+	status, _ := call(client, tokenOf(t, first), "work_note", `{"text":"still the same process"}`)
 	require.Equal(t, 200, status)
+	require.Equal(t, []textCall{{"run-1", "still the same process"}}, agent.noted)
+}
+
+func TestToolbox_ARunClosedAfterBeingOpenedTwiceStopsAnsweringAndANewOpenGetsANewToken(t *testing.T) {
+	box, client, agent := toolboxRig(t)
+	first, _ := box.Open(t.Context(), "run-1", agent)
+	_, _ = box.Open(t.Context(), "run-1", agent)
+
+	box.Close("run-1")
+	status, _ := call(client, tokenOf(t, first), "work_note", `{"text":"late"}`)
+	require.Equal(t, 401, status)
+
+	again, _ := box.Open(t.Context(), "run-1", agent)
+	require.NotEqual(t, tokenOf(t, first), tokenOf(t, again))
 }
 
 func TestLaunch_ServesOnLoopbackAndStopsWhenAsked(t *testing.T) {

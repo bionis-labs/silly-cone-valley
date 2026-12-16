@@ -69,17 +69,19 @@ func (b *Toolbox) Open(ctx context.Context, id domain.RunID, agent work.Agent) (
 }
 
 func (b *Toolbox) open(id domain.RunID, tools []Tool) (run.GatewayAccess, error) {
-	token, err := b.gateway.Issue(tools)
-	if err != nil {
-		return run.GatewayAccess{}, err
-	}
 	b.mu.Lock()
-	previous, replaced := b.tokens[id]
-	b.tokens[id] = token
-	b.mu.Unlock()
-	if replaced {
-		b.gateway.Revoke(previous)
+	token, held := b.tokens[id]
+	if held {
+		b.gateway.Replace(token, tools)
+	} else {
+		var err error
+		if token, err = b.gateway.Issue(tools); err != nil {
+			b.mu.Unlock()
+			return run.GatewayAccess{}, err
+		}
+		b.tokens[id] = token
 	}
+	b.mu.Unlock()
 	names := make([]string, len(tools))
 	for i, tool := range tools {
 		names[i] = domain.GatewayToolPrefix + tool.Name

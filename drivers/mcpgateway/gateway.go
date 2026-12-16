@@ -58,6 +58,11 @@ func (g *Gateway) Issue(tools []Tool) (string, error) {
 		return "", fmt.Errorf("mcpgateway: generate a run token: %w", err)
 	}
 	token := hex.EncodeToString(raw)
+	g.Replace(token, tools)
+	return token, nil
+}
+
+func (g *Gateway) Replace(token string, tools []Tool) {
 	set := make(map[string]Tool, len(tools))
 	for _, t := range tools {
 		set[t.Name] = t
@@ -65,7 +70,6 @@ func (g *Gateway) Issue(tools []Tool) (string, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.tokens[token] = set
-	return token, nil
 }
 
 func (g *Gateway) Revoke(token string) {
