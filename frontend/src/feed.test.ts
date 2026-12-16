@@ -124,3 +124,36 @@ test("a tool call of a regular Claude session says that the owner's settings dec
   assert.equal(feed.entries[0].note, "your Claude settings decide");
   assert.equal(feed.entries[0].status, undefined);
 });
+
+const submitted = (seq: number, isError: boolean): AnyEvent[] => [
+  { seq, type: "tool.requested", v: 1, at, data: { run_id, tool_use_id: "s1", tool: "mcp__scv__work_submit", input: "{}", input_hash: "h", verdict: "allow", tier: "T0" } },
+  { seq: seq + 1, type: "tool.completed", v: 1, at, data: { run_id, tool_use_id: "s1", is_error: isError, size: 4 } },
+];
+const ended = (seq: number, outcome: string): AnyEvent => ({ seq, type: "run.ended", v: 1, at, data: { run_id, outcome, exit_code: 1, swept: 0 } });
+
+test("a run that handed its work in and was then stopped ends as handed in", () => {
+  const feed = new Feed();
+  feed.load([...submitted(1, false), ended(3, "stopped")]);
+
+  assert.equal(feed.handedIn, true);
+  assert.equal(feed.entries.at(-1)?.detail, "handed_in");
+  assert.equal(feed.endedAs("stopped"), "handed_in");
+});
+
+test("a run whose hand-in failed, or that never tried, still ends as stopped", () => {
+  const failed = new Feed();
+  failed.load([...submitted(1, true), ended(3, "stopped")]);
+  const never = new Feed();
+  never.load([ended(1, "stopped")]);
+
+  assert.equal(failed.entries.at(-1)?.detail, "stopped");
+  assert.equal(failed.endedAs("stopped"), "stopped");
+  assert.equal(never.endedAs("stopped"), "stopped");
+});
+
+test("a hand-in does not hide a run that crashed afterwards", () => {
+  const feed = new Feed();
+  feed.load([...submitted(1, false), ended(3, "crashed")]);
+
+  assert.equal(feed.endedAs("crashed"), "crashed");
+});

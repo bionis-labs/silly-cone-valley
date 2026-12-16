@@ -240,7 +240,7 @@ export function mountDesk(host: HTMLElement, store: Store, runId: string): () =>
     document.title = tabTitle(name);
     const labels = [chip(stateLabel(run.state), run.state), chip(run.confined ? "Session: fewer tools" : "Session: your Claude session", "idle")];
     if (run.waiting) labels.splice(1, 0, chip("Needs you", "signal"));
-    if (run.state === "ended") labels.push(chip(outcomeLabel(run.ended_as), "idle"));
+    if (run.state === "ended") labels.push(chip(outcomeLabel(store.feedFor(runId).endedAs(run.ended_as)), "idle"));
     chips.replaceChildren(...labels);
     renderControls(run);
     renderFacts(run);

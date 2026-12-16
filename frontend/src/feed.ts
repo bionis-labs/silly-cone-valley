@@ -31,12 +31,21 @@ export class Feed {
   readonly entries: FeedEntry[] = [];
   private lastSeq = 0;
   private loaded = false;
+  private handed = false;
   private pending: AnyEvent[] = [];
   private byTool = new Map<string, FeedEntry>();
   private byApproval = new Map<string, FeedEntry>();
 
   get isLoaded() {
     return this.loaded;
+  }
+
+  get handedIn() {
+    return this.handed;
+  }
+
+  endedAs(outcome: string) {
+    return this.handed && outcome === "stopped" ? "handed_in" : outcome;
   }
 
   get cursor() {
@@ -119,7 +128,7 @@ export class Feed {
       case "run.resumed":
         return this.push({ ...base, kind: "notice", title: "Run resumed", detail: event.data.note });
       case "run.ended":
-        return this.push({ ...base, kind: "notice", title: "Run ended", detail: event.data.outcome });
+        return this.push({ ...base, kind: "notice", title: "Run ended", detail: this.endedAs(event.data.outcome) });
       default:
         return false;
     }
@@ -144,6 +153,7 @@ export class Feed {
     const entry = this.byTool.get(data.tool_use_id);
     if (!entry) return false;
     entry.status = data.is_error ? "failed" : "done";
+    if (entry.title === "mcp__scv__work_submit" && !data.is_error) this.handed = true;
     return true;
   }
 

@@ -75,3 +75,21 @@ test("the run page's heading marks its person once, with the name unchanged", as
   assert.equal(heading(host), "Dinesh");
   stop();
 });
+
+test("a run that handed its work in before the engine stopped it says so instead of stopped", async () => {
+  const at = "2026-12-16T17:25:28Z";
+  const events = [
+    { seq: 1, type: "tool.requested", v: 1, at, data: { run_id: "done", tool_use_id: "s1", tool: "mcp__scv__work_submit", input: "{}", input_hash: "h", verdict: "allow", tier: "T0" } },
+    { seq: 2, type: "tool.completed", v: 1, at, data: { run_id: "done", tool_use_id: "s1", is_error: false, size: 4 } },
+    { seq: 3, type: "run.ended", v: 1, at, data: { run_id: "done", outcome: "stopped", exit_code: 1, swept: 0 } },
+  ];
+  const ended = run("done", "erlich", { state: "ended", ended_as: "stopped" });
+  const { host, stop } = open("done", { "/api/v1/snapshot/run/done": () => ({ status: 200, body: { run: ended, events, next_after: 3, more: false } }) });
+
+  await page.settle();
+
+  assert.match(host.textContent, /Run ended: Work handed in/);
+  assert.equal(host.find("span").some((chip) => chip.textContent === "Work handed in"), true);
+  assert.doesNotMatch(host.textContent, /Stopped/);
+  stop();
+});

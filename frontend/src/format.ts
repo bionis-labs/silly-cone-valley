@@ -11,6 +11,7 @@ const stateLabels: Record<string, string> = {
 
 const outcomeLabels: Record<string, string> = {
   stopped: "Stopped",
+  handed_in: "Work handed in",
   replaced: "Replaced by a newer conversation run",
   start_failed: "Did not start",
   auth_failed: "Claude login failed",
