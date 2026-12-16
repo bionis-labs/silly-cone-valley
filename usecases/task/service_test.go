@@ -30,6 +30,16 @@ type fakeRepositories struct {
 	folderErr error
 	diff      task.Diff
 	diffs     []string
+	blob      []byte
+	blobCut   bool
+	blobReads []string
+}
+
+func (f *fakeRepositories) Blob(_ context.Context, root string, commit domain.GitHash, path string, limit int) ([]byte, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.blobReads = append(f.blobReads, fmt.Sprintf("%s %s:%s limit %d", root, commit, path, limit))
+	return f.blob, f.blobCut, nil
 }
 
 func (f *fakeRepositories) ResolveFolder(_ context.Context, folder domain.Repository) (domain.Repository, error) {
@@ -396,6 +406,88 @@ func TestReview_ReadsTheDiffFromTheTasksBaseToItsSubmittedCommitFromTheProjectsR
 	require.NoError(t, err)
 	require.Equal(t, task.ReviewView{Commit: commitB, Files: r.git.diff.Files, Text: "+new line\n", Truncated: true}, review)
 	require.Equal(t, []string{"/home/me/repo " + commitA + ".." + commitB}, r.git.diffs)
+}
+
+const pngBytes = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+
+func TestImage_ServesAnImageFromTheSubmittedCommitWithItsType(t *testing.T) {
+	r := newRig(t)
+	view := r.draft(t)
+	r.submitted(t, view)
+	r.git.blob = []byte(pngBytes)
+
+	got, err := r.svc.Image(t.Context(), view.ID, "assets/logo.png")
+
+	require.NoError(t, err)
+	require.Equal(t, task.ImageView{Type: "image/png", Bytes: []byte(pngBytes)}, got)
+	require.Equal(t, []string{"/home/me/repo " + commitB + ":assets/logo.png limit 8388608"}, r.git.blobReads)
+}
+
+func TestImage_RefusesWhatIsNotAnImageBeforeAskingGitOrAfterReadingIt(t *testing.T) {
+	for name, tc := range map[string]struct{ path, bytes string }{
+		"a text file":                  {"notes.txt", "hello"},
+		"an svg, which can carry code": {"logo.svg", "<svg onload=alert(1)>"},
+		"a png name over other bytes":  {"logo.png", "<html><script>alert(1)</script>"},
+		"a path that climbs out":       {"../secret.png", pngBytes},
+		"an absolute path":             {"/etc/logo.png", pngBytes},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			view := r.draft(t)
+			r.submitted(t, view)
+			r.git.blob = []byte(tc.bytes)
+
+			_, err := r.svc.Image(t.Context(), view.ID, tc.path)
+
+			require.ErrorIs(t, err, domain.ErrInvalid)
+		})
+	}
+}
+
+func TestImage_ReadsTheTypeFromTheBytesForEveryKindItShows(t *testing.T) {
+	for path, bytes := range map[string]string{
+		"a.png":  pngBytes,
+		"a.jpg":  "\xff\xd8\xff\xe0\x00\x10JFIF",
+		"a.jpeg": "\xff\xd8\xff\xdb",
+		"a.gif":  "GIF89a\x01\x00\x01\x00",
+		"b.gif":  "GIF87a\x01\x00\x01\x00",
+		"a.webp": "RIFF\x24\x00\x00\x00WEBPVP8 ",
+		"a.bmp":  "BM\x1e\x00\x00\x00\x00\x00",
+		"a.ico":  "\x00\x00\x01\x00\x01\x00\x10\x10",
+	} {
+		t.Run(path, func(t *testing.T) {
+			r := newRig(t)
+			view := r.draft(t)
+			r.submitted(t, view)
+			r.git.blob = []byte(bytes)
+
+			got, err := r.svc.Image(t.Context(), view.ID, path)
+
+			require.NoError(t, err)
+			require.Equal(t, []byte(bytes), got.Bytes)
+		})
+	}
+}
+
+func TestImage_RefusesAnImageOverTheSizeLimit(t *testing.T) {
+	r := newRig(t)
+	view := r.draft(t)
+	r.submitted(t, view)
+	r.git.blob, r.git.blobCut = []byte(pngBytes), true
+
+	_, err := r.svc.Image(t.Context(), view.ID, "big.png")
+
+	require.ErrorIs(t, err, domain.ErrInvalid)
+}
+
+func TestImage_ATaskThatSubmittedNothingHasNoImages(t *testing.T) {
+	r := newRig(t)
+	view := r.draft(t)
+
+	_, err := r.svc.Image(t.Context(), view.ID, "logo.png")
+
+	require.ErrorIs(t, err, task.ErrNothingSubmitted)
+	require.Empty(t, r.git.blobReads)
 }
 
 func TestReview_ATaskThatSubmittedNothingHasNothingToReview(t *testing.T) {

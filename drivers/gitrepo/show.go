@@ -23,3 +23,11 @@ func (g *Git) Show(ctx context.Context, root string, commit domain.GitHash, path
 	}
 	return strings.ToValidUTF8(string(out), "�"), truncated, nil
 }
+
+func (g *Git) Blob(ctx context.Context, root string, commit domain.GitHash, path string, limit int) ([]byte, bool, error) {
+	out, truncated, err := g.run(ctx, invocation{dir: root, limit: limit}, "cat-file", "blob", commit.String()+":"+path)
+	if err != nil {
+		return nil, false, fmt.Errorf("gitrepo: read %s at %s: %w", path, commit, err)
+	}
+	return out, truncated, nil
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -799,6 +800,75 @@ func (s *Service) Review(ctx context.Context, id string) (ReviewView, error) {
 		view.Truncated = view.Truncated || diff.Truncated
 	}
 	return view, nil
+}
+
+const maxImageBytes = 8 << 20
+
+var imageTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp", ".ico": "image/x-icon"}
+
+var imageSignatures = []struct{ prefix, mediaType string }{
+	{"\x89PNG\r\n\x1a\n", "image/png"},
+	{"\xff\xd8\xff", "image/jpeg"},
+	{"GIF87a", "image/gif"},
+	{"GIF89a", "image/gif"},
+	{"BM", "image/bmp"},
+	{"\x00\x00\x01\x00", "image/x-icon"},
+}
+
+func imageTypeOf(body []byte) string {
+	if len(body) >= 12 && string(body[:4]) == "RIFF" && string(body[8:12]) == "WEBP" {
+		return "image/webp"
+	}
+	for _, signature := range imageSignatures {
+		if strings.HasPrefix(string(body), signature.prefix) {
+			return signature.mediaType
+		}
+	}
+	return ""
+}
+
+func (s *Service) Image(ctx context.Context, id, path string) (ImageView, error) {
+	want, ok := imageTypes[strings.ToLower(filepath.Ext(path))]
+	if !ok || !filepath.IsLocal(path) || strings.ContainsAny(path, "\\\x00") {
+		return ImageView{}, fmt.Errorf("%w: %s is not an image the app shows", domain.ErrInvalid, echoed(path))
+	}
+	taskID, err := domain.ParseTaskID(id)
+	if err != nil {
+		return ImageView{}, err
+	}
+	t, err := s.repo.GetTask(ctx, taskID)
+	if err != nil {
+		return ImageView{}, err
+	}
+	if t.Submitted() == (domain.Subject{}) {
+		return ImageView{}, fmt.Errorf("%w: %w", domain.ErrConflict, ErrNothingSubmitted)
+	}
+	project, err := s.repo.GetProject(ctx, t.ProjectID())
+	if err != nil {
+		return ImageView{}, err
+	}
+	delivered := t.Delivery().Roots()
+	for _, d := range delivered {
+		root, ok := project.Root(d.Root)
+		inside := path
+		if len(delivered) > 1 {
+			rest, prefixed := strings.CutPrefix(path, d.Root.String()+"/")
+			inside = rest
+			ok = ok && prefixed
+		}
+		if !ok || !d.Changed() || d.InFolder() {
+			continue
+		}
+		body, truncated, err := s.git.Blob(ctx, root.Repository().String(), d.Subject.Commit(), inside, maxImageBytes)
+		if err != nil {
+			return ImageView{}, fmt.Errorf("%w: %s is not in the submitted work", domain.ErrNotFound, echoed(path))
+		}
+		if truncated || imageTypeOf(body) != want {
+			return ImageView{}, fmt.Errorf("%w: %s is too large or is not the image its name says", domain.ErrInvalid, echoed(path))
+		}
+		return ImageView{Type: want, Bytes: body}, nil
+	}
+	return ImageView{}, fmt.Errorf("%w: %s is not in the submitted work", domain.ErrNotFound, echoed(path))
 }
 
 func (s *Service) diffOf(ctx context.Context, t domain.Task, project domain.Project, root domain.Root, d domain.RootSubject) (Diff, error) {

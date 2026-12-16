@@ -1,4 +1,4 @@
-import { ApiError, approveTask, editTask, isGone, setTaskReview, setTaskConsults, openLink, fetchReview, fetchTask, moveTask, recheckTask, startTask, type Goal, type Receipt, type Review, type Task, type TaskPage } from "../api.ts";
+import { ApiError, approveTask, editTask, isGone, setTaskReview, setTaskConsults, openLink, fetchReview, fetchTask, moveTask, recheckTask, startTask, taskImageUrl, type Goal, type Receipt, type Review, type Task, type TaskPage } from "../api.ts";
 import { legalMoves, startChoices, workTypeFact } from "../board.ts";
 import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert } from "../dom.ts";
 import { decodeEvents } from "../events.ts";
@@ -671,6 +671,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
             kind: task.kind,
             mode: chosenMode ?? defaultDiffMode(task.kind),
             choose: chooseMode,
+            imageOf: (path) => taskImageUrl(task.id, path),
           })
         : null,
       rootsPanel(task),

@@ -657,6 +657,16 @@ func (s *Server) reviewSnapshot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+func (s *Server) taskImage(w http.ResponseWriter, r *http.Request) {
+	image, err := s.opts.Task.Image(r.Context(), r.PathValue("id"), r.URL.Query().Get("path"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	shareHeaders{ContentType: image.Type, Security: shareImageOnly}.apply(w, "")
+	_, _ = w.Write(image.Bytes)
+}
+
 func rootCommitsWire(in []domain.RootCommit) []rootCommitDTO {
 	out := make([]rootCommitDTO, 0, len(in))
 	for _, c := range in {

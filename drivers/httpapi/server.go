@@ -174,6 +174,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/room/{id}", s.authenticated(http.HandlerFunc(s.roomSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/task/{id}", s.authenticated(http.HandlerFunc(s.taskSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/task/{id}/review", s.authenticated(http.HandlerFunc(s.reviewSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/task/{id}/image", s.authenticated(http.HandlerFunc(s.taskImage)))
 	mux.Handle("GET /api/v1/snapshot/usage", s.authenticated(http.HandlerFunc(s.usageSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/needs", s.authenticated(http.HandlerFunc(s.needsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/runs", s.authenticated(http.HandlerFunc(s.runsSnapshot)))

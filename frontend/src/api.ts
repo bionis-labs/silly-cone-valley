@@ -360,6 +360,8 @@ export async function fetchRunHistory(options: { persona?: string; before?: numb
   return (await send(`/api/v1/snapshot/runs${text === "" ? "" : `?${text}`}`)).json();
 }
 
+export const taskImageUrl = (taskId: string, path: string): string => `/api/v1/snapshot/task/${encodeURIComponent(taskId)}/image?path=${encodeURIComponent(path)}`;
+
 export async function fetchRun(runId: string): Promise<Run> {
   const page = (await (await send(`/api/v1/snapshot/run/${encodeURIComponent(runId)}?limit=1`)).json()) as RunPage;
   return page.run;

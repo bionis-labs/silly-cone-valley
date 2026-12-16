@@ -83,6 +83,7 @@ type Repositories interface {
 	Changes(ctx context.Context, root string, base domain.GitHash, head domain.Subject) ([]domain.FileChange, error)
 	Diff(ctx context.Context, root string, base domain.GitHash, head domain.Subject) (Diff, error)
 	FolderDiff(ctx context.Context, folder, backup string, changes domain.FolderChanges) (Diff, error)
+	Blob(ctx context.Context, root string, commit domain.GitHash, path string, limit int) (body []byte, truncated bool, err error)
 }
 
 type LandRequest struct {

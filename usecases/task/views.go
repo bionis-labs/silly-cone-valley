@@ -239,6 +239,11 @@ type ReviewView struct {
 	Truncated bool
 }
 
+type ImageView struct {
+	Type  string
+	Bytes []byte
+}
+
 const (
 	AttentionBlocked = "blocked"
 	AttentionFrozen  = "frozen"

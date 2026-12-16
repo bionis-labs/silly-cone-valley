@@ -60,6 +60,10 @@ func (stubRepositories) Diff(context.Context, string, domain.GitHash, domain.Sub
 	return task.Diff{}, nil
 }
 
+func (stubRepositories) Blob(context.Context, string, domain.GitHash, string, int) ([]byte, bool, error) {
+	return []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), false, nil
+}
+
 func (stubRepositories) FolderDiff(context.Context, string, string, domain.FolderChanges) (task.Diff, error) {
 	return task.Diff{}, nil
 }
@@ -289,6 +293,9 @@ func TestTaskSnapshot_HoldsTheTaskItsReceiptsAndOnlyItsOwnEventsInPages(t *testi
 	require.Equal(t, http.StatusBadRequest, h.do(t, http.MethodGet, "/api/v1/snapshot/task/"+one.ID+"?limit=x", "", nil).StatusCode)
 	review := h.do(t, http.MethodGet, "/api/v1/snapshot/task/"+one.ID+"/review", "", nil)
 	require.Equal(t, "nothing_submitted", h.code(t, review, http.StatusConflict), "a task with nothing submitted has nothing to review")
+	image := h.do(t, http.MethodGet, "/api/v1/snapshot/task/"+one.ID+"/image?path=logo.png", "", nil)
+	require.Equal(t, "nothing_submitted", h.code(t, image, http.StatusConflict), "a task with nothing submitted has no images")
+	require.Equal(t, http.StatusBadRequest, h.do(t, http.MethodGet, "/api/v1/snapshot/task/"+one.ID+"/image?path=notes.txt", "", nil).StatusCode)
 }
 
 func TestTaskStart_ActivatesTheTaskAndStopReleasesItAndTheCausesComeBackAsCodes(t *testing.T) {
