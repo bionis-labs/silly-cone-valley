@@ -45,7 +45,9 @@ export function createWallSign(pack: Pack, level: "h2" | "h3" = "h2"): Sign {
 const sentence = (pack: Pack, { shown }: UsageStack): string => {
   const room = pack.art.fixtures.find((spec) => spec.id === "stack")?.room;
   const label = shown.label.charAt(0).toLowerCase() + shown.label.slice(1);
-  return room === undefined ? "" : `The stack of pizza boxes in the ${roomLabel(pack, room)} shows the ${label}, one box for each tenth used.`;
+  if (room === undefined) return "";
+  if (shown.kind === "unknown") return `A stack of pizza boxes appears in the ${roomLabel(pack, room)} once the Claude CLI reports how much of the ${label} is used.`;
+  return `The stack of pizza boxes in the ${roomLabel(pack, room)} shows the ${label}, one box for each tenth used.`;
 };
 
 export function createUsageSign(pack: Pack, level: "h2" | "h3" = "h2"): Sign {

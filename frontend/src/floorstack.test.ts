@@ -97,7 +97,7 @@ test("the box colours are the pack's tones, one blue below 80, and they read aga
 
 const plan = planOf(showPack);
 const roster = team("dinesh\tDinesh\tbuilder\nerlich\tErlich\thost");
-const calm = () => floorOf(inputOf({ roster }));
+const calm = () => floorOf(inputOf({ roster, usage: { windows: [window(0.9, "allowed_warning")] } as Usage, now }));
 
 function drawn(usage?: UsageStack): Recorded {
   const { make } = recordingFactory(owner);

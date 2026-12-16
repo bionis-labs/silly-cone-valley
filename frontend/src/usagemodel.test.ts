@@ -30,12 +30,13 @@ test("from 80 per cent the meter says so in words, and a rejected window says th
   assert.deepEqual(meters.map((meter) => [meter.level, meter.cue]), [["high", "Nearly used"], ["mid", "Limit reached"]]);
 });
 
-test("a window with no number, or one that reset since the report, is unknown, never an empty or full bar", () => {
-  const meters = metersOf(usage([reported("five_hour", null), reported("seven_day", 0.9, { resets_at: "2026-12-08T09:00:00Z" })]), NOW);
+test("a window with no number is within the limit when allowed and unknown otherwise, and one that reset since the report is unknown, never an empty or full bar", () => {
+  const meters = metersOf(usage([reported("five_hour", null), reported("seven_day", 0.9, { resets_at: "2026-12-08T09:00:00Z" }), reported("seven_day_opus", null, { status: "" })]), NOW);
 
-  assert.deepEqual(meters.map((meter) => [meter.known, meter.level, meter.share, meter.fraction]), [[false, "unknown", "Unknown", 0], [false, "unknown", "Unknown", 0]]);
-  assert.equal(meters[0].reset, "The Claude CLI has not reported it yet");
+  assert.deepEqual(meters.map((meter) => [meter.known, meter.level, meter.share, meter.fraction]), [[false, "unknown", "Within the limit", 0], [false, "unknown", "Unknown", 0], [false, "unknown", "Unknown", 0]]);
+  assert.equal(meters[0].reset, "No percentage reported");
   assert.equal(meters[1].reset, "Reset since the last report");
+  assert.equal(meters[2].reset, "The Claude CLI has not reported it yet");
 });
 
 test("the highest share ignores unknown windows and is a whole number", () => {

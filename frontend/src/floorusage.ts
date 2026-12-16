@@ -7,7 +7,7 @@ export const WEEKLY = "seven_day";
 
 export type Level = "low" | "mid" | "high" | "full";
 type Known = { kind: "known"; window: string; label: string; fraction: number; level: Level; status: string; resetsAt: string | null; seenAt: string };
-type Unknown = { kind: "unknown"; window: string; label: string; why: "none" | "reset" };
+type Unknown = { kind: "unknown"; window: string; label: string; why: "none" | "reset" | "unnumbered" };
 export type Reading = (Known | Unknown) & { words: string };
 export type Windows = { fiveHour: Reading; weekly: Reading; extra: Reading[] };
 export type UsageStack = { shown: Reading; listed: Reading[] };
@@ -24,7 +24,9 @@ function readingOf(window: Window, now: number): Reading {
   const label = windowLabel(window.kind);
   const resets = window.resets_at === null ? Number.NaN : Date.parse(window.resets_at);
   if (!Number.isNaN(resets) && resets <= now) return worded({ kind: "unknown", window: window.kind, label, why: "reset" }, now);
-  if (typeof window.utilization !== "number" || !Number.isFinite(window.utilization)) return none(window.kind, now);
+  if (typeof window.utilization !== "number" || !Number.isFinite(window.utilization)) {
+    return window.status === "allowed" ? worded({ kind: "unknown", window: window.kind, label, why: "unnumbered" }, now) : none(window.kind, now);
+  }
   const fraction = Math.min(Math.max(window.utilization, 0), 1);
   return worded({ kind: "known", window: window.kind, label, fraction, level: levelOf(fraction), status: window.status, resetsAt: Number.isNaN(resets) ? null : window.resets_at, seenAt: window.seen_at }, now);
 }
@@ -53,11 +55,15 @@ export const emptyStack: UsageStack = stackOf(null, 0);
 
 export function usedText(reading: Known | Unknown): string {
   if (reading.kind === "known") return `${percent(reading.fraction)} used`;
-  return reading.why === "reset" ? "reset since the last report" : "unknown";
+  if (reading.why === "reset") return "reset since the last report";
+  return reading.why === "unnumbered" ? "within the limit" : "unknown";
 }
 
 function readingWords(reading: Known | Unknown, now: number): string {
-  if (reading.kind === "unknown") return `${reading.label}: ${usedText(reading)}${reading.why === "reset" ? "" : ", the Claude CLI has not reported it yet"}`;
+  if (reading.kind === "unknown") {
+    const why = { none: ", the Claude CLI has not reported it yet", reset: "", unnumbered: ", the Claude CLI reports no percentage" }[reading.why];
+    return `${reading.label}: ${usedText(reading)}${why}`;
+  }
   const resets = reading.resetsAt === null ? `no reset time reported, last reported at ${clockTime(reading.seenAt, now)}` : `resets at ${clockTime(reading.resetsAt, now)}`;
   return `${reading.label}: ${usedText(reading)}${reading.status === "rejected" ? ", limit reached" : ""}, ${resets}`;
 }

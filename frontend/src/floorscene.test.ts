@@ -42,7 +42,7 @@ import {
 } from "./floorscene.ts";
 import { modelsOf, SIZES, type ModelName } from "./floormodels.ts";
 import { zoomAt } from "./floorcamera.ts";
-import type { Look } from "./api.ts";
+import type { Look, Usage } from "./api.ts";
 import { showPack, type Monitor, type Rect, type RoomId, type Theme } from "./pack.ts";
 import { goal, inputOf, run, task, team, everySeat, spareSeats } from "./testing/floorkit.ts";
 import { wallStyleOf } from "./floordraw.ts";
@@ -52,6 +52,8 @@ const pageRoom: Record<string, RoomId> = { front: "pitch-deck", you: "office", g
 const packRoomOf = (pageId: string) => pageRoom[pageId];
 
 const calm = () => floorOf(inputOf({ roster }));
+const warnedUsage = { windows: [{ kind: "seven_day", status: "allowed_warning", utilization: 0.9, resets_at: "2026-11-30T12:00:00Z", seen_at: "2026-11-27T11:59:00Z" }] } as Usage;
+const warned = () => floorOf(inputOf({ roster, usage: warnedUsage }));
 const plan = planOf(showPack);
 const stage = (w: number, h: number, cam: Camera = fitCamera(plan)) => layoutOf(plan, w, h, cam);
 const sizes: [number, number][] = [
@@ -697,7 +699,7 @@ test("the things of the office are you, the cone, the console, the lamp, the usa
 });
 
 test("a fixture is a scene object at its spec's place and height, drawn with the rest and skipped by the office", () => {
-  const scene = sceneOf(showPack, calm());
+  const scene = sceneOf(showPack, warned());
   const fixtures = scene.objects.flatMap((object) => (object.kind === "fixture" ? [object] : []));
   assert.deepEqual(fixtures.map((object) => object.id), showPack.art.fixtures.map((spec) => spec.id));
   for (const spec of showPack.art.fixtures) {
@@ -710,12 +712,18 @@ test("a fixture is a scene object at its spec's place and height, drawn with the
   assert.equal(drawOrder(layout, scene.objects).filter((object) => object.kind === "fixture").length, fixtures.length);
 });
 
+test("the usage stack is left out of the scene while the usage is unknown or has no warning, and stands once the CLI reports a number", () => {
+  const stackIn = (view: ReturnType<typeof calm>) => sceneOf(showPack, view).objects.some((object) => object.kind === "fixture" && object.id === "stack");
+  assert.equal(stackIn(calm()), false);
+  assert.equal(stackIn(warned()), true);
+});
+
 test("the cone in the office and the usage stack in the Pitch deck stand a tile or more from the doorways and the two tiles inside each, every desk, chair, figure and plant, and the walkways", () => {
   type Box = { x0: number; y0: number; x1: number; y1: number };
   const apart = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.y0 - b.y1, b.y0 - a.y1));
   const within = (box: Box, room: Rect) => box.x0 >= room.x && box.x1 <= room.x + room.w && box.y0 >= room.y && box.y1 <= room.y + room.h;
   const inside = 2;
-  const scene = sceneOf(showPack, calm());
+  const scene = sceneOf(showPack, warned());
   const walks = showPack.art.walks.map(({ rect }): Box => ({ x0: rect.x, y0: rect.y, x1: rect.x + rect.w, y1: rect.y + rect.h }));
   const things = scene.objects.flatMap((object) => object.kind === "fixture" && (object.id === "cone" || object.id === "stack") ? [{ id: object.id, foot: object.foot }] : []);
   const rooms: Record<string, RoomId> = { cone: "office", stack: "pitch-deck" };

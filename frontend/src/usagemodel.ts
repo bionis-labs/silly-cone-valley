@@ -15,7 +15,7 @@ export type Meter = {
 };
 
 function resetText(reading: Reading, now: number): string {
-  if (reading.kind === "unknown") return reading.why === "reset" ? "Reset since the last report" : "The Claude CLI has not reported it yet";
+  if (reading.kind === "unknown") return { reset: "Reset since the last report", unnumbered: "No percentage reported", none: "The Claude CLI has not reported it yet" }[reading.why];
   return reading.resetsAt === null ? "No reset time reported" : `Resets at ${clockTime(reading.resetsAt, now)}`;
 }
 
@@ -33,7 +33,7 @@ function meterOf(reading: Reading, now: number): Meter {
     known,
     fraction: reading.kind === "known" ? reading.fraction : 0,
     level: reading.kind === "known" ? reading.level : "unknown",
-    share: known ? usedText(reading) : "Unknown",
+    share: known ? usedText(reading) : reading.kind === "unknown" && reading.why === "unnumbered" ? "Within the limit" : "Unknown",
     reset: resetText(reading, now),
     cue: cueOf(reading),
     words: reading.words,

@@ -225,6 +225,7 @@ export function sceneOf(pack: Pack, view: FloorView): Scene {
     else model(spec.model, x, y, spec.zb ?? 0);
   }
   for (const spec of pack.art.fixtures) {
+    if (spec.id === "stack" && view.usage.shown.kind === "unknown") continue;
     const [x, y] = spec.at;
     const [wd, dd, hd] = FIXTURE_SIZES[spec.id];
     const [kx, ky] = spec.key ?? spec.at;

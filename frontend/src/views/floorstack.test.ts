@@ -191,8 +191,15 @@ test("Tab to the wall or the stack brings it onto the stage when a zoom pushed i
     }
   }
   assert.ok(pushed >= 6, `${pushed} cases pushed off the stage`);
-  const near = open(usageOf([]));
+  const near = open(usageOf([window("five_hour", 0.4)]));
   const before = positionOf(stackTag(near.host));
   stackTag(near.host).focus();
   assert.deepEqual(positionOf(stackTag(near.host)), before, "at the fit nothing pans");
+});
+
+test("the stack and its tag are not on the stage while the usage is unknown, and appear once a reading is known", () => {
+  const hidden = (usage: Usage | null) => stackTag(open(usage).host).hidden;
+  assert.equal(hidden(null), true);
+  assert.equal(hidden(usageOf([{ kind: "seven_day", status: "allowed", utilization: null, resets_at: "2026-11-28T15:00:00Z", seen_at: "2026-11-28T11:59:00Z" } as never])), true);
+  assert.equal(hidden(usageOf([window("seven_day", 0.9, { status: "allowed_warning" })])), false);
 });

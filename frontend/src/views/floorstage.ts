@@ -502,7 +502,10 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     );
   }
 
+  let usageShown = false;
+
   function syncThings(current: FloorView) {
+    usageShown = current.usage.shown.kind === "known";
     for (const { thing, node, label, badge } of things) {
       const words = thingWords(thing, current);
       if (node.getAttribute("aria-label") !== words.name) node.setAttribute("aria-label", words.name);
@@ -548,8 +551,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   function placeThings(layout: Layout) {
     for (const { thing, node } of things) {
       const shown = shownThing(layout, thing);
-      node.hidden = !shown;
-      if (!shown) continue;
+      node.hidden = !shown || (thing.id === "stack" && !usageShown);
+      if (node.hidden) continue;
       const box = padded(boxOf(layout, thing.foot, thing.low, thing.high));
       node.setAttribute("data-off", String(box.x + box.w < 0 || box.y + box.h < 0 || box.x > layout.w || box.y > layout.h));
       node.style.width = `${box.w.toFixed(1)}px`;

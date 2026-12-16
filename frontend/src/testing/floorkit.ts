@@ -1,4 +1,4 @@
-import type { Approval, Board, RuntimeCheck, Desk, FirstRunState, Goal, HireNeed, Lane, Persona, Project, Room, Root, Run, Task } from "../api.ts";
+import type { Approval, Board, RuntimeCheck, Desk, FirstRunState, Goal, HireNeed, Lane, Persona, Project, Room, Root, Run, Task, Usage } from "../api.ts";
 import type { DoneMark, FloorInput } from "../floormodel.ts";
 import { goalsNeedingYou, noAutoApproval, tasksNeedingYou } from "../goalmodel.ts";
 import { defaultAutoApproval } from "../holdmodel.ts";
@@ -48,7 +48,7 @@ export const rootAt = (path: string, branch: string, id = "r"): Root => ({ id, k
 export const projectAt = (id: string, name: string, ...roots: Root[]): Project => ({ id, name, auto_approval: defaultAutoApproval, last_check: null, roots });
 export const boardOf = (tasks: Task[]): Board => ({ as_of_seq: 1, projects: [projectAt("p", "Demo", rootAt("/r", "main"))], tasks });
 
-export type World = { roster: Persona[]; runs: Run[]; tasks: Task[]; goals: Goal[]; rooms: Room[]; hires: HireNeed[]; lane: Lane | null; now: number; done: DoneMark[] };
+export type World = { roster: Persona[]; runs: Run[]; tasks: Task[]; goals: Goal[]; rooms: Room[]; hires: HireNeed[]; lane: Lane | null; now: number; done: DoneMark[]; usage: Usage | null };
 
 export function inputOf(world: Partial<World> & { roster: Persona[] }): FloorInput {
   const runs = world.runs ?? [];
@@ -68,6 +68,7 @@ export function inputOf(world: Partial<World> & { roster: Persona[] }): FloorInp
     pack: showPack,
     now: world.now ?? Date.parse("2026-11-27T12:00:00Z"),
     done: world.done ?? [],
+    usage: world.usage ?? null,
   };
 }
 
