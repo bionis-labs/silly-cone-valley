@@ -8,7 +8,7 @@ import { personaBust } from "../bust.ts";
 import { announce, chip, fillSelect, h, iconChip, keepFocus } from "../dom.ts";
 import { attentionLabel, lines } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
-import { countText, dependencyTitles, tasksNeedingYou, goalStateLabel, goalTitle, goalStateTone, goalTaskStateLabel, partitionTasks, progressOf, progressText, sentence, taskButton, type TaskGroup } from "../goalmodel.ts";
+import { countText, dependencyTitles, tasksNeedingYou, goalStateLabel, goalTitle, goalStateTone, goalTaskStateLabel, partitionTasks, progressOf, progressText, sentence, taskButton, waitingNote, type TaskGroup } from "../goalmodel.ts";
 import { sitePrefs, type PrefStore } from "../prefs.ts";
 import { hrefOf, replaceHash } from "../router.ts";
 import type { Store } from "../store.ts";
@@ -73,6 +73,7 @@ function goalTaskItem(task: Task, store: Store, check: (task: Task) => void, cla
   const overlap = claim(task);
   if (overlap) chips.push(overlap);
   const deps = dependencyTitles(task, store.tasks);
+  const waiting = waitingNote(task);
   const names = taskButton("Check again", task);
   const again = h("button", { type: "button", id: names.id, "aria-label": names.aria }, "Check again");
   again.addEventListener("click", () => check(task));
@@ -82,7 +83,7 @@ function goalTaskItem(task: Task, store: Store, check: (task: Task) => void, cla
     h("div", { class: "goal-task-head" }, h("a", { class: "row-title", href: hrefOf.task(task.id) }, task.title), h("span", { class: "chips" }, ...chips)),
     task.persona_id ? who(task.persona_id, store, task.state === "active" ? "working" : "idle") : null,
     deps.length > 0 ? h("p", { class: "deps" }, h("span", { class: "row-meta" }, "Waits for "), ...deps.map((title) => chip(title, "idle"))) : null,
-    task.waiting ? h("p", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(task.waiting)) : null,
+    waiting ? h("p", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(waiting)) : null,
     task.attention === "stalled" ? again : null,
   );
 }
@@ -97,6 +98,7 @@ function goalBoardCard(task: Task, store: Store, claim: (task: Task) => HTMLElem
   const overlap = claim(task);
   if (overlap) chips.push(overlap);
   const deps = dependencyTitles(task, store.tasks);
+  const waiting = waitingNote(task);
   return h(
     "li",
     { class: "board-card" },
@@ -106,7 +108,7 @@ function goalBoardCard(task: Task, store: Store, claim: (task: Task) => HTMLElem
       h("strong", {}, task.title),
       task.persona_id ? who(task.persona_id, store, task.state === "active" ? "working" : "idle") : null,
       deps.length > 0 && task.state === "ready" ? h("span", { class: "row-meta" }, `Waits for ${deps.join(", ")}`) : null,
-      task.waiting ? h("span", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(task.waiting)) : null,
+      waiting ? h("span", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(waiting)) : null,
       chips.length > 0 ? h("span", { class: "chips" }, ...chips) : null,
     ),
   );

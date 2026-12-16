@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Goal, Receipt, Task } from "./api.ts";
 import { decodeEvent } from "./events.ts";
 import {
-  applyGoalEvent, categoryResultLabel, dependencyTitles, droppedNote, findingPlace, firstLine, goalIdOf, goalStateLabel, goalStateTone, goalTaskStateLabel, goalsNeedingYou,
+  applyGoalEvent, categoryResultLabel, dependencyTitles, waitingNote, droppedNote, findingPlace, firstLine, goalIdOf, goalStateLabel, goalStateTone, goalTaskStateLabel, goalsNeedingYou,
   needOf, kindLabel, openTasksOf, taskButton, partitionTasks, tasksNeedingYou, taskNeedText, progressOf, progressText, progressMeterLabel, countText, hasRepositoryWork, hasResearch, mergeVerb, publishedDoneText, publishedTasks, readyText, shipIntro, reviewVerdictLabel, sentence, severityInfo, splitReceipts, taskNeedsYou, guardNotes,
 } from "./goalmodel.ts";
 
@@ -210,6 +210,17 @@ test("a goal with no tasks yet has no group", () => {
 test("dependency titles name the task, and say so when the task is not on the board", () => {
   const tasks = [task("1"), task("2", { deps: ["1", "zz"] })];
   assert.deepEqual(dependencyTitles(tasks[1], tasks), ["Task 1", "another task"]);
+});
+
+test("the waiting line is dropped when it only repeats the tasks a task waits for", () => {
+  const blocked = task("2", { deps: ["1"], waiting: "waiting for Task 1" });
+  assert.equal(waitingNote(blocked), null);
+  assert.equal(waitingNote(task("2", { deps: ["1"], waiting: "waiting for Task 1 and 1 more" })), null);
+  assert.equal(waitingNote(task("2", { deps: ["1"], waiting: "waiting on Task 1, which is frozen" })), "waiting on Task 1, which is frozen");
+  assert.equal(waitingNote(task("2", { deps: ["1"], waiting: "the reviewer role takes no tasks yet" })), "the reviewer role takes no tasks yet");
+  assert.equal(waitingNote(task("2", { deps: [], waiting: "waiting for a question" })), "waiting for a question");
+  assert.equal(waitingNote(task("2", { deps: ["1"], waiting: "waiting for your answer", waiting_needs_you: true })), "waiting for your answer");
+  assert.equal(waitingNote(task("2", { waiting: "" })), null);
 });
 
 test("every finding shows its place, and its severity has a word and a shape as well as a color", () => {

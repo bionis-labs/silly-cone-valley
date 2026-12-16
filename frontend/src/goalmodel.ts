@@ -203,6 +203,12 @@ export function dependencyTitles(task: Task, tasks: Task[]): string[] {
   return task.deps.map((id) => byId.get(id) ?? "another task");
 }
 
+export function waitingNote(task: Pick<Task, "deps" | "waiting" | "waiting_needs_you">): string | null {
+  if (task.waiting === "") return null;
+  const repeatsDependencies = task.deps.length > 0 && !task.waiting_needs_you && task.waiting.startsWith("waiting for ");
+  return repeatsDependencies ? null : task.waiting;
+}
+
 const severityOf: Record<Severity, { label: string; tone: string; icon: PixelIcon }> = {
   blocker: { label: "Blocker", tone: "danger", icon: "alert" },
   major: { label: "Major", tone: "interrupted", icon: "diamond" },

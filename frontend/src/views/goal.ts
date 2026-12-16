@@ -9,7 +9,7 @@ import { decodeEvents } from "../events.ts";
 import { approvedLine, approveAndHire, articled, canApproveAndHire, hireButtonLabel, hirePlanOf, hirePreview, needsOf, roleNoun, type HirePlan } from "../hiremodel.ts";
 import { attentionLabel, shortHash, tabTitle } from "../format.ts";
 import { markdownBody } from "../markdown.ts";
-import { cancelQuestion, countText, goalStateLabel, goalTitle, goalStateTone, goalTaskStateLabel, hasEarlierAnswer, hasRepositoryWork, hasResearch, mergeVerb, progressMeterLabel, progressOf, progressText, publishedDoneText, publishedTasks, readyText, reviewVerdictLabel, sentence, shipIntro, taskButton } from "../goalmodel.ts";
+import { cancelQuestion, countText, goalStateLabel, goalTitle, goalStateTone, goalTaskStateLabel, hasEarlierAnswer, hasRepositoryWork, hasResearch, mergeVerb, progressMeterLabel, progressOf, progressText, publishedDoneText, publishedTasks, readyText, reviewVerdictLabel, sentence, shipIntro, taskButton, waitingNote } from "../goalmodel.ts";
 import { hrefOf } from "../router.ts";
 import { inPlaceText, isFolder, planStartText, pushLines, shipPushText } from "../rootsmodel.ts";
 import { cardOf, taskRunOf, type TaskRun } from "../runsummary.ts";
@@ -418,6 +418,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       const verdict = reviewVerdictLabel(task.review.verdict);
       chips.push(iconChip(verdict.icon, `Review: ${verdict.label}`, verdict.tone));
     }
+    const waiting = waitingNote(task);
     const recheck = task.attention === "stalled" ? act("Check again", () => recheckTask(task.task_id), "Checking again.", taskButton("Check again", { id: task.task_id, title: task.title })) : null;
     return h(
       "li",
@@ -425,7 +426,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       h("div", { class: "goal-task-head" }, h("a", { class: "row-title", href: hrefOf.task(task.task_id) }, task.title), h("span", { class: "chips" }, ...chips)),
       h("p", { class: "row-meta" }, ...metaOf(task, store)),
       task.deps.length > 0 ? h("p", { class: "deps" }, h("span", { class: "row-meta" }, "Waits for "), ...task.deps.map((dep) => chip(titles.get(dep) ?? "another task", "idle"))) : null,
-      task.waiting ? h("p", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(task.waiting)) : null,
+      waiting ? h("p", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(waiting)) : null,
       task.merge ? h("p", { class: "row-meta" }, "Sent back because it did not merge cleanly. ", h("a", { href: hrefOf.task(task.task_id), "aria-label": `Read the merge report: ${task.title}` }, "Read the report")) : null,
       recheck,
     );
