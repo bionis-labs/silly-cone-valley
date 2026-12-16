@@ -7,7 +7,7 @@ import { shortcutItems } from "./shortcuts.ts";
 
 const hooks = { stop: () => {}, monitor: () => {} };
 const details = (over: Partial<Details>): Details =>
-  ({ personaId: "dinesh", name: "Dinesh", role: "builder", runId: null, links: [{ label: "Open profile", href: "#/team/dinesh/profile" }, { label: "Open conversation", href: "#/team/dinesh" }, { label: "Open a war room", href: "#/rooms/new/dinesh" }], ...over }) as Details;
+  ({ personaId: "dinesh", name: "Dinesh", role: "builder", runId: null, latestRunId: null, links: [{ label: "Open profile", href: "#/team/dinesh/profile" }, { label: "Open conversation", href: "#/team/dinesh" }, { label: "Open a war room", href: "#/rooms/new/dinesh" }], ...over }) as Details;
 
 test("the bar is profile, message, task, war room, then stop while they work", () => {
   assert.deepEqual(shortcutItems(details({}), "bar", hooks).map((item) => item.label), ["Open profile", "Open conversation", "Open a war room", "Open Dinesh's monitor"]);
@@ -35,7 +35,16 @@ test("the run shortcut opens the run page of the person's live run, and is off w
   assert.deepEqual(parse(live.href!), { name: "run", id: "r1" });
   const idle = shortcutItems(details({}), "details", hooks).find((item) => item.icon === "activity")!;
   assert.equal(idle.href, undefined);
-  assert.equal(idle.off, "Dinesh has no run right now");
+  assert.equal(idle.off, "Dinesh has no run yet");
+});
+
+test("with no live run the run shortcut opens the latest past run, on the bar as well as in Details", () => {
+  const past = details({ latestRunId: "r0" });
+  const inDetails = shortcutItems(past, "details", hooks).find((item) => item.icon === "activity")!;
+  assert.equal(inDetails.label, "Open Dinesh's latest run");
+  assert.equal(inDetails.href, "#/runs/r0");
+  assert.deepEqual(shortcutItems(past, "bar", hooks).map((item) => item.label), ["Open profile", "Open conversation", "Open a war room", "Open Dinesh's monitor", "Open Dinesh's latest run"]);
+  assert.equal(shortcutItems(details({ runId: "r1", latestRunId: "r0" }), "bar", hooks).find((item) => item.icon === "activity")!.href, "#/runs/r1");
 });
 
 test("the monitor shortcut asks for that person's monitor and is never turned off", () => {

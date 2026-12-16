@@ -31,6 +31,7 @@ beforeEach(() => {
   console.warn = (...args: unknown[]) => void warned.push(args);
   net = { calls: [], posts: () => net.calls.filter((call) => call.method === "POST"), reads: () => net.calls.filter((call) => call.method === "GET"), status: 200, board: { version: 1, office: { games: 0, blue: 0, yellow: 0, longest: null }, ranking: [] } };
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).startsWith("/api/v1/snapshot/runs")) return new Response(JSON.stringify({ runs: [], next: 0 }), { status: 200, headers: { "Content-Type": "application/json" } });
     const headers = (init?.headers ?? {}) as Record<string, string>;
     const method = init?.method ?? "GET";
     net.calls.push({ url: String(input), method, key: headers["Idempotency-Key"] ?? "", body: typeof init?.body === "string" ? JSON.parse(init.body) : null });

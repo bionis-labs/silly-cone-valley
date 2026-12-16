@@ -331,7 +331,7 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
       shown = signature;
       if (view === null) drawLoading();
       else draw(view);
-    }
+    } else if (view !== null) map.latestRuns();
     offerAway();
   }
 

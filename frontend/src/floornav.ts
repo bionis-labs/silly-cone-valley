@@ -187,11 +187,12 @@ export type Details = {
   warRooms: DetailsRoom[];
   links: DetailsLink[];
   runId: string | null;
+  latestRunId: string | null;
 };
 
 const needLabel = (need: Need): string => need.label ?? (need.key.startsWith("card:") ? "Open the request" : need.key.startsWith("goal:") ? "Open the goal" : need.key.startsWith("room:") ? "Open the war room" : "Open the task");
 
-export function detailsOf(desk: Desk, pack: Pack): Details {
+export function detailsOf(desk: Desk, pack: Pack, latestRunId: string | null = null): Details {
   const needs = desk.needs.map((need) => ({ key: need.key, label: needLabel(need), text: need.text, source: need.source, href: need.href }));
   const taskId = taskIn(desk.state);
   const taskHref = taskId === null ? null : hrefOf.task(taskId);
@@ -217,5 +218,6 @@ export function detailsOf(desk: Desk, pack: Pack): Details {
     warRooms: desk.warRooms.map((room) => ({ id: room.id, topic: room.topic, role: roleWord(room.role), with: room.with, href: hrefOf.room(room.id) })),
     links,
     runId: desk.runId,
+    latestRunId,
   };
 }

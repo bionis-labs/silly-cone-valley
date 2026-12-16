@@ -278,6 +278,23 @@ test("the Details follow the desk while it is selected, and a focused link in th
   assert.deepEqual(links().map((link) => link.getAttribute("href")), ["#/team/carla/profile", "#/team/carla", "#/rooms/new/carla", "#/runs/r1", "#/team/carla/profile/memory", "#/team/carla/profile/skills", "#/inbox"]);
 });
 
+test("a person with no live run gets a link to their latest run once the history answers, in Details and in the right-click bar", async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ runs: [run("r0", "gwart", { state: "ended" })], next: 0 }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    const h = open();
+    tagOf(h.host, "gwart").fire("click");
+    for (let i = 0; i < 8; i++) await new Promise((resolve) => setImmediate(resolve));
+    h.t.flush();
+    const link = detailsOf(h.host).find("a").find((candidate) => candidate.textContent === "Open Gwart's latest run")!;
+    assert.ok(link, detailsOf(h.host).textContent);
+    assert.equal(link.getAttribute("href"), "#/runs/r0");
+    h.stop();
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test("every need of a selected desk is a link of its own, to the request, the task or the goal", () => {
   const h = open({
     runs: [run("r1", "erlich", { approvals: [approval("a1")] })],

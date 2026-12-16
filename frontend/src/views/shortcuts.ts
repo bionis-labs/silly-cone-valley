@@ -22,14 +22,20 @@ const slotOf = (details: Details, icon: PixelIcon, none: string): Item => {
   return link === undefined ? { label, icon, off: none } : { label: link.label, icon, href: link.href };
 };
 
+const watchItem = (details: Details): Item => {
+  const name = details.name;
+  if (details.runId !== null) return { label: `Watch ${name}'s run`, icon: "activity", href: hrefOf.run(details.runId) };
+  if (details.latestRunId !== null) return { label: `Open ${name}'s latest run`, icon: "activity", href: hrefOf.run(details.latestRunId) };
+  return { label: `Watch ${name}'s run`, icon: "activity", off: `${name} has no run yet` };
+};
+
 export function shortcutItems(details: Details, surface: Surface, hooks: ShortcutHooks): Item[] {
   const name = details.name;
   const stop: Item = details.runId === null ? { label: `Stop ${name}'s current run`, icon: "stop", off: `${name} has no run to stop` } : { label: `Stop ${name}'s current run`, icon: "stop", run: () => hooks.stop(details.runId!, name) };
   const items = [slotOf(details, "profile", ""), slotOf(details, "chat", ""), slotOf(details, "tasks", `${name} has no task right now`), slotOf(details, "room", `${name} moderates rooms, so there is no war room to open here`)];
   const monitor: Item = { label: `Open ${name}'s monitor`, icon: "monitor", run: () => hooks.monitor(details.personaId) };
-  const label = `Watch ${name}'s run`;
-  const watch: Item = details.runId === null ? { label, icon: "activity", off: `${name} has no run right now` } : { label, icon: "activity", href: hrefOf.run(details.runId) };
-  if (surface === "bar") return [...items.filter((item) => item.off === undefined), monitor, ...(details.runId === null ? [] : [watch, stop])];
+  const watch = watchItem(details);
+  if (surface === "bar") return [...items.filter((item) => item.off === undefined), monitor, ...(watch.off === undefined ? [watch] : []), ...(details.runId === null ? [] : [stop])];
   return [
     ...items,
     monitor,
