@@ -40,13 +40,13 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
   const memory = memoryPanel(personaId);
   const gone = emptyState({ icon: "team", title: "That persona doesn't exist", body: "It may have been sent home or never added.", action: h("a", { class: "link-button", href: hrefOf.team }, "Back to the team") });
   gone.hidden = true;
-  const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open) => closeAsksFor(open) });
+  const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open) => closeAsksFor(open), suggestionsOutside: true });
   const { problem, composer } = pane;
   const asksHeading = h("h2", { id: "persona-asks-title", tabindex: -1 }, "Questions and plans");
   const closeAsks = h("button", { type: "button", id: "persona-asks-close" }, "Close");
   const asks = createAskList(store, { level: 3, group: false, escape: () => hideAsks(), away: () => composer.text });
   const confirms = createConfirmList(store, { level: 3, away: () => composer.text });
-  const asksPanel = h("aside", { class: "ask-panel", "aria-labelledby": asksHeading.id, hidden: true }, h("div", { class: "ask-panel-head" }, asksHeading, closeAsks), asks.element, confirms.element);
+  const asksPanel = h("aside", { class: "ask-panel", "aria-labelledby": asksHeading.id, hidden: true }, h("div", { class: "ask-panel-head" }, asksHeading, closeAsks), asks.element, confirms.element, pane.suggestions);
   const body = h("div", { class: "persona-body" }, pane.node, pane.viewer.element, asksPanel);
   let asksHidden = false;
   let seenAsks = new Set<string>();
@@ -78,14 +78,16 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
   function renderAsks() {
     const mine = store.asksOf(personaId);
     const sure = store.confirmationsOf(personaId);
-    const fresh = mine.some((ask) => !seenAsks.has(ask.id)) || sure.some((confirmation) => !seenAsks.has(confirmation.id));
-    seenAsks = new Set([...mine.map((ask) => ask.id), ...sure.map((confirmation) => confirmation.id)]);
-    if (fresh) asksHidden = false;
+    const goals = pane.thread?.suggestions ?? [];
+    const ids = [...mine.map((ask) => ask.id), ...sure.map((confirmation) => confirmation.id), ...goals.map((goal) => `goal:${goal.id}`)];
+    if (ids.some((id) => !seenAsks.has(id))) asksHidden = false;
+    seenAsks = new Set(ids);
     const open = asks.render(mine);
     const confirming = confirms.render(sure);
-    const title = confirming === 0 ? "Questions and plans" : "Questions, plans and confirmations";
-    asksHeading.textContent = open + confirming === 0 ? title : `${title} (${open + confirming})`;
-    asksPanel.hidden = (asks.element.hidden && confirms.element.hidden) || asksHidden;
+    const waiting = open + confirming + goals.length;
+    const title = goals.length === 0 ? (confirming === 0 ? "Questions and plans" : "Questions, plans and confirmations") : open + confirming === 0 ? "Goals suggested to you" : "Waiting for you";
+    asksHeading.textContent = waiting === 0 ? title : `${title} (${waiting})`;
+    asksPanel.hidden = (asks.element.hidden && confirms.element.hidden && goals.length === 0) || asksHidden;
   }
   const away = createAwayNote(store, personaId, () => title.focus({ preventScroll: true }));
   host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), h("div", { class: "desk-head" }, portrait, head), away.node, context, progress.element, barcode.node, kept.node, notesWaiting, memory.node, problem, gone, body);

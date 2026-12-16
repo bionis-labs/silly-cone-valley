@@ -139,6 +139,7 @@ export type ThreadPaneOptions = {
   viewerShown?: (open: boolean) => void;
   mobile?: boolean;
   askHref?: string;
+  suggestionsOutside?: boolean;
 };
 
 const shareIdOf = (raw: unknown): string => parseShare(raw)?.id ?? "";
@@ -233,7 +234,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       });
   const chips = createChips(personaId);
   const presence = createPresenceBust(store, personaId);
-  const node = h("div", { class: "thread", "data-drop-persona": personaId }, frame, jump, empty, suggestions, chips.node, h("div", { class: "composer-row" }, presence.node, composer.form));
+  const node = h("div", { class: "thread", "data-drop-persona": personaId }, frame, jump, empty, options.suggestionsOutside ? null : suggestions, chips.node, h("div", { class: "composer-row" }, presence.node, composer.form));
 
   let thread: Thread | null = null;
   let shown = "";
@@ -342,7 +343,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       "li",
       { class: "thread-card", "data-kind": "suggestion" },
       h("p", { class: "who" }, g.from ? `${store.nameOf(g.from)} asks ${who} for work` : `${who} suggests a goal`),
-      h("p", { class: "said", tabindex: 0, role: "region", "aria-label": "Goal brief" }, g.brief),
+      h("p", { class: "said" }, g.brief),
       h("div", { class: "actions" }, projects.length === 0 ? h("span", { class: "hint" }, "Add a project first.") : select, start, dismiss),
     );
   }
@@ -428,6 +429,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   return {
     node,
     viewer,
+    suggestions,
     problem,
     empty,
     composer,

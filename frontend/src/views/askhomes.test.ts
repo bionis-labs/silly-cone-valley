@@ -203,3 +203,22 @@ test("on the colleague's page the question handed to them is a card that opens i
   assert.equal(page.fake.activeElement!.textContent, "Dinesh asks a PM");
   stop();
 });
+
+test("on the persona page a goal the persona suggests waits in the same side panel as the questions, not under the conversation", async () => {
+  const suggested = { ...thread, items: [], suggestions: [{ id: "s1", brief: "Redo the header", at: null, from: "", project_id: "" }] };
+  reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: suggested }) });
+  const store = storeWith({ ...wire, open: [] });
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh");
+  await page.settle();
+
+  const panel = host.find("aside").find((node) => node.className === "ask-panel")!;
+  assert.equal(panel.hidden, false);
+  assert.equal(host.byId("persona-asks-title")!.textContent, "Goals suggested to you (1)");
+  const card = host.find("li").find((node) => node.getAttribute("data-kind") === "suggestion")!;
+  assert.ok(card.textContent.includes("Redo the header"));
+  assert.equal(panel.find("li").includes(card), true);
+  host.byId("persona-asks-close")!.fire("click");
+  assert.equal(panel.hidden, true);
+  stop();
+});
