@@ -1176,6 +1176,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       if (finished(next)) {
         game = null;
         setLife(sendBack(life, next.ring, now, rng));
+        targets = compose();
+        setWalk(advanced(0));
         queueUpdate();
       }
     }

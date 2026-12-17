@@ -185,6 +185,23 @@ test("the stay is not what ends a game: a long game outlasts the 30 second stay,
   until(h, () => line(h.host) === null, 20);
 });
 
+test("the moment a game ends the players are already walking home: nobody is drawn at a desk first", () => {
+  const h = open({ people: PAIR, draws: [...picks(2), 0.99, 0.1, 0.1, 0.95] });
+  select(h, "dinesh");
+  until(h, () => playing(h), 90);
+  until(h, () => net.posts().length > 0, MAX_SECONDS);
+  const seen: (string | null)[] = [];
+  for (let spent = 0; spent < 10; spent += 0.1) {
+    h.t.state.time = (h.t.state.time ?? 0) + 100;
+    h.t.advance(100);
+    const now = line(h.host);
+    if (now === "Walking to their desk") break;
+    seen.push(now);
+    h.t.flush();
+  }
+  assert.ok(!seen.includes(null), "between the game and the walk home the line went blank, which is the frames at the desk");
+});
+
 test("a person who stops being idle leaves at once; with one left the game is abandoned and nothing is posted", async () => {
   const h = open({ people: PAIR, draws: [...picks(2), 0.99, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1] });
   until(h, () => playing(h), 90);
