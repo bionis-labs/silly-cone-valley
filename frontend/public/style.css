@@ -303,7 +303,7 @@ label, .field-label { display: block; color: var(--text-2); font-size: 0.8125rem
 
 input, select, textarea {
   width: 100%;
-  padding: 0.375rem 0.625rem;
+  padding: 0.5rem 0.75rem;
   color: var(--text);
   background: var(--sunken);
   border: 1px solid var(--border-strong);
@@ -825,7 +825,7 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .jump { position: relative; top: -3.25rem; flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin-block: 0 -2.25rem; margin-inline: auto 1rem; padding: 0; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
 .jump .px-icon { width: 16px; height: 16px; }
 .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; max-width: 46rem; margin-top: 0.75rem; }
-.composer textarea { min-height: 4.25rem; max-height: calc(10lh + 0.75rem + 2px); overflow-y: auto; resize: none; line-height: 1.5; }
+.composer textarea { min-height: 4.25rem; max-height: calc(10lh + 1rem + 2px); overflow-y: auto; resize: none; line-height: 1.5; }
 .composer .hint { grid-column: 1 / -1; margin: 0; }
 .composer .hint:empty { display: none; }
 .send-button { display: grid; place-items: center; min-width: 0; width: 2.75rem; height: 2.75rem; padding: 0; }
@@ -2171,7 +2171,7 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .dock .thread .scroller::before { content: ""; flex: 1 1 auto; }
 .dock .thread .jump { position: static; align-self: center; margin: 0.25rem 0 0; box-shadow: none; }
 .dock .composer { margin-top: 0.5rem; }
-.dock .composer textarea { min-height: 3rem; max-height: calc(6lh + 0.75rem + 2px); }
+.dock .composer textarea { min-height: 3rem; max-height: calc(6lh + 1rem + 2px); }
 .dock .suggestions { margin: 0; }
 .dock .empty { margin: 0.5rem 0; }
 @media (forced-colors: active) {
