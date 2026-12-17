@@ -1,4 +1,4 @@
-import type { AlwaysBlueBoard, AlwaysBlueStanding } from "./api.ts";
+import type { AlwaysBlueBoard } from "./api.ts";
 
 export const SHOWN = 10;
 export const EMPTY_TEXT = "Nobody has played Always Blue yet.";
@@ -24,6 +24,5 @@ export function boardText(board: AlwaysBlueBoard | null, names: ReadonlyMap<stri
   };
 }
 
-export const standingText = (standing: AlwaysBlueStanding): string => `Always Blue: best game ${count(standing.best, "blue throw", "blue throws")}, ${count(standing.games, "game", "games")}`;
 
 export const moreText = (more: number): string => `and ${count(more, "more player", "more players")}`;

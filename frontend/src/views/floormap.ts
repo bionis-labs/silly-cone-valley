@@ -52,7 +52,6 @@ export type FloorPending = { element: HTMLElement; show: (personaId: string | nu
 export type MapHooks = {
   asks?: FloorAsks;
   board: HTMLElement;
-  standing: { line: (personaId: string) => string | null; subscribe: (listener: () => void) => () => void };
   played: (game: GameRecord) => void;
   startTask: (task: Task, persona: Persona) => Promise<void>;
   taskStore: Store;
@@ -79,12 +78,10 @@ const helpList = (label: string, lines: readonly HelpLine[], keys: boolean) =>
 export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): FloorMap {
   let latest: FloorView | null = null;
   let spot: PackDesk | null = null;
-  const chatButton = h("button", { type: "button", class: "floor-details-chat", onclick: () => hooks.chat() }, "Chat");
-  const chatLine = h("p", { class: "floor-details-chat-line", hidden: true }, chatButton);
   const focusDetails = () => details.element.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   const pending = hooks.pending?.(focusDetails) ?? null;
   const actions: ShortcutHooks = { ...hooks.shortcutActions, monitor: (id) => openMonitor(id) };
-  const details = createDetails(pack, env, actions, chatLine, pending?.element ?? null, hooks.asks?.element ?? null);
+  const details = createDetails(pack, env, actions, pending?.element ?? null, hooks.asks?.element ?? null);
   const monitor = createMonitor(pack, env, { read: hooks.readMonitor, moving: () => motionOn(hooks.motion.get(), env.reduced()) });
   const wall = createWallSign(pack);
   const usage = createUsageSign(pack);
@@ -235,12 +232,8 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     const desk = id === null ? undefined : latest?.desks.find((candidate) => candidate.personaId === id);
     details.render(desk === undefined ? null : detailsFor(desk));
     details.walking(id === null || desk === undefined ? null : stage.walkingTo(id));
-    details.record(id === null || desk === undefined ? null : hooks.standing.line(id));
     hooks.asks?.show(desk === undefined ? null : desk.personaId);
     pending?.show(desk === undefined ? null : desk.personaId);
-    const host = desk !== undefined && desk.personaId === hooks.host();
-    chatLine.hidden = !host;
-    if (host) chatButton.replaceChildren("Chat with ", bdi(desk.name));
   }
 
   const kindOf: Record<Exclude<ThingId, "console" | "lamp" | "cone">, PopupKind> = { wall: "wall", stack: "usage", circle: "board", you: "you", pet: "pet" };
@@ -436,7 +429,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     if (stage.run(command)) event.preventDefault();
   });
 
-  const unsubscribe = hooks.standing.subscribe(showDetails);
   details.render(null);
   stage.prefer(hooks.motion.get());
 
@@ -511,7 +503,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     away: (text) => showToast("While you were away", text, AWAY_TOAST_MS),
     stop() {
       stopEscape?.();
-      unsubscribe();
       cancelToast?.();
       monitor.stop();
       details.stop();

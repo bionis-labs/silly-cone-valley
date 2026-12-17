@@ -9,7 +9,10 @@ const (
 	RoleOwner     MessageRole = "owner"
 )
 
-const maxMessageText = 4096
+const (
+	maxMessageText    = 4096
+	maxRunMessageText = 128 << 10
+)
 
 type RunScope struct{ RunID RunID }
 
@@ -256,7 +259,7 @@ func (r Run) BreakerTripped(trip BreakerTrip, enforced bool, at time.Time) RunBr
 }
 
 func (r Run) Said(role MessageRole, text string, at time.Time) RunMessage {
-	return RunMessage{RunID: r.id, Role: role, Text: clip(text, maxMessageText), At: at}
+	return RunMessage{RunID: r.id, Role: role, Text: clip(text, maxRunMessageText), At: at}
 }
 
 func (r Run) ToolWasRequested(toolUseID, tool string, input []byte, decision PolicyDecision, at time.Time) ToolRequested {

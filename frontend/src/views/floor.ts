@@ -113,7 +113,6 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
     },
     desks,
     board: board.element,
-    standing: { line: board.line, subscribe: board.subscribe },
     played: (game) => board.record(game),
     taskStore: store,
     startTask: async (task, persona) => {

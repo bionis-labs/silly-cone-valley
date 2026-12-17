@@ -181,24 +181,18 @@ test("the close button of Details clears the selection and a click on the empty 
   assert.equal(buttonOf(h.host, "tag-gwart").getAttribute("aria-pressed"), "false");
 });
 
-test("the host's Details has Chat with the host, which calls the chat; Enter on the host's tag does too, and on anyone else's opens their page", () => {
+test("Enter on the host's tag calls the chat, and on anyone else's opens their page; Details has no chat button for anyone", () => {
   const h = open();
   const host = roster.find((person) => person.role === "host")!;
   assert.equal(h.store.hostId(), host.id);
   buttonOf(h.host, `tag-${host.id}`).fire("click");
-  const chat = byClass(popupOf(h.host, "details"), "button", "floor-details-chat")[0];
-  assert.equal(chat.textContent, `Chat with ${host.name}`);
-  assert.equal(chat.parent!.hidden, false);
-  chat.fire("click");
-  assert.equal(h.t.chats.count, 1);
+  assert.equal(byClass(popupOf(h.host, "details"), "button", "floor-details-chat").length, 0);
   buttonOf(h.host, `tag-${host.id}`).fire("keydown", { key: "Enter" });
-  assert.equal(h.t.chats.count, 2);
+  assert.equal(h.t.chats.count, 1);
   assert.deepEqual(h.t.opened, []);
   buttonOf(h.host, "tag-gwart").fire("keydown", { key: "Enter" });
-  assert.equal(h.t.chats.count, 2);
+  assert.equal(h.t.chats.count, 1);
   assert.deepEqual(h.t.opened, ["#/team/gwart"]);
-  buttonOf(h.host, "tag-gwart").fire("click");
-  assert.equal(byClass(popupOf(h.host, "details"), "button", "floor-details-chat")[0].parent!.hidden, true, "only the host's Details offer the chat");
 });
 
 test("the lamp switches the theme preference between night and daylight and speaks one sentence each time", () => {

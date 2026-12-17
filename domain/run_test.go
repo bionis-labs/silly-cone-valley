@@ -443,12 +443,14 @@ func TestRun_TheApprovalInputCannotBeChangedFromOutside(t *testing.T) {
 func TestRun_FactsThatChangeNothingStillCarryTheRunAndClipLongText(t *testing.T) {
 	r := runIn(t, domain.RunStateLive)
 
-	said := r.Said(domain.RoleAssistant, strings.Repeat("a", 5000), at)
+	said := r.Said(domain.RoleAssistant, strings.Repeat("a", 200000), at)
+	whole := r.Said(domain.RoleAssistant, strings.Repeat("a", 5000), at)
 	requested := r.ToolWasRequested("toolu_1", "Bash", []byte(`{"command":"ls"}`), domain.PolicyDecision{Verdict: domain.VerdictAllow, Tier: domain.TierT0}, at)
 	unknown := r.RuntimeSaidSomethingUnknown([]byte(strings.Repeat("z", 5000)), at)
 
 	require.Equal(t, r.ID(), said.RunID)
-	require.LessOrEqual(t, len(said.Text), 4096+len("…"))
+	require.LessOrEqual(t, len(said.Text), 128<<10+len("…"))
+	require.Len(t, whole.Text, 5000, "a long answer is kept whole, not cut at a few thousand characters")
 	require.Equal(t, domain.VerdictAllow, requested.Verdict)
 	require.Len(t, requested.InputHash, 64)
 	require.LessOrEqual(t, len(unknown.Raw), 2048+len("…"))

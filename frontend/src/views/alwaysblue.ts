@@ -1,9 +1,9 @@
 import { fetchAlwaysBlue, recordAlwaysBlue, type AlwaysBlueBoard, type AlwaysBlueGame } from "../api.ts";
 import { bdi, h } from "../dom.ts";
-import { boardText, CAPTION, moreText, standingText } from "../alwaysbluemodel.ts";
+import { boardText, CAPTION, moreText } from "../alwaysbluemodel.ts";
 import type { Store } from "../store.ts";
 
-export type AlwaysBluePanel = { element: HTMLElement; sync: () => void; record: (game: AlwaysBlueGame) => void; line: (personaId: string) => string | null; subscribe: (listener: () => void) => () => void; stop: () => void };
+export type AlwaysBluePanel = { element: HTMLElement; sync: () => void; record: (game: AlwaysBlueGame) => void; stop: () => void };
 
 const COLUMNS = ["Name", "Best"];
 
@@ -21,8 +21,6 @@ export function createAlwaysBlue(store: Store): AlwaysBluePanel {
   let shown = "";
   let failed = false;
   let stopped = false;
-  const listeners = new Set<() => void>();
-  const changed = () => void [...listeners].forEach((listener) => listener());
 
   function paint() {
     const names = new Map(store.everyone.map((persona) => [persona.id, persona.name]));
@@ -54,7 +52,6 @@ export function createAlwaysBlue(store: Store): AlwaysBluePanel {
       board = next;
       failed = false;
       paint();
-      changed();
     } catch (error) {
       failed = true;
       paint();
@@ -80,14 +77,6 @@ export function createAlwaysBlue(store: Store): AlwaysBluePanel {
         () => read(),
         (error) => console.warn("Always Blue: the game was not recorded", error),
       );
-    },
-    line(personaId) {
-      const standing = board?.ranking.find((entry) => entry.persona === personaId);
-      return standing === undefined ? null : standingText(standing);
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
     },
     stop() {
       stopped = true;

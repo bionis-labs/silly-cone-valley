@@ -193,59 +193,6 @@ test("leaving the Floor stops the panel: a read that lands later paints nothing"
   assert.doesNotMatch(text, /Jian-Yang/);
 });
 
-const detailsOf = (host: TestElement) => host.find("section").find((node) => node.className.split(" ").includes("floor-details"))!;
-const recordLine = (host: TestElement) => {
-  const node = detailsOf(host).find("p").find((candidate) => candidate.className.includes("floor-details-record"));
-  return node === undefined || node.hidden ? null : node.textContent;
-};
-const pick = (host: TestElement, id: string) => {
-  const tag = host.find("button").find((node) => node.id === `tag-${id}`)!;
-  tag.focus();
-  tag.fire("click");
-};
-
-test("Details has one quiet line with the best game and the games of a person who is on the board, and none for anyone else", async () => {
-  const h = open();
-  await settle();
-  assert.equal(recordLine(h.host), null, "nobody selected");
-  pick(h.host, "erlich");
-  assert.equal(recordLine(h.host), "Always Blue: best game 2 blue throws, 3 games");
-  const line = detailsOf(h.host).find("p").find((node) => node.className.includes("floor-details-record"))!;
-  assert.ok(line.getAttribute("role") === null);
-  assert.ok(line.getAttribute("aria-live") === null, "no live region");
-  pick(h.host, "erlich");
-  pick(h.host, "dinesh");
-  assert.equal(recordLine(h.host), null, "someone who never played has no line");
-  pick(h.host, "dinesh");
-  pick(h.host, "jianyang");
-  assert.equal(recordLine(h.host), "Always Blue: best game 4 blue throws, 2 games");
-});
-
-test("the Details line is the way to see a score below the top ten, and says one game as one game", async () => {
-  board = { ...played, ranking: [...Array.from({ length: 12 }, (_, i) => ({ persona: `p${i}`, best: 40 - i, games: 5, blue: 1, yellow: 1 })), { persona: "erlich", best: 1, games: 1, blue: 0, yellow: 1 }] };
-  const h = open();
-  await settle();
-  assert.ok(!rows(h.host).some((row) => row[0].includes("Erlich")), "not in the table");
-  pick(h.host, "erlich");
-  assert.equal(recordLine(h.host), "Always Blue: best game 1 blue throw, 1 game");
-});
-
-test("the line follows the board: a read that lands while the person is selected changes it", async () => {
-  const h = open();
-  await settle();
-  pick(h.host, "erlich");
-  board = { ...played, ranking: [{ persona: "erlich", best: 9, games: 4, blue: 3, yellow: 1 }] };
-  h.store.setConnection("reconnecting");
-  h.store.setConnection("live");
-  await settle();
-  assert.equal(recordLine(h.host), "Always Blue: best game 9 blue throws, 4 games");
-  board = empty;
-  h.store.setConnection("reconnecting");
-  h.store.setConnection("live");
-  await settle();
-  assert.equal(recordLine(h.host), null, "an empty board has no line");
-});
-
 test("while the first read is on its way the panel says it is loading, not that it failed", async () => {
   const h = open();
   assert.match(panel(h.host)!.textContent, /Loading the board\./);

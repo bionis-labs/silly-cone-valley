@@ -10,7 +10,7 @@ import { shortcutNodes, type ShortcutHooks } from "./shortcuts.ts";
 import { progressItems, setAtText } from "./progress.ts";
 import type { StageEnv } from "./floorstage.ts";
 
-export type DetailsPanel = { element: HTMLElement; render: (details: Details | null) => void; walking: (text: string | null) => void; record: (text: string | null) => void; stop: () => void };
+export type DetailsPanel = { element: HTMLElement; render: (details: Details | null) => void; walking: (text: string | null) => void; stop: () => void };
 
 export type CloseupEnv = Pick<StageEnv, "canvas" | "ratio" | "dark" | "tint" | "watch" | "measure">;
 
@@ -22,12 +22,11 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
   const links = h("p", { class: "floor-details-links" });
   const body = h("div", { class: "floor-details-body" });
   const walk = h("p", { class: "hint floor-details-walk", hidden: true });
-  const record = h("p", { class: "hint floor-details-record", hidden: true });
   const canvas = env.canvas(1, 1);
   canvas.setAttribute("class", "floor-closeup");
   canvas.setAttribute("aria-hidden", "true");
   canvas.hidden = true;
-  const element = h("section", { class: "panel floor-details", "aria-label": "Details" }, h("div", { class: "floor-details-head" }, portrait, h("div", {}, heading, sub, state)), canvas, links, walk, record, body, ...extras);
+  const element = h("section", { class: "panel floor-details", "aria-label": "Details" }, h("div", { class: "floor-details-head" }, portrait, h("div", {}, heading, sub, state)), canvas, links, walk, body, ...extras);
   let shot = createShot(env.canvas);
   let station: Station | null = null;
   let away = false;
@@ -131,10 +130,6 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
         station = { ...station, away };
         redraw();
       }
-    },
-    record(text) {
-      record.hidden = text === null;
-      if (text !== null && record.textContent !== text) record.textContent = text;
     },
     stop: unwatch,
   };
