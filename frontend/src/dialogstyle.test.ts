@@ -44,7 +44,8 @@ test("the share pane is one flex column in which the file fills what is left, so
 test("a popup's close button sticks to the top of the popup's scroller and sits at its end", () => {
   const body = only(".floor-popup-close");
   assert.equal(declaration(body, "position"), "sticky");
-  assert.equal(declaration(body, "top"), "0.5rem");
+  assert.equal(declaration(body, "top"), "-0.25rem");
+  assert.equal(declaration(body, "margin-block")?.split(" ")[0], declaration(body, "top"));
   assert.match(declaration(body, "margin-inline") ?? "", /^auto/);
 });
 

@@ -32,7 +32,7 @@ export function createDock(store: Store, env: DockEnv) {
   const { app, pane: aside, toggle, prefs } = env;
   const title = h("h2", { id: "dock-title" });
   const state = h("div", { class: "chips" });
-  const thread = h("a", { class: "link-button quiet", id: "dock-thread", href: "#/floor" }, "Open the full thread");
+  const thread = h("a", { class: "link-button quiet dock-open", id: "dock-thread", href: "#/floor", "aria-label": "Open the full thread", title: "Open the full thread" }, pixelIcon("openOut"));
   const close = h("button", { type: "button", class: "dock-close", id: "dock-close", "aria-label": "Close the chat" }, pixelIcon("close"));
   const waiting = h("section", { class: "dock-cards", "aria-label": "Waiting for you", hidden: true });
   const asksPlace = h("section", { class: "dock-asks-list", "aria-label": "Questions, plans and confirmations", hidden: true });
@@ -53,8 +53,7 @@ export function createDock(store: Store, env: DockEnv) {
   const keyHint = h("kbd", { class: "dock-key", "aria-hidden": "true" }, dockShortcutKey);
   toggle.replaceChildren(face, label, dot, keyHint);
   toggle.setAttribute("aria-controls", aside.id);
-  aside.setAttribute("aria-labelledby", title.id);
-  aside.append(h("header", { class: "dock-head" }, headFace, title, state, close, h("div", { class: "actions dock-head-actions" }, thread)), side.element);
+  aside.append(h("header", { class: "dock-head" }, headFace, title, thread, close, state), side.element);
 
   let open = false;
   let hostId = "";
@@ -231,7 +230,8 @@ export function createDock(store: Store, env: DockEnv) {
     paintFace(unread > 0);
     dot.hidden = unread === 0;
     toggle.setAttribute("aria-label", dockButtonLabel(store.nameOf(store.hostId()), unread > 0));
-    title.textContent = dockPaneLabel(host);
+    title.textContent = host;
+    aside.setAttribute("aria-label", dockPaneLabel(host));
     close.setAttribute("aria-label", hosting ? "Close the chat" : `Close the chat with ${host}`);
     thread.setAttribute("href", hrefOf.persona(hostId));
     if (open && t !== null && pane !== null) {

@@ -123,8 +123,8 @@ test("the Close button closes the pane too and the pane is a complementary landm
   const t = setup();
   await page.settle();
   t.toggle.fire("click");
-  assert.equal(t.aside.getAttribute("aria-labelledby"), "dock-title");
-  assert.equal((t.aside.byId("dock-title") as TestElement).textContent, "Chat with Celeste");
+  assert.equal(t.aside.getAttribute("aria-label"), "Chat with Celeste");
+  assert.equal((t.aside.byId("dock-title") as TestElement).textContent, "Celeste");
   assert.equal(t.toggle.getAttribute("aria-controls"), "dock");
 
   (t.aside.byId("dock-close") as TestElement).fire("click");
@@ -411,7 +411,8 @@ test("a new host gets the dock's pane and the button names them", async () => {
   await page.settle();
 
   assert.equal(t.toggle.getAttribute("aria-label"), "Chat with Jared");
-  assert.equal((t.aside.byId("dock-title") as TestElement).textContent, "Chat with Jared");
+  assert.equal(t.aside.getAttribute("aria-label"), "Chat with Jared");
+  assert.equal((t.aside.byId("dock-title") as TestElement).textContent, "Jared");
   assert.ok(t.aside.textContent.includes("I am Jared."));
   assert.ok(!t.aside.textContent.includes("Hi."));
   assert.equal(t.aside.find("textarea").length, 1);
@@ -784,7 +785,7 @@ test("Escape in the middle of an input method composition does not close the pan
   assert.equal(t.app.dataset.dock, "closed");
 });
 
-test("the Close button is the corner icon of the head, named for what it closes, and the thread link sits on its own row below", async () => {
+test("the head is the name with the full-thread icon button and the Close button beside it, and the status on the row below", async () => {
   const t = setup();
   await page.settle();
   t.toggle.fire("click");
@@ -795,8 +796,12 @@ test("the Close button is the corner icon of the head, named for what it closes,
 
   assert.equal(close.getAttribute("aria-label"), "Close the chat");
   assert.equal(close.textContent, "");
-  assert.equal(names.indexOf("dock-close") < names.indexOf("actions dock-head-actions"), true);
-  assert.equal(((t.aside.byId("dock-thread") as TestElement).parent as TestElement).className, "actions dock-head-actions");
+  const thread = t.aside.byId("dock-thread") as TestElement;
+  assert.equal(thread.getAttribute("aria-label"), "Open the full thread");
+  assert.equal(thread.textContent, "");
+  assert.equal(thread.parent, head);
+  assert.equal(names.indexOf("link-button quiet dock-open") < names.indexOf("dock-close"), true);
+  assert.equal(names.indexOf("dock-close") < names.indexOf("chips"), true);
 });
 
 const tabOf = (aside: TestElement, label: RegExp) => aside.find("button").find((button) => button.className === "side-tab" && label.test(button.textContent))!;

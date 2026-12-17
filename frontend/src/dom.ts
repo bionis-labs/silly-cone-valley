@@ -81,10 +81,22 @@ function targetsOf(root: HTMLElement): { el: HTMLElement; key: string }[] {
   return els.map((el, i) => ({ el, key: keys[i] }));
 }
 
+function holdScroll(from: Element): () => void {
+  const held: [Element, number][] = [];
+  for (let node: Element | null = from; node !== null; node = node.parentElement) if (node.scrollTop > 0) held.push([node, node.scrollTop]);
+  const page = document.scrollingElement;
+  if (page && page.scrollTop > 0 && !held.some(([node]) => node === page)) held.push([page, page.scrollTop]);
+  return () => {
+    for (const [node, top] of held) if (node.scrollTop !== top) node.scrollTop = top;
+  };
+}
+
 export function keepFocus(root: HTMLElement, update: () => void) {
   const active = document.activeElement;
   const key = active && active !== root && root.contains(active) ? (targetsOf(root).find(({ el }) => el === active)?.key ?? "") : "";
+  const restoreScroll = holdScroll(root);
   update();
+  restoreScroll();
   markArrivals(root, performance.now());
   if (key === "") return;
   targetsOf(root).find((target) => target.key === key)?.el.focus({ preventScroll: true });
