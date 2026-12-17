@@ -384,8 +384,14 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     return messageNode(item, who, phone);
   }
 
+  function anchorsOf(items: readonly ThreadItem[]): (Anchor | null)[] {
+    const anchors = items.map(anchorOf);
+    const liveRun = thread?.live === true ? thread.live_run_id : "";
+    return liveRun === "" || anchors.some((anchor) => anchor?.runId === liveRun) ? anchors : [...anchors, { seq: 0, runId: liveRun }];
+  }
+
   function callsSignature(items: ThreadItem[]): string {
-    return recentRuns(items.map(anchorOf))
+    return recentRuns(anchorsOf(items))
       .map((runId) => {
         const barcode = store.barcodeFor(runId);
         return barcode.isLoaded ? `${barcode.columns.length}/${barcode.columns.filter((column) => column.outcome === "running").length}/${barcode.notes.length}` : "-";
@@ -404,7 +410,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));
       const placed = built.filter((entry): entry is { item: ThreadItem; node: HTMLElement } => entry.node !== null);
-      const anchors = placed.map(({ item }) => anchorOf(item));
+      const anchors = anchorsOf(placed.map(({ item }) => item));
       const recent = recentRuns(anchors);
       const calls = placeCalls(anchors, (runId) => {
         if (!recent.includes(runId)) return [];
@@ -421,7 +427,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       const noted = new Map<string, HTMLElement[]>();
       for (const group of notes) noted.set(`${group.index}:${group.before}`, group.calls.map(noteLine));
       const around = (slot: string): HTMLElement[] => [lines.get(slot), ...(noted.get(slot) ?? [])].filter((node): node is HTMLElement => node !== undefined);
-      const nodes = placed.flatMap(({ node }, index) => [...around(`${index}:true`), node, ...around(`${index}:false`)]);
+      const nodes = [...placed.flatMap(({ node }, index) => [...around(`${index}:true`), node, ...around(`${index}:false`)]), ...around(`${placed.length}:true`), ...around(`${placed.length}:false`)];
       const note = skippedRuns(anchors) > 0 ? [h("li", { class: "calls-note step is-notice" }, skippedText)] : [];
       keepFocus(list, () => list.replaceChildren(...note, ...nodes, pending.node, reply.node));
       minimap?.update(placed.map(({ item, node }): MinimapEntry => ({ kind: item.kind, runId: item.run_id, node })));

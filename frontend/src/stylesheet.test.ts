@@ -45,3 +45,12 @@ test("the classes F9 added are used by the views that define them and by no othe
   const rules = singleClassRules(sheet);
   for (const name of added) assert.equal((rules.get(`.${name}`) ?? []).length <= 1, true, `${name} is defined once`);
 });
+
+test("a page has one scroll: the side pane keeps its frame fixed while its content scrolls, and the Activity page sizes to the window like the chat page", () => {
+  const sheet = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  assert.match(sheet, /^\.side-panel:not\(\[hidden\]\) \{ flex: 1 1 auto; display: flex; flex-direction: column; \}$/m);
+  assert.match(sheet, /^\.side-panel > \* \{ flex: 0 1 auto; min-height: 0; overflow-y: auto; \}$/m);
+  assert.match(sheet, /\.app:has\(#page > \.desk\) \{ height: 100dvh;/);
+  assert.match(sheet, /\.desk > \.activity \.scroller \{ flex: 1 1 auto; max-height: none;/);
+  assert.match(sheet, /@media \(max-width: 62rem\) \{\n  \.desk \.scroller \{ max-height: none; overflow-y: visible; \}/);
+});

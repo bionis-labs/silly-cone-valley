@@ -1,8 +1,10 @@
 import { faceOf } from "../calldetail.ts";
 import { callsText, MAX_DOTS, stateText } from "../callsline.ts";
+import { codeTokens } from "../codesyntax.ts";
 import { bdi, h } from "../dom.ts";
 import { sitePrefs, toggled } from "../prefs.ts";
 import type { CallDetail, Column, RunNote } from "../runbarcode.ts";
+import { shellNodes } from "./shared.ts";
 import { pixelIcon } from "./ui.ts";
 
 const isOpen = (key: string): boolean => sitePrefs.get().openCalls.includes(key);
@@ -15,6 +17,15 @@ const openRows = new Set<string>();
 export function noteLine(note: RunNote): HTMLElement {
   return h("li", { class: `calls-note step ${note.problem ? "is-problem" : "is-notice"}`, "data-seq": String(note.seq) }, bdi(note.text));
 }
+
+function jsonNodes(text: string): (Node | string)[] {
+  return text.split("\n").flatMap((line, index) => [
+    ...(index === 0 ? [] : ["\n"]),
+    ...codeTokens(line, "json").map((token) => (token.kind === "text" ? token.text : h("span", { class: `cx-${token.kind}` }, token.text))),
+  ]);
+}
+
+const looksJson = (text: string): boolean => /^\s*[{[]/.test(text);
 
 export type DetailOf = (call: Column) => CallDetail | undefined;
 
@@ -41,8 +52,8 @@ function row(key: string, call: Column, detailOf: DetailOf | undefined): HTMLEle
     body.hidden = !open;
     if (open && body.children.length === 0) {
       body.replaceChildren(
-        ...(face.body === "" ? [] : [h("pre", { class: "calls-input" }, face.body)]),
-        h("pre", { class: "calls-output", "data-empty": String(detail.output === "") }, detail.output === "" ? (call.outcome === "running" ? "Running…" : "No output kept.") : detail.output),
+        ...(face.body === "" ? [] : [h("pre", { class: "calls-input" }, ...(face.syntax === "shell" ? shellNodes(face.body) : face.syntax === "json" ? jsonNodes(face.body) : [face.body]))]),
+        h("pre", { class: "calls-output", "data-empty": String(detail.output === "") }, ...(detail.output === "" ? [call.outcome === "running" ? "Running…" : "No output kept."] : looksJson(detail.output) ? jsonNodes(detail.output) : [detail.output])),
       );
     }
   };

@@ -25,15 +25,15 @@ const item = (seq: number, kind: string, text: string, extra: Record<string, unk
 
 const share = { id: "s1", persona_id: "dinesh", run_id: "r1", task_id: "", title: "Report", note: "", created_at: "2026-12-03T10:00:00Z", removed_at: "", files: [{ n: 1, name: "report.html", kind: "html", media: "text/html", size: 2048, table: false, url: "/shared/s1/1/report.html" }] };
 
-const threadOf = (items: ThreadItem[]): Thread => ({
-  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+const threadOf = (items: ThreadItem[], liveRun = ""): Thread => ({
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: liveRun !== "", live_run_id: liveRun, chat: false, turn_running: false,
   context_tokens: 0, context_window: 0, suggestions: [], items,
 });
 
 const wire = JSON.parse(readFileSync(new URL("../testdata/asks_wire.json", import.meta.url), "utf8")) as Parameters<typeof parseAskList>[0];
 
-async function open(items: ThreadItem[], mobile?: boolean, askHref?: string) {
-  page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: threadOf(items) }) });
+async function open(items: ThreadItem[], mobile?: boolean, askHref?: string, liveRun = "") {
+  page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: threadOf(items, liveRun) }) });
   const store = new Store();
   store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
   store.now = () => Date.parse("2026-12-08T14:30:00Z");
@@ -209,6 +209,42 @@ test("the tool calls a run made between two messages show as a line of dots that
   assert.equal(detail.hidden, false);
   assert.deepEqual(detail.find("pre").map((pre) => pre.textContent), ["go test ./...", "FAIL: TestX"]);
   assert.deepEqual(line.find("a").map((link) => [link.textContent, link.getAttribute("href")]), [["Open the run log", "#/runs/r1"]]);
+  pane.close();
+});
+
+test("an opened row colours the command like a shell line and a JSON body or output like data", async () => {
+  const json = JSON.stringify({ file_path: "/repo/main.go", limit: 20 });
+  const events = [toolCall(11, "Read", json), toolDone(12, "t11", false, '{"ok": true, "n": 3}'), toolCall(13, "Bash", JSON.stringify({ command: "go test -run X ./..." })), toolDone(14, "t13", false, "ok")];
+  const { pane, host, store } = await open([item(10, "persona", "First"), item(20, "persona", "Second")]);
+  page.reset({ "/api/v1/snapshot/run/r1": () => ({ status: 200, body: { run: {}, events, next_after: 14, more: false } }) });
+  store.barcodeFor("r1");
+  await page.settle();
+  pane.paint();
+
+  const line = host.find("li").filter((node) => node.className === "calls-line")[0]!;
+  line.find("button")[0]!.fire("click");
+  const rows = line.find("li").filter((row) => row.className.startsWith("calls-row"));
+  rows[0]!.find("button")[0]!.fire("click");
+  rows[1]!.find("button")[0]!.fire("click");
+  const kinds = (row: TestElement, pre: string) => row.find("pre").filter((node) => node.className === pre)[0]!.find("span").map((span) => span.className);
+  assert.deepEqual(kinds(rows[0]!, "calls-input"), ["cx-str", "cx-str", "cx-str", "cx-num"]);
+  assert.deepEqual(kinds(rows[0]!, "calls-output"), ["cx-str", "cx-kw", "cx-str", "cx-num"]);
+  assert.ok(kinds(rows[1]!, "calls-input").includes("sh-cmd"));
+  assert.deepEqual(kinds(rows[1]!, "calls-output"), []);
+  pane.close();
+});
+
+test("a run still going shows its calls in the chat before it has said anything", async () => {
+  const { pane, host, store } = await open([item(1, "owner", "Plan this goal", { run_id: "" })], false, undefined, "r1");
+  page.reset({ "/api/v1/snapshot/run/r1": () => ({ status: 200, body: { run: {}, events: callsRun, next_after: 14, more: false } }) });
+  store.barcodeFor("r1");
+  await page.settle();
+  pane.paint();
+
+  const feed = host.find("ol").filter((node) => node.className === "feed")[0]!;
+  const order = feed.children.map((child) => (child as TestElement).className);
+  assert.deepEqual(order.slice(0, 2), ["msg owner", "calls-line"]);
+  assert.equal(host.find("li").filter((node) => node.className === "calls-line")[0]!.find("i").length, 2);
   pane.close();
 });
 
