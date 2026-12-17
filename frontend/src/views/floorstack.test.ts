@@ -73,12 +73,11 @@ test("the stack is a button that opens the usage popup, among the things of the 
   assert.deepEqual(group.find("button").map((node) => node.id).filter((id) => ["tag-lamp", "tag-stack", "tag-wall"].includes(id)), ["tag-lamp", "tag-stack", "tag-wall"]);
 });
 
-test("the popup says which window the stack shows and lists only the windows the CLI reports", () => {
+test("the popup lists only the windows the CLI reports", () => {
   const h = open(usageOf([window("seven_day", 0.87)]));
-  assert.match(signsOf(h.host).textContent, /The stack of pizza boxes in the Pitch deck shows the weekly window, one box for each tenth used\./);
   assert.deepEqual(usageLines(h.host).map((line) => line.split(":")[0]), ["Weekly window"]);
   refresh(h, usageOf([window("five_hour", 0.1)]));
-  assert.match(signsOf(h.host).textContent, /shows the 5-hour window,/);
+  assert.deepEqual(usageLines(h.host).map((line) => line.split(":")[0]), ["5-hour window"]);
 });
 
 test("an office the CLI has said nothing about shows unknown, in words, and never a full or empty stack", () => {

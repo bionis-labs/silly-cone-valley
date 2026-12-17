@@ -1,4 +1,4 @@
-import type { Receipt, Task } from "../api.ts";
+import type { Receipt } from "../api.ts";
 import { chip, h, iconChip } from "../dom.ts";
 import { gateLabel, shortHash, verdictLabel } from "../format.ts";
 import { inRoot } from "../rootsmodel.ts";
@@ -68,7 +68,7 @@ export function reviewBody(receipt: Receipt, who = "The reviewer"): HTMLElement[
   ].filter((node) => node !== null);
 }
 
-export function reviewSection(split: SplitReceipts, task: Pick<Task, "state">): HTMLElement | null {
+export function reviewSection(split: SplitReceipts): HTMLElement | null {
   const receipt = split.review;
   const review = receipt?.review;
   if (!receipt || !review) return null;
@@ -79,7 +79,6 @@ export function reviewSection(split: SplitReceipts, task: Pick<Task, "state">): 
     sectionHead("Review").head,
     h("p", { class: "chips" }, iconChip(verdict.icon, verdict.label, verdict.tone), split.reviewIsCurrent ? null : chip(`Of an earlier commit, ${shortHash(receipt.commit)}`, "idle")),
     ...reviewBody(receipt),
-    task.state === "changes_requested" ? h("p", { class: "hint" }, "The builder sees these findings in its next prompt.") : null,
     ...split.earlierReviews.map((earlier) => {
       const earlierVerdict = reviewVerdictLabel(earlier.review?.verdict ?? "");
       return h("details", { class: "earlier-review" }, h("summary", {}, `Earlier review of ${shortHash(earlier.commit)}: ${earlierVerdict.label}`), ...reviewBody(earlier));

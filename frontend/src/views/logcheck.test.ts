@@ -29,7 +29,7 @@ const resultOf = (node: TestElement) => node.find("p").find((p) => p.className.s
 const alertOf = (node: TestElement) => node.find("p").find((p) => p.getAttribute("role") === "alert")!;
 const statusOf = (node: TestElement) => node.find("div").find((d) => d.getAttribute("role") === "status")!;
 
-test("the section has a heading, one button named Verify the log, an empty live region and the limits in plain words", () => {
+test("the section has a heading, one button named Verify the log, and an empty live region", () => {
   const { node, button } = open(() => intact(1));
 
   assert.equal(node.find("h2")[0].textContent, "The event log");
@@ -39,11 +39,6 @@ test("the section has a heading, one button named Verify the log, an empty live 
   assert.equal(button.getAttribute("type"), "button");
   assert.equal(statusOf(node).textContent, "");
   assert.equal(alertOf(node).hidden, true);
-  assert.match(node.textContent, /finds an event in the middle of the log that was changed or deleted/);
-  assert.match(node.textContent, /does not check the tables the app reads its current state from, or which run, task, goal or war room an event is filed under/);
-  assert.match(node.textContent, /cannot find events cut off the end of the log/);
-  assert.match(node.textContent, /Someone who can write the database can add events at the end that pass/);
-  assert.match(node.textContent, /vault is not covered: its history is in git, not in this log/);
 });
 
 test("Verify the log sends exactly audit.verify with no arguments and shows the intact sentence and the time in the live region", async () => {

@@ -35,7 +35,7 @@ export function shortcutItems(details: Details, surface: Surface, hooks: Shortcu
 export function shortcutNodes(details: Details, surface: Surface, hooks: ShortcutHooks): HTMLElement[] {
   return shortcutItems(details, surface, hooks).map((item) => {
     const face = [pixelIcon(item.icon), h("span", { class: "visually-hidden" }, item.label)];
-    const attrs = { class: "link-button quiet floor-details-link", title: item.label, "data-label": item.label, "data-tip": surface === "bar" ? "side" : "above" };
+    const attrs = { class: "link-button quiet floor-details-link", title: item.label, "data-label": item.label, "data-tip": surface === "bar" ? "side" : "above", "data-danger": item.icon === "stop" };
     if (item.href !== undefined && item.icon === "chat" && item.href === hrefOf.persona(details.personaId)) {
       const link = h("a", { ...attrs, href: item.href }, ...face);
       link.addEventListener("click", (event) => {

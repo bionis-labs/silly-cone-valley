@@ -3,32 +3,28 @@ import { factsOfRole } from "./profilemodel.ts";
 
 export type TierChoice = "default" | ModelTier | "named";
 
-export type TierOption = { value: TierChoice; label: string; help: (name: string) => string };
+export type TierOption = { value: TierChoice; label: string };
 
 export const tierOptions: TierOption[] = [
-  { value: "default", label: "Follow the role", help: (name) => `${name} uses the model you set for their role.` },
-  { value: "fast", label: "Fast", help: (name) => `${name} always uses the fast model: quicker and lighter, and less thorough on hard work.` },
-  { value: "deep", label: "Deep", help: (name) => `${name} always uses the deep model: slower and more thorough, and it uses more of your plan.` },
-  { value: "named", label: "A model you name", help: (name) => `${name} always uses the model you name below.` },
+  { value: "default", label: "Follow the role" },
+  { value: "fast", label: "Fast" },
+  { value: "deep", label: "Deep" },
+  { value: "named", label: "A model you name" },
 ];
 
 export const codexTierOptions: TierOption[] = [
-  { value: "default", label: "Standard", help: (name) => `${name} uses the mid Codex model (Terra), or Luna if your account has no Terra.` },
-  { value: "fast", label: "Fast", help: (name) => `${name} uses the fast Codex model (Luna): quicker and lighter.` },
-  { value: "deep", label: "Deep", help: (name) => `${name} uses the deep Codex model (Sol), or the next one down (Terra, then Luna) if your account lacks it: slower and more thorough.` },
-  { value: "named", label: "A model you name", help: (name) => `${name} always uses the model you name below.` },
+  { value: "default", label: "Standard" },
+  { value: "fast", label: "Fast" },
+  { value: "deep", label: "Deep" },
+  { value: "named", label: "A model you name" },
 ];
 
 export const antigravityTierOptions: TierOption[] = [
-  { value: "default", label: "Standard", help: (name) => `${name} uses the mid Antigravity model (Neon), or Hydrogen if your account has no Neon.` },
-  { value: "fast", label: "Fast", help: (name) => `${name} uses the fast Antigravity model (Hydrogen): quicker and lighter.` },
-  { value: "deep", label: "Deep", help: (name) => `${name} uses the deep Antigravity model (Carbon), or the next one down (Neon, then Hydrogen) if your account lacks it: slower and more thorough.` },
-  { value: "named", label: "A model you name", help: (name) => `${name} always uses the model you name below.` },
+  { value: "default", label: "Standard" },
+  { value: "fast", label: "Fast" },
+  { value: "deep", label: "Deep" },
+  { value: "named", label: "A model you name" },
 ];
-
-export const antigravityNamedHelp = "Antigravity gets this name as it is, for example gemini-4-carbon-high. If Antigravity does not know the model, the next run fails and says so.";
-
-export const codexNamedHelp = "Codex gets this name as it is. If Codex does not know the model, the next run fails and says so.";
 
 export function listedEffectiveText(runtime: string, name: string, model: EffectiveModel, models: ModelOption[]): string {
   const chosen = model.effective === "" ? models.find((candidate) => candidate.default) : models.find((candidate) => candidate.id === model.effective);
@@ -38,19 +34,16 @@ export function listedEffectiveText(runtime: string, name: string, model: Effect
 
 export const codexEffectiveText = (name: string, model: EffectiveModel, models: ModelOption[]): string => listedEffectiveText("Codex", name, model, models);
 
-export const namedModelHelp = "Claude Code gets this name as it is, for example claude-sonnet-4-5 or opus[1m]. If Claude Code does not know the model, the next run fails and says so.";
-
 export type ModelProfile = {
   options: TierOption[];
-  namedHelp: string;
   listsModels: boolean;
   effective: (name: string, role: string, model: EffectiveModel, models: ModelOption[], settings: EngineSettings | null) => string;
 };
 
 export const modelProfiles: Record<string, ModelProfile> = {
-  claude: { options: tierOptions, namedHelp: namedModelHelp, listsModels: false, effective: (name, role, model, _models, settings) => effectiveModelText(name, role, model, settings) },
-  codex: { options: codexTierOptions, namedHelp: codexNamedHelp, listsModels: true, effective: (name, _role, model, models) => codexEffectiveText(name, model, models) },
-  antigravity: { options: antigravityTierOptions, namedHelp: antigravityNamedHelp, listsModels: true, effective: (name, _role, model, models) => listedEffectiveText("Antigravity", name, model, models) },
+  claude: { options: tierOptions, listsModels: false, effective: (name, role, model, _models, settings) => effectiveModelText(name, role, model, settings) },
+  codex: { options: codexTierOptions, listsModels: true, effective: (name, _role, model, models) => codexEffectiveText(name, model, models) },
+  antigravity: { options: antigravityTierOptions, listsModels: true, effective: (name, _role, model, models) => listedEffectiveText("Antigravity", name, model, models) },
 };
 
 export const modelProfileOf = (kind: string | undefined): ModelProfile => modelProfiles[kind || "claude"] ?? modelProfiles.claude!;
@@ -98,12 +91,6 @@ export function effectiveModelText(name: string, role: string, model: EffectiveM
 
 export const sourceLabel = (source: EffectiveModel["source"]): string => ({ persona: "Chosen for this persona", role: "Your role setting", default: "App default" })[source];
 
-export function pinnedNote(role: string): string {
-  if (role === "host") return "A tier does not change the standup's one-sentence lede or the host's summary and proposal in a war room: the app picks those models itself.";
-  if (role === "reviewer") return "A tier changes the run that writes a review's verdict. It does not change the fresh subagent that a review starts: that keeps the reviewer model.";
-  return "";
-}
-
 export function modelOverrideNote(name: string, tier: ModelTier | null, named: string | null): string {
   if (named) return `You named ${named} for ${name}. It overrides the model below for their runs; the setting itself is unchanged.`;
   return tier === null ? "" : `You chose the ${tier} tier for ${name}. It overrides the model below for their runs; the setting itself is unchanged.`;
@@ -118,28 +105,11 @@ export const tierSavedText = (name: string, model: EffectiveModel): string => `S
 
 export const noModelCapability = "This engine cannot change a persona's model.";
 
-export const notesHelp = (name: string, on: boolean): string =>
-  on
-    ? `${name} can save short notes and read them later. You can read and edit them under Memory.`
-    : `${name} cannot save notes. A save is refused with a sentence that tells them to carry on. Notes already saved stay, and ${name} can still read them.`;
-
 export const notesSavedText = (name: string, on: boolean): string => (on ? `${name} can save notes again.` : `${name} can no longer save notes.`);
 
 export const noMemoryCapability = "This engine cannot change a notes setting.";
-
-export function setupHelp(name: string, on: boolean, custom: boolean): string {
-  const who = name || "This persona";
-  return on
-    ? `${who} runs as your own Claude session: your CLAUDE.md, rules, memory, hooks, settings and permission mode load as they do in your terminal. The app adds only ${name ? `${name}'s` : "their"} name, role and brief.`
-    : `${who} runs without your CLAUDE.md, rules, memory and hooks, in auto mode, with your skills, plugins and permission rules. The app gives ${name || "them"} their name, role, ${custom ? "brief" : "voice, brief"} and the project's own CLAUDE.md.`;
-}
 
 export const setupSavedText = (name: string, on: boolean): string =>
   on ? `${name} uses your Claude setup from their next run.` : `${name} stops using your Claude setup from their next run.`;
 
 export const noSetupCapability = "This engine cannot change whether a persona uses your Claude setup.";
-
-export const conversationMemoryNote = (role: string): string => {
-  const { title } = factsOfRole(role);
-  return `Whether ${title.toLowerCase() === "qa" ? "QA" : title.toLowerCase()} conversations carry over between tasks is an app setting for every persona in the role. It is shown under Memory, and it is read when the app starts.`;
-};

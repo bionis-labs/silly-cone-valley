@@ -176,8 +176,6 @@ export function reviewerLine(leaders: WrapLeaders, nameOf: Names): string | null
   return names.length === 1 ? `${names[0]} gave the most review verdicts: ${reviews}.` : `${spoken(names)} tied for the most review verdicts: ${reviews} each.`;
 }
 
-export const busiestHow = "Busiest is counted by task runs started in the week. Reviews are counted by who gave the verdict.";
-
 export function biggestOf(wrap: Wrap): WrapShipment | null {
   return wrap.shipments.find((shipment) => shipment.goal === wrap.biggestGoal) ?? null;
 }
@@ -270,7 +268,6 @@ export function pageHtml(wrap: Wrap, ctx: PageContext): string {
       out.push("<h2>People</h2>");
       if (busy !== null) out.push(personLine(wrap.busiest.personas[0] ?? "", busy, ctx));
       if (review !== null) out.push(personLine(wrap.reviewers.personas[0] ?? "", review, ctx));
-      out.push(`<p class="note">${escapeHtml(busiestHow)}</p>`);
     }
     if (wrap.rooms.length > 0) {
       out.push(`<h2>War rooms</h2><p>${escapeHtml(roomsSummary(wrap.rooms))}</p><ul class="list">${wrap.rooms.map((r) => `<li>${escapeHtml(roomTitle(r))} <span class="tag">${escapeHtml(endingLabel(r.ending))}</span></li>`).join("")}</ul>`);

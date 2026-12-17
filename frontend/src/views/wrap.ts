@@ -7,7 +7,7 @@ import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { tabTitle } from "../format.ts";
 import {
-  barsOf, biggestOf, busiestHow, busiestLine, endingLabel, fileNameOf, headNumbers, isQuiet, longestLabel, longestLine, pageHtml, parseWrap, quietText, reviewerLine, roomsSummary, roomTitle, shipmentLine, tokensFrom, triggerLabel, weekTitle, type Wrap,
+  barsOf, biggestOf, busiestLine, endingLabel, fileNameOf, headNumbers, isQuiet, longestLabel, longestLine, pageHtml, parseWrap, quietText, reviewerLine, roomsSummary, roomTitle, shipmentLine, tokensFrom, triggerLabel, weekTitle, type Wrap,
 } from "../wrapmodel.ts";
 import { alertBox, emptyState, pageHead, sectionHead, showHeadNumbers, skeleton, toast } from "./ui.ts";
 
@@ -78,7 +78,6 @@ function peopleSection(wrap: Wrap, store: Store): HTMLElement[] {
   return [
     sectionHead("People").head,
     h("ul", { class: "wrap-people" }, busy === null ? null : leaderRow(store, wrap.busiest.personas, busy), review === null ? null : leaderRow(store, wrap.reviewers.personas, review)),
-    h("p", { class: "hint" }, busiestHow),
   ];
 }
 
@@ -93,8 +92,8 @@ function roomsSection(wrap: Wrap, store: Store): HTMLElement[] {
       ...wrap.rooms.map((room) =>
         h(
           "li",
-          { class: "row" },
-          h("a", { class: "row-title", href: hrefOf.room(room.id) }, bdi(roomTitle(room))),
+          { class: "row wrap-room" },
+          h("a", { class: "row-title", href: hrefOf.room(room.id), title: roomTitle(room) }, bdi(roomTitle(room))),
           h("span", { class: "row-meta" }, `${triggerLabel(room.kind)}, ${room.parties.map((id) => store.nameOf(id)).join(" and ")}`),
           chip(endingLabel(room.ending), room.ending === "escalated" ? "signal" : room.ending === "open" ? "idle" : "done"),
         ),
@@ -113,7 +112,7 @@ function decisionsSection(wrap: Wrap): HTMLElement[] {
 
 function blueSection(wrap: Wrap, store: Store): HTMLElement[] {
   if (wrap.longest === null) return [];
-  return [sectionHead("Always Blue").head, h("p", { class: "wrap-blue" }, h("strong", {}, longestLabel(wrap.longest)), h("br"), longestLine(wrap.longest, store.nameOf.bind(store)))];
+  return [sectionHead("Always Blue").head, h("p", { class: "wrap-blue" }, h("strong", {}, longestLabel(wrap.longest)), h("span", { class: "row-meta" }, longestLine(wrap.longest, store.nameOf.bind(store))))];
 }
 
 export function mountWrap(host: HTMLElement, store: Store, week: string, env: WrapEnv = browserWrapEnv()): () => void {

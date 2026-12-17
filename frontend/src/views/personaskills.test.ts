@@ -141,11 +141,10 @@ test("without the capability every switch is disabled and the group says why", a
   group.close();
 });
 
-test("the note says every run is offered the recommended skills and the link opens the library", async () => {
+test("the link opens the library", async () => {
   const { root, group } = open();
   await page.settle();
 
-  assert.match(root.textContent, /Every run of a persona lists these: tasks, reviews, planning, research and your own conversation with them\./);
   assert.equal(root.find("a")[0].getAttribute("href"), "#/skills");
   group.close();
 });
@@ -211,12 +210,10 @@ const recommended = () =>
 
 const groupNames = (root: TestElement) => root.find("h4").map((node) => node.textContent);
 
-test("the skills are grouped by the persona's role, say once why the list exists, and each missing recommendation has an Install button", async () => {
+test("the skills are grouped by the persona's role and each missing recommendation has an Install button", async () => {
   const { root, group } = open({ snapshot: recommended(), globals: [globalOf("local")] });
   await page.settle();
 
-  assert.match(root.textContent, /a persona that sees skills it was not recommended wastes context and picks the wrong one/);
-  assert.equal(root.textContent.split("wastes context").length, 2, "the reason is said once");
   assert.deepEqual(groupNames(root), ["Platform skills (1)", "Recommended for their role (3)", "Also offered (1)"]);
   assert.ok(part(root, "skill-switch-alpha"), "an installed recommendation is a switch");
   assert.equal(part(root, "skill-available-delta-install").getAttribute("aria-label"), "Install delta");
@@ -225,16 +222,13 @@ test("the skills are grouped by the persona's role, say once why the list exists
   group.close();
 });
 
-test("a skill the owner already has on this computer says so and has no Install, and a user-run skill says it is read by path", async () => {
+test("a skill the owner already has on this computer says so and has no Install", async () => {
   const { root, group } = open({ snapshot: recommended(), globals: [globalOf("local")] });
   await page.settle();
 
   const local = part(root, "skill-available-local");
   assert.match(local.textContent, /On this computer/);
-  assert.match(local.textContent, /Nothing to install\./);
-  assert.match(local.textContent, /Read by file path/);
   assert.equal(root.byId("skill-available-local-install"), null);
-  assert.doesNotMatch(part(root, "skill-available-delta").textContent, /Read by file path/);
   group.close();
 });
 

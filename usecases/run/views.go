@@ -54,6 +54,8 @@ type RunView struct {
 	Workspace   string
 	Confined    bool
 	EndedAs     string
+	StartedAt   time.Time
+	EndedAt     time.Time
 	Session     string
 	Resumes     bool
 	Detached    bool
@@ -77,7 +79,7 @@ type InterruptView struct {
 func viewOf(r domain.Run) RunView {
 	view := RunView{
 		ID: r.ID().String(), PersonaID: r.PersonaID().String(), State: string(r.State()), Waiting: r.Waiting(), TurnRunning: r.TurnRunning(),
-		Turns: r.Turns(), Model: r.Model().String(), Workspace: r.Workspace().String(), Confined: r.Confined(), EndedAs: string(r.EndedAs()), Session: r.Session().String(), Resumes: r.ResumesSession(), Detached: r.Detached(),
+		Turns: r.Turns(), Model: r.Model().String(), Workspace: r.Workspace().String(), Confined: r.Confined(), EndedAs: string(r.EndedAs()), StartedAt: r.StartedAt(), EndedAt: r.EndedAt(), Session: r.Session().String(), Resumes: r.ResumesSession(), Detached: r.Detached(),
 	}
 	for _, a := range r.OpenApprovals() {
 		view.Approvals = append(view.Approvals, ApprovalView{

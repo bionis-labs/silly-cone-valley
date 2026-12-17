@@ -246,7 +246,7 @@ func TestHostWalk_AGoalIsPlannedByTheHostApprovedAndRunsThroughItsFiveTasksToRea
 		require.Equal(t, 1, count(moments, "task.started", key), "%s was started exactly once", key)
 	}
 	require.Equal(t, originBefore, shell(t, w.origin, "git", "for-each-ref"), "nothing was pushed")
-	goalRef := "refs/heads/scv/goal-" + submitted.ID
+	goalRef := "refs/heads/" + submitted.Branch
 	awaitRefs(t, w.source, refsBefore+"\n"+shell(t, w.source, "git", "rev-parse", goalRef)+" commit\t"+goalRef, "the owner's refs are untouched until the push, the goal branch is the one ref added and every task branch goes once merged")
 	planning := func() []hostRecord { return w.hostRecordsStarting(t, goal.PromptMarker) }
 	require.Len(t, planning(), 1, "one host run plans the whole goal")

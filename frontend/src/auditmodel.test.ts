@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ApiError, type LogCheck } from "./api.ts";
-import { buttonFor, eventCount, failureText, logChecker, logCheckLimits, reasonText, stateOf, verdictLine, type LogCheckOutcome } from "./auditmodel.ts";
+import { buttonFor, eventCount, failureText, logChecker, reasonText, stateOf, verdictLine, type LogCheckOutcome } from "./auditmodel.ts";
 import { onceKey } from "./idempotency.ts";
 
 const intact = (events: number): LogCheck => ({ ok: true, events, checked_at: "2026-12-02T12:30:00Z" });
@@ -36,16 +36,6 @@ test("every reason the engine can send has its own plain sentence and an unknown
 
 test("a break at the very first event does not claim that earlier events check out", () => {
   assert.equal(verdictLine(broken(0, 2, "sequence_gap")), "The chain breaks at event 2: one or more events are missing just before it.");
-});
-
-test("the limits say what a change in the middle is, what it cannot see and that the vault is not covered", () => {
-  assert.match(logCheckLimits, /changed or deleted/);
-  assert.match(logCheckLimits, /reads the events only/);
-  assert.match(logCheckLimits, /tables the app reads its current state from/);
-  assert.match(logCheckLimits, /run, task, goal or war room an event is filed under/);
-  assert.match(logCheckLimits, /cut off the end of the log/);
-  assert.match(logCheckLimits, /Someone who can write the database can add events at the end that pass/);
-  assert.match(logCheckLimits, /vault is not covered.*git, not in this log/);
 });
 
 test("the button reads Verify the log, then Verify again after a result and Try again after a busy answer or a failure", () => {

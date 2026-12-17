@@ -38,7 +38,7 @@ test("a published research task says published, links its record and does not sa
   assert.ok(panels(host).includes("Published"));
   assert.ok(!panels(host).includes("Merged"));
   const panel = host.find("section").find((node) => node.getAttribute("aria-label") === "Published")!;
-  assert.ok(panel.textContent.includes("Published to RecordsThis research is in Records. It is not part of the goal's branch, so it is never pushed."));
+  assert.ok(panel.textContent.includes("Published to Records"));
   const link = host.byId("open-in-records");
   assert.equal(link?.textContent, "Open in Records");
   assert.equal(link?.getAttribute("href"), "#/records/research/2026-11-28-survey");
@@ -51,8 +51,6 @@ test("a research task shows its report under that name, and no scope it does not
 
   assert.ok(host.find("h2").some((node) => node.textContent === "Read the report"));
   assert.ok(!host.find("h2").some((node) => node.textContent === "What changed"));
-  assert.ok(host.textContent.includes("This is report.md, the file the researcher handed in."));
-  assert.ok(host.textContent.includes("It changes no files. The researcher hands in a report, and the engine writes it."));
   assert.ok(!host.textContent.includes("May change: ignored/**"));
   stop();
 });
@@ -196,7 +194,7 @@ test("a single task shows its size, work type and owner on its page, and nothing
 
   assert.ok(chips(labelled.host).includes("Size XL"));
   assert.ok(chips(labelled.host).includes("Type: Refactor"));
-  assert.equal(labelled.host.byId("task-owner")?.textContent, "Owner: dinesh");
+  assert.equal(labelled.host.byId("task-owner")?.textContent, "dinesh");
   labelled.stop();
 
   const plain = await open(blankTask("task-1", { state: "draft" }));
@@ -283,13 +281,12 @@ test("Approve and push is the head action of a task ready to push, and the push 
   stop();
 });
 
-test("the review line says who chose the level and why, and a none task says plainly that nobody reads it", async () => {
+test("the review line says who chose the level and why, and a none task is named No review", async () => {
   const { host, stop } = await open(blankTask("task-1", { state: "active", review: { level: "none", by: "host", reason: "A typo in the README." } }));
 
   const panel = host.find("section").find((node) => node.getAttribute("aria-labelledby") === "task-review-title")!;
   assert.ok(panel.textContent.includes("No review, chosen by the host."));
   assert.ok(panel.textContent.includes("A typo in the README."));
-  assert.ok(panel.textContent.includes("No reviewer reads this task."));
   assert.ok(host.byId("task-review-level"));
   stop();
 });
@@ -325,7 +322,6 @@ test("the edit form offers the roles of the task's kind, begins on its own and s
 
   const select = host.byId("edit-role")!;
   assert.deepEqual(select.find("option").map((node) => node.textContent), ["builder", "qa", "devops", "ux"]);
-  assert.equal(host.byId("edit-role-note")?.textContent, "A code task can be done by builder, qa, devops, ux.");
   select.value = "qa";
   page.calls = [];
   editForm(host).fire("submit");
@@ -388,7 +384,6 @@ test("a code task offers a role select without its own role, the host, the revie
 test("a research task and a verified task offer no consult control", async () => {
   let opened = await open(blankTask("task-1", { state: "ready", role: "researcher", kind: "research" }));
   assert.equal(host(opened).byId("task-consult-role"), null);
-  assert.ok(host(opened).textContent.includes("A research task has no consults."), "the note says why there is no control");
   opened.stop();
 
   opened = await open(blankTask("task-1", { state: "verified", commit: "a".repeat(40), kind: "code", review: { level: "full", by: "host", reason: "", consults: [uxConsult] } }));
@@ -486,8 +481,8 @@ test("the owner and the started line of the history are marked for the person ca
   await page.settle();
 
   const marked = host.find("span").filter((node) => node.getAttribute("data-persona-id") !== null);
-  assert.deepEqual(marked.map((node) => [node.getAttribute("data-persona-id"), node.textContent]), [["dinesh", "Dinesh"], ["erlich", "Erlich"]]);
-  assert.equal(host.byId("task-owner")?.textContent, "Owner: Dinesh");
+  assert.deepEqual(marked.map((node) => [node.getAttribute("data-persona-id"), node.textContent]), [["erlich", "Erlich"], ["dinesh", "Dinesh"]]);
+  assert.equal(host.byId("task-owner")?.textContent, "Dinesh");
   assert.ok(host.textContent.includes("Erlich started attempt 1"));
   stop();
 });
@@ -506,5 +501,58 @@ test("a task in a goal's plan says its step, links the goal and lists what it wa
   assert.ok(hrefs.some(([text, href]) => text === "All tasks in this goal" && href === "#/tasks?goal=g1"));
   assert.ok(hrefs.some(([text, href]) => text === "Lay the groundwork" && href === "#/tasks/task-0"));
   assert.ok(hrefs.some(([text, href]) => text === "Build on it" && href === "#/tasks/task-2"));
+  stop();
+});
+
+const childrenOf = (node: TestElement) => node.find("section").filter((section) => section.getAttribute("aria-label") !== null || section.getAttribute("aria-labelledby") !== null);
+const sideOf = (host: TestElement) => host.find("aside").find((node) => node.className === "record-side")!;
+const mainOf = (host: TestElement) => host.find("div").find((node) => node.className === "record-main")!;
+
+test("the task page is a main column that opens with the contract and a side card of facts, the way a record is", async () => {
+  const commit = "c".repeat(40);
+  const branch = "scv/add-a-version-endpoint-9c1c2b3a";
+  const { host, stop } = await open(blankTask("task-1", { state: "verified", commit, branch, persona_id: "dinesh", role: "builder", attempts: 2, ...complete }));
+
+  const layout = host.find("div").find((node) => node.className === "record")!;
+  assert.deepEqual(layout.find("*").filter((node) => node === mainOf(host) || node === sideOf(host)), [mainOf(host), sideOf(host)]);
+  const names = childrenOf(mainOf(host)).map((node) => node.getAttribute("aria-label") ?? node.getAttribute("aria-labelledby"));
+  assert.equal(names[0], "Contract");
+  assert.ok(names.indexOf("Contract") < names.indexOf("Approve the push") && names.indexOf("Approve the push") < names.indexOf("Checks"));
+  assert.equal(host.find("h1").length, 1);
+
+  const facts = sideOf(host).find("dl")[0];
+  const labels = facts.find("dt").map((node) => node.textContent);
+  assert.deepEqual(labels, ["Persona", "Role", "Project", "Branch", "Commit", "Attempts"]);
+  const values = new Map(facts.find("div").map((row) => [row.find("dt")[0].textContent, row.find("dd")[0]]));
+  assert.equal(values.get("Branch")!.find("code")[0].className, "mono");
+  assert.equal(values.get("Branch")!.textContent, branch);
+  assert.equal(values.get("Commit")!.textContent, commit);
+  stop();
+});
+
+test("the checks of a task fold away when every one passed and nothing needs reading, and stay open when one failed", async () => {
+  const commit = "c".repeat(40);
+  const receipt = (gate: string, verdict: string): Receipt => ({ id: gate, gate, verdict, commit, started_at: "2026-12-07T00:00:00Z", ended_at: "2026-12-07T00:00:00Z", evidence: [{ kind: "x", ref: "", summary: `${gate} output`, notes: [] }], review: null });
+  const passed = await open(blankTask("task-1", { state: "verified", commit, branch: "b" }), [receipt("build", "pass"), receipt("test", "pass")]);
+  const folded = passed.host.find("section").find((node) => node.getAttribute("aria-label") === "Checks")!.find("details")[0];
+  assert.equal(folded.find("summary")[0].textContent, "All 2 checks passed");
+  assert.notEqual(folded.getAttribute("open"), true);
+  passed.stop();
+
+  const failed = await open(blankTask("task-1", { state: "changes_requested", commit, branch: "b" }), [receipt("build", "pass"), receipt("test", "fail")]);
+  const open_ = failed.host.find("section").find((node) => node.getAttribute("aria-label") === "Checks")!.find("details")[0];
+  assert.equal(open_.find("summary")[0].textContent, "2 checks");
+  assert.ok(open_.getAttribute("open") === true || open_.open === true);
+  failed.stop();
+});
+
+test("the edit form groups each label with its field, keeps the role in a grid and offers one primary Save", async () => {
+  const { host, stop } = await openEditForm(blankTask("task-1", { state: "ready", role: "builder", ...complete }));
+
+  const form = editForm(host);
+  assert.ok(form.className.split(" ").includes("task-form"));
+  assert.equal(form.find("div").filter((node) => node.className === "field").length, 6);
+  assert.equal(form.find("div").filter((node) => node.className === "field-grid").length, 1);
+  assert.deepEqual(form.find("button").map((node) => [node.textContent, node.className]), [["Save contract", "primary"], ["Discard changes", "quiet"]]);
   stop();
 });

@@ -92,7 +92,7 @@ func TestNoChecksWalk_ARepositoryWithNoProjectFileAndNoChecksIsPlannedBuiltRevie
 	shared, err := os.ReadFile(filepath.Join(repository.Shared(), "built-solo.txt"))
 	require.NoError(t, err, "the run was given $SCV_SHARED and wrote into it")
 	require.Equal(t, repository.TaskWorktree(solo)+"\n", string(shared))
-	require.Contains(t, shell(t, w.source, "git", "log", "--format=%ae", builder.Bases[0].Commit.String()+"..scv/goal-"+goalID.String()), builder.PersonaID.String()+"@scv.local", "the commit is the persona's, through the run's environment")
+	require.Contains(t, shell(t, w.source, "git", "log", "--format=%ae", builder.Bases[0].Commit.String()+".."+ready.Goal.Branch), builder.PersonaID.String()+"@scv.local", "the commit is the persona's, through the run's environment")
 
 	receipts, err := w.store.Receipts(t.Context(), solo)
 	require.NoError(t, err)
@@ -107,7 +107,7 @@ func TestNoChecksWalk_ARepositoryWithNoProjectFileAndNoChecksIsPlannedBuiltRevie
 		require.False(t, r.Confined())
 	}
 
-	goalBranch := "scv/goal-" + goalID.String()
+	goalBranch := ready.Goal.Branch
 	require.Equal(t, "ok", shell(t, w.source, "git", "show", goalBranch+":solo.txt"), "the goal branch in the owner's repository holds the merge")
 	require.Contains(t, shell(t, w.source, "git", "log", "--format=%s", goalBranch), "Merge task")
 	tree, head, index := ownerState(t, w.source)
@@ -169,7 +169,7 @@ func TestWorkspacesWalk_ThreeTasksOfOneGoalRunAtOnceEachInItsOwnWorktreeOfTheSam
 	}
 	require.True(t, overlap, "the barrier held two runs alive at once")
 	for _, key := range []string{"alpha", "beta", "gamma"} {
-		require.Contains(t, shell(t, w.source, "git", "ls-tree", "--name-only", "scv/goal-"+ready.Goal.ID), key+".txt")
+		require.Contains(t, shell(t, w.source, "git", "ls-tree", "--name-only", ready.Goal.Branch), key+".txt")
 	}
 	noCloneFolders(t, w.cfg.Root)
 }
@@ -185,7 +185,7 @@ func TestWorkspacesWalk_ATaskThatChangesTheLockfileIsMergedFirstAndTheTaskThatDe
 	require.Greater(t, tl.startedSeq("user", 1), tl.mergedSeq("lock"), "the dependent task waits for the lockfile change")
 	base := tl.started("user")[0].Bases[0].Commit.String()
 	require.Contains(t, shell(t, w.source, "git", "ls-tree", "--name-only", base), "deps.lock", "and its worktree starts from a goal tip that holds it")
-	goalBranch := "scv/goal-" + ready.Goal.ID
+	goalBranch := ready.Goal.Branch
 	files := shell(t, w.source, "git", "ls-tree", "--name-only", goalBranch)
 	require.Contains(t, files, "deps.lock")
 	require.Contains(t, files, "user.txt")
@@ -216,7 +216,7 @@ func TestWorkspacesWalk_AnEngineThatRestartsMidTaskFinishesTheGoalInTheSameWorkt
 	a.ok("goal.ship", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID))
 	a.awaitGoal(submitted.ID, "shipped")
 
-	require.Contains(t, shell(t, w.source, "git", "ls-tree", "--name-only", "scv/goal-"+submitted.ID), "solo.txt")
+	require.Contains(t, shell(t, w.source, "git", "ls-tree", "--name-only", submitted.Branch), "solo.txt")
 	require.Empty(t, engineWorktrees(t, w.source), "no worktree is left")
 	require.Empty(t, shell(t, w.source, "git", "branch", "--list", "scv/"+solo.String()), "and no task branch")
 	noCloneFolders(t, w.cfg.Root)

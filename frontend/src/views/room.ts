@@ -79,6 +79,8 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
   gone.hidden = true;
   const people = h("ul", { class: "room-people", "aria-label": "Who is in the room" });
   const links = h("p", { class: "row-meta" });
+  const about = h("div", { class: "room-about" }, h("h2", {}, "In the room"), people, links);
+  const side = h("aside", { class: "record-side", "aria-label": "About this war room" }, about);
   const ending = h("p", { class: "banner", hidden: true });
   const status = h("p", { class: "waiting" });
   const facts = h("section", { class: "panel", "aria-label": "The facts", hidden: true });
@@ -87,7 +89,7 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
   const quiet = h("p", { class: "hint", hidden: true }, "Nobody has spoken yet.");
   const decision = h("section", { class: "panel", "aria-label": "Decision", hidden: true });
 
-  const postText = h("textarea", { id: "room-post", rows: 3, placeholder: "For example: the limiter must stay in the gateway", autocomplete: "off", "aria-describedby": "room-post-rule" });
+  const postText = h("textarea", { id: "room-post", rows: 3, placeholder: "For example: the limiter must stay in the gateway", autocomplete: "off" });
   const postButton = plainButton("Post", "room-post-send", () => void post(), "primary");
   const postProblem = h("p", { class: "field-error", role: "alert", hidden: true });
   const postForm = h(
@@ -95,13 +97,12 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
     { class: "panel room-control", "aria-label": "Post in the room" },
     h("label", { class: "field-label", for: "room-post" }, "Your post"),
     postText,
-    h("p", { class: "hint", id: "room-post-rule" }, "A post binds the room: the host must not decide against it."),
     h("div", { class: "actions" }, postButton),
     postProblem,
   );
 
-  const decideText = h("textarea", { id: "room-decide", rows: 3, placeholder: "For example: ship the smaller change first", autocomplete: "off", "aria-describedby": "room-decide-rule" });
-  const decideButton = plainButton("Decide", "room-decide-send", () => void decide(), "");
+  const decideText = h("textarea", { id: "room-decide", rows: 2, placeholder: "For example: ship the smaller change first", autocomplete: "off", "aria-describedby": "room-decide-rule" });
+  const decideButton = plainButton("Decide", "room-decide-send", () => void decide(), "primary");
   const decideCancel = plainButton("Cancel", "room-decide-cancel", () => {
     decidingTouched = true;
     deciding = false;
@@ -112,7 +113,7 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
   const decideNote = h("p", { class: "hint", hidden: true }, overruleNote);
   const decideForm = h(
     "form",
-    { class: "panel room-control", "aria-label": "Decide" },
+    { class: "panel room-control", id: "room-decide-form", "aria-label": "Decide" },
     h("label", { class: "field-label", for: "room-decide" }, "Your decision"),
     decideText,
     h("p", { class: "hint", id: "room-decide-rule" }, "It ends the discussion and goes to the task as its next instruction."),
@@ -124,7 +125,10 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
   const closeProblem = h("p", { class: "field-error", role: "alert", hidden: true });
   const closeBox = h("section", { class: "panel room-control", "aria-label": "Close the war room", hidden: true });
 
-  host.append(crumb, head, loadAlert, pageProblem, loading, gone, people, links, ending, status, facts, transcriptHead.head, quiet, transcript, decision, closeBox, decideForm, postForm);
+  const main = h("div", { class: "record-main" }, ending, status, decision, closeBox, decideForm, facts, transcriptHead.head, quiet, transcript, postForm);
+  const body = h("div", { class: "record room-body" }, main, side);
+  host.append(crumb, head, loadAlert, pageProblem, loading, gone, body);
+  decideOpen.setAttribute("aria-controls", decideForm.id);
   for (const form of [postForm, decideForm]) form.addEventListener("submit", (event) => event.preventDefault());
 
   const setProblem = (node: HTMLElement, text: string) => {
@@ -194,7 +198,7 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
     decidingTouched = true;
     deciding = !deciding;
     renderControls();
-    if (deciding) decideText.focus({ preventScroll: true });
+    if (deciding) decideText.focus();
   }
 
   function settleFocus(target: HTMLElement) {
@@ -274,7 +278,10 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
     decideOpen.hidden = !can;
     decideOpen.textContent = decideLabel(room);
     decideOpen.setAttribute("aria-expanded", String(deciding));
+    decideOpen.className = room.state === "escalated" && !deciding ? "primary" : "";
+    decideForm.className = room.state === "escalated" ? "request room-control" : "panel room-control";
     decideForm.hidden = !deciding;
+    postButton.className = deciding || room.state === "escalated" ? "" : "primary";
     decideButton.textContent = decideSendLabel(room);
     decideNote.hidden = !(room.state === "decided" && room.task_id !== "");
     postButton.disabled = pending;
@@ -312,7 +319,7 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
     facts.hidden = current.facts === "";
     if (current.facts === shownFacts) return;
     shownFacts = current.facts;
-    facts.replaceChildren(sectionHead("The facts").head, h("pre", { class: "command", tabindex: 0, role: "region", "aria-label": "The facts of the dispute" }, current.facts));
+    facts.replaceChildren(sectionHead("The facts").head, h("p", { class: "said" }, current.facts));
   }
 
   function renderDecision(current: RoomDetail) {
@@ -343,6 +350,7 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
       loadAlert.replaceChildren(box);
     }
     const present = room !== null && !missing;
+    body.hidden = !present;
     for (const node of [people, links, status, transcript, postForm, transcriptHead.head]) node.hidden = !present;
     if (room === null || missing) {
       title.textContent = missing ? "War room not found" : loadProblem === "" ? "Loading…" : "Could not load the war room";

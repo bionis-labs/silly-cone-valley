@@ -367,7 +367,7 @@ func TestResearchWalk_AMixedGoalPublishesItsResearchToRecordsAndShipsItsCodeAndA
 		}
 		require.NoError(t, json.Unmarshal(a.ok("goal.ship", fmt.Sprintf(`{"goal_id":%q}`, mixed.ID)), &shipped))
 		require.Equal(t, "shipped", shipped.Result.Goal.State)
-		branch := "scv/goal-" + mixed.ID
+		branch := mixed.Branch
 		files := shell(t, rw.origin, "git", "ls-tree", "-r", "--name-only", "refs/heads/"+branch)
 		require.Contains(t, files, "limiter.txt")
 		require.NotContains(t, files, "report.md", "the research is not on the branch")
@@ -404,8 +404,10 @@ func TestResearchWalk_AMixedGoalPublishesItsResearchToRecordsAndShipsItsCodeAndA
 		require.Nil(t, page.Ship.Diff, "there is no branch to show a diff of")
 		require.Equal(t, 2, published.Goal.Total)
 		refs := shell(t, rw.origin, "git", "for-each-ref", "--format=%(refname)")
-		require.Equal(t, "refs/heads/scv/goal-"+mixed.ID, refs, "only the mixed goal was ever pushed")
-		_, err := rw.b.Git.Head(t.Context(), repositoryOfGoal(t, rw.store, domain.GoalID(researchOnly.ID)), domain.GoalID(researchOnly.ID).Branch())
+		require.Equal(t, "refs/heads/"+mixed.Branch, refs, "only the mixed goal was ever pushed")
+		researchOnlyBranch, err := domain.ParseBranch(researchOnly.Branch)
+		require.NoError(t, err)
+		_, err = rw.b.Git.Head(t.Context(), repositoryOfGoal(t, rw.store, domain.GoalID(researchOnly.ID)), researchOnlyBranch)
 		require.Error(t, err, "a goal of only research never makes a goal branch")
 	})
 

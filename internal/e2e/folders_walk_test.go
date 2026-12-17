@@ -173,7 +173,7 @@ func TestFoldersWalk_AMixedGoalShipsOnlyItsRepositoryAndLeavesTheFolderChangedIn
 	a.ok("goal.ship", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID))
 	a.awaitGoal(submitted.ID, "shipped")
 
-	goalBranch := "scv/goal-" + submitted.ID
+	goalBranch := submitted.Branch
 	var shipped folderGoalPage
 	a.get("/api/v1/snapshot/goal/"+submitted.ID, &shipped)
 	require.Len(t, shipped.Goal.Landings, 1, "only the repository is pushed")

@@ -570,3 +570,19 @@ func TestStartRunInSession_ARunKeepsTheCompactionWindowItStartedWithAcrossAResto
 	_, err = domain.RestoreRun(negative)
 	require.ErrorIs(t, err, domain.ErrInvalid)
 }
+
+func TestRun_TheStartAndTheEndAreKeptThroughASnapshot(t *testing.T) {
+	r := mustRun(t)
+	require.Equal(t, at, r.StartedAt())
+	require.True(t, r.EndedAt().IsZero())
+
+	later := at.Add(time.Hour)
+	ended, _, err := r.Stop(domain.ProcessExit{}, later)
+	require.NoError(t, err)
+	require.Equal(t, later, ended.EndedAt())
+
+	restored, err := domain.RestoreRun(ended.Snapshot())
+	require.NoError(t, err)
+	require.Equal(t, at, restored.StartedAt())
+	require.Equal(t, later, restored.EndedAt())
+}

@@ -1,6 +1,6 @@
 import { h } from "../dom.ts";
 import { hrefOf } from "../router.ts";
-import { usageLine } from "../roommodel.ts";
+import { noRoomsUsageText, roomsUsageFacts } from "../roommodel.ts";
 import type { Store } from "../store.ts";
 import { highestShare, metersOf, usageColumns, usageRowOf, type Meter } from "../usagemodel.ts";
 import { renderLane } from "./lane.ts";
@@ -20,7 +20,7 @@ function meterNode(meter: Meter): HTMLElement {
 }
 
 export function mountUsage(host: HTMLElement, store: Store): () => void {
-  const head = pageHead({ title: "Usage", purpose: "What your Claude login has used, as the CLI reports it. A subscription has windows, not a bill." });
+  const head = pageHead({ title: "Usage" });
   const lane = h("div", { class: "banner", hidden: true });
   const loading = skeleton(3, "Loading usage");
   const windowsHead = sectionHead("Windows");
@@ -31,7 +31,7 @@ export function mountUsage(host: HTMLElement, store: Store): () => void {
   const personas = h("table", { class: "table stack-table" });
   const personasBox = h("div", { class: "table-box" }, personas);
   const roomsHead = sectionHead("War rooms");
-  const rooms = h("p", { class: "hint", id: "usage-rooms" });
+  const rooms = h("div", { id: "usage-rooms" });
   const body = [windowsHead.head, meters, noWindows, summary, personasHead.head, personasBox, roomsHead.head, rooms];
   for (const node of body) node.hidden = true;
   let shownMeters = "";
@@ -67,7 +67,14 @@ export function mountUsage(host: HTMLElement, store: Store): () => void {
       ),
     );
     personasBox.hidden = personasHead.head.hidden = usage.personas.length === 0;
-    rooms.textContent = usage.rooms ? usageLine(usage.rooms) : "";
+    const roomFacts = usage.rooms ? roomsUsageFacts(usage.rooms) : [];
+    rooms.replaceChildren(
+      roomFacts.length > 0
+        ? h("dl", { class: "facts usage-facts" }, ...roomFacts.flatMap((fact) => [h("dt", {}, fact.label), h("dd", { class: "mono" }, fact.value)]))
+        : usage.rooms
+          ? h("p", { class: "hint" }, noRoomsUsageText)
+          : "",
+    );
   }
 
   host.append(head, lane, loading, ...body);

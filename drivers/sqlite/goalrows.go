@@ -83,6 +83,7 @@ type goalRow struct {
 	autoReason, autoCheckedAt, heldUntil, approvedBy, approvalNote   string
 	reply                                                            string
 	planAsked                                                        bool
+	branch                                                           string
 }
 
 func timeText(t time.Time) string {
@@ -132,7 +133,7 @@ func (r goalRow) restore() (domain.Goal, error) {
 	}
 	s.Brief, s.State, s.Plan, s.Problem, s.Note = r.brief, domain.GoalState(r.state), plan.input(), r.problem, r.note
 	s.AutoChecked, s.AutoReason, s.ApprovedBy, s.ApprovalNote = r.autoChecked, r.autoReason, domain.Approver(r.approvedBy), r.approvalNote
-	s.Reply, s.PlanAsked = r.reply, r.planAsked
+	s.Reply, s.PlanAsked, s.Branch = r.reply, r.planAsked, r.branch
 	if s.HeldUntil, err = parseTimeText(r.heldUntil); err != nil {
 		return domain.Goal{}, err
 	}

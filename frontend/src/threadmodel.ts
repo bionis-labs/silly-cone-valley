@@ -24,14 +24,12 @@ export function newConversationWarning(role: string): string {
   return "A new conversation forgets what this persona remembers and starts fresh. Finished work and its records stay.";
 }
 
-export const plainSendHint = "Enter sends, Shift Enter adds a line.";
-
 export function sendHint(thread: Thread, runtimeBlocked = false): string {
   if (runtimeBlocked && !thread.live) return "Claude Code cannot be used right now. Your message waits and is sent once it works again. Fix it on the Floor.";
   if (thread.live && !thread.takes_messages) return "It cannot take a message right now. Your message waits and is delivered as soon as it can take one.";
   if (thread.live && !thread.chat) return "It is working on a task. Your message goes into that run, and it reads it at its next step, unless it hands its work in first.";
   if (thread.live && thread.turn_running) return "It is answering now. Your message goes into that turn, and it reads it at its next step.";
-  return plainSendHint;
+  return "";
 }
 
 export function sentText(sent: Sent, who: string, intoTask = false): string {
@@ -53,10 +51,15 @@ export function suggestionsKey(suggestions: GoalSuggestion[], projects: Project[
   return JSON.stringify([suggestions, projects, answering, who, allowed]);
 }
 
+export function contextParts(thread: Pick<Thread, "context_tokens" | "context_window">, format: (n: number) => string): { count: string; rest: string } {
+  if (thread.context_tokens === 0) return { count: "", rest: "No turns yet" };
+  if (thread.context_window > 0) return { count: `${format(thread.context_tokens)} of ${format(thread.context_window)}`, rest: " before it compacts" };
+  return { count: format(thread.context_tokens), rest: " so far, compacted by the CLI when it gets long" };
+}
+
 export function contextText(thread: Pick<Thread, "context_tokens" | "context_window">, format: (n: number) => string): string {
-  if (thread.context_tokens === 0) return "No turns yet";
-  if (thread.context_window > 0) return `${format(thread.context_tokens)} of ${format(thread.context_window)} before it compacts`;
-  return `${format(thread.context_tokens)} so far, compacted by the CLI when it gets long`;
+  const { count, rest } = contextParts(thread, format);
+  return count + rest;
 }
 
 export function compactionText(result: string): string {

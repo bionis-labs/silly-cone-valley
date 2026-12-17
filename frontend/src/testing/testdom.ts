@@ -113,6 +113,13 @@ export class TestElement {
     this.children.push(...added);
   }
 
+  prepend(...nodes: (Child | string)[]) {
+    const before = this.children;
+    this.children = [];
+    this.append(...nodes);
+    this.children.push(...before);
+  }
+
   remove() {
     const parent = this.parent;
     if (parent === null) return;

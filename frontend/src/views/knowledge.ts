@@ -8,7 +8,7 @@ import { dateTime, tabTitle, visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
 import {
   actionsOf, deletedOf, deletedText, emptyBody, emptyTitle, entryFailedText, factsOf, groupsOf, inOrder, listView, newDraft, openEdit, presetOf, projectsOf, queryOf, queryString, restoredText, restoreFailed,
-  restoring, retiredText, retiredLabel, rootChipsOf, rowOf, savedText, staleLabel, stillRightPayload, stillRightText, switchLabel, tabsOf, undoLabel, withoutAuthor, knowledgePurpose, authorWords,
+  restoring, retiredText, retiredLabel, rootChipsOf, rowOf, savedText, staleLabel, stillRightPayload, stillRightText, switchLabel, tabsOf, undoLabel, withoutAuthor, authorWords,
   type Deleted, type Place, type Query, type Row,
 } from "../knowledgemodel.ts";
 import { refreshDelaysAfter } from "../recordsmodel.ts";
@@ -60,9 +60,10 @@ function rowNode(entry: KnowledgeEntry, row: Row, busy: boolean, stillRight: (en
   return h(
     "li",
     { class: row.dimmed ? "record-row knowledge-row knowledge-retired" : "record-row knowledge-row" },
-    h("a", { class: "row-title", href: hrefOf.knowledgeEntry(entry.id) }, bdi(visible(row.title))),
+    h("a", { class: "row-title", href: hrefOf.knowledgeEntry(entry.id), title: visible(row.title) }, bdi(visible(row.title))),
     h("span", { class: "chips" }, chip(row.level, "idle"), row.stale === "" ? null : chip(row.stale, "interrupted"), row.dimmed ? chip("Retired", "idle") : null, stale),
-    h("span", { class: "row-meta meta" }, bdi(visible(row.author)), " · ", h("time", { datetime: row.updated }, dateTime(row.updated))),
+    h("span", { class: "row-meta author" }, bdi(visible(row.author))),
+    h("time", { class: "row-meta when", datetime: row.updated }, dateTime(row.updated)),
     row.when === "" ? null : h("p", { class: "snippet" }, bdi(visible(row.when))),
     row.retired === "" ? null : h("p", { class: "row-meta problem" }, bdi(visible(row.retired))),
   );
@@ -83,7 +84,7 @@ export function mountKnowledge(host: HTMLElement, store: Store, filter: Knowledg
 
   const newButton = h("button", { type: "button", id: "knowledge-new", class: "primary" }, "New entry");
   const emptyNew = h("button", { type: "button", id: "knowledge-new-empty", class: "primary" }, "New entry");
-  const head = pageHead({ title: "Knowledge", purpose: knowledgePurpose, actions: [newButton] });
+  const head = pageHead({ title: "Knowledge", actions: [newButton] });
   const slot = h("div", { class: "knowledge-editor-slot" });
   const authorLine = h("p", { class: "row-meta", id: "knowledge-author", hidden: true });
   const tabs = h("nav", { class: "type-tabs", "aria-label": "Level" });
@@ -282,7 +283,7 @@ function stripNode(items: ReturnType<typeof factsOf>): HTMLElement {
     "dl",
     { class: "record-facts" },
     ...items.map((item) => {
-      const value: Child = item.time ? h("time", { datetime: item.time }, dateTime(item.time)) : item.href ? h("a", { href: item.href }, bdi(visible(item.text))) : bdi(visible(item.text));
+      const value: Child = item.time ? h("time", { datetime: item.time }, dateTime(item.time)) : item.href ? h("a", { href: item.href, title: item.text }, bdi(visible(item.text))) : bdi(visible(item.text));
       return h("div", {}, h("dt", {}, item.label), h("dd", {}, value));
     }),
   );
@@ -293,10 +294,11 @@ type EntryOutcome = "loading" | "failed" | "notfound" | "ok";
 export function mountKnowledgeEntry(host: HTMLElement, store: Store, id: string): () => void {
   const editButton = h("button", { type: "button", id: "knowledge-edit" }, "Edit");
   const stillRightButton = h("button", { type: "button", id: "knowledge-still-right" }, "Still right");
-  const retireButton = h("button", { type: "button", id: "knowledge-retire" }, "Retire");
+  const retireButton = h("button", { type: "button", id: "knowledge-retire", class: "quiet" }, "Retire");
   const restoreButton = h("button", { type: "button", id: "knowledge-restore" }, "Restore");
   const deleteButton = h("button", { type: "button", id: "knowledge-delete", class: "quiet-danger" }, "Delete");
   const head = pageHead({ title: "Loading…", actions: [editButton, stillRightButton, retireButton, restoreButton, deleteButton] });
+  head.className = "page-head record-head";
   const title = head.querySelector<HTMLElement>("h1")!;
   const headActions = head.children[head.children.length - 1] as HTMLElement;
   const chips = h("div", { class: "chips" });
@@ -500,7 +502,7 @@ export function mountKnowledgeEntry(host: HTMLElement, store: Store, id: string)
     reasonInput.value = reason;
     const parts: (HTMLElement | null)[] = [
         h("h2", { id: "knowledge-retire-title" }, "Retire this entry"),
-        h("p", { class: "hint", id: "knowledge-retire-hint" }, "Runs stop reading it. It stays here under Show retired, and you can restore it."),
+        h("p", { class: "hint", id: "knowledge-retire-hint" }, "Runs stop reading it."),
         h("div", { class: "field" }, h("label", { class: "field-label", for: "knowledge-retire-reason" }, "Why (optional, one line)"), reasonInput),
         problem === "" ? null : h("p", { class: "field-error", role: "alert" }, problem),
         h("div", { class: "actions" }, h("button", { type: "submit", id: "knowledge-retire-confirm", class: "primary" }, "Retire"), cancel),
@@ -543,6 +545,8 @@ export function mountKnowledgeEntry(host: HTMLElement, store: Store, id: string)
     undo.setAttribute("aria-disabled", String(deleted?.restoring === true));
     const wanted = deleted !== null || actions === null || editor !== null || retiring ? [] : [actions.edit ? editButton : null, actions.stillRight ? stillRightButton : null, actions.retire ? retireButton : null, actions.restore ? restoreButton : null, actions.remove ? deleteButton : null].filter((node): node is HTMLButtonElement => node !== null);
     for (const node of wanted) node.setAttribute("aria-disabled", String(working));
+    const mainAction = actions?.stillRight ? stillRightButton : actions?.restore ? restoreButton : editButton;
+    for (const node of [editButton, stillRightButton, restoreButton]) node.className = node === mainAction ? "primary" : "";
     if (wanted.length !== headActions.children.length || wanted.some((node, i) => headActions.children[i] !== node)) headActions.replaceChildren(...wanted);
     chips.replaceChildren(...(entry === null || deleted !== null ? [] : [entry.status === "retired" ? chip("Retired", "idle") : null, entry.stale && entry.status !== "retired" ? chip(staleLabel, "interrupted") : null]).filter((node): node is HTMLElement => node !== null));
     keepFocus(content, () => content.replaceChildren(...pageNodes()));
@@ -568,12 +572,11 @@ export function mountKnowledgeEntry(host: HTMLElement, store: Store, id: string)
     }
     const entry = detail.entry;
     const facts = factsOf(entry, { nameOf: (personaId) => store.nameOf(personaId), projectName: projectNameOf(store), taskTitle: (taskId) => store.taskById(taskId)?.title ?? null });
+    const present = (nodes: (HTMLElement | null)[]) => nodes.filter((node): node is HTMLElement => node !== null);
     return [
-      stripNode(facts),
-      retiring ? retireNode() : null,
-      editor !== null ? editor.node : textNode(entry),
-      historySlot(detail),
-    ].filter((node): node is HTMLElement => node !== null);
+      h("div", { class: "record-main" }, ...present([retiring ? retireNode() : null, editor !== null ? editor.node : textNode(entry), historySlot(detail)])),
+      h("aside", { class: "record-side", "aria-label": "About this entry" }, stripNode(facts)),
+    ];
   }
 
   render();

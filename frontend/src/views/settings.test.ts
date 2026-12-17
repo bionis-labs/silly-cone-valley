@@ -79,24 +79,21 @@ test("every choice of a group is a real radio input inside a fieldset with a leg
     const labels = group.find("label");
     assert.equal(labels.length, inputs.length);
     for (const label of labels) assert.ok(label.contains(host.find("input").find((input) => input.id === label.getAttribute("for"))!));
-    assert.ok(group.getAttribute("aria-describedby") !== null && host.find("p").some((paragraph) => paragraph.id === group.getAttribute("aria-describedby")));
   }
   assert.deepEqual(groups.map((group) => group.find("label").map((label) => label.textContent)), [["Match system", "Night", "Daylight"], ["Blue", "Violet", "Purple", "Plain black", "Graphite", "Laguna"], ["Match system", "Reduced", "Full"], ["Automatic", "Map", "List"]]);
 });
 
-test("each checkbox has a label that names it and a hint it is described by", () => {
+test("each checkbox is a switch with a label that names it", () => {
   const { host } = open();
   for (const id of ["settings-shortcuts", "settings-prefer-list", "settings-hands"]) {
     const input = box(host, id);
     assert.equal(input.getAttribute("type"), "checkbox");
     assert.equal(input.getAttribute("role"), "switch");
     assert.ok(host.find("label").some((node) => node.getAttribute("for") === id));
-    assert.ok(host.find("p").some((paragraph) => paragraph.id === input.getAttribute("aria-describedby")));
   }
   assert.equal(host.find("label").find((node) => node.getAttribute("for") === "settings-shortcuts")!.textContent, "Use single-key shortcuts");
   assert.equal(host.find("label").find((node) => node.getAttribute("for") === "settings-prefer-list")!.textContent, "Prefer the list view of the Floor");
   assert.equal(host.find("label").find((node) => node.getAttribute("for") === "settings-hands")!.textContent, "Hand cursors");
-  assert.equal(host.find("p").find((paragraph) => paragraph.id === "settings-hands-hint")!.textContent, "Draw a pixel-art hand instead of your pointer on every page. Text fields keep their text cursor. Off uses your normal cursor.");
 });
 
 test("with nothing stored the page shows the defaults", () => {
@@ -269,13 +266,6 @@ test("the three size buttons are described by the current size, so a screen read
   const { host } = open();
   for (const label of ["Make text smaller", "Make text larger", "Reset text size"]) assert.equal(button(host, label).getAttribute("aria-describedby"), "settings-text-size-value", label);
   assert.ok(host.find("span").some((node) => node.id === "settings-text-size-value"));
-});
-
-test("the shortcuts hint names the Floor's and the Tasks page's keys in plain sentences and says what keeps working", () => {
-  const { host } = open();
-  const hint = host.find("p").find((node) => node.id === "settings-shortcuts-hint")!.textContent;
-  assert.match(hint, /^M, N, O, L, D, Q, E, 0, plus, minus and the question mark on the Floor map; M, N, Shift N and F on a task card; C for the chat with the host; /);
-  assert.match(hint, /The arrow keys, Page Up, Page Down, Home, End and Escape keep working\.$/);
 });
 
 test("the page writes no markup and keeps storage to the preferences module", () => {

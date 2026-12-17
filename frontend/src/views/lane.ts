@@ -8,11 +8,13 @@ function laneMessage(lane: Lane): string {
   return laneLabel(lane.reason);
 }
 
-export const laneNeeds = (lane: Lane | undefined): string => (lane?.reason === "login" ? "Sign in with the claude command in a terminal, then confirm here." : "");
+const loginSteps = ["Sign in with the ", "claude", " command in a terminal, then confirm here."] as const;
+
+export const laneNeeds = (lane: Lane | undefined): string => (lane?.reason === "login" ? loginSteps.join("") : "");
 
 export function laneButtons(store: Store, lane: Lane, problem: HTMLElement, settled: () => void = () => {}): HTMLButtonElement[] {
-  const act = (label: string, work: () => Promise<unknown>, done: string) => {
-    const button = h("button", { type: "button" }, label);
+  const act = (label: string, work: () => Promise<unknown>, done: string, tone = "") => {
+    const button = h("button", { type: "button", class: tone }, label);
     button.addEventListener("click", async () => {
       button.disabled = true;
       problem.hidden = true;
@@ -30,9 +32,9 @@ export function laneButtons(store: Store, lane: Lane, problem: HTMLElement, sett
     return button;
   };
   if (!lane.paused) return [act("Pause new runs", holdLane, "New runs stay paused until you resume them.")];
-  if (lane.reason === "login") return [act("I signed in again", confirmLogin, "New runs can start again.")];
-  if (lane.reason === "owner") return [act("Resume new runs", resumeLane, "New runs can start again.")];
-  return [act("Pause new runs", holdLane, "New runs stay paused until you resume them."), act("Start new runs now", resumeLane, "New runs can start again.")];
+  if (lane.reason === "login") return [act("I signed in again", confirmLogin, "New runs can start again.", "primary")];
+  if (lane.reason === "owner") return [act("Resume new runs", resumeLane, "New runs can start again.", "primary")];
+  return [act("Pause new runs", holdLane, "New runs stay paused until you resume them.", "quiet"), act("Start new runs now", resumeLane, "New runs can start again.", "primary")];
 }
 
 export function renderLane(host: HTMLElement, store: Store) {
@@ -51,7 +53,7 @@ export function renderLane(host: HTMLElement, store: Store) {
   const detail = laneNeeds(lane);
   host.replaceChildren(
     h("p", { role: "status" }, laneMessage(lane)),
-    h("p", { class: "row-meta", hidden: !detail }, detail),
+    h("p", { class: "row-meta", hidden: !detail }, ...(detail === "" ? [] : [loginSteps[0], h("code", {}, loginSteps[1]), loginSteps[2]])),
     h("div", { class: "actions" }, ...buttons),
     problem,
   );

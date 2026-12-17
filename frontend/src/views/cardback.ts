@@ -10,14 +10,12 @@ export function createCardFlip(item: HTMLElement, head: HTMLElement, front: HTML
   const backId = `record-${personaId}`;
   const toggle = h("button", { type: "button", class: "trade-toggle", id: toggleId, "aria-controls": backId, "aria-labelledby": `${toggleId} ${nameId}` }, FLIP_TO_BACK);
   const facts = h("dl", { class: "trade-facts" });
-  const note = h("p", { class: "hint trade-note" });
-  const back = h("div", { class: "trade-face trade-back", id: backId, role: "group", "aria-labelledby": `${backId}-title`, hidden: true }, h("h3", { class: "trade-title", id: `${backId}-title` }, "Record"), facts, note);
+  const back = h("div", { class: "trade-face trade-back", id: backId, role: "group", "aria-labelledby": `${backId}-title`, hidden: true }, h("h3", { class: "trade-title", id: `${backId}-title` }, "Record"), facts);
   let flipped = false;
 
   function paint() {
     const record = source.read(personaId);
     facts.replaceChildren(...record.facts.flatMap((fact) => [h("dt", {}, fact.label), h("dd", {}, fact.value)]));
-    note.textContent = record.note;
   }
 
   function flip(next: boolean) {

@@ -121,8 +121,8 @@ func TestStandupWalk_StandupNowListsTheShippedGoalWithItsReceiptsLinksTheDecisio
 	require.Equal(t, "engine", first.Record.Author)
 	shipped := section(first.Body, "Shipped")
 	require.Contains(t, shipped, "Goal "+submitted.ID+": "+hostBrief)
-	require.Contains(t, shipped, "Branch scv/goal-"+submitted.ID)
-	require.Contains(t, shipped, "Compare https://github.com/acme/demo/compare/main...scv/goal-"+submitted.ID)
+	require.Contains(t, shipped, "Branch "+submitted.Branch)
+	require.Contains(t, shipped, "Compare https://github.com/acme/demo/compare/main..."+submitted.Branch)
 
 	var listed, unlisted []string
 	for _, tk := range ready.Goal.Tasks {

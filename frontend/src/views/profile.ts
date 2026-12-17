@@ -2,7 +2,7 @@ import { fetchSettings, isSessionEnded, messageOf, type EngineSettings, type Per
 import { personaBust } from "../bust.ts";
 import { announce, bdi, h } from "../dom.ts";
 import { stateLabel, tabTitle, visible } from "../format.ts";
-import { factsOfRole, historyOf, memoryRows, modelRows, policyGroups, policyIntro, setBeforeStart, type SettingRow } from "../profilemodel.ts";
+import { factsOfRole, historyOf, memoryRows, modelRows, shellWarning, type SettingRow } from "../profilemodel.ts";
 import { modelOverrideNote } from "../personaeditmodel.ts";
 import { renameForm, type RenameHooks } from "../roster.ts";
 import { hrefOf } from "../router.ts";
@@ -16,6 +16,7 @@ import { createLookEditor, personaLook } from "./lookeditor.ts";
 import { memoryPanel } from "./memory.ts";
 import { createPersonaSettings, type PersonaSettings } from "./personasettings.ts";
 import { createPendingLine } from "./pending.ts";
+import { sectionNav, type NavPart } from "./sectionnav.ts";
 import { emptyState, pageHead, skeleton } from "./ui.ts";
 
 
@@ -34,7 +35,7 @@ function fact(label: string, ...value: (Node | string)[]): HTMLElement[] {
 }
 
 function settingFacts(rows: SettingRow[]): HTMLElement {
-  const meta = (row: SettingRow) => h("span", { class: "row-meta" }, row.note === "" ? " " : ` ${row.note} `, "Set with ", h("code", {}, row.variable), ".");
+  const meta = (row: SettingRow) => h("span", { class: "row-meta" }, " Set with ", h("code", {}, row.variable), ".");
   return h("dl", { class: "facts" }, ...rows.flatMap((row) => fact(row.label, h("span", { class: "mono" }, row.value), meta(row))));
 }
 
@@ -52,12 +53,20 @@ function settingsPart(kind: SettingsPart["kind"], heading: HTMLElement): Setting
   };
 }
 
+const profileParts: NavPart[] = [
+  { id: "profile-identity", title: "Conversation", parts: [{ id: "profile-brief", title: "Brief" }, { id: "profile-history", title: "History" }] },
+  { id: "profile-lookdesk", title: "Look and desk", parts: [{ id: "profile-look", title: "Look" }, { id: "profile-desk", title: "Desk" }] },
+  { id: "profile-settings", title: "Settings", parts: [{ id: "profile-model", title: "Model defaults" }, { id: "profile-permissions", title: "Permissions" }] },
+  { id: "profile-memory", title: "Memory", parts: [{ id: "profile-memory-defaults", title: "Memory defaults" }] },
+];
+
 export type ProfileHooks = RenameHooks & { sendHome?: (persona: Persona) => Promise<string> };
 
 export function mountProfile(host: HTMLElement, store: Store, personaId: string, hooks: ProfileHooks, scrollTo?: "memory" | "skills"): () => void {
   const conversationLink = h("a", { class: "link-button quiet", href: hrefOf.persona(personaId) }, "Open conversation");
   const settingsLink = h("a", { class: "link-button quiet", href: hrefOf.settings }, "Engine settings");
   const head = pageHead({ title: "Profile", purpose: "", actions: [conversationLink, settingsLink] });
+  head.className = "page-head record-head profile-page-head";
   const title = head.querySelector<HTMLElement>("h1")!;
   const purpose = head.querySelector<HTMLElement>("p")!;
   const intro = { set hidden(value: boolean) { conversationLink.hidden = settingsLink.hidden = value; } };
@@ -66,8 +75,10 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
   gone.hidden = true;
   const loading = skeleton(3, "Loading the profile");
   const away = createAwayNote(store, personaId, () => title.focus({ preventScroll: true }));
-  const sections = h("div", { class: "profile-sections", hidden: true });
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), head, loading, gone, away.node, sections);
+  const sections = h("div", { class: "profile-sections" });
+  const nav = sectionNav("Profile sections", hrefOf.profile(personaId), profileParts);
+  const layout = h("div", { class: "settings-layout profile-layout", hidden: true }, nav.node, sections);
+  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), head, loading, gone, away.node, layout);
 
   const closers: (() => void)[] = [];
   let refresh: ((persona: Persona) => void) | null = null;
@@ -76,7 +87,6 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
   let closed = false;
   let latest = 0;
   let parts: SettingsPart[] = [];
-  let paintPolicy: () => void = () => {};
   let editor: PersonaSettings | null = null;
 
   function paintSettings() {
@@ -100,7 +110,6 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
       settings = data;
       for (const part of parts) part.retry.hidden = true;
       paintSettings();
-      paintPolicy();
       editor?.setSettings(settings);
       if (from !== null) {
         announce("Engine settings loaded.");
@@ -117,7 +126,6 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
         part.retry.hidden = false;
         part.body.replaceChildren();
       }
-      paintPolicy();
       announce(problem);
     } finally {
       for (const part of parts) part.retry.disabled = false;
@@ -151,7 +159,6 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     );
     const roleText = h("span", {}, facts.title);
     const jobText = h("span", {}, facts.job);
-    const usesText = h("p", {}, facts.uses);
     let headBust = personaBust(persona, "md", "idle");
     let headLook = JSON.stringify(persona.look ?? null);
     const titleTerm = h("dt", { hidden: true }, "Title");
@@ -159,6 +166,7 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     const sendHome = h("button", { type: "button", class: "send-home quiet-danger", id: "profile-send-home" }, "Send home");
     const hostNote = h("p", { class: "hint host-note", id: "profile-host-note", hidden: true });
     const sendHomeProblem = h("p", { class: "field-error", id: "profile-send-home-problem", hidden: true });
+    const danger = h("div", { class: "profile-danger" }, h("div", { class: "actions" }, sendHome), sendHomeProblem);
     runInPlace(sendHome, sendHomeProblem, async () => (await hooks.sendHome?.(store.personaOf(personaId) ?? persona)) ?? "", () => away.node.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }));
     const pending = createPendingLine(store, "profile", () => title.focus({ preventScroll: true }));
     const briefEditor = createBriefEditor(persona.id, hooks.onError);
@@ -167,19 +175,18 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     const historyFacts = h("dl", { class: "facts" });
     const latestRun = h("p", { class: "hint" });
     const brief = part("profile-brief", "Brief", briefEditor.node);
-    const history = part("profile-history", "History", h("p", { class: "hint" }, "Counted over every run the engine has recorded."), historyFacts, latestRun);
+    const history = part("profile-history", "History", historyFacts, latestRun);
     const identity = section(
       "profile-identity",
       "Conversation",
       h("div", { class: "profile-head" }, headBust, h("dl", { class: "facts" }, ...fact("Name", nameText), titleTerm, titleValue, ...fact("Role", roleText), ...fact("What it does", jobText))),
       form.form,
       renameProblem,
-      h("div", { class: "actions" }, sendHome),
-      sendHomeProblem,
       pending.element,
       hostNote,
       brief.node,
       history.node,
+      danger,
     );
 
     const lookPart = part("profile-look", "Look");
@@ -216,21 +223,15 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     closers.push(editor.close);
     editor.setSettings(settings);
 
-    const modelDefaults = part("profile-model", "Model defaults", h("p", { class: "hint" }, setBeforeStart), tierNote, usesText);
-    const memoryDefaults = part("profile-memory-defaults", "Memory defaults", h("p", { class: "hint" }, setBeforeStart));
+    const modelDefaults = part("profile-model", "Model defaults", tierNote);
+    const memoryDefaults = part("profile-memory-defaults", "Memory defaults");
     parts = [settingsPart("model", modelDefaults.heading), settingsPart("memory", memoryDefaults.heading)];
     const [modelPart, memoryPart] = parts;
     modelDefaults.node.append(modelPart.body, modelPart.problem, modelPart.actions);
     memoryDefaults.node.append(memoryPart.body, memoryPart.problem, memoryPart.actions);
     for (const each of parts) each.retry.addEventListener("click", () => void loadSettings(each.heading));
 
-    const policyBox = h("div", { class: "policy" });
-    const policyLead = h("p", { class: "hint" }, policyIntro);
-    paintPolicy = () => {
-      policyLead.textContent = policyIntro;
-      policyBox.replaceChildren(...policyGroups(settings).flatMap((group) => [h("h4", {}, group.title), h("p", { class: "hint" }, group.lead), h("ul", { class: "plain" }, ...group.items.map((item) => h("li", {}, item)))]));
-    };
-    const permissions = part("profile-permissions", "Permissions", policyLead, policyBox);
+    const permissions = part("profile-permissions", "Permissions", h("p", { class: "hint" }, shellWarning));
     const settingsSection = section("profile-settings", "Settings", editor.node, modelDefaults.node, permissions.node);
 
     const memoryOf = memoryPanel(persona.id);
@@ -250,6 +251,7 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
       form.form.hidden = !store.can("persona.rename");
       const isHost = current.role === "host";
       sendHome.hidden = isHost || hooks.sendHome === undefined || !store.can("persona.dismiss");
+      danger.hidden = sendHome.hidden;
       hostNote.hidden = !isHost;
       hostNote.textContent = isHost ? hostStaysText(current.name) : "";
       pending.show(current, store.roster);
@@ -258,7 +260,6 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
         const now = factsOfRole(role);
         roleText.textContent = now.title;
         jobText.textContent = now.job;
-        usesText.textContent = now.uses;
         paintSettings();
       }
       briefEditor.setName(current.name);
@@ -301,7 +302,7 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
       purpose.hidden = !sentHome;
       shownTitle = null;
       gone.hidden = notYet || sentHome;
-      sections.hidden = true;
+      layout.hidden = true;
       intro.hidden = true;
       return;
     }
@@ -309,7 +310,7 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     gone.hidden = true;
     head.hidden = false;
     loading.hidden = true;
-    sections.hidden = false;
+    layout.hidden = false;
     intro.hidden = false;
     if (refresh === null) {
       refresh = build(persona);
@@ -319,19 +320,22 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     if (persona.name !== shownTitle) {
       shownTitle = persona.name;
       title.textContent = persona.name;
+      title.setAttribute("title", persona.name);
       document.title = tabTitle(`${persona.name}, profile`);
     }
     purpose.hidden = false;
-    purpose.textContent = `${factsOfRole(persona.role).title}. A change applies from the next run.`;
+    purpose.textContent = factsOfRole(persona.role).title;
     refresh(persona);
   }
 
   render();
+  const unwatch = nav.watch(sections);
   void store.refreshUsage();
   const unfollowUsage = store.followUsage();
   const stop = store.subscribe(render);
   return () => {
     closed = true;
+    unwatch();
     stop();
     unfollowUsage();
     for (const close of closers) close();

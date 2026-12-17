@@ -4,7 +4,6 @@ export const SHOWN = 10;
 export const EMPTY_TEXT = "Nobody has played Always Blue yet.";
 export const UNREAD_TEXT = "The board could not be read.";
 export const LOADING_TEXT = "Loading the board.";
-export const RULE_TEXT = "One player throws until the first yellow and the others chant. Best is the most blue throws a player made as the thrower in one game.";
 export const CAPTION = "Always Blue, ranked by best game";
 
 export type BoardRow = { rank: number; id: string; name: string; best: number };

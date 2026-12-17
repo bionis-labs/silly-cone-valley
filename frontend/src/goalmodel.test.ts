@@ -3,8 +3,8 @@ import { test } from "node:test";
 import type { Goal, Receipt, Task } from "./api.ts";
 import { decodeEvent } from "./events.ts";
 import {
-  applyGoalEvent, categoryResultLabel, dependencyTitles, waitingNote, droppedNote, findingPlace, firstLine, goalIdOf, goalStateLabel, goalStateTone, goalTaskStateLabel, goalsNeedingYou,
-  needOf, kindLabel, openTasksOf, taskButton, partitionTasks, tasksNeedingYou, taskNeedText, progressOf, progressText, progressMeterLabel, countText, hasRepositoryWork, hasResearch, mergeVerb, publishedDoneText, publishedTasks, readyText, shipIntro, reviewVerdictLabel, sentence, severityInfo, splitReceipts, taskNeedsYou, guardNotes,
+  applyGoalEvent, briefBeyondTitle, categoryResultLabel, clampTitle, dependencyTitles, waitingNote, droppedNote, findingPlace, firstLine, goalIdOf, goalTitle, goalTitleFull, goalStateLabel, goalStateTone, goalTaskStateLabel, goalsNeedingYou,
+  needOf, kindLabel, openTasksOf, taskButton, partitionTasks, tasksNeedingYou, taskNeedText, progressOf, progressText, progressMeterLabel, countText, hasRepositoryWork, hasResearch, publishedDoneText, publishedTasks, readyText, shipIntro, reviewVerdictLabel, sentence, severityInfo, splitReceipts, taskNeedsYou, guardNotes,
 } from "./goalmodel.ts";
 
 const goal = (extra: Partial<Goal> = {}): Goal => ({
@@ -58,6 +58,28 @@ test("a sentence starts with a capital letter and an empty one stays empty", () 
 test("the title of a goal is the first line of its brief", () => {
   assert.equal(firstLine("  Add a /version endpoint\nwith a test"), "Add a /version endpoint");
   assert.equal(firstLine(""), "");
+});
+
+test("a long first line is clamped at a word boundary with an ellipsis, and the full line stays available", () => {
+  const long = "Add a version endpoint to the public API so that deploy tooling can read the running build and compare it with the release";
+  const title = goalTitle(long);
+  assert.ok([...title].length <= 91, title);
+  assert.ok(title.endsWith("…"));
+  assert.ok(long.startsWith(title.slice(0, -1)), "the clamped title is a prefix of the line");
+  assert.ok(!/\s…$/.test(title), "no dangling space before the ellipsis");
+  assert.equal(long[title.length - 1], " ", "it ends on a whole word");
+  assert.equal(goalTitleFull(long), long);
+  assert.equal(goalTitle("Short title\nand a body"), "Short title");
+  assert.equal(goalTitle("   "), "Untitled goal");
+  assert.equal(clampTitle("x".repeat(200)), `${"x".repeat(90)}…`, "an unbroken line is cut at the limit");
+});
+
+test("the goal section shows only when the brief holds more than the title", () => {
+  assert.equal(briefBeyondTitle("Add a /version endpoint"), false);
+  assert.equal(briefBeyondTitle("  Add a /version endpoint \n"), false);
+  assert.equal(briefBeyondTitle("Add a /version endpoint\nwith a test"), true);
+  assert.equal(briefBeyondTitle("word ".repeat(40)), true, "a single clamped line is shown in full below");
+  assert.equal(briefBeyondTitle(""), false);
 });
 
 const member = (id: string) => ({ task_id: id, key: id, title: `Task ${id}`, state: "ready", persona_id: "", attempts: 0, attention: "" });
@@ -116,8 +138,6 @@ test("a goal with research says so in its ready, ship and running texts, and a g
   assert.equal(readyText(mixed), "Every task is done. The research is in Records. The goal is ready to push.");
   assert.equal(shipIntro(code), "Every task is merged into");
   assert.equal(shipIntro(mixed), "Every code and document task is merged into");
-  assert.equal(mergeVerb(code), "They merge into");
-  assert.equal(mergeVerb(mixed), "Code and document tasks merge into");
   assert.equal(hasRepositoryWork([{ kind: "research" }]), false);
   assert.equal(hasRepositoryWork(mixed), true);
   assert.equal(hasResearch(code), false);

@@ -1,5 +1,5 @@
 import { answerAsk, ApiError, dismissAsk, messageOf } from "../api.ts";
-import { checkAnswer, deadlineText, headingParts, initialDraft, isRecommended, keysHint, NOTE_LIMIT, OPTION_KEYS, optionKeyIndex, OTHER_LIMIT, outcomeOf, routeHint, sentText, statusText, type Ask, type AskDraft, type AskQuestion, type Verdict } from "../askmodel.ts";
+import { checkAnswer, deadlineText, headingParts, initialDraft, isRecommended, NOTE_LIMIT, OPTION_KEYS, optionKeyIndex, OTHER_LIMIT, outcomeOf, routeHint, sentText, statusText, type Ask, type AskDraft, type AskQuestion, type Verdict } from "../askmodel.ts";
 import { personaBust } from "../bust.ts";
 import { announce, bdi, chip, h, keepFocus, partNode, type Child } from "../dom.ts";
 import { clockTime, visible } from "../format.ts";
@@ -18,6 +18,7 @@ export type AskDialogOptions = {
   level: HeadingLevel;
   sent?: (ask: Ask) => void;
   escape?: () => void;
+  rail?: boolean;
 };
 
 export type AskDialog = {
@@ -128,7 +129,6 @@ function itemField(question: AskQuestion, group: string, legendId: string): Item
     "fieldset",
     { class: "ask-item", "data-preview": previews ? "true" : undefined },
     h("legend", { id: legendId }, question.header === "" ? null : h("strong", {}, bdi(visible(question.header)), ": "), bdi(visible(question.question))),
-    question.multi ? h("p", { class: "hint" }, "Choose any that apply.") : null,
     h(
       "div",
       { class: "ask-choices" },
@@ -268,7 +268,26 @@ export function createAskDialog(store: Store, initial: Ask, options: AskDialogOp
       "header",
       { class: "ask-head" },
       personaBust(store.bustOf(ask.personaId), "sm", ask.state === "open" ? "waiting" : "idle"),
-      h("div", { class: "ask-title" }, heading, h("p", { class: "ask-meta" }, h("time", { datetime: ask.askedAt }, clockTime(ask.askedAt, now)), ", ", ...contextOf(store, ask))),
+      h("div", { class: "ask-title" }, heading, options.rail ? null : h("p", { class: "ask-meta" }, h("time", { datetime: ask.askedAt }, clockTime(ask.askedAt, now)), ", ", ...contextOf(store, ask))),
+    );
+  }
+
+  function factsRail(): HTMLElement {
+    const now = store.now();
+    const deadline = ask.state === "open" ? deadlineText(ask, now) : "";
+    const fact = (label: string, ...value: Child[]) => h("div", {}, h("dt", {}, label), h("dd", {}, ...value));
+    return h(
+      "aside",
+      { class: "record-side", "aria-label": ask.body.kind === "plan" ? "About this plan" : "About this question" },
+      h(
+        "dl",
+        { class: "record-facts" },
+        fact("From", h("a", { href: hrefOf.persona(ask.personaId) }, bdi(name()))),
+        fact("Asked", h("time", { datetime: ask.askedAt }, clockTime(ask.askedAt, now))),
+        fact("Where", h("span", {}, ...contextOf(store, ask))),
+        ask.state === "open" ? fact("Status", chip(statusText(ask, nameOf), ask.blocking || ask.colleague?.waits === "hire" ? "signal" : "live")) : null,
+        deadline === "" ? null : fact("Deadline", deadline),
+      ),
     );
   }
 
@@ -305,7 +324,7 @@ export function createAskDialog(store: Store, initial: Ask, options: AskDialogOp
     note = h("textarea", { id: noteId, class: "ask-note", rows: 2, maxlength: NOTE_LIMIT, autocomplete: "off" });
     problem = h("p", { class: "field-error", id: `${key}-problem`, role: "alert", hidden: true });
     const body: Child[] = [
-      h("p", { class: "ask-status" }, chip(statusText(ask, nameOf), ask.blocking || ask.colleague?.waits === "hire" ? "signal" : "live"), deadline === "" ? null : h("span", { class: "row-meta" }, deadline)),
+      options.rail ? null : h("p", { class: "ask-status" }, chip(statusText(ask, nameOf), ask.blocking || ask.colleague?.waits === "hire" ? "signal" : "live"), deadline === "" ? null : h("span", { class: "row-meta" }, deadline)),
       holdsOf(store, ask) === "" ? null : holdsLine(store, heldBy(store, ask.personaId, ask.taskId)),
       ask.why.trim() === "" ? null : h("p", { class: "ask-why" }, h("strong", {}, "Why: "), bdi(visible(ask.why))),
       hint === "" ? null : h("p", { class: "hint ask-route" }, bdi(hint)),
@@ -324,7 +343,6 @@ export function createAskDialog(store: Store, initial: Ask, options: AskDialogOp
         note,
         problem,
         h("div", { class: "actions" }, sendButton, dismiss),
-        h("p", { class: "hint ask-keys" }, keysHint(Math.max(...fields.map(({ inputs }) => inputs.length)), options.escape !== undefined)),
       );
     } else {
       fields = [];
@@ -357,17 +375,22 @@ export function createAskDialog(store: Store, initial: Ask, options: AskDialogOp
       element.dataset.kind = ask.body.kind;
       element.dataset.state = ask.state;
       element.dataset.blocking = String(ask.blocking);
+      if (options.rail) element.dataset.layout = "page";
       const head = header();
+      const place = (children: (Child | false | null | undefined)[]): (Node | string)[] => {
+        const kept = children.filter((child): child is Node | string => child !== null && child !== undefined && child !== false);
+        return options.rail ? [head, h("div", { class: "record ask-record" }, h("div", { class: "record-main" }, ...kept), factsRail())] : [head, ...kept];
+      };
       if (ask.state !== "open") {
         fields = [];
         note = null;
         problem = null;
         buttons = [];
-        element.replaceChildren(head, ...closedBody().filter((child): child is Node | string => child !== null && child !== undefined && child !== false));
+        element.replaceChildren(...place(closedBody()));
         return;
       }
       const draft = wasOpen ? readDraft() : store.askDrafts.get(ask);
-      element.replaceChildren(head, ...openBody().filter((child): child is Node | string => child !== null && child !== undefined && child !== false));
+      element.replaceChildren(...place(openBody()));
       writeDraft(draft);
     });
     ownEnter = new Set<unknown>([note, ...buttons, ...element.querySelectorAll("a[href]")]);

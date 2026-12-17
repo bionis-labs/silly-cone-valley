@@ -33,7 +33,7 @@ func cleanAbsolute(path string) error {
 	return nil
 }
 
-func (g *Git) OpenGoalBranch(ctx context.Context, goal domain.GoalID, repository domain.Repository, rootBase domain.GitHash) (string, error) {
+func (g *Git) OpenGoalBranch(ctx context.Context, branch domain.Branch, repository domain.Repository, rootBase domain.GitHash) (string, error) {
 	root := repository.String()
 	if err := cleanAbsolute(root); err != nil {
 		return "", err
@@ -46,11 +46,11 @@ func (g *Git) OpenGoalBranch(ctx context.Context, goal domain.GoalID, repository
 	if !g.commitExists(ctx, repository, rootBase) {
 		return "", fmt.Errorf("%w: %s", task.ErrBaseMissing, rootBase)
 	}
-	if !g.branchExists(ctx, repository, goal.Branch()) {
-		_, _, err := g.run(ctx, invocation{dir: root, retryOnLock: true}, "update-ref", "-m", "scv: goal branch", "refs/heads/"+goal.Branch().String(), rootBase.String(), zeroOID)
+	if !g.branchExists(ctx, repository, branch) {
+		_, _, err := g.run(ctx, invocation{dir: root, retryOnLock: true}, "update-ref", "-m", "scv: goal branch", "refs/heads/"+branch.String(), rootBase.String(), zeroOID)
 		return root, err
 	}
-	tip, err := g.Tip(ctx, root, goal.Branch())
+	tip, err := g.Tip(ctx, root, branch)
 	if err != nil {
 		return "", fmt.Errorf("gitrepo: read the goal branch of %s: %w", root, err)
 	}
@@ -59,7 +59,7 @@ func (g *Git) OpenGoalBranch(ctx context.Context, goal domain.GoalID, repository
 		return "", err
 	}
 	if !descends {
-		return "", fmt.Errorf("%w: %s", ErrGoalDiverged, goal.Branch())
+		return "", fmt.Errorf("%w: %s", ErrGoalDiverged, branch)
 	}
 	return root, nil
 }
@@ -282,8 +282,8 @@ func (g *Git) Advance(ctx context.Context, root string, branch domain.Branch, fr
 	return err
 }
 
-func (g *Git) RetireGoalBranch(ctx context.Context, repository domain.Repository, goal domain.GoalID, merged domain.GitHash) (bool, error) {
-	root, branch := repository.String(), goal.Branch()
+func (g *Git) RetireGoalBranch(ctx context.Context, repository domain.Repository, branch domain.Branch, merged domain.GitHash) (bool, error) {
+	root := repository.String()
 	_, unlock, err := g.lock(ctx, repository)
 	if err != nil {
 		return false, err

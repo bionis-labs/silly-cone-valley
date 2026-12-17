@@ -1,6 +1,7 @@
 import { pageClock, type AgeClock } from "../age.ts";
-import { levelOf, meaningOf, reviewLevels } from "../reviewmodel.ts";
+import { reviewLevels } from "../reviewmodel.ts";
 import { createTask, inputMessage, recheckTask, startTask, type Board, type Task, type TaskLabels } from "../api.ts";
+import { capped, moreLabel, newestFirst, overLimit, RECENT_SHOWN } from "../boardcap.ts";
 import { applyFilters, checkFact, filterCount, goalsOnTasks, groupByProject, groupByStage, isFiltering, needsYouCount, noFilters, offBoardOf, offersFor, offGroup, ownersOnTasks, personasOnTasks, reviewFacts, sizeFact, stageOf, stages, taskSizes, workTypeFact, workTypes, type BoardFilters, type Fact, type Offer } from "../board.ts";
 import { claimsEmpty, claimsOf, claimsSummary, claimsToggleLabelOf, markLabel, morePatternsText, pairsShownPerGroup, partnersOf, partnersText, patternsText, tooManyText, type Claims } from "../claimsmodel.ts";
 import { commandOf, edgeFrom, headingKey, landingAfter, needStep, shiftOutcome, stepFrom, stopsOf, whereIs, type Column, type Where } from "../boardnav.ts";
@@ -8,7 +9,7 @@ import { personaBust } from "../bust.ts";
 import { announce, chip, fillSelect, h, iconChip, keepFocus } from "../dom.ts";
 import { attentionLabel, lines } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
-import { countText, dependencyTitles, tasksNeedingYou, goalStateLabel, goalTitle, goalStateTone, goalTaskStateLabel, partitionTasks, progressOf, progressText, sentence, taskButton, waitingNote, type TaskGroup } from "../goalmodel.ts";
+import { countText, dependencyTitles, tasksNeedingYou, goalStateLabel, goalTitle, goalTitleFull, goalStateTone, goalTaskStateLabel, partitionTasks, progressOf, progressText, sentence, taskButton, waitingNote, type TaskGroup } from "../goalmodel.ts";
 import { sitePrefs, type PrefStore } from "../prefs.ts";
 import { hrefOf, replaceHash } from "../router.ts";
 import type { Store } from "../store.ts";
@@ -124,7 +125,7 @@ function goalGroup(group: TaskGroup, store: Store, check: (task: Task) => void, 
     h(
       "div",
       { class: "goal-task-head" },
-      h("h3", {}, h("a", { class: "row-title", href: hrefOf.goal(group.goalId) }, title)),
+      h("h3", {}, h("a", { class: "row-title", href: hrefOf.goal(group.goalId), title: goal && goalTitleFull(goal.brief) !== title ? goalTitleFull(goal.brief) : undefined }, title)),
       goal ? h("span", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), progress ? chip(progressText(progress), "idle") : null) : null,
     ),
     h("ul", { class: "goal-tasks", "data-arrivals": "goal-tasks" }, ...group.tasks.map((task) => goalTaskItem(task, store, check, claim))),
@@ -148,6 +149,8 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   let anchor: Where | null = null;
   let moved: { id: string; state: Task["state"] } | null = null;
   let dragColumns: DragColumn[] = [];
+  const expandedDone = new Set<string>();
+  const goalBoardKey = "goal-board";
   const nodes = new Map<string, CardNodes>();
   const ages = createAges(clock);
   const headings = new Map<string, HTMLElement>();
@@ -163,12 +166,11 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   const workType = h("select", { id: "task-work-type", name: "work_type" });
   const owner = h("select", { id: "task-owner", name: "owner" });
   const size = h("select", { id: "task-size", name: "size" });
-  const review = h("select", { id: "task-review", name: "review", "aria-describedby": "task-review-meaning" });
-  const reviewMeaning = h("p", { class: "hint", id: "task-review-meaning" }, meaningOf("full"));
+  const review = h("select", { id: "task-review", name: "review" });
   const submit = h("button", { type: "submit", class: "primary" }, "Create task");
   const cancelForm = h("button", { type: "button", class: "quiet", id: "task-form-cancel" }, "Cancel");
   const toggle = h("button", { type: "button", class: "primary", id: "task-new", "aria-expanded": "false", "aria-controls": "task-form" }, "New task");
-  const head = pageHead({ title: "Tasks", purpose: "Every task of every goal, by where it stands.", actions: [toggle] });
+  const head = pageHead({ title: "Tasks", actions: [toggle] });
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const noProjects = h("p", { class: "hint", hidden: true }, "Add a project first, then give it tasks. ", h("a", { href: hrefOf.projects }, "Go to Projects"));
   const board = h("div", { class: "board" });
@@ -225,30 +227,17 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     h("div", { class: "filter-switches" }, h("label", { class: "choice", for: "board-needs-you" }, filterNeeds, "Needs you only ", needsCount), claimsLabel, clearAll),
   );
 
+  const field = (label: string, control: HTMLElement) => h("div", { class: "field" }, h("label", { class: "field-label", for: control.id }, label), control);
   const form = h(
     "form",
-    { class: "panel", id: "task-form", hidden: true },
-    h("label", { class: "field-label", for: "task-project" }, "Project"),
-    project,
-    h("label", { class: "field-label", for: "task-title" }, "Title"),
-    title,
-    h("label", { class: "field-label", for: "task-objective" }, "What should be true when it is done"),
-    objective,
-    h("label", { class: "field-label", for: "task-criteria" }, "Acceptance criteria, one per line"),
-    criteria,
-    h("label", { class: "field-label", for: "task-constraints" }, "Constraints, one per line (optional)"),
-    constraints,
-    h("label", { class: "field-label", for: "task-scope" }, "Files it may change, one pattern per line (optional)"),
-    scope,
-    h("label", { class: "field-label", for: "task-work-type" }, "Work type (optional)"),
-    workType,
-    h("label", { class: "field-label", for: "task-owner" }, "Owner (optional, builders)"),
-    owner,
-    h("label", { class: "field-label", for: "task-size" }, "Size (optional)"),
-    size,
-    h("label", { class: "field-label", for: "task-review" }, "Review"),
-    review,
-    reviewMeaning,
+    { class: "panel task-form", id: "task-form", hidden: true },
+    field("Project", project),
+    field("Title", title),
+    field("What should be true when it is done", objective),
+    field("Acceptance criteria, one per line", criteria),
+    field("Constraints, one per line (optional)", constraints),
+    field("Files it may change, one pattern per line (optional)", scope),
+    h("div", { class: "field-grid" }, field("Work type (optional)", workType), field("Owner (optional, builders)", owner), field("Size (optional)", size), field("Review", review)),
     problem,
     h("div", { class: "actions" }, submit, cancelForm),
   );
@@ -262,9 +251,6 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   toggle.addEventListener("click", () => openForm(Boolean(form.hidden)));
   noTasks.querySelector("button")?.addEventListener("click", () => openForm(true));
   cancelForm.addEventListener("click", () => openForm(false));
-  review.addEventListener("change", () => {
-    reviewMeaning.textContent = meaningOf(levelOf({ level: review.value }));
-  });
   form.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape") openForm(false);
   });
@@ -553,17 +539,31 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
 
   const cardHooks = (): CardHooks => ({ shortcuts: prefs.get().shortcuts, claim: overlapChip, age: ages.node, nodes, focus: setRover, key: onKey, move: openMenu, press: pressCard, block: drag.block });
 
+  function doneToggle(key: string, count: number): HTMLElement | null {
+    if (!overLimit(count)) return null;
+    const toggleDone = h("button", { type: "button", class: "quiet board-more", id: `done-more-${key === "" ? "all" : key}` }, moreLabel(count - RECENT_SHOWN, expandedDone.has(key)));
+    toggleDone.addEventListener("click", () => {
+      if (expandedDone.has(key)) expandedDone.delete(key);
+      else expandedDone.add(key);
+      render();
+    });
+    return toggleDone;
+  }
+
   function columnsOf(tasks: Task[], level: "h2" | "h4", label: string, group: string): HTMLElement[] {
     const groups = groupByStage(tasks);
     return stages.map((stage) => {
-      boardLayout.push({ group, stage: stage.id, ids: groups[stage.id].map((task) => task.id) });
-      const heading = h(level, { tabindex: -1 }, stage.title, " ", h("span", { class: "count-quiet" }, String(groups[stage.id].length)));
+      const all = stage.id === "done" ? newestFirst(groups.done) : groups[stage.id];
+      const { shown } = stage.id === "done" ? capped(all, expandedDone.has(group)) : { shown: all };
+      boardLayout.push({ group, stage: stage.id, ids: shown.map((task) => task.id) });
+      const heading = h(level, { tabindex: -1 }, stage.title, " ", h("span", { class: "count-quiet" }, String(all.length)));
       headings.set(headingKey(group, stage.id), heading);
       const column = h(
         "section",
         { class: "column", "data-stage": stage.id, "aria-label": `${label}${stage.title}` },
         heading,
-        groups[stage.id].length > 0 ? h("ul", { class: "task-list", "data-arrivals": "board" }, ...groups[stage.id].map((task) => card(task, store, cardHooks()))) : h("p", { class: "hint" }, isFiltering(filters) ? "No matching tasks." : stage.empty),
+        shown.length > 0 ? h("ul", { class: "task-list", "data-arrivals": "board" }, ...shown.map((task) => card(task, store, cardHooks()))) : h("p", { class: "hint" }, isFiltering(filters) ? "No matching tasks." : stage.empty),
+        stage.id === "done" ? doneToggle(group, all.length) : null,
       );
       dragColumns.push({ group, stage: stage.id, node: column });
       return column;
@@ -573,15 +573,18 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   function goalColumnsOf(tasks: Task[]): HTMLElement[] {
     const groups = groupByStage(tasks);
     const parked = groups.off.length;
-    const columns = stages.map((stage) =>
-      h(
+    const columns = stages.map((stage) => {
+      const all = stage.id === "done" ? newestFirst(groups.done) : groups[stage.id];
+      const { shown } = stage.id === "done" ? capped(all, expandedDone.has(goalBoardKey)) : { shown: all };
+      return h(
         "section",
         { class: "column", "data-stage": stage.id, "aria-label": stage.title },
-        h("h3", {}, stage.title, " ", h("span", { class: "count-quiet" }, String(groups[stage.id].length))),
-        groups[stage.id].length > 0 ? h("ul", { class: "task-list", "data-arrivals": "goal-board" }, ...groups[stage.id].map((task) => goalBoardCard(task, store, overlapChip))) : h("p", { class: "hint" }, isFiltering(filters) ? "No matching tasks." : stage.empty),
-      ),
-    );
-    return parked === 0 ? columns : [...columns, h("p", { class: "hint goal-board-parked" }, `${countText(parked, "task is", "tasks are")} deferred, frozen or cancelled. They show in the list.`)];
+        h("h3", {}, stage.title, " ", h("span", { class: "count-quiet" }, String(all.length))),
+        shown.length > 0 ? h("ul", { class: "task-list", "data-arrivals": "goal-board" }, ...shown.map((task) => goalBoardCard(task, store, overlapChip))) : h("p", { class: "hint" }, isFiltering(filters) ? "No matching tasks." : stage.empty),
+        stage.id === "done" ? doneToggle(goalBoardKey, all.length) : null,
+      );
+    });
+    return parked === 0 ? columns : [...columns, h("p", { class: "hint goal-board-parked" }, `${countText(parked, "task is", "tasks are")} deferred, frozen or cancelled.`)];
   }
 
   function render() {
@@ -633,7 +636,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     clearAll.hidden = !isFiltering(filters);
     summary.textContent = isFiltering(filters) ? `${countText(filterCount(filters), "filter", "filters")} on. Showing ${visible.length} of ${countText(store.tasks.length, "task", "tasks")}.` : countText(store.tasks.length, "task", "tasks") + ".";
     const shortcuts = prefs.get().shortcuts;
-    const signature = JSON.stringify([visible, store.goals, store.roster.map((p) => p.name), filters, shortcuts, showClaims]);
+    const signature = JSON.stringify([visible, store.goals, store.roster.map((p) => p.name), filters, shortcuts, showClaims, [...expandedDone]]);
     const claimsRef = showClaims ? store.board : null;
     if (signature === shown && claimsRef === claimsRefShown) return;
     shown = signature;
@@ -655,10 +658,10 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
       board.replaceChildren(
         ...(filters.group === "project"
           ? projectGroups.length > 0
-            ? projectGroups.flatMap((column) => [
-                h("h3", { class: "project-title" }, store.projectNameOf(column.projectId)),
-                h("div", { class: "board" }, ...columnsOf(column.tasks, "h4", `${store.projectNameOf(column.projectId)}, `, column.projectId)),
-              ])
+            ? projectGroups.flatMap((column) => {
+                const groupBoard = h("div", { class: "board" }, ...columnsOf(column.tasks, "h4", `${store.projectNameOf(column.projectId)}, `, column.projectId));
+                return [h("h3", { class: "project-title" }, store.projectNameOf(column.projectId)), groupBoard];
+              })
             : [h("p", { class: "hint" }, "No single tasks to group by project.")]
           : columnsOf(onBoard, "h2", "", "")),
       );
@@ -717,6 +720,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     applyLayout();
     syncRover();
   });
+  host.setAttribute("data-page", "board");
   render();
   if (start.create) openForm(true);
   const stopStore = store.subscribe(render);
@@ -724,6 +728,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   const stopClock = ages.start();
   const stopHologram = createHologram([board, goalsBox], store, browserMotion(prefs));
   return () => {
+    host.removeAttribute("data-page");
     stopHologram();
     stopClock();
     stopStore();

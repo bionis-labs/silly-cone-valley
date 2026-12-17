@@ -38,18 +38,16 @@ import { pageHead, settingsSection, switchSetting, toast } from "./ui.ts";
 
 type Control = { sync: (prefs: Prefs) => void };
 
-function radioGroup<T extends string>(name: string, legend: string, hint: string, choices: Choice<T>[], read: (prefs: Prefs) => T, write: (value: T) => void, look = "choices"): { node: HTMLElement } & Control {
-  const hintId = `settings-${name}-hint`;
+function radioGroup<T extends string>(name: string, legend: string, choices: Choice<T>[], read: (prefs: Prefs) => T, write: (value: T) => void, look = "choices"): { node: HTMLElement } & Control {
   const inputs = choices.map((choice) => {
     const input = h("input", { type: "radio", id: `settings-${name}-${choice.value}`, name, value: choice.value, onchange: () => void (input.checked && write(choice.value)) });
     return { choice, input };
   });
   const node = h(
     "fieldset",
-    { class: look, "aria-describedby": hintId },
+    { class: look },
     h("legend", { class: "field-label" }, legend),
     ...inputs.map(({ choice, input }) => h("label", { class: "choice", for: input.id }, input, choice.label)),
-    h("p", { class: "hint", id: hintId }, hint),
   );
   return {
     node,
@@ -59,18 +57,15 @@ function radioGroup<T extends string>(name: string, legend: string, hint: string
   };
 }
 
-function checkbox(id: string, label: string, hint: string, read: (prefs: Prefs) => boolean, write: (on: boolean) => void): { node: HTMLElement } & Control {
+function checkbox(id: string, label: string, read: (prefs: Prefs) => boolean, write: (on: boolean) => void): { node: HTMLElement } & Control {
   const input = h("input", { type: "checkbox", id, onchange: () => write(input.checked) });
   return {
-    node: switchSetting(input, label, hint),
+    node: switchSetting(input, label),
     sync(prefs) {
       input.checked = read(prefs);
     },
   };
 }
-
-const IN_BROWSER = "Saved in this browser.";
-const IN_ENGINE = "Kept by the engine, for every window.";
 
 type Part = { readonly id: string; readonly title: string };
 
@@ -150,7 +145,6 @@ function laneSection(store: Store): { node: HTMLElement; render: () => void } {
   const node = settingsSection(
     "settings-lane",
     "Lane",
-    "Runs go through the Claude Code on this computer and your own sign-in. This app never sees your login.",
     facts,
     actions,
     problem,
@@ -183,7 +177,7 @@ function liveControl(store: Store, entry: EngineSetting, saved: (data: EngineSet
       ? h("select", { id, "aria-describedby": `${id}-hint ${id}-problem` }, ...choices)
       : h("input", { type: "text", id, spellcheck: false, autocomplete: "off", inputmode: entry.key === "max_live" ? "numeric" : "text", class: "mono", "aria-describedby": `${id}-hint ${id}-problem` });
   field.value = entry.input ?? "";
-  const save = h("button", { type: "button", id: `${id}-save` }, "Save");
+  const save = h("button", { type: "button", id: `${id}-save`, class: "primary" }, "Save");
   const reset = h("button", { type: "button", id: `${id}-reset`, "aria-label": `Reset ${entry.label.toLowerCase()}` }, "Reset");
   const everyone = entry.key === "default_runtime" ? h("button", { type: "button", id: `${id}-everyone` }, `Move everyone to ${runtimeLabel(entry.input ?? entry.value)}`) : null;
   const problem = h("p", { class: "field-error", id: `${id}-problem`, role: "alert", hidden: true });
@@ -256,7 +250,7 @@ function liveControl(store: Store, entry: EngineSetting, saved: (data: EngineSet
       "dd",
       { class: "live-setting" },
       h("div", { class: "actions" }, field, save, reset, ...(everyone === null ? [] : [everyone])),
-      h("p", { class: "hint", id: `${id}-hint` }, liveSettingHint(entry.key), " ", h("span", { class: "row-meta" }, sourceText(entry))),
+      h("p", { class: "hint", id: `${id}-hint` }, ...(liveSettingHint(entry.key) === "" ? [] : [liveSettingHint(entry.key), " "]), h("span", { class: "row-meta" }, sourceText(entry))),
       problem,
     ),
   ];
@@ -317,8 +311,6 @@ function engineSection(store: Store): { node: HTMLElement; stop: () => void; ren
   const node = settingsSection(
     "settings-engine",
     "Engine",
-    IN_ENGINE,
-    h("p", { class: "hint" }, "Models, live runs and the circuit breakers apply when you save, and Reset goes back to the variable or the default. The rest are read when the engine starts: set the variable, then restart the app."),
     ...blocks.map((block) => block.node),
     body,
     problem,
@@ -343,7 +335,7 @@ function projectsSection(store: Store): { node: HTMLElement; render: () => void 
   const empty = h("p", { class: "hint", hidden: true }, "There are no projects yet.");
   let shown = "";
   return {
-    node: settingsSection("settings-projects", "Projects", "Plan auto-approval is set for each project on its own page.", empty, list),
+    node: settingsSection("settings-projects", "Projects", empty, list),
     render() {
       const projects = store.board?.projects ?? [];
       const signature = JSON.stringify(projects.map((project) => [project.id, project.name, project.auto_approval.on]));
@@ -358,18 +350,17 @@ function projectsSection(store: Store): { node: HTMLElement; render: () => void 
 }
 
 export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore = sitePrefs, browser: BrowserNotifications = siteNotifications): () => void {
-  const view = radioGroup("floor-view", "Open the Floor as", "Automatic shows the map on a wide screen and the list on a narrow one. Show the list in the office menu, the L key and Show the map on the list change this choice too.", viewChoices, (p) => p.floorView, (floorView) => prefs.set({ floorView }), "choices seg");
-  const theme = radioGroup("theme", "Theme", "Match system follows the light or dark setting of your device.", themeChoices, (p) => p.theme, (value) => prefs.set({ theme: value }), "choices seg");
-  const motion = radioGroup("motion", "Motion", "Reduced stops every animation, the Floor's included. Full keeps them even when your device asks for less.", motionChoices, (p) => p.motion, (value) => prefs.set({ motion: value }), "choices seg");
+  const view = radioGroup("floor-view", "Open the Floor as", viewChoices, (p) => p.floorView, (floorView) => prefs.set({ floorView }), "choices seg");
+  const theme = radioGroup("theme", "Theme", themeChoices, (p) => p.theme, (value) => prefs.set({ theme: value }), "choices seg");
+  const motion = radioGroup("motion", "Motion", motionChoices, (p) => p.motion, (value) => prefs.set({ motion: value }), "choices seg");
   const shortcuts = checkbox(
     "settings-shortcuts",
     "Use single-key shortcuts",
-    "M, N, O, L, D, Q, E, 0, plus, minus and the question mark on the Floor map; M, N, Shift N and F on a task card; C for the chat with the host; G then F, I, P, G, T, E, R, K, U or S to go to a page; a slash to jump to the filters or search of the page you are on. The arrow keys, Page Up, Page Down, Home, End and Escape keep working.",
     (p) => p.shortcuts,
     (on) => prefs.set({ shortcuts: on }),
   );
-  const hands = checkbox("settings-hands", "Hand cursors", "Draw a pixel-art hand instead of your pointer on every page. Text fields keep their text cursor. Off uses your normal cursor.", (p) => p.hands, (on) => prefs.set({ hands: on }));
-  const list = checkbox("settings-prefer-list", "Prefer the list view of the Floor", "The same people and states as the map, as a table. The same choice as List under Floor.", listPreferred, (on) => prefs.set({ floorView: listPreference(on) }));
+  const hands = checkbox("settings-hands", "Hand cursors", (p) => p.hands, (on) => prefs.set({ hands: on }));
+  const list = checkbox("settings-prefer-list", "Prefer the list view of the Floor", listPreferred, (on) => prefs.set({ floorView: listPreference(on) }));
 
   const sizeValue = h("span", { class: "text-size-value", id: "settings-text-size-value" });
   const smaller = h("button", { type: "button", "aria-describedby": "settings-text-size-value", onclick: () => press(smaller, steppedTextSize(prefs.get().textSize, -1)) }, "Make text smaller");
@@ -394,7 +385,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   const lane = laneSection(store);
   const notifications = createNotifySection(browser);
   const engine = engineSection(store);
-  const weather = createWeatherSection(store, IN_ENGINE);
+  const weather = createWeatherSection(store);
   const phone = createPhoneSection(store);
   const projects = projectsSection(store);
 
@@ -413,19 +404,19 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   const sections = h(
     "div",
     { class: "settings-sections" },
-    settingsSection("settings-appearance", "Appearance", IN_BROWSER, theme.node, colours.node, motion.node, size, hands.node, pet.node),
-    settingsSection("settings-floor", "Floor", IN_BROWSER, view.node),
-    settingsSection("settings-keyboard", "Keyboard", IN_BROWSER, shortcuts.node),
-    settingsSection("settings-accessibility", "Accessibility", IN_BROWSER, list.node, h("p", { class: "hint" }, "Reduced motion and text size are under Appearance.")),
+    settingsSection("settings-appearance", "Appearance", theme.node, colours.node, motion.node, size, hands.node, pet.node),
+    settingsSection("settings-floor", "Floor", view.node),
+    settingsSection("settings-keyboard", "Keyboard", shortcuts.node),
+    settingsSection("settings-accessibility", "Accessibility", list.node),
     notifications.node,
     lane.node,
     weather.node,
     phone.node,
     engine.node,
     projects.node,
-    settingsSection("settings-footprint", "Footprint", "Where this app and the claude command write on your computer, and what the app does not look at.", h("p", {}, h("a", { href: hrefOf.footprint }, "See the footprint"))),
+    settingsSection("settings-footprint", "Footprint", h("p", {}, h("a", { href: hrefOf.footprint }, "See the footprint"))),
   );
-  host.append(pageHead({ title: "Settings", purpose: "How the app looks in this browser, and how the engine runs." }), h("div", { class: "settings-layout" }, nav.node, sections));
+  host.append(pageHead({ title: "Settings" }), h("div", { class: "settings-layout" }, nav.node, sections));
   const unwatch = nav.watch(sections);
   render(prefs.get());
   const renderEngineSide = () => {

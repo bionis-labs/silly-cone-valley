@@ -76,6 +76,12 @@ type Changes interface {
 	GoalChanges(ctx context.Context, g domain.Goal) ([]domain.FileChange, error)
 }
 
+type PullRequests interface {
+	PullRequestPhase(ctx context.Context, address string) (string, error)
+	MarkPullRequestReady(ctx context.Context, address string) error
+	MergePullRequest(ctx context.Context, address string) error
+}
+
 type Ships interface {
 	HoldShip(id domain.GoalID) (release func(), ok bool)
 }

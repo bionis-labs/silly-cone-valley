@@ -63,7 +63,7 @@ test("the section has a labelled field, an Add this phone button that waits for 
   const { field, add, problem, section } = open(parkedAdd);
   assert.equal(section.node.getAttribute("aria-labelledby"), "settings-phone");
   assert.equal(section.node.find("h2")[0].textContent, "Phone");
-  assert.ok(section.node.textContent.includes("Remote Login must be on"));
+  assert.ok(section.node.textContent.includes("~/.ssh/authorized_keys"));
   assert.equal(section.node.find("label")[0].textContent, "Paste the phone's key");
   assert.equal(section.node.find("label")[0].getAttribute("for"), field.id);
   assert.equal(add.disabled, true);

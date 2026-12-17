@@ -11,7 +11,7 @@ export const weatherStatus = (store: Pick<Store, "weather">): string => {
   return outside === null ? "Could not look up the weather just now." : `${outsideText(outside)}, ${outside.place}.`;
 };
 
-export function createWeatherSection(store: Store, scope: string): { node: HTMLElement; render: () => void } {
+export function createWeatherSection(store: Store): { node: HTMLElement; render: () => void } {
   const input = h("input", { type: "text", id: "settings-weather-place", maxlength: "80", autocomplete: "off", spellcheck: "false", "aria-describedby": "settings-weather-status" });
   const save = h("button", { type: "submit", "data-kind": "primary" }, "Save");
   const off = h("button", { type: "button" }, "Turn off");
@@ -62,7 +62,7 @@ export function createWeatherSection(store: Store, scope: string): { node: HTMLE
     off.disabled = busy || wire === null || !wire.set;
   }
 
-  const node = settingsSection("settings-weather", "Weather", scope, h("p", { class: "hint" }, "Shows the sky outside the Floor's windows. The place is sent to open-meteo.com and nothing else leaves the app."), form);
+  const node = settingsSection("settings-weather", "Weather", h("p", { class: "hint" }, "The place is sent to open-meteo.com."), form);
   render();
   return { node, render };
 }

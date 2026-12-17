@@ -290,3 +290,49 @@ test("a picture in a reply opens full size, and the arrows go through the pictur
   assert.ok(lightboxes()[0]!.find("a").some((link) => link.className === "link-button lightbox-save"));
   pane.close();
 });
+
+const feedOf = (host: TestElement) => host.find("ol").filter((node) => node.className === "feed")[0]!;
+
+test("a day divider opens the first day and every later change of day, naming Yesterday and Today, and none is drawn inside one day", async () => {
+  const now = Date.parse("2026-12-08T14:30:00Z");
+  const day = 86_400_000;
+  const at = (back: number) => new Date(now - back).toISOString();
+  const { pane, host } = await open([
+    item(1, "owner", "Three days ago", { at: at(3 * day) }),
+    item(2, "persona", "Same day, later", { at: at(3 * day - 60_000) }),
+    item(3, "owner", "Yesterday", { at: at(day) }),
+    item(4, "persona", "Now", { at: at(60_000) }),
+    item(5, "owner", "Right after", { at: at(30_000) }),
+  ]);
+
+  const rows = feedOf(host).children as TestElement[];
+  assert.deepEqual(rows.slice(0, 8).map((row) => row.className), ["day-divider", "msg owner", "msg assistant", "day-divider", "msg owner", "day-divider", "msg assistant", "msg owner"]);
+  assert.equal(rows[0]!.tag, "li");
+  const labels = [rows[0]!, rows[3]!, rows[5]!].map((row) => row.textContent);
+  assert.equal(labels[1], "Yesterday");
+  assert.equal(labels[2], "Today");
+  assert.notEqual(labels[0], "Today");
+  assert.equal(new Set(labels).size, 3);
+  pane.close();
+});
+
+test("a message time shows hours and minutes only and carries the full date and time on hover", async () => {
+  const stamp = "2026-12-08T14:29:45Z";
+  const { pane, host } = await open([item(1, "persona", "Hello", { at: stamp }), item(2, "owner", "Hi", { at: stamp })]);
+
+  const times = host.find("time").filter((node) => node.getAttribute("title") !== null);
+  assert.equal(times.length, 2);
+  for (const time of times) {
+    assert.match(time.textContent, /^\d{2}:\d{2}(\s?[AP]M)?$/i, "no seconds");
+    assert.ok((time.getAttribute("title") ?? "").includes("2026"), "the title is the full date");
+  }
+  pane.close();
+});
+
+test("a message with no time draws no divider and does not move the day on", async () => {
+  const { pane, host } = await open([item(1, "persona", "Dated", { at: "2026-12-08T14:20:00Z" }), item(2, "owner", "Undated"), item(3, "persona", "Same day", { at: "2026-12-08T14:25:00Z" })]);
+
+  const rows = feedOf(host).children as TestElement[];
+  assert.deepEqual(rows.slice(0, 4).map((row) => row.className), ["day-divider", "msg assistant", "msg owner", "msg assistant"]);
+  pane.close();
+});

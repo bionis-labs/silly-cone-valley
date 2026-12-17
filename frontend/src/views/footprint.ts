@@ -8,14 +8,19 @@ import { alertBox, pageHead, sectionHead, showHeadNumbers, skeleton } from "./ui
 
 type Checked = Footprint["checked"][number];
 
+type FactItem = { label: string; value: string };
+
+function factList(items: readonly FactItem[]): HTMLElement {
+  return h("dl", { class: "facts place-facts" }, ...items.map((item) => h("div", {}, h("dt", {}, item.label), h("dd", { class: "mono" }, item.value))));
+}
+
+function writtenFact(lastWrite: string | null): FactItem[] {
+  return lastWrite ? [{ label: "Last written", value: dateTime(lastWrite) }] : [];
+}
+
 function checkedBlock(item: Checked): HTMLElement {
   const facts = item.supported
-    ? h(
-        "p",
-        { class: "row-meta" },
-        `Found ${item.found} of ${item.expected} run ${item.expected === 1 ? "folder" : "folders"}, ${bytes(item.size_bytes)}`,
-        item.last_write ? `, last written ${dateTime(item.last_write)}` : "",
-      )
+    ? factList([{ label: item.expected === 1 ? "Run folder found" : "Run folders found", value: `${item.found} of ${item.expected}` }, { label: "Size", value: bytes(item.size_bytes) }, ...writtenFact(item.last_write)])
     : h("p", { class: "row-meta" }, "Not checked on this system.");
   return h("li", { class: "place" }, h("h3", {}, item.title), h("p", {}, item.reason), item.supported ? h("p", { class: "mono path" }, item.base) : null, facts);
 }
@@ -27,7 +32,7 @@ function workPanel(store: Store): HTMLElement | null {
     "section",
     { class: "panel" },
     sectionHead("In your projects", { count: folders.length }).head,
-    h("p", { class: "row-meta" }, "Each project has a .scv folder: the worktrees tasks run in, files tasks share, and the copies a builder keeps before it changes a folder's files. In a repository, git ignores it. You can delete it when no task of the project is open."),
+    h("p", { class: "row-meta" }, "Delete a .scv folder only when no task of its project is open."),
     h("ul", { class: "places" }, ...folders.map((folder) => h("li", { class: "place" }, h("p", { class: "mono path" }, folder.path), h("p", {}, folder.holds)))),
   );
 }
@@ -37,7 +42,7 @@ export function mountFootprint(host: HTMLElement, store: Store): () => void {
   const problem = h("div", { hidden: true });
   const refresh = h("button", { type: "button" }, "Check again");
   const loading = skeleton(4, "Reading the footprint");
-  const head = pageHead({ title: "Footprint", purpose: "Where this app and the claude command write on your computer, and what the app does not look at.", actions: [refresh] });
+  const head = pageHead({ title: "Footprint", actions: [refresh] });
   const logCheck = mountLogCheck();
   host.append(head, problem, loading, body, logCheck.node);
   let closed = false;
@@ -65,15 +70,14 @@ export function mountFootprint(host: HTMLElement, store: Store): () => void {
         { class: "panel" },
         sectionHead("This app's folder").head,
         h("p", { class: "mono path" }, data.app_folder.path),
-        h("p", { class: "row-meta" }, `${bytes(data.app_folder.size_bytes)}`, data.app_folder.last_write ? `, last written ${dateTime(data.app_folder.last_write)}` : ""),
+        factList([{ label: "Size", value: bytes(data.app_folder.size_bytes) }, ...writtenFact(data.app_folder.last_write)]),
       ),
       ...[workPanel(store)].filter((node) => node !== null),
-      h("section", { class: "panel" }, sectionHead("Checked", { count: data.checked.length }).head, h("p", { class: "row-meta" }, "The only places outside its own folder that the app looks at, and what it found there."), h("ul", { class: "places" }, ...data.checked.map(checkedBlock))),
+      h("section", { class: "panel" }, sectionHead("Checked", { count: data.checked.length }).head, h("ul", { class: "places" }, ...data.checked.map(checkedBlock))),
       h(
         "section",
         { class: "panel" },
         sectionHead("Not checked", { count: data.unchecked.length }).head,
-        h("p", { class: "row-meta" }, "The app knows about these places and does not look at them."),
         h("ul", { class: "places" }, ...data.unchecked.map((u) => h("li", { class: "place" }, h("p", { class: "mono path" }, u.path), h("p", {}, u.reason)))),
       ),
     );

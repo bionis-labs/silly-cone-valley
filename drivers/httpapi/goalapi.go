@@ -287,6 +287,40 @@ func (s *Server) openGoalLink(ctx context.Context, p goalLinkPayload) (any, erro
 	return none{}, s.opts.Goal.OpenLink(ctx, p.GoalID, p.Root, p.Link)
 }
 
+type goalRootPayload struct {
+	GoalID string `json:"goal_id"`
+	Root   string `json:"root"`
+}
+
+func (s *Server) readyGoalPullRequest(ctx context.Context, p goalRootPayload) (any, error) {
+	return none{}, s.opts.Goal.ReadyPullRequest(ctx, p.GoalID, p.Root)
+}
+
+func (s *Server) mergeGoalPullRequest(ctx context.Context, p goalRootPayload) (any, error) {
+	return none{}, s.opts.Goal.MergePullRequest(ctx, p.GoalID, p.Root)
+}
+
+type pullRequestDTO struct {
+	Root    string `json:"root"`
+	Address string `json:"address"`
+	Phase   string `json:"phase"`
+}
+
+func (s *Server) goalPullRequests(w http.ResponseWriter, r *http.Request) {
+	views, err := s.opts.Goal.PullRequests(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	out := make([]pullRequestDTO, 0, len(views))
+	for _, v := range views {
+		out = append(out, pullRequestDTO{Root: v.Root, Address: v.Address, Phase: v.Phase})
+	}
+	writeJSON(w, http.StatusOK, struct {
+		PullRequests []pullRequestDTO `json:"pull_requests"`
+	}{out})
+}
+
 func (s *Server) recheckTask(ctx context.Context, p taskRef) (any, error) {
 	view, err := s.opts.Recheck.Recheck(ctx, p.TaskID)
 	if err != nil {

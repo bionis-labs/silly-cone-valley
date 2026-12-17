@@ -169,7 +169,7 @@ func TestRealClaude_AOneSentenceGoalIsPlannedBuiltReviewedAndMergedByRealPersona
 		}
 		require.True(t, reviewed, "task %s has an approving review receipt", p.Key)
 	}
-	goalRef := "refs/heads/scv/goal-" + submitted.ID
+	goalRef := "refs/heads/" + submitted.Branch
 	awaitRefs(t, source, ownerRefs+"\n"+shell(t, source, "git", "rev-parse", goalRef)+" commit\t"+goalRef, "the owner's refs are untouched before the ship; the goal branch is the one ref added")
 	tree, head, index := ownerState(t, source)
 	require.Equal(t, ownerTree, tree, "the owner's working tree is byte for byte what it was")
@@ -177,7 +177,7 @@ func TestRealClaude_AOneSentenceGoalIsPlannedBuiltReviewedAndMergedByRealPersona
 	require.Equal(t, ownerIndex, index)
 
 	integration := source
-	branch := "scv/goal-" + submitted.ID
+	branch := submitted.Branch
 	checkout := filepath.Join(base, "result")
 	shell(t, base, "git", "clone", "--quiet", "--branch", branch, integration, checkout)
 	require.NoError(t, versionFunctionReturns(checkout, "1.0.0"), "the goal branch has no function Version that returns 1.0.0")

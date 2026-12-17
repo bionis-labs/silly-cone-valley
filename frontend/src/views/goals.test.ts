@@ -47,3 +47,29 @@ test("with no goals the page shows one empty state with a New goal action, and t
   assert.ok(form.hidden);
   stop();
 });
+
+test("finished goals show the 12 newest and a control for the rest", () => {
+  const finished = Array.from({ length: 15 }, (_, index) => blankGoal(`f${index}`, { brief: `Done ${index}`, state: "shipped" }));
+  const { host, stop } = open(finished);
+
+  const list = () => host.find("ul").find((node) => node.getAttribute("aria-label") === "Finished goals")!;
+  assert.equal(list().find("li").filter((node) => node.className === "goal-row").length, 12);
+  assert.equal(host.find("h2").find((node) => node.textContent.startsWith("Finished"))!.textContent, "Finished (15)");
+  assert.equal(host.byId("goals-finished-more")!.textContent, "Show 3 more");
+  host.byId("goals-finished-more")!.fire("click");
+  assert.equal(list().find("li").filter((node) => node.className === "goal-row").length, 15);
+  assert.equal(host.byId("goals-finished-more")!.textContent, "Show fewer");
+  stop();
+});
+
+test("a long first line is clamped in the row with the whole line in its title, and a short one has no title", () => {
+  const long = "Add a version endpoint to the public API so that deploy tooling can read the running build and compare it with the release notes";
+  const { host, stop } = open([blankGoal("a", { brief: long, state: "running" }), blankGoal("b", { brief: "Short one", state: "running" })]);
+
+  const links = host.find("a").filter((node) => node.className === "row-title");
+  const clamped = links.find((node) => node.textContent.endsWith("…"))!;
+  assert.ok(clamped.textContent.length < long.length);
+  assert.equal(clamped.getAttribute("title"), long);
+  assert.equal(links.find((node) => node.textContent === "Short one")!.getAttribute("title"), null);
+  stop();
+});

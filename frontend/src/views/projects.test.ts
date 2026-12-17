@@ -54,3 +54,15 @@ test("with no projects an empty state offers the same button, and the list stays
   assert.equal(part(host, "project-dialog").open, true);
   stop();
 });
+
+test("a project row sets only its path and its number in the monospace face, and the prose stays in the body face", () => {
+  const { host, stop } = open(true);
+
+  const meta = host.find("span").filter((node) => node.className === "row-meta");
+  assert.equal(meta.length >= 2, true);
+  assert.equal(meta.every((node) => !node.className.includes("mono")), true);
+  const facts = meta[meta.length - 1]!;
+  assert.deepEqual(facts.children.filter((node) => node instanceof TestElement && node.className === "mono").map((node) => (node as TestElement).tag), ["code", "span"]);
+  assert.match(facts.textContent, / open (task|tasks)$/);
+  stop();
+});

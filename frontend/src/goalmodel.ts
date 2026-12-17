@@ -20,7 +20,22 @@ export function firstLine(text: string): string {
   return text.trim().split("\n", 1)[0].trim();
 }
 
-export const goalTitle = (brief: string): string => firstLine(brief) || "Untitled goal";
+export const TITLE_LIMIT = 90;
+
+export function clampTitle(text: string, limit: number = TITLE_LIMIT): string {
+  const letters = [...text];
+  if (letters.length <= limit) return text;
+  const head = letters.slice(0, limit).join("");
+  const space = letters[limit] === " " ? limit : head.lastIndexOf(" ");
+  const cut = space >= limit / 2 ? head.slice(0, space) : head;
+  return `${cut.replace(/[\s,;:.\-–—]+$/u, "")}…`;
+}
+
+export const goalTitle = (brief: string): string => clampTitle(firstLine(brief)) || "Untitled goal";
+
+export const goalTitleFull = (brief: string): string => firstLine(brief) || "Untitled goal";
+
+export const briefBeyondTitle = (brief: string): boolean => brief.trim() !== "" && brief.trim() !== goalTitle(brief);
 
 function goalTasksOf(goal: Goal, tasks: Task[]): Task[] {
   const mine = tasks.filter((task) => task.goal_id === goal.id);
@@ -85,8 +100,6 @@ export function readyText(tasks: Kinded[]): string {
 }
 
 export const shipIntro = (tasks: Kinded[]): string => (hasResearch(tasks) ? "Every code and document task is merged into" : "Every task is merged into");
-
-export const mergeVerb = (tasks: Kinded[]): string => (hasResearch(tasks) ? "Code and document tasks merge into" : "They merge into");
 
 export type PublishedTask = { task_id: string; title: string; record: string };
 

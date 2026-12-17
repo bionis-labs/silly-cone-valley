@@ -117,5 +117,6 @@ test("the default agent takes only a known runtime and moving everyone is said i
   assert.equal(movedEveryoneText("codex", 0), "Everyone already uses Codex.");
   assert.equal(movedEveryoneText("codex", 1), "1 person uses Codex now.");
   assert.equal(movedEveryoneText("antigravity", 5), "5 people use Antigravity now.");
-  assert.notEqual(liveSettingHint("default_runtime"), "");
+  assert.equal(liveSettingHint("default_runtime"), "");
+  assert.notEqual(liveSettingHint("breakers"), "");
 });

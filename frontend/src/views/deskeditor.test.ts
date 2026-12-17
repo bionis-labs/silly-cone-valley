@@ -55,7 +55,7 @@ test("the section has a labelled title field with a counter, seven prop checkbox
   const label = root.find("label").find((candidate) => candidate.getAttribute("for") === "desk-title");
   assert.equal(label?.textContent, "Title");
   assert.equal(part(root, "desk-title").getAttribute("type"), "text");
-  assert.match(part(root, "desk-title").getAttribute("aria-describedby")!, /desk-title-help/);
+  assert.match(part(root, "desk-title").getAttribute("aria-describedby")!, /desk-title-count/);
   assert.equal(part(root, "desk-title-count").textContent, "0 of 40");
   const boxes = root.find("input").filter((input) => input.getAttribute("type") === "checkbox");
   assert.deepEqual(boxes.map((box) => box.getAttribute("value")), ["plant", "mug", "lamp", "figurine", "frame", "stickers", "books"]);
@@ -65,7 +65,6 @@ test("the section has a labelled title field with a counter, seven prop checkbox
   assert.equal(part(root, "desk-clear").disabled, true);
   assert.equal(part(root, "desk-status").textContent, "No title and no props yet.");
   assert.equal(part(root, "desk-status").getAttribute("role"), "status");
-  assert.match(root.textContent, /never sent to a model/);
 });
 
 test("typing counts by code points live, shows the nameplate as it will read, and enables Save", () => {

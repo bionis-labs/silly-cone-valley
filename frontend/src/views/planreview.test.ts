@@ -29,24 +29,13 @@ async function open() {
   return { root, stop };
 }
 
-test("the plan card explains the three review levels once, above the items", async () => {
-  const { root, stop } = await open();
-  const legend = root.byId("plan-review-legend");
-  assert.ok(legend);
-  assert.ok(legend.textContent.includes("None: No reviewer reads this task."));
-  assert.ok(legend.textContent.includes("Full: A reviewer reads the change against every category"));
-  assert.equal(root.textContent.split("asks for changes only for a blocker or a major problem").length - 1, 1);
-  stop();
-});
-
-test("each item keeps its own line with who chose the level and why, and its select points at the legend", async () => {
+test("each item keeps its own line with who chose the level and why", async () => {
   const { root, stop } = await open();
   const lines = root.find("p").map((node) => node.textContent);
   assert.ok(lines.includes("Light review, chosen by the host. A small endpoint."));
   assert.ok(lines.includes("No review, chosen by the host. A typo fix."));
   const select = root.byId("plan-review-0");
   assert.ok(select);
-  assert.ok(select.getAttribute("aria-describedby")!.split(" ").includes("plan-review-legend"));
   stop();
 });
 

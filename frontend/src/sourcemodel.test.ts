@@ -69,10 +69,6 @@ test("the flags say in plain words what was read and what is only remembered, fo
     [sourceRow(source()).flag, sourceRow(source({ opened: false })).flag, sourceRow(source({ url: "record:research/2026-11-26-survey" })).flag, sourceRow(source({ url: "record:research/2026-11-26-survey", opened: false })).flag],
     ["Opened", "Not opened", "Read in full", "Not read in full"],
   );
-  assert.match(sourceRow(source()).meaning, /opened this page and read it/);
-  assert.match(sourceRow(source({ opened: false })).meaning, /did not open this page.*remembers/);
-  assert.match(sourceRow(source({ url: "record:research/2026-11-26-survey" })).meaning, /read this earlier research record in full/);
-  assert.match(sourceRow(source({ url: "record:research/2026-11-26-survey", opened: false })).meaning, /without having read all of it/);
   assert.equal(sourceRow(source()).flagTone, "ok");
   assert.equal(sourceRow(source({ opened: false })).flagTone, "idle");
 });

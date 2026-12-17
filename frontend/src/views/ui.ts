@@ -157,13 +157,12 @@ export function moreActions(label: string, items: readonly HTMLElement[]): HTMLE
   return menu;
 }
 
-export function switchSetting(input: HTMLInputElement, label: string, hint: string): HTMLElement {
+export function switchSetting(input: HTMLInputElement, label: string): HTMLElement {
   input.type = "checkbox";
   input.setAttribute("role", "switch");
-  input.setAttribute("aria-describedby", `${input.id}-hint`);
-  return h("div", { class: "switch-setting" }, h("div", { class: "switch-text" }, h("label", { for: input.id }, label), h("p", { class: "hint", id: `${input.id}-hint` }, hint)), input);
+  return h("div", { class: "switch-setting" }, h("div", { class: "switch-text" }, h("label", { for: input.id }, label)), input);
 }
 
-export function settingsSection(id: string, title: string, where: string, ...body: (HTMLElement | null)[]): HTMLElement {
-  return h("section", { class: "settings-section", "aria-labelledby": id }, h("h2", { id, tabindex: -1 }, title), h("p", { class: "hint" }, where), h("div", { class: "panel settings-body" }, ...body));
+export function settingsSection(id: string, title: string, ...body: (HTMLElement | null)[]): HTMLElement {
+  return h("section", { class: "settings-section", "aria-labelledby": id }, h("h2", { id, tabindex: -1 }, title), h("div", { class: "panel settings-body" }, ...body));
 }

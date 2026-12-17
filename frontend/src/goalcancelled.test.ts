@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Goal, Task } from "./api.ts";
-import { hasRepositoryWork, hasResearch, mergeVerb, progressMeterLabel, progressOf, progressText, readyText, shipIntro } from "./goalmodel.ts";
+import { hasRepositoryWork, hasResearch, progressMeterLabel, progressOf, progressText, readyText, shipIntro } from "./goalmodel.ts";
 
 const goal = (tasks: string[]): Goal => ({
   id: "g1", project_id: "p", brief: "Brief", state: "running", branch: "scv/goal-g1", problem: "", note: "", answer: "", answered: false, plan: { rationale: "", items: [] },
@@ -23,7 +23,6 @@ test("code that is done and research that was cancelled read as a goal of code: 
   assert.equal(progressMeterLabel(progress), "Tasks merged");
   assert.equal(readyText(tasks), "Every task is merged. The goal is ready to push.");
   assert.equal(shipIntro(tasks), "Every task is merged into");
-  assert.equal(mergeVerb(tasks), "They merge into");
   assert.equal(hasResearch(tasks), false);
   assert.equal(hasRepositoryWork(tasks), true);
 });

@@ -293,7 +293,7 @@ func TestRealClaude_AGoalOfFourTasksRunsInParallelWithADependencyAndAConflictAnd
 		}
 		require.True(t, reviewed, "task %s has an approving review receipt", p.Key)
 	}
-	goalRef := "refs/heads/scv/goal-" + submitted.ID
+	goalRef := "refs/heads/" + submitted.Branch
 	awaitRefs(t, source, ownerRefs+"\n"+shell(t, source, "git", "rev-parse", goalRef)+" commit\t"+goalRef, "the owner's refs are untouched before the ship; the goal branch is the one ref added")
 	tree, head, index := ownerState(t, source)
 	require.Equal(t, ownerTree, tree, "the owner's working tree is byte for byte what it was")
@@ -316,7 +316,7 @@ func TestRealClaude_AGoalOfFourTasksRunsInParallelWithADependencyAndAConflictAnd
 	}
 
 	checkout := filepath.Join(base, "result")
-	shell(t, base, "git", "clone", "--quiet", "--branch", "scv/goal-"+submitted.ID, source, checkout)
+	shell(t, base, "git", "clone", "--quiet", "--branch", submitted.Branch, source, checkout)
 	functions, err := funcNames(checkout)
 	require.NoError(t, err)
 	for _, name := range []string{"CircleArea", "SquareArea", "TriangleArea", "Describe", "Registry"} {

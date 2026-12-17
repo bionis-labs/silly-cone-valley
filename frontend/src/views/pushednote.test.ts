@@ -53,7 +53,7 @@ test("with two repositories each one has its own line and its own links, and a c
   const items = panel.find("li");
   assert.deepEqual(items.map((item) => item.find("p")[0].textContent), ["api: branch scv/goal-1 is on origin.", "web: branch scv/goal-1 is on origin."]);
   const links = panel.find("a");
-  assert.deepEqual(links.map((link) => link.textContent), ["Open the draft pull request for api", "Compare the branch in web on GitHub"]);
+  assert.deepEqual(links.map((link) => link.textContent), ["Open the pull request for api", "Compare the branch in web on GitHub"]);
   for (const link of links) link.fire("click");
   assert.deepEqual(opened, ["api pull_request", "web compare"]);
 });

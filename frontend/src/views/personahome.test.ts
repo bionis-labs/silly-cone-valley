@@ -47,7 +47,7 @@ test("the conversation of someone sent home is read only: it carries their name,
 
   assert.equal(host.find("h1")[0].textContent, "Dinesh");
   assert.equal(composer(host).hidden, true);
-  assert.equal(host.find("div").find((node) => node.className === "actions")!.hidden, true, "New conversation and Open a war room are not offered");
+  assert.equal(host.find("div").find((node) => node.className === "persona-menu")!.hidden, true, "New conversation and Open a war room are not offered");
   assert.equal(host.find("p").find((node) => node.className === "empty")!.hidden, true, "nor is a prompt to say hello");
   const note = host.byId("away-hire")!.parent!.parent!;
   assert.equal(note.hidden, false);

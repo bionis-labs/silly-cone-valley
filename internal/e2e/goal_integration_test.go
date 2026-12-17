@@ -93,7 +93,7 @@ func newGoalWorld(t *testing.T) *goalWorld {
 	t.Cleanup(w.verify.Drain)
 	t.Cleanup(w.integrate.Drain)
 	w.goal = w.runningGoal(t, "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b", w.taskID(1), w.taskID(2))
-	w.integRoot, err = git.OpenGoalBranch(t.Context(), w.goal.ID(), repository, rootBase)
+	w.integRoot, err = git.OpenGoalBranch(t.Context(), w.goal.Branch(), repository, rootBase)
 	require.NoError(t, err)
 	return w
 }

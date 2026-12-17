@@ -7,7 +7,7 @@ export type RoomState =
   | "closed" | "open" | "done";
 
 export type RoomView = { id: string; title: string; kind: TaskKind | "exit"; state: RoomState; label: string; personId: string; person: string; taskId: string; warRoom?: boolean };
-export type DungeonInput = { items: Item[]; views: RoomView[]; publishes: boolean; planned: boolean; summary: string; replay?: boolean };
+export type DungeonInput = { items: Item[]; views: RoomView[]; publishes: boolean; planned: boolean; summary: string };
 export type RoomTask = { state: TaskState; persona_id: string; attention: string; waiting_needs_you: boolean };
 
 const wordsOf: Record<RoomState, string> = {

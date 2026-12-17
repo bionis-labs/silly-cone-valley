@@ -139,12 +139,6 @@ export const fixText: Record<Step, string> = {
   done: "Go to You are set",
 };
 
-export const teamStartsSmallText = (host: string): string =>
-  `The team starts small: just you and ${host}. When a plan needs builders or a reviewer, ${host} asks you to hire them, and you can hire anyone from the cast on the Floor or the Team page at any time. Anyone you hire can be sent home again.`;
-
-export const teamHiringDoneText = (host: string): string =>
-  `Your team starts small. When a goal needs a builder or a reviewer, the plan asks you for them: choose Approve and hire, or hire from the card that appears in the Inbox. You can also hire from the Floor and send people home from the Team page, and ${host} never hires on their own.`;
-
 export const emptyGoalText = (host: string): string => `Write the goal first, so ${host} has something to plan.`;
 
 export const firstGoal = (facts: SetupFacts): Goal | undefined => facts.goals[0];
@@ -165,8 +159,6 @@ export function summaryOf(facts: SetupFacts): SummaryLine[] {
     { label: "First goal", done: goal !== undefined, text: goal === undefined ? "Not started." : `Started: ${firstLine(goal.brief)}`, fix: goal === undefined ? "host" : null },
   ];
 }
-
-export const showsLoginNote = (facts: SetupFacts): boolean => !runtimeKinds.some((kind) => facts.runtimes[kind]?.state === "not_signed_in");
 
 const readyText = (facts: SetupFacts): string => {
   const ready = runtimeKinds.filter((kind) => runtimeReady(facts, kind)).map((kind) => runtimeInfoOf(kind).label);

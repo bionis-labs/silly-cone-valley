@@ -374,7 +374,7 @@ func TestBuildGoalBody_HasASectionPerTaskWithItsReceiptsOnTheSubmittedCommitAndI
 	}, nil)
 
 	for _, want := range []string{
-		"Add a /version endpoint", "Task 1 of 2: `" + hostile + "`", "Task 2 of 2: `Second`", "Checks on c3c3c3c3c3c3", "- guard: pass (`first own`)", "Merged into scv/goal-" + goalUID, "goal " + goalUID,
+		"Add a /version endpoint", "Task 1 of 2: `" + hostile + "`", "Task 2 of 2: `Second`", "Checks on c3c3c3c3c3c3", "- guard: pass (`first own`)", "Merged into " + goal.Branch().String(), "goal " + goalUID,
 	} {
 		require.Contains(t, body, want)
 	}
@@ -444,7 +444,7 @@ func TestBuildGoalBody_AResearchTaskSaysItWasPublishedToRecordsAndIsNotPartOfThe
 	require.Contains(t, body, "Task 1 of 2: `Code part`\n")
 	require.Contains(t, body, "Task 2 of 2: `Compare libraries` (research)\n")
 	require.Contains(t, body, "Published to Records as `research/2026-11-27-compare-libraries`. It is not part of this branch.\n")
-	require.Equal(t, 1, strings.Count(body, "Merged into scv/goal-"+goalUID), "only the code task is merged into the branch")
+	require.Equal(t, 1, strings.Count(body, "Merged into "+goal.Branch().String()), "only the code task is merged into the branch")
 	require.NotContains(t, body, "Not merged")
 }
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { Usage } from "./api.ts";
-import { factsOfRole, historyOf, memoryRows, modelRows, policyGroups, policyIntro, roleFacts } from "./profilemodel.ts";
+import { factsOfRole, historyOf, memoryRows, modelRows, roleFacts, shellWarning } from "./profilemodel.ts";
 import { run, task, team } from "./testing/floorkit.ts";
 import { engineSettings } from "./testing/settingskit.ts";
 
@@ -39,7 +39,6 @@ test("the host's model rows are the host model and window, and the fast model wi
     modelRows("host", engineSettings).map((row) => [row.label, row.value, row.variable]),
     [["Host model", "opus", "SCV_MODEL_HOST"], ["Host window", "The CLI's own window", "SCV_WINDOW_HOST"], ["Fast model", "haiku", "SCV_MODEL_FAST"]],
   );
-  assert.match(modelRows("host", engineSettings)[2].note, /lede/);
 });
 
 test("the reviewer uses the reviewer model, and every other role uses the builder model", () => {
@@ -64,23 +63,6 @@ test("memory rows name the variable of each switch that applies to the role", ()
   assert.match(factsOfRole("host").keeps, /No memory switch applies/);
   assert.deepEqual(memoryRows("qa", engineSettings).map((row) => row.variable), ["SCV_BUILDER_MEMORY", "SCV_BUILDER_COMPACT"]);
   assert.deepEqual(memoryRows("pm", engineSettings).map((row) => row.variable), ["SCV_BUILDER_MEMORY", "SCV_BUILDER_COMPACT", "SCV_RESEARCH_MEMORY"]);
-});
-
-const withEntry = (key: string, value: string) => ({ entries: engineSettings.entries.map((entry) => (entry.key === key ? { ...entry, value } : entry)) });
-const textOf = (settings: Parameters<typeof policyGroups>[0]) => policyGroups(settings).flatMap((group) => [group.title, group.lead, ...group.items]).join("\n");
-
-test("the policy words are plain, have no sandbox or clone in them, and say every persona is your regular Claude session", () => {
-  const text = `${policyIntro}\n${textOf(engineSettings)}`;
-  assert.doesNotMatch(text, /\bT[0-4]\b/);
-  assert.doesNotMatch(text, /[$€£!]/);
-  assert.doesNotMatch(text, /sandbox|clone|full access/i);
-  assert.match(policyIntro, /^Every persona works as your regular Claude session, in a git worktree for each task or in place in a folder\./);
-});
-
-test("the memory sentences name the runs that always start fresh", () => {
-  const notes = Object.fromEntries(["builder", "reviewer"].flatMap((role) => memoryRows(role, engineSettings)).map((row) => [row.variable, row.note]));
-  assert.match(notes.SCV_BUILDER_MEMORY, /except a task that reads research, which always starts fresh/);
-  assert.match(notes.SCV_REVIEWER_MEMORY, /except a research review, which always starts fresh/);
 });
 
 const usage: Usage = {
@@ -118,19 +100,7 @@ test("history counts the tasks given to the persona and how many are done", () =
   assert.equal(historyOf("john", usage, [], tasks).rows.at(-1)?.value, "None given");
 });
 
-test("the policy names what the app still does and what it leaves to Claude, and follows the breakers setting", () => {
-  const on = policyGroups(engineSettings);
-  const text = on.flatMap((group) => [group.title, group.lead, ...group.items]).join("\n");
-
-  assert.deepEqual(on.map((group) => group.id), ["restricts", "leaves"]);
-  assert.match(text, /Writes by file tools to the app's own folder are refused, because a broken event log or database cannot be got back/);
-  assert.match(text, /accident guard, not a wall: a shell command can still write there\. Reading the folder, searching it and shell commands that name it are left to Claude/);
-  assert.doesNotMatch(text, /probe/);
-  assert.match(text, /With a shell they can act as you through the app's API, including approving a push or deciding a card, and they can change the app's own data\. No tool the app itself gives them can do either\. A shell can\./);
-  assert.match(text, /Read-only shell commands such as cat, grep, find and head run with no prompt in every mode/);
-  assert.match(text, /run history and the event log/);
-  assert.doesNotMatch(text, /work log/);
-  assert.match(text, /steered and then stopped/);
-  const off = policyGroups(withEntry("breakers", "off"));
-  assert.match(off.flatMap((group) => group.items).join("\n"), /circuit breakers are off/);
+test("the permissions panel is one plain warning about the shell acting as you through the app's API", () => {
+  assert.match(shellWarning, /act as you through the app's API, including approving a push or deciding a card/);
+  assert.doesNotMatch(shellWarning, /\bT[0-4]\b|[$€£!]|sandbox|clone|full access/i);
 });

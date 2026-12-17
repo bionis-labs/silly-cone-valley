@@ -168,7 +168,7 @@ test("a refused command shows its message beside the buttons and leaves the lane
   assert.equal(factsOf(sectionOf(host, "settings-lane"))["New runs"], "New runs start when a task is ready.");
 });
 
-test("the Engine section shows the snapshot under Set before start, each value with its variable in code, and says once that it is read at start", async () => {
+test("the Engine section shows the snapshot under Set before start, each value with its variable in code", async () => {
   const { host } = open();
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
@@ -176,7 +176,6 @@ test("the Engine section shows the snapshot under Set before start, each value w
   assert.deepEqual(engine.find("h3").map((node) => node.textContent), ["Claude Code", "Codex", "Antigravity", "Models", "Context windows", "Memory", "Safety", "Standup", "Logging"]);
   const facts = factsOf(engine);
   assert.equal(facts["Host model"], "opus Set with SCV_MODEL_HOST.");
-  assert.equal(engine.textContent.split("The rest are read when the engine starts").length - 1, 1);
   assert.match(facts["Host window"], /^The CLI's own window Set with SCV_WINDOW_HOST\./);
   assert.match(facts["Builder window"], /^200000 tokens/);
   assert.match(facts["Claude Code program"], /^\/usr\/local\/bin\/claude, version 2\.1\.332 Set with SCV_CLAUDE_BIN\./);
@@ -415,4 +414,16 @@ test("a command that failed does not leave the page ready to steal the focus whe
   store.load(deskOf([], ownerLane, okClaude), null, { board: boardOf([]), usage: {} as never, goals: [] });
   assert.ok(button(host, "Resume new runs"));
   assert.equal(fake.activeElement, null, "the focus was not moved");
+});
+
+test("Save is the primary button of a live setting and its field, Save and Reset share one actions row", async () => {
+  const { host } = open();
+  await page.settle();
+  const engine = sectionOf(host, "settings-engine");
+  const save = engine.find("button").find((node) => node.getAttribute("id") === "settings-live-model_fast-save")!;
+
+  assert.equal(save.className, "primary");
+  assert.equal(save.parent!.className, "actions");
+  assert.equal(save.parent!.parent!.className, "live-setting");
+  assert.deepEqual(save.parent!.children.map((node) => (node as TestElement).getAttribute("id")), ["settings-live-model_fast", "settings-live-model_fast-save", "settings-live-model_fast-reset"]);
 });

@@ -47,7 +47,7 @@ export function createProjectKnowledge(store: Store, projectId: string): Project
     const newest = newestOf(listing);
     const parts: (HTMLElement | null)[] = [
         total === 0 ? h("p", { class: "hint" }, "Nothing is kept for this project yet.") : h("ul", { class: "project-knowledge-counts chips" }, ...mine.filter((tally) => tally.count > 0).map((tally) => h("li", { class: "chip", "data-tone": "idle" }, `${tally.label}: ${tally.count}`))),
-        newest.length === 0 ? null : h("ul", { class: "rows", "aria-label": "Newest entries" }, ...newest.map((entry) => h("li", {}, h("a", { class: "row-title", href: hrefOf.knowledgeEntry(entry.id) }, bdi(visible(entry.title)))))),
+        newest.length === 0 ? null : h("ul", { class: "rows", "aria-label": "Newest entries" }, ...newest.map((entry) => h("li", {}, h("a", { class: "row-title", href: hrefOf.knowledgeEntry(entry.id), title: visible(entry.title) }, bdi(visible(entry.title)))))),
         links,
     ];
     body.replaceChildren(...parts.filter((node): node is HTMLElement => node !== null));

@@ -32,7 +32,7 @@ export type Approval = {
 };
 export type Run = {
   id: string; persona_id: string; state: RunState; waiting: boolean; turn_running: boolean; turns: number;
-  model: string; workspace: string; confined: boolean; ended_as: string; session: string; resumes_session: boolean; approvals: Approval[];
+  model: string; workspace: string; confined: boolean; ended_as: string; started_at: string; ended_at: string; session: string; resumes_session: boolean; approvals: Approval[];
 };
 export type LaneReason = "login" | "owner" | "usage_limit";
 export type Lane = { paused: boolean; reason: LaneReason | ""; resumes_at: string | null; detail: string };
@@ -378,7 +378,7 @@ type CommandType =
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
   | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "phone.authorize_key" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
-  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
+  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.ready_pull_request" | "goal.merge_pull_request" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
 
@@ -615,6 +615,15 @@ export const cancelGoal = (goalId: string) => command<Goal>("goal.cancel", { goa
 
 export const shipGoal = (goalId: string) => guarded<{ goal: Goal; note: string }>("goal.ship", { goal_id: goalId });
 
+export type PullPhase = "draft" | "open" | "merged" | "closed" | "unknown";
+export type PullRequestInfo = { root: string; address: string; phase: PullPhase };
+
+export async function fetchGoalPullRequests(id: string): Promise<PullRequestInfo[]> {
+  return ((await (await send(`/api/v1/snapshot/goal-pull-requests/${encodeURIComponent(id)}`)).json()) as { pull_requests: PullRequestInfo[] }).pull_requests;
+}
+
+export const readyGoalPullRequest = (goalId: string, root: string) => command("goal.ready_pull_request", { goal_id: goalId, root });
+export const mergeGoalPullRequest = (goalId: string, root: string) => command("goal.merge_pull_request", { goal_id: goalId, root });
 export const openGoalLink = (goalId: string, root: string, link: LinkKind) => command("goal.open_link", { goal_id: goalId, root, link });
 
 export const recheckTask = (taskId: string) => command<Task>("task.recheck", { task_id: taskId });

@@ -86,7 +86,6 @@ export function recordEditor(input: EditorInput): RecordEditor {
       h("label", { class: "field-label", for: editorIds.body }, "Text"),
       body,
       counter,
-      h("p", { class: "hint" }, "Plain text with Markdown. Write [[a record id]] to link to another record."),
       isUntrusted(input.detail.record) ? h("p", { class: "hint", id: "record-edit-untrusted" }, untrustedEditHint) : null,
     ),
     problem,

@@ -168,7 +168,7 @@ test("the header strip of a decision names who wrote it and who decided, links t
   const strip = headerStrip(header(), resolve);
 
   assert.deepEqual(strip.map((i) => i.label), ["Status", "Written by", "Decided by", "Goal", "Project", "Created"]);
-  assert.deepEqual(strip[0], { label: "Status", text: "Accepted" });
+  assert.deepEqual(strip[0], { label: "Status", text: "Accepted", tone: "ok" });
   assert.deepEqual(strip[1], { label: "Written by", text: "Erlich" });
   assert.deepEqual(strip[2], { label: "Decided by", text: "You" });
   assert.deepEqual(strip[3], { label: "Goal", text: "Add a rate limit to the public API", href: "#/goals/g1" });
@@ -182,7 +182,7 @@ test("the header strip links a note's run, shows a task item, leaves out what is
 
   assert.deepEqual(strip.map((i) => i.label), ["Status", "Written by", "Task", "Run", "Created", "Updated"]);
   assert.deepEqual(strip[2], { label: "Task", text: "Write the limiter", href: "#/tasks/t1" });
-  assert.deepEqual(strip[3], { label: "Run", text: "7d0b1a52", href: "#/runs/7d0b1a52-6c1f-4f5e-9d0e-3b1c2a4f8e61" });
+  assert.deepEqual(strip[3], { label: "Run", text: "7d0b1a52", href: "#/runs/7d0b1a52-6c1f-4f5e-9d0e-3b1c2a4f8e61", mono: true });
 });
 
 test("an item or a project the app does not know is shown as plain text or left out, never as a link", () => {

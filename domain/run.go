@@ -155,6 +155,8 @@ type Run struct {
 	turnRunning bool
 	turns       int
 	endedAs     Outcome
+	startedAt   time.Time
+	endedAt     time.Time
 	approvals   []Approval
 }
 
@@ -167,7 +169,7 @@ func StartDetachedRunInSession(id RunID, persona PersonaID, workspace Workspace,
 }
 
 func startRunInSession(id RunID, persona PersonaID, workspace Workspace, model Model, window int, confined bool, session SessionID, resumes, detached bool, at time.Time) (Run, []Event) {
-	r := Run{id: id, persona: persona, workspace: workspace, model: model, window: window, confined: confined, session: session, resumes: resumes, detached: detached, state: RunStateStarting}
+	r := Run{id: id, persona: persona, workspace: workspace, model: model, window: window, confined: confined, session: session, resumes: resumes, detached: detached, state: RunStateStarting, startedAt: at}
 	return r, []Event{RunStarted{RunID: id, PersonaID: persona, Workspace: workspace.String(), Model: model.String(), Window: window, Confined: confined, Session: session.String(), ResumesSession: resumes, Detached: detached, At: at}}
 }
 
@@ -200,6 +202,10 @@ func (r Run) TurnRunning() bool { return r.turnRunning }
 func (r Run) Turns() int { return r.turns }
 
 func (r Run) EndedAs() Outcome { return r.endedAs }
+
+func (r Run) StartedAt() time.Time { return r.startedAt }
+
+func (r Run) EndedAt() time.Time { return r.endedAt }
 
 func (r Run) Approvals() []Approval { return slices.Clone(r.approvals) }
 
@@ -258,7 +264,7 @@ func (r Run) Replace(at time.Time) (Run, []Event, error) {
 
 func (r Run) end(outcome Outcome, reason CloseReason, exit ProcessExit, at time.Time) (Run, []Event, error) {
 	r, events := r.closeApprovals(reason, at)
-	r.state, r.turnRunning, r.endedAs = RunStateEnded, false, outcome
+	r.state, r.turnRunning, r.endedAs, r.endedAt = RunStateEnded, false, outcome, at
 	return r, append(events, RunEnded{RunID: r.id, Outcome: outcome, ExitCode: exit.Code, Swept: exit.Swept, At: at}), nil
 }
 

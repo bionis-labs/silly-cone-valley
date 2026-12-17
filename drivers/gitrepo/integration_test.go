@@ -36,7 +36,7 @@ func (f fixture) goal(t *testing.T) (domain.GoalID, domain.Repository, domain.Gi
 func (f fixture) integration(t *testing.T) (root string, goal domain.GoalID, base domain.GitHash) {
 	t.Helper()
 	goal, repository, base := f.goal(t)
-	root, err := f.git.OpenGoalBranch(t.Context(), goal, repository, base)
+	root, err := f.git.OpenGoalBranch(t.Context(), goal.Branch(), repository, base)
 	require.NoError(t, err)
 	return root, goal, base
 }
@@ -278,7 +278,7 @@ func TestOpenGoalBranch_IsIdempotentAndKeepsTheMergedWork(t *testing.T) {
 	merged := f.merge(t, root, a, taskAUID)
 	_, repository, _ := f.goal(t)
 
-	again, err := f.git.OpenGoalBranch(t.Context(), goal, repository, base)
+	again, err := f.git.OpenGoalBranch(t.Context(), goal.Branch(), repository, base)
 
 	require.NoError(t, err)
 	require.Equal(t, root, again)
@@ -291,7 +291,7 @@ func TestOpenGoalBranch_ABranchThatNoLongerDescendsFromTheRootBaseIsNotDestroyed
 	alien := gitIn(t, root, "commit-tree", "-m", "alien", base.String()+"^{tree}")
 	gitIn(t, root, "update-ref", "refs/heads/"+goal.Branch().String(), alien)
 
-	_, err := f.git.OpenGoalBranch(t.Context(), goal, f.repository(t), base)
+	_, err := f.git.OpenGoalBranch(t.Context(), goal.Branch(), f.repository(t), base)
 
 	require.ErrorIs(t, err, gitrepo.ErrGoalDiverged)
 	require.Equal(t, alien, gitIn(t, root, "rev-parse", "refs/heads/"+goal.Branch().String()))
@@ -303,7 +303,7 @@ func TestOpenGoalBranch_ARemovedRootBaseIsReportedAsSuch(t *testing.T) {
 	gone, err := domain.ParseGitHash(strings.Repeat("ab", 20))
 	require.NoError(t, err)
 
-	_, err = f.git.OpenGoalBranch(t.Context(), goal, repository, gone)
+	_, err = f.git.OpenGoalBranch(t.Context(), goal.Branch(), repository, gone)
 
 	require.ErrorIs(t, err, task.ErrBaseMissing)
 	branches, err := f.git.Branches(t.Context(), repository)
@@ -418,7 +418,7 @@ func TestOpenGoalBranch_AGoalBranchThatCannotBeReadIsAnErrorAndTheMergedWorkIsKe
 	branchFile := filepath.Join(root, ".git", "refs", "heads", filepath.FromSlash(goal.Branch().String()))
 	require.NoError(t, os.WriteFile(branchFile, []byte(strings.Repeat("ab", 20)+"\n"), 0o644))
 
-	_, err := f.git.OpenGoalBranch(t.Context(), goal, repository, base)
+	_, err := f.git.OpenGoalBranch(t.Context(), goal.Branch(), repository, base)
 
 	require.Error(t, err)
 	require.DirExists(t, root)

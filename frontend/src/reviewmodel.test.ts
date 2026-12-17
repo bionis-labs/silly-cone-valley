@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { decodeEvent } from "./events.ts";
 import { applyGoalEvent } from "./goalmodel.ts";
 import {
-  askCountText, askProblem, canSetReview, changeLine, checkWord, choiceLine, consultAddedLine, consultChoices, consultLines, consultRemovedLine, consultsWith, consultsWithout, takesConsults, levelOf, levelWord, meaningOf, noPicks, pickedLevel, reviewsToSend, savedLine, stopsHold, verifiedLine, withPick,
+  askCountText, askProblem, canSetReview, changeLine, checkWord, choiceLine, consultAddedLine, consultChoices, consultLines, consultRemovedLine, consultsWith, consultsWithout, takesConsults, levelOf, levelWord, noPicks, pickedLevel, reviewsToSend, savedLine, stopsHold, verifiedLine, withPick,
 } from "./reviewmodel.ts";
 import { lineOf } from "./taskfeed.ts";
 
@@ -19,8 +19,6 @@ test("a missing or unknown level reads as full", () => {
 test("the words say what each level does", () => {
   assert.equal(levelWord("none"), "No review");
   assert.equal(levelWord("light"), "Light review");
-  assert.match(meaningOf("none"), /^No reviewer reads this task\./);
-  assert.match(meaningOf("light"), /blocker or a major/);
 });
 
 test("the choice line names who chose and keeps the reason", () => {

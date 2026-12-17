@@ -1,24 +1,18 @@
-import type { FolderChanges, Landing, Project, Root, RootKind, Task } from "./api.ts";
+import type { FolderChanges, Landing, Project, PullPhase, PullRequestInfo, Root, RootKind, Task } from "./api.ts";
 import { httpsOnly, shortHash, visible } from "./format.ts";
 
 export const rootWords = {
   heading: "Repositories",
-  intro: "Every task gets a git worktree of every repository and changes only the ones its work needs. Runs start in the first, the home repository or folder.",
-  folderHint: "Tasks change this folder's files in place, several at a time, with no branch and no push. As the first root it also holds the app's .scv folder of shared files and backups, which you can delete.",
   kind: "What it is",
   repository: "Git repository",
   folder: "Folder",
   name: "Name in the project",
-  nameHint: "Scope patterns start with it, such as web/src/**. Leave it empty to use the folder's name.",
   addAnother: "Add another repository or folder",
   add: "Add repository",
   home: "Home",
-  homeStays: "The home repository stays. Runs start in it.",
   branch: "Branch tasks start from",
   changeBranch: "Change branch",
-  formHint: "Each task gets its own git worktree under .scv/worktrees, so your branch stays clean. A plain folder is changed in place.",
   projectName: "Project name",
-  projectNameHint: "Leave it empty to use the folder's name.",
   projectNameEmpty: "The folder's name",
 } as const;
 
@@ -69,11 +63,11 @@ export function whereText(project: Project): string {
   return `${placeOf(home)}${rest.length === 0 ? "" : `, and ${more(rest)}`}`;
 }
 
-export function foldersText(project: Project): string {
+export function folderParts(project: Project): { path: string; more: string } {
   const home = homeOf(project);
-  if (home === undefined) return "";
+  if (home === undefined) return { path: "", more: "" };
   const rest = project.roots.slice(1);
-  return rest.length === 0 ? home.path : `${home.path} and ${more(rest)}`;
+  return { path: home.path, more: rest.length === 0 ? "" : more(rest) };
 }
 
 export type Fact = { label: string; value: string; mono: boolean };
@@ -194,7 +188,7 @@ export function planStartText(roots: readonly { kind: RootKind }[]): string {
 
 export function startPlaceText(roots: readonly { kind: RootKind }[]): string {
   const folders = roots.filter(isFolder).length;
-  if (folders === 0) return "The persona works in its own git worktree of the project, on its own branch, so its work stays off your current branch.";
+  if (folders === 0) return "";
   if (folders === roots.length) return "The persona changes the folder's files in place. Other tasks of the project may work there at the same time.";
   return "The persona works in its own git worktree of each repository, on its own branch, so its work stays off your current branch, and changes the folders in place.";
 }
@@ -203,11 +197,6 @@ export const homeLabel = (project: Project): string => {
   const home = homeOf(project);
   return home === undefined ? "" : isFolder(home) ? "Folder" : home.branch;
 };
-
-export const autoPushText = (roots: readonly { kind: RootKind }[]): string =>
-  roots.length > 0 && roots.every(isFolder)
-    ? "It never pushes: a folder has nothing to push. The first plan of a project and a plan made again after you send one back always wait for you."
-    : "It never pushes. The branch and the draft pull request always wait for your approval. The first plan of a project and a plan made again after you send one back always wait for you too.";
 
 export const inPlaceText = (folders: readonly string[]): string =>
   folders.length === 1 ? `The folder ${visible(folders[0])} was changed in place. Nothing in it is pushed.` : `The folders ${andList(folders.map(visible))} were changed in place. Nothing in them is pushed.`;
@@ -237,10 +226,25 @@ export function pushedLinesOf(landings: readonly Landing[]): PushedLine[] {
     root: l.root,
     text: several ? `${l.root}: branch ${l.branch} is on origin.` : `Branch ${l.branch} is on origin.`,
     pullRequest: httpsOnly(l.pull_request),
-    pullLabel: several ? `Open the draft pull request for ${l.root}` : "Open the draft pull request",
+    pullLabel: several ? `Open the pull request for ${l.root}` : "Open the pull request",
     compare: httpsOnly(l.compare),
     compareLabel: several ? `Compare the branch in ${l.root} on GitHub` : "Compare the branch on GitHub",
   }));
+}
+
+export type PullRequestLine = { status: string; tone: "ok" | "interrupted" | "idle"; openLabel: string; readyLabel: string; mergeLabel: string };
+
+const phaseStatus: Record<PullPhase, { status: string; tone: PullRequestLine["tone"] }> = {
+  draft: { status: "Draft", tone: "interrupted" },
+  open: { status: "Open for review", tone: "idle" },
+  merged: { status: "Merged", tone: "ok" },
+  closed: { status: "Closed", tone: "idle" },
+  unknown: { status: "", tone: "idle" },
+};
+
+export function pullRequestLine(info: PullRequestInfo, several: boolean): PullRequestLine {
+  const where = several ? ` for ${info.root}` : "";
+  return { ...phaseStatus[info.phase], openLabel: `Open the pull request${where} in the browser`, readyLabel: `Open the pull request${where} for review`, mergeLabel: `Merge the pull request${where}` };
 }
 
 export function pushedFeedText(landings: readonly Landing[]): string {

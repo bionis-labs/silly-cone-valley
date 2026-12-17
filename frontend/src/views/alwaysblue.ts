@@ -1,6 +1,6 @@
 import { fetchAlwaysBlue, recordAlwaysBlue, type AlwaysBlueBoard, type AlwaysBlueGame } from "../api.ts";
 import { bdi, h } from "../dom.ts";
-import { boardText, CAPTION, moreText, RULE_TEXT, standingText } from "../alwaysbluemodel.ts";
+import { boardText, CAPTION, moreText, standingText } from "../alwaysbluemodel.ts";
 import type { Store } from "../store.ts";
 
 export type AlwaysBluePanel = { element: HTMLElement; sync: () => void; record: (game: AlwaysBlueGame) => void; line: (personaId: string) => string | null; subscribe: (listener: () => void) => () => void; stop: () => void };
@@ -9,12 +9,11 @@ const COLUMNS = ["Name", "Best"];
 
 export function createAlwaysBlue(store: Store): AlwaysBluePanel {
   const title = h("h2", { id: "floor-board-title" }, "Always Blue");
-  const rule = h("p", { class: "hint" }, RULE_TEXT);
   const summary = h("p", { class: "floor-board-line" });
   const table = h("table", { class: "table floor-board-table" });
   const box = h("div", { class: "floor-board-box" });
   const more = h("p", { class: "row-meta", hidden: true });
-  const element = h("section", { class: "panel floor-board", "aria-labelledby": title.id, hidden: true }, title, rule, summary, box, more);
+  const element = h("section", { class: "panel floor-board", "aria-labelledby": title.id, hidden: true }, title, summary, box, more);
 
   let board: AlwaysBlueBoard | null = null;
   let asked = "";

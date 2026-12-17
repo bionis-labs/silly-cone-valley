@@ -87,7 +87,7 @@ func newGoalDesk(t *testing.T) *goalDesk {
 
 	d := &goalDesk{t: t, b: b, store: store, rootB: rootBase, project: project, profile: project.Profile(domain.KindCode, domain.ReviewChoice{})}
 	d.seedGoal()
-	d.root, err = b.Git.OpenGoalBranch(t.Context(), d.goal.ID(), project.Home().Repository(), rootBase)
+	d.root, err = b.Git.OpenGoalBranch(t.Context(), d.goal.Branch(), project.Home().Repository(), rootBase)
 	require.NoError(t, err)
 	return d
 }

@@ -162,12 +162,11 @@ test("text that is not a diff is shown plain with a note, and the redline button
   stop();
 });
 
-test("a line too long to compare word by word is marked whole, and the page says so", async () => {
+test("a line too long to compare word by word still shows the old line struck through and the new line underlined", async () => {
   const many = (prefix: string) => Array.from({ length: 900 }, (_, at) => `${prefix}${at}`).join(" ");
   const text = `diff --git a/l.md b/l.md\n--- a/l.md\n+++ b/l.md\n@@ -1 +1 @@\n-${many("a")}\n+${many("b")}\n`;
   const { host, stop } = await open(documentTask(), guideReview({ text, files: [{ path: "l.md", kind: "modified", added: 1, removed: 1 }] }));
 
-  assert.ok(host.textContent.includes("Some lines are too long, or too many, to compare word by word. Those show the old line struck through and the new line underlined."));
   assert.equal(marks(host, "del").length, 1);
   assert.equal(marks(host, "ins").length, 1);
   stop();
@@ -201,7 +200,6 @@ test("a research task that handed in report.md opens as a redline of the report"
   const { host, stop } = await open(blankTask("task-1", { goal_id: "g1", kind: "research", state: "done", commit: "d".repeat(40) }), guideReview({ text, files: [{ path: "report.md", kind: "added", added: 2, removed: 0 }] }));
 
   assert.equal(pressed(host, "diff-mode-redline"), "true");
-  assert.ok(host.textContent.includes("This is report.md, the file the researcher handed in."));
   stop();
 });
 
@@ -353,4 +351,40 @@ test("a picture the task added is shown from the engine in the redline and in th
   const gone = await open(codeTask(), { ...mixedReview(), text: deletedPng });
   assert.deepEqual(pictures(gone.host), []);
   gone.stop();
+});
+
+test("the frontmatter of a markdown file in the redline is set as code with its strings coloured, and the prose after it is not", async () => {
+  const text = `diff --git a/notes/a.md b/notes/a.md
+new file mode 100644
+--- /dev/null
++++ b/notes/a.md
+@@ -0,0 +1,6 @@
++---
++id: "notes/a"
++type: "note"
++---
++
++Body text.
+`;
+  const review = guideReview({ files: [{ path: "notes/a.md", kind: "added", added: 6, removed: 0 }], text });
+  const { host, stop } = await open(documentTask(), review);
+
+  const rows = host.find("p").filter((node) => node.className.startsWith("rl"));
+  const shapes = rows.map((row) => row.className);
+  assert.deepEqual(shapes.slice(0, 4), ["rl rl-code", "rl rl-code", "rl rl-code", "rl rl-code"]);
+  assert.equal(shapes[5], "rl");
+  assert.ok(rows[1]!.find("span").some((node) => node.className === "cx-str"));
+  stop();
+});
+
+test("a plain diff of many lines is marked long so the stylesheet caps it, and a short one is not", async () => {
+  const many = `diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -0,0 +1,200 @@\n${Array.from({ length: 200 }, (_, i) => `+line ${i}`).join("\n")}\n`;
+  const long = await open(codeTask(), { ...guideReview(), files: [{ path: "main.go", kind: "added", added: 200, removed: 0 }], text: many });
+  assert.equal(diffBlock(long.host)?.dataset.long, "true");
+  assert.equal(diffBlock(long.host)?.getAttribute("tabindex"), "0");
+  long.stop();
+
+  const short = await open(codeTask(), { ...guideReview(), files: [{ path: "main.go", kind: "modified", added: 1, removed: 1 }] });
+  assert.equal(diffBlock(short.host)?.dataset.long, undefined);
+  short.stop();
 });

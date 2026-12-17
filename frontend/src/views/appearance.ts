@@ -95,12 +95,11 @@ export function createColours(prefs: PrefStore): Colours {
     presetField,
     h(
       "div",
-      { class: "colour-pickers", role: "group", "aria-labelledby": "settings-pickers-label", "aria-describedby": "settings-pickers-hint" },
+      { class: "colour-pickers", role: "group", "aria-labelledby": "settings-pickers-label" },
       h("span", { class: "field-label visually-hidden", id: "settings-pickers-label" }, "Your own colours"),
       primary.node,
       accent.node,
     ),
-    h("p", { class: "hint", id: "settings-pickers-hint" }, "Primary fills buttons and marks the current page. Accent marks focus, toggles and the rail. The app adjusts both until every text and control is readable."),
     h("div", { class: "actions" }, reset),
     h("figure", { class: "preview", "aria-hidden": "true" }, ...panes.map((pane) => pane.node)),
     summary,
@@ -114,7 +113,8 @@ export function createColours(prefs: PrefStore): Colours {
     sync(current) {
       const preset = presetOf(current.primary, current.accent);
       for (const choice of choices) choice.input.checked = choice.preset === preset;
-      own.textContent = preset === null ? "Your own colours are in use. Pick a preset to go back to one." : "A preset sets both colours. The pickers below change one at a time.";
+      own.hidden = preset !== null;
+      own.textContent = preset === null ? "Your own colours are in use." : "";
       primary.show(current.primary);
       accent.show(current.accent);
       reset.disabled = isBlue(current.primary, current.accent);

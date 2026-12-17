@@ -112,7 +112,7 @@ func TestKindsWalk_TheDemoGoalIsResearchedWrittenAndBuiltInOrderAndASecondGoalOf
 		require.Len(t, reads, 1, "the record is one page")
 		require.False(t, reads[0].Error)
 		integration := repositoryOfGoal(t, kw.store, domain.GoalID(goal.ID))
-		branch := domain.GoalID(goal.ID).Branch().String()
+		branch := goal.Branch
 		contract := shell(t, integration, "git", "show", branch+":docs/rate-limit.md")
 		require.Contains(t, contract, "> Library A implements a token bucket.")
 		started := shell(t, integration, "git", "ls-tree", "-r", "--name-only", tl.started("limiter")[0].Bases[0].Commit.String())
@@ -125,7 +125,7 @@ func TestKindsWalk_TheDemoGoalIsResearchedWrittenAndBuiltInOrderAndASecondGoalOf
 	require.Contains(t, string(shipped), "shipped")
 	body, err := os.ReadFile(filepath.Join(kw.ghDir, "pr-body.md"))
 	require.NoError(t, err)
-	branch := "scv/goal-" + goal.ID
+	branch := goal.Branch
 	files := strings.Split(shell(t, kw.origin, "git", "ls-tree", "-r", "--name-only", "refs/heads/"+branch), "\n")
 	require.Equal(t, []string{"README.md", "docs/rate-limit.md", "limiter.txt"}, files)
 

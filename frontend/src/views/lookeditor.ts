@@ -45,7 +45,7 @@ export type LookEditorHooks = {
   afterSave: () => void;
 };
 
-export type LookCopy = { hint: string; caption: string; label: string; saved: string; cleared: string };
+export type LookCopy = { caption: string; label: string; saved: string; cleared: string };
 
 export type LookSubject = {
   saved: Look | undefined;
@@ -65,7 +65,6 @@ export function personaLook(persona: Persona, pack: Pack = showPack): LookSubjec
     clearsAtBase: !custom,
     words,
     copy: {
-      hint: `Pick the pieces for how ${persona.name} looks on the Floor, the List and the Team page. The preview redraws as you go. Nothing changes until you save.`,
       caption: `${persona.name}, as you have it now`,
       label: `${persona.name}'s look as you have it now`,
       saved: `Saved the look for ${persona.name}.`,
@@ -82,7 +81,6 @@ export function ownerLook(saved: Look | null, pack: Pack = showPack): LookSubjec
     clearsAtBase: true,
     words: ownerLookWords,
     copy: {
-      hint: "Pick the pieces for how you look at your desk on the Floor. The preview redraws as you go. Nothing changes until you save.",
       caption: "You, as you have it now",
       label: "Your look as you have it now",
       saved: "Saved your look.",
@@ -109,7 +107,6 @@ export function createLookEditor(initial: LookSubject, hooks: LookEditorHooks): 
   const stage = createLookPreview();
   const preview = h("div", { class: "look-preview" }, previewBox, previewCaption, stage.node);
 
-  const hint = h("p", { class: "hint", id: "look-hint" });
   const problem = h("p", { class: "field-error", id: "look-problem", role: "alert", hidden: true });
   const status = h("p", { class: "hint", id: "look-status", role: "status" });
   const save = h("button", { type: "button", class: "primary", id: "look-save" }, "Save look");
@@ -241,7 +238,7 @@ export function createLookEditor(initial: LookSubject, hooks: LookEditorHooks): 
     { class: "look-form" },
     ...lookFieldsets.map((set) => h("fieldset", { class: "look-fieldset", id: `look-set-${set.id}` }, h("legend", {}, set.legend), ...set.fields.map(fieldOf), ...(set.accessories ? [accessoryField()] : []))),
   );
-  const node = h("div", { class: "look-editor" }, preview, h("div", { class: "look-main" }, hint, form, problem, actions, status));
+  const node = h("div", { class: "look-editor" }, preview, h("div", { class: "look-main" }, form, problem, actions, status));
 
   function render() {
     if (closed) return;
@@ -251,7 +248,6 @@ export function createLookEditor(initial: LookSubject, hooks: LookEditorHooks): 
     previewBox.setAttribute("aria-label", `${subject.copy.label}: ${describeLook(look)}`);
     previewCaption.textContent = subject.copy.caption;
     stage.set(look);
-    hint.textContent = subject.copy.hint;
     const now = lookStatus(draft, subject.saved, baselineOf(subject), words);
     save.disabled = saving || !now.canSave;
     clear.disabled = saving || !now.canClear;

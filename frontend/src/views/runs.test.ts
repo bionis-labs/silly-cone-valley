@@ -89,3 +89,39 @@ test("each run row's name link carries the person marker and keeps its link to t
   assert.deepEqual(marked(host), [["erlich", "Erlich", "#/runs/live"], ["dinesh", "Dinesh", "#/runs/e2"]]);
   stop();
 });
+
+const metaOf = (host: TestElement) => host.find("li").filter((row) => !row.className.includes("older-row")).map((row) => row.find("span").filter((node) => node.className === "row-meta run-meta")[0]);
+
+test("a run's meta line is one part each for the outcome, turns, model and conversation, with the model and the conversation in code", async () => {
+  const { host, stop } = open([run("live", "erlich", { turns: 3, model: "opus", session: "3f9a1c2b-0000", resumes_session: true })], [{ runs: [ended("e1", "dinesh")], next: 0 }]);
+  await page.settle();
+
+  const [live, done] = metaOf(host);
+  assert.deepEqual(live.children.map((part) => (part as TestElement).textContent), ["3 turns", "opus", "Conversation 3f9a1c2b, continued"]);
+  assert.deepEqual(live.find("code").map((node) => node.textContent), ["opus", "3f9a1c2b"]);
+  assert.equal((done.children[0] as TestElement).textContent, "Stopped");
+  stop();
+});
+
+test("an ended run's chip takes its tone from how it ended", async () => {
+  const handedIn = run("e1", "erlich", { state: "ended", ended_as: "handed_in" });
+  const crashed = run("e2", "erlich", { state: "ended", ended_as: "crashed" });
+  const { host, stop } = open([], [{ runs: [handedIn, crashed, ended("e3", "erlich")], next: 0 }]);
+  await page.settle();
+
+  const tones = host.find("span").filter((node) => node.className === "chip").map((node) => [node.textContent, node.getAttribute("data-tone")]);
+  assert.deepEqual(tones, [["Ended", "ok"], ["Ended", "danger"], ["Ended", "ended"]]);
+  stop();
+});
+
+test("a run row shows when it started, and when it ended once it has", async () => {
+  const live = run("live", "erlich", { started_at: "2026-12-17T14:03:00Z" });
+  const done = run("e1", "dinesh", { state: "ended", ended_as: "handed_in", started_at: "2026-12-16T09:00:00Z", ended_at: "2026-12-16T09:40:00Z" });
+  const { host, stop } = open([live], [{ runs: [done], next: 0 }]);
+  await page.settle();
+  const metas = host.find("span").filter((node) => node.className.includes("run-meta")).map((node) => node.textContent);
+  assert.match(metas[0], /Started /);
+  assert.doesNotMatch(metas[0], /Ended /);
+  assert.match(metas[1], /Started .*Ended /);
+  stop();
+});

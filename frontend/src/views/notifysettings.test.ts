@@ -59,7 +59,7 @@ const tick = (node: TestElement, on: boolean) => {
 const button = (host: TestElement, label: string) => host.find("button").find((node) => node.textContent === label);
 const sent = () => page.commands().map((call) => JSON.parse(call.body) as { type: string; payload: { disabled: string[]; quiet: string } });
 
-test("every kind is a labelled checkbox with its own hint, all on until the owner turns one off", async () => {
+test("every kind is a labelled checkbox, all on until the owner turns one off", async () => {
   const { host } = open();
   await page.settle();
   assert.equal(host.find("h2")[0].textContent, "Notifications");
@@ -69,7 +69,6 @@ test("every kind is a labelled checkbox with its own hint, all on until the owne
     assert.equal(checked(box), true, choice.kind);
     const label = host.find("label").find((node) => node.getAttribute("for") === box.id)!;
     assert.equal(label.textContent, choice.label);
-    assert.equal(host.find("p").find((node) => node.id === box.getAttribute("aria-describedby"))!.textContent, choice.hint);
   }
   assert.equal(kindChoices.length, needKinds.length);
 });
@@ -126,7 +125,7 @@ test("two equal times are not sent: both fields are marked invalid and point at 
   await page.settle();
   assert.equal(error.hidden, true);
   assert.equal(input(host, "notify-quiet-to").getAttribute("aria-invalid"), null);
-  assert.equal(input(host, "notify-quiet-to").getAttribute("aria-describedby"), "notify-quiet-hint", "the error is only described while it shows");
+  assert.equal(input(host, "notify-quiet-to").getAttribute("aria-describedby"), null, "the error is only described while it shows");
 });
 
 test("unticking the quiet hours keeps the owner's times, disables the fields, and ticking again sends the same times", async () => {
@@ -223,7 +222,6 @@ test("the copy is plain: no exclamation marks, headings in sentence case, button
   await page.settle();
   assert.doesNotMatch(host.textContent, /!/);
   assert.doesNotMatch(host.textContent, /you did yourself/);
-  assert.match(host.textContent, /while this window is not in front/);
   for (const heading of [...host.find("h2"), ...host.find("h3")]) assert.match(heading.textContent, /^[A-Z][^A-Z]*$/);
   for (const label of host.find("button").map((node) => node.textContent)) assert.ok(["Allow", "Read"].includes(label.split(" ")[0]), label);
 });

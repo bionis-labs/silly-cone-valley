@@ -146,7 +146,7 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
     close.addEventListener("click", () => modal.close());
     body.replaceChildren(
       heading(bulkResultText(result)),
-      ...(result.installed.length > 0 ? [h("p", { id: `${options.id}-installed` }, `Installed: ${result.installed.map((name) => visible(name)).join(", ")}. They are on for each role they are recommended for.`)] : []),
+      ...(result.installed.length > 0 ? [h("p", { id: `${options.id}-installed` }, `Installed: ${result.installed.map((name) => visible(name)).join(", ")}.`)] : []),
       ...(result.already.length > 0 ? [h("p", { id: `${options.id}-already` }, `Already there: ${result.already.map((name) => visible(name)).join(", ")}.`)] : []),
       ...(result.failed.length > 0 ? [reasons(result.failed, "Failed", `${options.id}-failed`)] : []),
       h("div", { class: "actions" }, close),

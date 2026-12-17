@@ -91,7 +91,7 @@ func (w *realRooms) seedBuildersOfOneFile(alphaContract, gammaContract domain.Co
 	require.NoError(t, err)
 
 	profile := domain.ProfileFor(domain.KindCode, []domain.Root{domain.NewRepositoryRoot(domain.RootIDOf(repository), repository, branch)}, domain.ReviewChoice{})
-	_, err = w.b.Git.OpenGoalBranch(ctx, goal.ID(), repository, rootBase)
+	_, err = w.b.Git.OpenGoalBranch(ctx, goal.Branch(), repository, rootBase)
 	require.NoError(t, err)
 	pair := &buildersOfOneFile{w: w, repository: repository, base: rootBase, profile: profile, goal: goal, clones: map[domain.TaskID]string{}}
 	for _, planned := range goal.PlannedTasks() {
@@ -174,7 +174,7 @@ func (p *buildersOfOneFile) mergeFailures(id domain.TaskID) []domain.TaskMergeFa
 
 func (p *buildersOfOneFile) goalTip() (root string, tip domain.GitHash) {
 	t := p.w.t
-	root, err := p.w.b.Git.OpenGoalBranch(t.Context(), p.goal.ID(), p.repository, p.base)
+	root, err := p.w.b.Git.OpenGoalBranch(t.Context(), p.goal.Branch(), p.repository, p.base)
 	require.NoError(t, err)
 	subject, err := p.w.b.Git.Tip(t.Context(), root, p.goal.Branch())
 	require.NoError(t, err)

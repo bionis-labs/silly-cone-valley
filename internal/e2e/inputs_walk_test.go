@@ -304,7 +304,7 @@ func TestInputsWalk_ADocumentByTheArchitectAndACodeTaskReadTheResearchTheirGoalD
 
 	t.Run("the document quotes a claim of the research it read and the code task changed only what it was asked to", func(t *testing.T) {
 		integration := repositoryOfGoal(t, iw.store, domain.GoalID(goal.ID))
-		branch := domain.GoalID(goal.ID).Branch().String()
+		branch := goal.Branch
 		files := shell(t, integration, "git", "ls-tree", "-r", "--name-only", branch)
 		require.Equal(t, []string{"README.md", "docs/contract.md", "helper.txt", "limiter.txt"}, strings.Split(files, "\n"))
 		contract := shell(t, integration, "git", "show", branch+":docs/contract.md")

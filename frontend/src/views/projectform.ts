@@ -22,7 +22,7 @@ type Block = { fields: RootFields; remove: HTMLButtonElement | null; attempt: At
 export function createProjectForm(store: Store, onAdded: (project: Project, missed: string) => void, heading: boolean): ProjectForm {
   let adding = false;
   const attempt = onceKey();
-  const name = h("input", { id: "project-name", name: "name", autocomplete: "off", "aria-describedby": "project-name-hint", placeholder: rootWords.projectNameEmpty });
+  const name = h("input", { id: "project-name", name: "name", autocomplete: "off", placeholder: rootWords.projectNameEmpty });
   const submit = h("button", { type: "submit", class: "primary" }, "Add project");
   const another = h("button", { type: "button", id: "project-root-another", class: "quiet" }, rootWords.addAnother);
   const problem = h("p", { id: "project-problem", class: "field-error", role: "alert", hidden: true });
@@ -34,10 +34,9 @@ export function createProjectForm(store: Store, onAdded: (project: Project, miss
     "form",
     { class: heading ? "panel start project-form" : "start project-form", novalidate: true },
     heading ? h("h2", {}, "Add a project") : null,
-    h("p", { class: "hint" }, rootWords.formHint),
     list,
     h("div", { class: "actions" }, another),
-    h("div", { class: "form-group" }, h("label", { class: "field-label", for: "project-name" }, rootWords.projectName), name, h("p", { class: "hint", id: "project-name-hint" }, rootWords.projectNameHint)),
+    h("div", { class: "form-group" }, h("label", { class: "field-label", for: "project-name" }, rootWords.projectName), name),
     problem,
     h("div", { class: "actions form-actions" }, submit),
     added,

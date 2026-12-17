@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { AlwaysBlueBoard, Room, Task } from "./api.ts";
-import { backOf, BACK_NOTE, NOT_LOADED, standingOf } from "./cardbackmodel.ts";
+import { backOf, NOT_LOADED, standingOf } from "./cardbackmodel.ts";
 
 const task = (over: Partial<Task>): Task => ({ id: "t", persona_id: "dinesh", state: "active", attempts: 1, ...over }) as Task;
 const room = (over: Partial<Room>): Room => ({ id: "r", parties: [], moderator: { id: "jared", name: "Jared", role: "host" }, ...over }) as Room;
@@ -22,27 +22,26 @@ test("a busy person is counted by their own tasks, bounces and rooms only", () =
   const rooms = [room({ parties: [party("dinesh"), party("gilfoyle")] }), room({ parties: [party("richard")], moderator: { id: "dinesh", name: "Dinesh", role: "host" } }), room({ parties: [party("richard")] })];
   const back = backOf("dinesh", tasks, rooms, null);
   assert.equal(valueOf(back, "Tasks finished"), "2");
-  assert.equal(valueOf(back, "Sent back for changes"), "3");
-  assert.equal(valueOf(back, "War rooms sat in"), "2");
-  assert.equal(valueOf(back, "Always Blue"), undefined);
-  assert.equal(back.note, BACK_NOTE);
+  assert.equal(valueOf(back, "Got sent back"), "3");
+  assert.equal(valueOf(back, "War rooms had"), "2");
+  assert.equal(valueOf(back, "Always Blue PB"), undefined);
 });
 
 test("a person with nothing has zeros, no Always Blue line and no time on the floor", () => {
   const back = backOf("newcomer", [task({})], [room({})], null);
-  assert.deepEqual(back.facts.map((fact) => [fact.label, fact.value]), [["Tasks finished", "0"], ["Sent back for changes", "0"], ["War rooms sat in", "0"]]);
+  assert.deepEqual(back.facts.map((fact) => [fact.label, fact.value]), [["Tasks finished", "0"], ["Got sent back", "0"], ["War rooms had", "0"]]);
 });
 
 test("someone sent home still has the history the page holds, read by id alone", () => {
   const back = backOf("erlich", [task({ persona_id: "erlich", state: "done" })], [room({ parties: [party("erlich")] })], null);
   assert.equal(valueOf(back, "Tasks finished"), "1");
-  assert.equal(valueOf(back, "War rooms sat in"), "1");
+  assert.equal(valueOf(back, "War rooms had"), "1");
 });
 
 test("a person hired yesterday with one task in flight finished nothing and bounced nothing", () => {
   const back = backOf("fresh", [task({ persona_id: "fresh", state: "active", attempts: 1 })], [], null);
   assert.equal(valueOf(back, "Tasks finished"), "0");
-  assert.equal(valueOf(back, "Sent back for changes"), "0");
+  assert.equal(valueOf(back, "Got sent back"), "0");
 });
 
 test("data the page has not loaded says so instead of reading zero", () => {
@@ -50,10 +49,12 @@ test("data the page has not loaded says so instead of reading zero", () => {
   assert.deepEqual(back.facts.map((fact) => fact.value), [NOT_LOADED, NOT_LOADED, NOT_LOADED]);
 });
 
-test("Always Blue shows only the person's own standing, with singular and plural words", () => {
+test("Always Blue shows only the person's own best game, as one number", () => {
   const ranking = board([{ persona: "jared", best: 9, games: 4 }, { persona: "dinesh", best: 1, games: 1 }]);
-  assert.equal(valueOf(backOf("dinesh", [], [], standingOf(ranking, "dinesh")), "Always Blue"), "1 blue throw in their best game, 1 game");
-  assert.equal(valueOf(backOf("jared", [], [], standingOf(ranking, "jared")), "Always Blue"), "9 blue throws in their best game, 4 games");
+  const dinesh = backOf("dinesh", [], [], standingOf(ranking, "dinesh"));
+  assert.equal(valueOf(dinesh, "Always Blue PB"), "1");
+  const jared = backOf("jared", [], [], standingOf(ranking, "jared"));
+  assert.equal(valueOf(jared, "Always Blue PB"), "9");
   assert.equal(standingOf(ranking, "richard"), null);
   assert.equal(standingOf(null, "dinesh"), null);
 });

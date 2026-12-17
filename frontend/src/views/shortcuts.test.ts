@@ -3,7 +3,10 @@ import { test } from "node:test";
 
 import type { Details } from "../floornav.ts";
 import { parse } from "../router.ts";
-import { shortcutItems } from "./shortcuts.ts";
+import { installPage } from "../testing/pageenv.ts";
+import { shortcutItems, shortcutNodes } from "./shortcuts.ts";
+
+installPage();
 
 const hooks = { stop: () => {}, chat: () => {}, monitor: () => {} };
 const details = (over: Partial<Details>): Details =>
@@ -47,4 +50,9 @@ test("the monitor shortcut asks for that person's monitor and is never turned of
   assert.equal(item.off, undefined);
   item.run!();
   assert.deepEqual(asked, ["dinesh"]);
+});
+
+test("the stop shortcut is marked as the dangerous one and no navigation item is", () => {
+  const nodes = shortcutNodes(details({ runId: "r1" }), "bar", hooks);
+  assert.deepEqual(nodes.map((node) => [node.getAttribute("data-label"), node.getAttribute("data-danger") !== null]).filter(([, danger]) => danger), [["Stop Dinesh's current run", true]]);
 });

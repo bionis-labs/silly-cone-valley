@@ -54,3 +54,49 @@ test("a page has one scroll: the side pane keeps its frame fixed while its conte
   assert.match(sheet, /\.desk > \.activity \.scroller \{ flex: 1 1 auto; max-height: none;/);
   assert.match(sheet, /@media \(max-width: 62rem\) \{\n  \.desk \.scroller \{ max-height: none; overflow-y: visible; \}/);
 });
+
+test("the decision bar sticks to the bottom of the window with the safe area under it, a chip cannot outgrow its line, and a long plain diff caps at the window instead of a fixed height", () => {
+  const sheet = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  assert.match(sheet, /^\.decision-bar \{ position: sticky; bottom: 0;.*env\(safe-area-inset-bottom, 0px\)/m);
+  assert.match(sheet, /^:root:has\(\.decision-bar\) \{ scroll-padding-bottom: /m);
+  assert.deepEqual(singleClassRules(sheet).get(".chip")?.map((rule) => rule.get("max-width")), ["100%"]);
+  assert.match(sheet, /^\.command\.diff \{ max-height: none; \}$/m);
+  assert.match(sheet, /^\.command\.diff\[data-long\] \{ max-height: min\(32rem, 70dvh\); \}$/m);
+});
+
+const sheetText = () => readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+
+test("the Team page has one scroll at every width: the thread is sized by the window, the waiting side pane comes first when stacked, and the split follows the width of the content area", () => {
+  const sheet = sheetText();
+  assert.match(sheet, /^\.content \{[^}]*container: content \/ inline-size;/m);
+  assert.match(sheet, /^\.app:has\(#page > \.persona-body\) \{ height: 100dvh;/m);
+  assert.match(sheet, /^\.app:has\(#page > \.persona-body\) > \.content \{[^}]*overflow-y: auto;/m);
+  assert.match(sheet, /^\.persona-body > \.thread \.scroller \{ flex: 1 1 auto; max-height: none; min-height: 0; \}$/m);
+  assert.match(sheet, /^\.persona-body > \.side-pane \{ order: -1;/m);
+  assert.match(sheet, /@container content \(min-width: 60rem\) \{\n  #page > \.persona-body \{ flex-direction: row; \}/);
+  assert.doesNotMatch(sheet, /@media \(max-width: 71\.9375rem\)/);
+  assert.doesNotMatch(sheet, /\.persona-body > \.side-pane \{ flex-basis: 100%; \}/);
+});
+
+test("a sheet dock leaves room under the Team page, and the run page collapses to one column when the dock narrows its content area", () => {
+  const sheet = sheetText();
+  assert.match(sheet, /^\.app\[data-dock="open"\]\[data-dock-layout="sheet"\]:has\(#page > \.persona-body\) > \.content \{ padding-bottom: calc\(var\(--dock-sheet\) \+ 1\.5rem\); \}$/m);
+  assert.match(sheet, /@media \(min-width: 62\.0625rem\) \{\n  @container content \(max-width: 49\.9375rem\) \{\n    #page > \.desk \{ grid-template-columns: minmax\(0, 1fr\);/);
+});
+
+test("with no side pane the capped chat frame and composer are centred, and the jump button follows the frame instead of a fixed composer height", () => {
+  const sheet = sheetText();
+  assert.match(sheet, /^\.persona-body:has\(> \.side-pane\[hidden\]\) > \.thread :is\(\.scroll-frame, \.composer-row\) \{ margin-inline: auto; width: 100%; \}$/m);
+  assert.doesNotMatch(sheet, /\.jump \{[^}]*bottom: \d/);
+  assert.doesNotMatch(sheet, /\.jump \{[^}]*inset-inline-end/);
+  assert.match(sheet, /^\.jump \{ position: relative; top: -3\.25rem;[^}]*margin-block: 0 -2\.25rem;/m);
+  assert.match(sheet, /^\.dock \.thread \.jump \{ position: static;[^}]*margin: 0\.25rem 0 0;/m);
+  assert.match(sheet, /^\.mobile-talk \.jump \{ position: static;[^}]*margin: 0\.25rem 0 0;/m);
+});
+
+test("a key chord and the Floor monitor text use the shared mono token", () => {
+  const sheet = sheetText();
+  assert.match(sheet, /^\.palette-chord \{ font-family: var\(--mono\);/m);
+  assert.match(sheet, /^\.floor-monitor-text \{[^}]*font-family: var\(--mono\);/m);
+  assert.doesNotMatch(sheet, /font-family: ui-monospace, SFMono-Regular, Menlo, monospace/);
+});

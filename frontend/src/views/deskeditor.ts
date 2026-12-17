@@ -36,16 +36,14 @@ export function createDeskEditor(initial: Persona, hooks: DeskEditorHooks): Desk
   let failure = "";
   let statusLine = "";
 
-  const hint = h("p", { class: "hint", id: "desk-hint" });
   const input = h("input", {
     type: "text",
     id: "desk-title",
     autocomplete: "off",
     spellcheck: "false",
     dir: "auto",
-    "aria-describedby": "desk-title-help desk-title-count desk-title-problem",
+    "aria-describedby": "desk-title-count desk-title-problem",
   }) as HTMLInputElement & { value: string };
-  const help = h("p", { class: "hint", id: "desk-title-help" }, "A job title for the nameplate, like Chief of Vibes. Any language or emoji, up to 40 characters, with at least one letter or digit. Not allowed: control, invisible or unassigned characters (an emoji's own joiners are fine), and two spaces in a row.");
   const count = h("p", { class: "hint desk-title-count", id: "desk-title-count" });
   const problem = h("p", { class: "field-error", id: "desk-title-problem", "aria-live": "polite" });
   const plate = h("span", { class: "desk-plate", dir: "auto" });
@@ -68,8 +66,7 @@ export function createDeskEditor(initial: Persona, hooks: DeskEditorHooks): Desk
   const node = h(
     "div",
     { class: "desk-editor" },
-    hint,
-    h("div", { class: "desk-field" }, h("label", { class: "field-label", for: "desk-title" }, "Title"), input, help, count, problem, plateRow),
+    h("div", { class: "desk-field" }, h("label", { class: "field-label", for: "desk-title" }, "Title"), input, count, problem, plateRow),
     propsField,
     failed,
     h("div", { class: "actions" }, save, clear),
@@ -88,7 +85,6 @@ export function createDeskEditor(initial: Persona, hooks: DeskEditorHooks): Desk
   function render() {
     if (closed) return;
     if (input.value !== draft.title) input.value = draft.title;
-    hint.textContent = deskWords.intro(persona.name);
     const typed = titleProblem(draft.title);
     count.textContent = titleCounter(draft.title);
     problem.textContent = typed ?? "";

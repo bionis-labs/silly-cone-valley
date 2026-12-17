@@ -196,7 +196,9 @@ export function listView(input: { listing: RecordsListing | null; failed: boolea
   return { body: "results", summary, notices };
 }
 
-export type StripItem = { label: string; text: string; href?: string; time?: string };
+export type StripItem = { label: string; text: string; href?: string; time?: string; tone?: string; mono?: boolean };
+
+const statusTones: Record<string, string> = { accepted: "ok", draft: "interrupted" };
 
 export type Resolvers = {
   nameOf: (personaId: string) => string;
@@ -208,7 +210,7 @@ export type Resolvers = {
 
 export function headerStrip(header: RecordHeader, resolve: Resolvers): StripItem[] {
   const items: StripItem[] = [];
-  if (header.status !== "") items.push({ label: "Status", text: recordStatusLabel(header.status) });
+  if (header.status !== "") items.push({ label: "Status", text: recordStatusLabel(header.status), tone: statusTones[header.status] ?? "idle" });
   if (header.author !== "") items.push({ label: "Written by", text: authorLabel(header.author, resolve.nameOf) });
   if (header.decided_by !== "") items.push({ label: "Decided by", text: authorLabel(header.decided_by, resolve.nameOf) });
   if (header.item !== "") {
@@ -220,7 +222,7 @@ export function headerStrip(header: RecordHeader, resolve: Resolvers): StripItem
     else if (room !== null) items.push({ label: "War room", text: room, href: hrefOf.room(header.item) });
     else items.push({ label: "Item", text: header.item });
   }
-  if (header.run !== "") items.push({ label: "Run", text: header.run.slice(0, 8), href: hrefOf.run(header.run) });
+  if (header.run !== "") items.push({ label: "Run", text: header.run.slice(0, 8), href: hrefOf.run(header.run), mono: true });
   const project = header.project === "" ? null : resolve.projectName(header.project);
   if (project !== null) items.push({ label: "Project", text: project });
   if (header.created !== "") items.push({ label: "Created", text: "", time: header.created });

@@ -185,7 +185,7 @@ test("an escalated room on the task says it needs you, and a task with no rooms 
   without.stop();
 });
 
-test("the Usage page has one line for the rooms: opened, decided, sent to you, closed, their runs and tokens, and no money", async () => {
+test("the Usage page lists the rooms as facts: opened, decided, sent to you, closed, their runs and tokens, and no money", async () => {
   const usage: Usage = {
     as_of_seq: 1, lane: { paused: false, reason: "", resumes_at: null, detail: "" }, chip: false, limits: 0, windows: [], personas: [],
     rooms: { opened: 4, decided: 2, to_you: 1, closed: 1, runs: 20, turns: 22, input_tokens: 5000, output_tokens: 700, cache_read_tokens: 1, cache_write_tokens: 2 },
@@ -198,8 +198,10 @@ test("the Usage page has one line for the rooms: opened, decided, sent to you, c
   const stop = mountUsage(host as unknown as HTMLElement, store);
   await page.settle();
 
-  const line = host.byId("usage-rooms")!;
-  assert.equal(line.textContent, "4 opened, 2 decided, 1 sent to you, 1 closed. Their turns used 20 runs, 5,000 tokens in and 700 out.");
+  const facts = host.byId("usage-rooms")!.find("dl")[0];
+  assert.equal(facts.className, "facts usage-facts");
+  assert.deepEqual(facts.find("dt").map((term) => term.textContent), ["Opened", "Decided", "Sent to you", "Closed", "Runs used", "Tokens in", "Tokens out"]);
+  assert.deepEqual(facts.find("dd").map((value) => value.textContent), ["4", "2", "1", "1", "20", "5,000", "700"]);
   assert.doesNotMatch(host.textContent, /[$€£]/);
   stop();
 });

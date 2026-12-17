@@ -117,6 +117,29 @@ test("the Profile section gives the name, the role in plain words, what it does 
   stop();
 });
 
+test("a section nav lists the four sections with their parts, and its links go to the headings", async () => {
+  const { host, stop } = open("dinesh");
+  await page.settle();
+
+  const nav = host.find("nav").find((node) => node.getAttribute("aria-label") === "Profile sections")!;
+  const links = nav.find("a");
+  assert.deepEqual(links.map((link) => link.textContent), ["Conversation", "Brief", "History", "Look and desk", "Look", "Desk", "Settings", "Model defaults", "Permissions", "Memory", "Memory defaults"]);
+  for (const link of links) assert.ok(host.byId(link.getAttribute("data-section")!), link.textContent);
+  assert.equal(links[0].getAttribute("aria-current"), "true");
+  stop();
+});
+
+test("Send home is the last thing in the Conversation section, after the brief and the history", async () => {
+  const { host, stop } = open("dinesh");
+  await page.settle();
+
+  const section = sectionOf(host, "profile-identity");
+  const order = section.find("*").filter((node) => node.id === "profile-brief" || node.id === "profile-history" || node.id === "profile-send-home");
+  assert.deepEqual(order.map((node) => node.id), ["profile-brief", "profile-history", "profile-send-home"]);
+  assert.equal(host.byId("profile-send-home")!.className.includes("quiet-danger"), true);
+  stop();
+});
+
 test("the head links the conversation, the engine settings and the Team page", async () => {
   const { host, stop } = open("dinesh");
   await page.settle();
@@ -127,27 +150,25 @@ test("the head links the conversation, the engine settings and the Team page", a
   stop();
 });
 
-test("Model for a builder names the builder model, its window and variables, and says they are set before start", async () => {
+test("Model for a builder names the builder model, its window and variables and variables", async () => {
   const { host, stop } = open("dinesh");
   await page.settle();
 
   const section = sectionOf(host, "profile-model");
-  assert.match(section.textContent, /Read when the engine starts/);
   assert.deepEqual(factsOf(section), {
     "Builder model": "sonnet Set with SCV_MODEL_BUILDER.",
     "Builder window": "200000 tokens Set with SCV_WINDOW_BUILDER.",
   });
-  assert.match(section.textContent, /Its tasks, its conversation and its war room turns use the builder model/);
   stop();
 });
 
-test("Model for the host names the host model and the fast model with what the fast one does", async () => {
+test("Model for the host names the host model and the fast model", async () => {
   const { host, stop } = open("erlich");
   await page.settle();
 
   const facts = factsOf(sectionOf(host, "profile-model"));
   assert.equal(facts["Host model"], "opus Set with SCV_MODEL_HOST.");
-  assert.match(facts["Fast model"], /^haiku Writes the standup's one-sentence lede and the host's summary in a war room\. Set with SCV_MODEL_FAST\.$/);
+  assert.match(facts["Fast model"], /^haiku Set with SCV_MODEL_FAST\.$/);
   stop();
 });
 
@@ -167,7 +188,6 @@ test("a role that takes documents and research says so and shows the memory swit
 
   assert.match(factsOf(sectionOf(host, "profile-identity"))["What it does"], /Takes document and research tasks\./);
   const model = sectionOf(host, "profile-model");
-  assert.match(model.textContent, /Its tasks, its conversation and its war room turns use the builder model/);
   assert.match(factsOf(model)["Builder model"], /SCV_MODEL_BUILDER/);
   const memory = sectionOf(host, "profile-memory");
   assert.match(memory.textContent, /SCV_BUILDER_MEMORY/);
@@ -175,28 +195,22 @@ test("a role that takes documents and research says so and shows the memory swit
   stop();
 });
 
-test("Permissions states the policy in two groups for every persona, with no tier numbers", async () => {
-  const { host, stop } = open("dinesh");
-  await page.settle();
-
-  const section = sectionOf(host, "profile-permissions");
-  assert.deepEqual(headings(section, "h4"), ["What the app still does", "What the app leaves to Claude"]);
-  assert.match(section.textContent, /Every persona works as your regular Claude session, in a git worktree for each task/);
-  assert.match(section.textContent, /Writes by file tools to the app's own folder are refused/);
-  assert.doesNotMatch(section.textContent, /\bT[0-4]\b/);
-  assert.equal(section.find("input").length + section.find("select").length, 0, "nothing here edits the policy");
-  stop();
-});
-
-test("the policy words are the same on the host's page as on a builder's", async () => {
-  const a = open("dinesh");
-  await page.settle();
-  const builderWords = headings(sectionOf(a.host, "profile-permissions"), "li").filter((text) => !text.startsWith("rm"));
-  a.stop();
-  const b = open("erlich");
-  await page.settle();
-  assert.deepEqual(headings(sectionOf(b.host, "profile-permissions"), "li"), builderWords);
-  b.stop();
+test("Permissions is one warning that the shell acts as you through the app's API, the same for every persona", async () => {
+  const words: string[] = [];
+  for (const id of ["dinesh", "erlich"]) {
+    const { host, stop } = open(id);
+    await page.settle();
+    const section = sectionOf(host, "profile-permissions");
+    assert.deepEqual(headings(section, "h4"), []);
+    assert.deepEqual(headings(section, "li"), []);
+    assert.equal(section.find("p").length, 1);
+    assert.match(section.textContent, /act as you through the app's API, including approving a push or deciding a card/);
+    assert.doesNotMatch(section.textContent, /\bT[0-4]\b|sandbox|full access/i);
+    assert.equal(section.find("input").length + section.find("select").length, 0, "nothing here edits the policy");
+    words.push(section.textContent);
+    stop();
+  }
+  assert.equal(words[0], words[1]);
 });
 
 test("Memory lists the switches that apply with their variables and values, read only", async () => {
@@ -205,10 +219,9 @@ test("Memory lists the switches that apply with their variables and values, read
 
   const section = sectionOf(host, "profile-memory");
   const facts = factsOf(section);
-  assert.match(facts["Builder memory"], /^on On, a task continues the persona's own conversation, except a task that reads research, which always starts fresh\. Off, every task starts fresh\. Set with SCV_BUILDER_MEMORY\.$/);
+  assert.match(facts["Builder memory"], /^on Set with SCV_BUILDER_MEMORY\.$/);
   assert.match(facts["Builder compaction"], /SCV_BUILDER_COMPACT/);
   assert.equal(section.find("input").length + section.find("select").length, 0);
-  assert.match(section.textContent, /Read when the engine starts/);
   stop();
 });
 
@@ -417,7 +430,7 @@ test("a failing settings snapshot shows a plain error with Try again in Model an
     assert.equal(section.find("dl").length, 0, id);
   }
   assert.equal(region.textContent, "Could not read the engine settings. The engine is busy.", "announced once");
-  assert.match(sectionOf(host, "profile-permissions").textContent, /A run that repeats one call, or fails again and again, is steered and then stopped/);
+  assert.match(sectionOf(host, "profile-permissions").textContent, /act as you through the app's API/);
   assert.equal(factsOf(sectionOf(host, "profile-history")).Runs, "4");
   assert.equal(factsOf(sectionOf(host, "profile-identity")).Role, "Builder");
   stop();
@@ -465,7 +478,7 @@ test("an unknown persona id shows a plain not-found with a way back and no secti
   assert.equal(gone.hidden, false);
   assert.match(gone.textContent, /That persona doesn't exist/);
   assert.equal(gone.find("a")[0].getAttribute("href"), "#/team");
-  assert.equal(host.find("div").find((node) => node.className === "profile-sections")!.hidden, true);
+  assert.equal(host.find("div").find((node) => node.className === "settings-layout profile-layout")!.hidden, true);
   assert.equal(page.calls.filter((call) => call.path === "/api/v1/snapshot/settings").length, 0, "it does not read what it will not show");
   stop();
 });
@@ -723,25 +736,6 @@ test("dressing a pack persona on the Profile page sends the command for that per
   assert.equal(pack.host.byId("look-status")!.textContent, "Using the show's look.");
   assert.equal(region.textContent, "Dinesh is back to the show's look.");
   pack.stop();
-});
-
-test("every Permissions section says what the app still does and what it leaves to Claude, and has no sandbox policy", async () => {
-  for (const id of ["celeste", "dinesh"]) {
-    const page2 = open(id, { people: people() });
-    await page.settle();
-    const permissions = sectionOf(page2.host, "profile-permissions");
-
-    const titles = permissions.find("h4").map((node) => node.textContent);
-    assert.deepEqual(titles, ["What the app still does", "What the app leaves to Claude"], id);
-    const said = permissions.textContent;
-    assert.match(said, /regular Claude session/, id);
-    assert.match(said, /Writes by file tools to the app's own folder are refused/, id);
-    assert.match(said, /act as you through the app's API, including approving a push or deciding a card/, id);
-    assert.match(said, /Always allow has Claude Code write the rule to the repository's \.claude\/settings\.local\.json\. The app never writes your own Claude settings/, id);
-    assert.doesNotMatch(said, /sandbox|full access/i, id);
-    assert.doesNotMatch(sectionOf(page2.host, "profile-identity").textContent, /Full access/, id);
-    page2.stop();
-  }
 });
 
 test("the Model section says so when a tier overrides the role's model", async () => {

@@ -4,17 +4,15 @@ import { factsOfRole } from "./profilemodel.ts";
 
 export type ReviewLevel = "none" | "light" | "full";
 
-export const reviewLevels: readonly { id: ReviewLevel; label: string; meaning: string }[] = [
-  { id: "none", label: "None", meaning: "No reviewer reads this task. It is verified when the guard and the checklist pass." },
-  { id: "light", label: "Light", meaning: "One reviewer reads the change once and asks for changes only for a blocker or a major problem." },
-  { id: "full", label: "Full", meaning: "A reviewer reads the change against every category and can send it back for any finding." },
+export const reviewLevels: readonly { id: ReviewLevel; label: string }[] = [
+  { id: "none", label: "None" },
+  { id: "light", label: "Light" },
+  { id: "full", label: "Full" },
 ];
 
 export function levelOf(choice: Pick<ReviewChoice, "level"> | undefined): ReviewLevel {
   return choice?.level === "none" || choice?.level === "light" ? choice.level : "full";
 }
-
-export const meaningOf = (level: ReviewLevel): string => reviewLevels.find((entry) => entry.id === level)?.meaning ?? "";
 
 const labelOf = (level: ReviewLevel): string => reviewLevels.find((entry) => entry.id === level)?.label ?? "";
 
@@ -80,14 +78,14 @@ export type ConsultState = "approved" | "changes" | "waiting";
 
 type ConsultReceipt = { gate: string; verdict: string; commit: string };
 
-type StateWords = { label: string; tone: "ok" | "danger" | "idle"; note: string };
+type StateWords = { label: string; tone: "ok" | "danger" | "idle" };
 
 export type ConsultLine<R extends ConsultReceipt> = { role: string; title: string; ask: string; state: ConsultState; receipt: R | undefined } & StateWords;
 
 const stateWords: Record<ConsultState, StateWords> = {
-  approved: { label: "Approved", tone: "ok", note: "It is not asked again on this task." },
-  changes: { label: "Asked for changes", tone: "danger", note: "The builder sees its findings in the next prompt." },
-  waiting: { label: "Not read yet", tone: "idle", note: "It reads the work after the review passes." },
+  approved: { label: "Approved", tone: "ok" },
+  changes: { label: "Asked for changes", tone: "danger" },
+  waiting: { label: "Not read yet", tone: "idle" },
 };
 
 export function consultLines<R extends ConsultReceipt>(consults: readonly Consult[] | undefined, receipts: readonly R[], commit: string): ConsultLine<R>[] {
@@ -153,11 +151,6 @@ export function askProblem(text: string): string {
   return "";
 }
 
-export const consultNote = (task: { kind: string; role: string }): string =>
-  task.kind === "research"
-    ? "A research task has no consults."
-    : `Another role reads the work once after the review and answers one question. Not ${factsOfRole(ownRole(task)).title}, the task's own role.`;
-
 export const consultsWith = (current: readonly Consult[] | undefined, role: string, ask: string): Consult[] => [...(current ?? []), { role, ask: ask.trim() }];
 
 export const consultsWithout = (current: readonly Consult[] | undefined, role: string): Consult[] => (current ?? []).filter((consult) => consult.role !== role);
@@ -165,5 +158,3 @@ export const consultsWithout = (current: readonly Consult[] | undefined, role: s
 export const consultAddedLine = (role: string): string => `${consultTitle(role)} added.`;
 
 export const consultRemovedLine = (role: string): string => `${consultTitle(role)} removed.`;
-
-export const consultAddedNote = (role: string): string => `${consultTitle(role)}: it reads the work after the review.`;

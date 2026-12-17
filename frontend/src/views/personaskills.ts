@@ -8,13 +8,10 @@ import {
   installedToast,
   missingCount,
   noCapabilityNote,
-  offeredNote,
   recommendedGroups,
   skillProblem,
   switchHint,
   switchState,
-  userRunNote,
-  whyListNote,
   type CatalogueSkill,
   type RecommendedGroup,
   type RecommendedRow,
@@ -43,7 +40,6 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
   let installingTier: Tier = "core";
 
   const heading = h("h3", { id: "skills-heading", tabindex: -1 }, "Recommended skills");
-  const lead = h("p", { class: "hint" }, whyListNote);
   const loading = h("p", { class: "hint", role: "status" }, "Reading the skills.");
   const loadProblem = h("p", { class: "field-error", id: "skills-load-problem", role: "alert", hidden: true });
   const retry = h("button", { type: "button", id: "skills-retry", hidden: true }, "Try again");
@@ -51,7 +47,6 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
   const problem = h("p", { class: "field-error", id: "skills-switch-problem", role: "alert", hidden: true });
   const status = h("p", { class: "hint", id: "skills-switch-status", role: "status" });
   const block = h("p", { class: "hint", id: "skills-switch-block", hidden: true });
-  const note = h("p", { class: "hint" }, offeredNote);
   const link = h("p", {}, h("a", { href: hrefOf.skills }, "Open the skill library, to read, install or remove skills"));
   const flow = createReviewFlow(store, {
     id: "persona-skill-dialog",
@@ -68,12 +63,12 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
     },
     onChange: () => paint(),
   });
-  const node = h("div", { class: "settings-group", role: "group", "aria-labelledby": "skills-heading" }, heading, lead, loading, loadProblem, h("div", { class: "actions" }, retry), block, groups, problem, status, note, link);
+  const node = h("div", { class: "settings-group", role: "group", "aria-labelledby": "skills-heading" }, heading, loading, loadProblem, h("div", { class: "actions" }, retry), block, groups, problem, status, link);
 
   const name = () => persona?.name ?? personaId;
   const mine = (): SkillPersona | undefined => snapshot?.personas.find((entry) => entry.id === personaId);
 
-  function switchRow(skill: SkillInfo, entry: SkillPersona, recommended: CatalogueSkill | null): HTMLElement {
+  function switchRow(skill: SkillInfo, entry: SkillPersona): HTMLElement {
     const state = switchState(skill, entry);
     const id = `skill-switch-${skill.id}`;
     const input = h("input", { type: "checkbox", role: "switch", id, "aria-describedby": `${id}-text ${id}-hint` }) as HTMLInputElement;
@@ -87,7 +82,7 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
       { class: "skill-switch-row" },
       h("div", { class: "switch-row" }, input, h("label", { for: id }, h("code", { class: "mono" }, skill.id), " ", chip(skill.source === "shipped" ? "Ships with the app" : "Installed", skill.source === "shipped" ? "idle" : "signal"))),
       h("p", { class: "row-meta", id: `${id}-text` }, visible(skill.description)),
-      h("p", { class: "row-meta", id: `${id}-hint` }, [hint, recommended?.user_run ? userRunNote : ""].filter((part) => part !== "").join(" ")),
+      h("p", { class: "row-meta", id: `${id}-hint` }, hint),
     );
   }
 
@@ -116,14 +111,13 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
       { class: "skill-switch-row", id },
       h("p", { class: "skill-title" }, h("code", { class: "mono" }, entry.name), " ", ...(here ? [chip("On this computer", "signal")] : [chip("Not installed", "idle")])),
       h("p", { class: "row-meta" }, visible(entry.description)),
-      h("p", { class: "row-meta" }, [here ? "Your own copy in your Claude folder is used. Nothing to install." : "", entry.user_run ? userRunNote : ""].filter((part) => part !== "").join(" ")),
       ...(here ? [] : [h("div", { class: "actions" }, button)]),
       failure === undefined ? null : h("p", { class: "field-error", role: "alert" }, failure),
     );
   }
 
   function rowOf(row: RecommendedRow, entry: SkillPersona, tier: Tier): HTMLElement {
-    return row.skill === null ? availableRow(row.entry, row.onComputer, tier) : switchRow(row.skill, entry, row.entry);
+    return row.skill === null ? availableRow(row.entry, row.onComputer, tier) : switchRow(row.skill, entry);
   }
 
   function missingButton(group: RecommendedGroup, entry: SkillPersona): HTMLElement | null {
@@ -144,7 +138,6 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
       "div",
       { class: "skill-group", role: "group", "aria-labelledby": `${id}-title` },
       h("h4", { id: `${id}-title` }, `${group.title} (${group.rows.length})`),
-      h("p", { class: "hint" }, group.hint),
       missingButton(group, entry),
       h("ul", { class: "rows skill-switches", "aria-label": `${group.title} for this persona` }, ...group.rows.map((row) => rowOf(row, entry, group.tier))),
     );

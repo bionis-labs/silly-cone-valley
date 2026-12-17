@@ -52,7 +52,6 @@ test("the Inbox has a Notes to accept section with a card for each pending propo
   assert.equal(titleOf(root).textContent, "Notes to accept (2)");
   assert.equal(titleOf(root).hidden, false);
   assert.equal(root.find("li").filter((node) => node.className === "row note-card").length, 2);
-  assert.ok(root.textContent.includes("Nothing is written to the vault until you accept a note"));
   stop();
 });
 

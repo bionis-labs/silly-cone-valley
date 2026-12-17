@@ -8,7 +8,6 @@ export const TEXT_LIMIT = 1500;
 export const STALE_DAYS = 60;
 export const LIST_LIMIT = 500;
 
-export const knowledgePurpose = "What the team keeps for whoever works on a project next. Every run starts with the entries for its project.";
 export const emptyTitle = "No knowledge kept yet";
 export const emptyBody = "Agents keep entries with a tool as they work, and you can add one yourself.";
 export const failedText = "Unable to load knowledge. Retrying every 15 seconds.";

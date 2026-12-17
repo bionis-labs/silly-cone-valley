@@ -109,14 +109,7 @@ export function liveValueProblem(key: string, text: string): string {
   return modelNameProblem(text);
 }
 
-export const liveSettingHint = (key: string): string =>
-  ({
-    model_fast: "Used by personas on the fast tier, war room summaries and the standup's lede.",
-    model_deep: "Used by personas on the deep tier.",
-    max_live: "0 is no limit. A lower number never stops a run that is going; new runs wait for a free place.",
-    default_runtime: "New people start on this agent. Move everyone also changes the people already on the floor and sent home.",
-    breakers: "Off, a run that repeats itself or keeps failing is not stopped; each trip is only logged.",
-  })[key] ?? "";
+export const liveSettingHint = (key: string): string => (key === "breakers" ? "Off, a run that repeats itself or keeps failing is not stopped; each trip is only logged." : "");
 
 export const movedEveryoneText = (runtime: string, moved: number): string =>
   moved === 0 ? `Everyone already uses ${runtimeLabel(runtime)}.` : `${moved} ${moved === 1 ? "person uses" : "people use"} ${runtimeLabel(runtime)} now.`;

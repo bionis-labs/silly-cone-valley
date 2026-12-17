@@ -26,13 +26,6 @@ function open(tasks: Task[], goals: Goal[] = []) {
 const t = (id: string, state: Task["state"], extra: Partial<Task> = {}) => blankTask(id, { state, title: id, ...extra });
 const hints = (host: TestElement) => host.find("p").filter((node) => node.className === "hint").map((node) => node.textContent);
 
-test("the intro is one short line", () => {
-  const { host, stop } = open([t("a", "ready")]);
-  const lede = host.find("p").find((node) => node.className === "page-purpose")!;
-  assert.ok(lede.textContent.length < 90, lede.textContent);
-  stop();
-});
-
 test("a column of single tasks never says nobody is working while a goal's task is", () => {
   const { host, stop } = open(
     [t("g1", "active", { goal_id: "gl", persona_id: "dinesh" })],

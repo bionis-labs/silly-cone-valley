@@ -2,7 +2,7 @@ import { fetchPersona, isSessionEnded, messageOf, setPersonaBrief } from "../api
 import { h } from "../dom.ts";
 import { toast } from "./ui.ts";
 import { onceKey } from "../idempotency.ts";
-import { briefStatus, maxBrief, planFailure } from "../teammodel.ts";
+import { briefStatus, planFailure } from "../teammodel.ts";
 
 export type BriefEditor = { node: HTMLElement; load: () => Promise<void>; setName: (name: string) => void; close: () => void };
 
@@ -15,14 +15,13 @@ export function createBriefEditor(personaId: string, onEnded: (error: unknown) =
   let name = personaId;
   let failure = "";
 
-  const text = h("textarea", { id: "profile-brief-text", rows: 8, autocomplete: "off", disabled: true, "aria-describedby": "profile-brief-hint profile-brief-count" });
-  const hint = h("p", { class: "hint", id: "profile-brief-hint" }, `Who this persona is, how they should work and what to keep in mind, up to ${maxBrief.toLocaleString("en-US")} characters. Every run of theirs reads it, after their name, role and voice.`);
+  const text = h("textarea", { id: "profile-brief-text", rows: 8, autocomplete: "off", disabled: true, "aria-describedby": "profile-brief-count" });
   const count = h("p", { class: "hint", id: "profile-brief-count" });
   const problem = h("p", { class: "field-error", id: "profile-brief-problem", role: "alert", hidden: true });
   const status = h("p", { class: "hint", id: "profile-brief-status", role: "status" }, "Reading the brief.");
   const save = h("button", { type: "button", class: "primary", id: "profile-brief-save", disabled: true }, "Save brief");
   const retry = h("button", { type: "button", id: "profile-brief-retry", hidden: true }, "Try again");
-  const node = h("div", { class: "brief-editor" }, h("label", { class: "field-label", for: "profile-brief-text" }, "Brief"), text, hint, count, problem, h("div", { class: "actions" }, save, retry), status);
+  const node = h("div", { class: "brief-editor" }, h("label", { class: "field-label", for: "profile-brief-text" }, "Brief"), text, count, problem, h("div", { class: "actions" }, save, retry), status);
 
   function render() {
     const now = briefStatus(text.value, saved);

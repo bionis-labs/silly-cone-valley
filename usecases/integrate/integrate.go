@@ -247,7 +247,7 @@ func (s *Service) attempts(ctx context.Context, t domain.Task, goal domain.Goal,
 		if !ok {
 			return nil, fmt.Errorf("%w: the root %s this task changed is no longer in the project", domain.ErrConflict, d.Root)
 		}
-		dir, err := s.git.OpenGoalBranch(ctx, goal.ID(), root.Repository(), goal.RootBaseOf(d.Root))
+		dir, err := s.git.OpenGoalBranch(ctx, goal.Branch(), root.Repository(), goal.RootBaseOf(d.Root))
 		if err != nil {
 			return nil, fmt.Errorf("integrate: open the goal branch of the root %s: %w", d.Root, err)
 		}
@@ -559,7 +559,7 @@ func (s *Service) shipRoots(ctx context.Context, goal domain.Goal, project domai
 		if len(mergedInto(root.ID(), tasks)) == 0 {
 			continue
 		}
-		dir, err := s.git.OpenGoalBranch(ctx, goal.ID(), root.Repository(), goal.RootBaseOf(root.ID()))
+		dir, err := s.git.OpenGoalBranch(ctx, goal.Branch(), root.Repository(), goal.RootBaseOf(root.ID()))
 		if err != nil {
 			return nil, fmt.Errorf("integrate: open the goal branch of the root %s: %w", root.ID(), err)
 		}
@@ -595,7 +595,7 @@ func (s *Service) GoalChanges(ctx context.Context, goal domain.Goal) ([]domain.F
 		if root.IsFolder() {
 			continue
 		}
-		dir, err := s.git.OpenGoalBranch(ctx, goal.ID(), root.Repository(), goal.RootBaseOf(root.ID()))
+		dir, err := s.git.OpenGoalBranch(ctx, goal.Branch(), root.Repository(), goal.RootBaseOf(root.ID()))
 		if err != nil {
 			return nil, fmt.Errorf("integrate: open the goal branch: %w", err)
 		}

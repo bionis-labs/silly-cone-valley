@@ -62,11 +62,10 @@ test("research done and code cancelled, published: nothing on the page says merg
   stop();
 });
 
-test("research still running and code cancelled: the running note is the research one and names no branch", async () => {
+test("research still running and code cancelled: the goal names no branch", async () => {
   const tasks = [research("a", { state: "active", record: undefined }), row("b", { state: "cancelled" })];
   const { host, stop } = await open(detailOf({ state: "running" }, tasks));
 
-  assert.ok(host.textContent.includes("Each research task is published to Records when it is done. Nothing is pushed."));
   assert.ok(!/merge into|scv\/goal-g1/.test(host.textContent));
   stop();
 });

@@ -20,7 +20,7 @@ function open(opened: () => Promise<void> = async () => {}) {
     onError: () => {},
     makeHost: async () => "",
     sendHome: async () => "",
-    record: { read: (id) => (reads.push(id), { facts: [{ label: "Tasks finished", value: "3" }], note: "Recent and visible." }), open: opened },
+    record: { read: (id) => (reads.push(id), { facts: [{ label: "Tasks finished", value: "3" }] }), open: opened },
   });
   roster.replace([persona], 1);
   restore();
@@ -48,7 +48,7 @@ test("pressing the toggle swaps the faces, renames the toggle and writes the rec
   assert.equal(front.hidden, true);
   assert.equal(back.hidden, false);
   assert.equal(toggle.textContent, FLIP_TO_FRONT);
-  assert.deepEqual(back.children.map((child) => (child as TestElement).tag), ["h3", "dl", "p"]);
+  assert.deepEqual(back.children.map((child) => (child as TestElement).tag), ["h3", "dl"]);
   assert.deepEqual(back.find("dt").map((node) => node.textContent), ["Tasks finished"]);
   assert.deepEqual(back.find("dd").map((node) => node.textContent), ["3"]);
   toggle.click();

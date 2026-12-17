@@ -15,11 +15,6 @@ export type LogCheckState =
 
 export type LogCheckButton = { label: string; busy: boolean };
 
-export const logCheckLimits =
-  "This check finds an event in the middle of the log that was changed or deleted. It reads the events only: it does not check the tables the app reads its current state from, or which run, task, goal or war room an event is filed under. It cannot find events cut off the end of the log. Someone who can write the database can add events at the end that pass, or rewrite the log and recompute the chain. The vault is not covered: its history is in git, not in this log.";
-
-export const logCheckIntro = "Every change the engine records goes into one event log, and each event is chained to the one before it, so a change in the middle shows.";
-
 export const logCheckBusyText = "A check is already running. Try again in a moment.";
 
 export const logCheckRunningText = "Verifying the log…";

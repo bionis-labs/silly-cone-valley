@@ -59,7 +59,7 @@ func TestRootsGoalWalk_AGoalOverTwoRepositoriesMergesEveryRootOfATaskOrNoneAndPu
 	submitted := a.submitBrief(w, "Add the api and its page")
 	a.awaitGoal(submitted.ID, "proposed")
 	a.ok("goal.approve", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID))
-	goalBranch := "scv/goal-" + submitted.ID
+	goalBranch := submitted.Branch
 
 	eventually.Until(t, func() bool {
 		_, err := os.Stat(filepath.Join(barrier, "resolve"))

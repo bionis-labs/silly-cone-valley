@@ -87,7 +87,7 @@ export function createPopups(env: PopupEnv): Popups {
       node.hidden = true;
       const shut = h("button", { type: "button", class: "floor-popup-close", "aria-label": `Close ${title}` }, pixelIcon("close"));
       shut.addEventListener("click", () => close(true));
-      node.append(shut);
+      node.prepend(shut);
       nodes.set(kind, node);
       element.append(node);
     },

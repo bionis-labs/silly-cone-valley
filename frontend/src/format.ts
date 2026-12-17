@@ -64,6 +64,33 @@ export function timeOfDay(isoTime: string): string {
   return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(isoTime));
 }
 
+export function minuteOfDay(isoTime: string): string {
+  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(isoTime));
+}
+
+export function fullDateTime(isoTime: string): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "medium" }).format(new Date(isoTime));
+}
+
+const DAY_MS = 86_400_000;
+const midnightOf = (at: Date): number => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+
+export function dayKey(isoTime: string): string {
+  const at = new Date(isoTime);
+  return `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`;
+}
+
+export function dayLabel(isoTime: string, nowMs: number): string {
+  const at = new Date(isoTime);
+  const now = new Date(nowMs);
+  const daysAgo = Math.round((midnightOf(now) - midnightOf(at)) / DAY_MS);
+  if (daysAgo === 0 || daysAgo === 1) {
+    const word = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-daysAgo, "day");
+    return word.slice(0, 1).toLocaleUpperCase() + word.slice(1);
+  }
+  return new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) }).format(at);
+}
+
 const keyOfTool: Record<string, string> = {
   Bash: "command",
   Read: "file_path",

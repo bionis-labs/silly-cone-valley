@@ -129,7 +129,7 @@ func (w *sourceWorld) commitWork(t *testing.T, goal domain.Goal, uid string, fil
 	}
 	git(t, prepared.Root, "add", "-A")
 	git(t, prepared.Root, "commit", "--quiet", "-m", "work")
-	integration, err := w.git.OpenGoalBranch(t.Context(), goal.ID(), w.project.Home().Repository(), goal.RootBase())
+	integration, err := w.git.OpenGoalBranch(t.Context(), goal.Branch(), w.project.Home().Repository(), goal.RootBase())
 	require.NoError(t, err)
 	verified, err := domain.ParseGitHash(git(t, prepared.Root, "rev-parse", "HEAD"))
 	require.NoError(t, err)

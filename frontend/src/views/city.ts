@@ -365,7 +365,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     hover = null;
     heading.textContent = `City of ${visible(city.name)}`;
     document.title = tabTitle(heading.textContent);
-    purpose.textContent = `Scanned ${dateTime(scannedAt)}. Folders are districts, a taller building has more changed lines in the last ${city.days} days.`;
+    purpose.textContent = `Scanned ${dateTime(scannedAt)}`;
     const files = city.buildings.length;
     showHeadNumbers(head, [{ label: "Files", value: files }, { label: "Folders", value: city.districts.filter((district) => district.depth > 0).length }]);
     notes.replaceChildren(

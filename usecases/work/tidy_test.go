@@ -28,8 +28,8 @@ type tidier struct {
 	listed   []domain.TaskID
 	answers  map[string]answer
 	asked    []string
-	tips     map[domain.GoalID]domain.GitHash
-	goals    []domain.GoalID
+	tips     map[domain.Branch]domain.GitHash
+	goals    []domain.Branch
 }
 
 type answer struct {
@@ -44,18 +44,18 @@ func (f *tidier) PullRequest(_ context.Context, address string) (domain.PullRequ
 	return f.answers[address].pr, f.answers[address].err
 }
 
-func (f *tidier) RetireGoalBranch(_ context.Context, _ domain.Repository, goal domain.GoalID, merged domain.GitHash) (bool, error) {
+func (f *tidier) RetireGoalBranch(_ context.Context, _ domain.Repository, branch domain.Branch, merged domain.GitHash) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	i := slices.Index(f.branches, goal.Branch())
+	i := slices.Index(f.branches, branch)
 	switch {
 	case i < 0:
 		return false, nil
-	case f.tips[goal] != merged:
+	case f.tips[branch] != merged:
 		return false, errors.New("the branch is not where its pull request was merged")
 	}
 	f.branches = slices.Delete(f.branches, i, i+1)
-	f.goals = append(f.goals, goal)
+	f.goals = append(f.goals, branch)
 	return true, nil
 }
 

@@ -90,6 +90,10 @@ test("opening the pill shows a tab per file in the order shared, then Escape clo
   const tabs = viewer.find("button").filter((node) => node.getAttribute("role") === "tab");
   assert.deepEqual(tabs.map((tab) => tab.textContent), ["chart.png", "numbers.csv", "report.html", "dump.bin"]);
   assert.deepEqual(tabs.map((tab) => tab.getAttribute("aria-selected")), ["true", "false", "false", "false"]);
+  assert.deepEqual(tabs.map((tab) => tab.getAttribute("title")), ["chart.png", "numbers.csv", "report.html", "dump.bin"]);
+  const foot = viewer.find("div").find((node) => node.className === "actions share-foot")!;
+  assert.deepEqual(foot.find("button").map((button) => button.textContent), ["Remove"]);
+  assert.equal(viewer.find("div").find((node) => node.className === "ask-panel-head")!.find("button").some((button) => button.textContent === "Remove"), false, "Remove is not beside Close");
   assert.equal(page.fake.activeElement, viewer.find("h2")[0]);
   const escape = viewer.fire("keydown", { key: "Escape", isComposing: false });
   assert.equal(escape.defaultPrevented, true);

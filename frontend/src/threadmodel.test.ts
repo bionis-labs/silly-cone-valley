@@ -34,8 +34,8 @@ test("the composer says whether a message goes into the live run or waits for it
   assert.equal(sendHint(thread({ live: true, chat: true, takes_messages: false })), "It cannot take a message right now. Your message waits and is delivered as soon as it can take one.");
   assert.equal(sendHint(thread({ live: true, chat: false, takes_messages: true, turn_running: true })), "It is working on a task. Your message goes into that run, and it reads it at its next step, unless it hands its work in first.");
   assert.equal(sendHint(thread({ live: true, chat: true, takes_messages: true, turn_running: true })), "It is answering now. Your message goes into that turn, and it reads it at its next step.");
-  assert.match(sendHint(thread({ live: true, chat: true, takes_messages: true })), /Shift Enter/);
-  assert.match(sendHint(thread()), /Shift Enter/);
+  assert.equal(sendHint(thread({ live: true, chat: true, takes_messages: true })), "");
+  assert.equal(sendHint(thread()), "");
 });
 
 test("after a send one sentence says whether the message was delivered or queued", () => {

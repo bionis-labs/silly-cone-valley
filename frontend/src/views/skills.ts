@@ -7,9 +7,7 @@ import {
   defaultNote,
   enabledNames,
   fileCountText,
-  globalIntro,
   globalSkillState,
-  libraryIntro,
   noCapabilityNote,
   notRefreshedText,
   originText,
@@ -37,8 +35,6 @@ function sourceFacts(skill: SkillInfo): HTMLElement {
     h("code", { class: "mono", title: skill.hash }, shortHash(skill.hash)),
   );
 }
-
-const installHint = "You see everything the skill holds before anything is written. A skill from an address, a folder or a repository is text someone else wrote.";
 
 export function mountSkills(host: HTMLElement, store: Store): () => void {
   let snapshot: SkillsSnapshot | null = null;
@@ -75,16 +71,15 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
   const computer = sectionHead("Copy from this computer", { id: "skills-computer-title" });
   const computerProblem = h("p", { class: "field-error", id: "skills-computer-problem", role: "alert", hidden: true });
   const computerList = h("ul", { class: "rows skills-list", "aria-label": "Skills on this computer" });
-  const computerBox = h("div", { class: "skills-computer", hidden: true }, h("p", { class: "hint" }, globalIntro), computerProblem, computerList);
+  const computerBox = h("div", { class: "skills-computer", hidden: true }, computerProblem, computerList);
   computer.head.hidden = computer.heading.hidden = true;
 
   const radios = sourceOptions.map((option) =>
     h("input", { type: "radio", name: "skill-source", id: `skill-source-${option.value}`, value: option.value, checked: option.value === kind }),
   ) as HTMLInputElement[];
   const fieldLabel = h("label", { class: "field-label", for: "skill-value" });
-  const fieldHint = h("p", { class: "hint", id: "skill-value-hint" });
-  const single = h("input", { id: "skill-value", autocomplete: "off", spellcheck: "false", "aria-describedby": "skill-value-hint skill-form-problem" }) as HTMLInputElement;
-  const multi = h("textarea", { id: "skill-value-text", rows: 10, spellcheck: "false", "aria-describedby": "skill-value-hint skill-form-problem" }) as HTMLTextAreaElement;
+  const single = h("input", { id: "skill-value", autocomplete: "off", spellcheck: "false", "aria-describedby": "skill-form-problem" }) as HTMLInputElement;
+  const multi = h("textarea", { id: "skill-value-text", rows: 10, spellcheck: "false", "aria-describedby": "skill-form-problem" }) as HTMLTextAreaElement;
   const githubPath = h("input", { id: "skill-github-path", autocomplete: "off", spellcheck: "false" }) as HTMLInputElement;
   const githubRef = h("input", { id: "skill-github-ref", autocomplete: "off", spellcheck: "false" }) as HTMLInputElement;
   const githubFields = h(
@@ -133,7 +128,6 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
     { class: "rule-form skill-form", id: "skill-install-form", novalidate: true, "aria-labelledby": "skill-dialog-title" },
     h("fieldset", { class: "skill-sources" }, h("legend", {}, "Where is the skill?"), ...sourceOptions.map((candidate, i) => h("div", { class: "switch-row" }, radios[i], h("label", { for: `skill-source-${candidate.value}` }, candidate.label)))),
     h("div", { class: "field" }, fieldLabel, single, multi),
-    fieldHint,
     githubFields,
     h("div", { class: "actions" }, reviewButton),
   );
@@ -142,7 +136,6 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
     const chosen = option();
     fieldLabel.textContent = chosen.fieldLabel;
     fieldLabel.setAttribute("for", kind === "text" ? "skill-value-text" : "skill-value");
-    fieldHint.textContent = chosen.hint;
     single.hidden = kind === "text";
     multi.hidden = kind !== "text";
     githubFields.hidden = kind !== "github";
@@ -177,7 +170,7 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
     dropReview();
     valueNode().value = "";
     modal.close();
-    toast(`Installed ${installed.id}. It is off for every persona until you switch it on, under Recommended skills on their Profile page.`);
+    toast(`Installed ${installed.id}. It is off for every persona until you switch it on.`);
     await load(false);
     host.querySelector<HTMLElement>(`#skill-row-${installed.id}`)?.scrollIntoView?.({ block: "nearest" });
   }
@@ -363,7 +356,7 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
         "div",
         { class: "skill-main" },
         h("p", { class: "skill-title" }, h("code", { class: "mono" }, skill.id), " ", chip(skill.source === "shipped" ? "Ships with the app" : "Installed", skill.source === "shipped" ? "idle" : "signal"), ...(skill.modified ? [" ", chip("Changed outside the app: not offered", "warning")] : [])),
-        h("p", {}, visible(skill.description)),
+        h("p", { class: "skill-description", title: visible(skill.description) }, visible(skill.description)),
         sourceFacts(skill),
         skill.origin.kind === "shipped" ? null : h("p", { class: "row-meta" }, originText(skill.origin)),
         h("p", { class: "row-meta skill-on" }, `${defaultNote(skill)} `, ...(names.length === 0 ? ["Not on for anyone."] : ["On for ", ...names.flatMap((name, i) => (i === 0 ? [bdi(name)] : [", ", bdi(name)])), "."])),
@@ -462,9 +455,9 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
   });
   retry.addEventListener("click", () => void load(false));
 
-  const modal = formDialog("skill-dialog", "Install a skill", true, h("p", { class: "hint" }, installHint), form, formProblem, formStatus, panel.node);
+  const modal = formDialog("skill-dialog", "Install a skill", true, form, formProblem, formStatus, panel.node);
   host.append(
-    pageHead({ title: "Skills", purpose: libraryIntro, actions: [bulkControl.node, jump] }),
+    pageHead({ title: "Skills", actions: [bulkControl.node, jump] }),
     loadFailed,
     stale,
     problem,

@@ -193,7 +193,7 @@ func TestFloorWalk_TheM2DemoGoalRunsFromOneSentenceToOneBranchOnTheRemoteWithEve
 
 	ready := a.awaitGoal(submitted.ID, "ready_to_ship")
 	require.Equal(t, 5, ready.Goal.Merged)
-	goalRef := "refs/heads/scv/goal-" + submitted.ID
+	goalRef := "refs/heads/" + submitted.Branch
 	goalTip := shell(t, w.source, "git", "rev-parse", goalRef)
 	awaitRefs(t, w.source, ownerRefs+"\n"+goalTip+" commit\t"+goalRef, "step 7: the owner's refs are untouched before the ship, the goal branch is the one ref added and every task branch goes once merged")
 	tree, head, index := ownerState(t, w.source)
@@ -276,7 +276,7 @@ func TestFloorWalk_TheM2DemoGoalRunsFromOneSentenceToOneBranchOnTheRemoteWithEve
 		resubmitted := subs[1].ev.(domain.TaskSubmitted).Commit
 		shell(t, integration, "git", "merge-base", "--is-ancestor", failed.Base, resubmitted)
 		require.Greater(t, tl.mergedSeq(key), subs[1].seq)
-		require.Equal(t, "both sides kept", shell(t, integration, "git", "show", "refs/heads/scv/goal-"+submitted.ID+":shared.txt"))
+		require.Equal(t, "both sides kept", shell(t, integration, "git", "show", "refs/heads/"+submitted.Branch+":shared.txt"))
 	})
 
 	t.Run("step 7: the goal is ready only after the last task merged, and it asks once", func(t *testing.T) {
@@ -308,10 +308,10 @@ func TestFloorWalk_TheM2DemoGoalRunsFromOneSentenceToOneBranchOnTheRemoteWithEve
 	require.Len(t, shipped.Result.Goal.Landings, 1)
 	require.Equal(t, "https://github.com/acme/demo/pull/7", shipped.Result.Goal.Landings[0].PullRequest)
 
-	branch := "refs/heads/scv/goal-" + submitted.ID
+	branch := "refs/heads/" + submitted.Branch
 	pushed := strings.Fields(shell(t, w.origin, "git", "for-each-ref", "--format=%(refname) %(objectname)"))
 	require.Equal(t, []string{branch, shell(t, integration, "git", "rev-parse", branch)}, pushed, "one branch was pushed, at the goal tip, and nothing else")
-	require.Equal(t, ownerRefs+"\n"+goalTip+" commit\t"+goalRef+"\n"+goalTip+" commit\trefs/remotes/origin/scv/goal-"+submitted.ID, shell(t, w.source, "git", "for-each-ref"), "the ship added only the remote-tracking ref that git push updates")
+	require.Equal(t, ownerRefs+"\n"+goalTip+" commit\t"+goalRef+"\n"+goalTip+" commit\trefs/remotes/origin/"+submitted.Branch, shell(t, w.source, "git", "for-each-ref"), "the ship added only the remote-tracking ref that git push updates")
 	require.Equal(t, goalTip, pushed[1], "the pushed commit is the goal tip the owner saw")
 
 	body, err := os.ReadFile(filepath.Join(ghDir, "pr-body.md"))
@@ -329,7 +329,9 @@ func planKeys(g apiGoal) []string {
 
 func checkPullRequestBody(t *testing.T, w *taskWorld, body, goalID string, ids map[string]string) {
 	t.Helper()
-	require.Contains(t, body, "Merged into scv/goal-"+goalID)
+	goalValue, err := w.store.GetGoal(t.Context(), domain.GoalID(goalID))
+	require.NoError(t, err)
+	require.Contains(t, body, "Merged into "+goalValue.Branch().String())
 	sections := strings.Split(body, "\nTask ")[1:]
 	require.Len(t, sections, 5, "one section per task")
 	for key, id := range ids {
@@ -344,10 +346,8 @@ func checkPullRequestBody(t *testing.T, w *taskWorld, body, goalID string, ids m
 		require.Contains(t, text, "- guard: pass", key)
 		require.Contains(t, text, "- checklist: pass", key)
 		require.Contains(t, text, "- review: pass", key)
-		require.Contains(t, text, "Merged into scv/goal-"+goalID, key)
+		require.Contains(t, text, "Merged into "+goalValue.Branch().String(), key)
 	}
-	goalValue, err := w.store.GetGoal(t.Context(), domain.GoalID(goalID))
-	require.NoError(t, err)
 	var tasks []domain.Task
 	receipts := map[domain.TaskID][]domain.Receipt{}
 	for _, id := range goalValue.Tasks() {

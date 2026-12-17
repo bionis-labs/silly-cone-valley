@@ -2,7 +2,7 @@ import type { Approval, Goal, Run, Task } from "../api.ts";
 import { announce, bdi, chip, h, keepFocus } from "../dom.ts";
 import { holdNotices, holdTransitions, noticeText, type Notice } from "../holdmodel.ts";
 import { askedLine, attentionLabel, duration, perHour, wrapsInList } from "../format.ts";
-import { goalStateLabel, goalTitle, goalStateTone, taskNeedText } from "../goalmodel.ts";
+import { goalStateLabel, goalTitle, goalTitleFull, goalStateTone, taskNeedText } from "../goalmodel.ts";
 import { inboxRooms, partiesLine, roomNeedingYouFor, roomStateLabel, roomStateTone } from "../roommodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
@@ -11,7 +11,7 @@ import { createAskList } from "./asklist.ts";
 import { nextOpenHeading } from "./confirmdialog.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createHireCards } from "./hirecards.ts";
-import { createNoteCards, noteCardsLead } from "./notecards.ts";
+import { createNoteCards } from "./notecards.ts";
 import { sectionTitle, toAcceptText } from "../proposalsmodel.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { holdCountdown, holdStopButton, startHoldTicker } from "./shared.ts";
@@ -30,14 +30,14 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     modalOpen: () => document.querySelector("dialog[open]") !== null,
     keys: typeof document.addEventListener === "function" ? document : null,
   });
-  const head = pageHead({ title: "Inbox", purpose: "Everything that waits for you. Nothing here runs until you decide.", numbers: [{ label: "Waiting for you", value: store.attentionCount }], actions: [triage.toggle] });
+  const head = pageHead({ title: "Inbox", numbers: [{ label: "Waiting for you", value: store.attentionCount }], actions: [triage.toggle] });
   const heading = head.querySelector<HTMLElement>("h1")!;
   const claude = h("div", { class: "banner", hidden: true, "data-notice": "claude" });
   const claudeTop = h("div", { class: "inbox-claude" }, claude);
   const claudeFoot = h("div", { class: "inbox-claude" });
   const figures = h("dl", { class: "figures" });
   const list = h("ul", { class: "rows cards", "aria-label": "Requests waiting for you", "data-arrivals": "requests" });
-  const detail = h("div", { class: "detail" });
+  const detail = h("div", { class: "detail", role: "region", "aria-label": "The selected request" });
   const loading = skeleton(3, "Loading the inbox");
   const empty = emptyState({ icon: "inbox", title: "Nothing needs you", body: "Pushes to confirm, requests from Claude Code, questions and plans wait here until you decide.", action: h("a", { class: "link-button", href: hrefOf.floor }, "Open the Floor") });
   const confirmHead = sectionHead("Confirm before it runs", { id: "inbox-confirmations" });
@@ -53,7 +53,6 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
   const hireCards = createHireCards(store, () => heading);
   const hiresList = hireCards.list;
   const notesHead = sectionHead(sectionTitle, { id: "inbox-notes-title" });
-  const notesLead = noteCardsLead();
   const noteCards = createNoteCards(store, () => heading, "inbox-note");
   const notesList = noteCards.list;
   const tasksHead = sectionHead("Tasks that need you");
@@ -88,7 +87,6 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     hiresHead.head,
     hiresList,
     notesHead.head,
-    notesLead,
     notesList,
     roomsHead.head,
     roomsList,
@@ -170,10 +168,10 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     figures.replaceChildren(
       m?.cards_per_agent_hour != null
         ? figure("Requests per agent-hour", perHour(m.cards_per_agent_hour), `${m.cards_opened} asked over ${duration(m.active_seconds)} of run time`)
-        : figure("Requests per agent-hour", "—", "Needs ten minutes of run time first"),
+        : figure("Requests per agent-hour", "—"),
       m?.median_decision_seconds != null
         ? figure("Median time to decide", duration(m.median_decision_seconds), `${m.cards_decided} decided`)
-        : figure("Median time to decide", "—", "Nothing decided yet"),
+        : figure("Median time to decide", "—"),
     );
   }
 
@@ -224,7 +222,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
       goalsList.dataset.shown = goalSignature;
       keepFocus(goalsList, () => goalsList.replaceChildren(
         ...waitingGoals.map(({ goal, need }) =>
-          h("li", { class: "row" }, h("a", { class: "row-title", href: hrefOf.goal(goal.id) }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "row-meta" }, need.text)),
+          h("li", { class: "row" }, h("a", { class: "row-title", href: hrefOf.goal(goal.id), title: goalTitleFull(goal.brief) === goalTitle(goal.brief) ? undefined : goalTitleFull(goal.brief) }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "row-meta" }, need.text)),
         ),
       ));
     }
@@ -234,7 +232,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     hiresList.hidden = hires === 0;
     show(hiresHead, "People to hire", hires);
     const notes = noteCards.render();
-    notesList.hidden = notesLead.hidden = notes === 0;
+    notesList.hidden = notes === 0;
     show(notesHead, sectionTitle, notes);
     notesList.setAttribute("aria-label", toAcceptText(notes));
     const waitingTasks = store.tasksWaiting;
@@ -275,6 +273,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
         else focusNext();
       }, store);
       detail.replaceChildren(card, h("p", { class: "row-meta" }, h("a", { href: hrefOf.run(current.run.id) }, "Open the run")));
+      detail.scrollTop = 0;
     }
     if (!current) detail.replaceChildren();
     if (focusAfterDecision && shown !== current?.approval.id) {

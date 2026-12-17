@@ -80,7 +80,6 @@ test("a project whose home is a folder neither lists nor offers research for aut
   const box = (kind: string) => host.byId(`auto-kind-${kind}`)!;
 
   assert.ok(!host.byId("auto-summary")!.textContent.includes("research"));
-  assert.ok(host.find("p").some((p) => p.textContent.startsWith("It never pushes: a folder has nothing to push.")));
   assert.equal(host.find("label").find((label) => label.getAttribute("for") === "auto-kind-research")!.hidden, true);
   for (const kind of ["code", "document", "research"]) Object.assign(box(kind), { value: kind, checked: true });
   host.find("form").at(-1)!.fire("submit");
@@ -121,11 +120,14 @@ test("the Repositories section lists every root under its name, marks the home o
   assert.deepEqual(items.map((item) => item.find("h3")[0].textContent), ["r", "web"]);
   assert.deepEqual(items.map((item) => item.find("span").find((node) => node.textContent === "Home")!.hidden), [false, true]);
   assert.equal(host.byId("root-r-remove")!.hidden, true, "the home repository cannot be removed");
-  assert.ok(items[0].textContent.includes("The home repository stays. Runs start in it."));
   assert.equal(host.byId("root-web-remove")!.hidden, false);
   assert.equal(host.byId("root-web-remove")!.getAttribute("aria-label"), "Remove the repository web");
   assert.deepEqual(["r", "web"].map((id) => host.byId(`root-${id}-branch`)!.value), ["main", "main"]);
-  assert.equal(host.find("p").find((node) => node.className === "page-purpose mono")!.textContent, "/r, branch main, and 1 more repository");
+  assert.deepEqual([host.byId("project-home")!.textContent, host.byId("project-branch")!.textContent, host.byId("project-roots-count")!.textContent], ["/r", "main", "2"]);
+  assert.equal(host.byId("project-roots-count")!.parent!.find("dt")[0].textContent, "Repositories");
+  assert.equal(host.byId("project-auto-status")!.textContent, "On");
+  assert.equal(host.find("h1")[0].getAttribute("title"), "Demo");
+  assert.equal(host.find("aside")[0].getAttribute("aria-label"), "About this project");
   stop();
 });
 
@@ -137,8 +139,8 @@ test("a folder root shows a Folder chip and no branch", () => {
   assert.equal(item.find("span").find((node) => node.textContent === "Folder")!.hidden, false);
   assert.notEqual(host.byId("root-notes-branch")!.closest("[hidden]"), null, "a folder has no branch to change");
   assert.equal(host.byId("root-notes-remove")!.getAttribute("aria-label"), "Remove the folder notes");
-  assert.ok(item.textContent.includes("No branch: tasks change its files in place"));
-  assert.equal(host.find("p").find((node) => node.className === "page-purpose mono")!.textContent, "/r, branch main, and 1 more folder");
+  assert.equal(host.byId("project-roots-count")!.parent!.find("dt")[0].textContent, "Repositories and folders");
+  assert.equal(host.byId("project-roots-count")!.textContent, "2");
   stop();
 });
 

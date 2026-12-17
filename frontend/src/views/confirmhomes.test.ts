@@ -106,7 +106,7 @@ test("a request with a persona is also in that persona's side panel, and one wit
 
   const panel = host.find("aside").find((node) => node.className === "ask-panel")!;
   assert.equal(panel.hidden, false);
-  assert.equal(host.byId("persona-asks-title")!.textContent, "Questions, plans and confirmations (1)");
+  assert.equal(host.byId("persona-asks-title")!.textContent, "Waiting for you (1)");
   assert.deepEqual(panel.find("section").filter((node) => node.getAttribute("data-kind") === "confirmation").map((node) => node.getAttribute("data-confirmation")), ["c2"]);
   stop();
 });

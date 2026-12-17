@@ -31,6 +31,10 @@ export function chip(text: string, tone: string): HTMLElement {
   return h("span", { class: "chip", "data-tone": tone }, text);
 }
 
+export function clippedChip(text: string, tone: string): HTMLElement {
+  return h("span", { class: "chip chip-clip", "data-tone": tone, title: text }, h("span", { class: "chip-text" }, text));
+}
+
 export function iconChip(icon: PixelIcon, text: string, tone: string): HTMLElement {
   return h("span", { class: "chip", "data-tone": tone }, pixelIcon(icon), text);
 }

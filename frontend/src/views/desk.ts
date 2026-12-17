@@ -221,7 +221,7 @@ export function mountDesk(host: HTMLElement, store: Store, runId: string): () =>
     const open = run.state === "live" || run.state === "starting";
     composer.text.disabled = !open;
     composer.send.disabled = !open || composer.sending;
-    composer.hint.textContent = open ? "Enter sends, Shift Enter adds a line." : run.state === "ended" ? "This run ended." : "Resume the run to send a message.";
+    composer.hint.textContent = open ? "" : run.state === "ended" ? "This run ended." : "Resume the run to send a message.";
   }
 
   function render() {

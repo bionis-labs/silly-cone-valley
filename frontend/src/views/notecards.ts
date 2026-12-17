@@ -9,7 +9,6 @@ import {
   pendingOf,
   reasonCount,
   rejectedText,
-  sectionLead,
   titleOf,
 } from "../proposalsmodel.ts";
 import { hrefOf } from "../router.ts";
@@ -115,5 +114,3 @@ export function createNoteCards(store: Store, fallback: () => HTMLElement | null
 
   return { list, render };
 }
-
-export const noteCardsLead = (): HTMLElement => h("p", { class: "hint" }, sectionLead);

@@ -82,13 +82,10 @@ test("each step has exactly one heading, written in words, and a step count in t
   }
 });
 
-test("the welcome says what the product is and what setup does, and nothing about money or lanes", () => {
+test("the welcome has nothing about money or lanes, and its first step has no Back", () => {
   answer();
   const { host, stop } = open(storeOf(), "welcome");
 
-  assert.match(host.textContent, /team of AI personas that work on your repositories and folders while you watch from a floor plan/);
-  assert.match(host.textContent, /check that Claude Code, Codex or Antigravity works, add a project, and give Erlich a first goal/);
-  assert.match(host.textContent, /Setup guide/);
   assert.doesNotMatch(host.textContent, /\blane\b|\$|\bAPI key\b/i);
   assert.equal(visible(button(host, "Back")), false, "nothing is before the first step");
   assert.equal(visible(button(host, "Skip setup")), true);
@@ -146,26 +143,20 @@ test("a newer minor release passes with its note", () => {
   stop();
 });
 
-test("the Claude step says what the app does with your login, and offers no other way to sign in", () => {
+test("the Claude step offers no other way to sign in", () => {
   answer();
   const { host, stop } = open(storeOf(), "runtime");
 
-  assert.match(host.textContent, /uses the Claude Code, Codex or Antigravity you have installed and signed in to\. One of them is enough\. It never handles your login\./);
   assert.doesNotMatch(host.textContent, /only way to sign in/);
   assert.doesNotMatch(host.textContent, /API key|\blane\b|\$|cloud provider/i);
   assert.equal(host.find("input").length, 0, "no field takes a key");
   stop();
 });
 
-test("the login sentence is said once: the step leaves it out while the banner below says the app never sees the login", () => {
+test("the login sentence is said once, by the banner", () => {
   answer();
-  const signedIn = open(storeOf(), "runtime");
-  assert.equal(signedIn.host.textContent.split("login").length - 1, 1);
-  signedIn.stop();
-
   const signedOut = open(storeOf({ check: claude("not_signed_in") }), "runtime");
   assert.equal(signedOut.host.textContent.split("never sees your login").length - 1, 1, "the banner's");
-  assert.equal(signedOut.host.textContent.includes("never handles your login"), false, "the step's own is left out");
   signedOut.stop();
 });
 
@@ -235,7 +226,6 @@ test("the project step shows the form with the engine's own wording, and its Con
   const { host, stop } = open(storeOf(), "project");
 
   assert.deepEqual(host.find("label").map((node) => node.textContent), ["Git repository", "Folder", "Repository folder", "Branch tasks start from", "Name in the project", "Project name"]);
-  assert.match(host.textContent, /its own git worktree under \.scv\/worktrees/);
   assert.equal(button(host, "Continue")!.disabled, true);
   assert.equal(visible(button(host, "Skip this step")), true, "skipping is allowed");
   stop();
@@ -422,12 +412,11 @@ test("hostile text in a project name stays text and builds no element", () => {
   stop();
 });
 
-test("the host step shows the host's bust, one sentence on the host's job, and examples that are not about your repository", () => {
+test("the host step shows the host's bust and examples that are not about your repository", () => {
   answer();
   const { host, stop } = open(storeOf({ projects: [demo] }), "host");
 
   assert.ok(host.find("span").some((node) => node.className.split(" ").includes("bust")), "the voxel bust, from bust.ts");
-  assert.match(host.textContent, /Erlich is the host\. Tell Erlich what you want done, and Erlich proposes a plan of tasks for you to approve\./);
   const examples = host.find("ul").find((node) => node.getAttribute("aria-label") === "Example goals")!.find("button").map((node) => node.textContent);
   assert.deepEqual(examples, exampleGoals);
   stop();
@@ -574,7 +563,6 @@ test("the last step lists each part with a word for its state, and says you are 
   ]);
   assert.equal(button(full.host, "Go to the Floor")!.disabled, false);
   assert.equal(visible(button(full.host, "Skip setup")), false);
-  assert.match(full.host.textContent, /Open this guide again any time from Setup guide in the menu\./);
   full.stop();
 
   const part = open(storeOf({ check: claude("missing") }), "done");
@@ -880,18 +868,6 @@ test("Go to the Floor is off while the engine is recording the end of setup, so 
   stop();
 });
 
-test("the welcome names the host once the roster is known and says the host before", () => {
-  answer();
-  const store = new Store();
-  const { host, stop } = open(store, "welcome");
-  assert.match(host.textContent, /and give the host a first goal\./);
-
-  store.setPersonas(roster);
-
-  assert.match(host.textContent, /and give Erlich a first goal\./);
-  stop();
-});
-
 test("the project picker has a visible label, sits above the goal box, and shows and hides together with the select", () => {
   answer();
   const two = open(storeOf({ projects: [demo, projectAt("p2", "Other", rootAt("/Users/me/demo", "dev", "demo"))] }), "host");
@@ -1005,40 +981,6 @@ test("an engine that does not take goals leaves Start goal off and says so, with
   assert.equal(host.byId("first-goal-reason")!.textContent, "This engine does not accept goals.");
   assert.equal(host.byId("first-goal-reason")!.find("a").length, 0);
   stop();
-});
-
-test("the Meet the host step says the team starts small and how people are hired, in one plain paragraph", () => {
-  answer();
-  const { host, stop } = open(storeOf({ projects: [demo] }), "host");
-
-  const paragraph = host.find("p").filter((node) => node.textContent.startsWith("The team starts small"));
-  assert.equal(paragraph.length, 1);
-  assert.equal(paragraph[0].textContent, "The team starts small: just you and Erlich. When a plan needs builders or a reviewer, Erlich asks you to hire them, and you can hire anyone from the cast on the Floor or the Team page at any time. Anyone you hire can be sent home again.");
-  assert.doesNotMatch(host.textContent, /\$|\bdollars?\b|\bcost/i);
-  stop();
-});
-
-test("the host's name in that paragraph follows the host", () => {
-  answer();
-  const people = roster.map((person) => (person.id === "erlich" ? { ...person, name: "Gavin" } : person));
-  const store = storeOf({ projects: [demo] });
-  store.setPersonas(people);
-  const { host, stop } = open(store, "host");
-
-  assert.match(host.textContent, /The team starts small: just you and Gavin\. When a plan needs builders or a reviewer, Gavin asks you/);
-  stop();
-});
-
-test("the You are set step says how hiring works, and says the host never hires on their own", () => {
-  answer();
-  for (const world of [{ projects: [demo], goals: [goal("g1")] }, { check: claude("missing") }]) {
-    const { host, stop } = open(storeOf(world), "done");
-
-    const paragraph = host.find("p").filter((node) => node.textContent.startsWith("Your team starts small"));
-    assert.equal(paragraph.length, 1);
-    assert.equal(paragraph[0].textContent, "Your team starts small. When a goal needs a builder or a reviewer, the plan asks you for them: choose Approve and hire, or hire from the card that appears in the Inbox. You can also hire from the Floor and send people home from the Team page, and Erlich never hires on their own.");
-    stop();
-  }
 });
 
 test("the guide's rules are unchanged: five steps, no new step for hiring", () => {

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { RoomDetail, RoomState, RoomStatement } from "./api.ts";
 import {
   announcementFor, canClose, canDecide, decideLabel, decideSendLabel, endingLine, holdOf, inboxRooms, isLive, liveRoomsOf, nextSpeakers, openProblem, partiesLine, pickablePersonas, roleIn, roomNeedingYouFor,
-  roomsNeedingYou, roomsOfTask, roomStateLabel, roomStateTone, speakerOf, usageLine, waitingLine, whyOpened, withWhom, writingNow, ENDED_WINDOW_MS, INBOX_ROOMS,
+  roomsNeedingYou, roomsOfTask, roomStateLabel, roomStateTone, speakerOf, noRoomsUsageText, roomsUsageFacts, waitingLine, whyOpened, withWhom, writingNow, ENDED_WINDOW_MS, INBOX_ROOMS,
 } from "./roommodel.ts";
 import { hrefOf, parse } from "./router.ts";
 import { room } from "./testing/floorkit.ts";
@@ -201,14 +201,14 @@ test("Decide is there until the room is closed, Close until it is decided or clo
   ]);
 });
 
-test("the usage line counts the rooms and their turns, has no money, and says so when nothing opened", () => {
+test("the usage facts count the rooms and their turns, have no money, and are empty when nothing opened", () => {
   const rooms = { opened: 3, decided: 1, to_you: 1, closed: 1, runs: 12, turns: 14, input_tokens: 1200, output_tokens: 340, cache_read_tokens: 9, cache_write_tokens: 8 };
 
-  assert.equal(usageLine(rooms), "3 opened, 1 decided, 1 sent to you, 1 closed. Their turns used 12 runs, 1,200 tokens in and 340 out.");
-  assert.doesNotMatch(usageLine(rooms), /[$€£]|dollar|cost|price/i);
-  assert.equal(usageLine({ ...rooms, opened: 0, runs: 0 }), "No war room opened in this period.");
-  assert.match(usageLine({ ...rooms, opened: 0 }), /^0 opened, .* Their turns used 12 runs/, "a room opened earlier whose turns ran in this period shows its runs and tokens");
-  assert.match(usageLine({ ...rooms, runs: 1 }), /used 1 run,/);
+  assert.deepEqual(roomsUsageFacts(rooms).map(({ label, value }) => `${label}: ${value}`), ["Opened: 3", "Decided: 1", "Sent to you: 1", "Closed: 1", "Runs used: 12", "Tokens in: 1,200", "Tokens out: 340"]);
+  assert.doesNotMatch(JSON.stringify(roomsUsageFacts(rooms)), /[$€£]|dollar|cost|price/i);
+  assert.deepEqual(roomsUsageFacts({ ...rooms, opened: 0, runs: 0 }), []);
+  assert.equal(noRoomsUsageText, "No war room opened in this period.");
+  assert.equal(roomsUsageFacts({ ...rooms, opened: 0 })[0].value, "0", "a room opened earlier whose turns ran in this period still shows its runs and tokens");
 });
 
 test("the new room form needs two different personas that are not the host, and a topic", () => {

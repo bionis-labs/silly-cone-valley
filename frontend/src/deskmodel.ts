@@ -151,5 +151,4 @@ export const deskWords = {
   cleared: "Cleared.",
   saved: (name: string): string => `Saved the title and props for ${name}.`,
   removed: (name: string): string => `Cleared the title and props for ${name}.`,
-  intro: (name: string): string => `The title goes on ${name}'s nameplate and the props sit on the desk on the Floor. The title is for you: it is never sent to a model. Nothing changes until you save.`,
 };

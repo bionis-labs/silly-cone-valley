@@ -35,7 +35,7 @@ type MergeResult struct {
 func (r MergeResult) Conflicted() bool { return len(r.Conflicts) > 0 }
 
 type Git interface {
-	OpenGoalBranch(ctx context.Context, goal domain.GoalID, repository domain.Repository, rootBase domain.GitHash) (root string, err error)
+	OpenGoalBranch(ctx context.Context, branch domain.Branch, repository domain.Repository, rootBase domain.GitHash) (root string, err error)
 	Tip(ctx context.Context, root string, branch domain.Branch) (domain.Subject, error)
 	Merge(ctx context.Context, req MergeRequest) (MergeResult, error)
 	CanAdvance(ctx context.Context, root string, branch domain.Branch, from, to domain.GitHash) error

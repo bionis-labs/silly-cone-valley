@@ -14,7 +14,7 @@ export function mountFigure(host: HTMLElement, store: Store): () => void {
     afterSave: () => heading.focus({ preventScroll: true }),
   });
   host.append(
-    pageHead({ title: "Your figure", purpose: "How you look at your desk on the Floor. Kept by the engine, for every window." }),
+    pageHead({ title: "Your figure" }),
     h("section", { class: "panel settings-section profile-section", "aria-labelledby": "figure-look" }, heading, editor.node),
   );
   const stop = store.subscribe(() => {

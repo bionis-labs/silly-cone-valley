@@ -196,10 +196,9 @@ func TestGoal_SubmittingStartsPlanningAndRemembersTheRootBase(t *testing.T) {
 	require.Empty(t, goal.Tasks())
 }
 
-func TestGoal_TheBranchIsDerivedFromTheId(t *testing.T) {
-	require.Equal(t, "scv/goal-"+goalUID, goalID(t).Branch().String())
-	require.Equal(t, goalID(t).Branch(), mustGoal(t).Branch())
-	_, err := domain.ParseBranch(goalID(t).Branch().String())
+func TestGoal_TheBranchNamesTheBriefAndEndsInTheStartOfTheId(t *testing.T) {
+	require.Equal(t, "scv/add-a-version-endpoint-9c1c2b3a", mustGoal(t).Branch().String())
+	_, err := domain.ParseBranch(mustGoal(t).Branch().String())
 	require.NoError(t, err)
 }
 

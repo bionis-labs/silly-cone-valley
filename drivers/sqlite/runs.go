@@ -60,7 +60,7 @@ const (
 )
 
 func runsQuery(tail string) string {
-	return `SELECT position, id, persona_id, workspace, model, window, confined, session, resumes, detached, state, turn_running, turns, ended_as FROM runs ` + tail
+	return `SELECT position, id, persona_id, workspace, model, window, confined, session, resumes, detached, state, turn_running, turns, ended_as, started_at, ended_at FROM runs ` + tail
 }
 
 func approvalsQuery(tail string) string {
@@ -71,10 +71,10 @@ func approvalsQuery(tail string) string {
 
 func upsertRun(ctx context.Context, tx *sql.Tx, r domain.RunSnapshot) error {
 	_, err := tx.ExecContext(ctx, `
-		INSERT INTO runs(id, position, persona_id, workspace, model, window, confined, session, resumes, detached, state, turn_running, turns, ended_as)
-		VALUES(?, (`+nextRunPosition+`), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(id) DO UPDATE SET state = excluded.state, turn_running = excluded.turn_running, turns = excluded.turns, ended_as = excluded.ended_as`,
-		r.ID.String(), r.PersonaID.String(), r.Workspace.String(), r.Model.String(), r.Window, r.Confined, r.Session.String(), r.Resumes, r.Detached, string(r.State), r.TurnRunning, r.Turns, string(r.EndedAs))
+		INSERT INTO runs(id, position, persona_id, workspace, model, window, confined, session, resumes, detached, state, turn_running, turns, ended_as, started_at, ended_at)
+		VALUES(?, (`+nextRunPosition+`), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET state = excluded.state, turn_running = excluded.turn_running, turns = excluded.turns, ended_as = excluded.ended_as, ended_at = excluded.ended_at`,
+		r.ID.String(), r.PersonaID.String(), r.Workspace.String(), r.Model.String(), r.Window, r.Confined, r.Session.String(), r.Resumes, r.Detached, string(r.State), r.TurnRunning, r.Turns, string(r.EndedAs), formatTime(r.StartedAt), formatTime(r.EndedAt))
 	if err != nil {
 		return fmt.Errorf("sqlite: save run: upsert: %w", err)
 	}
@@ -289,15 +289,22 @@ func queryRuns(ctx context.Context, tx *sql.Tx, tail string, args []any) ([]doma
 	var positions []uint64
 	for rows.Next() {
 		var position uint64
-		var id, persona, workspace, model, session, state, endedAs string
+		var id, persona, workspace, model, session, state, endedAs, startedAt, endedAt string
 		var snap domain.RunSnapshot
-		if err := rows.Scan(&position, &id, &persona, &workspace, &model, &snap.Window, &snap.Confined, &session, &snap.Resumes, &snap.Detached, &state, &snap.TurnRunning, &snap.Turns, &endedAs); err != nil {
+		if err := rows.Scan(&position, &id, &persona, &workspace, &model, &snap.Window, &snap.Confined, &session, &snap.Resumes, &snap.Detached, &state, &snap.TurnRunning, &snap.Turns, &endedAs, &startedAt, &endedAt); err != nil {
 			return nil, nil, fmt.Errorf("sqlite: scan run: %w", err)
 		}
 		if err := parseRunParts(&snap, id, persona, workspace, model); err != nil {
 			return nil, nil, fmt.Errorf("sqlite: decode run %q: %w", id, err)
 		}
 		snap.Session, snap.State, snap.EndedAs = domain.SessionID(session), domain.RunState(state), domain.Outcome(endedAs)
+		var timeErr error
+		if snap.StartedAt, timeErr = parseTime(startedAt); timeErr != nil {
+			return nil, nil, fmt.Errorf("sqlite: decode run %q: started_at: %w", id, timeErr)
+		}
+		if snap.EndedAt, timeErr = parseTime(endedAt); timeErr != nil {
+			return nil, nil, fmt.Errorf("sqlite: decode run %q: ended_at: %w", id, timeErr)
+		}
 		out = append(out, snap)
 		positions = append(positions, position)
 	}

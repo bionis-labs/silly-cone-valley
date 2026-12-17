@@ -1,6 +1,6 @@
 import { bdi, chip, h } from "../dom.ts";
 import { hrefOf } from "../router.ts";
-import { longAddressLine, noOpenText, sourcesHint, type SourceRow } from "../sourcemodel.ts";
+import { longAddressLine, noOpenText, type SourceRow } from "../sourcemodel.ts";
 
 export type SourcesState = { pending: string; problem: { id: string; text: string } | null };
 
@@ -31,7 +31,6 @@ function item(row: SourceRow, index: number, state: SourcesState, handlers: Sour
     { class: "source", "data-kind": row.kind },
     h("p", { class: "source-head" }, h("span", { class: "mono source-id" }, bdi(row.id)), " ", h("strong", { class: "source-title" }, bdi(row.title)), " ", chip(row.flag, row.flagTone)),
     h("p", { class: "source-address mono" }, bdi(row.address)),
-    h("p", { class: "row-meta" }, row.meaning),
     row.record === "" ? null : h("p", { class: "row-meta" }, h("a", { href: hrefOf.record(row.record), "aria-label": `Read the record: ${row.title}` }, "Read the record")),
     row.open === null && row.kind !== "record" ? h("p", { class: "row-meta" }, noOpenText) : null,
     target === null || target.note === "" ? null : h("p", { class: "row-meta" }, target.note),
@@ -47,7 +46,6 @@ export function sourcesSection(rows: SourceRow[], state: SourcesState, handlers:
     "section",
     { class: "record-sources", "aria-labelledby": "record-sources-title" },
     h("h2", { id: "record-sources-title" }, "Sources"),
-    h("p", { class: "hint" }, sourcesHint),
     h("ul", { class: "rows source-list", "aria-label": "Sources" }, ...rows.map((row, index) => item(row, index, state, handlers))),
   );
 }

@@ -78,7 +78,7 @@ func (s workSource) startAt(ctx context.Context, t domain.Task, root domain.Root
 	if !t.InGoal() {
 		return s.git.BaseCommit(ctx, root.Repository(), root.Branch())
 	}
-	dir, err := s.git.OpenGoalBranch(ctx, goal.ID(), root.Repository(), goal.RootBaseOf(root.ID()))
+	dir, err := s.git.OpenGoalBranch(ctx, goal.Branch(), root.Repository(), goal.RootBaseOf(root.ID()))
 	if err != nil {
 		return domain.GitHash{}, err
 	}
@@ -190,8 +190,8 @@ func (t worktreeTidier) PullRequest(ctx context.Context, address string) (domain
 	return t.host.PullRequest(ctx, address)
 }
 
-func (t worktreeTidier) RetireGoalBranch(ctx context.Context, repository domain.Repository, goal domain.GoalID, merged domain.GitHash) (bool, error) {
-	return t.git.RetireGoalBranch(ctx, repository, goal, merged)
+func (t worktreeTidier) RetireGoalBranch(ctx context.Context, repository domain.Repository, branch domain.Branch, merged domain.GitHash) (bool, error) {
+	return t.git.RetireGoalBranch(ctx, repository, branch, merged)
 }
 
 func (t worktreeTidier) PruneLists(_ context.Context, keep func(domain.TaskID) bool) error {

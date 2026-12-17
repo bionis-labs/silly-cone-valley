@@ -45,6 +45,7 @@ func serveAPIAs(t *testing.T, w *taskWorld, keyPrefix string) *api {
 
 type apiGoal struct {
 	ID       string `json:"id"`
+	Branch   string `json:"branch"`
 	State    string `json:"state"`
 	Problem  string `json:"problem"`
 	Note     string `json:"note"`
@@ -219,8 +220,8 @@ func TestGoalAPI_AGoalIsSubmittedPlannedApprovedBuiltReviewedMergedAndShippedThr
 	require.NoError(t, json.Unmarshal(a.ok("goal.ship", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID)), &shipped))
 	require.Equal(t, "shipped", shipped.Result.Goal.State)
 	require.Len(t, shipped.Result.Goal.Landings, 1)
-	require.Equal(t, "https://github.com/acme/demo/compare/main...scv/goal-"+submitted.ID, shipped.Result.Goal.Landings[0].Compare)
-	require.Contains(t, shell(t, w.origin, "git", "for-each-ref", "--format=%(refname)"), "refs/heads/scv/goal-"+submitted.ID)
+	require.Equal(t, "https://github.com/acme/demo/compare/main..."+submitted.Branch, shipped.Result.Goal.Landings[0].Compare)
+	require.Contains(t, shell(t, w.origin, "git", "for-each-ref", "--format=%(refname)"), "refs/heads/"+submitted.Branch)
 	a.refused("goal.ship", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID), http.StatusConflict, "conflict")
 	require.Equal(t, "shipped", a.goalPage(submitted.ID).Goal.State)
 }

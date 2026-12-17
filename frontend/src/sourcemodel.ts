@@ -48,7 +48,6 @@ export type SourceRow = {
   kind: SourceKind;
   flag: string;
   flagTone: "ok" | "idle";
-  meaning: string;
   open: OpenTarget | null;
   openLabel: string;
   record: string;
@@ -75,21 +74,6 @@ function openTarget(address: string): OpenTarget | null {
   return { host, hostHead: head, hostTail: tail, address, note: isEncodedName(host) ? encodedNote : "", long: address.length - "https://".length > LONG_ADDRESS_BYTES };
 }
 
-const meanings: Record<SourceKind, { opened: string; kept: string }> = {
-  web: {
-    opened: "The researcher opened this page and read it.",
-    kept: "The researcher did not open this page. It rests on what the researcher remembers or on a search result.",
-  },
-  record: {
-    opened: "The researcher read this earlier research record in full.",
-    kept: "The researcher cites this earlier research record without having read all of it.",
-  },
-  other: {
-    opened: "The researcher opened this source and read it.",
-    kept: "The researcher did not open this source.",
-  },
-};
-
 export function sourceRow(source: RecordSource): SourceRow {
   const address = inertLine(source.url);
   const kind: SourceKind = source.url.startsWith(recordPrefix) ? "record" : webHostOf(source.url) === null ? "other" : "web";
@@ -104,7 +88,6 @@ export function sourceRow(source: RecordSource): SourceRow {
     kind,
     flag,
     flagTone: source.opened ? "ok" : "idle",
-    meaning: source.opened ? meanings[kind].opened : meanings[kind].kept,
     open,
     openLabel: open === null ? "" : `Open ${open.host}, source ${id}: ${title}`,
     record: kind === "record" && source.record !== "" && recordPrefix + source.record === source.url ? source.record : "",
@@ -113,7 +96,6 @@ export function sourceRow(source: RecordSource): SourceRow {
 
 export const sourceRows = (sources: RecordSource[]): SourceRow[] => sources.map(sourceRow);
 
-export const sourcesHint = "Addresses are shown as text. Open sends one to your browser through the engine; this page never opens it.";
 
 export const noOpenText = "This source is not a web address the engine will open. Read it here as text.";
 

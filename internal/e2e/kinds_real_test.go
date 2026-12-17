@@ -152,7 +152,7 @@ func TestRealClaude_TheKindsDemoGoalIsPlannedResearchedWrittenAndBuiltOnTheRealC
 	require.NoError(t, err)
 	body, err := os.ReadFile(filepath.Join(ghDir, "pr-body.md"))
 	require.NoError(t, err, "the pull request body was handed to gh")
-	branch := "scv/goal-" + submitted.ID
+	branch := submitted.Branch
 	files := strings.Split(shell(t, origin, "git", "ls-tree", "-r", "--name-only", "refs/heads/"+branch), "\n")
 	t.Logf("the pushed branch holds %v", files)
 	t.Logf("the pull request body:\n%s", body)

@@ -215,17 +215,9 @@ test("a plan that fits leaves the wheel to the page", () => {
   assert.equal(wheel.defaultPrevented, false);
 });
 
-test("the Replay label shows only while the map is a replay, and a war room is in the room's words", () => {
+test("a room with a war room open says so", () => {
   const { map, element } = mount();
-  map.update(input(working));
-  assert.equal(only(element, "dungeon-replay").hidden, true);
-
-  map.update({ ...input([room("a", { state: "cleared", label: "Merged" }), room("b", { state: "working", label: "Working", warRoom: true }), room("c")]), replay: true });
-  assert.equal(only(element, "dungeon-replay").hidden, false);
-  assert.equal(only(element, "dungeon-replay").textContent, "Replay");
+  map.update(input([room("a", { state: "cleared", label: "Merged" }), room("b", { state: "working", label: "Working", warRoom: true }), room("c")]));
   const label = buttons(element).find((button) => button.getAttribute("data-room") === "b")?.getAttribute("aria-label") ?? buttons(element).find((button) => button.getAttribute("data-room") === "b")?.textContent ?? "";
   assert.match(label, /A war room is open/);
-
-  map.update(input(working));
-  assert.equal(only(element, "dungeon-replay").hidden, true);
 });

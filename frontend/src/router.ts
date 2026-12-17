@@ -28,7 +28,7 @@ export type Route =
   | { name: "goal"; id: string }
   | { name: "skills" }
   | { name: "usage" }
-  | { name: "records" }
+  | { name: "records"; author: string }
   | { name: "record"; id: string }
   | { name: "knowledge"; filter: KnowledgeFilter }
   | { name: "knowledgeEntry"; id: string }
@@ -68,15 +68,23 @@ function parseTasks(hash: string): Route | null {
   return { name: "tasks", filters: filtersFromQuery(params), create: params.get("new") === "1" };
 }
 
+function parseRecords(hash: string): Route | null {
+  if (!hash.startsWith("#/records")) return null;
+  const rest = hash.slice("#/records".length);
+  if (rest !== "" && rest !== "/" && !rest.startsWith("?")) return null;
+  return { name: "records", author: new URLSearchParams(rest.startsWith("?") ? rest.slice(1) : "").get("author") ?? "" };
+}
+
 export function parse(hash: string): Route {
   const knowledge = parseKnowledge(hash);
   if (knowledge !== null) return knowledge;
+  const records = parseRecords(hash);
+  if (records !== null) return records;
   const tasks = parseTasks(hash);
   if (tasks !== null) return tasks;
   const [, first = "", second, ...rest] = hash.replace(/^#/, "").split("/");
   if (first === "runs" && !second) return { name: "runs" };
   if (first === "records" && second) return { name: "record", id: [second, ...rest].map(decode).join("/") };
-  if (first === "records") return { name: "records" };
   if (first === "rooms" && second === "new") return { name: "roomnew", persona: decode(rest[0] ?? "") };
   if (first === "rooms" && second) return { name: "room", id: decode(second) };
   if (first === "runs" && second) return { name: "run", id: decode(second) };
@@ -141,6 +149,7 @@ export const hrefOf = {
   skills: "#/skills",
   usage: "#/usage",
   records: "#/records",
+  recordsOf: (author: string) => `#/records?author=${encodeURIComponent(author)}`,
   welcome: (step?: Step) => (step === undefined ? "#/welcome" : `#/welcome/${step}`),
   persona: (id: string) => `#/team/${encodeURIComponent(id)}`,
   profile: (id: string, section?: "memory" | "skills") => `#/team/${encodeURIComponent(id)}/profile${section === undefined ? "" : `/${section}`}`,

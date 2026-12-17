@@ -23,7 +23,6 @@ function createItem(store: Store, projectId: string, rootId: string, heading: ()
   const title = h("h3", { id: `${scope}-title`, tabindex: -1 }, rootId);
   const homeChip = h("span", { class: "chip", "data-tone": "idle" }, rootWords.home);
   const folderChip = h("span", { class: "chip", "data-tone": "idle", hidden: true }, "Folder");
-  const inPlace = h("p", { class: "hint", hidden: true }, "No branch: tasks change its files in place, and nothing in it is pushed.");
   const path = h("p", { class: "row-meta mono" });
   const branch = h("input", { id: `${scope}-branch`, autocomplete: "off", spellcheck: false, required: true, "aria-describedby": `${scope}-branch-problem` });
   const change = h("button", { type: "submit" }, rootWords.changeBranch);
@@ -31,11 +30,10 @@ function createItem(store: Store, projectId: string, rootId: string, heading: ()
   const branchForm = h("form", { class: "root-branch", novalidate: true }, h("label", { class: "field-label", for: branch.id }, rootWords.branch), h("div", { class: "root-branch-row" }, branch, change), branchProblem);
   const remove = h("button", { type: "button", class: "quiet-danger", id: `${scope}-remove`, "aria-label": `Remove the repository ${rootId}`, "aria-describedby": `${scope}-remove-problem` }, "Remove");
   const removeProblem = h("p", { class: "field-error", id: `${scope}-remove-problem`, role: "alert", hidden: true });
-  const stays = h("p", { class: "hint" }, rootWords.homeStays);
   const node = h(
     "li",
     { class: "root-item" },
-    h("section", { "aria-labelledby": title.id }, h("div", { class: "root-head" }, title, homeChip, folderChip), path, inPlace, branchForm, stays, h("div", { class: "actions" }, remove), removeProblem),
+    h("section", { "aria-labelledby": title.id }, h("div", { class: "root-head" }, title, homeChip, folderChip, remove), removeProblem, path, branchForm),
   );
 
   const say = (target: HTMLElement, text: string) => {
@@ -90,11 +88,9 @@ function createItem(store: Store, projectId: string, rootId: string, heading: ()
     const { root, home } = last;
     const folder = isFolder(root);
     homeChip.hidden = !home;
-    folderChip.hidden = inPlace.hidden = !folder;
+    folderChip.hidden = !folder;
     branchForm.hidden = folder;
     remove.setAttribute("aria-label", `Remove the ${folder ? "folder" : "repository"} ${rootId}`);
-    stays.textContent = folder ? "The home folder stays. Runs start in it." : rootWords.homeStays;
-    stays.hidden = !home;
     remove.hidden = home;
     removeProblem.hidden = home || removeProblem.textContent === "";
     path.textContent = visible(root.path);
@@ -131,7 +127,7 @@ export function createRootsSection(store: Store, projectId: string): RootsSectio
   fields.setLegend("Repository");
   fields.showName(true);
   const addForm = h("form", { class: "root-add", novalidate: true, "aria-labelledby": "root-add-title" }, h("h3", { id: "root-add-title" }, "Add a repository or a folder"), fields.node, h("div", { class: "actions" }, submit));
-  const node = h("section", { class: "panel project-roots", "aria-labelledby": heading.id }, heading, h("p", { class: "hint" }, rootWords.intro), list, addForm);
+  const node = h("section", { class: "panel project-roots", "aria-labelledby": heading.id }, heading, list, addForm);
 
   function paintAdd() {
     const folder = fields.kind() === "folder";

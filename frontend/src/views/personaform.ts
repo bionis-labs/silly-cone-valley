@@ -1,10 +1,9 @@
 import { addPersona, isSessionEnded, messageOf, setPersonaSetup } from "../api.ts";
 import { h } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
-import { setupHelp } from "../personaeditmodel.ts";
 import type { Store } from "../store.ts";
 import { toast } from "./ui.ts";
-import { addableRoles, addProblem, briefStatus, deriveId, hasFreeDesk, maxBrief, noFreeDeskText, planFailure, type AddProblem } from "../teammodel.ts";
+import { addableRoles, addProblem, briefStatus, deriveId, hasFreeDesk, noFreeDeskText, planFailure, type AddProblem } from "../teammodel.ts";
 
 export type PersonaFormHooks = { ended: () => void };
 
@@ -18,10 +17,9 @@ export function createPersonaForm(store: Store, hooks: PersonaFormHooks): Person
   const name = h("input", { id: "add-name", name: "name", autocomplete: "off", required: true, maxlength: 40, placeholder: "Celeste" });
   const id = h("input", { id: "add-id", name: "id", autocomplete: "off", spellcheck: false, required: true, maxlength: 32, "aria-describedby": "add-id-hint" });
   const role = h("select", { id: "add-role", name: "role" }, ...addableRoles.map((choice) => h("option", { value: choice.value }, choice.label)));
-  const brief = h("textarea", { id: "add-brief", name: "brief", rows: 4, autocomplete: "off", "aria-describedby": "add-brief-hint add-brief-count" });
+  const brief = h("textarea", { id: "add-brief", name: "brief", rows: 4, autocomplete: "off", "aria-describedby": "add-brief-count" });
   const count = h("p", { class: "hint", id: "add-brief-count" });
-  const setup = h("input", { type: "checkbox", role: "switch", id: "add-setup", name: "own_setup", "aria-describedby": "add-setup-help" }) as HTMLInputElement;
-  const setupHint = h("p", { class: "hint", id: "add-setup-help" });
+  const setup = h("input", { type: "checkbox", role: "switch", id: "add-setup", name: "own_setup" }) as HTMLInputElement;
   const setupRow = h("div", { class: "switch-row" }, setup, h("label", { for: "add-setup" }, "Use my Claude setup"));
   const problem = h("p", { class: "field-error", id: "add-problem", role: "alert", hidden: true });
   const desk = h("p", { class: "hint", id: "add-desk", hidden: true }, noFreeDeskText);
@@ -31,20 +29,17 @@ export function createPersonaForm(store: Store, hooks: PersonaFormHooks): Person
     "form",
     { class: "panel start", id: "add-persona", novalidate: true, "aria-labelledby": "add-heading" },
     h("h2", { id: "add-heading" }, "Add a persona"),
-    h("p", { class: "hint" }, "They take the spare desk. To make them host, add them first, then choose Make host on their card."),
     h(
       "div",
       { class: "add-grid" },
       h("div", { class: "add-field" }, h("label", { class: "field-label", for: "add-name" }, "Name"), name),
-      h("div", { class: "add-field" }, h("label", { class: "field-label", for: "add-id" }, "Id"), id, h("p", { class: "hint", id: "add-id-hint" }, "From the name. Lowercase letters, digits and hyphens. Fixed once added.")),
+      h("div", { class: "add-field" }, h("label", { class: "field-label", for: "add-id" }, "Id"), id, h("p", { class: "hint", id: "add-id-hint" }, "Fixed once added.")),
       h("div", { class: "add-field" }, h("label", { class: "field-label", for: "add-role" }, "Role"), role),
     ),
     h("label", { class: "field-label", for: "add-brief" }, "Brief, optional"),
     brief,
-    h("p", { class: "hint", id: "add-brief-hint" }, `Who they are and how they should work, up to ${maxBrief.toLocaleString("en-US")} characters. You can change it later on their profile.`),
     count,
     setupRow,
-    setupHint,
     desk,
     problem,
     h("div", { class: "actions" }, submit),
@@ -69,8 +64,7 @@ export function createPersonaForm(store: Store, hooks: PersonaFormHooks): Person
     if (adding || !free) submit.setAttribute("aria-disabled", "true");
     else submit.removeAttribute("aria-disabled");
     count.textContent = briefStatus(brief.value, "").count;
-    setupRow.hidden = setupHint.hidden = !store.can("persona.set_setup");
-    setupHint.textContent = setupHelp(name.value.trim(), setup.checked, true);
+    setupRow.hidden = !store.can("persona.set_setup");
     root.hidden = !store.can("persona.add");
   }
 

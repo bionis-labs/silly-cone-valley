@@ -64,7 +64,6 @@ test("the list shows tabs with counts, a row per entry with its level, when line
   const { host, stop } = await openList([entry(), entry({ id: "knowledge/global/x", level: "global", project_id: "", root_id: "", title: "Keep it short", when: "", author: "owner" })]);
 
   assert.equal(host.find("h1")[0].textContent, "Knowledge");
-  assert.match(host.textContent, /What the team keeps for whoever works on a project next\. Every run starts with the entries for its project\./);
   assert.equal(byId(host, "knowledge-new").textContent, "New entry");
   const tabs = host.find("nav")[0].find("a").map((tab) => tab.textContent);
   assert.deepEqual(tabs, ["Everything 3", "All projects 1", "Billing 2"]);
@@ -287,5 +286,38 @@ test("a read-only owner sees the entry with no action", async () => {
 
   assert.equal(host.byId("knowledge-edit"), null);
   assert.equal(host.byId("knowledge-delete"), null);
+  stop();
+});
+
+test("on a stale entry Still right is the one primary action, Retire is quiet, and Delete is the last, red and set apart", async () => {
+  const { host, stop } = await openEntry(entry({ stale: true }), () => ({ status: 200, body: {} }));
+
+  const actions = host.find("div").find((node) => node.className === "page-actions")!;
+  assert.deepEqual(actions.children.map((node) => (node as TestElement).getAttribute("id")), ["knowledge-edit", "knowledge-still-right", "knowledge-retire", "knowledge-delete"]);
+  assert.equal(host.byId("knowledge-still-right")!.className, "primary");
+  assert.equal(host.byId("knowledge-edit")!.className, "");
+  assert.equal(host.byId("knowledge-retire")!.className, "quiet");
+  assert.equal(host.byId("knowledge-delete")!.className, "quiet-danger");
+  stop();
+});
+
+test("on an entry that is not stale Edit is the primary action, and on a retired one Restore is", async () => {
+  const fresh = await openEntry(entry(), () => ({ status: 200, body: {} }));
+  assert.equal(fresh.host.byId("knowledge-edit")!.className, "primary");
+  fresh.stop();
+
+  const retired = await openEntry(entry({ status: "retired", stale: true, retired_by: "owner", retired_reason: "Old" }), () => ({ status: 200, body: {} }));
+  assert.equal(retired.host.byId("knowledge-restore")!.className, "primary");
+  assert.equal(retired.host.byId("knowledge-edit")!.className, "");
+  retired.stop();
+});
+
+test("a list row has its own cells for title, chips, author and time, and the title carries the full text for when it is cut short", async () => {
+  const { host, stop } = await openList([entry()]);
+
+  const row = host.find("li").find((node) => node.className.includes("record-row"))!;
+  assert.deepEqual(row.children.map((node) => (node as TestElement).className.split(" ")[0]), ["row-title", "chips", "row-meta", "row-meta", "snippet"]);
+  assert.equal(row.find("a")[0].getAttribute("title"), "API tests need Postgres on port 5433");
+  assert.equal(row.find("time").length, 1);
   stop();
 });

@@ -72,8 +72,7 @@ export function createPhoneSection(store: Store): { node: HTMLElement; render: (
   const node = settingsSection(
     "settings-phone",
     "Phone",
-    "Adds one line to ~/.ssh/authorized_keys after you confirm it. The phone signs in over SSH, so Remote Login must be on in System Settings, General, Sharing.",
-    h("p", { class: "hint" }, "The next card shows the exact line the app will add."),
+    h("p", { class: "hint" }, "Adds one line to ~/.ssh/authorized_keys after you confirm it. The phone signs in over SSH."),
     form,
   );
   render();

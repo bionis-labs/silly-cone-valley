@@ -8,5 +8,3 @@ export const canMoveRole = (task: Pick<Task, "attempts" | "persona_id" | "run_id
 export const roleChoices = (task: Pick<Task, "kind">): string[] => kindRoles[task.kind];
 
 export const roleToSend = (task: Pick<Task, "role">, chosen: string): { role?: string } => (chosen === roleOf(task) ? {} : { role: chosen });
-
-export const roleNote = (task: Pick<Task, "kind">): string => `A ${task.kind} task can be done by ${roleChoices(task).join(", ")}.`;

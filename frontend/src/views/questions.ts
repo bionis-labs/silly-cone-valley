@@ -13,7 +13,7 @@ const RECENT_SHOWN = 10;
 export const emptyQuestionsText = "When someone on your team asks you a question or proposes a plan, it waits here.";
 
 export function mountQuestions(host: HTMLElement, store: Store): () => void {
-  const head = pageHead({ title: "Questions and plans", purpose: "Answer in any order. A question past its deadline stays open until you answer or dismiss it." });
+  const head = pageHead({ title: "Questions and plans" });
   const heading = head.querySelector<HTMLElement>("h1")!;
   const loading = skeleton(3, "Loading the questions");
   const empty = emptyState({ icon: "inbox", title: "No questions waiting", body: emptyQuestionsText, action: h("a", { class: "link-button", href: hrefOf.inbox }, "Open the Inbox") });
@@ -23,11 +23,10 @@ export function mountQuestions(host: HTMLElement, store: Store): () => void {
   const lateHead = sectionHead("Past their deadline");
   const late = createAskList(store, { level: 3, group: false, away: () => heading });
   const betweenHead = sectionHead("Between colleagues", { id: "questions-colleagues" });
-  const betweenNote = h("p", { class: "hint" }, "Questions your team asked each other. Each goes to someone of the role it names; you can answer any of them first.");
   const between = createAskList(store, { level: 3, group: false, away: () => heading });
   const recentHead = sectionHead("Decided recently");
   const recent = h("ul", { class: "rows", "aria-label": "Decided recently", "data-arrivals": "decided" });
-  host.append(head, loading, empty, open.element, confirmHead.head, confirms.element, lateHead.head, late.element, betweenHead.head, betweenNote, between.element, recentHead.head, recent);
+  host.append(head, loading, empty, open.element, confirmHead.head, confirms.element, lateHead.head, late.element, betweenHead.head, between.element, recentHead.head, recent);
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
     section.head.hidden = section.heading.hidden = count === 0;
     titleWithCount(section.heading, title, count);
@@ -41,7 +40,6 @@ export function mountQuestions(host: HTMLElement, store: Store): () => void {
     show(lateHead, "Past their deadline", late.element.hidden ? 0 : past);
     const colleagues = between.render(store.colleagueAsks);
     show(betweenHead, "Between colleagues", between.element.hidden ? 0 : colleagues);
-    betweenNote.hidden = betweenHead.head.hidden;
     const decided = (store.asks?.recent ?? []).slice(0, RECENT_SHOWN);
     const nameOf = (id: string) => store.nameOf(id);
     const signature = JSON.stringify(decided.map((ask) => [ask.id, ask.state, store.nameOf(ask.personaId), ask.answer?.by ? store.nameOf(ask.answer.by) : ""]));
@@ -99,7 +97,7 @@ export function mountQuestion(host: HTMLElement, store: Store, id: string): () =
     }
     missing = "";
     if (dialog === null) {
-      dialog = createAskDialog(store, ask, { level: 1, sent: () => dialog?.heading.focus() });
+      dialog = createAskDialog(store, ask, { level: 1, rail: true, sent: () => dialog?.heading.focus() });
       place.replaceChildren(dialog.element);
     } else dialog.update(ask);
     document.title = tabTitle(`${store.nameOf(ask.personaId)}: ${visible(titleOf(ask))}`);

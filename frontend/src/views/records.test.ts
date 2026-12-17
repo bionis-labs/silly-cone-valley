@@ -5,7 +5,7 @@ import type { RecordDetail, RecordHeader, RecordSource } from "../api.ts";
 import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
-import { mountRecord } from "./records.ts";
+import { mountRecord, mountRecords } from "./records.ts";
 
 const page = installPage();
 const { fake, region } = page;
@@ -58,9 +58,6 @@ test("a research record says it is untrusted, shows its body as plain text and l
   const items = byClass(host, "li", "source");
   assert.equal(items.length, 3);
   assert.deepEqual(items.map((item) => byClass(item, "span", "chip")[0].textContent), ["Opened", "Not opened", "Read in full"]);
-  assert.ok(items[0].textContent.includes("The researcher opened this page and read it."));
-  assert.ok(items[1].textContent.includes("did not open this page"));
-  assert.ok(items[2].textContent.includes("read this earlier research record in full"));
   stop();
 });
 
@@ -195,5 +192,59 @@ test("a research record whose report the engine could not read has the notice an
 
   assert.equal(host.byId("research-notice")?.textContent, "Written by a model. Check a source before you rely on a claim.");
   assert.equal(host.find("section").filter((node) => node.getAttribute("aria-labelledby") === "record-sources-title").length, 0);
+  stop();
+});
+
+test("opening Records from a persona asks only for what that persona wrote and shows it in the Written by filter", async () => {
+  const listing = { indexing: false, vault: "/vault", state: { problem: "", waiting: 0 }, counts: { note: 0, decision: 0, standup: 0, research: 0, knowledge: 0 }, not_records: 0, partial: false, records: [] };
+  page.reset({ "/api/v1/snapshot/records": () => ({ status: 200, body: listing }) });
+  const store = new Store();
+  store.setPersonas([{ id: "celeste", name: "Celeste", role: "host" }]);
+  const host = new TestElement("section", fake);
+  const stop = mountRecords(host as unknown as HTMLElement, store, "celeste");
+  await settle();
+
+  assert.ok(page.calls.some((call) => call.path.startsWith("/api/v1/snapshot/records") && call.path.includes("author=celeste")));
+  assert.equal(host.byId("records-author")!.value, "celeste");
+  stop();
+});
+
+test("a record page puts its body and history in the main column and its facts and backlinks in a side column, with the status as a coloured chip", async () => {
+  const { host, stop } = await open(detail({ record: header({ type: "decision", status: "accepted" }), history: [{ commit: "dd434f2d71cfaaaa", at: "2026-12-17T04:08:19Z", author: "celeste", subject: "decision: Plan approved" }] as RecordDetail["history"] }));
+
+  const record = byClass(host, "div", "record")[0]!;
+  assert.deepEqual(record.children.map((child) => (child as TestElement).className), ["record-main", "record-side"]);
+  const main = byClass(host, "div", "record-main")[0]!;
+  assert.ok(main.find("section").some((node) => node.getAttribute("aria-labelledby") === "record-history"));
+  const side = host.find("aside").filter((node) => node.className === "record-side")[0]!;
+  assert.ok(side.find("dl").some((node) => node.className === "record-facts"));
+  assert.ok(side.find("section").some((node) => node.getAttribute("aria-labelledby") === "record-linked-from"));
+  const chip = side.find("span").find((node) => node.className === "chip" && node.textContent === "Accepted")!;
+  assert.equal(chip.getAttribute("data-tone"), "ok");
+  const revision = main.find("li").find((node) => node.find("time").length > 0 && node.find("button").length > 0)!;
+  assert.deepEqual(revision.children.map((child) => (child as TestElement).tag), ["time", "span", "code", "button"]);
+  stop();
+});
+
+test("the Knowledge link sits among the page head actions, not in the type filters, and a row has its own cells for title, chips, author and time", async () => {
+  const listing = {
+    indexing: false, vault: "/vault", state: { problem: "", waiting: 0 }, counts: { note: 1, decision: 0, standup: 0, research: 0, knowledge: 4 }, not_records: 0, partial: false,
+    records: [{ ...header({ type: "note", title: "A long note title" }), snippet: "", snippet_start: 0, snippet_end: 0 }],
+  };
+  page.reset({ "/api/v1/snapshot/records": () => ({ status: 200, body: listing }) });
+  const store = new Store();
+  const host = new TestElement("section", fake);
+  const stop = mountRecords(host as unknown as HTMLElement, store);
+  await settle();
+
+  const link = host.byId("records-knowledge")!;
+  assert.equal(link.parent!.className, "page-actions");
+  assert.equal(link.className, "link-button");
+  assert.match(link.textContent, /Knowledge\s*4/);
+  const filters = byClass(host, "div", "type-tabs")[0]!;
+  assert.equal(filters.find("a").length, 0);
+  const row = byClass(host, "li", "record-row")[0]!;
+  assert.deepEqual(row.children.map((node) => (node as TestElement).className.split(" ")[0]), ["row-title", "chips", "row-meta", "row-meta"]);
+  assert.equal(row.find("a")[0].getAttribute("title"), "A long note title");
   stop();
 });

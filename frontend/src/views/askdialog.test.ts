@@ -52,7 +52,6 @@ test("a single choice is a radio group, a multiple choice a set of checkboxes, e
   assert.deepEqual(byType(first, "radio").map((input) => input.getAttribute("value")), ["Postgres", "Redis", "SQLite", ""]);
   assert.equal(new Set(byType(first, "radio").map((input) => input.getAttribute("name"))).size, 1);
   assert.deepEqual(byType(second, "checkbox").map((input) => input.getAttribute("value")), ["On write", "After 5 minutes", "Never", ""]);
-  assert.ok(second.textContent.includes("Choose any that apply."));
   const otherLabels = root.find("label").filter((label) => label.textContent === "Other");
   assert.equal(otherLabels.length, 2);
   assert.equal(root.find("input").filter((input) => input.getAttribute("type") === "text").map((input) => input.getAttribute("aria-label")).join("|"), "Your own answer to Database|Your own answer to Invalidate");
@@ -164,10 +163,8 @@ test("Escape closes without answering when the home gives a way out", async () =
   assert.equal(closed, 1);
   assert.equal(event.defaultPrevented, true);
   assert.equal(sent().length, 0);
-  assert.equal(root.find("p").find((node) => node.className === "hint ask-keys")?.textContent, "1 to 3 choose an option. Enter sends the chosen options; your own words go with Send answer. Escape closes without answering.");
   const plain = open("ask-db");
   assert.equal(press(plain.root, "Escape", plain.dialog.heading).defaultPrevented, false);
-  assert.equal(plain.root.find("p").find((node) => node.className === "hint ask-keys")?.textContent, "1 to 3 choose an option. Enter sends the chosen options; your own words go with Send answer.", "a home with no way out does not promise one");
 });
 
 test("a plan renders as safe Markdown, never sends on Enter, and needs a note to be sent back", async () => {

@@ -9,7 +9,7 @@ import (
 )
 
 func TestShippedPullRequest_OnlyAShippedGoalWithAPullRequestInThatRootIsAskedAbout(t *testing.T) {
-	compareOnly, err := domain.ParseLanding(goalID(t).Branch(), "", "https://github.com/o/r/compare/main...x")
+	compareOnly, err := domain.ParseLanding(goalIn(t, domain.GoalStateReadyToShip).Branch(), "", "https://github.com/o/r/compare/main...x")
 	require.NoError(t, err)
 	withoutPullRequest, _, err := goalIn(t, domain.GoalStateReadyToShip).Ship(inRepo(compareOnly), at)
 	require.NoError(t, err)

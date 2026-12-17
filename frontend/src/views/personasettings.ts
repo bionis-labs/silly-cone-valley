@@ -2,15 +2,11 @@ import { type ModelOption, fetchModels, fetchPersona, isSessionEnded, messageOf,
 import { announce, bdi, h } from "../dom.ts";
 import {
   choiceOfModel,
-  conversationMemoryNote,
   modelProfileOf,
   noMemoryCapability,
   noModelCapability,
   noSetupCapability,
-  notesHelp,
   notesSavedText,
-  pinnedNote,
-  setupHelp,
   setupSavedText,
   sourceLabel,
   modelNameProblem,
@@ -18,7 +14,7 @@ import {
   tierWarning,
   type TierChoice,
 } from "../personaeditmodel.ts";
-import { leftWaitingNote, noProposalsCapability, pendingOf, proposalsHelp, proposalsSavedText, proposalsScope, toAcceptText } from "../proposalsmodel.ts";
+import { leftWaitingNote, noProposalsCapability, pendingOf, proposalsSavedText, toAcceptText } from "../proposalsmodel.ts";
 import { hrefOf } from "../router.ts";
 import { runtimeKinds, runtimeLabel } from "../runtimemodel.ts";
 import type { Store } from "../store.ts";
@@ -51,7 +47,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   const retry = h("button", { type: "button", id: "settings-retry", hidden: true }, "Try again");
   const loadProblem = h("p", { class: "field-error", role: "alert", hidden: true });
 
-  const tier = h("select", { id: "settings-tier", "aria-describedby": "settings-tier-help settings-tier-block" });
+  const tier = h("select", { id: "settings-tier", "aria-describedby": "settings-tier-block" });
   let shownOptions = "";
   let listedModels: ModelOption[] = [];
   const listAsked = new Set<string>();
@@ -66,7 +62,6 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     const keep = tier.value;
     tier.replaceChildren(...optionsOf().map((option) => h("option", { value: option.value }, option.label)));
     tier.value = keep || "default";
-    modelNameHelpText.textContent = profile().namedHelp;
     if (profile().listsModels && !listAsked.has(kind)) {
       listAsked.add(kind);
       void fetchModels(kind).then((listed) => {
@@ -77,23 +72,19 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     }
   }
   const tierLabel = h("label", { class: "field-label", for: "settings-tier" }, "Model");
-  const modelName = h("input", { type: "text", id: "settings-model-name", spellcheck: false, autocomplete: "off", maxlength: 64, list: "settings-model-list", "aria-describedby": "settings-model-name-help settings-model-name-problem" });
-  const modelNameHelpText = h("p", { class: "hint", id: "settings-model-name-help" }, profile().namedHelp);
+  const modelName = h("input", { type: "text", id: "settings-model-name", spellcheck: false, autocomplete: "off", maxlength: 64, list: "settings-model-list", "aria-describedby": "settings-model-name-problem" });
   const modelNameProblemText = h("p", { class: "field-error", id: "settings-model-name-problem", hidden: true });
   const modelNameField = h(
     "div",
     { class: "field", hidden: true },
     h("label", { class: "field-label", for: "settings-model-name" }, "Model name"),
     modelName,
-    modelNameHelpText,
     modelList,
     modelNameProblemText,
   );
-  const tierHelp = h("p", { class: "hint", id: "settings-tier-help" });
   const tierWarn = h("p", { class: "hint", id: "settings-tier-warning", hidden: true });
   const tierEffective = h("p", { id: "settings-tier-effective" });
   const tierSource = h("p", { class: "row-meta", id: "settings-tier-source" });
-  const tierPinned = h("p", { class: "hint", id: "settings-tier-pinned", hidden: true });
   const tierBlock = h("p", { class: "hint", id: "settings-tier-block", hidden: true });
   const tierSave = h("button", { type: "button", class: "primary", id: "settings-tier-save" }, "Save model");
   const tierStatus = h("p", { class: "hint", id: "settings-tier-status" });
@@ -101,9 +92,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   const model = group(
     "settings-model-group",
     "Model",
-    h("p", { class: "hint" }, "Choose which model this persona uses, whatever the setting for their role."),
     h("div", { class: "field" }, tierLabel, tier),
-    tierHelp,
     modelNameField,
     tierWarn,
     h("div", { class: "actions" }, tierSave),
@@ -112,45 +101,35 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     tierStatus,
     tierEffective,
     tierSource,
-    tierPinned,
   );
 
-  const notes = h("input", { type: "checkbox", role: "switch", id: "settings-notes", "aria-describedby": "settings-notes-help settings-notes-block" }) as HTMLInputElement;
+  const notes = h("input", { type: "checkbox", role: "switch", id: "settings-notes", "aria-describedby": "settings-notes-block" }) as HTMLInputElement;
   const notesText = h("label", { for: "settings-notes" });
-  const notesHelpText = h("p", { class: "hint", id: "settings-notes-help" });
   const notesBlock = h("p", { class: "hint", id: "settings-notes-block", hidden: true });
   const notesStatus = h("p", { class: "hint", id: "settings-notes-status" });
   const notesProblem = h("p", { class: "field-error", id: "settings-notes-problem", role: "alert", hidden: true });
-  const conversation = h("p", { class: "hint", id: "settings-conversation-note" });
-  const proposals = h("input", { type: "checkbox", role: "switch", id: "settings-notes-proposals", "aria-describedby": "settings-notes-proposals-help settings-notes-proposals-block" }) as HTMLInputElement;
+  const proposals = h("input", { type: "checkbox", role: "switch", id: "settings-notes-proposals", "aria-describedby": "settings-notes-proposals-block" }) as HTMLInputElement;
   const proposalsText = h("label", { for: "settings-notes-proposals" });
-  const proposalsHelpText = h("p", { class: "hint", id: "settings-notes-proposals-help" });
   const proposalsBlock = h("p", { class: "hint", id: "settings-notes-proposals-block", hidden: true });
-  const proposalsScopeText = h("p", { class: "hint", id: "settings-notes-scope" });
   const waiting = h("p", { class: "hint", id: "settings-notes-waiting", hidden: true });
   const memory = group(
     "settings-memory-group",
     "Notes",
     h("div", { class: "switch-row" }, notes, notesText),
-    notesHelpText,
     notesBlock,
     h("div", { class: "switch-row" }, proposals, proposalsText),
-    proposalsHelpText,
     proposalsBlock,
-    proposalsScopeText,
     waiting,
     notesProblem,
     notesStatus,
-    conversation,
   );
 
-  const setup = h("input", { type: "checkbox", role: "switch", id: "settings-setup", "aria-describedby": "settings-setup-help settings-setup-block" }) as HTMLInputElement;
+  const setup = h("input", { type: "checkbox", role: "switch", id: "settings-setup", "aria-describedby": "settings-setup-block" }) as HTMLInputElement;
   const setupText = h("label", { for: "settings-setup" }, "Use my Claude setup");
-  const setupHelpText = h("p", { class: "hint", id: "settings-setup-help" });
   const setupBlock = h("p", { class: "hint", id: "settings-setup-block", hidden: true });
   const setupStatus = h("p", { class: "hint", id: "settings-setup-status" });
   const setupProblem = h("p", { class: "field-error", id: "settings-setup-problem", role: "alert", hidden: true });
-  const claudeSetup = group("settings-setup-group", "Claude setup", h("div", { class: "switch-row" }, setup, setupText), setupHelpText, setupBlock, setupProblem, setupStatus);
+  const claudeSetup = group("settings-setup-group", "Claude setup", h("div", { class: "switch-row" }, setup, setupText), setupBlock, setupProblem, setupStatus);
 
   const runtime = h("select", { id: "settings-runtime", "aria-describedby": "settings-runtime-block" }, ...runtimeKinds.map((kind) => h("option", { value: kind }, runtimeLabel(kind)))) as HTMLSelectElement;
   const runtimeBlock = h("p", { class: "hint", id: "settings-runtime-block", hidden: true }, "Changing the runtime is not available.");
@@ -160,7 +139,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   const skills = createPersonaSkills(store, personaId, onEnded);
 
   const body = h("div", { class: "settings-body", hidden: true }, runtimeGroup.node, claudeSetup.node, model.node, memory.node);
-  const node = h("div", { class: "persona-settings" }, h("p", { class: "hint" }, "A change applies from the next run. A run that is already going keeps what it started with."), loading, loadProblem, h("div", { class: "actions" }, retry), body, skills.node);
+  const node = h("div", { class: "persona-settings" }, loading, loadProblem, h("div", { class: "actions" }, retry), body, skills.node);
 
   const name = () => persona?.name ?? personaId;
 
@@ -173,8 +152,6 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     const role = persona?.role ?? detail.role;
     const who = name();
     paintOptions();
-    const option = optionsOf().find((candidate) => candidate.value === choice())!;
-    tierHelp.textContent = option.help(who);
     const warning = tierWarning(role, choice());
     tierWarn.textContent = warning;
     tierWarn.hidden = warning === "";
@@ -194,9 +171,6 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     tierBlock.hidden = allowed;
     tierEffective.replaceChildren(profile().effective(who, role, detail.model, listedModels, settings));
     tierSource.textContent = sourceLabel(detail.model.source);
-    const pinned = pinnedNote(role);
-    tierPinned.textContent = pinned;
-    tierPinned.hidden = pinned === "";
   }
 
   function paintNotes() {
@@ -206,16 +180,12 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     notesText.replaceChildren("Let ", bdi(who), " save notes");
     notes.checked = detail.notes_enabled;
     notes.disabled = busy || !allowed;
-    notesHelpText.textContent = notesHelp(who, detail.notes_enabled);
     notesBlock.textContent = allowed ? "" : noMemoryCapability;
     notesBlock.hidden = allowed;
-    conversation.textContent = conversationMemoryNote(persona?.role ?? detail.role);
     const proposalsAllowed = store.can("persona.set_memory") && store.can("memory.accept");
     proposalsText.replaceChildren("Hold ", bdi(who), "'s new notes for my approval");
     proposals.checked = detail.notes_proposals;
     proposals.disabled = busy || !proposalsAllowed || !detail.notes_enabled;
-    proposalsHelpText.textContent = proposalsHelp(who, detail.notes_proposals, detail.notes_enabled);
-    proposalsScopeText.textContent = proposalsScope(who);
     proposalsBlock.textContent = proposalsAllowed ? "" : noProposalsCapability;
     proposalsBlock.hidden = proposalsAllowed;
     const count = pendingOf(store.proposals ?? [], personaId).length;
@@ -228,7 +198,6 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     const allowed = store.can("persona.set_setup");
     setup.checked = detail.own_setup;
     setup.disabled = busy || !allowed;
-    setupHelpText.textContent = setupHelp(name(), detail.own_setup, detail.custom === true);
     setupBlock.textContent = allowed ? "" : noSetupCapability;
     setupBlock.hidden = allowed;
   }

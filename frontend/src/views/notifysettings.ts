@@ -23,7 +23,7 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
     const choice = kindChoices.find((entry) => entry.kind === kind)!;
     const id = `notify-kind-${kind}`;
     const input = h("input", { type: "checkbox", id, onchange: () => void save() });
-    return { node: switchSetting(input, choice.label, choice.hint), input };
+    return { node: switchSetting(input, choice.label), input };
   };
 
   function showKinds(prefs: NotifyPrefs) {
@@ -47,9 +47,13 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
     inputs.from.disabled = inputs.to.disabled = !inputs.quietOn.checked;
     const bad = inputs.quietOn.checked && quietValue(inputs.from.value, inputs.to.value) === null;
     for (const field of [inputs.from, inputs.to]) {
-      field.setAttribute("aria-describedby", bad ? "notify-quiet-hint notify-quiet-error" : "notify-quiet-hint");
-      if (bad) field.setAttribute("aria-invalid", "true");
-      else field.removeAttribute("aria-invalid");
+      if (bad) {
+        field.setAttribute("aria-describedby", "notify-quiet-error");
+        field.setAttribute("aria-invalid", "true");
+      } else {
+        field.removeAttribute("aria-describedby");
+        field.removeAttribute("aria-invalid");
+      }
     }
     quietProblem.hidden = !bad;
   }
@@ -92,10 +96,9 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
 
   function build() {
     const boxes = needKinds.map(kindBox);
-    const quietOn = h("input", { type: "checkbox", role: "switch", id: "notify-quiet-on", "aria-describedby": "notify-quiet-hint", onchange: () => void save() });
-    const quietDescribed = "notify-quiet-hint";
-    const from = h("input", { type: "time", id: "notify-quiet-from", "aria-describedby": quietDescribed, onchange: () => void save() });
-    const to = h("input", { type: "time", id: "notify-quiet-to", "aria-describedby": quietDescribed, onchange: () => void save() });
+    const quietOn = h("input", { type: "checkbox", role: "switch", id: "notify-quiet-on", onchange: () => void save() });
+    const from = h("input", { type: "time", id: "notify-quiet-from", onchange: () => void save() });
+    const to = h("input", { type: "time", id: "notify-quiet-to", onchange: () => void save() });
     inputs = { kinds: new Map(needKinds.map((kind, index) => [kind, boxes[index].input])), quietOn, from, to };
     body.replaceChildren(
       h("fieldset", { class: "choices" }, h("legend", { class: "field-label" }, "Tell me about"), ...boxes.map((box) => box.node)),
@@ -103,7 +106,7 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
         "fieldset",
         { class: "choices" },
         h("legend", { class: "field-label" }, "Quiet hours"),
-        h("div", { class: "switch-setting" }, h("div", { class: "switch-text" }, h("label", { for: "notify-quiet-on" }, "Hold notifications during quiet hours"), h("p", { class: "hint", id: "notify-quiet-hint" }, "They wait, then arrive as one when the hours end, by your computer's clock.")), quietOn),
+        h("div", { class: "switch-setting" }, h("div", { class: "switch-text" }, h("label", { for: "notify-quiet-on" }, "Hold notifications during quiet hours")), quietOn),
         h("div", { class: "actions quiet-times" }, h("label", { for: "notify-quiet-from" }, "From"), from, h("label", { for: "notify-quiet-to" }, "Until"), to),
         quietProblem,
       ),
@@ -154,7 +157,6 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
   const node = settingsSection(
     "settings-notifications",
     "Notifications",
-    "When something needs you while this window is not in front. The engine keeps these choices for the app and every browser.",
     body,
     problem,
     h("div", { class: "actions" }, retry),

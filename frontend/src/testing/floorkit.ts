@@ -28,7 +28,7 @@ export const approval = (id: string, extra: Partial<Approval> = {}): Approval =>
 });
 
 export const run = (id: string, personaId: string, extra: Partial<Run> = {}): Run => ({
-  id, persona_id: personaId, state: "live", waiting: false, turn_running: true, turns: 1, model: "m", workspace: "", confined: true, ended_as: "",
+  id, persona_id: personaId, state: "live", waiting: false, turn_running: true, turns: 1, model: "m", workspace: "", confined: true, ended_as: "", started_at: "", ended_at: "",
   session: id, resumes_session: false, approvals: [], ...extra,
 });
 

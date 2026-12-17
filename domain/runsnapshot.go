@@ -40,13 +40,15 @@ type RunSnapshot struct {
 	TurnRunning bool
 	Turns       int
 	EndedAs     Outcome
+	StartedAt   time.Time
+	EndedAt     time.Time
 	Approvals   []ApprovalSnapshot
 }
 
 func (r Run) Snapshot() RunSnapshot {
 	s := RunSnapshot{
 		ID: r.id, PersonaID: r.persona, Workspace: r.workspace, Model: r.model, Window: r.window, Confined: r.confined, Session: r.session, Resumes: r.resumes, Detached: r.detached,
-		State: r.state, TurnRunning: r.turnRunning, Turns: r.turns, EndedAs: r.endedAs,
+		State: r.state, TurnRunning: r.turnRunning, Turns: r.turns, EndedAs: r.endedAs, StartedAt: r.startedAt, EndedAt: r.endedAt,
 	}
 	for _, a := range r.approvals {
 		s.Approvals = append(s.Approvals, ApprovalSnapshot{
@@ -71,7 +73,7 @@ func RestoreRun(s RunSnapshot) (Run, error) {
 	}
 	r := Run{
 		id: s.ID, persona: s.PersonaID, workspace: s.Workspace, model: s.Model, window: s.Window, confined: s.Confined, session: s.Session, resumes: s.Resumes, detached: s.Detached,
-		state: s.State, turnRunning: s.TurnRunning, turns: s.Turns, endedAs: s.EndedAs,
+		state: s.State, turnRunning: s.TurnRunning, turns: s.Turns, endedAs: s.EndedAs, startedAt: s.StartedAt, endedAt: s.EndedAt,
 	}
 	for _, a := range s.Approvals {
 		restored, err := restoreApproval(a)

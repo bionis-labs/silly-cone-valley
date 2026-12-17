@@ -107,11 +107,12 @@ test("a topic, a statement, a rationale, a ref and the facts with markup show as
   stop();
 });
 
-test("the facts show once, in a block a keyboard can scroll, and are left out when there are none", async () => {
+test("the facts show once, as plain wrapped text with no box of their own to scroll, and are left out when there are none", async () => {
   const withFacts = await open(detail({ facts: "The contract says X.\nThe review said Y." }));
-  const block = withFacts.host.find("pre")[0];
-  assert.equal(block.textContent, "The contract says X.\nThe review said Y.");
-  assert.equal(block.getAttribute("tabindex"), "0");
+  const panel = withFacts.host.find("section").find((node) => node.getAttribute("aria-label") === "The facts")!;
+  assert.equal(panel.hidden, false);
+  assert.equal(withFacts.host.find("pre").length, 0);
+  assert.equal(panel.find("p").find((node) => node.className === "said")!.textContent, "The contract says X.\nThe review said Y.");
   withFacts.stop();
 
   const none = await open(detail());
@@ -469,12 +470,41 @@ test("leaving the page stops its reload timer and its listeners", async () => {
   assert.equal(reads(), before);
 });
 
-test("Decide and Close are the page's secondary actions, Close last and quiet, and Post is the one filled button of the page", async () => {
+const showing = (node: TestElement): boolean => !node.hidden && (node.parent === null || showing(node.parent));
+const filled = (host: TestElement) => host.find("button").filter((button) => showing(button) && button.className.split(" ").includes("primary")).map((button) => button.id);
+
+test("Decide and Close are the page's secondary actions, Close last and quiet, and Post is the one filled button of a room that is still talking", async () => {
   const { host, stop } = await open(detail());
   const actions = host.find("div").find((node) => node.className === "page-actions")!;
 
   assert.deepEqual(actions.find("button").map((button) => [button.id, button.className]), [["room-decide-open", ""], ["room-close", "quiet-danger"]]);
-  assert.deepEqual(host.find("button").filter((button) => button.className.split(" ").includes("primary")).map((button) => button.id), ["room-post-send"]);
+  assert.deepEqual(filled(host), ["room-post-send"]);
+  stop();
+});
+
+test("a room that needs you has one filled button, the Decide of its decision panel, and Close stays quiet", async () => {
+  const { host, stop, control, click } = await open(detail({ state: "escalated" }));
+
+  assert.deepEqual(filled(host), ["room-decide-send"]);
+  assert.equal(control("room-close").className, "quiet-danger");
+  await click("room-decide-cancel");
+  assert.deepEqual(filled(host), ["room-decide-open"], "with the panel closed, the Decide that opens it is the filled one");
+  stop();
+});
+
+test("the decision panel and the close question sit above the transcript, in the order of the keyboard, and the people sit in a rail beside the page", async () => {
+  const { host, stop, control, click } = await open(detail({ state: "escalated", facts: "The facts.", said: [said(1)] }));
+  await click("room-close");
+
+  const main = host.find("div").find((node) => node.className === "record-main")!;
+  const order = main.children.filter((node) => !(node as TestElement).hidden).map((node) => (node as TestElement).getAttribute("aria-label") ?? (node as TestElement).id ?? (node as TestElement).tag);
+  const at = (label: string) => order.indexOf(label);
+  assert.ok(at("Close the war room") >= 0 && at("Close the war room") < at("Decide") && at("Decide") < at("The facts") && at("The facts") < at("Transcript") && at("Transcript") < at("Post in the room"), order.join(" | "));
+  assert.ok(control("room-decide-open").id !== "" && control("room-decide-open").getAttribute("aria-controls") === "room-decide-form");
+
+  const rail = host.find("aside")[0];
+  assert.equal(rail.className, "record-side");
+  assert.ok(rail.find("ul").some((node) => node.getAttribute("aria-label") === "Who is in the room"));
   stop();
 });
 

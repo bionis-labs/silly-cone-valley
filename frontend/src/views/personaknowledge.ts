@@ -11,7 +11,7 @@ export function createPersonaKnowledge(store: Pick<Store, "subscribe" | "epoch">
   let closed = false;
   const loads = new Latest();
   const link = h("a", { id: "persona-knowledge-link", href: hrefOf.knowledge({ author: personaId }) });
-  const node = h("p", { class: "hint", id: "persona-knowledge", hidden: true }, link);
+  const node = h("span", { id: "persona-knowledge", hidden: true }, link);
 
   async function load() {
     const ticket = loads.begin();

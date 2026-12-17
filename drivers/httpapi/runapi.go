@@ -55,6 +55,8 @@ type runDTO struct {
 	Workspace   string        `json:"workspace"`
 	Confined    bool          `json:"confined"`
 	EndedAs     string        `json:"ended_as"`
+	StartedAt   string        `json:"started_at"`
+	EndedAt     string        `json:"ended_at"`
 	Session     string        `json:"session"`
 	Resumes     bool          `json:"resumes_session"`
 	Approvals   []approvalDTO `json:"approvals"`
@@ -106,7 +108,7 @@ type deltaData struct {
 func toRunDTO(v run.RunView) runDTO {
 	dto := runDTO{
 		ID: v.ID, PersonaID: v.PersonaID, State: v.State, Waiting: v.Waiting, TurnRunning: v.TurnRunning, Turns: v.Turns,
-		Model: v.Model, Workspace: v.Workspace, Confined: v.Confined, EndedAs: v.EndedAs, Session: v.Session, Resumes: v.Resumes, Approvals: []approvalDTO{},
+		Model: v.Model, Workspace: v.Workspace, Confined: v.Confined, EndedAs: v.EndedAs, StartedAt: wireTime(v.StartedAt), EndedAt: wireTime(v.EndedAt), Session: v.Session, Resumes: v.Resumes, Approvals: []approvalDTO{},
 	}
 	for _, a := range v.Approvals {
 		dto.Approvals = append(dto.Approvals, approvalDTO{
@@ -331,4 +333,11 @@ func (s *Server) footprintSnapshot(w http.ResponseWriter, r *http.Request) {
 		out.Unchecked = append(out.Unchecked, footprintUncheckedDTO{Path: u.Path, Reason: u.Reason})
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func wireTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339Nano)
 }

@@ -34,7 +34,7 @@ type Tidier interface {
 	ClearAside(ctx context.Context, repository domain.Repository, before time.Time) error
 	PruneLists(ctx context.Context, keep func(domain.TaskID) bool) error
 	PullRequest(ctx context.Context, address string) (domain.PullRequest, error)
-	RetireGoalBranch(ctx context.Context, repository domain.Repository, goal domain.GoalID, merged domain.GitHash) (bool, error)
+	RetireGoalBranch(ctx context.Context, repository domain.Repository, branch domain.Branch, merged domain.GitHash) (bool, error)
 }
 
 func (s *Service) WithTidier(tidier Tidier) *Service {
@@ -179,7 +179,7 @@ func (s *Service) retireIfMerged(ctx context.Context, root domain.Root, g domain
 	if !pr.Merged() {
 		return
 	}
-	deleted, err := s.tidier.RetireGoalBranch(ctx, root.Repository(), g.ID(), pr.Head())
+	deleted, err := s.tidier.RetireGoalBranch(ctx, root.Repository(), g.Branch(), pr.Head())
 	switch {
 	case err != nil:
 		log.Info("work: the local branch of a merged pull request stays", "error", err)

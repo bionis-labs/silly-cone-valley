@@ -20,7 +20,7 @@ export function createGoalForm(store: Store, options: GoalFormOptions): GoalForm
   const attempt = onceKey();
   const project = h("select", { id: `${prefix}-project`, name: "project" });
   const brief = h("textarea", {
-    id: `${prefix}-brief`, name: "brief", rows: 4, required: true, "aria-describedby": `${prefix}-brief-help ${prefix}-brief-error`,
+    id: `${prefix}-brief`, name: "brief", rows: 4, required: true, "aria-describedby": `${prefix}-brief-error`,
     placeholder: "Add a /version endpoint with a test and a README line.",
   });
   brief.value = options.brief ?? "";
@@ -34,7 +34,6 @@ export function createGoalForm(store: Store, options: GoalFormOptions): GoalForm
     project,
     h("label", { class: "field-label", for: `${prefix}-brief` }, "Goal"),
     brief,
-    h("p", { class: "hint", id: `${prefix}-brief-help` }, "Say what you want and how you will know it works. Nothing runs until you approve the plan."),
     problem,
     h("div", { class: "actions" }, submit, cancel),
   );

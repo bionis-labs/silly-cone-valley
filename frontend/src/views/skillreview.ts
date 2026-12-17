@@ -64,7 +64,6 @@ export function createReviewPanel(store: Store, options: PanelOptions): ReviewPa
     });
     node.replaceChildren(
       h("h3", { id: `${prefix}-review-title`, tabindex: -1 }, "Choose a skill"),
-      h("p", { class: "hint" }, "This repository holds several skills. Pick the folder to review."),
       options.onChoose === undefined ? h("p", {}, reviewed.choose.map((folder) => visible(folder)).join(", ")) : h("ul", { class: "rows skill-choices", "aria-label": "Skills in this repository" }, ...folders),
     );
   }

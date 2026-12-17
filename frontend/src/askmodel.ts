@@ -195,9 +195,6 @@ export function optionKeyIndex(key: string, optionCount: number): number | null 
   return index >= 0 && index < optionCount ? index : null;
 }
 
-export const keysHint = (optionCount: number, canClose: boolean): string =>
-  `${optionCount === 1 ? "1 chooses" : `1 to ${Math.min(optionCount, OPTION_KEYS)} choose`} an option. Enter sends the chosen options; your own words go with Send answer.${canClose ? " Escape closes without answering." : ""}`;
-
 export const isRecommended = (question: AskQuestion, label: string): boolean => question.recommended.includes(label);
 
 export type AnswerPayload = { ask_id: string; answers: AskPick[]; note?: string } | { ask_id: string; verdict: Verdict; note?: string };

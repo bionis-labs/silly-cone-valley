@@ -27,29 +27,18 @@ export type SkillReview = { skill: SkillDetail | null; skipped: string[]; asked:
 export type GlobalSkill = { name: string; damaged: string; in_library: boolean; in_catalogue: boolean };
 export type GlobalSkills = { skills: GlobalSkill[] };
 
-export const sourceOptions: { value: SourceKind; label: string; fieldLabel: string; hint: string }[] = [
-  { value: "folder", label: "A folder on this computer", fieldLabel: "Full path of the folder", hint: "The folder that holds SKILL.md, like /Users/you/skills/small-changes. Links are never followed." },
-  { value: "text", label: "Pasted text", fieldLabel: "The text of SKILL.md", hint: "The whole file, starting with the three hyphens, the name and the description." },
-  { value: "address", label: "An address", fieldLabel: "Address of a SKILL.md (https)", hint: "The app fetches this one file itself and stays on the site you name." },
-  { value: "catalogue", label: "A catalogue skill, by name", fieldLabel: "Name of the skill", hint: "The name in the catalogue below, like systematic-debugging. The app fetches the commit the catalogue pins." },
-  { value: "github", label: "A GitHub repository", fieldLabel: "Repository, as owner/name or a github.com address", hint: "A repository with one skill at the top, or a folder in it. A repository with several skills lists them for you to pick." },
+export const sourceOptions: { value: SourceKind; label: string; fieldLabel: string }[] = [
+  { value: "folder", label: "A folder on this computer", fieldLabel: "Full path of the folder" },
+  { value: "text", label: "Pasted text", fieldLabel: "The text of SKILL.md" },
+  { value: "address", label: "An address", fieldLabel: "Address of a SKILL.md (https)" },
+  { value: "catalogue", label: "A catalogue skill, by name", fieldLabel: "Name of the skill" },
+  { value: "github", label: "A GitHub repository", fieldLabel: "Repository, as owner/name or a github.com address" },
 ];
 
 export const installedNote = "Off for every persona until you switch it on.";
 
-export const libraryIntro = "Short instruction texts that personas read when they apply; the app never runs a script a skill holds.";
-
 export const reviewWarning =
   "Read all of it. A skill is your own instruction to the persona. It can ask for anything their tools allow, but it cannot give them a tool, a permission or a folder they do not already have.";
-
-export const offeredNote =
-  "Every run of a persona lists these: tasks, reviews, planning, research and your own conversation with them. Skills in your own Claude folder that are not on this list are hidden from them.";
-
-export const whyListNote = "Only these are listed to the persona, because a persona that sees skills it was not recommended wastes context and picks the wrong one.";
-
-export const catalogueIntro = "Public skills, each pinned to one commit of its repository, recommended by role. Install reads the whole skill first, and installs only what you read.";
-
-export const globalIntro = "Skills in your own Claude folder. Copy puts a copy in the app's library, so every persona gets the same version whatever you change later. The folder itself is never touched.";
 
 export const noCapabilityNote = "This version of the engine cannot change skills.";
 
@@ -262,21 +251,19 @@ export function catalogueRoles(catalogue: CatalogueSkill[]): string[] {
 
 export const tierWord = (tier: "core" | "also" | null): string => (tier === "core" ? "Recommended" : tier === "also" ? "Also offered" : "");
 
-export const userRunNote = "Read by file path: the persona opens its SKILL.md instead of loading it as a command.";
-
 export function catalogueCountText(shown: number, total: number): string {
   return shown === total ? `${total} skills` : `${shown} of ${total} skills`;
 }
 
 export type Tier = "platform" | "core" | "also" | "other";
 export type RecommendedRow = { skill: SkillInfo; entry: CatalogueSkill | null } | { skill: null; entry: CatalogueSkill; onComputer: boolean };
-export type RecommendedGroup = { tier: Tier; title: string; hint: string; rows: RecommendedRow[] };
+export type RecommendedGroup = { tier: Tier; title: string; rows: RecommendedRow[] };
 
-const tierText: Record<Tier, { title: string; hint: string }> = {
-  platform: { title: "Platform skills", hint: "Written for this app's tools. On for their role." },
-  core: { title: "Recommended for their role", hint: "On by default once installed." },
-  also: { title: "Also offered", hint: "Off until you switch it on." },
-  other: { title: "Other skills in the library", hint: "Not recommended for their role." },
+const tierText: Record<Tier, { title: string }> = {
+  platform: { title: "Platform skills" },
+  core: { title: "Recommended for their role" },
+  also: { title: "Also offered" },
+  other: { title: "Other skills in the library" },
 };
 
 export function recommendedGroups(snapshot: SkillsSnapshot, role: string, onComputer: ReadonlySet<string>): RecommendedGroup[] {

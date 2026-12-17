@@ -431,7 +431,7 @@ func TestGet_ShowsTheGoalAndMissingOnesAreNotFound(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "proposed", got.State)
 	require.Equal(t, "Add a /version endpoint with a test", got.Brief)
-	require.Equal(t, "scv/goal-"+view.ID, got.Branch)
+	require.Equal(t, "scv/add-a-version-endpoint-with-a-test-"+view.ID[:8], got.Branch)
 	require.Len(t, got.Plan.Items, 3)
 	require.Empty(t, got.Tasks)
 	_, err = r.svc.Get(t.Context(), "11111111-1111-4111-8111-111111111111")

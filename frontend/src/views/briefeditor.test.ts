@@ -36,7 +36,7 @@ test("the editor loads the saved brief into a labelled text box and shows the co
   assert.equal(part(root, "profile-brief-text").value, "héllo");
   assert.equal(part(root, "profile-brief-text").disabled, false);
   assert.equal(part(root, "profile-brief-count").textContent, "5 of 4,000 characters");
-  assert.equal(part(root, "profile-brief-text").getAttribute("aria-describedby"), "profile-brief-hint profile-brief-count");
+  assert.equal(part(root, "profile-brief-text").getAttribute("aria-describedby"), "profile-brief-count");
   assert.equal(part(root, "profile-brief-status").getAttribute("role"), "status");
   assert.equal(part(root, "profile-brief-status").textContent, "Saved.");
 });

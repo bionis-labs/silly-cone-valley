@@ -9,14 +9,10 @@ import {
   modelProfileOf,
   codexTierOptions,
   choiceOfModel,
-  conversationMemoryNote,
   effectiveModelText,
-  notesHelp,
   modelOverrideNote,
-  pinnedNote,
   sourceLabel,
   modelNameProblem,
-  setupHelp,
   tierOptions,
   tierSavedText,
   tierWarning,
@@ -38,7 +34,6 @@ test("the choices are Follow the role, Fast, Deep and a model you name", () => {
   assert.deepEqual(tierOptions.map((option) => option.value), ["default", "fast", "deep", "named"]);
   assert.deepEqual([null, "fast", "deep"].map((tier) => choiceOfModel(tier as null, null)), ["default", "fast", "deep"]);
   assert.equal(choiceOfModel(null, "claude-haiku-4-5"), "named");
-  for (const option of tierOptions) assert.match(option.help("Gilfoyle"), /^Gilfoyle /);
 });
 
 test("the effective line says the model and where it comes from, for each source, in plain words", () => {
@@ -68,10 +63,7 @@ test("the source label has three plain names", () => {
   assert.deepEqual((["persona", "role", "default"] as const).map(sourceLabel), ["Chosen for this persona", "Your role setting", "App default"]);
 });
 
-test("only the host and the reviewer have jobs a tier does not change, and only a fast host gets a warning", () => {
-  assert.match(pinnedNote("host"), /lede.*war room/);
-  assert.match(pinnedNote("reviewer"), /fresh subagent/);
-  assert.equal(pinnedNote("builder"), "");
+test("only a fast host gets a warning", () => {
   assert.match(tierWarning("host", "fast"), /weaker plans/);
   assert.equal(tierWarning("host", "deep"), "");
   assert.equal(tierWarning("builder", "fast"), "");
@@ -81,18 +73,10 @@ test("the saved sentence says it applies from the next run", () => {
   assert.equal(tierSavedText("Dinesh", model("haiku", "persona", "model_fast")), "Saved. Dinesh runs on haiku from their next run. A run already going keeps its model.");
 });
 
-test("the notes help says what each state means for saving and reading", () => {
-  assert.match(notesHelp("Dinesh", true), /can save short notes/);
-  assert.match(notesHelp("Dinesh", false), /cannot save notes.*can still read them/);
-  assert.match(conversationMemoryNote("builder"), /builder conversations carry over/);
-  assert.match(conversationMemoryNote("qa"), /QA conversations/);
-});
-
 test("the Model section says a chosen tier overrides the role's model, and says nothing when no tier is set", () => {
   assert.equal(modelOverrideNote("Gilfoyle", null, null), "");
   assert.equal(modelOverrideNote("Gilfoyle", "deep", null), "You chose the deep tier for Gilfoyle. It overrides the model below for their runs; the setting itself is unchanged.");
   assert.equal(modelOverrideNote("Gilfoyle", null, "claude-haiku-4-5"), "You named claude-haiku-4-5 for Gilfoyle. It overrides the model below for their runs; the setting itself is unchanged.");
-  assert.match(pinnedNote("reviewer"), /changes the run that writes a review's verdict.*fresh subagent.*keeps the reviewer model/);
 });
 
 test("a model name takes only the shape the engine takes, so a name is never a flag", () => {
@@ -104,12 +88,6 @@ test("a model name takes only the shape the engine takes, so a name is never a f
 
 test("a named model says it was named for the persona", () => {
   assert.equal(effectiveModelText("Gilfoyle", "builder", { effective: "claude-haiku-4-5", source: "persona", setting: "" }, null), "Gilfoyle runs on claude-haiku-4-5. You named this model for Gilfoyle.");
-});
-
-test("the setup help reads as a sentence before the persona has a name", () => {
-  assert.match(setupHelp("", true, true), /^This persona runs as your own Claude session: .* The app adds only their name, role and brief\.$/);
-  assert.match(setupHelp("", false, true), /^This persona runs without .* The app gives them their name, role, brief and/);
-  assert.match(setupHelp("Celeste", true, true), /^Celeste runs as .* only Celeste's name/);
 });
 
 test("a codex persona's model line names the model, the default one by its catalogue name", () => {

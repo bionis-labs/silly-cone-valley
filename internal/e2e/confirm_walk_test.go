@@ -111,13 +111,13 @@ func TestConfirmWalk_AGoalsPushWaitsForTheOwnersClickADenyPushesNothingAndAnAllo
 	ready, _ := a.runGoal(w, "[one] Build the solo module")
 	goalID := ready.Goal.ID
 	ship := fmt.Sprintf(`{"goal_id":%q}`, goalID)
-	branch := "refs/heads/scv/goal-" + goalID
+	branch := "refs/heads/" + ready.Goal.Branch
 	pushed := func() string { return shell(t, w.origin, "git", "for-each-ref", "--format=%(refname) %(objectname)") }
 
 	first := a.parkKeyed("ship-1", "goal.ship", ship)
 
 	require.Contains(t, first.Text, "Push the goal branch")
-	require.Contains(t, first.Text, "scv/goal-"+goalID)
+	require.Contains(t, first.Text, ready.Goal.Branch)
 	require.Contains(t, a.openIDs(), first.ID, "the card waits in the confirmations snapshot")
 	require.NotContains(t, a.needs(), "confirmation:"+first.ID, "the goal's own ship need counts the push once")
 	require.Contains(t, a.needs(), "goal:"+goalID+":ship")

@@ -1,5 +1,5 @@
 import { verifyLog } from "../api.ts";
-import { buttonFor, failureText, logChecker, logCheckIntro, logCheckLimits, logCheckRunningText, stateOf, type LogCheckState } from "../auditmodel.ts";
+import { buttonFor, failureText, logChecker, logCheckRunningText, stateOf, type LogCheckState } from "../auditmodel.ts";
 import { h } from "../dom.ts";
 
 export function mountLogCheck(): { node: HTMLElement; close: () => void } {
@@ -13,11 +13,9 @@ export function mountLogCheck(): { node: HTMLElement; close: () => void } {
     "section",
     { class: "panel log-check", "aria-labelledby": "log-check-title" },
     h("h2", { id: "log-check-title" }, "The event log"),
-    h("p", { class: "row-meta" }, logCheckIntro),
     h("div", { class: "actions" }, button),
     status,
     problem,
-    h("p", { class: "hint" }, logCheckLimits),
   );
   let closed = false;
   let state: LogCheckState = { kind: "fresh" };

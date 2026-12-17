@@ -131,6 +131,24 @@ test("one question's page shows the dialog with its own top heading and names th
   stop();
 });
 
+test("one question's page keeps who asked, when, where and the status in a rail beside the answer, and the answer in the main column", () => {
+  reset();
+  const store = storeWith();
+  const root = new TestElement("section", page.fake);
+  const stop = mountQuestion(root as unknown as HTMLElement, store, "ask-plan");
+
+  const record = root.find("div").find((node) => node.className === "record ask-record")!;
+  const [main, rail] = record.children as TestElement[];
+  assert.equal(main.className, "record-main");
+  assert.equal(rail.tag, "aside");
+  assert.equal(rail.className, "record-side");
+  assert.deepEqual(rail.find("dt").map((node) => node.textContent).slice(0, 3), ["From", "Asked", "Where"]);
+  assert.ok(rail.find("dt").some((node) => node.textContent === "Status"));
+  assert.ok(main.find("button").some((node) => node.textContent === "Approve plan"), "the decision stays with the plan");
+  assert.equal(root.find("p").filter((node) => node.className === "ask-status").length, 0, "the status is in the rail, not twice");
+  stop();
+});
+
 test("a question the engine does not know says so plainly", async () => {
   reset({ "/api/v1/snapshot/ask/ask-none": () => ({ status: 404, body: { error: { code: "not_found", message: "no" } } }) });
   const store = storeWith();
@@ -152,7 +170,7 @@ test("on the persona page the marker opens the side panel at the question, and E
 
   const panel = host.find("aside").find((node) => node.className === "ask-panel")!;
   assert.equal(panel.hidden, false, "a new ask opens the panel by itself");
-  assert.equal(host.byId("persona-asks-title")!.textContent, "Questions and plans (2)");
+  assert.equal(host.byId("persona-asks-title")!.textContent, "Waiting for you (2)");
   host.byId("persona-asks-close")!.fire("click");
   assert.equal(panel.hidden, true);
 
@@ -180,7 +198,6 @@ test("a question between colleagues is listed apart on the questions page and is
   const stop = mountQuestions(root as unknown as HTMLElement, store);
 
   assert.ok(headingsOf(root, "h2").includes("Between colleagues (1)"));
-  assert.ok(root.textContent.includes("Questions your team asked each other."));
   const dialog = dialogOf(root, "ask-c");
   assert.equal(dialog.find("h3")[0].textContent, "Dinesh asks a PM");
   assert.ok(dialog.textContent.includes("Waiting for Jared's answer"));
@@ -214,7 +231,7 @@ test("on the persona page a goal the persona suggests waits in the same side pan
 
   const panel = host.find("aside").find((node) => node.className === "ask-panel")!;
   assert.equal(panel.hidden, false);
-  assert.equal(host.byId("persona-asks-title")!.textContent, "Goals suggested to you (1)");
+  assert.equal(host.byId("persona-asks-title")!.textContent, "Waiting for you (1)");
   const card = host.find("div").find((node) => node.getAttribute("data-kind") === "suggestion")!;
   assert.ok(card.textContent.includes("Redo the header"));
   assert.equal(panel.find("div").includes(card), true);

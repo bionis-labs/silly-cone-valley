@@ -30,13 +30,12 @@ export function createRootFields(onChange: () => void, ...extra: HTMLElement[]):
   const kindField = h("fieldset", { class: "choices seg" }, h("legend", { class: "field-label" }, rootWords.kind), ...kinds.map((choice) => choice.label));
   const repository = h("input", { id: `${scope}-repository`, autocomplete: "off", required: true, placeholder: "/Users/you/code/silly-cone-valley", spellcheck: false });
   const pathLabel = h("label", { class: "field-label", for: repository.id }, "Repository folder");
-  const folderHint = h("p", { class: "hint", hidden: true }, rootWords.folderHint);
   const branch = h("input", { id: `${scope}-branch`, autocomplete: "off", required: true, value: "main", spellcheck: false });
   const branchField = h("div", {}, h("label", { class: "field-label", for: branch.id }, rootWords.branch), branch);
-  const name = h("input", { id: `${scope}-root`, autocomplete: "off", spellcheck: false, "aria-describedby": `${scope}-root-hint` });
-  const nameField = h("div", { hidden: true }, h("label", { class: "field-label", for: name.id }, rootWords.name), name, h("p", { class: "hint", id: `${scope}-root-hint` }, rootWords.nameHint));
+  const name = h("input", { id: `${scope}-root`, autocomplete: "off", spellcheck: false });
+  const nameField = h("div", { hidden: true }, h("label", { class: "field-label", for: name.id }, rootWords.name), name);
   const problem = h("p", { class: "field-error", id: `${scope}-problem`, role: "alert", hidden: true });
-  const node = h("fieldset", { class: "root-block" }, legend, kindField, pathLabel, folderField(repository, () => kind, branch), folderHint, branchField, nameField, problem, ...extra);
+  const node = h("fieldset", { class: "root-block" }, legend, kindField, pathLabel, folderField(repository, () => kind, branch), branchField, nameField, problem, ...extra);
 
   function choose(next: RootKind) {
     kind = next;
@@ -46,7 +45,6 @@ export function createRootFields(onChange: () => void, ...extra: HTMLElement[]):
     repository.placeholder = folder ? "/Users/you/notes" : "/Users/you/code/silly-cone-valley";
     branchField.hidden = folder;
     branch.required = !folder;
-    folderHint.hidden = !folder;
     onChange();
   }
 

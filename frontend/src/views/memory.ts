@@ -8,11 +8,11 @@ const REFRESH_MS = 15000;
 function memoryBody(memory: Memory): HTMLElement[] {
   const notes =
     memory.notes.length === 0
-      ? h("p", { class: "hint" }, "No notes yet. A persona saves one when it decides something is worth keeping.")
+      ? h("p", { class: "hint" }, "No notes yet.")
       : h("ul", { class: "memory-list" }, ...memory.notes.map((n) => h("li", {}, h("strong", {}, bdi(n.title)), " ", h("span", { class: "row-meta" }, dateTime(n.saved_at)), h("span", { class: "row-meta" }, " · ", h("a", { href: hrefOf.record(n.id) }, "Open as a record")), h("p", { class: "said" }, n.text))));
   const log =
     memory.log.length === 0
-      ? h("p", { class: "hint" }, "The work log is empty. The engine writes it as tasks, reviews and goals happen.")
+      ? h("p", { class: "hint" }, "The work log is empty.")
       : h("ul", { class: "memory-list" }, ...memory.log.slice(0, 40).map((e) => h("li", {}, h("span", { class: "row-meta" }, dateTime(e.at)), " ", h("strong", {}, e.subject), ": ", e.text)));
   return [h("h3", {}, "Notes"), notes, h("h3", {}, "Work log, newest first"), log];
 }

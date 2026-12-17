@@ -79,6 +79,10 @@ test("the persona's header links its profile page", async () => {
   const tasks = host.byId("open-persona-tasks")!;
   assert.equal(tasks.textContent, "Their tasks");
   assert.equal(tasks.getAttribute("href"), "#/tasks?persona=dinesh");
+  const records = host.byId("open-persona-records")!;
+  assert.equal(records.textContent, "Records");
+  assert.equal(records.getAttribute("href"), "#/records?author=dinesh");
+  assert.equal(host.find("details").filter((node) => node.className === "memory").length, 0, "what the persona remembers lives on Records and the profile, not on this page");
   stop();
 });
 
@@ -292,5 +296,50 @@ test("the conversation page puts the title under the name as text, and drops it 
   assert.equal(host.find("h1")[0].textContent, "Dinesh");
   store.upsertPersona({ id: "dinesh", name: "Dinesh", role: "builder" });
   assert.equal(line().hidden, true);
+  stop();
+});
+
+test("the header links are plain text links in one nav, and New conversation and Open a war room wait in the More menu", async () => {
+  const { host, stop } = await personaWith([]);
+
+  const nav = host.find("nav").find((node) => node.className === "persona-links")!;
+  assert.deepEqual(nav.find("a").map((node) => node.id), ["open-profile", "open-persona-tasks", "open-persona-records", "open-persona-run"]);
+  assert.equal(nav.find("a").some((node) => node.className.includes("link-button")), false, "no boxed buttons for navigation");
+  const menu = host.find("details").find((node) => node.className === "more-actions")!;
+  assert.ok(menu.contains(host.byId("new-conversation")));
+  assert.ok(menu.contains(host.byId("open-war-room")));
+  assert.equal(host.byId("new-conversation")!.className, "quiet-danger");
+  assert.equal(nav.contains(host.byId("new-conversation")), false);
+  stop();
+});
+
+test("asking for a new conversation shows the confirmation as a row under the header, not inside it, and keeping the thread gives the focus back to the menu", async () => {
+  const { host, stop } = await personaWith([]);
+  const header = host.find("header").find((node) => node.className === "page-head")!;
+  const row = host.byId("new-conversation-yes")!.parent!;
+  assert.equal(row.hidden, true, "nothing is asked until the menu item is used");
+
+  host.byId("new-conversation")!.fire("click");
+  await page.settle();
+  assert.equal(row.hidden, false);
+  assert.equal(header.contains(row), false);
+  assert.ok(row.textContent.includes("forgets"));
+  assert.equal(page.fake.activeElement, host.byId("new-conversation-keep"));
+
+  host.byId("new-conversation-keep")!.fire("click");
+  await page.settle();
+  assert.equal(row.hidden, true);
+  assert.equal(page.fake.activeElement, host.find("summary")[0]);
+  stop();
+});
+
+test("the conversation size, the kept entries and the notes to accept share one muted line under the chips, with the count in mono", async () => {
+  const { host, stop } = await personaWith([]);
+
+  const meta = host.find("p").find((node) => node.className.includes("persona-meta"))!;
+  assert.equal(meta.hidden, false);
+  assert.ok(meta.textContent.startsWith("Conversation size: "));
+  assert.ok(meta.contains(host.byId("persona-knowledge")));
+  assert.ok(meta.contains(host.byId("persona-notes-waiting")));
   stop();
 });

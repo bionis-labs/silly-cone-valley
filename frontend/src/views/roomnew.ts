@@ -20,19 +20,19 @@ export function mountRoomNew(host: HTMLElement, store: Store, personaId: string)
     window.location.hash = hrefOf.floor;
   });
   const hint = h("p", { class: "hint", hidden: true }, "A war room needs two personas besides the host. Add more to the team first.");
-  const field = (label: string, id: string, control: HTMLElement, help = "") => h("div", { class: "room-field" }, h("label", { class: "field-label", for: id }, label), control, help === "" ? null : h("p", { class: "hint" }, help));
+  const field = (label: string, id: string, control: HTMLElement) => h("div", { class: "room-field" }, h("label", { class: "field-label", for: id }, label), control);
   const form = h(
     "form",
     { class: "panel start room-new" },
     hint,
     h("fieldset", { class: "room-group" }, h("legend", {}, "Who argues"), h("div", { class: "room-pair" }, field("First persona, speaks first", "room-first", first), field("Second persona", "room-second", second))),
-    h("fieldset", { class: "room-group" }, h("legend", {}, "What about"), field("Topic, one line", "room-topic", topic, "They settle it in two rounds. The decision is written to Records.")),
+    h("fieldset", { class: "room-group" }, h("legend", {}, "What about"), field("Topic, one line", "room-topic", topic)),
     problem,
     h("div", { class: "actions" }, submit, cancel),
   );
   host.append(
     h("p", { class: "crumb" }, h("a", { href: hrefOf.inbox }, "Inbox")),
-    pageHead({ title: "Open a war room", purpose: "Two personas argue a topic and the host moderates. They agree on a decision, or the room comes to you." }),
+    pageHead({ title: "Open a war room" }),
     form,
   );
 

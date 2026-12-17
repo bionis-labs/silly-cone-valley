@@ -7,7 +7,6 @@ import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { team } from "../testing/floorkit.ts";
 import { TestElement } from "../testing/testdom.ts";
-import { setupHelp } from "../personaeditmodel.ts";
 import { createPersonaForm } from "./personaform.ts";
 
 const page = installPage();
@@ -89,19 +88,13 @@ test("the form sends the typed fields, announces the new persona and empties its
   assert.equal(problem(root).hidden, true);
 });
 
-test("the Use my Claude setup switch is in the form, off, with the words of the profile", () => {
+test("the Use my Claude setup switch is in the form and off", () => {
   const { root } = open(roster, ["persona.add", "persona.set_setup"]);
   const setup = root.byId("add-setup") as TestElement & { checked: boolean };
   const label = root.find("label").find((candidate) => candidate.getAttribute("for") === "add-setup");
 
   assert.equal(label?.textContent, "Use my Claude setup");
   assert.ok(!setup.checked);
-  assert.equal(setup.getAttribute("aria-describedby"), "add-setup-help");
-  type(root, "add-name", "Celeste");
-  assert.equal(root.byId("add-setup-help")!.textContent, setupHelp("Celeste", false, true));
-  setup.checked = true;
-  setup.fire("change");
-  assert.equal(root.byId("add-setup-help")!.textContent, setupHelp("Celeste", true, true));
 });
 
 test("with the switch on the form adds the persona and then turns their setup on; off it sends the add only", async () => {
@@ -140,7 +133,7 @@ test("a setup switch that could not be saved says the persona was added without 
 
 test("without the setup capability the switch is hidden and never sent", async () => {
   const { root } = open(roster, ["persona.add"]);
-  assert.equal(root.byId("add-setup-help")!.hidden, true);
+  assert.equal(root.byId("add-setup")!.parent!.hidden, true);
   (root.byId("add-setup") as TestElement & { checked: boolean }).checked = true;
   type(root, "add-name", "Celeste");
 

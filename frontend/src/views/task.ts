@@ -2,7 +2,7 @@ import { ApiError, approveTask, editTask, isGone, setTaskReview, setTaskConsults
 import { legalMoves, startChoices, workTypeFact } from "../board.ts";
 import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert } from "../dom.ts";
 import { decodeEvents } from "../events.ts";
-import { attentionLabel, gateLabel, lines, tabTitle, taskStateLabel, timeOfDay, verdictLabel } from "../format.ts";
+import { attentionLabel, dateTime, gateLabel, lines, tabTitle, taskStateLabel, timeOfDay, verdictLabel } from "../format.ts";
 import { goalTitle, goalTaskStateLabel, sentence, taskButton, splitReceipts } from "../goalmodel.ts";
 import { placeLine, planPlaceOf, type TaskLink } from "../taskplanmodel.ts";
 import { countText, parseProgress } from "../progressmodel.ts";
@@ -14,7 +14,7 @@ import { cardOf, taskRunOf } from "../runsummary.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { blockBanner, historyOf, type TaskLine } from "../taskfeed.ts";
-import { askCountText, askLength, askProblem, canSetReview, checkWord, consultAddedLine, consultChoices, consultLines, consultNote, consultRemovedLine, consultsWith, consultsWithout, levelOf, maxConsultAsk, meaningOf, savedLine, takesConsults, type ReviewLevel } from "../reviewmodel.ts";
+import { askCountText, askLength, askProblem, canSetReview, checkWord, consultAddedLine, consultChoices, consultLines, consultRemovedLine, consultsWith, consultsWithout, levelOf, maxConsultAsk, savedLine, takesConsults, type ReviewLevel } from "../reviewmodel.ts";
 import { taskViewKey } from "../viewkeys.ts";
 import { defaultDiffMode, type DiffMode } from "../redlinemodel.ts";
 import { diffPanel } from "./diffpanel.ts";
@@ -23,7 +23,7 @@ import { guardNotesBlock, reviewBody, reviewSection } from "./review.ts";
 import { choiceNote, reviewSelect } from "./reviewpick.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createActions, folderFileList, kindChip, notDone, personaBusy, pushedPanel, pushList, taskFailure } from "./shared.ts";
-import { canMoveRole, roleChoices, roleNote, roleOf, roleToSend } from "../taskrolemodel.ts";
+import { canMoveRole, roleChoices, roleOf, roleToSend } from "../taskrolemodel.ts";
 import { createRunBarcode } from "./runbarcode.ts";
 import { runSummaryCard } from "./runsummary.ts";
 import { createTaskKnowledge } from "./taskknowledge.ts";
@@ -60,13 +60,15 @@ function receiptRow(receipt: Receipt, several: boolean): HTMLElement {
   );
 }
 
-function checksPanel(title: string, label: string, receipts: Receipt[], empty: string, several: boolean): HTMLElement {
-  return h(
-    "section",
-    { class: "panel", "aria-label": label },
-    sectionHead(title).head,
-    receipts.length > 0 ? h("ul", { class: "checks" }, ...receipts.map((receipt) => receiptRow(receipt, several))) : h("p", { class: "hint" }, empty),
-  );
+type Fold = (key: string, summary: string, open: boolean, ...body: HTMLElement[]) => HTMLElement;
+
+const needsReading = (receipts: Receipt[]): boolean => receipts.some((receipt) => receipt.verdict !== "pass" || receipt.evidence.some((e) => e.notes.length > 0));
+
+function checksPanel(title: string, label: string, receipts: Receipt[], empty: string, several: boolean, running: boolean, fold: Fold): HTMLElement {
+  if (receipts.length === 0) return h("section", { class: "panel", "aria-label": label }, sectionHead(title).head, h("p", { class: "hint" }, empty));
+  const list = h("ul", { class: "checks" }, ...receipts.map((receipt) => receiptRow(receipt, several)));
+  const summary = needsReading(receipts) ? `${receipts.length} ${receipts.length === 1 ? "check" : "checks"}` : `All ${receipts.length} ${receipts.length === 1 ? "check" : "checks"} passed`;
+  return h("section", { class: "panel", "aria-label": label }, sectionHead(title).head, fold(`checks:${label}`, summary, running || needsReading(receipts), list));
 }
 
 function progressPanel(task: Task): HTMLElement | null {
@@ -87,7 +89,7 @@ function publishedPanel(task: Task): HTMLElement {
     "section",
     { class: "panel", "aria-label": "Published" },
     sectionHead("Published to Records").head,
-    h("p", {}, "This research is in Records. It is not part of the goal's branch, so it is never pushed. ", h("a", { href: hrefOf.goal(task.goal_id) }, "Open the goal")),
+    h("p", {}, h("a", { href: hrefOf.goal(task.goal_id) }, "Open the goal")),
     record === "" ? null : h("p", {}, h("a", { id: "open-in-records", href: hrefOf.record(record) }, "Open in Records")),
   );
 }
@@ -105,7 +107,7 @@ function mergePanel(task: Task, earlier: string): HTMLElement | null {
     "section",
     { class: "panel", "aria-label": "Merge" },
     sectionHead("Sent back by the merge").head,
-    h("p", {}, "The checks passed, but the engine could not merge this task into the goal branch with the other tasks' work. The builder gets this report, merges the goal's latest state into its branch, fixes the conflict and submits again."),
+    h("p", {}, "The checks passed, but the engine could not merge this task into the goal branch with the other tasks' work."),
     h("pre", { class: "command", tabindex: 0, "aria-label": "The merge report" }, task.merge),
   );
 }
@@ -135,6 +137,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   const shared = createTaskShares(store, id);
   const barcode = createRunBarcode(store);
   let historyOpen = false;
+  const folds = new Map<string, boolean>();
   const setAlert = persistentAlert(host);
   host.append(root);
 
@@ -235,7 +238,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
           "li",
           { "data-consult": line.role },
           h("p", {}, h("strong", {}, `${line.title}: `), bdi(line.ask)),
-          h("p", { class: "row-meta" }, chip(line.label, line.tone), " ", line.note),
+          h("p", { class: "row-meta" }, chip(line.label, line.tone)),
           line.receipt?.review ? h("details", {}, h("summary", {}, `What the ${line.title} said`), ...reviewBody(line.receipt, `The ${line.title}`)) : null,
           editable ? removeButton(task, line.role, line.title) : null,
         ),
@@ -251,12 +254,11 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   }
 
   function consultForm(task: Task): HTMLElement | null {
-    if (task.kind === "research" && canSetReview(task)) return h("p", { class: "row-meta" }, consultNote(task));
     if (!takesConsults(task)) return null;
     const choices = consultChoices(task);
-    if (choices.length === 0) return h("p", { class: "row-meta" }, consultNote(task));
+    if (choices.length === 0) return null;
     if (!choices.includes(draftConsultRole)) draftConsultRole = choices[0];
-    const select = h("select", { id: "task-consult-role", "aria-describedby": "task-consult-note" }, ...choices.map((role) => h("option", { value: role }, factsOfRole(role).title)));
+    const select = h("select", { id: "task-consult-role" }, ...choices.map((role) => h("option", { value: role }, factsOfRole(role).title)));
     select.value = draftConsultRole;
     const ask = h("input", { id: "task-consult-ask", name: "ask", autocomplete: "off", maxlength: maxConsultAsk + 50, value: draftConsultAsk, "aria-describedby": "task-consult-count task-consult-problem" });
     ask.value = draftConsultAsk;
@@ -281,7 +283,6 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       { class: "review-form consult-form", "aria-label": "Add a consult" },
       h("label", { class: "field-label", for: "task-consult-role" }, "Consult"),
       select,
-      h("p", { class: "row-meta", id: "task-consult-note" }, consultNote(task)),
       h("label", { class: "field-label", for: "task-consult-ask" }, "Question for the consult"),
       ask,
       count,
@@ -313,15 +314,13 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     const body: (HTMLElement | null)[] = [sectionHead("Review", { id: "task-review-title" }).head, choiceNote(task.review), consultsOf(task, consults)];
     if (current === "none" && !open) body.push(h("p", { class: "row-meta" }, "No reviewer read this task."));
     if (open) {
-      const select = reviewSelect("task-review-level", level, "task-review-meaning");
-      const meaning = h("p", { class: "row-meta", id: "task-review-meaning" }, meaningOf(level));
+      const select = reviewSelect("task-review-level", level);
       const reason = h("input", { id: "task-review-reason", name: "reason", autocomplete: "off", maxlength: 200, value: draftReason });
       const save = h("button", { type: "submit", class: "primary" }, "Save review");
       save.disabled = actions.state.busy || level === current;
       select.disabled = actions.state.busy;
       select.addEventListener("change", () => {
         draftLevel = select.value as ReviewLevel;
-        meaning.textContent = meaningOf(draftLevel);
         save.disabled = draftLevel === current;
       });
       reason.addEventListener("input", () => {
@@ -332,7 +331,6 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
         { class: "review-form" },
         h("label", { class: "field-label", for: "task-review-level" }, "Review level"),
         select,
-        meaning,
         h("label", { class: "field-label", for: "task-review-reason" }, "Reason (optional)"),
         reason,
         h("div", { class: "actions" }, save),
@@ -371,7 +369,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       ),
       task.constraints.length > 0 ? h("p", { class: "row-meta" }, `Constraints: ${task.constraints.join("; ")}`) : null,
       task.kind === "research"
-        ? h("p", { class: "row-meta" }, "It changes no files. The researcher hands in a report, and the engine writes it.")
+        ? null
         : task.scope.length > 0
           ? h("p", { class: "row-meta mono" }, `May change: ${task.scope.join(", ")}`)
           : h("p", { class: "row-meta" }, "No limit on which files it may change."),
@@ -394,21 +392,22 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     const scope = h("textarea", { id: "edit-scope", rows: 2, spellcheck: false }, task.scope.join("\n"));
     const problem = h("p", { class: "field-error", role: "alert", hidden: true });
     const roleProblem = h("p", { class: "field-error", id: "edit-role-problem", role: "alert", hidden: true });
-    const roleSelect = h("select", { id: "edit-role", "aria-describedby": "edit-role-note edit-role-problem" }, ...roleChoices(task).map((role) => h("option", { value: role }, role)));
+    const roleSelect = h("select", { id: "edit-role", "aria-describedby": "edit-role-problem" }, ...roleChoices(task).map((role) => h("option", { value: role }, role)));
     roleSelect.value = roleOf(task);
     const roleField = canMoveRole(task)
-      ? [h("label", { class: "field-label", for: "edit-role" }, "Who does it"), roleSelect, h("p", { class: "row-meta", id: "edit-role-note" }, roleNote(task)), roleProblem]
+      ? [h("div", { class: "field" }, h("label", { class: "field-label", for: "edit-role" }, "Who does it"), roleSelect, roleProblem)]
       : [];
+    const field = (label: string, control: HTMLElement) => h("div", { class: "field" }, h("label", { class: "field-label", for: control.id }, label), control);
     const form = h(
       "form",
-      { class: "panel" },
-      h("h2", {}, "Edit contract"),
-      h("label", { class: "field-label", for: "edit-title" }, "Title"), title,
-      h("label", { class: "field-label", for: "edit-objective" }, "What should be true when it is done"), objective,
-      h("label", { class: "field-label", for: "edit-criteria" }, "Acceptance criteria, one per line"), criteria,
-      h("label", { class: "field-label", for: "edit-constraints" }, "Constraints, one per line"), constraints,
-      h("label", { class: "field-label", for: "edit-scope" }, "Files it may change, one pattern per line"), scope,
-      ...roleField,
+      { class: "panel task-form", "aria-labelledby": "edit-contract-title" },
+      h("h2", { id: "edit-contract-title" }, "Edit contract"),
+      field("Title", title),
+      field("What should be true when it is done", objective),
+      field("Acceptance criteria, one per line", criteria),
+      field("Constraints, one per line", constraints),
+      field("Files it may change, one pattern per line", scope),
+      roleField.length > 0 ? h("div", { class: "field-grid" }, ...roleField) : null,
       problem,
       h("div", { class: "actions" }, h("button", { type: "submit", class: "primary" }, "Save contract"), h("button", { type: "button", class: "quiet", id: "edit-cancel" }, "Discard changes")),
     );
@@ -445,7 +444,6 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     if (stalled) lead.push(act("Check again", () => recheckTask(task.id), "Checking again.", { ...taskButton("Check again", task), classes: "primary" }));
     if (task.state === "draft") {
       if (can.has("ready")) {
-        intro = "A draft is not visible to personas yet. Make it ready when the contract says what you mean.";
         lead.push(act("Make ready", () => moveTask("ready", task.id), "The task is ready.", { id: `make-ready-${task.id}`, classes: "primary" }));
       } else {
         intro = "Add what should be true and at least one acceptance criterion with Edit contract, then make it ready.";
@@ -506,7 +504,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
         "section",
         { class: "panel", "aria-label": merged ? "Merged" : "Done" },
         h("h2", {}, merged ? "Merged into the goal" : "Done"),
-        h("p", {}, merged ? "This task is part of the goal's branch. It is pushed together with the other tasks when you approve the goal. " : "", inPlace.length > 0 && !summarised ? `${inPlaceText(inPlace)} ` : "", h("a", { href: hrefOf.goal(task.goal_id) }, "Open the goal")),
+        h("p", {}, inPlace.length > 0 && !summarised ? `${inPlaceText(inPlace)} ` : "", h("a", { href: hrefOf.goal(task.goal_id) }, "Open the goal")),
       );
     }
     if (task.state === "done" && task.landings.length === 0 && inPlace.length > 0) return h("section", { class: "panel", "aria-label": "Done" }, h("h2", {}, "Done"), h("p", {}, inPlaceText(inPlace)));
@@ -544,6 +542,22 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
         ),
       ),
     );
+  }
+
+  function factsPanel(task: Task, goal: Goal | undefined): HTMLElement | null {
+    const rows: HTMLElement[] = [];
+    const add = (label: string, value: Child, id?: string) => rows.push(h("div", {}, h("dt", {}, label), h("dd", { id }, value)));
+    if (task.persona_id) add("Persona", h("span", { "data-persona-id": task.persona_id }, store.nameOf(task.persona_id)));
+    if (task.owner) add("Owner", h("span", { "data-persona-id": task.owner }, store.nameOf(task.owner)), "task-owner");
+    if (task.role) add("Role", task.role);
+    if (task.goal_id) add("Goal", h("a", { href: hrefOf.goal(task.goal_id), title: goal ? goal.brief : undefined }, goal ? goalTitle(goal.brief) : "Open the goal"));
+    add("Project", bdi(store.projectNameOf(task.project_id)));
+    if (task.branch) add("Branch", h("code", { class: "mono" }, task.branch));
+    if (task.commit) add("Commit", h("code", { class: "mono" }, task.commit));
+    if (task.attempts > 0) add("Attempts", String(task.attempts));
+    if (task.run_id && task.attempts > 0) add("Run", h("a", { href: hrefOf.run(task.run_id) }, "Open the run"));
+    if (task.state_since) add("In this state since", h("time", { datetime: task.state_since }, dateTime(task.state_since)));
+    return h("dl", { class: "record-facts" }, ...rows);
   }
 
   function planPanel(task: Task, goal: Goal | undefined): HTMLElement | null {
@@ -592,14 +606,21 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       sectionHead("A check could not finish").head,
       h("p", {}, `The ${checkWord(task.stalled)} check stopped before it gave an answer.`),
       reason ? h("p", { class: "row-meta" }, `What the engine said: ${reason}`) : null,
-      h("p", { class: "hint" }, "The engine tries again by itself a few times. Check again asks it to try now."),
     );
   }
+
+  const fold: Fold = (key, summary, open, ...body) => {
+    const node = h("details", { class: "note-detail", open: folds.get(key) ?? open }, h("summary", {}, summary), ...body);
+    node.addEventListener("toggle", () => {
+      folds.set(key, node.open);
+    });
+    return node;
+  };
 
   function historyPanel(lines: TaskLine[], folded: boolean): HTMLElement {
     const list = h("ol", { class: "history" }, ...lines.map((line) => h("li", {}, h("time", { datetime: line.at }, timeOfDay(line.at)), " ", ...lineText(line))));
     if (!folded) return h("section", { class: "panel", "aria-label": "History" }, sectionHead("History").head, list);
-    const fold = h("details", { open: historyOpen }, h("summary", {}, `Full history (${lines.length})`), list);
+    const fold = h("details", { class: "note-detail", open: historyOpen }, h("summary", {}, `Full history (${lines.length})`), list);
     fold.addEventListener("toggle", () => {
       historyOpen = fold.open;
     });
@@ -643,46 +664,58 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       title: task.title,
       actions: [...step.lead, step.more.length > 0 ? moreActions("More", step.more) : null],
     });
+    head.className = "page-head record-head";
     const heading = head.querySelector<HTMLElement>("h1")!;
     const wasFocused = document.activeElement?.tagName === "H1";
-    keepFocus(root, () => root.replaceChildren(...visible([
+    const mergeReport = mergePanel(task, history.earlierMerge);
+    const merging = task.merge !== "";
+    const notices = [
+      step.intro ? h("p", { class: "hint", id: "task-next" }, step.intro) : null,
+      task.waiting ? h("p", { class: task.waiting_needs_you ? "banner" : "waiting", role: "status" }, `${sentence(task.waiting).replace(/\.$/, "")}.`) : null,
+      task.attention === "stalled" ? stalledBanner(task, history.stalledReason) : null,
+      task.blocker ? h("p", { class: "banner", role: "status" }, blockBanner(task.blocker)) : null,
+      task.frozen ? h("p", { class: "banner", role: "status" }, `Frozen: ${task.frozen}`) : null,
+      merging ? mergeReport : null,
+    ];
+    const main = h(
+      "div",
+      { class: "record-main" },
+      ...visible([
+        notices.some((notice) => notice !== null) ? h("div", { class: "record-notices" }, ...visible(notices)) : null,
+        contractPanel(task),
+        pushPanel(task, split.own, card !== null),
+        card === null ? barcode.node : runSummaryCard(store, card, "How it went", "task-summary-title", barcode.node),
+        progressPanel(task),
+        task.commit
+          ? diffPanel({
+              review,
+              problem: reviewProblem,
+              kind: task.kind,
+              mode: chosenMode ?? defaultDiffMode(task.kind),
+              choose: chooseMode,
+              imageOf: (path) => taskImageUrl(task.id, path),
+            })
+          : null,
+        task.commit ? checksPanel(inGoal && inPlaceRoots(task).length === 0 ? "Checks on your commit" : "Checks", "Checks", split.own, task.state === "verifying" ? "The checks are running." : "No checks have run on this commit yet.", several, task.state === "verifying", fold) : null,
+        task.commit ? reviewSection(split) : null,
+        reviewPanel(task, split.consults),
+        merging ? null : mergeReport,
+        rootsPanel(task),
+        roomsPanel(task),
+        knowledge.node,
+        shared.node,
+        historyPanel(history.lines, card !== null),
+      ]),
+    );
+    const side = h("aside", { class: "record-side", "aria-label": "About this task" }, ...visible([factsPanel(task, goal), planPanel(task, goal)]));
+    keepFocus(root, () => root.replaceChildren(
       inGoal
         ? h("p", { class: "crumb" }, h("a", { href: hrefOf.goals }, "Goals"), " / ", h("a", { href: hrefOf.goal(task.goal_id) }, goal ? goalTitle(goal.brief) : "Goal"))
         : h("p", { class: "crumb" }, h("a", { href: hrefOf.tasks }, "Tasks"), ` / ${store.projectNameOf(task.project_id)}`),
       head,
       h("p", { class: "chips" }, ...chips),
-      card === null ? barcode.node : runSummaryCard(store, card, "How it went", "task-summary-title", barcode.node),
-      step.intro ? h("p", { class: "hint", id: "task-next" }, step.intro) : null,
-      task.owner ? h("p", { class: "row-meta", id: "task-owner" }, "Owner: ", h("span", { "data-persona-id": task.owner }, store.nameOf(task.owner))) : null,
-      task.waiting ? h("p", { class: task.waiting_needs_you ? "banner" : "waiting", role: "status" }, `${sentence(task.waiting).replace(/\.$/, "")}.`) : null,
-      task.attention === "stalled" ? stalledBanner(task, history.stalledReason) : null,
-      task.blocker ? h("p", { class: "banner", role: "status" }, blockBanner(task.blocker)) : null,
-      task.frozen ? h("p", { class: "banner", role: "status" }, `Frozen: ${task.frozen}`) : null,
-      planPanel(task, goal),
-      pushPanel(task, split.own, card !== null),
-      roomsPanel(task),
-      progressPanel(task),
-      knowledge.node,
-      shared.node,
-      task.commit
-        ? diffPanel({
-            review,
-            problem: reviewProblem,
-            kind: task.kind,
-            mode: chosenMode ?? defaultDiffMode(task.kind),
-            choose: chooseMode,
-            imageOf: (path) => taskImageUrl(task.id, path),
-          })
-        : null,
-      rootsPanel(task),
-      reviewPanel(task, split.consults),
-      mergePanel(task, history.earlierMerge),
-      task.commit ? checksPanel(inGoal && inPlaceRoots(task).length === 0 ? "Checks on your commit" : "Checks", "Checks", split.own, task.state === "verifying" ? "The checks are running." : "No checks have run on this commit yet.", several) : null,
-      task.commit ? reviewSection(split, task) : null,
-      task.commit ? null : contractPanel(task),
-      historyPanel(history.lines, card !== null),
-      task.commit ? contractPanel(task) : null,
-    ])));
+      h("div", { class: "record" }, main, side),
+    ));
     if (wasFocused) heading.focus({ preventScroll: true });
   }
 

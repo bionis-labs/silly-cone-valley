@@ -10,8 +10,6 @@ import {
   decisionFailure,
   leftWaitingNote,
   pendingOf,
-  proposalsScope,
-  proposalsHelp,
   proposalsSavedText,
   reasonCount,
   rejectedText,
@@ -57,12 +55,7 @@ test("the words count one note and many, and never show a hidden character", () 
   assert.equal(reasonCount("héé"), "3 of 300 characters");
 });
 
-test("the switch's help says what changes in each state, and that a remembered choice comes back", () => {
-  assert.match(proposalsHelp("Dinesh", true, true), /waits in your Inbox as a proposal/);
-  assert.match(proposalsHelp("Dinesh", false, true), /saved at once/);
-  assert.match(proposalsHelp("Dinesh", true, false), /switched off.*turning notes on again restores it.*waits in your Inbox.*stay waiting/);
-  assert.match(proposalsHelp("Dinesh", false, false), /turning notes on again restores it.*saved at once/);
-  assert.match(proposalsScope("Dinesh"), /only the notes Dinesh saves with the memory tool.*task note or a blocker, still reaches their recall\..*Claude Code's own memory follows your Claude settings and is not held\.$/);
+test("the switch's saved text, and one-line reasons", () => {
   assert.equal(oneLine("a\tb\nc"), "a b c");
   assert.equal([...oneLine("😀".repeat(400))].length, 300);
   assert.equal(proposalsSavedText("Dinesh", true), "Dinesh's new notes will wait for you.");

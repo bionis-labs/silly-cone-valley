@@ -1,17 +1,17 @@
 import {
-  approveGoal, cancelGoal, fetchGoal, fetchTask, hirePersona, isGone, messageOf, openGoalLink, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
-  type Goal, type GoalDetail, type GoalTaskDetail, type Persona, type PlanItem, type Receipt,
+  approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, fetchTask, hirePersona, isGone, mergeGoalPullRequest, messageOf, openGoalLink, readyGoalPullRequest, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
+  type Goal, type GoalDetail, type GoalTaskDetail, type Persona, type PlanItem, type PullRequestInfo, type Receipt,
 } from "../api.ts";
 import { reviewFacts } from "../board.ts";
-import { announce, bdi, chip, h, type Child, iconChip, keepFocus, persistentAlert } from "../dom.ts";
+import { announce, bdi, chip, clippedChip, h, type Child, iconChip, keepFocus, persistentAlert } from "../dom.ts";
 import { dungeonOf, endsPublished, type RoomView } from "../dungeonstate.ts";
 import { decodeEvents } from "../events.ts";
 import { approvedLine, approveAndHire, articled, canApproveAndHire, hireButtonLabel, hirePlanOf, hirePreview, needsOf, roleNoun, type HirePlan } from "../hiremodel.ts";
 import { attentionLabel, shortHash, tabTitle } from "../format.ts";
 import { markdownBody } from "../markdown.ts";
-import { cancelQuestion, countText, goalStateLabel, goalTitle, goalStateTone, goalTaskStateLabel, hasEarlierAnswer, hasRepositoryWork, hasResearch, mergeVerb, progressMeterLabel, progressOf, progressText, publishedDoneText, publishedTasks, readyText, reviewVerdictLabel, sentence, shipIntro, taskButton, waitingNote } from "../goalmodel.ts";
+import { briefBeyondTitle, cancelQuestion, countText, goalStateLabel, goalTitle, goalTitleFull, goalStateTone, goalTaskStateLabel, hasEarlierAnswer, hasResearch, progressMeterLabel, progressOf, progressText, publishedDoneText, publishedTasks, readyText, reviewVerdictLabel, sentence, shipIntro, taskButton, waitingNote } from "../goalmodel.ts";
 import { hrefOf } from "../router.ts";
-import { inPlaceText, isFolder, planStartText, pushLines, shipPushText } from "../rootsmodel.ts";
+import { inPlaceText, planStartText, pushLines, shipPushText } from "../rootsmodel.ts";
 import { cardOf, taskRunOf, type TaskRun } from "../runsummary.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
@@ -20,13 +20,13 @@ import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.
 import { levelOf, noPicks, pickedLevel, reviewsToSend, stopsHold, withPick, type Picks, type ReviewLevel } from "../reviewmodel.ts";
 import { planningNote } from "../threadmodel.ts";
 import { guardNotesBlock, receiptChip } from "./review.ts";
-import { planReview, reviewLegend } from "./reviewpick.ts";
+import { planReview } from "./reviewpick.ts";
 import { runSummaryCard } from "./runsummary.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createDungeon } from "./dungeon.ts";
-import { createReplay } from "./replay.ts";
 import { createActions, fileList, goalFailure, holdCountdown, kindChip, notDone, publishedPanel, pushedPanel, pushList, startHoldTicker } from "./shared.ts";
 import { pageHead, sectionHead, toast } from "./ui.ts";
+import { pullRequestActions } from "./pullrequests.ts";
 import { webLinks } from "./weblink.ts";
 
 const PLAN_POLL_MS = 3000;
@@ -38,6 +38,8 @@ function metaOf(task: GoalTaskDetail, store: Store): Child[] {
   if (task.size) parts.push(`${who !== "" ? ", " : ""}Size ${task.size}`);
   return parts;
 }
+
+const branchName = (branch: string): HTMLElement => h("code", { class: "mono branch-name" }, branch);
 
 function sizeChip(size: string): HTMLElement | null {
   return size ? h("span", { class: "chip", "data-tone": "idle", title: "Size of the task" }, `Size ${size}`) : null;
@@ -85,6 +87,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
   let shownKey = "";
   let shippedRuns: TaskRun[] | null = null;
   let shippedFor = "";
+  let pulls: PullRequestInfo[] = [];
   const loads = new Latest();
   const dungeon = createDungeon({
     personOf: (personId) => store.bustOf(personId),
@@ -93,8 +96,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       else if (room.kind === "exit") document.getElementById("goal-ship")?.focus();
     },
   });
-  const replay = createReplay({ fetchTask, nameOf: (personId) => store.nameOf(personId), show: (input) => dungeon.update(input), announce });
-  const mapWrap = h("div", { class: "dungeon-wrap" }, dungeon.element, replay.element);
   const root = h("div", { class: "goal" });
   const setAlert = persistentAlert(host);
   host.append(root);
@@ -131,6 +132,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       window.clearTimeout(planPoll);
       if (!gone && detail.goal.state === "planning" && detail.goal.problem === "" && !detail.goal.answered) planPoll = window.setTimeout(() => void load(true), PLAN_POLL_MS);
       if (detail.goal.state === "shipped" && shippedFor !== detail.goal.id) void loadShippedRuns(detail);
+      if (detail.goal.state === "shipped" && !detail.goal.published) void loadPullRequests(detail.goal.id);
       if (unchanged) return;
     } catch (error) {
       if (!loads.isCurrent(ticket)) return;
@@ -142,6 +144,13 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       }
     }
     if (!gone) render();
+  }
+
+  async function loadPullRequests(goalId: string) {
+    const fresh = await fetchGoalPullRequests(goalId).catch(() => null);
+    if (gone || fresh === null || JSON.stringify(fresh) === JSON.stringify(pulls)) return;
+    pulls = fresh;
+    render();
   }
 
   async function loadShippedRuns(fresh: GoalDetail) {
@@ -182,6 +191,13 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     },
   });
   const act = actions.button;
+
+  const pullControls = (goalId: string) => ({
+    act,
+    ready: (rootId: string) => readyGoalPullRequest(goalId, rootId),
+    merge: (rootId: string) => mergeGoalPullRequest(goalId, rootId),
+    openInBrowser: (info: PullRequestInfo) => void openGoalLink(goalId, info.root, "pull_request").catch(() => window.open(info.address, "_blank", "noopener")),
+  });
   const { state } = actions;
 
   function cancelControl(goal: Goal): HTMLElement {
@@ -217,7 +233,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       { class: open ? "request goal-answer" : "panel goal-answer", "aria-labelledby": "goal-answer-title" },
       h("h2", { id: "goal-answer-title" }, `${host}'s answer`),
       markdownBody(goal.answer, "answer md", { link: webLinks }),
-      open ? h("p", { class: "hint" }, `${host} answered instead of planning, because the goal asks a question. Close the goal if this answers it, or Plan it to have the work planned.`) : null,
       open
         ? h(
           "div",
@@ -349,7 +364,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       render();
       root.querySelector<HTMLElement>("#goal-note")?.focus();
     });
-    const noteField = h("textarea", { id: "goal-note", rows: 3, required: true, "aria-describedby": "goal-note-help" }, note);
+    const noteField = h("textarea", { id: "goal-note", rows: 3, required: true, }, note);
     noteField.addEventListener("input", () => {
       note = noteField.value;
     });
@@ -358,7 +373,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       { class: "panel" },
       h("label", { class: "field-label", for: "goal-note" }, "What should change in the plan?"),
       noteField,
-      h("p", { class: "hint", id: "goal-note-help" }, "The host reads your note with the plan it proposed and plans again. Nothing is created until you approve."),
       h("div", { class: "actions" }, h("button", { type: "submit", class: "primary", disabled: state.busy }, "Send back plan"), h("button", { type: "button", class: "quiet", id: "goal-keep-plan" }, "Keep this plan")),
     );
     sendForm.addEventListener("submit", async (event) => {
@@ -392,7 +406,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
         { class: "plan-card", "aria-label": "The plan" },
         sectionHead("The plan", { count: goal.plan.items.length }).head,
         goal.plan.rationale ? h("p", { class: "objective" }, h("strong", {}, "Why this plan: "), goal.plan.rationale) : null,
-        reviewLegend(),
         h("ol", { class: "plan-items" }, ...goal.plan.items.map((item, index) => planItem(item, index, store.roster, reviewControl(goal, item, index, until)))),
       ),
       h(
@@ -402,9 +415,9 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
         h("p", {}, planStartText(store.rootsOf(goal.project_id))),
         !until && goal.auto_approval?.reason ? h("p", { class: "hint" }, `${goal.auto_approval.reason}.`) : null,
         needs,
-        h("div", { class: "actions" }, approve, approveHire, sendBack, cancelControl(goal)),
       ),
       sending ? sendForm : h("span", { hidden: true }),
+      h("div", { class: "actions decision-bar", role: "group", "aria-label": "Plan decision" }, approve, approveHire, sendBack, cancelControl(goal)),
     ].filter((node): node is HTMLElement => node !== null);
   }
 
@@ -425,19 +438,11 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       { class: "goal-task" },
       h("div", { class: "goal-task-head" }, h("a", { class: "row-title", href: hrefOf.task(task.task_id) }, task.title), h("span", { class: "chips" }, ...chips)),
       h("p", { class: "row-meta" }, ...metaOf(task, store)),
-      task.deps.length > 0 ? h("p", { class: "deps" }, h("span", { class: "row-meta" }, "Waits for "), ...task.deps.map((dep) => chip(titles.get(dep) ?? "another task", "idle"))) : null,
+      task.deps.length > 0 ? h("p", { class: "deps" }, h("span", { class: "row-meta" }, "Waits for "), ...task.deps.map((dep) => clippedChip(titles.get(dep) ?? "another task", "idle"))) : null,
       waiting ? h("p", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(waiting)) : null,
       task.merge ? h("p", { class: "row-meta" }, "Sent back because it did not merge cleanly. ", h("a", { href: hrefOf.task(task.task_id), "aria-label": `Read the merge report: ${task.title}` }, "Read the report")) : null,
       recheck,
     );
-  }
-
-  function runningNote(goal: Goal, tasks: GoalTaskDetail[]): HTMLElement | null {
-    const roots = store.rootsOf(goal.project_id);
-    const folders = roots.filter(isFolder).length;
-    if (folders > 0 && folders === roots.length) return h("p", { class: "row-meta" }, "Each task changes the folder's files in place as it works. Nothing is pushed.");
-    if (!hasRepositoryWork(tasks)) return hasResearch(tasks) ? h("p", { class: "row-meta" }, "Each research task is published to Records when it is done. Nothing is pushed.") : null;
-    return h("p", { class: "row-meta" }, mergeVerb(tasks), " ", h("code", {}, goal.branch), ". ", hasResearch(tasks) ? "Research is published to Records. " : "", folders > 0 ? "Folders are changed in place and never pushed. " : "", "Nothing reaches your repository until you approve the push.");
   }
 
   function recordLinks(tasks: GoalTaskDetail[]): HTMLElement | null {
@@ -468,7 +473,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       { class: "goal-tasks-section", "aria-label": "Tasks" },
       sectionHead("Tasks", { count: tasks.length, actions: [h("a", { class: "link-button", href: hrefOf.tasksOf(goal.id) }, "Open on the Tasks page")] }).head,
       h("p", { class: "progress-line" }, h("span", {}, progressText(progress)), " ", h("progress", { max: Math.max(progress.total, 1), value: progress.done, "aria-label": progressMeterLabel(progress) })),
-      goal.state === "running" ? runningNote(goal, tasks) : null,
       h("ul", { class: "goal-tasks" }, ...tasks.map((task) => taskRow(task, tasks))),
       goal.state === "running" ? h("div", { class: "actions" }, cancelControl(goal)) : null,
     );
@@ -480,8 +484,8 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     const taskOf = (taskId: string) => store.taskById(taskId) ?? d.tasks.find((task) => task.task_id === taskId);
     const publishes = endsPublished(kinds, store.rootsOf(goal.project_id));
     const live = dungeonOf(goal, taskOf, (personId) => store.nameOf(personId), publishes);
-    dungeon.update(replay.update({ goal, live, publishes, rooms: store.rooms ?? [] }));
-    return mapWrap;
+    dungeon.update(live);
+    return dungeon.element;
   }
 
   function shipPanel(goal: Goal, d: GoalDetail): HTMLElement {
@@ -496,7 +500,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       "section",
       { class: "request ship", "aria-label": "Approve the push" },
       h("h2", {}, "Ready to push"),
-      h("p", {}, shipIntro(d.tasks), " ", h("code", {}, goal.branch), ". ", hasResearch(d.tasks) ? "Research tasks are published to Records and are not on the branch. " : "", shipPushText(card?.roots ?? []), card && card.folder_roots.length > 0 ? ` ${inPlaceText(card.folder_roots)}` : ""),
+      h("p", {}, shipIntro(d.tasks), " ", branchName(goal.branch), ". ", hasResearch(d.tasks) ? "Research tasks are published to Records and are not on the branch. " : "", shipPushText(card?.roots ?? []), card && card.folder_roots.length > 0 ? ` ${inPlaceText(card.folder_roots)}` : ""),
       pushList(pushLines(roots, card?.roots ?? [], goal.branch)),
       h("h3", {}, "What changes"),
       files
@@ -508,7 +512,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
           )
         : h("p", { class: "hint" }, card?.diff_problem ? `The file list could not be read: ${card.diff_problem}` : "The file list is not available."),
       h("h3", {}, "Checks of each task"),
-      h("p", { class: "row-meta" }, "Each task was checked on its own commit before it was merged."),
       h(
         "ol",
         { class: "ship-tasks" },
@@ -521,7 +524,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
               "li",
               {},
               h("div", { class: "goal-task-head" }, h("a", { class: "row-title", href: hrefOf.task(t.task_id) }, t.title), kindChip("research")),
-              h("p", { class: "row-meta" }, "Published to Records. It is not part of this branch. ", h("a", { href: hrefOf.record(record), "aria-label": `Read the record: ${t.title}` }, "Read the record")),
+              h("p", { class: "row-meta" }, "Published to Records. ", h("a", { href: hrefOf.record(record), "aria-label": `Read the record: ${t.title}` }, "Read the record")),
               h("p", { class: "chips" }, ...t.own.filter((r) => r.review === null).map(chipOf), verdict ? iconChip(verdict.icon, `Review: ${verdict.label}`, verdict.tone) : null),
             );
           }
@@ -565,8 +568,9 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       title,
       numbers: progress.total > 0 ? [{ label: "Tasks", value: progress.total }, { label: progressMeterLabel(progress).replace("Tasks ", "").replace(/^./, (letter) => letter.toUpperCase()), value: progress.done }] : [],
     });
+    head.className = "page-head goal-head";
     const heading = head.querySelector<HTMLElement>("h1")!;
-    const rest = goal.brief.trim().split("\n").slice(1).join("\n").trim();
+    if (goalTitleFull(goal.brief) !== title) heading.setAttribute("title", goalTitleFull(goal.brief));
     const panels: (HTMLElement | null)[] = [];
     const summary = goal.state === "shipped" && shippedRuns !== null && shippedFor === goal.id ? cardOf(shippedRuns, store.rootsOf(goal.project_id).length) : null;
     if (summary !== null) panels.push(runSummaryCard(store, summary, "How the goal went", "goal-summary-title"));
@@ -576,7 +580,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     if (goal.state === "proposed") panels.push(map, ...planCard(goal));
     if (goal.state === "ready_to_ship") panels.push(shipPanel(goal, detail));
     if (goal.state === "shipped" && goal.published) panels.push(publishedPanel(recordLinks(detail.tasks), publishedDoneText(goal.folder_roots, publishedTasks(detail.tasks).length > 0), goal.folder_roots.length > 0 ? "Done" : "Published"));
-    if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), pushedSummary(detail, summary !== null)));
+    if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), pullRequestActions(pulls, pullControls(goal.id)), pushedSummary(detail, summary !== null)));
     if (goal.state === "running") panels.push(map, tasksPanel(goal, detail.tasks));
     if (goal.state === "cancelled" && goal.answered) panels.push(answerPanel(goal));
     if (goal.state === "ready_to_ship" || goal.state === "shipped" || goal.state === "cancelled") panels.push(map, tasksPanel(goal, detail.tasks));
@@ -588,7 +592,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
         approvedAutomatically(goal) ? h("p", { class: "row-meta approval-note" }, goal.auto_approval.note) : null,
         goal.state === "cancelled" ? h("p", { class: "banner", role: "status" }, goal.problem !== "" ? goal.problem : goal.answered ? "You closed this goal after the answer. It is read-only." : "This goal was cancelled. It is read-only.") : null,
         goal.state === "cancelled" && goal.problem !== "" ? h("div", { class: "actions" }, act("Cancel again", () => cancelGoal(goal.id), "Cancelling again.", { id: "goal-cancel-again", classes: "danger" })) : null,
-        rest ? h("section", { "aria-label": "The goal" }, sectionHead("The goal").head, h("p", { class: "brief" }, goal.brief.trim())) : null,
+        briefBeyondTitle(goal.brief) ? h("section", { "aria-label": "The goal" }, sectionHead("The goal").head, h("p", { class: "brief" }, goal.brief.trim())) : null,
         ...panels,
       ].filter((node): node is HTMLElement => node !== null),
     ));
@@ -605,7 +609,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     window.clearTimeout(planPoll);
     stopGoal();
     stopStore();
-    replay.destroy();
     dungeon.destroy();
   };
 }

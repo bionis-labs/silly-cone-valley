@@ -1,6 +1,7 @@
 import type { Goal } from "../api.ts";
 import { chip, h, keepFocus } from "../dom.ts";
-import { goalStateLabel, goalTitle, goalStateTone, needOf, progressOf, progressText } from "../goalmodel.ts";
+import { capped, moreLabel, overLimit } from "../boardcap.ts";
+import { goalStateLabel, goalTitle, goalTitleFull, goalStateTone, needOf, progressOf, progressText } from "../goalmodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { createGoalForm } from "./goalform.ts";
@@ -39,7 +40,7 @@ function row(goal: Goal, store: Store): HTMLElement {
   return h(
     "li",
     { class: "goal-row" },
-    h("a", { class: "row-title", href: hrefOf.goal(goal.id) }, goalTitle(goal.brief)),
+    h("a", { class: "row-title", href: hrefOf.goal(goal.id), title: goalTitleFull(goal.brief) === goalTitle(goal.brief) ? undefined : goalTitleFull(goal.brief) }, goalTitle(goal.brief)),
     h("span", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal))),
     h("span", { class: "row-meta" }, store.projectNameOf(goal.project_id), progress.total > 0 ? ` · ${progressText(progress)}` : ""),
     need ? h("span", { class: "need" }, need.text) : null,
@@ -49,14 +50,16 @@ function row(goal: Goal, store: Store): HTMLElement {
 
 export function mountGoals(host: HTMLElement, store: Store): () => void {
   let shown = "";
+  let allFinished = false;
   const noProjects = h("p", { class: "hint", hidden: true }, "Add a project first, then give it a goal. ", h("a", { href: hrefOf.projects }, "Go to Projects"));
   const toggle = h("button", { type: "button", class: "primary", id: "goal-new", "aria-expanded": "false", "aria-controls": "goal-form" }, "New goal");
-  const head = pageHead({
-    title: "Goals",
-    purpose: "What the team works toward. The host turns each goal into a plan of tasks for you to approve.",
-    actions: [toggle],
-  });
+  const head = pageHead({ title: "Goals", actions: [toggle] });
   const sections = [0, 1, 2].map((index) => ({ ...sectionHead(["Waiting for you", "In progress", "Finished"][index]!, { level: "h2" }), list: h("ul", { class: "rows goal-rows", "aria-label": ["Goals waiting for you", "Goals in progress", "Finished goals"][index], "data-arrivals": "goals" }) }));
+  const moreFinished = h("button", { type: "button", class: "quiet list-more", id: "goals-finished-more", hidden: true });
+  moreFinished.addEventListener("click", () => {
+    allFinished = !allFinished;
+    render();
+  });
   const emptyAction = h("button", { type: "button", class: "primary" }, "New goal");
   const empty = emptyState({ icon: "goals", title: "No goals yet", body: "Write one and the host proposes a plan for you to approve.", action: emptyAction });
   empty.hidden = true;
@@ -87,7 +90,7 @@ export function mountGoals(host: HTMLElement, store: Store): () => void {
     noProjects.hidden = projects.length > 0 || store.board === null;
     const goals = [...(store.goals ?? [])].reverse();
     empty.hidden = goals.length > 0 || store.goals === null;
-    const signature = JSON.stringify([goals, store.tasks.map((t) => [t.id, t.state, t.goal_id, t.attention, t.waiting, t.waiting_needs_you])]);
+    const signature = JSON.stringify([goals, allFinished, store.tasks.map((t) => [t.id, t.state, t.goal_id, t.attention, t.waiting, t.waiting_needs_you])]);
     if (signature === shown) return;
     shown = signature;
     const grouped = sectionsOf(goals, store);
@@ -101,12 +104,17 @@ export function mountGoals(host: HTMLElement, store: Store): () => void {
         const { goals: inSection, title } = grouped[index]!;
         section.head.hidden = section.heading.hidden = section.list.hidden = inSection.length === 0;
         titleWithCount(section.heading, title, inSection.length);
-        section.list.replaceChildren(...inSection.map((goal) => row(goal, store)));
+        const { shown: visible, hidden } = index === 2 ? capped(inSection, allFinished) : { shown: inSection, hidden: 0 };
+        section.list.replaceChildren(...visible.map((goal) => row(goal, store)));
+        if (index === 2) {
+          moreFinished.hidden = !overLimit(inSection.length);
+          moreFinished.textContent = moreLabel(hidden, allFinished);
+        }
       }),
     );
   }
 
-  host.append(head, noProjects, form, ...sections.flatMap((section) => [section.head, section.list]), empty);
+  host.append(head, noProjects, form, ...sections.flatMap((section, index) => (index === 2 ? [section.head, section.list, moreFinished] : [section.head, section.list])), empty);
   render();
   return store.subscribe(render);
 }

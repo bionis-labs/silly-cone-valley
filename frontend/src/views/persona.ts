@@ -8,23 +8,27 @@ import type { Store } from "../store.ts";
 import { createAskList } from "./asklist.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createAwayNote } from "./awaynote.ts";
-import { memoryPanel } from "./memory.ts";
 import { createPersonaKnowledge } from "./personaknowledge.ts";
 import { createProgressLine } from "./progress.ts";
 import { createRunBarcode } from "./runbarcode.ts";
 import { plainButton as button } from "./shared.ts";
-import { emptyState, pageHead } from "./ui.ts";
+import { emptyState, moreActions, pageHead } from "./ui.ts";
 import { createSidePane } from "./sidepane.ts";
 import { createThreadPane, liveChip } from "./threadpane.ts";
 import type { Look } from "../voxel.js";
-import { contextText, controlsKey, newConversationWarning } from "../threadmodel.ts";
+import { contextParts, controlsKey, newConversationWarning } from "../threadmodel.ts";
+
+const WAITING = "Waiting for you";
 
 export function mountPersona(host: HTMLElement, store: Store, personaId: string): () => void {
-  const profileLink = h("a", { class: "link-button quiet", id: "open-profile", href: hrefOf.profile(personaId) }, "Open profile");
-  const tasksLink = h("a", { class: "link-button quiet", id: "open-persona-tasks", href: hrefOf.tasksWhere({ persona: personaId }) }, "Their tasks");
-  const runLink = h("a", { class: "link-button quiet", id: "open-persona-run", hidden: true });
-  const controls = h("div", { class: "actions" });
-  const head = pageHead({ title: "", purpose: "", actions: [profileLink, tasksLink, runLink, controls] });
+  const profileLink = h("a", { id: "open-profile", href: hrefOf.profile(personaId) }, "Open profile");
+  const tasksLink = h("a", { id: "open-persona-tasks", href: hrefOf.tasksWhere({ persona: personaId }) }, "Their tasks");
+  const recordsLink = h("a", { id: "open-persona-records", href: hrefOf.recordsOf(personaId) }, "Records");
+  const runLink = h("a", { id: "open-persona-run", hidden: true });
+  const links = h("nav", { class: "persona-links", "aria-label": "More about this persona" }, profileLink, tasksLink, recordsLink, runLink);
+  const controls = h("div", { class: "persona-menu" });
+  const confirmRow = h("div", { class: "actions new-conversation-confirm", hidden: true });
+  const head = pageHead({ title: "", purpose: "", actions: [links, controls] });
   const title = head.querySelector<HTMLElement>("h1")!;
   const jobTitle = title.parentElement!.querySelector<HTMLElement>("p")!;
   jobTitle.className = "page-purpose desk-job-title";
@@ -33,24 +37,24 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
   let portrait = personaBust(personaNow(), "xl", "idle");
   let portraitLook = JSON.stringify(personaNow().look ?? null);
   const chips = h("div", { class: "chips" });
-  title.parentElement?.append(chips);
-  const context = h("p", { class: "hint" });
+  const size = h("span", { class: "persona-size" });
   const progress = createProgressLine("persona-progress");
   const barcode = createRunBarcode(store);
   const kept = createPersonaKnowledge(store, personaId);
-  const notesWaiting = h("p", { class: "hint", id: "persona-notes-waiting", hidden: true });
-  const memory = memoryPanel(personaId);
+  const notesWaiting = h("span", { id: "persona-notes-waiting", hidden: true });
+  const meta = h("p", { class: "row-meta persona-meta", hidden: true }, size, kept.node, notesWaiting);
+  title.parentElement?.append(chips, meta);
   const gone = emptyState({ icon: "team", title: "That persona doesn't exist", body: "It may have been sent home or never added.", action: h("a", { class: "link-button", href: hrefOf.team }, "Back to the team") });
   gone.hidden = true;
   const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open, shared) => showFile(open, shared), suggestionsOutside: true });
   const { problem, composer } = pane;
-  const asksHeading = h("h2", { id: "persona-asks-title", tabindex: -1 }, "Questions and plans");
-  const closeAsks = h("button", { type: "button", id: "persona-asks-close" }, "Close");
+  const asksHeading = h("h2", { id: "persona-asks-title", tabindex: -1 }, WAITING);
+  const closeAsks = h("button", { type: "button", class: "pane-close", id: "persona-asks-close" }, "Close");
   const asks = createAskList(store, { level: 3, group: false, escape: () => hideAsks(), away: () => composer.text });
   const confirms = createConfirmList(store, { level: 3, away: () => composer.text });
   const asksPanel = h("aside", { class: "ask-panel", "aria-labelledby": asksHeading.id, hidden: true }, h("div", { class: "ask-panel-head" }, asksHeading, closeAsks), asks.element, confirms.element, pane.suggestions);
   const side = createSidePane("Beside the conversation");
-  side.define({ id: "asks", label: "Waiting for you", node: asksPanel, onClose: () => hideAsks() });
+  side.define({ id: "asks", label: WAITING, node: asksPanel, onClose: () => hideAsks() });
   side.define({ id: "file", label: "File", node: pane.viewer.element, onClose: () => pane.viewer.close() });
   const body = h("div", { class: "persona-body" }, pane.node, side.element);
   const waitingPill = h("button", { type: "button", class: "waiting-pill", id: "persona-asks-reopen", hidden: true });
@@ -98,16 +102,16 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     const open = asks.render(mine);
     const confirming = confirms.render(sure);
     const waiting = open + confirming + goals.length;
-    const title = goals.length === 0 ? (confirming === 0 ? "Questions and plans" : "Questions, plans and confirmations") : open + confirming === 0 ? "Goals suggested to you" : "Waiting for you";
-    asksHeading.textContent = waiting === 0 ? title : `${title} (${waiting})`;
+    const waitingTitle = waiting === 0 ? WAITING : `${WAITING} (${waiting})`;
+    asksHeading.textContent = waitingTitle;
     asksPanel.hidden = (asks.element.hidden && confirms.element.hidden && goals.length === 0) || asksHidden;
-    side.label("asks", waiting === 0 ? "Waiting for you" : `Waiting for you (${waiting})`, side.shown() !== "asks");
+    side.label("asks", waitingTitle, side.shown() !== "asks");
     side.present("asks", !asksPanel.hidden);
     waitingPill.hidden = !(asksHidden && waiting > 0);
-    waitingPill.textContent = `Waiting for you (${waiting})`;
+    waitingPill.textContent = `${WAITING} (${waiting})`;
   }
   const away = createAwayNote(store, personaId, () => title.focus({ preventScroll: true }));
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), h("div", { class: "desk-head" }, portrait, head), away.node, context, progress.element, barcode.node, kept.node, notesWaiting, memory.node, problem, gone, waitingPill, body);
+  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), h("div", { class: "desk-head" }, portrait, head), confirmRow, away.node, progress.element, barcode.node, problem, gone, waitingPill, body);
 
   let shownControls = "";
   let confirming = false;
@@ -130,11 +134,11 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     }
     starting = false;
     render();
-    if (document.activeElement === document.body) focusControl("new-conversation");
+    if (document.activeElement === document.body) focusMenu();
   }
 
-  function focusControl(id: string) {
-    controls.querySelector<HTMLElement>(`#${id}`)?.focus({ preventScroll: true });
+  function focusMenu() {
+    controls.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true });
   }
 
   function renderRunLink() {
@@ -152,12 +156,15 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     const key = controlsKey(thread, confirming);
     if (key === shownControls) return;
     shownControls = key;
-    if (!thread) return controls.replaceChildren();
+    if (!thread) {
+      controls.replaceChildren();
+      return confirmRow.replaceChildren();
+    }
     const warRoom = thread.role === "host" ? [] : [h("a", { class: "link-button quiet", id: "open-war-room", href: hrefOf.roomNew(personaId) }, "Open a war room")];
-    if (!confirming) return controls.replaceChildren(button("New conversation", "new-conversation", () => { confirming = true; render(); focusControl("new-conversation-keep"); }), ...warRoom);
-    controls.replaceChildren(
+    controls.replaceChildren(moreActions("More", [button("New conversation", "new-conversation", () => { confirming = true; render(); confirmRow.querySelector<HTMLElement>("#new-conversation-keep")?.focus({ preventScroll: true }); }, "quiet-danger"), ...warRoom]));
+    confirmRow.replaceChildren(
       button("Start a new conversation", "new-conversation-yes", () => void startOver(), "danger"),
-      button("Keep this one", "new-conversation-keep", () => { confirming = false; render(); focusControl("new-conversation"); }),
+      button("Keep this one", "new-conversation-keep", () => { confirming = false; render(); focusMenu(); }),
       h("span", { class: "hint" }, newConversationWarning(thread.role)),
     );
   }
@@ -190,13 +197,16 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     portrait.setAttribute("data-state", personaRing(thread));
     chips.replaceChildren(chip(thread.role, "idle"), liveChip(thread));
     renderControls();
+    confirmRow.hidden = sentHome || !confirming;
     renderRunLink();
-    context.textContent = `Conversation size: ${contextText(thread, tokens)}.`;
+    const { count, rest } = contextParts(thread, tokens);
+    size.replaceChildren("Conversation size: ", count === "" ? "" : h("span", { class: "mono" }, count), rest);
     progress.render(store.progressOf(personaId));
     barcode.paint(thread.live && thread.live_run_id !== "" ? thread.live_run_id : (store.latestRunOf(personaId)?.id ?? ""));
     const waiting = pendingOf(store.proposals ?? [], personaId).length;
     notesWaiting.replaceChildren(h("a", { href: hrefOf.inbox }, toAcceptText(waiting)));
     notesWaiting.hidden = waiting === 0;
+    meta.hidden = false;
     renderAsks();
     pane.paint();
     pane.empty.hidden = pane.empty.hidden || sentHome;
@@ -206,7 +216,6 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     asks.stop();
     confirms.stop();
     pane.close();
-    memory.close();
     kept.close();
   };
 }

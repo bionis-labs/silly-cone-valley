@@ -70,8 +70,10 @@ test("a plan with team needs shows them above the buttons in the host's words, t
   assert.ok(shown.textContent.includes("Erlich would like 2 builders: the plan has 2 code tasks"));
   assert.ok(shown.textContent.includes("1 builder is on the floor, 1 more is needed."));
   const decide = root.find("section").find((node) => node.getAttribute("aria-label") === "Decide on the plan")!;
-  const children = decide.children as TestElement[];
-  assert.ok(children.indexOf(shown) < children.findIndex((child) => child.className === "actions"), "above the buttons");
+  assert.ok((decide.children as TestElement[]).includes(shown));
+  const page = decide.parent as TestElement;
+  const siblings = page.children as TestElement[];
+  assert.ok(siblings.indexOf(decide) < siblings.findIndex((child) => child.getAttribute("aria-label") === "Plan decision"), "above the buttons");
   stop();
 });
 

@@ -87,7 +87,7 @@ function deepRules(text: string): { selector: string; body: string }[] {
 }
 
 test("no transition or smooth scroll is declared anywhere, inside a media query or not, except by the Reduced rule that switches transitions off", () => {
-  const stray = deepRules(css).filter((rule) => /\btransition\b|scroll-behavior/.test(rule.body) && !rule.selector.includes(':root[data-motion="reduced"]'));
+  const stray = deepRules(css).filter((rule) => /\btransition\b|(?<!over)scroll-behavior/.test(rule.body) && !rule.selector.includes(':root[data-motion="reduced"]'));
   assert.deepEqual(stray, []);
 });
 

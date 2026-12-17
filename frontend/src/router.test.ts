@@ -38,7 +38,8 @@ test("every address parses back to where it came from", () => {
   assert.deepEqual(parse(hrefOf.skills), { name: "skills" });
   assert.equal(hrefOf.skills, "#/skills");
   assert.deepEqual(parse(hrefOf.usage), { name: "usage" });
-  assert.deepEqual(parse(hrefOf.records), { name: "records" });
+  assert.deepEqual(parse(hrefOf.records), { name: "records", author: "" });
+  assert.deepEqual(parse(hrefOf.recordsOf("c eleste")), { name: "records", author: "c eleste" });
   assert.deepEqual(parse(hrefOf.welcome()), { name: "welcome", step: null });
   assert.equal(hrefOf.welcome(), "#/welcome");
   assert.deepEqual(parse(hrefOf.welcome("host")), { name: "welcome", step: "host" });
@@ -56,7 +57,7 @@ test("a record address keeps every segment of the record id, which is its path i
   assert.equal(hrefOf.record(id), `#/records/${id}`);
   assert.deepEqual(parse(hrefOf.record(id)), { name: "record", id });
   assert.deepEqual(parse("#/records/decisions/2026-11-27-add-a-rate-limit"), { name: "record", id: "decisions/2026-11-27-add-a-rate-limit" });
-  assert.deepEqual(parse("#/records/"), { name: "records" });
+  assert.deepEqual(parse("#/records/"), { name: "records", author: "" });
   assert.deepEqual(parse(hrefOf.record("standups/a b")), { name: "record", id: "standups/a b" });
 });
 

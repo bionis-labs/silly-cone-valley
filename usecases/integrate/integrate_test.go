@@ -106,6 +106,7 @@ type fakeGit struct {
 	refuse     map[string]error
 	failMove   map[string]error
 	conflictAt map[string][]string
+	goals      []domain.GoalID
 	ancestors  map[domain.GitHash][]domain.GitHash
 }
 
@@ -113,6 +114,7 @@ func newFakeGit(goals ...domain.GoalID) *fakeGit {
 	g := &fakeGit{made: map[domain.GitHash]integrate.ChainCommit{}, chains: map[string][]integrate.ChainCommit{}, tips: map[string]domain.Subject{}, refuse: map[string]error{}, failMove: map[string]error{}, conflictAt: map[string][]string{}, ancestors: map[domain.GitHash][]domain.GitHash{}, known: map[domain.GitHash]domain.Subject{}, mergeCalls: map[domain.TaskID]int{}, held: map[domain.GitHash]bool{}, moved: map[domain.TaskID]bool{}, forkMoved: map[domain.TaskID]bool{}, mergeOf: map[domain.GitHash]domain.GitHash{}, next: mergeBase}
 	root := subject(rootCommit, rootCommit)
 	g.known[root.Commit()] = root
+	g.goals = goals
 	for _, id := range goals {
 		g.tips[goalsDir+id.String()] = root
 	}
@@ -128,6 +130,15 @@ func newFakeGit(goals ...domain.GoalID) *fakeGit {
 
 func (g *fakeGit) goalOfRoot(root string) domain.GoalID {
 	return goalID(strings.TrimPrefix(root, goalsDir)[:36])
+}
+
+func (g *fakeGit) goalOfBranch(branch domain.Branch) domain.GoalID {
+	for _, id := range g.goals {
+		if strings.HasSuffix(branch.String(), "-"+id.String()[:8]) {
+			return id
+		}
+	}
+	panic("no seeded goal owns the branch " + branch.String())
 }
 
 func goalDir(goal domain.GoalID, repository domain.Repository) string {
@@ -165,9 +176,9 @@ func (g *fakeGit) tipAt(dir string) domain.Subject {
 	return g.tips[dir]
 }
 
-func (g *fakeGit) OpenGoalBranch(_ context.Context, goal domain.GoalID, repository domain.Repository, rootBase domain.GitHash) (string, error) {
+func (g *fakeGit) OpenGoalBranch(_ context.Context, branch domain.Branch, repository domain.Repository, rootBase domain.GitHash) (string, error) {
 	g.record("open")
-	dir := goalDir(goal, repository)
+	dir := goalDir(g.goalOfBranch(branch), repository)
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if _, ok := g.tips[dir]; !ok {

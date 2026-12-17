@@ -68,6 +68,52 @@ test("with no filter every task shows in its column, and deferred, frozen and ca
   stop();
 });
 
+test("the Done column shows the 12 most recent tasks and a control for the rest, and its heading counts all of them", () => {
+  const done = Array.from({ length: 15 }, (_, index) => t(`d${String(index).padStart(2, "0")}`, "done", { state_since: `2026-12-${String(index + 1).padStart(2, "0")}T10:00:00Z` }));
+  const { host, stop } = open(done);
+
+  const col = () => column(host, "Done");
+  assert.equal(col().find("h2")[0].textContent.replace(/\D+/g, ""), "15");
+  assert.equal(cards(col()).length, 12);
+  assert.deepEqual(titlesIn(col()).slice(0, 2), ["d14", "d13"], "newest first");
+  assert.ok(!titlesIn(col()).includes("d00"));
+  const more = host.byId("done-more-all")!;
+  assert.equal(more.textContent, "Show 3 more");
+
+  more.fire("click");
+  assert.equal(cards(col()).length, 15);
+  assert.equal(host.byId("done-more-all")!.textContent, "Show fewer");
+
+  host.byId("done-more-all")!.fire("click");
+  assert.equal(cards(col()).length, 12);
+  stop();
+});
+
+test("the Done column of the goals board is capped the same way", () => {
+  const done = Array.from({ length: 14 }, (_, index) => inGoal(`g${String(index).padStart(2, "0")}`, "done", { state_since: `2026-12-${String(index + 1).padStart(2, "0")}T10:00:00Z` }));
+  page.reset({});
+  const store = new Store();
+  store.setPersonas(roster);
+  store.board = withTwoProjects(boardOf(done));
+  store.goals = [goalOf(...done.map((task) => [task.id, "done"] as [string, Task["state"]]))];
+  const host = new TestElement("section", page.fake);
+  const stop = mountTasks(host as unknown as HTMLElement, store, undefined, undefined, undefined, { filters: { ...noFilters, goals: "board" }, create: false });
+
+  const col = () => columns(host).find((node) => node.getAttribute("aria-label") === "Done")!;
+  assert.equal(cards(col()).length, 12);
+  assert.equal(host.byId("done-more-goal-board")!.textContent, "Show 2 more");
+  stop();
+});
+
+test("a Done column within the limit has no control, and the page marks itself as the wide board while it is mounted", () => {
+  const { host, stop } = open([t("a", "done"), t("b", "done")]);
+
+  assert.equal(host.byId("done-more-all"), null);
+  assert.equal(host.getAttribute("data-page"), "board");
+  stop();
+  assert.equal(host.getAttribute("data-page"), null);
+});
+
 test("with nothing off the board the drawer is hidden, and with no tasks there is no filter bar", () => {
   const some = open([t("a", "ready")]);
   assert.ok(drawer(some.host).hidden);
@@ -332,5 +378,24 @@ test("the tasks of goals can be shown as columns by stage, each card showing onl
   field(host, "goal-view-list").fire("change");
   assert.equal(byClass(host, "div", "goal-board").length, 0);
   assert.equal(byClass(host, "section", "goal-group").length, 1);
+  stop();
+});
+
+test("the New task form groups each label with its control in a field, and the short fields share one grid", () => {
+  const { host, stop } = open([t("a", "draft")]);
+  const form = host.byId("task-form")!;
+
+  assert.ok(form.className.split(" ").includes("task-form"));
+  const fields = byClass(form, "div", "field");
+  const labelled = ["task-project", "task-title", "task-objective", "task-criteria", "task-constraints", "task-scope", "task-work-type", "task-owner", "task-size", "task-review"];
+  for (const id of labelled) {
+    const group = field(host, id).parent!;
+    assert.ok(fields.includes(group), `${id} sits in a field`);
+    assert.equal(group.find("label")[0].getAttribute("for"), id, `${id} keeps its label`);
+  }
+  const grids = byClass(form, "div", "field-grid");
+  assert.equal(grids.length, 1);
+  assert.deepEqual(byClass(grids[0], "div", "field").map((group) => group.find("label")[0].getAttribute("for")), ["task-work-type", "task-owner", "task-size", "task-review"]);
+  assert.equal(form.find("button").filter((button) => button.className.split(" ").includes("primary")).length, 1);
   stop();
 });

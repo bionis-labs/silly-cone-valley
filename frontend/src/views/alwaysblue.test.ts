@@ -135,7 +135,6 @@ test("the ranking is a table with a caption and column headers, one row per play
   const h = open();
   await settle();
   const section = panel(h.host)!;
-  assert.match(section.textContent, /One player throws until the first yellow and the others chant\. Best is the most blue throws a player made as the thrower in one game\./);
   noControls(h.host);
   assert.doesNotMatch(section.textContent, /Longest game|games, |in a game with/, "no totals and no longest-game sentence, only the ranking");
   const table = section.find("table")[0];

@@ -395,7 +395,7 @@ test("the catalogue lists skills by source repository with an Install button for
   assert.ok(host.find("h2").some((node) => node.textContent === "Catalogue (3)"));
   assert.deepEqual(host.find("details").map((node) => node.getAttribute("data-group")), ["acme/one", "zeta/two"]);
   assert.match(rowText(host, "catalogue-alpha-row"), /Recommended for builders\./);
-  assert.match(rowText(host, "catalogue-gamma-row"), /Recommended for testers\. .*Read by file path/);
+  assert.match(rowText(host, "catalogue-gamma-row"), /Recommended for testers\./);
   assert.match(rowText(host, "catalogue-beta-row"), /In the library/);
   assert.equal(host.byId("catalogue-beta-install"), null, "an installed skill has no Install");
   assert.equal(part(host, "catalogue-alpha-install").getAttribute("aria-label"), "Install alpha");
@@ -548,5 +548,18 @@ test("a review that left files out names them", async () => {
   await review(host, "text", "the text");
 
   assert.match(part(host, "skill-skipped").textContent, /assets\/big\.bin: larger than 256 KB/);
+  stop();
+});
+
+test("a skill's description is clamped to two lines with the full text on hover, and Remove is the last button, set apart from Read", async () => {
+  const { host, stop } = open();
+  await page.settle();
+
+  const row = rowOf(host, "my-skill");
+  const description = row.find("p").find((node) => node.className === "skill-description")!;
+  assert.equal(description.getAttribute("title"), description.textContent);
+  const buttons = row.find("div").find((node) => node.className === "skill-buttons")!;
+  assert.deepEqual(buttons.children.map((node) => (node as TestElement).getAttribute("id")), ["skill-text-my-skill", "skill-remove-my-skill"]);
+  assert.equal(part(host, "skill-remove-my-skill").className, "quiet-danger");
   stop();
 });

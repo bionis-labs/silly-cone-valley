@@ -146,7 +146,7 @@ func TestDocumentsWalk_AGoalWithAnArchitectDocumentAndADependentCodeTaskIsPlanne
 	}
 	require.NoError(t, json.Unmarshal(a.ok("goal.ship", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID)), &shipped))
 	require.Equal(t, "shipped", shipped.Result.Goal.State)
-	branch := "scv/goal-" + submitted.ID
+	branch := submitted.Branch
 	require.Equal(t, "# The limiter contract", firstLine(shell(t, w.origin, "git", "show", "refs/heads/"+branch+":docs/contract.md")), "the document is on the pushed branch")
 	body, err := os.ReadFile(filepath.Join(ghDir, "pr-body.md"))
 	require.NoError(t, err)

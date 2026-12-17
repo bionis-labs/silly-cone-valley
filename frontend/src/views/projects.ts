@@ -1,16 +1,22 @@
-import { h, keepFocus } from "../dom.ts";
+import type { Project } from "../api.ts";
+import { h, keepFocus, type Child } from "../dom.ts";
 import { hrefOf } from "../router.ts";
-import { foldersText, homeLabel } from "../rootsmodel.ts";
+import { folderParts, homeLabel } from "../rootsmodel.ts";
 import { autoApprovalText } from "../settingsmodel.ts";
 import type { Store } from "../store.ts";
 import { formDialog } from "./formdialog.ts";
 import { createProjectForm } from "./projectform.ts";
 import { emptyState, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
 
+function projectFacts(project: Project, open: number): Child[] {
+  const { path, more } = folderParts(project);
+  return [h("code", { class: "mono", title: path }, path), more === "" ? "" : ` and ${more}`, ", ", h("span", { class: "mono" }, String(open)), ` open ${open === 1 ? "task" : "tasks"}`];
+}
+
 export function mountProjects(host: HTMLElement, store: Store): () => void {
   let shown = "";
   const addButton = h("button", { type: "button", class: "primary", id: "projects-add", "aria-haspopup": "dialog" }, "Add a project");
-  const head = pageHead({ title: "Projects", purpose: "Repositories and folders your team works in.", numbers: [], actions: [addButton] });
+  const head = pageHead({ title: "Projects", numbers: [], actions: [addButton] });
   const list = h("ul", { class: "rows", "aria-label": "Projects", "data-arrivals": "projects" });
   const loading = skeleton(3, "Loading the projects");
   const emptyAdd = h("button", { type: "button", class: "primary", id: "projects-add-empty", "aria-haspopup": "dialog" }, "Add a project");
@@ -46,7 +52,7 @@ export function mountProjects(host: HTMLElement, store: Store): () => void {
             { class: "row project-row" },
             h("a", { class: "row-title", href: hrefOf.project(project.id) }, project.name),
             h("span", { class: "row-meta" }, `${homeLabel(project)}. ${autoApprovalText(project)}`),
-            h("span", { class: "row-meta mono" }, `${foldersText(project)}, ${open} open ${open === 1 ? "task" : "tasks"}`),
+            h("span", { class: "row-meta" }, ...projectFacts(project, open)),
             h("a", { class: "link-button quiet project-city", href: hrefOf.city(project.id) }, "City view"),
           );
         }),

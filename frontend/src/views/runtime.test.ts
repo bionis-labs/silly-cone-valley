@@ -352,3 +352,15 @@ test("with everyone on Codex, a missing Claude Code is no banner and no need, an
   assert.equal(banner.hidden, false);
   assert.equal(banner.find("strong")[0].textContent, "Codex is not signed in");
 });
+
+test("the lane banner gives its main action the primary treatment and the other a quiet one, and sets the claude command in code", () => {
+  const loginHost = hostFor();
+  renderLane(as(loginHost), storeWith(claude("ok"), loginLane));
+  assert.deepEqual(loginHost.find("button").map((node) => [node.textContent, node.className]), [["I signed in again", "primary"]]);
+  assert.deepEqual(loginHost.find("code").map((node) => node.textContent), ["claude"]);
+  assert.match(loginHost.textContent, /Sign in with the claude command in a terminal, then confirm here\./);
+
+  const usageHost = hostFor();
+  renderLane(as(usageHost), storeWith(claude("ok"), usageLane));
+  assert.deepEqual(usageHost.find("button").map((node) => [node.textContent, node.className]), [["Pause new runs", "quiet"], ["Start new runs now", "primary"]]);
+});

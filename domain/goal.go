@@ -59,6 +59,7 @@ const (
 
 type Goal struct {
 	id         GoalID
+	branch     Branch
 	project    ProjectID
 	brief      Brief
 	rootBases  []RootCommit
@@ -78,7 +79,7 @@ type Goal struct {
 }
 
 func SubmitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time) (Goal, []Event) {
-	g := Goal{id: id, project: project, brief: brief, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
+	g := Goal{id: id, branch: goalBranchOf(id, brief), project: project, brief: brief, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
 	return g, []Event{GoalSubmitted{GoalID: id, ProjectID: project, Brief: brief.String(), RootBases: slices.Clone(rootBases), At: at}}
 }
 
@@ -135,7 +136,7 @@ func (g Goal) PlannedTasks() []PlannedTask {
 
 func (g Goal) Landings() []RootLanding { return slices.Clone(g.landings) }
 
-func (g Goal) Branch() Branch { return g.id.Branch() }
+func (g Goal) Branch() Branch { return g.branch }
 
 func (g Goal) AutoApprovalCheck() AutoApprovalVerdict { return g.check }
 

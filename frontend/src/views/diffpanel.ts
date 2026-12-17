@@ -60,11 +60,24 @@ function paint(pieces: Piece[], tokenize: ((text: string) => CodeToken[]) | null
 
 const blankSpoken: Record<string, string> = { added: " blank line added ", removed: " blank line removed ", changed: " blank line " };
 
-function rowNode(row: RedlineRow, style: FileStyle, family: string | null): HTMLElement {
+type Front = { state: "start" | "open" | "done" };
+
+function inFrontmatter(front: Front, text: string): boolean {
+  if (front.state === "done") return false;
+  if (front.state === "start") {
+    front.state = text === "---" ? "open" : "done";
+    return front.state === "open";
+  }
+  if (text === "---") front.state = "done";
+  return true;
+}
+
+function rowNode(row: RedlineRow, style: FileStyle, family: string | null, front: Front): HTMLElement {
   const blank = row.pieces.length === 0;
   const text = row.pieces.map((piece) => piece.text).join("");
-  const tokenize = style === "code" ? (line: string) => codeTokens(line, family) : style === "markdown" ? markdownTokens : null;
-  const shape = style === "code" ? " rl-code" : style === "markdown" && markdownLineOf(text) !== "" ? ` rl-${markdownLineOf(text)}` : "";
+  const frontmatter = style === "markdown" && inFrontmatter(front, text);
+  const tokenize = style === "code" ? (line: string) => codeTokens(line, family) : frontmatter ? (line: string) => codeTokens(line, "data") : style === "markdown" ? markdownTokens : null;
+  const shape = style === "code" || frontmatter ? " rl-code" : style === "markdown" && markdownLineOf(text) !== "" ? ` rl-${markdownLineOf(text)}` : "";
   const node = h("p", { class: `${blank ? "rl rl-blank" : "rl"}${shape}`, "data-change": row.change });
   if (blank && row.change !== "none") node.append(hidden(blankSpoken[row.change]));
   node.append(...paint(row.pieces, tokenize));
@@ -72,10 +85,10 @@ function rowNode(row: RedlineRow, style: FileStyle, family: string | null): HTML
   return node;
 }
 
-function blockNode(block: RedlineBlock, style: FileStyle, family: string | null): HTMLElement {
+function blockNode(block: RedlineBlock, style: FileStyle, family: string | null, front: Front): HTMLElement {
   if (block.kind === "gap") return h("p", { class: "rl-gap" }, `${block.hidden} unchanged ${block.hidden === 1 ? "line" : "lines"} not shown`);
   const node = h("div", { class: "rl-rows" });
-  for (const row of block.rows) node.append(rowNode(row, style, family));
+  for (const row of block.rows) node.append(rowNode(row, style, family, front));
   return node;
 }
 
@@ -96,7 +109,8 @@ function fileNode(file: RedlineFile, imageOf: ImageOf | undefined): HTMLElement 
     return node;
   }
   const family = familyOf(file.path);
-  for (const block of file.blocks) node.append(blockNode(block, style, family));
+  const front: Front = { state: "start" };
+  for (const block of file.blocks) node.append(blockNode(block, style, family, front));
   return node;
 }
 
@@ -106,12 +120,15 @@ function redlineView(files: RedlineFile[], imageOf: ImageOf | undefined): HTMLEl
   return node;
 }
 
+export const longDiffLines = 160;
+
 const gitPath = /^diff --git a\/(.+) b\/(.+)$/;
 const hunkStart = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
   const lines = text.split("\n");
   const pre = h("pre", { class: "command diff", tabindex: 0, "aria-label": "The full diff" });
+  if (lines.length > longDiffLines) pre.dataset.long = "true";
   let family: string | null = null;
   let style: FileStyle = "code";
   let before = 0;
@@ -212,13 +229,10 @@ export function diffContent({ diff, mode, choose, cutNote, imageOf }: DiffConten
   const tooLong = files === null;
   const unreadable = files !== undefined && files !== null && files.length === 0;
   const showing: DiffMode = mode === "redline" && files !== undefined && files !== null && files.length > 0 ? "redline" : "plain";
-  const whole = showing === "redline" && (files ?? []).some((file) => file.coarse);
   return [
     diff.text !== "" && !tooLong && !unreadable ? switcher(showing, choose) : null,
     tooLong ? h("p", { class: "hint" }, "This change is too long to show as a redline.") : null,
     unreadable ? h("p", { class: "hint" }, "This diff could not be read as a document, so it is shown as a plain diff.") : null,
-    showing === "redline" ? h("p", { class: "hint" }, "Added words are underlined and removed words are struck through. A bar in the margin marks each changed line.") : null,
-    whole ? h("p", { class: "hint" }, "Some lines are too long, or too many, to compare word by word. Those show the old line struck through and the new line underlined.") : null,
     diff.text ? bodyOf(diff, showing, entry, imageOf) : null,
     diff.truncated ? h("p", { class: "hint" }, cutNote) : null,
   ];
@@ -241,7 +255,6 @@ export function diffPanel({ review, problem, kind, mode, choose, imageOf }: Diff
     "section",
     { class: "panel", "aria-label": title },
     sectionHead(title).head,
-    kind === "research" ? h("p", { class: "hint" }, "This is report.md, the file the researcher handed in. Once the task is published, the record in Records shows its sources.") : null,
     review.files.length === 0 ? h("p", { class: "hint" }, "No file differs from the base commit.") : fileList(review.files),
     ...diffContent({ diff: review, mode, choose, imageOf, cutNote: `The diff is cut here because it is long. Review the rest in the ${review.files.length > 0 && review.files.every((f) => f.in_place) ? "folder" : "branch"}.` }),
   );

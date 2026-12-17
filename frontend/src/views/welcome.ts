@@ -1,8 +1,8 @@
 import { closeFirstRun, isSessionEnded, messageOf, setTeamRuntime, submitGoal, type Goal } from "../api.ts";
 import { APP_NAME, tabTitle } from "../format.ts";
 import { personaBust } from "../bust.ts";
-import { allDone, canContinue, emptyGoalText, entryStep, exampleGoals, firstGoal, fixText, nextOf, previousOf, showsLoginNote, startBlock, stepCount, stepLabels, stepStates, steps, stepTitle, summaryOf, teamHiringDoneText, teamStartsSmallText, useForEveryone, waitText, type SetupFacts, type Step } from "../firstrunmodel.ts";
-import { runtimeChoice, runtimeKinds, runtimeLabel } from "../runtimemodel.ts";
+import { allDone, canContinue, emptyGoalText, entryStep, exampleGoals, firstGoal, fixText, nextOf, previousOf, startBlock, stepCount, stepLabels, stepStates, steps, stepTitle, summaryOf, useForEveryone, waitText, type SetupFacts, type Step } from "../firstrunmodel.ts";
+import { runtimeKinds, runtimeLabel } from "../runtimemodel.ts";
 import { announce, chip, fillSelect, h, keepFocus, sendsOnEnter } from "../dom.ts";
 import { firstLine, goalStateLabel, goalStateTone } from "../goalmodel.ts";
 import { onceKey } from "../idempotency.ts";
@@ -20,8 +20,6 @@ type Body = { nodes: (Node | string)[]; render: () => void };
 type Mounted = { stop: () => void; focusHeading: () => void };
 
 const go = (href: string) => void (window.location.hash = href);
-
-const lead = (...text: (Node | string)[]): HTMLElement => h("p", { class: "lede" }, ...text);
 
 function keepName(text: string): (Node | string)[] {
   const at = text.indexOf(APP_NAME);
@@ -93,20 +91,10 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
   skipSetup.addEventListener("click", () => void close("skipped"));
 
   function welcomeBody(): Body {
-    const parts = lead();
-    return {
-      nodes: [
-        lead(`Silly-Cone Valley is a team of AI personas that work on your repositories and folders while you watch from a floor plan. Each persona works as a ${runtimeChoice()} session, in its own git worktree of a repository or in place in a folder. The app pushes only after you approve, and each session runs as you, with your own git access.`),
-        parts,
-      ],
-      render() {
-        parts.textContent = `Setup has three short parts: check that ${runtimeChoice()} works, add a project, and give ${hostLabel()} a first goal. You can skip it at any point and open it again from Setup guide.`;
-      },
-    };
+    return { nodes: [], render() {} };
   }
 
   function runtimeBody(): Body {
-    const intro = lead();
     const blocks = runtimeKinds.map((kind) => createRuntimeBlock(store, kind, () => next.focus(), { heading: "h3" }));
     const moves = h("div", { class: "actions" });
     const moved = h("p", { class: "hint", role: "status" });
@@ -127,14 +115,13 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
       }
     };
     return {
-      nodes: [intro, moves, moved, ...blocks.map((block) => block.node)],
+      nodes: [moves, moved, ...blocks.map((block) => block.node)],
       render() {
         const offered = useForEveryone(facts());
         if (offered.join() !== shownMoves) {
           shownMoves = offered.join();
           moves.replaceChildren(...offered.map((kind) => h("button", { type: "button", onclick: () => void move(kind) }, `Use ${runtimeLabel(kind)} for everyone`)));
         }
-        intro.textContent = `Silly-Cone Valley uses the ${runtimeChoice()} you have installed and signed in to. One of them is enough.${showsLoginNote(facts()) ? " It never handles your login." : ""}`;
         for (const block of blocks) block.render();
       },
     };
@@ -148,10 +135,9 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
       missed.hidden = text === "";
       next.focus();
     }, false);
-    const intro = lead("A project is one or more git repositories or folders on this computer. Nothing in a plain folder is ever pushed.");
     let shown = "";
     return {
-      nodes: [intro, added, missed, form.form],
+      nodes: [added, missed, form.form],
       render() {
         form.render();
         const projects = facts().projects;
@@ -176,7 +162,7 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
     let submitting = false;
     let shown = "";
     let reasonShown = "";
-    const text = h("textarea", { id: "first-goal", name: "brief", rows: 4, required: true, "aria-describedby": "first-goal-help first-goal-reason first-goal-error", placeholder: exampleGoals[0] });
+    const text = h("textarea", { id: "first-goal", name: "brief", rows: 4, required: true, "aria-describedby": "first-goal-reason first-goal-error", placeholder: exampleGoals[0] });
     const projectLabel = h("label", { class: "field-label", for: "first-goal-project" }, "Project");
     const project = h("select", { id: "first-goal-project", name: "project" });
     const start = h("button", { type: "submit", class: "primary", "aria-describedby": "first-goal-reason" }, "Start goal");
@@ -201,7 +187,6 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
       project,
       h("label", { class: "field-label", for: "first-goal" }, "Your first goal"),
       text,
-      h("p", { class: "hint", id: "first-goal-help" }, "Say what you want and how you will know it works. Nothing runs until you approve the plan. Enter starts it, Shift Enter adds a line."),
       h("p", { class: "field-label example-label" }, "Or start from an example"),
       examples,
       error,
@@ -295,14 +280,12 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
       if (introShown === key) return;
       introShown = key;
       if (id === "") return intro.replaceChildren();
-      intro.replaceChildren(personaBust(store.personaOf(id) ?? { id }, "xl", "idle"), lead(`${hostSentence()} is the host. Tell ${hostLabel()} what you want done, and ${hostLabel()} proposes a plan of tasks for you to approve. Builders then work on the tasks side by side and a reviewer reads each one, once they are hired.`));
+      intro.replaceChildren(personaBust(store.personaOf(id) ?? { id }, "xl", "idle"));
     }
 
-    const small = lead();
     return {
-      nodes: [intro, small, form, started],
+      nodes: [intro, form, started],
       render() {
-        small.textContent = teamStartsSmallText(hostSentence());
         renderIntro();
         renderForm();
       },
@@ -311,19 +294,15 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
 
   function doneBody(): Body {
     const lines = h("ul", { class: "setup-summary" });
-    const intro = lead();
     const goalLink = h("p", { class: "hint" });
-    const hiring = h("p", { class: "hint" });
     let shown = "";
     return {
-      nodes: [intro, lines, hiring, goalLink, h("p", { class: "hint" }, "Open this guide again any time from Setup guide in the menu.")],
+      nodes: [lines, goalLink],
       render() {
         const current = facts();
-        hiring.textContent = teamHiringDoneText(hostLabel());
         const signature = JSON.stringify([summaryOf(current), allDone(current), hostLabel(), store.hostId()]);
         if (signature === shown) return;
         shown = signature;
-        intro.textContent = allDone(current) ? `Everything is in place. Your goal is with ${hostLabel()}, who turns it into a plan for you to approve.` : "Some parts are still open. You can finish them any time.";
         lines.replaceChildren(
           ...summaryOf(current).map((line) =>
             h("li", {}, h("strong", {}, `${line.label}: `), chip(line.done ? "Done" : "Not done", line.done ? "ok" : "idle"), " ", line.text, ...(line.fix === null ? [] : [" ", stepLink(line.fix)])),

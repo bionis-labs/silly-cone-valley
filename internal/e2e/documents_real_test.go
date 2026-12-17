@@ -127,7 +127,7 @@ func TestRealClaude_TheArchitectWritesAContractAsADocumentTaskItPassesTheDocumen
 	}
 
 	checkout := filepath.Join(base, "result")
-	shell(t, base, "git", "clone", "--quiet", "--branch", "scv/goal-"+goalID.String(), source, checkout)
+	shell(t, base, "git", "clone", "--quiet", "--branch", submitted.Branch().String(), source, checkout)
 	document, err := os.ReadFile(filepath.Join(checkout, "docs", "contract.md"))
 	require.NoError(t, err, "the document is on the goal branch")
 	t.Logf("docs/contract.md:\n%s", document)

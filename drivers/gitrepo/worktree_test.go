@@ -415,7 +415,7 @@ func TestEngineWorktreesAndBranches_ListOnlyWhatTheEngineMade(t *testing.T) {
 	gitIn(t, f.source, "worktree", "add", "--quiet", "-b", "owner-side", filepath.Join(t.TempDir(), "owners-own"))
 	unlisted := repository.Look("stray")
 	write(t, unlisted, "x.txt", "x\n")
-	_, err = f.git.OpenGoalBranch(t.Context(), mustGoal(t), repository, f.mainBase(t))
+	_, err = f.git.OpenGoalBranch(t.Context(), mustGoal(t).Branch(), repository, f.mainBase(t))
 	require.NoError(t, err)
 
 	found, err := f.git.EngineWorktrees(t.Context(), repository)
@@ -456,7 +456,7 @@ func TestOpenGoalBranch_MakesTheBranchAtTheRootBaseOnceWhateverTheNumberOfConcur
 	var wg sync.WaitGroup
 	for range 6 {
 		wg.Go(func() {
-			root, err := f.git.OpenGoalBranch(t.Context(), goal, repository, base)
+			root, err := f.git.OpenGoalBranch(t.Context(), goal.Branch(), repository, base)
 			roots <- root
 			errs <- err
 		})

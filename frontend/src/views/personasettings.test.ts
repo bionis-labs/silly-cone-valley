@@ -68,19 +68,16 @@ test("the model group shows a labelled select with four choices, the effective m
   assert.equal(select.value, "default");
   assert.equal(part(root, "settings-tier-effective").textContent, "Dinesh runs on sonnet. That is the app's own default for every role except the host and the reviewer (SCV_MODEL_BUILDER). Set that variable and restart the app to change it for all of them.");
   assert.equal(part(root, "settings-tier-source").textContent, "App default");
-  assert.equal(part(root, "settings-tier-help").textContent, "Dinesh uses the model you set for their role.");
   assert.equal(part(root, "settings-tier-save").disabled, true, "nothing to save yet");
-  assert.match(select.getAttribute("aria-describedby") ?? "", /settings-tier-help/);
   editor.close();
 });
 
-test("choosing a tier updates the help line and enables Save, which sends exactly persona.set_model and shows the new effective model", async () => {
+test("choosing a tier enables Save, which sends exactly persona.set_model and shows the new effective model", async () => {
   const { root, editor } = open();
   await page.settle();
   server.detail = detailOf(dinesh, { model_tier: "deep", model: { effective: "opus", source: "persona", setting: "model_deep" } });
 
   choose(root, "deep");
-  assert.equal(part(root, "settings-tier-help").textContent, "Dinesh always uses the deep model: slower and more thorough, and it uses more of your plan.");
   assert.equal(part(root, "settings-tier-save").disabled, false);
   part(root, "settings-tier-save").fire("click");
   await page.settle();
@@ -95,7 +92,7 @@ test("choosing a tier updates the help line and enables Save, which sends exactl
   editor.close();
 });
 
-test("the Claude setup switch starts off for the cast, says what each side means and sends exactly persona.set_setup", async () => {
+test("the Claude setup switch starts off for the cast and sends exactly persona.set_setup", async () => {
   const { root, editor } = open(dinesh, { capabilities: ["persona.set_model", "persona.set_memory", "persona.set_setup"] });
   await page.settle();
 
@@ -103,7 +100,6 @@ test("the Claude setup switch starts off for the cast, says what each side means
   assert.equal(root.find("label").find((label) => label.getAttribute("for") === "settings-setup")?.textContent, "Use my Claude setup");
   assert.equal(box.checked, false);
   assert.equal(box.disabled, false);
-  assert.equal(part(root, "settings-setup-help").textContent, "Dinesh runs without your CLAUDE.md, rules, memory and hooks, in auto mode, with your skills, plugins and permission rules. The app gives Dinesh their name, role, voice, brief and the project's own CLAUDE.md.");
   server.detail = detailOf(dinesh, { own_setup: true });
 
   box.checked = true;
@@ -113,17 +109,7 @@ test("the Claude setup switch starts off for the cast, says what each side means
   assert.deepEqual(sent(), [{ type: "persona.set_setup", payload: { persona_id: "dinesh", own_setup: true } }]);
   assert.equal(region.textContent, "Dinesh uses your Claude setup from their next run.", "the result is announced");
   assert.equal(part(root, "settings-setup-status").textContent, "");
-  assert.match(part(root, "settings-setup-help").textContent, /^Dinesh runs as your own Claude session/);
   assert.equal(fake.activeElement, box, "focus stays on the switch");
-  editor.close();
-});
-
-test("a persona the owner added has no voice from the app, only its brief", async () => {
-  const celeste: Persona = { id: "celeste", name: "Celeste", role: "host", custom: true };
-  const { root, editor } = open(celeste, { capabilities: ["persona.set_setup"], detail: detailOf(celeste, { own_setup: false }) });
-  await page.settle();
-
-  assert.equal(part(root, "settings-setup-help").textContent, "Celeste runs without your CLAUDE.md, rules, memory and hooks, in auto mode, with your skills, plugins and permission rules. The app gives Celeste their name, role, brief and the project's own CLAUDE.md.");
   editor.close();
 });
 
@@ -203,26 +189,16 @@ test("a refused model name keeps the name the owner typed, says why and puts the
   editor.close();
 });
 
-test("the host is told what a fast tier costs and what a tier never changes", async () => {
+test("the host is told what a fast tier costs", async () => {
   const { root, editor } = open(erlich);
   await page.settle();
 
   assert.equal(part(root, "settings-tier-warning").hidden, true);
-  assert.match(part(root, "settings-tier-pinned").textContent, /lede.*war room/);
-  assert.equal(part(root, "settings-tier-pinned").hidden, false);
   choose(root, "fast");
   assert.equal(part(root, "settings-tier-warning").hidden, false);
   assert.match(part(root, "settings-tier-warning").textContent, /plan/);
   choose(root, "deep");
   assert.equal(part(root, "settings-tier-warning").hidden, true);
-  editor.close();
-});
-
-test("a builder has no pinned note", async () => {
-  const { root, editor } = open();
-  await page.settle();
-
-  assert.equal(part(root, "settings-tier-pinned").hidden, true);
   editor.close();
 });
 
@@ -240,7 +216,7 @@ test("an engine without the command disables the control and says why beside it"
   editor.close();
 });
 
-test("the notes switch is a labelled checkbox that is on by default and explains itself", async () => {
+test("the notes switch is a labelled checkbox that is on by default", async () => {
   const { root, editor } = open();
   await page.settle();
 
@@ -248,8 +224,6 @@ test("the notes switch is a labelled checkbox that is on by default and explains
   assert.equal(box.getAttribute("type"), "checkbox");
   assert.equal(root.find("label").find((label) => label.getAttribute("for") === "settings-notes")?.textContent, "Let Dinesh save notes");
   assert.equal(box.checked, true);
-  assert.match(part(root, "settings-notes-help").textContent, /Dinesh can save short notes/);
-  assert.match(part(root, "settings-conversation-note").textContent, /builder conversations carry over between tasks/);
   editor.close();
 });
 
@@ -265,7 +239,6 @@ test("switching notes off sends exactly persona.set_memory, announces it and kee
   assert.deepEqual(sent(), [{ type: "persona.set_memory", payload: { persona_id: "dinesh", notes_enabled: false } }]);
   assert.equal(part(root, "settings-notes-status").textContent, "");
   assert.equal(region.textContent, "Dinesh can no longer save notes.");
-  assert.match(part(root, "settings-notes-help").textContent, /Dinesh cannot save notes/);
   assert.equal(part(root, "settings-notes").checked, false);
   assert.equal(fake.activeElement, part(root, "settings-notes"));
   editor.close();
@@ -345,7 +318,7 @@ test("closing the editor stops a late answer from touching it", async () => {
   assert.equal(region.textContent, "", "nothing is announced after the page was left");
 });
 
-test("the proposals switch is a labelled checkbox that is off by default and says what turning it on changes", async () => {
+test("the proposals switch is a labelled checkbox that is off by default", async () => {
   const { root } = open();
   await page.settle();
 
@@ -353,7 +326,6 @@ test("the proposals switch is a labelled checkbox that is off by default and say
   assert.equal(root.find("label").find((label) => label.getAttribute("for") === "settings-notes-proposals")?.textContent, "Hold Dinesh's new notes for my approval");
   assert.equal(box.checked, false);
   assert.equal(box.disabled, false);
-  assert.match(part(root, "settings-notes-proposals-help").textContent, /saved at once and Dinesh can recall it right away/);
   assert.equal(part(root, "settings-notes-waiting").hidden, true);
 });
 
@@ -369,30 +341,16 @@ test("turning proposals on sends exactly persona.set_memory with notes_proposals
   assert.deepEqual(sent(), [{ type: "persona.set_memory", payload: { persona_id: "dinesh", notes_proposals: true } }]);
   assert.equal(part(root, "settings-notes-status").textContent, "");
   assert.equal(region.textContent, "Dinesh's new notes will wait for you.");
-  assert.match(part(root, "settings-notes-proposals-help").textContent, /waits in your Inbox as a proposal.*not in their memory until you accept it/);
   assert.equal(part(root, "settings-notes-proposals").checked, true);
   assert.equal(fake.activeElement, part(root, "settings-notes-proposals"));
 });
 
-test("with notes switched off the proposals box is disabled, shows the remembered choice and says turning notes on restores it", async () => {
+test("with notes switched off the proposals box is disabled and shows the remembered choice", async () => {
   const { root } = open(dinesh, { detail: detailOf(dinesh, { notes_enabled: false, notes_mode: "off", notes_proposals: true }) });
   await page.settle();
 
   assert.equal(part(root, "settings-notes-proposals").disabled, true);
   assert.equal(part(root, "settings-notes-proposals").checked, true, "the hold is remembered, not shown as off");
-  const help = part(root, "settings-notes-proposals-help").textContent;
-  assert.match(help, /turning notes on again restores it/);
-  assert.match(help, /Notes already waiting stay waiting until you accept or reject them/);
-});
-
-test("the scope sentence says the hold covers the memory tool only, and that Claude Code's own memory is not held", async () => {
-  const plain = open(dinesh);
-  await page.settle();
-  const scope = part(plain.root, "settings-notes-scope").textContent;
-
-  assert.match(scope, /only the notes Dinesh saves with the memory tool/);
-  assert.match(scope, /task note or a blocker, still reaches their recall/);
-  assert.match(scope, /Claude Code's own memory follows your Claude settings and is not held/);
 });
 
 test("without the accept capability the proposals box is disabled with a plain sentence", async () => {
@@ -443,6 +401,5 @@ test("a model you name shows a checked name field, sends the name and never a ti
   assert.deepEqual(sent().map((call) => call.payload), [{ persona_id: "dinesh", model: "claude-haiku-4-5" }]);
   assert.equal(part(root, "settings-tier").value, "named");
   assert.equal(part(root, "settings-tier-effective").textContent, "Dinesh runs on claude-haiku-4-5. You named this model for Dinesh.");
-  assert.match(part(root, "settings-model-name-help").textContent, /If Claude Code does not know the model, the next run fails and says so\./);
   editor.close();
 });

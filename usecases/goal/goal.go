@@ -51,6 +51,7 @@ type Service struct {
 	changes       Changes
 	ships         Ships
 	opener        task.Opener
+	pulls         PullRequests
 	asks          Asks
 	afterApprove  func(ctx context.Context, a Approval) error
 	settings      Settings
@@ -138,6 +139,11 @@ func (s *Service) AsksChanged() { s.wake() }
 
 func (s *Service) WithOpener(opener task.Opener) *Service {
 	s.opener = opener
+	return s
+}
+
+func (s *Service) WithPullRequests(pulls PullRequests) *Service {
+	s.pulls = pulls
 	return s
 }
 

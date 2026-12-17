@@ -71,7 +71,7 @@ func (g goalTasks) Cancel(ctx context.Context, id string) (task.TaskView, error)
 
 type stubIntegrationGit struct{}
 
-func (stubIntegrationGit) OpenGoalBranch(_ context.Context, _ domain.GoalID, repository domain.Repository, _ domain.GitHash) (string, error) {
+func (stubIntegrationGit) OpenGoalBranch(_ context.Context, _ domain.Branch, repository domain.Repository, _ domain.GitHash) (string, error) {
 	return repository.String(), nil
 }
 
@@ -116,12 +116,13 @@ func (stubIntegrationGit) Detach(context.Context, domain.Repository, string, dom
 }
 
 type stubLander struct {
-	mu      sync.Mutex
-	err     error
-	landed  []task.LandRequest
-	entered chan struct{}
-	release chan struct{}
-	explode bool
+	mu          sync.Mutex
+	err         error
+	landed      []task.LandRequest
+	entered     chan struct{}
+	release     chan struct{}
+	explode     bool
+	pullRequest string
 }
 
 func (l *stubLander) Land(ctx context.Context, req task.LandRequest) (task.LandResult, error) {
@@ -142,7 +143,7 @@ func (l *stubLander) Land(ctx context.Context, req task.LandRequest) (task.LandR
 		return task.LandResult{}, l.err
 	}
 	l.landed = append(l.landed, req)
-	landing, err := domain.ParseLanding(req.Branch, "", "https://github.com/o/r/compare/main...goal")
+	landing, err := domain.ParseLanding(req.Branch, l.pullRequest, "https://github.com/o/r/compare/main...goal")
 	return task.LandResult{Landing: landing, Note: "gh is not installed, so no pull request was opened"}, err
 }
 
@@ -404,7 +405,7 @@ func TestGoalSubmit_PlansANewGoalOnceAndTheListShowsIt(t *testing.T) {
 	submitted := decode[commandResult[goalShape]](t, first).Result
 	require.Equal(t, "planning", submitted.State)
 	require.Equal(t, project.ID, submitted.ProjectID)
-	require.Equal(t, "scv/goal-"+submitted.ID, submitted.Branch)
+	require.Equal(t, "scv/add-a-version-endpoint-"+submitted.ID[:8], submitted.Branch)
 	listed := h.goals(t)
 	require.Len(t, listed.Goals, 1, "a replayed key does not submit a second goal")
 	require.Equal(t, submitted.ID, listed.Goals[0].ID)
@@ -618,12 +619,12 @@ func TestGoalShip_PushesOnceAndAnswersWithTheGoalAndTheNote(t *testing.T) {
 	require.Equal(t, "shipped", shipped.Goal.State)
 	require.Len(t, shipped.Goal.Landings, 1)
 	require.Equal(t, "repo", shipped.Goal.Landings[0].Root)
-	require.Equal(t, "scv/goal-"+ready.ID, shipped.Goal.Landings[0].Branch)
+	require.Equal(t, ready.Branch, shipped.Goal.Landings[0].Branch)
 	require.Equal(t, "https://github.com/o/r/compare/main...goal", shipped.Goal.Landings[0].Compare)
 	require.Empty(t, shipped.Goal.Landings[0].PullRequest)
 	require.Equal(t, "gh is not installed, so no pull request was opened", shipped.Note)
 	require.Len(t, h.floor.lander.landed, 1)
-	require.Equal(t, "scv/goal-"+ready.ID, h.floor.lander.landed[0].Branch.String())
+	require.Equal(t, ready.Branch, h.floor.lander.landed[0].Branch.String())
 	require.Equal(t, "conflict", h.code(t, h.goalCommand(t, "goal.ship", ready.ID), http.StatusConflict))
 	require.Len(t, h.floor.lander.landed, 1, "a second ship pushes nothing")
 }

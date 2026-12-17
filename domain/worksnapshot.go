@@ -163,6 +163,7 @@ func (t Task) checkGoalFields() error {
 
 type GoalSnapshot struct {
 	ID           GoalID
+	Branch       string
 	ProjectID    ProjectID
 	Brief        string
 	RootBases    []RootCommit
@@ -184,7 +185,7 @@ type GoalSnapshot struct {
 
 func (g Goal) Snapshot() GoalSnapshot {
 	return GoalSnapshot{
-		ID: g.id, ProjectID: g.project, Brief: g.brief.String(), RootBases: slices.Clone(g.rootBases), State: g.state, Plan: g.plan.Input(),
+		ID: g.id, Branch: g.branch.String(), ProjectID: g.project, Brief: g.brief.String(), RootBases: slices.Clone(g.rootBases), State: g.state, Plan: g.plan.Input(),
 		Problem: g.problem, Note: g.note, Tasks: slices.Clone(g.tasks), Landings: slices.Clone(g.landings),
 		AutoChecked: g.check.checked, AutoReason: g.check.reason, AutoCheckAt: g.checkedAt, HeldUntil: g.heldUntil, ApprovedBy: g.approvedBy, ApprovalNote: g.approval,
 		Reply: g.reply, PlanAsked: g.planAsked,
@@ -199,8 +200,14 @@ func RestoreGoal(s GoalSnapshot) (Goal, error) {
 	if err != nil {
 		return Goal{}, err
 	}
+	branch := s.ID.Branch()
+	if s.Branch != "" {
+		if branch, err = ParseBranch(s.Branch); err != nil {
+			return Goal{}, err
+		}
+	}
 	g := Goal{
-		id: s.ID, project: s.ProjectID, brief: brief, rootBases: slices.Clone(s.RootBases), state: s.State,
+		id: s.ID, branch: branch, project: s.ProjectID, brief: brief, rootBases: slices.Clone(s.RootBases), state: s.State,
 		problem: s.Problem, note: s.Note, tasks: slices.Clone(s.Tasks), landings: slices.Clone(s.Landings),
 		check: AutoApprovalVerdict{checked: s.AutoChecked, reason: s.AutoReason}, checkedAt: s.AutoCheckAt, heldUntil: s.HeldUntil, approvedBy: s.ApprovedBy, approval: s.ApprovalNote,
 		reply: s.Reply, planAsked: s.PlanAsked,

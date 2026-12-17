@@ -20,7 +20,7 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
   const heading = h("h2", { class: "share-title", id: "share-pane-title", tabindex: -1 });
   const meta = h("p", { class: "hint share-meta" });
   const note = h("p", { class: "share-note", hidden: true });
-  const closeButton = h("button", { type: "button", class: "quiet", id: "share-close" }, "Close");
+  const closeButton = h("button", { type: "button", class: "quiet pane-close", id: "share-close" }, "Close");
   const removeButton = h("button", { type: "button", class: "quiet-danger", id: "share-remove" }, "Remove");
   const confirmText = h("p", { class: "hint" }, removeWarning);
   const confirmYes = h("button", { type: "button", class: "danger", id: "share-remove-yes" }, "Remove share");
@@ -30,7 +30,7 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
   const tabs = h("div", { class: "share-tabs", role: "tablist", "aria-label": "Files in this share" });
   const panel = h("div", { class: "share-panel", id: "share-panel", role: "tabpanel", tabindex: -1 });
   const element = h("aside", { class: "share-pane", "aria-labelledby": "share-pane-title", hidden: true });
-  const content = [h("div", { class: "ask-panel-head" }, heading, h("div", { class: "actions" }, removeButton, closeButton)), meta, note, confirmRow, problem, tabs, panel];
+  const content = [h("div", { class: "ask-panel-head" }, heading, h("div", { class: "actions" }, closeButton)), meta, note, tabs, panel, problem, confirmRow, h("div", { class: "actions share-foot" }, removeButton)];
 
   let current: Share | null = null;
   const isPicture = (file: ShareFile) => ["image", "svg"].includes(viewOf(file));
@@ -58,7 +58,7 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
     tabs.hidden = share.files.length < 2;
     tabs.replaceChildren(
       ...share.files.map((file, at) => {
-        const tab = h("button", { type: "button", class: "share-tab", role: "tab", id: `share-tab-${at}`, "aria-controls": "share-panel", "aria-selected": "false", tabindex: -1 }, file.name);
+        const tab = h("button", { type: "button", class: "share-tab", role: "tab", id: `share-tab-${at}`, "aria-controls": "share-panel", "aria-selected": "false", tabindex: -1, title: file.name }, file.name);
         tab.addEventListener("click", () => void show(at));
         tab.addEventListener("keydown", (event) => {
           const last = share.files.length - 1;

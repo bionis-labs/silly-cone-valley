@@ -50,7 +50,7 @@ export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecid
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const allow = h("button", { type: "button", class: "primary" }, "Allow once");
   const forTask = approval.keeps.includes("task") ? h("button", { type: "button" }, "Allow for this task") : null;
-  const always = approval.keeps.includes("always") ? h("button", { type: "button" }, "Always allow") : null;
+  const always = approval.keeps.includes("always") ? h("button", { type: "button", class: "quiet-warning" }, "Always allow") : null;
   const deny = h("button", { type: "button", class: "quiet-danger" }, "Deny");
   const buttons = [allow, forTask, always, deny].filter((button) => button !== null);
   const send = sender(approval, buttons, problem, onDecided, store);
@@ -143,16 +143,15 @@ function allowedText(keep: ApprovalKeep | undefined, name: string): string {
   return `Allowed once for ${name}.`;
 }
 
-function keepHint(approval: Approval): HTMLElement {
-  if (approval.keeps.length === 0) {
-    return h("p", { class: "hint" }, "This comes from a regular Claude session. Allow it once. Your own Claude settings are where Always allow lives.");
-  }
-  const lines = [`The rule Claude Code offers: ${approval.rules.map(visible).join(", ")}.`];
-  if (approval.keeps.includes("task")) lines.push("Allow for this task gives the rule to this task's later runs too, until the task ends.");
+function keepHint(approval: Approval): HTMLElement | null {
+  if (approval.keeps.length === 0) return null;
+  const rules = approval.rules.flatMap((rule, at) => [...(at === 0 ? [] : [", "]), h("code", { class: "mono" }, visible(rule))]);
+  const lines: (Node | string)[][] = [["The rule Claude Code offers: ", ...rules, "."]];
+  if (approval.keeps.includes("task")) lines.push(["Allow for this task gives the rule to this task's later runs too, until the task ends."]);
   if (approval.keeps.includes("always")) {
-    lines.push("Always allow has Claude Code write the rule to the repository's .claude/settings.local.json, so no Claude Code session in it asks again, yours included.");
+    lines.push(["Always allow has Claude Code write the rule to the repository's ", h("code", { class: "mono" }, ".claude/settings.local.json"), ", so no Claude Code session in it asks again, yours included."]);
   }
-  return h("div", { class: "hint" }, ...lines.map((line) => h("p", {}, line)));
+  return h("div", { class: "hint" }, ...lines.map((line) => h("p", {}, ...line)));
 }
 
 export function refreshExpiries(root: ParentNode) {

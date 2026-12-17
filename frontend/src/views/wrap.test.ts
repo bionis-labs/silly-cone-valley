@@ -139,3 +139,16 @@ test("a partial read says the counts may be low", async () => {
   assert.ok(textOf(host).includes("Only part of this week was read"));
   stop();
 });
+
+test("a room row has its own cells for name, who and outcome, and the Always Blue block has no line break", async () => {
+  const { host, stop } = open({ ...wire, longest: { streak: 9, players: ["dinesh", "gilfoyle"], at: "2026-11-03T15:00:00Z", this_week: true } });
+  await page.settle();
+
+  const row = host.find("li").find((item) => item.className === "row wrap-room")!;
+  assert.deepEqual(row.children.map((node) => (node as TestElement).className.split(" ")[0]), ["row-title", "row-meta", "chip"]);
+  assert.equal(row.find("a")[0].getAttribute("title"), row.find("a")[0].textContent);
+  assert.equal(host.find("br").length, 0);
+  const blue = host.find("p").find((node) => node.className === "wrap-blue")!;
+  assert.deepEqual(blue.children.map((node) => (node as TestElement).tag), ["strong", "span"]);
+  stop();
+});

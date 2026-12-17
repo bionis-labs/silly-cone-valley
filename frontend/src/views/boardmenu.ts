@@ -109,7 +109,7 @@ export function createMoveMenu(store: Store, hooks: MenuHooks) {
       [
         h("label", { class: "field-label", for: "move-persona" }, "Person"),
         select,
-        chosen === undefined ? h("p", { class: "hint" }, available.length === 0 ? `Nobody on the team has the ${current.role || "builder"} role.` : `Every ${current.role || "builder"} is busy. Try again when one finishes.`) : h("p", { class: "hint" }, "The persona works in its own git worktree of the project, on its own branch, so its work stays off your current branch."),
+        chosen === undefined ? h("p", { class: "hint" }, available.length === 0 ? `Nobody on the team has the ${current.role || "builder"} role.` : `Every ${current.role || "builder"} is busy. Try again when one finishes.`) : null,
         h("div", { class: "actions" }, go, back),
       ],
       chosen === undefined ? back : select,

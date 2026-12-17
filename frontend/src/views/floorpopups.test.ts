@@ -493,3 +493,11 @@ test("pressing Alt while the pointer already rests on a person shows the peek wi
   }
   assert.fail("no person was found under the pointer");
 });
+
+test("a popup's close button comes first, so it can stay at the top while the popup scrolls", () => {
+  const h = open();
+  for (const kind of ["menu", "details", "help", "hire"]) {
+    const popup = popupOf(h.host, kind);
+    assert.equal(popup.children[0], byClass(popup, "button", "floor-popup-close")[0], kind);
+  }
+});

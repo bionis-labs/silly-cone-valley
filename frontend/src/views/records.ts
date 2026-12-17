@@ -41,8 +41,11 @@ function later(run: () => void) {
   };
 }
 
-const knowledgeLink = (count: number): HTMLElement =>
-  h("a", { id: "records-type-knowledge", class: "type-tab link-button", href: hrefOf.knowledge() }, "Knowledge", " ", h("span", { class: "count-quiet" }, String(count)));
+const knowledgeLink = (): { node: HTMLElement; show: (count: number) => void } => {
+  const count = h("span", { class: "count-quiet" }, "0");
+  const node = h("a", { id: "records-knowledge", class: "link-button", href: hrefOf.knowledge() }, "Knowledge", " ", count);
+  return { node, show: (value) => { count.textContent = String(value); } };
+};
 
 const typeChip = (type: string): HTMLElement => chip(recordTypeLabel(type), "idle");
 
@@ -77,21 +80,17 @@ function row(entry: RecordEntry, store: Store): HTMLElement {
   return h(
     "li",
     { class: "record-row" },
-    h("a", { class: readable ? "row-title" : "row-title mono", href: hrefOf.record(entry.id) }, bdi(titleOf(entry))),
+    h("a", { class: readable ? "row-title" : "row-title mono", href: hrefOf.record(entry.id), title: titleOf(entry) }, bdi(titleOf(entry))),
     h("span", { class: "chips" }, typeChip(entry.type), readable ? null : chip("Can't be read", "danger"), status),
-    h(
-      "span",
-      { class: "row-meta meta" },
-      entry.author === "" ? null : bdi(authorLabel(entry.author, (id) => store.nameOf(id))),
-      entry.author !== "" && entry.created !== "" ? " · " : null,
-      entry.created === "" ? null : h("time", { datetime: entry.created }, dateTime(entry.created)),
-    ),
+    entry.author === "" ? null : h("span", { class: "row-meta author" }, bdi(authorLabel(entry.author, (id) => store.nameOf(id)))),
+    entry.created === "" ? null : h("time", { class: "row-meta when", datetime: entry.created }, dateTime(entry.created)),
     entry.snippet === "" ? null : h("p", { class: "snippet" }, marks.before, marks.match === "" ? null : h("mark", {}, marks.match), marks.after),
     readable || entry.problem === "" ? null : h("p", { class: "row-meta problem" }, entry.problem),
   );
 }
 
-export function mountRecords(host: HTMLElement, store: Store): () => void {
+export function mountRecords(host: HTMLElement, store: Store, writtenBy = ""): () => void {
+  if (writtenBy !== "") remembered = { ...emptyQuery(), author: writtenBy };
   let query: RecordsQuery = { ...remembered };
   let listingQuery: RecordsQuery = query;
   let listing: RecordsListing | null = null;
@@ -121,9 +120,10 @@ export function mountRecords(host: HTMLElement, store: Store): () => void {
     summary,
   );
   const tabs = h("div", { class: "type-tabs", role: "group", "aria-label": "Type" });
+  const knowledge = knowledgeLink();
   const standupNow = h("button", { type: "button", id: "standup-now", class: "primary", hidden: true }, "Standup now");
   const standupProblem = h("p", { class: "field-error", role: "alert", hidden: true });
-  const head = pageHead({ title: "Records", purpose: "Notes, decisions and standups, written down as the team works. Each is a Markdown file you can read and edit anywhere.", actions: [h("a", { class: "link-button", id: "records-wrap", href: hrefOf.wrap() }, "Weekly wrap"), standupNow] });
+  const head = pageHead({ title: "Records", actions: [knowledge.node, h("a", { class: "link-button", id: "records-wrap", href: hrefOf.wrap() }, "Weekly wrap"), standupNow] });
   const notices = h("div", { class: "record-notices" });
   const stateBox = h("div", { class: "records-state", hidden: true });
   const list = h("ul", { class: "rows record-rows", "aria-label": "Records", "data-arrivals": "records" });
@@ -154,11 +154,12 @@ export function mountRecords(host: HTMLElement, store: Store): () => void {
     item.value = query.item;
     itemField.hidden = goals.length === 0 && query.item === "";
     status.value = query.status;
+    knowledge.show(listing?.counts.knowledge ?? 0);
     const next = typeTabs(listing?.counts ?? null, query.type);
-    const key = JSON.stringify([next, listing?.counts.knowledge ?? 0]);
+    const key = JSON.stringify(next);
     if (key === shownTabs) return;
     shownTabs = key;
-    keepFocus(tabs, () => tabs.replaceChildren(...next.map(tabNode), knowledgeLink(listing?.counts.knowledge ?? 0)));
+    keepFocus(tabs, () => tabs.replaceChildren(...next.map(tabNode)));
   }
 
   function tabNode(tab: TypeTab): HTMLElement {
@@ -243,7 +244,7 @@ export function mountRecords(host: HTMLElement, store: Store): () => void {
     list.hidden = records.length === 0;
     const path = listing?.vault ?? "";
     vault.hidden = path === "";
-    vault.replaceChildren("Vault folder: ", h("span", { class: "path mono" }, path), ". Open it in Obsidian or any editor. Your edits are committed as you.");
+    vault.replaceChildren("Vault folder: ", h("span", { class: "path mono" }, path));
   }
 
   async function load(announceResult: boolean) {
@@ -341,7 +342,7 @@ function stripNode(items: StripItem[]): HTMLElement {
     "dl",
     { class: "record-facts" },
     ...items.map((item) => {
-      const value: Child = item.time ? h("time", { datetime: item.time }, dateTime(item.time)) : item.href ? h("a", { href: item.href }, bdi(item.text)) : bdi(item.text);
+      const value: Child = item.time ? h("time", { datetime: item.time }, dateTime(item.time)) : item.tone ? chip(item.text, item.tone) : item.href ? h("a", { href: item.href, title: item.text, class: item.mono ? "mono" : undefined }, bdi(item.text)) : bdi(item.text);
       return h("div", {}, h("dt", {}, item.label), h("dd", {}, value));
     }),
   );
@@ -376,15 +377,12 @@ export function historyNode(detail: Pick<RecordDetail, "history" | "history_prob
               "Changes",
             );
             button.addEventListener("click", () => changes.toggle(rev.commit));
+            const subject = revisionSubject(rev);
             return h(
               "li",
               {},
               h("time", { datetime: rev.at }, dateTime(rev.at)),
-              " ",
-              h("strong", {}, bdi(authorLabel(rev.author, nameOf))),
-              ": ",
-              bdi(revisionSubject(rev)),
-              " ",
+              h("span", { class: "rev-what", title: subject }, h("strong", {}, bdi(authorLabel(rev.author, nameOf))), ": ", bdi(subject)),
               h("code", { class: "mono" }, shortHash(rev.commit)),
               button,
               open && changes.state !== null ? changesPanel(changes.state, changes.diff, changes) : null,
@@ -399,6 +397,7 @@ export function mountRecord(host: HTMLElement, store: Store, id: string): () => 
   const sourceButton = h("button", { type: "button", id: "record-source" }, "Show source");
   const editButton = h("button", { type: "button", id: "record-edit" }, "Edit");
   const head = pageHead({ title: "Loading…", actions: [sourceButton, editButton] });
+  head.className = "page-head record-head";
   const title = head.querySelector<HTMLElement>("h1")!;
   const headActions = head.children[head.children.length - 1] as HTMLElement;
   const chips = h("div", { class: "chips" });
@@ -564,14 +563,20 @@ export function mountRecord(host: HTMLElement, store: Store, id: string): () => 
               )
             : bodyNode(detail, showSource);
         const notice = researchNotice(detail);
+        const present = (nodes: (HTMLElement | null)[]) => nodes.filter((node): node is HTMLElement => node !== null);
         return [
-          strip.length === 0 ? null : stripNode(strip),
-          notice === null ? null : h("p", { class: "record-notice", "data-tone": notice.tone, id: "research-notice" }, notice.text),
-          editor !== null ? editor.node : raw,
-          sourcesSection(sourceRows(detail.sources), sourcesState, sourceHandlers),
-          linkedFrom(detail),
-          historySlotNode(detail),
-        ].filter((node): node is HTMLElement => node !== null);
+          h(
+            "div",
+            { class: "record-main" },
+            ...present([
+              notice === null ? null : h("p", { class: "record-notice", "data-tone": notice.tone, id: "research-notice" }, notice.text),
+              editor !== null ? editor.node : raw,
+              sourcesSection(sourceRows(detail.sources), sourcesState, sourceHandlers),
+              historySlotNode(detail),
+            ]),
+          ),
+          h("aside", { class: "record-side", "aria-label": "About this record" }, ...present([strip.length === 0 ? null : stripNode(strip), linkedFrom(detail)])),
+        ];
       }
     }
   }

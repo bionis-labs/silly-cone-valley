@@ -2,7 +2,7 @@ import { ApiError, acceptSuggestion, dismissSuggestion, fetchThread, isGone, mes
 import { markerText, parseAskCard, type Ask } from "../askmodel.ts";
 import { announce, bdi, chip, h, keepFocus, type Child } from "../dom.ts";
 import { firstLine, goalStateLabel, goalStateTone, goalTaskStateLabel, progressOf, progressText } from "../goalmodel.ts";
-import { timeOfDay, verdictLabel } from "../format.ts";
+import { dayKey, dayLabel, fullDateTime, minuteOfDay, verdictLabel } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
 import { markdownBody } from "../markdown.ts";
 import { imageRefs } from "./imageref.ts";
@@ -32,6 +32,10 @@ import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventT
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
 
+const timeNode = (at: string): HTMLElement => h("time", { datetime: at, title: fullDateTime(at) }, minuteOfDay(at));
+
+const dayDivider = (at: string, nowMs: number): HTMLElement => h("li", { class: "day-divider" }, h("time", { datetime: at }, dayLabel(at, nowMs)));
+
 const named = (linked: boolean, href: string, label: Child): HTMLElement => (linked ? h("a", { href }, label) : h("span", {}, label));
 
 function goalCard({ goal }: Extract<ThreadItem, { kind: "goal" }>, host: string, stop: (goal: Goal) => HTMLButtonElement, roots: readonly Root[], linked: boolean): HTMLElement {
@@ -46,7 +50,7 @@ function goalCard({ goal }: Extract<ThreadItem, { kind: "goal" }>, host: string,
     h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), goal.total > 0 ? h("span", { class: "row-meta" }, progressText(progressOf(goal, [], roots))) : null),
     planning ? h("p", { class: "row-meta", role: "status" }, `${planning.title}. ${planning.text}`) : null,
     goal.problem && goal.state === "planning" ? h("p", { class: "field-error" }, goal.problem) : null,
-    until ? h("p", { class: "row-meta hold-time" }, holdCountdown(until), ". Stop keeps the plan here for you.") : null,
+    until ? h("p", { class: "row-meta hold-time" }, holdCountdown(until), ".") : null,
     until ? h("div", { class: "actions" }, stop(goal)) : null,
     approvedAutomatically(goal) ? h("p", { class: "row-meta approval-note" }, goal.auto_approval.note) : null,
   );
@@ -93,7 +97,7 @@ function askLine(item: Extract<ThreadItem, { kind: "ask" }>, who: string, known:
         : waiting && needsHref !== null
           ? h("a", { href: needsHref }, card.kind === "plan" ? "Review the plan" : "Answer")
           : null;
-  return h("li", { class: "step is-ask", "data-state": waiting ? "open" : "closed" }, item.at ? h("time", { datetime: item.at }, timeOfDay(item.at)) : null, h("span", { class: "line" }, bdi(markerText(card, who, known, nameOf))), " ", action);
+  return h("li", { class: "step is-ask", "data-state": waiting ? "open" : "closed" }, item.at ? timeNode(item.at) : null, h("span", { class: "line" }, bdi(markerText(card, who, known, nameOf))), " ", action);
 }
 
 function shareLine(raw: unknown, who: string, known: Share | undefined, open: ((share: Share) => void) | null): HTMLElement | null {
@@ -118,7 +122,7 @@ function shareCard(share: Share, who: string): HTMLElement {
 }
 
 function compactionLine(item: ThreadItem): HTMLElement {
-  return h("li", { class: "step is-notice" }, item.at ? h("time", { datetime: item.at }, timeOfDay(item.at)) : null, h("span", { class: "line" }, compactionText(item.text)));
+  return h("li", { class: "step is-notice" }, item.at ? timeNode(item.at) : null, h("span", { class: "line" }, compactionText(item.text)));
 }
 
 function messageNode(item: ThreadItem, who: string, phone: boolean): HTMLElement {
@@ -127,7 +131,7 @@ function messageNode(item: ThreadItem, who: string, phone: boolean): HTMLElement
   return h(
     "li",
     { class: `msg ${mine ? "owner" : "assistant"}${queued ? " queued" : ""}` },
-    h("p", { class: "who" }, mine ? "You" : who, item.at ? " " : null, item.at ? h("time", { datetime: item.at }, timeOfDay(item.at)) : null, queued ? " " : null, queued ? chip("Queued", "signal") : null),
+    h("p", { class: "who" }, mine ? "You" : who, item.at ? " " : null, item.at ? timeNode(item.at) : null, queued ? " " : null, queued ? chip("Queued", "signal") : null),
     mine ? h("p", { class: "said" }, item.text) : markdownBody(item.text, "said md", { link: phone ? undefined : webLinks, image: imageRefs(item.run_id) }),
     queued ? h("p", { class: "row-meta" }, `Waits until ${who}'s current run ends.`) : null,
   );
@@ -405,7 +409,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     const hostName = store.hostName();
     const markers = thread.items.flatMap((item) => (item.kind === "ask" ? [item.ask.id] : []));
     const sharedIds = thread.items.flatMap((item) => (item.kind === "share" ? [shareIdOf(item.share)] : []));
-    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items);
+    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items) + new Date(store.now()).toDateString();
     if (signature !== shown) {
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));
@@ -427,7 +431,14 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       const noted = new Map<string, HTMLElement[]>();
       for (const group of notes) noted.set(`${group.index}:${group.before}`, group.calls.map(noteLine));
       const around = (slot: string): HTMLElement[] => [lines.get(slot), ...(noted.get(slot) ?? [])].filter((node): node is HTMLElement => node !== undefined);
-      const nodes = [...placed.flatMap(({ node }, index) => [...around(`${index}:true`), node, ...around(`${index}:false`)]), ...around(`${placed.length}:true`), ...around(`${placed.length}:false`)];
+      const nowMs = store.now();
+      let day = "";
+      const dividerFor = (at: string | null): HTMLElement[] => {
+        if (!at || dayKey(at) === day) return [];
+        day = dayKey(at);
+        return [dayDivider(at, nowMs)];
+      };
+      const nodes = [...placed.flatMap(({ item, node }, index) => [...dividerFor(item.at), ...around(`${index}:true`), node, ...around(`${index}:false`)]), ...around(`${placed.length}:true`), ...around(`${placed.length}:false`)];
       const note = skippedRuns(anchors) > 0 ? [h("li", { class: "calls-note step is-notice" }, skippedText)] : [];
       keepFocus(list, () => list.replaceChildren(...note, ...nodes, pending.node, reply.node));
       minimap?.update(placed.map(({ item, node }): MinimapEntry => ({ kind: item.kind, runId: item.run_id, node })));

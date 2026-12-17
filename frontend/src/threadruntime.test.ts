@@ -32,6 +32,6 @@ test("a real lane pause keeps the lane's wording", () => {
 test("a message that would queue while Claude Code cannot be used gets the same hint, a live run keeps its own", () => {
   assert.equal(sendHint(thread(), true), "Claude Code cannot be used right now. Your message waits and is sent once it works again. Fix it on the Floor.");
   assert.match(sendHint(thread({ live: true, chat: true, takes_messages: true, turn_running: true }), true), /goes into that turn/);
-  assert.match(sendHint(thread(), false), /Shift Enter/);
-  assert.match(sendHint(thread()), /Shift Enter/);
+  assert.equal(sendHint(thread(), false), "");
+  assert.equal(sendHint(thread()), "");
 });

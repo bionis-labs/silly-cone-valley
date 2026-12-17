@@ -55,7 +55,7 @@ export function knowledgeEditor(input: KnowledgeEditorInput): KnowledgeEditor {
 
   const level = h("select", { id: editIds.level });
   const title = h("input", { id: editIds.title, type: "text", autocomplete: "off", "aria-describedby": `${editIds.title}-count ${editIds.problem}` });
-  const when = h("input", { id: editIds.when, type: "text", autocomplete: "off", "aria-describedby": `${editIds.when}-count ${editIds.when}-hint` });
+  const when = h("input", { id: editIds.when, type: "text", autocomplete: "off", "aria-describedby": `${editIds.when}-count` });
   const text = h("textarea", { id: editIds.text, rows: 10, spellcheck: true, class: "mono", "aria-describedby": `${editIds.text}-count ${editIds.problem}` });
   const inputs: Record<Field, HTMLInputElement | HTMLTextAreaElement> = { title, when, text };
   const counts: Record<Field, HTMLElement> = {
@@ -88,9 +88,8 @@ export function knowledgeEditor(input: KnowledgeEditorInput): KnowledgeEditor {
       h("label", { class: "field-label", for: editIds.when }, "When it matters (optional)"),
       when,
       counts.when,
-      h("p", { class: "hint", id: `${editIds.when}-hint` }, "One line that tells a run when to read this entry."),
     ),
-    h("div", { class: "field" }, h("label", { class: "field-label", for: editIds.text }, "Text"), text, counts.text, h("p", { class: "hint" }, "Plain text with Markdown.")),
+    h("div", { class: "field" }, h("label", { class: "field-label", for: editIds.text }, "Text"), text, counts.text),
     problem,
     existing,
     overwrite,

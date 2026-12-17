@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { RuntimeCheck, RuntimeState, FirstRunState } from "./api.ts";
 import {
   allDone, canContinue, runtimeReady, runtimeStatus, emptyGoalText, entryStep, exampleGoals, firstGoal, fixText, needsFirstProject, nextOf, parseStep, previousOf, redirectsToSetup,
-  setupGate, showsLoginNote, useForEveryone, startBlock, stepCount, stepTitle, steps, summaryOf, teamHiringDoneText, teamStartsSmallText, type SetupFacts, type Step,
+  setupGate, useForEveryone, startBlock, stepCount, stepTitle, steps, summaryOf, type SetupFacts, type Step,
 } from "./firstrunmodel.ts";
 import { goal, okClaude, projectAt, rootAt } from "./testing/floorkit.ts";
 
@@ -209,13 +209,6 @@ test("the first goal is the first one the engine lists, not the newest", () => {
   assert.equal(firstGoal(facts()), undefined);
 });
 
-test("the login sentence is left out while the check says not signed in, because the banner says it", () => {
-  assert.equal(showsLoginNote(facts()), true);
-  assert.equal(showsLoginNote(facts({ runtime: claude("missing") })), true);
-  assert.equal(showsLoginNote(facts({ runtime: claude("not_signed_in") })), false);
-  assert.equal(showsLoginNote(facts({ runtime: undefined })), true);
-});
-
 test("hostile text in a project name or a goal stays text in the summary", () => {
   const hostile = projectAt("p", "<img src=x onerror=alert(1)>", rootAt("/r", "</b>"));
   const lines = summaryOf(facts({ projects: [hostile], goals: [goal("g", { brief: "<script>boom()</script>" })] }));
@@ -229,15 +222,6 @@ test("the words a person reads avoid the product's internal terms and money", ()
     ...summaryOf(facts()).map((line) => line.text), ...Object.values(fixText), ...(steps as readonly Step[]).map((step) => stepTitle(step, "Erlich", facts())),
   ];
   for (const text of words) assert.doesNotMatch(text, /\blane\b|\$|\bdollars?\b|\bcost\b/i, text);
-});
-
-test("the two sentences about hiring name the host, say who hires and stay free of money and internal terms", () => {
-  for (const text of [teamStartsSmallText("Erlich"), teamHiringDoneText("Erlich")]) {
-    assert.doesNotMatch(text, /\blane\b|\$|\bdollars?\b|\bcost/i, text);
-    assert.match(text, /Erlich/);
-  }
-  assert.match(teamStartsSmallText("Gavin"), /^The team starts small: just you and Gavin\./);
-  assert.match(teamHiringDoneText("Erlich"), /Approve and hire/);
 });
 
 test("Codex alone is enough to connect an agent: the step passes, the goal can start and the summary says which one is ready", () => {

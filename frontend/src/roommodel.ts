@@ -179,9 +179,19 @@ export function needText(room: Pick<Room, "topic">): string {
 
 export const overruleNote = "An overrule applies from the task's next start. Stop the task and start it again to apply it now.";
 
-export function usageLine(rooms: RoomsUsage): string {
-  if (rooms.opened === 0 && rooms.runs === 0) return "No war room opened in this period.";
-  return `${rooms.opened} opened, ${rooms.decided} decided, ${rooms.to_you} sent to you, ${rooms.closed} closed. Their turns used ${rooms.runs} ${rooms.runs === 1 ? "run" : "runs"}, ${tokens(rooms.input_tokens)} tokens in and ${tokens(rooms.output_tokens)} out.`;
+export const noRoomsUsageText = "No war room opened in this period.";
+
+export function roomsUsageFacts(rooms: RoomsUsage): { label: string; value: string }[] {
+  if (rooms.opened === 0 && rooms.runs === 0) return [];
+  return [
+    { label: "Opened", value: String(rooms.opened) },
+    { label: "Decided", value: String(rooms.decided) },
+    { label: "Sent to you", value: String(rooms.to_you) },
+    { label: "Closed", value: String(rooms.closed) },
+    { label: "Runs used", value: String(rooms.runs) },
+    { label: "Tokens in", value: tokens(rooms.input_tokens) },
+    { label: "Tokens out", value: tokens(rooms.output_tokens) },
+  ];
 }
 
 export const canDecide = (room: Pick<Room, "state">): boolean => room.state !== "closed";

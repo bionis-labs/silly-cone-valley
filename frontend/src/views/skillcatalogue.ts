@@ -3,12 +3,10 @@ import { visible } from "../format.ts";
 import {
   catalogueCountText,
   catalogueGroups,
-  catalogueIntro,
   catalogueRoles,
   rolesText,
   roleTitle,
   tierWord,
-  userRunNote,
   type CatalogueBy,
   type CatalogueGroup,
   type CatalogueSkill,
@@ -43,7 +41,7 @@ export function createCatalogue(store: Store, review: (request: SkillRequest, op
     h("div", { class: "field" }, h("label", { for: "catalogue-by" }, "Group by"), groupBy),
     h("div", { class: "field" }, h("label", { for: "catalogue-role" }, "Recommended for"), roleSelect),
   );
-  const body = h("div", { class: "catalogue" }, h("p", { class: "hint" }, catalogueIntro), controls, count, groups);
+  const body = h("div", { class: "catalogue" }, controls, count, groups);
 
   function rowOf({ entry, tier }: CatalogueGroup["entries"][number], showTier: boolean): HTMLElement {
     const core = entry.roles.filter((r) => r.tier === "core").map((r) => r.role);
@@ -61,7 +59,7 @@ export function createCatalogue(store: Store, review: (request: SkillRequest, op
         { class: "skill-main" },
         h("p", { class: "skill-title" }, h("code", { class: "mono" }, entry.name), " ", ...(entry.installed ? [chip("In the library", "idle")] : []), ...(showTier && tier !== null ? [" ", chip(tierWord(tier), tier === "core" ? "signal" : "idle")] : [])),
         h("p", {}, visible(entry.description)),
-        h("p", { class: "row-meta" }, ...[core.length > 0 ? `Recommended for ${rolesText(core)}.` : "", also.length > 0 ? ` Also offered to ${rolesText(also)}.` : "", entry.user_run ? ` ${userRunNote}` : ""]),
+        h("p", { class: "row-meta" }, ...[core.length > 0 ? `Recommended for ${rolesText(core)}.` : "", also.length > 0 ? ` Also offered to ${rolesText(also)}.` : ""]),
       ),
       h("div", { class: "skill-buttons" }, ...(entry.installed ? [] : [button])),
       problem === undefined ? null : h("p", { class: "field-error skill-problem", role: "alert" }, problem),

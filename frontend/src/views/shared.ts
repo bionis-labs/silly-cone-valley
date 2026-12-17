@@ -57,10 +57,16 @@ export function pushList(lines: readonly PushLine[]): HTMLElement | null {
   );
 }
 
+export function withBranchName(text: string, branch: string): Child[] {
+  const at = branch === "" ? -1 : text.indexOf(branch);
+  if (at < 0) return [text];
+  return [text.slice(0, at), h("code", { class: "mono branch-name" }, branch), text.slice(at + branch.length)];
+}
+
 export function pushedPanel(landings: readonly Landing[], note: string, open: (root: string, link: LinkKind) => Promise<unknown>, ...extra: Child[]): HTMLElement {
   const { headline, detail } = noteParts(visible(note));
-  const lines = pushedLinesOf(landings).map((line) => [
-    h("p", {}, line.text),
+  const lines = pushedLinesOf(landings).map((line, index) => [
+    h("p", {}, ...withBranchName(line.text, landings[index]?.branch ?? "")),
     line.pullRequest ? h("p", {}, outsideLink(line.pullLabel, line.pullRequest, () => open(line.root, "pull_request"))) : null,
     !line.pullRequest && line.compare ? h("p", {}, outsideLink(line.compareLabel, line.compare, () => open(line.root, "compare")), " to open a pull request.") : null,
     !line.pullRequest && !line.compare ? h("p", { class: "hint" }, "No pull request was opened. Open one from the branch when you are ready.") : null,

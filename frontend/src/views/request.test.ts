@@ -26,7 +26,6 @@ test("a request of the regular Claude session says whose rules ask, offers Allow
   const card = requestCard(run, approval("runtime_ask"), () => "Celeste") as unknown as TestElement;
 
   assert.match(card.textContent, /Your Claude settings ask before Bash\./);
-  assert.match(card.textContent, /Your own Claude settings are where Always allow lives\./);
   const shown = buttons(card).filter((button) => !button.hidden).map((button) => button.text);
   assert.deepEqual(shown, ["Allow once", "Deny"]);
 });
@@ -220,4 +219,23 @@ test("a push the engine refused after Allow shows its sentence on the card once 
   assert.equal(problem.textContent, refusal);
   assert.equal(problem.hidden, false);
   assert.equal(page.body.textContent.includes("waits for your confirmation in the Inbox"), false);
+});
+
+test("Allow once is the only primary button and Always allow, which writes to the repository, is the warning one", () => {
+  page.reset({});
+  const card = requestCard(run, keeping(["task", "always"]), () => "Dinesh") as unknown as TestElement;
+  const classOf = (text: string) => card.find("button").find((button) => button.textContent === text)!.className;
+
+  assert.equal(classOf("Allow once"), "primary");
+  assert.equal(classOf("Allow for this task"), "");
+  assert.equal(classOf("Always allow"), "quiet-warning");
+  assert.equal(classOf("Deny"), "quiet-danger");
+});
+
+test("the offered rules and the settings file are set in code", () => {
+  page.reset({});
+  const card = requestCard(run, { ...keeping(["always"]), rules: ["Bash(git push:*)", "Bash(git pull:*)"] }, () => "Dinesh") as unknown as TestElement;
+
+  assert.deepEqual(card.find("code").map((node) => node.textContent), ["Bash(git push:*)", "Bash(git pull:*)", ".claude/settings.local.json"]);
+  assert.match(card.textContent, /The rule Claude Code offers: Bash\(git push:\*\), Bash\(git pull:\*\)\./);
 });

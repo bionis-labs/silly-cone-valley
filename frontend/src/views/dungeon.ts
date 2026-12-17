@@ -31,8 +31,7 @@ export function createDungeon(env: DungeonEnv): DungeonMap {
   const popup = h("div", { class: "dungeon-popup", hidden: true, "aria-hidden": "true" });
   const fit = h("button", { type: "button", class: "dungeon-fit", hidden: true }, "Fit");
   const rooms = h("ul", { class: "dungeon-rooms", role: "group", "aria-label": "Rooms of the map. Arrow keys follow the corridors, Enter opens the task." });
-  const badge = h("span", { class: "dungeon-replay", hidden: true }, "Replay");
-  const stage = h("div", { class: "dungeon-stage" }, canvas, popup, badge, h("div", { class: "dungeon-tools" }, fit), rooms);
+  const stage = h("div", { class: "dungeon-stage" }, canvas, popup, h("div", { class: "dungeon-tools" }, fit), rooms);
   const element = h("section", { class: "dungeon", "aria-label": "Map of the plan" }, sectionHead("Map").head, summary, stage, hint);
 
   const context = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
@@ -223,7 +222,7 @@ export function createDungeon(env: DungeonEnv): DungeonMap {
   }
 
   function update(next: DungeonInput) {
-    const content = JSON.stringify([next.items, next.views, next.summary, next.replay === true]);
+    const content = JSON.stringify([next.items, next.views, next.summary]);
     if (content === contentKey && input !== null) return;
     input = next;
     contentKey = content;
@@ -238,7 +237,6 @@ export function createDungeon(env: DungeonEnv): DungeonMap {
       refreshTools();
     }
     summary.textContent = next.summary;
-    badge.hidden = next.replay !== true;
     labelButtons();
     syncMotion();
     schedule();

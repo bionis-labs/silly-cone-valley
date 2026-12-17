@@ -16,15 +16,15 @@ export type NotifySnapshot = NotifyPrefs & { kinds: string[] };
 export const NOTIFY_GAP_MS = 10_000;
 export const NOTIFY_GRACE_MS = 5_000;
 
-export const kindChoices: { kind: NeedKind; label: string; hint: string }[] = [
-  { kind: "approval", label: "Requests to approve", hint: "A persona is waiting for you to allow or refuse something." },
-  { kind: "ask", label: "Questions and plans", hint: "A persona asks you a question or proposes a plan, before the time they asked you to answer by." },
-  { kind: "plan", label: "Plans", hint: "A plan is ready to read, or planning failed." },
-  { kind: "ship", label: "Ready to push", hint: "Every task of a goal is merged and the push waits for you." },
-  { kind: "task", label: "Tasks that need you", hint: "A task is blocked, frozen, stalled or waiting, or a cancelled goal still has open tasks." },
-  { kind: "room", label: "War rooms", hint: "A war room could not settle and waits for you." },
-  { kind: "hire", label: "People to hire", hint: "Waiting tasks need someone to be hired." },
-  { kind: "lane", label: "Work on hold", hint: "The usage limit paused runs, a sign-in failed, or Claude Code is not ready." },
+export const kindChoices: { kind: NeedKind; label: string }[] = [
+  { kind: "approval", label: "Requests to approve" },
+  { kind: "ask", label: "Questions and plans" },
+  { kind: "plan", label: "Plans" },
+  { kind: "ship", label: "Ready to push" },
+  { kind: "task", label: "Tasks that need you" },
+  { kind: "room", label: "War rooms" },
+  { kind: "hire", label: "People to hire" },
+  { kind: "lane", label: "Work on hold" },
 ];
 
 const titles: Record<NeedKind, string> = {

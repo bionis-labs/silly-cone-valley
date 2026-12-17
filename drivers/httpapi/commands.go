@@ -194,6 +194,8 @@ var goalCommands = map[string]commandSpec{
 	"goal.replan":             spec(`{"goal_id": "..."}`, moveGoal((*goal.Service).Replan)),
 	"goal.cancel":             spec(`{"goal_id": "..."}`, moveGoal((*goal.Service).Cancel)),
 	"goal.ship":               spec(`{"goal_id": "..."}`, bound((*Server).shipGoal)),
+	"goal.ready_pull_request": spec(`{"goal_id": "...", "root": "root id of the landing"}`, bound((*Server).readyGoalPullRequest)),
+	"goal.merge_pull_request": spec(`{"goal_id": "...", "root": "root id of the landing"}`, bound((*Server).mergeGoalPullRequest)),
 	"goal.open_link":          spec(`{"goal_id": "...", "root": "root id of the landing", "link": "pull_request|compare"}`, bound((*Server).openGoalLink)),
 	"standup.write":           spec(`{}`, bound((*Server).writeStandup)),
 	"record.edit":             spec(`{"id": "...", "base_hash": "...", "title": "...", "body": "..."}`, bound((*Server).editRecord)),

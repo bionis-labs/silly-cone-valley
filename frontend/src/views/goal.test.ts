@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Goal, GoalDetail, GoalTaskDetail } from "../api.ts";
+import type { Goal, GoalDetail, GoalTaskDetail, PullPhase } from "../api.ts";
 import { Store } from "../store.ts";
 import { goal as blankGoal } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
@@ -95,7 +95,7 @@ test("a goal of research and code ready to push says the research is in Records 
   assert.ok(!ship.textContent.includes("Every task is merged"));
   const items = ship.find("ol")[0].find("li");
   assert.equal(items.length, 2);
-  assert.ok(items[0].textContent.includes("Published to Records. It is not part of this branch."));
+  assert.ok(items[0].textContent.includes("Published to Records."));
   assert.deepEqual(items[0].find("a").map((node) => node.getAttribute("href")), ["#/tasks/task-survey", "#/records/research/2026-11-28-survey"]);
   assert.ok(items[1].textContent.includes("cccccccc"), "the code task keeps its commit");
   assert.ok(chips(host).includes("2 of 2 done: 1 merged, 1 published"));
@@ -122,21 +122,18 @@ test("a mixed goal that was pushed says how many tasks were merged and links the
   stop();
 });
 
-test("a running goal of research alone says each task is published when it is done and that nothing is pushed", async () => {
+test("a running goal of research alone counts its tasks as published", async () => {
   const { host, stop } = await open(detailOf({ state: "running" }, [research("survey", { state: "active", record: "" }), research("compare", { state: "ready", record: "" })]));
 
-  assert.ok(host.textContent.includes("Each research task is published to Records when it is done. Nothing is pushed."));
-  assert.ok(!host.textContent.includes("They merge into"));
   const meter = host.find("progress")[0];
   assert.equal(meter.getAttribute("aria-label"), "Tasks published");
   assert.deepEqual(host.find("span").filter((node) => node.textContent === "Publishing" || node.textContent === "Published").length, 0);
   stop();
 });
 
-test("a running goal of research and code says which tasks merge and that the research is published", async () => {
+test("a running goal of research and code reads Publishing for its verified research task", async () => {
   const { host, stop } = await open(detailOf({ state: "running" }, [research("survey", { state: "verified", record: "" }), row("limiter", { state: "active" })]));
 
-  assert.ok(host.textContent.includes("Code and document tasks merge into scv/goal-g1. Research is published to Records. Nothing reaches your repository until you approve the push."));
   assert.ok(chips(host).includes("Publishing"), "a verified research task reads Publishing, not Merging");
   assert.ok(!chips(host).includes("Merging"));
   assert.equal(host.find("progress")[0].getAttribute("aria-label"), "Tasks done");
@@ -169,5 +166,125 @@ test("the goal page links to its tasks on the Tasks page, already filtered to th
   const { host, stop } = await open(detailOf({ state: "running" }, [row("a", { state: "active" }), row("b", { state: "ready" })]));
 
   assert.ok(links(host).some(([text, href]) => text === "Open on the Tasks page" && href === "#/tasks?goal=g1"));
+  stop();
+});
+
+async function openPushed(phase: PullPhase) {
+  const detail = detailOf({ state: "shipped", landings: [{ root: "repo", branch: "scv/compare-the-libraries-g1", pull_request: "https://github.com/acme/demo/pull/1", compare: "" }] }, [row("limiter")], shipCard([{ id: "task-limiter", title: "Task limiter", commit: "c".repeat(40) }]));
+  page.reset({
+    "/api/v1/snapshot/goal/": () => ({ status: 200, body: detail }),
+    "/api/v1/snapshot/goal-pull-requests/": () => ({ status: 200, body: { pull_requests: [{ root: "repo", address: "https://github.com/acme/demo/pull/1", phase }] } }),
+    "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: null } }),
+  });
+  const host = new TestElement("section", page.fake);
+  const stop = mountGoal(host as unknown as HTMLElement, new Store(), "g1");
+  await page.settle();
+  return { host, stop };
+}
+
+const labelsOf = (host: TestElement) => host.find("button").map((node) => node.textContent);
+
+test("a pushed goal whose pull request is a draft offers to open it for review and to open it in the browser, and no merge", async () => {
+  const { host, stop } = await openPushed("draft");
+
+  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Open for review", "Open in browser"]);
+  assert.ok(chips(host).includes("Draft"));
+  host.find("button").find((node) => node.textContent === "Open for review")!.fire("click");
+  await page.settle();
+  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.ready_pull_request", payload: { goal_id: "g1", root: "repo" } }]);
+  stop();
+});
+
+test("a pushed goal whose pull request is open for review offers to merge it, and the merge asks for nothing else", async () => {
+  const { host, stop } = await openPushed("open");
+
+  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Merge", "Open in browser"]);
+  host.find("button").find((node) => node.textContent === "Merge")!.fire("click");
+  await page.settle();
+  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.merge_pull_request", payload: { goal_id: "g1", root: "repo" } }]);
+  stop();
+});
+
+test("a merged pull request says so and keeps only the browser button", async () => {
+  const { host, stop } = await openPushed("merged");
+
+  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Open in browser"]);
+  assert.ok(chips(host).includes("Merged"));
+  stop();
+});
+
+test("when the host cannot say where the pull request stands, only the browser button is offered", async () => {
+  const { host, stop } = await openPushed("unknown");
+
+  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Open in browser"]);
+  stop();
+});
+
+test("the decision on a proposed plan is a group of its own, after the plan and the question, so the stylesheet can keep it in view", async () => {
+  const item = (key: string) => ({ key, title: key, objective: "o", criteria: [], constraints: [], scope: [], size: "S", role: "builder", kind: "code" as const, depends_on: [], depends_on_keys: [], task_id: "" });
+  const { host, stop } = await open(detailOf({ state: "proposed", plan: { rationale: "", items: [item("a"), item("b")] } }, []));
+
+  const bar = host.find("div").find((node) => node.getAttribute("aria-label") === "Plan decision")!;
+  assert.ok(bar.className.split(" ").includes("decision-bar"));
+  assert.equal(bar.getAttribute("role"), "group");
+  assert.deepEqual(bar.find("button").map((node) => node.textContent), ["Approve plan", "Send back with a note", "Cancel goal"]);
+  const sections = host.find("section").map((node) => node.getAttribute("aria-label"));
+  assert.ok(sections.indexOf("The plan") < sections.indexOf("Decide on the plan"));
+  assert.equal(host.find("section").find((node) => node.getAttribute("aria-label") === "Decide on the plan")!.find("button").length, 0);
+  stop();
+});
+
+test("a task that waits for another shows the title in a clipped chip that carries the full title", async () => {
+  const long = "Wire the version endpoint into the health check so the dashboard can show it";
+  const { host, stop } = await open(detailOf({ state: "running" }, [row("a", { title: long, state: "done" }), row("b", { deps: ["task-a"], state: "ready" })]));
+
+  const clipped = host.find("span").find((node) => node.className === "chip chip-clip")!;
+  assert.equal(clipped.getAttribute("title"), long);
+  assert.equal(clipped.find("span").filter((node) => node.className === "chip-text")[0].textContent, long);
+  stop();
+});
+
+const longLine = "Add a version endpoint to the public API so that deploy tooling can read the running build and compare it with the release notes";
+
+test("a long first line makes a clamped heading with the whole line in its title and in The goal section, and a short one-line brief has no such section", async () => {
+  const long = await open(detailOf({ state: "running", brief: `${longLine}\nAnd a test.` }, [row("a", { state: "active" })]));
+
+  const heading = long.host.find("h1")[0];
+  assert.ok(heading.textContent.endsWith("…"));
+  assert.ok(heading.textContent.length < longLine.length);
+  assert.equal(heading.getAttribute("title"), longLine);
+  const section = long.host.find("section").find((node) => node.getAttribute("aria-label") === "The goal")!;
+  assert.ok(section.textContent.includes(longLine));
+  assert.equal(long.host.find("header")[0].className, "page-head goal-head");
+  long.stop();
+
+  const short = await open(detailOf({ state: "running", brief: "Compare the libraries" }, [row("a", { state: "active" })]));
+  assert.equal(short.host.find("h1")[0].textContent, "Compare the libraries");
+  assert.equal(short.host.find("h1")[0].getAttribute("title"), null);
+  assert.equal(short.host.find("section").filter((node) => node.getAttribute("aria-label") === "The goal").length, 0);
+  short.stop();
+});
+
+test("a single long line is shown whole below its clamped heading", async () => {
+  const { host, stop } = await open(detailOf({ state: "running", brief: longLine }, [row("a", { state: "active" })]));
+
+  assert.ok(host.find("section").find((node) => node.getAttribute("aria-label") === "The goal")!.textContent.includes(longLine));
+  stop();
+});
+
+test("branch names are set in the monospace face wherever the page names them", async () => {
+  const { host, stop } = await open(detailOf({ state: "ready_to_ship", branch: "scv/add-a-version-endpoint-9c1c2b3a" }, [row("limiter")], shipCard([{ id: "task-limiter", title: "Task limiter", commit: "c".repeat(40) }])));
+
+  const names = host.find("code").filter((node) => node.className === "mono branch-name");
+  assert.deepEqual(names.map((node) => node.textContent), ["scv/add-a-version-endpoint-9c1c2b3a"]);
+  stop();
+});
+
+test("the Pushed panel names the pushed branch in the monospace face", async () => {
+  const { host, stop } = await open(detailOf({ state: "shipped", landings: [{ root: "repo", branch: "scv/add-a-version-endpoint-9c1c2b3a", pull_request: "", compare: "" }] }, [row("limiter")]));
+
+  const panel = host.find("section").find((node) => node.getAttribute("aria-label") === "Pushed")!;
+  assert.deepEqual(panel.find("code").map((node) => [node.className, node.textContent]), [["mono branch-name", "scv/add-a-version-endpoint-9c1c2b3a"]]);
+  assert.ok(panel.textContent.includes("Branch scv/add-a-version-endpoint-9c1c2b3a is on origin."));
   stop();
 });

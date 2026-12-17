@@ -549,7 +549,6 @@ test("the owner's figure opens from the plain look of the office, says so, and n
   assert.equal(part(root, "look-clear").textContent, "Use the plain look");
   assert.equal(part(root, "look-save").disabled, true);
   assert.equal(part(root, "look-clear").disabled, true);
-  assert.match(part(root, "look-hint").textContent, /how you look at your desk on the Floor/);
 });
 
 test("saving the owner's figure sends owner.set_look with the look, keeps what the engine kept and announces it", async () => {

@@ -26,7 +26,6 @@ test("the page has one heading, Your figure, and the look editor on the owner's 
   const { host, store, stop } = open();
   assert.deepEqual(host.find("h1").map((node) => node.textContent), ["Your figure"]);
   assert.equal(host.find("h1")[0].getAttribute("tabindex"), "-1", "main.ts focuses it on every visit");
-  assert.match(host.textContent, /Kept by the engine, for every window\./);
   assert.equal(chosenOf(host, "style"), showPack.youLook.style);
   assert.equal(host.byId("look-status")!.textContent, "Using the plain look. Change a piece to make it yours.");
 

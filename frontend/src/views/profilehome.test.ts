@@ -132,7 +132,7 @@ test("the profile of someone sent home shows their name, says they were sent hom
   assert.ok(note.textContent.includes("Dinesh was sent home. Their history and memory are kept. Hire them to bring them back."));
   assert.equal(host.byId("away-hire")!.textContent, "Hire Dinesh");
   assert.equal(host.find("div").find((node) => node.className.includes("empty-state"))!.hidden, true, "the missing-persona page stays hidden");
-  assert.equal((host.find("div").find((node) => node.className === "profile-sections") as TestElement).hidden, true);
+  assert.equal((host.find("div").find((node) => node.className === "settings-layout profile-layout") as TestElement).hidden, true);
   stop();
 });
 
