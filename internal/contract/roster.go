@@ -126,9 +126,9 @@ func suggestionRoundTrip(t *testing.T, s Store) {
 	brief, err := domain.ParseBrief("Add a logo, \"quoted\"\nwith a newline")
 	require.NoError(t, err)
 
-	suggested, one, err := host.SuggestGoal(first, brief, at)
+	suggested, one, err := host.SuggestGoal(first, brief, "", at)
 	require.NoError(t, err)
-	suggested, two, err := suggested.SuggestGoal(second, brief, at)
+	suggested, two, err := suggested.SuggestGoal(second, brief, "", at)
 	require.NoError(t, err)
 	require.NoError(t, s.Save(t.Context(), suggested, append(one, two...)...))
 	got, err := s.Get(t.Context(), host.ID())

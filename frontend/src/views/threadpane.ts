@@ -320,12 +320,12 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   };
   const stopButton = (goal: Goal) => holdStopButton(goal, "thread-stop", stopAround);
 
-  async function answer(suggestionId: string, accept: boolean) {
+  async function answer(suggestionId: string, accept: boolean, projectId = "") {
     answering = suggestionId;
     problem.hidden = true;
     repaint();
     try {
-      if (accept) await acceptSuggestion(personaId, suggestionId, chosen.get(suggestionId) ?? store.board?.projects[0]?.id ?? "");
+      if (accept) await acceptSuggestion(personaId, suggestionId, projectId);
       else await dismissSuggestion(personaId, suggestionId);
       await load();
     } catch (error) {
@@ -339,11 +339,19 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
 
   function suggestionCard(g: GoalSuggestion, who: string): HTMLElement {
     const projects = store.board?.projects ?? [];
-    const select = h("select", { id: `suggestion-project-${g.id}`, "aria-label": "Project for this goal" }, ...projects.map((p) => h("option", { value: p.id }, p.name)));
-    select.value = chosen.get(g.id) ?? projects.find((p) => p.id === g.project_id)?.id ?? projects[0]?.id ?? "";
-    select.addEventListener("change", () => chosen.set(g.id, select.value));
-    const start = button("Start goal", `suggestion-start-${g.id}`, () => void answer(g.id, true), "primary");
-    start.disabled = answering !== "" || projects.length === 0 || !store.can("suggestion.accept");
+    const select = h("select", { id: `suggestion-project-${g.id}`, "aria-label": "Project for this goal" }, h("option", { value: "" }, "Choose a project"), ...projects.map((p) => h("option", { value: p.id }, p.name)));
+    select.value = chosen.get(g.id) ?? projects.find((p) => p.id === g.project_id)?.id ?? "";
+    const start = button("Start goal", `suggestion-start-${g.id}`, () => void answer(g.id, true, select.value), "primary");
+    const reason = h("span", { class: "hint", id: `suggestion-reason-${g.id}` }, "Choose a project to start it.");
+    const sync = () => {
+      start.disabled = !(answering === "" && select.value !== "" && store.can("suggestion.accept"));
+      reason.hidden = select.value !== "" || projects.length === 0;
+    };
+    sync();
+    select.addEventListener("change", () => {
+      chosen.set(g.id, select.value);
+      sync();
+    });
     const dismiss = button("Dismiss", `suggestion-dismiss-${g.id}`, () => void answer(g.id, false));
     dismiss.disabled = answering !== "" || !store.can("suggestion.dismiss");
     const title = g.from ? `${store.nameOf(g.from)} asks ${who} for work` : `${who} suggests a goal`;
@@ -352,7 +360,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       { class: "thread-card", "data-kind": "suggestion" },
       h("p", { class: "who" }, title),
       h("p", { class: "said" }, g.brief),
-      h("div", { class: "actions" }, projects.length === 0 ? h("span", { class: "hint" }, "Add a project first.") : select, start, dismiss),
+      h("div", { class: "actions" }, projects.length === 0 ? h("span", { class: "hint" }, "Add a project first.") : select, start, dismiss, reason),
     );
     return fold(`goal:${g.id}`, card, () => `${title}: ${firstLine(g.brief)}`, "li").node;
   }

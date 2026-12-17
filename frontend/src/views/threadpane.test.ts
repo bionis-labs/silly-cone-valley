@@ -141,12 +141,13 @@ test("with mobile on the thread has no minimap, and by default it has one; the p
   assert.deepEqual(await shown(), { minimap: 2, presence: 1 });
 });
 
-test("a goal a colleague asked the host for names who asked and starts on the project they were working in", async () => {
+test("a goal a colleague asked the host for names who asked and starts on the project they were working in, and one with no project waits for the owner to pick one", async () => {
   const thread = { ...threadOf([]), persona_id: "erlich", role: "host", suggestions: [{ id: "s1", brief: "Redo the header", at: null, from: "dinesh", project_id: "p2" }, { id: "s2", brief: "Add a logo", at: null }] };
   page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: thread }) });
   const store = new Store();
   store.setPersonas([{ id: "erlich", name: "Erlich", role: "host" }, { id: "dinesh", name: "Dinesh", role: "builder" }]);
   store.now = () => Date.parse("2026-12-08T14:30:00Z");
+  store.setCapabilities(["suggestion.accept", "suggestion.dismiss"]);
   store.board = { projects: [{ id: "p1", name: "Portfolio" }, { id: "p2", name: "Shop" }] } as unknown as Store["board"];
   const options: ThreadPaneOptions = { composerId: "c", render: () => pane.paint(), announceHolds: false };
   const pane = createThreadPane(store, "erlich", options);
@@ -159,7 +160,16 @@ test("a goal a colleague asked the host for names who asked and starts on the pr
   assert.ok(cards[0]!.textContent.includes("Dinesh asks Erlich for work"));
   assert.equal(cards[0]!.find("select")[0]!.value, "p2");
   assert.ok(cards[1]!.textContent.includes("Erlich suggests a goal"));
-  assert.equal(cards[1]!.find("select")[0]!.value, "p1");
+  const startOf = (card: TestElement) => card.find("button").find((node) => node.textContent === "Start goal")!;
+  assert.equal(startOf(cards[0]!).disabled, false);
+  assert.equal(cards[1]!.find("select")[0]!.value, "", "nothing is picked for the owner");
+  assert.equal(startOf(cards[1]!).disabled, true);
+  assert.ok(cards[1]!.find("span").some((node) => node.textContent === "Choose a project to start it." && !node.hidden));
+  const pick = cards[1]!.find("select")[0]!;
+  pick.value = "p1";
+  pick.fire("change");
+  assert.equal(startOf(cards[1]!).disabled, false);
+  assert.ok(cards[1]!.find("span").some((node) => node.textContent === "Choose a project to start it." && node.hidden));
   pane.close();
 });
 

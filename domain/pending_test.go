@@ -92,7 +92,7 @@ func TestCheckHostSwap_LeavesSuggestionsToTheWaitWhileSwapHostStillRefusesThem(t
 	team := domain.Cast()
 	brief, err := domain.ParseBrief("Add a changelog")
 	require.NoError(t, err)
-	suggested, _, err := team[0].SuggestGoal("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", brief, teamAt)
+	suggested, _, err := team[0].SuggestGoal("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", brief, "", teamAt)
 	require.NoError(t, err)
 	team[0] = suggested
 

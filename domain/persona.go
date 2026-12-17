@@ -376,15 +376,15 @@ const (
 
 func (p Persona) Suggestions() []GoalSuggestion { return slices.Clone(p.suggestions) }
 
-func (p Persona) SuggestGoal(id SuggestionID, brief Brief, at time.Time) (Persona, []Event, error) {
+func (p Persona) SuggestGoal(id SuggestionID, brief Brief, project ProjectID, at time.Time) (Persona, []Event, error) {
 	if p.role != RoleHost {
 		return p, nil, conflict("only the host suggests goals")
 	}
 	if len(p.suggestions) >= maxPendingSuggestions {
 		return p, nil, conflict("there are already " + strconv.Itoa(maxPendingSuggestions) + " goal suggestions waiting for the owner")
 	}
-	p.suggestions = append(slices.Clone(p.suggestions), GoalSuggestion{ID: id, Brief: brief, At: at})
-	return p, []Event{GoalSuggested{PersonaID: p.id, SuggestionID: id, Brief: brief.String(), At: at}}, nil
+	p.suggestions = append(slices.Clone(p.suggestions), GoalSuggestion{ID: id, Brief: brief, At: at, Project: project})
+	return p, []Event{GoalSuggested{PersonaID: p.id, SuggestionID: id, Brief: brief.String(), ProjectID: project, At: at}}, nil
 }
 
 func (p Persona) AcceptSuggestion(id SuggestionID, goal GoalID, at time.Time) (Persona, []Event, error) {

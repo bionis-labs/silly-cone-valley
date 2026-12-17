@@ -22,6 +22,7 @@ type personaAgent struct {
 	memory      *memory.Service
 	commits     commitReader
 	suggestions *suggestion.Service
+	projects    projectBoard
 }
 
 func (a personaAgent) Recall(ctx context.Context, subject, query string) (string, error) {
@@ -55,12 +56,38 @@ func (a personaAgent) Commit(ctx context.Context, commit, path string) (string, 
 	return a.commits.Read(ctx, commit, path)
 }
 
-func (a personaAgent) SuggestGoal(ctx context.Context, brief string) (string, error) {
-	view, err := a.suggestions.Suggest(ctx, a.persona, brief)
+func (a personaAgent) SuggestGoal(ctx context.Context, brief, project string) (string, error) {
+	chosen, err := a.projectNamed(ctx, project)
 	if err != nil {
 		return "", err
 	}
+	view, err := a.suggestions.Suggest(ctx, a.persona, brief, chosen)
+	if err != nil {
+		return "", err
+	}
+	if chosen != "" {
+		return fmt.Sprintf("Suggested to the owner: %q. They see it as a card in this thread with the project already chosen, and nothing starts until they accept it.", view.Brief), nil
+	}
 	return fmt.Sprintf("Suggested to the owner: %q. They see it as a card in this thread and nothing starts until they accept it and pick a project.", view.Brief), nil
+}
+
+func (a personaAgent) projectNamed(ctx context.Context, name string) (domain.ProjectID, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", nil
+	}
+	board, err := a.projects.Board(ctx)
+	if err != nil {
+		return "", err
+	}
+	names := make([]string, len(board.Projects))
+	for i, p := range board.Projects {
+		if p.ID().String() == name || strings.EqualFold(p.Name().String(), name) {
+			return p.ID(), nil
+		}
+		names[i] = p.Name().String()
+	}
+	return "", &domain.ValidationError{Field: "project", Reason: "no project is named " + name + ": the projects are " + strings.Join(names, ", ") + ". Leave project out and the owner picks one."}
 }
 
 type chatRuns struct {
@@ -82,7 +109,7 @@ type projectBoard interface {
 }
 
 func (c chatRuns) agent(persona domain.PersonaID, runID domain.RunID) personaAgent {
-	return personaAgent{persona: persona, run: runID, memory: c.memory, commits: c.commits, suggestions: c.suggest}
+	return personaAgent{persona: persona, run: runID, memory: c.memory, commits: c.commits, suggestions: c.suggest, projects: c.projects}
 }
 
 func (c chatRuns) Send(ctx context.Context, runID, text string) error {

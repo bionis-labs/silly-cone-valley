@@ -350,7 +350,7 @@ func TestSettle_ASuggestionThatArrivesWhileTheSwapWaitsHoldsItUntilTheOwnerClear
 	require.NoError(t, err)
 	const suggestion = domain.SuggestionID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 	_, err = store.UpdatePersona(t.Context(), "erlich", func(p domain.Persona) (domain.Persona, []domain.Event, error) {
-		return p.SuggestGoal(suggestion, brief, fixedNow)
+		return p.SuggestGoal(suggestion, brief, "", fixedNow)
 	})
 	require.NoError(t, err)
 	activity.live["erlich"] = false

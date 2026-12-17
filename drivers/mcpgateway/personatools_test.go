@@ -12,11 +12,12 @@ import (
 )
 
 type stubPersona struct {
-	recalls [][2]string
-	commits [][2]string
-	briefs  []string
-	saves   [][2]string
-	failure error
+	recalls  [][2]string
+	commits  [][2]string
+	briefs   []string
+	projects []string
+	saves    [][2]string
+	failure  error
 }
 
 func (p *stubPersona) Recall(_ context.Context, subject, query string) (string, error) {
@@ -34,8 +35,9 @@ func (p *stubPersona) Commit(_ context.Context, commit, path string) (string, er
 	return "commit " + commit, p.failure
 }
 
-func (p *stubPersona) SuggestGoal(_ context.Context, brief string) (string, error) {
+func (p *stubPersona) SuggestGoal(_ context.Context, brief, project string) (string, error) {
 	p.briefs = append(p.briefs, brief)
+	p.projects = append(p.projects, project)
 	return "Suggested: " + brief, p.failure
 }
 
@@ -88,6 +90,12 @@ func TestPersonaTools_TheCallsReachTheAgentAndItsRefusalsComeBackAsMessagesTheMo
 	text, isError = resultText(t, body)
 	require.False(t, isError, text)
 	require.Equal(t, []string{"Add a logo"}, persona.briefs)
+	require.Equal(t, []string{""}, persona.projects, "no project named leaves the choice to the owner")
+
+	_, body = call(client, token, "goal_suggest", `{"brief":"Move the kit","project":"_ops"}`)
+	text, isError = resultText(t, body)
+	require.False(t, isError, text)
+	require.Equal(t, []string{"", "_ops"}, persona.projects)
 
 	persona.failure = domain.NotFound("memory of", domain.PersonaID("erlich"))
 	_, body = call(client, token, "memory_recall", `{"persona":"erlich"}`)

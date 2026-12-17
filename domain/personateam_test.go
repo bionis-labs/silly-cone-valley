@@ -197,7 +197,7 @@ func TestSwapHost(t *testing.T) {
 		team, _ := withCeleste(t)
 		brief, err := domain.ParseBrief("Add a logo")
 		require.NoError(t, err)
-		suggesting, _, err := team[0].SuggestGoal("22222222-2222-4222-8222-222222222222", brief, teamAt)
+		suggesting, _, err := team[0].SuggestGoal("22222222-2222-4222-8222-222222222222", brief, "", teamAt)
 		require.NoError(t, err)
 		team[0] = suggesting
 

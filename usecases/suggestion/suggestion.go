@@ -67,7 +67,7 @@ func (s *Service) announceResolved() {
 	}
 }
 
-func (s *Service) Suggest(ctx context.Context, personaID domain.PersonaID, brief string) (View, error) {
+func (s *Service) Suggest(ctx context.Context, personaID domain.PersonaID, brief string, project domain.ProjectID) (View, error) {
 	parsed, err := domain.ParseBrief(brief)
 	if err != nil {
 		return View{}, err
@@ -78,7 +78,7 @@ func (s *Service) Suggest(ctx context.Context, personaID domain.PersonaID, brief
 	}
 	at := s.env.Now()
 	if _, err := s.personas.UpdatePersona(ctx, personaID, func(p domain.Persona) (domain.Persona, []domain.Event, error) {
-		return p.SuggestGoal(id, parsed, at)
+		return p.SuggestGoal(id, parsed, project, at)
 	}); err != nil {
 		return View{}, err
 	}

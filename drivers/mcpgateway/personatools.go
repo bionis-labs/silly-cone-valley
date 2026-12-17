@@ -18,7 +18,7 @@ const (
 	commitReadName     = "commit_read"
 	commitReadSchema   = `{"type":"object","properties":{"commit":{"type":"string"},"path":{"type":"string"}},"required":["commit"]}`
 	goalSuggestName    = "goal_suggest"
-	goalSuggestSchema  = `{"type":"object","properties":{"brief":{"type":"string"}},"required":["brief"]}`
+	goalSuggestSchema  = `{"type":"object","properties":{"brief":{"type":"string"},"project":{"type":"string"}},"required":["brief"]}`
 	memorySaveSchema   = `{"type":"object","properties":{"title":{"type":"string"},"text":{"type":"string"}},"required":["title","text"]}`
 )
 
@@ -33,7 +33,8 @@ type commitArgs struct {
 }
 
 type suggestArgs struct {
-	Brief string `json:"brief"`
+	Brief   string `json:"brief"`
+	Project string `json:"project"`
 }
 
 type saveArgs struct {
@@ -113,13 +114,14 @@ func personaTools(agent thread.Agent) []Tool {
 	}, {
 		Name: goalSuggestName, InputSchema: jsontext.Value(goalSuggestSchema),
 		Description: "Only the host can use this. Propose a goal to the owner when the talk shows a piece of work worth doing. It appears as a card in this thread and nothing starts " +
-			"until the owner accepts it and picks a project. Write the brief as the owner would: what to achieve and why, in a few sentences.",
+			"until the owner accepts it. Write the brief as the owner would: what to achieve and why, in a few sentences. " +
+			"Name the project it belongs to in project (its name as the board shows it) when you know it: the owner then finds it already chosen. Leave project out when you are not sure, and the owner picks one.",
 		Call: func(ctx context.Context, raw jsontext.Value) (Result, error) {
 			var args suggestArgs
 			if err := decodeArgs(raw, &args); err != nil {
 				return rejected(err.Error())
 			}
-			text, err := agent.SuggestGoal(ctx, args.Brief)
+			text, err := agent.SuggestGoal(ctx, args.Brief, args.Project)
 			if err != nil {
 				return refusal(err)
 			}

@@ -203,14 +203,18 @@ func TestPersona_OnlyTheHostSuggestsGoalsAndEachSuggestionLeavesWhenTheOwnerAnsw
 	brief, err := domain.ParseBrief("Add a logo to the landing page")
 	require.NoError(t, err)
 
-	suggested, event, err := host.SuggestGoal(first, brief, at)
+	suggested, event, err := host.SuggestGoal(first, brief, "", at)
 	require.NoError(t, err)
 	require.Equal(t, []domain.Event{domain.GoalSuggested{PersonaID: "erlich", SuggestionID: first, Brief: "Add a logo to the landing page", At: at}}, event)
-	suggested, _, err = suggested.SuggestGoal(second, brief, at)
+	suggested, _, err = suggested.SuggestGoal(second, brief, "", at)
 	require.NoError(t, err)
+	chosen, chosenEvent, err := host.SuggestGoal(first, brief, "project-1", at)
+	require.NoError(t, err)
+	require.Equal(t, domain.ProjectID("project-1"), chosen.Suggestions()[0].Project)
+	require.Equal(t, []domain.Event{domain.GoalSuggested{PersonaID: "erlich", SuggestionID: first, Brief: "Add a logo to the landing page", ProjectID: "project-1", At: at}}, chosenEvent)
 	require.Empty(t, host.Suggestions(), "the persona it was suggested on is unchanged")
 	require.Len(t, suggested.Suggestions(), 2)
-	_, _, err = builder.SuggestGoal(first, brief, at)
+	_, _, err = builder.SuggestGoal(first, brief, "", at)
 	require.ErrorIs(t, err, domain.ErrConflict)
 
 	rest, resolved, err := suggested.AcceptSuggestion(first, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", at)
@@ -233,7 +237,7 @@ func TestPersona_AcceptingASuggestionNeedsTheGoalItStarted(t *testing.T) {
 	require.NoError(t, err)
 	brief, err := domain.ParseBrief("Add a logo")
 	require.NoError(t, err)
-	suggested, _, err := domain.NewPersona("erlich", name, domain.RoleHost).SuggestGoal(id, brief, at)
+	suggested, _, err := domain.NewPersona("erlich", name, domain.RoleHost).SuggestGoal(id, brief, "", at)
 	require.NoError(t, err)
 
 	same, events, err := suggested.AcceptSuggestion(id, "", at)
@@ -257,7 +261,7 @@ func TestRestorePersona_ASnapshotOfEveryShapeSurvivesAndTheImpossibleOnesAreRefu
 	host, _, err = host.StartConversation(session, at)
 	require.NoError(t, err)
 	host, _ = host.Enqueue("11111111-1111-4111-8111-111111111111", hello, at)
-	host, _, err = host.SuggestGoal("22222222-2222-4222-8222-222222222222", brief, at)
+	host, _, err = host.SuggestGoal("22222222-2222-4222-8222-222222222222", brief, "", at)
 	require.NoError(t, err)
 
 	for name, persona := range map[string]domain.Persona{"a bare persona": domain.NewPersona("dinesh", name, domain.RoleBuilder), "a busy host": host} {
@@ -304,7 +308,7 @@ func TestPersona_AHostHasAtMostFiveSuggestionsWaiting(t *testing.T) {
 		id, err := domain.ParseSuggestionID(raw)
 		require.NoError(t, err)
 		var next domain.Persona
-		next, _, err = host.SuggestGoal(id, brief, at)
+		next, _, err = host.SuggestGoal(id, brief, "", at)
 		if i < 5 {
 			require.NoError(t, err)
 			host = next

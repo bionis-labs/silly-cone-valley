@@ -303,9 +303,9 @@ func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerAreCountedOnTheHostAndRefu
 	h.login(t)
 	h.addCeleste(t)
 	require.Nil(t, h.pendingOf(t, "erlich").Suggested, "no suggestions, no field")
-	_, err := h.ideas.Suggest(t.Context(), "erlich", "Add a logo to the landing page")
+	_, err := h.ideas.Suggest(t.Context(), "erlich", "Add a logo to the landing page", "")
 	require.NoError(t, err)
-	_, err = h.ideas.Suggest(t.Context(), "erlich", "Write the launch post")
+	_, err = h.ideas.Suggest(t.Context(), "erlich", "Write the launch post", "")
 	require.NoError(t, err)
 
 	code, message, _ := h.refusal(t, "persona.make_host", `{"persona_id":"celeste"}`, http.StatusConflict)

@@ -56,20 +56,20 @@ func waiting(t *testing.T, store *memory.Store, persona string) []domain.GoalSug
 func TestSuggest_TheHostKeepsAGoalForTheOwnerAndNoOneElseMay(t *testing.T) {
 	svc, store, _ := newRig(t)
 
-	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo to the landing page")
+	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo to the landing page", "")
 
 	require.NoError(t, err)
 	require.Equal(t, "Add a logo to the landing page", view.Brief)
 	require.Len(t, waiting(t, store, "erlich"), 1)
-	_, err = svc.Suggest(t.Context(), "dinesh", "Add a logo")
+	_, err = svc.Suggest(t.Context(), "dinesh", "Add a logo", "")
 	require.ErrorIs(t, err, domain.ErrConflict)
-	_, err = svc.Suggest(t.Context(), "erlich", "  ")
+	_, err = svc.Suggest(t.Context(), "erlich", "  ", "")
 	require.ErrorIs(t, err, domain.ErrInvalid)
 }
 
 func TestAccept_TheOwnerStartsTheGoalOnAProjectAndTheSuggestionLeaves(t *testing.T) {
 	svc, store, goals := newRig(t)
-	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo to the landing page")
+	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo to the landing page", "")
 	require.NoError(t, err)
 
 	started, err := svc.Accept(t.Context(), "erlich", view.ID, "project-1")
@@ -85,7 +85,7 @@ func TestAccept_TheOwnerStartsTheGoalOnAProjectAndTheSuggestionLeaves(t *testing
 
 func TestAccept_AGoalThatCannotStartLeavesTheSuggestionWaiting(t *testing.T) {
 	svc, store, goals := newRig(t)
-	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo")
+	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo", "")
 	require.NoError(t, err)
 	goals.err = domain.NotFound("project", domain.PersonaID("nope"))
 
@@ -97,7 +97,7 @@ func TestAccept_AGoalThatCannotStartLeavesTheSuggestionWaiting(t *testing.T) {
 
 func TestDismiss_TheSuggestionLeavesAndNoGoalIsStarted(t *testing.T) {
 	svc, store, goals := newRig(t)
-	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo")
+	view, err := svc.Suggest(t.Context(), "erlich", "Add a logo", "")
 	require.NoError(t, err)
 
 	require.NoError(t, svc.Dismiss(t.Context(), "erlich", view.ID))
@@ -111,9 +111,9 @@ func TestAcceptAndDismiss_TellTheHooksOnlyWhenASuggestionLeaves(t *testing.T) {
 	svc, _, goals := newRig(t)
 	resolved := 0
 	svc.AfterResolve(func() { resolved++ })
-	first, err := svc.Suggest(t.Context(), "erlich", "Add a logo")
+	first, err := svc.Suggest(t.Context(), "erlich", "Add a logo", "")
 	require.NoError(t, err)
-	second, err := svc.Suggest(t.Context(), "erlich", "Add a footer")
+	second, err := svc.Suggest(t.Context(), "erlich", "Add a footer", "")
 	require.NoError(t, err)
 
 	require.NoError(t, svc.Dismiss(t.Context(), "erlich", first.ID))
@@ -172,7 +172,7 @@ func TestRequest_TheAskerIsToldHowItEndedAndTheHostsOwnSuggestionsTellNobody(t *
 	require.NoError(t, err)
 	refused, err := svc.Request(t.Context(), suggestion.Request{From: "gwart", What: "Write the docs"})
 	require.NoError(t, err)
-	own, err := svc.Suggest(t.Context(), "erlich", "Add a logo")
+	own, err := svc.Suggest(t.Context(), "erlich", "Add a logo", "")
 	require.NoError(t, err)
 
 	_, err = svc.Accept(t.Context(), "erlich", taken.ID, "project-1")

@@ -93,7 +93,7 @@ func (f fakePersonas) Get(_ context.Context, id domain.PersonaID) (domain.Person
 		p, _, err = p.RequestGoal(suggestion, f.requestedBy, "", brief, dayStart)
 		return p, err
 	}
-	p, _, err = p.SuggestGoal(suggestion, brief, dayStart)
+	p, _, err = p.SuggestGoal(suggestion, brief, "", dayStart)
 	return p, err
 }
 

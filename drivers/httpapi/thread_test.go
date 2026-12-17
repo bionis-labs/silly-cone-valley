@@ -80,9 +80,9 @@ func TestThread_AHostSuggestionShowsInItsThreadAndTheOwnerAcceptsOrDismissesItBy
 	h := start(t)
 	h.login(t)
 	project := h.addProject(t)
-	first, err := h.ideas.Suggest(t.Context(), "erlich", "Add a logo to the landing page")
+	first, err := h.ideas.Suggest(t.Context(), "erlich", "Add a logo to the landing page", "")
 	require.NoError(t, err)
-	second, err := h.ideas.Suggest(t.Context(), "erlich", "Write the launch post")
+	second, err := h.ideas.Suggest(t.Context(), "erlich", "Write the launch post", "")
 	require.NoError(t, err)
 
 	view := h.thread(t, "erlich")
