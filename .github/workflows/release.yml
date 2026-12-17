@@ -33,7 +33,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF_TYPE" in tag) ;; *) version="0.0.0-${GITHUB_SHA::7}" ;; esac
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          sed -i '' "s/0\.1\.0/$version/g" build/darwin/Info.plist
+          sed -i '' "s/0\.1\.2/$version/g" build/darwin/Info.plist
       - name: Build the app
         run: wails3 task darwin:package ARCH=${{ matrix.arch }}
       - name: Check the architecture

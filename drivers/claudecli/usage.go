@@ -13,7 +13,10 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 )
 
-const usageTimeout = 30 * time.Second
+const (
+	usageTimeout = 30 * time.Second
+	usageGlimpse = 120
+)
 
 var (
 	usageLine    = regexp.MustCompile(`^Current (session|week)(?: \(([^)]+)\))?: (\d+(?:\.\d+)?)% used · resets (.+?) \(([^)]+)\)$`)
@@ -38,7 +41,24 @@ func (r *Runtime) UsageWindows(ctx context.Context) ([]run.Status, error) {
 	if json.Unmarshal(out, &answer) != nil || answer.IsError {
 		return nil, fmt.Errorf("claude: the usage panel gave no answer: %w", runErr)
 	}
-	return parseUsage(answer.Result, time.Now()), nil
+	return windowsOf(answer.Result, time.Now())
+}
+
+func windowsOf(panel string, now time.Time) ([]run.Status, error) {
+	windows := parseUsage(panel, now)
+	if len(windows) > 0 {
+		return windows, nil
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(panel), "\n")
+	return nil, fmt.Errorf("claude: the usage panel held no window, it began %q", truncate(first, usageGlimpse))
+}
+
+func truncate(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit]) + "…"
 }
 
 func parseUsage(panel string, now time.Time) []run.Status {

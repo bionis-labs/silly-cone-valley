@@ -5,7 +5,7 @@ import { announce, h, settleFocus } from "./dom";
 import { firstLine, taskNeedText } from "./goalmodel";
 import { freshOf } from "./fresh";
 import { setupGate } from "./firstrunmodel";
-import { type AlwaysBlueBoard, fetchAlwaysBlue, isSessionEnded, messageOf, renamePersona, setAppearance, submitGoal, type Task } from "./api";
+import { type AlwaysBlueBoard, fetchAlwaysBlue, fetchUpdate, installUpdate, isSessionEnded, messageOf, renamePersona, setAppearance, submitGoal, type Task } from "./api";
 import { startConnection, type ConnectionState } from "./connection";
 import { hashAction } from "./hashchange";
 import { followInputMode } from "./inputmode";
@@ -64,6 +64,7 @@ import { mountFigure } from "./views/figure";
 import { mountSettings } from "./views/settings";
 import { createNavMenu } from "./views/navmenu";
 import { createNavMore } from "./views/navmore";
+import { createVersionChip } from "./views/versionchip";
 import { browserMotion, enterPage, startMotion } from "./views/motion";
 import { playIntro } from "./launchintro";
 import { browserIntro } from "./views/launchintro";
@@ -81,8 +82,16 @@ installSelectBoxes(document);
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const statusEl = byId("status");
+const versionEl = byId("version");
 const bannerEl = byId("banner");
 const countEl = byId("inbox-count");
+const versionChip = createVersionChip(versionEl, {
+  read: fetchUpdate,
+  upgrade: installUpdate,
+  every: (run, ms) => void window.setInterval(run, ms),
+  later: (run, ms) => void window.setTimeout(run, ms),
+  failed: (text) => toast(`Update failed. ${text}`, { tone: "problem" }),
+});
 const navMenu = createNavMenu(document.querySelector<HTMLElement>(".rail")!, byId("nav-toggle"), byId("nav-count"));
 const navMore = createNavMore(byId("nav-more"), byId("more-nav"), {
   place() {
@@ -352,6 +361,7 @@ function showRoute() {
 }
 
 function renderChrome() {
+  if (store.can("snapshot.update")) versionChip.start();
   statusEl.dataset.state = store.connection;
   statusEl.textContent = statusText[store.connection];
   const banner = bannerText[store.connection];

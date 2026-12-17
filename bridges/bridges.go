@@ -71,6 +71,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/suggestion"
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 	"github.com/bionis-labs/silly-cone-valley/usecases/thread"
+	"github.com/bionis-labs/silly-cone-valley/usecases/update"
 	"github.com/bionis-labs/silly-cone-valley/usecases/verify"
 	"github.com/bionis-labs/silly-cone-valley/usecases/weather"
 	"github.com/bionis-labs/silly-cone-valley/usecases/work"
@@ -167,6 +168,7 @@ type Bridges struct {
 	Appearance    *appearance.Service
 	Phones        *phones.Service
 	Weather       *weather.Service
+	Update        *update.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       *recheck.Service
@@ -262,6 +264,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.NotifyPrefs, b.Appearance = newNotifyPrefs(cfg, b.Environment.Now, logger), newAppearance(cfg, b.Environment.Now, logger)
 	b.Phones, b.phoneHost = newPhones(cfg)
 	b.Weather = newWeather(cfg, b.Environment.Now, logger, webfetch.New(o.web))
+	b.Update = newUpdate(b.Environment.Now, webfetch.New(o.web))
 	b.Run.WithSkills(b.Skills).WithColours(b.Appearance)
 	toolbox, stopGateway, err := mcpgateway.Launch(logger)
 	if err != nil {
@@ -555,7 +558,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Weather: b.Weather, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Weather: b.Weather, Update: b.Update, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}
