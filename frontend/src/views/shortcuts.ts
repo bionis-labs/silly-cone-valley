@@ -22,27 +22,14 @@ const slotOf = (details: Details, icon: PixelIcon): Item => {
   return link === undefined ? { label, icon, off: true } : { label: link.label, icon, href: link.href };
 };
 
-const watchItem = (details: Details): Item => {
-  const name = details.name;
-  if (details.runId !== null) return { label: `Watch ${name}'s run`, icon: "activity", href: hrefOf.run(details.runId) };
-  if (details.latestRunId !== null) return { label: `Open ${name}'s latest run`, icon: "activity", href: hrefOf.run(details.latestRunId) };
-  return { label: `Watch ${name}'s run`, icon: "activity", off: true };
-};
-
 export function shortcutItems(details: Details, surface: Surface, hooks: ShortcutHooks): Item[] {
   const name = details.name;
   const stop: Item = details.runId === null ? { label: `Stop ${name}'s current run`, icon: "stop", off: true } : { label: `Stop ${name}'s current run`, icon: "stop", run: () => hooks.stop(details.runId!, name) };
-  const items = [slotOf(details, "profile"), slotOf(details, "chat"), slotOf(details, "tasks"), slotOf(details, "room")];
+  const fullChat: Item = { label: `Open ${name}'s full chat`, icon: "expand", href: hrefOf.persona(details.personaId) };
   const monitor: Item = { label: `Open ${name}'s monitor`, icon: "monitor", run: () => hooks.monitor(details.personaId) };
-  const watch = watchItem(details);
-  if (surface === "bar") return [...items.filter((item) => item.off === undefined), monitor, ...(watch.off === undefined ? [watch] : []), ...(details.runId === null ? [] : [stop])];
-  return [
-    ...items,
-    monitor,
-    watch,
-    { label: `Open ${name}'s notes`, icon: "records", href: hrefOf.profile(details.personaId, "memory") },
-    stop,
-  ];
+  const items = [slotOf(details, "chat"), fullChat, slotOf(details, "profile"), slotOf(details, "tasks"), slotOf(details, "room")];
+  if (surface === "bar") return [...items.filter((item) => item.off === undefined), monitor, ...(details.runId === null ? [] : [stop])];
+  return [...items, monitor, { label: `Open ${name}'s notes`, icon: "records", href: hrefOf.profile(details.personaId, "memory") }, stop];
 }
 
 export function shortcutNodes(details: Details, surface: Surface, hooks: ShortcutHooks): HTMLElement[] {

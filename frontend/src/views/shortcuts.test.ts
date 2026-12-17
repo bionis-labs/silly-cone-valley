@@ -7,21 +7,21 @@ import { shortcutItems } from "./shortcuts.ts";
 
 const hooks = { stop: () => {}, chat: () => {}, monitor: () => {} };
 const details = (over: Partial<Details>): Details =>
-  ({ personaId: "dinesh", name: "Dinesh", role: "builder", runId: null, latestRunId: null, links: [{ label: "Open profile", href: "#/team/dinesh/profile" }, { label: "Open conversation", href: "#/team/dinesh" }, { label: "Open a war room", href: "#/rooms/new/dinesh" }], ...over }) as Details;
+  ({ personaId: "dinesh", name: "Dinesh", role: "builder", runId: null, links: [{ label: "Open profile", href: "#/team/dinesh/profile" }, { label: "Open conversation", href: "#/team/dinesh" }, { label: "Open a war room", href: "#/rooms/new/dinesh" }], ...over }) as Details;
 
-test("the bar is profile, message, task, war room, then stop while they work", () => {
-  assert.deepEqual(shortcutItems(details({}), "bar", hooks).map((item) => item.label), ["Open profile", "Open conversation", "Open a war room", "Open Dinesh's monitor"]);
-  assert.deepEqual(shortcutItems(details({ runId: "r1" }), "bar", hooks).map((item) => item.label), ["Open profile", "Open conversation", "Open a war room", "Open Dinesh's monitor", "Watch Dinesh's run", "Stop Dinesh's current run"]);
+test("the bar is message, full chat, profile, war room, monitor, then stop while they work", () => {
+  assert.deepEqual(shortcutItems(details({}), "bar", hooks).map((item) => item.label), ["Open conversation", "Open Dinesh's full chat", "Open profile", "Open a war room", "Open Dinesh's monitor"]);
+  assert.deepEqual(shortcutItems(details({ runId: "r1" }), "bar", hooks).map((item) => item.label), ["Open conversation", "Open Dinesh's full chat", "Open profile", "Open a war room", "Open Dinesh's monitor", "Stop Dinesh's current run"]);
 });
 
 test("Details always shows the same eight places, and turns off the ones that do not apply", () => {
   const idle = shortcutItems(details({}), "details", hooks);
-  assert.deepEqual(idle.map((item) => item.icon), ["profile", "chat", "tasks", "room", "monitor", "activity", "records", "stop"]);
-  assert.deepEqual(idle.map((item) => item.off !== undefined), [false, false, true, false, false, true, false, true]);
+  assert.deepEqual(idle.map((item) => item.icon), ["chat", "expand", "profile", "tasks", "room", "monitor", "records", "stop"]);
+  assert.deepEqual(idle.map((item) => item.off !== undefined), [false, false, false, true, false, false, false, true]);
   const working = shortcutItems(details({ runId: "r1", links: [...details({}).links, { label: "Open the task", href: "#/tasks/t1" }] }), "details", hooks);
   assert.deepEqual(working.map((item) => item.off !== undefined), [false, false, false, false, false, false, false, false]);
   const host = shortcutItems(details({ role: "host", links: details({}).links.slice(0, 2) }), "details", hooks);
-  assert.deepEqual(host.map((item) => item.off !== undefined), [false, false, true, true, false, true, false, true]);
+  assert.deepEqual(host.map((item) => item.off !== undefined), [false, false, false, true, true, false, false, true]);
 });
 
 test("the notes shortcut is a profile section the router understands", () => {
@@ -29,22 +29,16 @@ test("the notes shortcut is a profile section the router understands", () => {
   assert.deepEqual(parse(hrefs.at(-1)!), { name: "profile", id: "dinesh", section: "memory" });
 });
 
-test("the run shortcut opens the run page of the person's live run, and is off when there is none", () => {
-  const live = shortcutItems(details({ runId: "r1" }), "details", hooks).find((item) => item.icon === "activity")!;
-  assert.equal(live.href, "#/runs/r1");
-  assert.deepEqual(parse(live.href!), { name: "run", id: "r1" });
-  const idle = shortcutItems(details({}), "details", hooks).find((item) => item.icon === "activity")!;
-  assert.equal(idle.href, undefined);
-  assert.equal(idle.off, true);
-});
-
-test("with no live run the run shortcut opens the latest past run, on the bar as well as in Details", () => {
-  const past = details({ latestRunId: "r0" });
-  const inDetails = shortcutItems(past, "details", hooks).find((item) => item.icon === "activity")!;
-  assert.equal(inDetails.label, "Open Dinesh's latest run");
-  assert.equal(inDetails.href, "#/runs/r0");
-  assert.deepEqual(shortcutItems(past, "bar", hooks).map((item) => item.label), ["Open profile", "Open conversation", "Open a war room", "Open Dinesh's monitor", "Open Dinesh's latest run"]);
-  assert.equal(shortcutItems(details({ runId: "r1", latestRunId: "r0" }), "bar", hooks).find((item) => item.icon === "activity")!.href, "#/runs/r1");
+test("the full chat shortcut opens the person's conversation page, with or without a run, and there is no run shortcut", () => {
+  for (const surface of ["bar", "details"] as const) {
+    for (const over of [{}, { runId: "r1" }]) {
+      const items = shortcutItems(details(over), surface, hooks);
+      const full = items.find((item) => item.icon === "expand")!;
+      assert.equal(full.href, "#/team/dinesh");
+      assert.deepEqual(parse(full.href!), { name: "persona", id: "dinesh" });
+      assert.equal(items.some((item) => item.icon === "activity"), false);
+    }
+  }
 });
 
 test("the monitor shortcut asks for that person's monitor and is never turned off", () => {

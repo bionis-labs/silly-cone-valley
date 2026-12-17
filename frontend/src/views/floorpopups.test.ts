@@ -439,29 +439,21 @@ test("a right click on a person opens a bar of icon shortcuts beside them, and a
   assert.equal(bar.hidden, true);
 });
 
-test("the right-click bar offers the latest run of a person with no live one, as soon as the history answers", async () => {
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = (async () => new Response(JSON.stringify({ runs: [run("r0", "gwart", { state: "ended" })], next: 0 }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
-  try {
-    const h = open();
-    const stage = stageOf(h.host);
-    const canvas = canvasOf(h.host);
-    const click = (x: number, y: number) => {
-      stage.fire("pointerdown", { target: canvas, button: 2, clientX: x, clientY: y, pointerId: 1, pointerType: "mouse" });
-      stage.fire("pointerup", { target: canvas, button: 2, clientX: x, clientY: y, pointerId: 1, pointerType: "mouse" });
-    };
-    for (let y = 100; y < 700 && popupOf(h.host, "quick").hidden; y += 10) for (let x = 100; x < 900 && popupOf(h.host, "quick").hidden; x += 10) click(x, y);
-    const bar = popupOf(h.host, "quick");
-    assert.equal(bar.hidden, false);
-    for (let i = 0; i < 8; i++) await new Promise((resolve) => setImmediate(resolve));
-    h.t.flush();
-    const latest = bar.find("a").filter((link) => /'s latest run$/.test(link.textContent));
-    assert.equal(latest.length, 1, bar.textContent);
-    assert.equal(latest[0].getAttribute("href"), "#/runs/r0");
-    h.stop();
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+test("the right-click bar offers the full chat of a person, and no run link", () => {
+  const h = open();
+  const stage = stageOf(h.host);
+  const canvas = canvasOf(h.host);
+  const click = (x: number, y: number) => {
+    stage.fire("pointerdown", { target: canvas, button: 2, clientX: x, clientY: y, pointerId: 1, pointerType: "mouse" });
+    stage.fire("pointerup", { target: canvas, button: 2, clientX: x, clientY: y, pointerId: 1, pointerType: "mouse" });
+  };
+  for (let y = 100; y < 700 && popupOf(h.host, "quick").hidden; y += 10) for (let x = 100; x < 900 && popupOf(h.host, "quick").hidden; x += 10) click(x, y);
+  const bar = popupOf(h.host, "quick");
+  assert.equal(bar.hidden, false);
+  const links = bar.find("a");
+  assert.equal(links.filter((link) => /'s full chat$/.test(link.getAttribute("data-label") ?? "")).length, 1, bar.textContent);
+  assert.equal(links.some((link) => /latest run|Watch .*run/.test(link.getAttribute("data-label") ?? "")), false);
+  h.stop();
 });
 
 test("holding Alt over a person shows a peek card, and moving without Alt hides it", () => {

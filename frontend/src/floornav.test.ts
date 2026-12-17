@@ -214,7 +214,7 @@ test("the Details of an idle desk are the person and a link to the conversation,
   const details = detailsOf(deskOf(calm(), "gwart"), showPack);
   assert.deepEqual(
     { ...details, parts: undefined },
-    { personaId: "gwart", name: "Gwart", role: "builder", look: showPack.looks.gwart, title: "", props: [], room: "Stealth garage", roomId: "stealth-garage", state: "idle", word: "Idle", parts: undefined, activity: [], also: [], progress: null, needs: [], warRooms: [], runId: null, latestRunId: null, links: [{ label: "Open profile", href: "#/team/gwart/profile" }, { label: "Open conversation", href: "#/team/gwart" }, { label: "Open a war room", href: "#/rooms/new/gwart" }] },
+    { personaId: "gwart", name: "Gwart", role: "builder", look: showPack.looks.gwart, title: "", props: [], room: "Stealth garage", roomId: "stealth-garage", state: "idle", word: "Idle", parts: undefined, activity: [], also: [], progress: null, needs: [], warRooms: [], runId: null, links: [{ label: "Open profile", href: "#/team/gwart/profile" }, { label: "Open conversation", href: "#/team/gwart" }, { label: "Open a war room", href: "#/rooms/new/gwart" }] },
   );
   assert.deepEqual(details.parts, []);
 });

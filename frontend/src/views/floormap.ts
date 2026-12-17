@@ -34,7 +34,6 @@ import { emptyState } from "./ui.ts";
 export type FloorMap = {
   element: HTMLElement;
   render: (view: FloorView) => void;
-  latestRuns: () => void;
   show: (visible: boolean) => void;
   hiring: (needed: boolean) => void;
   alone: (sign: EmptySign | null) => void;
@@ -198,7 +197,7 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
   const quickBox = h("div", { class: "floor-quick" });
   popups.add("quick", quickBox, "Shortcuts");
 
-  const detailsFor = (desk: Desk) => detailsOf(desk, pack, desk.runId === null ? (hooks.taskStore.latestRunOf(desk.personaId)?.id ?? null) : null);
+  const detailsFor = (desk: Desk) => detailsOf(desk, pack);
 
   function showPeek(id: string | null) {
     const desk = id === null ? undefined : latest?.desks.find((candidate) => candidate.personaId === id);
@@ -206,16 +205,10 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     peek.show(hidden ? null : detailsFor(desk), hidden || id === null ? null : stage.personBox(id), env.measure(stage.element));
   }
 
-  let quickId: string | null = null;
-  let quickRuns = "";
-
-  function fillQuick(id: string, onlyIfChanged = false) {
+  function fillQuick(id: string) {
     const desk = latest?.desks.find((candidate) => candidate.personaId === id);
     if (desk === undefined) return;
     const details = detailsFor(desk);
-    const runs = `${details.runId}|${details.latestRunId}`;
-    if (onlyIfChanged && runs === quickRuns) return;
-    quickRuns = runs;
     quickBox.setAttribute("aria-label", `Shortcuts for ${desk.name}`);
     quickBox.replaceChildren(...shortcutNodes(details, "bar", actions));
   }
@@ -223,7 +216,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
   function showQuick(id: string) {
     peek.show(null, null, { width: 0, height: 0 });
     if (latest?.desks.find((candidate) => candidate.personaId === id) === undefined) return;
-    quickId = id;
     fillQuick(id);
     popups.open("quick", () => stage.personBox(id), stage.tagNode(id) ?? null, false);
   }
@@ -478,10 +470,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
 
   return {
     element,
-    latestRuns() {
-      showDetails();
-      if (popups.current() === "quick" && quickId !== null) fillQuick(quickId, true);
-    },
     render(view) {
       latest = view;
       element.setAttribute("aria-label", mapLabel(view));
