@@ -79,7 +79,7 @@ test("only a mouse opens a card, and never over the Floor map", () => {
 test("the quick-send hint is the composer's, and says nothing when it is only the usual line", () => {
   assert.equal(quickHintOf(null, false), "");
   assert.equal(quickHintOf(thread(), false), "");
-  assert.match(quickHintOf(thread({ live: true, chat: true, turn_running: true }), false), /goes into that turn/);
+  assert.equal(quickHintOf(thread({ live: true, chat: true, turn_running: true }), false), "");
   assert.match(quickHintOf(thread({ live: true, chat: false }), false), /goes into that run/);
   assert.match(quickHintOf(thread(), true), /Claude Code cannot be used/);
 });

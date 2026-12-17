@@ -336,3 +336,15 @@ test("a message with no time draws no divider and does not move the day on", asy
   assert.deepEqual(rows.slice(0, 4).map((row) => row.className), ["day-divider", "msg assistant", "msg owner", "msg assistant"]);
   pane.close();
 });
+
+test("every message starts its head line with a face: yours and the persona's are different pictures, and yours has the owner class for the tint and the right-hand side", async () => {
+  const { host } = await open([item(1, "owner", "Hello"), item(2, "persona", "Hi there")]);
+
+  const rows = (feedOf(host).children as TestElement[]).filter((row) => row.className === "msg owner" || row.className === "msg assistant");
+  assert.equal(rows.length, 2);
+  const heads = rows.map((row) => (row.children as TestElement[])[0]!);
+  for (const head of heads) {
+    assert.equal(head.className, "who");
+    assert.equal((head.children as TestElement[])[0]!.className.startsWith("bust"), true);
+  }
+});

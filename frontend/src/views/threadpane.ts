@@ -6,6 +6,8 @@ import { dayKey, dayLabel, fullDateTime, minuteOfDay, verdictLabel } from "../fo
 import { onceKey } from "../idempotency.ts";
 import { markdownBody } from "../markdown.ts";
 import { imageRefs } from "./imageref.ts";
+import { bust, personaBust } from "../bust.ts";
+import { showPack } from "../pack.ts";
 import { createPresenceBust } from "./presencebust.ts";
 import { createShareViewer, type ShareViewer } from "./shareviewer.ts";
 import { drafts } from "./threaddrafts.ts";
@@ -23,11 +25,11 @@ import { placeCalls, recentRuns, skippedRuns, skippedText, type Anchor } from ".
 import { pixelIcon } from "./ui.ts";
 import { createChips, heldFor, release } from "./givefiles.ts";
 import { messageOf as withItems } from "../dropmodel.ts";
-import { createComposer, followScroll, holdCountdown, holdStopButton, liveReply, plainButton as button, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
+import { createComposer, followScroll, holdCountdown, holdPosition, holdStopButton, liveReply, plainButton as button, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
 import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.ts";
 import { runtimeBlocked } from "../runtimemodel.ts";
 import { conversationFrom, sitePrefs, startConversationAfter } from "../prefs.ts";
-import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, olderText, planningNote, remember, sendHint, sentText, showOlderLabel, suggestionsKey, threadSignature, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
+import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, sendHint, sentText, showOlderLabel, suggestionsKey, threadSignature, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
 
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
@@ -125,13 +127,13 @@ function compactionLine(item: ThreadItem): HTMLElement {
   return h("li", { class: "step is-notice" }, item.at ? timeNode(item.at) : null, h("span", { class: "line" }, compactionText(item.text)));
 }
 
-function messageNode(item: ThreadItem, who: string, phone: boolean): HTMLElement {
+function messageNode(item: ThreadItem, who: string, phone: boolean, face: HTMLElement): HTMLElement {
   const queued = item.kind === "queued";
   const mine = item.kind === "owner" || queued;
   return h(
     "li",
     { class: `msg ${mine ? "owner" : "assistant"}${queued ? " queued" : ""}` },
-    h("p", { class: "who" }, mine ? "You" : who, item.at ? " " : null, item.at ? timeNode(item.at) : null, queued ? " " : null, queued ? chip("Queued", "signal") : null),
+    h("p", { class: "who" }, face, mine ? "You" : who, item.at ? " " : null, item.at ? timeNode(item.at) : null, queued ? " " : null, queued ? chip("Queued", "signal") : null),
     mine ? h("p", { class: "said" }, item.text) : markdownBody(item.text, "said md", { link: phone ? undefined : webLinks, image: imageRefs(item.run_id) }),
     queued ? h("p", { class: "row-meta" }, `Waits until ${who}'s current run ends.`) : null,
   );
@@ -156,9 +158,9 @@ const anchorOf = (item: ThreadItem): Anchor | null => (item.run_id === "" ? null
 
 const shareIdOf = (raw: unknown): string => parseShare(raw)?.id ?? "";
 
-function pendingMessage() {
+function pendingMessage(face: HTMLElement) {
   const said = h("p", { class: "said" });
-  const node = h("li", { class: "msg owner pending", hidden: true }, h("p", { class: "who" }, "You ", chip("Sending", "signal")), said);
+  const node = h("li", { class: "msg owner pending", hidden: true }, h("p", { class: "who" }, face, "You ", chip("Sending", "signal")), said);
   return {
     node,
     show(text: string) {
@@ -180,15 +182,17 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const conversation = options.labels?.conversation ?? "Conversation";
   const list = h("ol", { class: "feed", "aria-label": conversation });
-  const reply = liveReply();
-  const pending = pendingMessage();
+  const ownerFace = () => bust(store.ownerLook ?? showPack.youLook, "sm", "idle");
+  const personaFace = () => personaBust(store.roster.find((persona) => persona.id === personaId) ?? { id: personaId }, "sm", "idle");
+  const reply = liveReply(personaFace());
+  const pending = pendingMessage(ownerFace());
   const older = h("button", { type: "button", class: "older", hidden: true }, showOlderLabel);
   const olderBar = h("p", { class: "older-bar", hidden: true }, older);
   const scroller = h("div", { class: "scroller", tabindex: 0, "aria-label": conversation }, olderBar, list);
   const minimap = phone ? null : createThreadMinimap(scroller, list);
   const frame = minimap === null ? scroller : h("div", { class: "scroll-frame" }, scroller, minimap.node);
   const jump = h("button", { type: "button", class: "jump", hidden: true, "aria-label": "Jump to latest", title: "Jump to latest" }, pixelIcon("arrowDown"));
-  const scroll = followScroll(scroller, jump);
+  const scroll = followScroll(scroller, jump, list);
   const empty = h("p", { class: "empty", hidden: true }, "Nothing here yet. Say hello below.");
   const messageKey = onceKey();
   let sentNote = "";
@@ -205,14 +209,13 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       clear();
       const cleared = typed !== "" && composer.text.value === "";
       if (cleared) drafts.delete(personaId);
-      sentNote = `Sending to ${store.nameOf(personaId)}…`;
       pending.show(value === "" ? message : value);
       scroll.follow();
       repaint();
       try {
         const sent = await sendToThread(personaId, message, messageKey.for(message));
         messageKey.done();
-        sentNote = sentText(sent, store.nameOf(personaId), thread !== null && thread.live && !thread.chat);
+        sentNote = sent.queued ? sentText(sent, store.nameOf(personaId), thread !== null && thread.live && !thread.chat) : "";
         release(personaId);
         void load().then(() => {
           if (!composer.sending) pending.hide();
@@ -387,7 +390,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     if (item.kind === "ask") return askLine(item, who, store.askById(item.ask.id), options.openAsk, (id) => store.nameOf(id), !phone, phone && options.askHref !== undefined && store.asksWaiting.some((ask) => ask.id === item.ask.id) ? options.askHref : null);
     if (item.kind === "share") return shareLine(item.share, who, store.shareById(shareIdOf(item.share)), phone ? null : (share) => viewer.open(share, who));
     if (item.kind === "compaction") return compactionLine(item);
-    return messageNode(item, who, phone);
+    return messageNode(item, who, phone, item.kind === "owner" || item.kind === "queued" ? ownerFace() : personaFace());
   }
 
   function anchorsOf(items: readonly ThreadItem[]): (Anchor | null)[] {
@@ -411,10 +414,11 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     const hostName = store.hostName();
     const markers = thread.items.flatMap((item) => (item.kind === "ask" ? [item.ask.id] : []));
     const sharedIds = thread.items.flatMap((item) => (item.kind === "share" ? [shareIdOf(item.share)] : []));
-    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items) + new Date(store.now()).toDateString();
+    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items) + new Date(store.now()).toDateString() + JSON.stringify(store.ownerLook) + JSON.stringify(store.roster.find((persona) => persona.id === personaId)?.look ?? null);
     if (signature !== shown) {
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));
+      for (const { item, node } of built) node?.setAttribute("data-key", itemKey(item));
       const placed = built.filter((entry): entry is { item: ThreadItem; node: HTMLElement } => entry.node !== null);
       const anchors = anchorsOf(placed.map(({ item }) => item));
       const recent = recentRuns(anchors);
@@ -442,7 +446,9 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       };
       const nodes = [...placed.flatMap(({ item, node }, index) => [...dividerFor(item.at), ...around(`${index}:true`), node, ...around(`${index}:false`)]), ...around(`${placed.length}:true`), ...around(`${placed.length}:false`)];
       const note = skippedRuns(anchors) > 0 ? [h("li", { class: "calls-note step is-notice" }, skippedText)] : [];
+      const restore = scroll.isFollowing() ? null : holdPosition(scroller, list);
       keepFocus(list, () => list.replaceChildren(...note, ...nodes, pending.node, reply.node));
+      restore?.();
       minimap?.update(placed.map(({ item, node }): MinimapEntry => ({ kind: item.kind, runId: item.run_id, node })));
     }
     viewer.sync();

@@ -794,9 +794,11 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .facts-panel > * + * { margin-top: 0.75rem; }
 .scroller { max-height: clamp(18rem, calc(100dvh - 21rem), 46rem); overflow-y: auto; padding: 0.25rem 0.25rem 0.25rem 0; }
 .feed { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.msg { max-width: 46rem; padding: 0.5rem 0.75rem; border-radius: 2px; background: var(--raised); border: 1px solid var(--border); }
-.msg.owner { align-self: flex-end; background: var(--selected); border-color: transparent; }
-.msg .who { color: var(--muted); font-size: 0.75rem; }
+.msg { align-self: flex-start; max-width: 46rem; padding: 0.5rem 0.75rem; border-radius: 2px; background: var(--raised); border: 1px solid var(--border); }
+.msg.owner { align-self: flex-end; background: color-mix(in oklab, var(--primary-fill) 30%, var(--raised)); border-color: color-mix(in oklab, var(--primary-fill) 60%, var(--raised)); }
+.msg .who { display: flex; align-items: center; gap: 0.375rem; color: var(--muted); font-size: 0.75rem; }
+.msg.owner .who { flex-direction: row-reverse; }
+.msg .who .bust { margin: 3px; }
 .msg .said { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.live .said::after { content: "▍"; color: var(--accent); }
 .step { display: flex; flex-wrap: wrap; gap: 0.25rem 0.625rem; align-items: baseline; color: var(--text-2); font-size: 0.8125rem; }
@@ -825,10 +827,10 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .jump { position: relative; top: -3.25rem; flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin-block: 0 -2.25rem; margin-inline: auto 1rem; padding: 0; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
 .jump .px-icon { width: 16px; height: 16px; }
 .composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; max-width: 46rem; margin-top: 0.75rem; }
-.composer textarea { min-height: 4.25rem; max-height: calc(10lh + 1rem + 2px); overflow-y: auto; resize: none; line-height: 1.5; }
+.composer textarea { min-height: var(--composer-min, 4.75rem); max-height: calc(10lh + 1rem + 2px); overflow-y: auto; resize: none; line-height: 1.5; }
 .composer .hint { grid-column: 1 / -1; margin: 0; }
 .composer .hint:empty { display: none; }
-.send-button { display: grid; place-items: center; min-width: 0; width: 2.75rem; height: 2.75rem; padding: 0; }
+.send-button { display: grid; place-items: center; min-width: 0; width: 2.75rem; height: 2.75rem; padding: 0; margin-bottom: max(0px, calc((var(--composer-min, 4.75rem) - 2.75rem) / 2)); }
 .send-button .px-icon { width: 18px; height: 18px; }
 .side-requests > * + * { margin-top: 0.75rem; }
 .side-requests > h2 { margin-bottom: 0.5rem; }
@@ -1335,7 +1337,7 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .thread-card .who { color: var(--muted); font-size: 0.75rem; }
 .thread-card .card-title { font-weight: 600; overflow-wrap: anywhere; }
 .thread-card .chips { margin-top: 0.25rem; }
-.msg.queued { border: 1px dashed var(--signal); background: transparent; }
+.msg.queued, .msg.owner.queued { border: 1px dashed var(--signal); background: transparent; }
 .thread-link { font-size: 0.8125rem; }
 .scroll-frame { display: flex; align-items: stretch; gap: 0.25rem; min-height: 0; }
 .scroll-frame > .scroller { flex: 1 1 auto; min-width: 0; scrollbar-width: none; }
@@ -2171,7 +2173,8 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .dock .thread .scroller::before { content: ""; flex: 1 1 auto; }
 .dock .thread .jump { position: static; align-self: center; margin: 0.25rem 0 0; box-shadow: none; }
 .dock .composer { margin-top: 0.5rem; }
-.dock .composer textarea { min-height: 3rem; max-height: calc(6lh + 1rem + 2px); }
+.dock .composer { --composer-min: 3rem; }
+.dock .composer textarea { max-height: calc(6lh + 1rem + 2px); }
 .dock .suggestions { margin: 0; }
 .dock .empty { margin: 0.5rem 0; }
 @media (forced-colors: active) {
@@ -2580,7 +2583,7 @@ html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not(
 .mobile-talk .thread-card, .mobile-talk .msg { max-width: none; }
 .mobile-talk .suggestions { flex: 0 0 auto; max-height: 40dvh; overflow-y: auto; }
 .mobile-talk .composer-row { flex: 0 0 auto; max-width: none; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-.mobile-talk .composer { display: grid; gap: 0.5rem; max-width: none; margin-top: 0; padding: 0 0 0.25rem; }
+.mobile-talk .composer { --composer-min: var(--touch); display: grid; gap: 0.5rem; max-width: none; margin-top: 0; padding: 0 0 0.25rem; }
 .mobile-talk .presence { width: 3.75rem; }
 .mobile-talk .presence .bust { width: 3rem; height: 3rem; }
 .mobile-talk textarea { width: 100%; min-height: var(--touch); box-sizing: border-box; font-size: 1rem; }
@@ -2603,9 +2606,9 @@ html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not(
 .drop-chip-remove .px-icon { width: 12px; height: 12px; }
 .drop-chips .row-meta { margin: 0.25rem 0 0; }
 
-.composer-row { display: flex; align-items: center; gap: 0.5rem; max-width: 52rem; }
+.composer-row { --composer-min: 5.5rem; display: flex; align-items: flex-start; gap: 0.5rem; max-width: 52rem; }
 .composer-row > .composer { flex: 1 1 0; min-width: 0; }
-.presence { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.125rem; width: 4.5rem; }
+.presence { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem; width: 4.5rem; min-height: var(--composer-min); margin-top: 0.75rem; }
 .presence[hidden] { display: none; }
 .presence-face { display: block; }
 .presence-word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.75rem; }

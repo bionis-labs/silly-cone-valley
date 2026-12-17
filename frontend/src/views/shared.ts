@@ -9,7 +9,7 @@ import { shellTokens } from "../shellsyntax.ts";
 import type { Store } from "../store.ts";
 import { toast } from "./ui.ts";
 
-const NEAR_BOTTOM = 80;
+const NEAR_BOTTOM = 24;
 
 export function kindChip(kind: TaskKind | undefined): HTMLElement | null {
   const label = kindLabel(kind);
@@ -105,7 +105,21 @@ export function folderFileList(changes: FolderChanges): HTMLElement {
   );
 }
 
-export function followScroll(scroller: HTMLElement, jump: HTMLElement) {
+export function holdPosition(scroller: HTMLElement, list: HTMLElement): () => void {
+  if (typeof scroller.getBoundingClientRect !== "function") return () => {};
+  const top = scroller.getBoundingClientRect().top;
+  const keyed = () => Array.from(list.children).filter((child) => child.getAttribute("data-key") !== null);
+  const anchor = keyed().find((child) => child.getBoundingClientRect().bottom > top);
+  if (anchor === undefined) return () => {};
+  const key = anchor.getAttribute("data-key");
+  const offset = anchor.getBoundingClientRect().top - top;
+  return () => {
+    const same = keyed().find((child) => child.getAttribute("data-key") === key);
+    if (same !== undefined) scroller.scrollTop += same.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset;
+  };
+}
+
+export function followScroll(scroller: HTMLElement, jump: HTMLElement, content?: HTMLElement) {
   let following = true;
   scroller.addEventListener("scroll", () => {
     following = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < NEAR_BOTTOM;
@@ -116,13 +130,20 @@ export function followScroll(scroller: HTMLElement, jump: HTMLElement) {
     scroller.scrollTop = scroller.scrollHeight;
     jump.hidden = true;
   });
+  const stick = () => {
+    if (following) scroller.scrollTop = scroller.scrollHeight;
+  };
+  if (typeof ResizeObserver === "function") {
+    const watcher = new ResizeObserver(stick);
+    watcher.observe(scroller);
+    if (content !== undefined) watcher.observe(content);
+  }
   return {
     follow() {
       following = true;
     },
-    stick() {
-      if (following) scroller.scrollTop = scroller.scrollHeight;
-    },
+    isFollowing: () => following,
+    stick,
   };
 }
 
@@ -272,9 +293,9 @@ export function plainButton(label: string, id: string, onClick: () => void, clas
   return node;
 }
 
-export function liveReply() {
+export function liveReply(face: HTMLElement | null = null) {
   const said = h("p", { class: "said" });
-  const node = h("li", { class: "msg assistant live", hidden: true }, h("p", { class: "who" }, "Replying…"), said);
+  const node = h("li", { class: "msg assistant live", hidden: true }, h("p", { class: "who" }, face, "Replying…"), said);
   let shown = "";
   return {
     node,

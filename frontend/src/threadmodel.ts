@@ -28,7 +28,6 @@ export function sendHint(thread: Thread, runtimeBlocked = false): string {
   if (runtimeBlocked && !thread.live) return "Claude Code cannot be used right now. Your message waits and is sent once it works again. Fix it on the Floor.";
   if (thread.live && !thread.takes_messages) return "It cannot take a message right now. Your message waits and is delivered as soon as it can take one.";
   if (thread.live && !thread.chat) return "It is working on a task. Your message goes into that run, and it reads it at its next step, unless it hands its work in first.";
-  if (thread.live && thread.turn_running) return "It is answering now. Your message goes into that turn, and it reads it at its next step.";
   return "";
 }
 

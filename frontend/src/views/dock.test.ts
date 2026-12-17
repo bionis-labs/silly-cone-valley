@@ -47,7 +47,7 @@ function setup(options: Setup = {}) {
   const store = new Store();
   store.setPersonas([options.persona ?? celeste, jared]);
   const prefs = options.prefs ?? memoryPrefs({ shortcuts: options.shortcuts ?? true, ...(options.seen ?? { dockPersona: "celeste", dockSeq: 0 }) }).prefs;
-  if (options.logHead !== undefined) store.desk = { as_of_seq: options.logHead, runs: [] } as unknown as Desk;
+  if (options.logHead !== undefined) store.desk = { as_of_seq: options.logHead, owner: { look: null }, runs: [] } as unknown as Desk;
   const fake = page.fake;
   const app = new TestElement("div", fake);
   const aside = new TestElement("aside", fake);
@@ -890,5 +890,16 @@ test("the composer has no visible label, placeholder or key hint, and Send is an
   }
   assert.equal(t.aside.find("div").filter((node) => node.className === "presence").length, 0);
   assert.equal(host.find("div").filter((node) => node.className.includes("presence")).length, 1);
+  stop();
+});
+
+test("a message's head line starts with a face", async () => {
+  const t = setup({ route: { name: "persona", id: "celeste" } });
+  await page.settle();
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, t.store, "celeste");
+  await page.settle();
+  const heads = host.find("p").filter((node) => node.className === "who" && node.find("img").length === 1);
+  assert.ok(heads.length >= 1);
   stop();
 });
