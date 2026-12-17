@@ -1,7 +1,7 @@
-import { ApiError, messageOf, removeShare } from "../api.ts";
+import { ApiError, messageOf, removeShare, saveShareFile } from "../api.ts";
 import { h } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
-import { removeWarning, type Share } from "../sharemodel.ts";
+import { removeWarning, viewOf, type Share, type ShareFile } from "../sharemodel.ts";
 import type { Store } from "../store.ts";
 import { createFilePanel } from "./sharefile.ts";
 import { toast } from "./ui.ts";
@@ -14,7 +14,7 @@ export type ShareViewer = {
   sync(): void;
 };
 
-export type ViewerOptions = { findOpener: (shareId: string) => HTMLElement | null; shown: (open: boolean) => void };
+export type ViewerOptions = { findOpener: (shareId: string) => HTMLElement | null; shown: (open: boolean, title: string) => void };
 
 export function createShareViewer(store: Store, options: ViewerOptions): ShareViewer {
   const heading = h("h2", { class: "share-title", id: "share-pane-title", tabindex: -1 });
@@ -33,7 +33,12 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
   const content = [h("div", { class: "ask-panel-head" }, heading, h("div", { class: "actions" }, removeButton, closeButton)), meta, note, confirmRow, problem, tabs, panel];
 
   let current: Share | null = null;
-  const filePanel = createFilePanel(panel);
+  const isPicture = (file: ShareFile) => ["image", "svg"].includes(viewOf(file));
+  const filePanel = createFilePanel(panel, (file) => {
+    const share = current;
+    if (share === null) return { pictures: [file], save: null };
+    return { pictures: share.files.filter(isPicture), save: (picture) => saveShareFile(share.id, picture.n) };
+  });
   const attempt = onceKey();
   let busy = false;
 
@@ -83,7 +88,7 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
     panel.replaceChildren();
     element.replaceChildren();
     element.hidden = true;
-    options.shown(false);
+    options.shown(false, "");
     const back = options.findOpener(id);
     if (back !== null) back.focus({ preventScroll: true });
   }
@@ -142,7 +147,7 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
       paintTabs(share);
       element.replaceChildren(...content);
       element.hidden = false;
-      options.shown(true);
+      options.shown(true, share.title);
       void show(0);
       heading.focus({ preventScroll: true });
     },

@@ -80,6 +80,7 @@ type harness struct {
 	asks    *asks.Service
 	shares  *shares.Service
 	shared  string
+	saveDir string
 	home    string
 	reads   *runReads
 	keys    int
@@ -175,7 +176,8 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	asksSvc := asks.New(store, stubEnv{}, askPlaces{}, askRecipients{runs: runSvc, threads: threadSvc})
 	t.Cleanup(asksSvc.Drain)
 	sharedHome := t.TempDir()
-	sharesSvc := shares.New(store, shareDisk{Store: sharefs.New(filepath.Join(t.TempDir(), "shared")), Folders: sharefs.Folders{}}, sharePlaces{folders: []string{sharedHome}}, stubEnv{})
+	saveDir := filepath.Join(t.TempDir(), "Downloads")
+	sharesSvc := shares.New(store, shareDisk{Store: sharefs.New(filepath.Join(t.TempDir(), "shared")), Folders: sharefs.Folders{}}, sharePlaces{folders: []string{sharedHome}}, stubEnv{}).WithDownloads(sharefs.Downloads{Dir: saveDir})
 
 	skillRig := newSkillRig(t, rosterSvc)
 	var knowledgeSvc *knowledge.Service
@@ -211,7 +213,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
 	base := "http://" + ln.Addr().String()
-	return &harness{reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, phoneHome: phoneHome, phoneHost: phoneHost}
+	return &harness{reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, saveDir: saveDir, phoneHome: phoneHome, phoneHost: phoneHost}
 }
 
 func (h *harness) login(t *testing.T) {

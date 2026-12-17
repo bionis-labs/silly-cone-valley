@@ -512,7 +512,7 @@ func (w *wiring) thread() error {
 	observers := runObservers{b.Work, b.Review, b.Goal, b.Schedule, b.Recheck, b.Thread, b.lede, b.Room, b.Toolbox}
 	launched := taskRuns{b.Work, b.Review, b.Goal, b.Room, chat}
 	b.Run.WithObserver(observers).WithTaskRuns(launched)
-	b.Shares = shares.New(store, shareDisk{Store: sharefs.New(cfg.SharedDir()), Folders: sharefs.Folders{}}, sharePlaces{askPlaces: askPlaces{store: store, reviews: b.Review, rooms: b.Room, goals: b.Goal}, runs: launched}, b.Environment).WithLogger(w.logger)
+	b.Shares = shares.New(store, shareDisk{Store: sharefs.New(cfg.SharedDir()), Folders: sharefs.Folders{}}, sharePlaces{askPlaces: askPlaces{store: store, reviews: b.Review, rooms: b.Room, goals: b.Goal}, runs: launched}, b.Environment).WithLogger(w.logger).WithDownloads(sharefs.Downloads{})
 	b.Claude.WhenUsable(func(was, now domain.RuntimeCheck) {
 		if was.State() == domain.RuntimeNotSignedIn && now.SignedIn() && b.Run.Lane().Reason == run.LaneLogin {
 			b.Run.ConfirmLogin()

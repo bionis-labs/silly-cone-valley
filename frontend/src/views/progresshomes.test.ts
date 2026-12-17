@@ -151,6 +151,6 @@ test("the dock shows the host's progress line above their questions", async () =
   const line = aside.byId("dock-progress")!;
   assert.equal(line.hidden, false);
   assert.equal(summaryOf(aside).textContent, "Progress: 0 of 1 done, doing: Plan the cache goal");
-  const order = aside.children.map((node) => (node as TestElement).getAttribute("id") ?? (node as TestElement).className);
-  assert.ok(order.indexOf("dock-progress") < order.indexOf("dock-asks"), `the line comes before the questions: ${order.join(", ")}`);
+  assert.equal((line.parent as TestElement).className, "dock-chat");
+  assert.equal((line.parent as TestElement).children[0], line);
 });

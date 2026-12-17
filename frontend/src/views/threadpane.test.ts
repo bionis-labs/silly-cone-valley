@@ -154,11 +154,52 @@ test("a goal a colleague asked the host for names who asked and starts on the pr
   host.append(pane.node as unknown as TestElement);
   await page.settle();
 
-  const cards = host.find("li").filter((node) => node.getAttribute("data-kind") === "suggestion");
+  const cards = host.find("div").filter((node) => node.getAttribute("data-kind") === "suggestion");
   assert.equal(cards.length, 2);
   assert.ok(cards[0]!.textContent.includes("Dinesh asks Erlich for work"));
   assert.equal(cards[0]!.find("select")[0]!.value, "p2");
   assert.ok(cards[1]!.textContent.includes("Erlich suggests a goal"));
   assert.equal(cards[1]!.find("select")[0]!.value, "p1");
+  pane.close();
+});
+
+const toolCall = (seq: number, tool: string, input = "{}") => ({ seq, type: "tool.requested", v: 1, at: "2026-12-08T14:00:00Z", data: { run_id: "r1", tool_use_id: `t${seq}`, tool, input, input_hash: `h${seq}`, verdict: "allow", tier: "T0" } });
+const toolDone = (seq: number, useId: string, isError: boolean) => ({ seq, type: "tool.completed", v: 1, at: "2026-12-08T14:00:01Z", data: { run_id: "r1", tool_use_id: useId, is_error: isError, size: 1 } });
+
+test("the tool calls a run made between two messages show as a line of dots that opens into one row per call", async () => {
+  const events = [toolCall(11, "Read", JSON.stringify({ file_path: "/repo/main.go" })), toolDone(12, "t11", false), toolCall(13, "Bash"), toolDone(14, "t13", true)];
+  const { pane, host, store } = await open([item(10, "persona", "First"), item(20, "persona", "Second")]);
+  page.reset({ "/api/v1/snapshot/run/r1": () => ({ status: 200, body: { run: {}, events, next_after: 14, more: false } }) });
+  store.barcodeFor("r1");
+  await page.settle();
+  pane.paint();
+
+  const lines = host.find("li").filter((node) => node.className === "calls-line");
+  assert.equal(lines.length, 1);
+  const line = lines[0]!;
+  assert.equal(line.find("i").length, 2);
+  assert.equal(line.find("button")[0]!.textContent.includes("2 tool calls, 1 failed"), true);
+  const feed = host.find("ol").filter((node) => node.className === "feed")[0]!;
+  const order = feed.children.map((child) => (child as TestElement).className);
+  assert.deepEqual(order.slice(0, 3), ["msg assistant", "calls-line", "msg assistant"]);
+  assert.equal(line.find("ol")[0]!.hidden, true);
+  line.find("button")[0]!.fire("click");
+  assert.equal(line.find("ol")[0]!.hidden, false);
+  assert.deepEqual(line.find("li").filter((row) => row.className === "calls-row").map((row) => row.find("span").map((span) => span.textContent).join("|")), ["Reading main.go|Done", "Running a command|Failed"]);
+  pane.close();
+});
+
+test("a picture in a reply opens full size, and the arrows go through the pictures of that reply", async () => {
+  const text = "![First](shots/a.png)\n\n![Second](shots/b.png)";
+  const { pane, host } = await open([item(1, "persona", text)]);
+
+  const buttons = host.find("button").filter((node) => node.className === "md-image-open");
+  assert.equal(buttons.length, 2);
+  assert.equal(buttons[0]!.getAttribute("aria-label"), "Open First full size");
+  const lightboxes = () => page.fake.body.find("dialog").filter((node) => node.className === "lightbox");
+  buttons[1]!.fire("click");
+  assert.equal(lightboxes().length, 1);
+  assert.ok(lightboxes()[0]!.textContent.includes("Second (2 of 2)"));
+  assert.ok(lightboxes()[0]!.find("a").some((link) => link.className === "link-button lightbox-save"));
   pane.close();
 });

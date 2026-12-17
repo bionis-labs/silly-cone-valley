@@ -12,9 +12,14 @@ export type Motion = (typeof motions)[number];
 export type FloorView = (typeof floorViews)[number];
 export type TextSize = (typeof textSizes)[number];
 
-export type Prefs = { theme: Theme; motion: Motion; textSize: TextSize; shortcuts: boolean; hands: boolean; floorView: FloorView; dockPersona: string; dockSeq: number; lastSeen: number; primary: Hex; accent: Hex; paletteHistory: string[]; pet: PetKind; catColour: CatColour; dogColour: DogColour; petName: string };
+export type Prefs = { theme: Theme; motion: Motion; textSize: TextSize; shortcuts: boolean; hands: boolean; floorView: FloorView; dockPersona: string; dockSeq: number; lastSeen: number; primary: Hex; accent: Hex; paletteHistory: string[]; foldedCards: string[]; openCalls: string[]; pet: PetKind; catColour: CatColour; dogColour: DogColour; petName: string };
 
-export const defaults: Prefs = { theme: "system", motion: "system", textSize: 100, shortcuts: true, hands: true, floorView: "automatic", dockPersona: "", dockSeq: 0, lastSeen: 0, primary: blue.primary, accent: blue.accent, paletteHistory: [], pet: "cat", catColour: "orange", dogColour: "golden", petName: "" };
+export const defaults: Prefs = { theme: "system", motion: "system", textSize: 100, shortcuts: true, hands: true, floorView: "automatic", dockPersona: "", dockSeq: 0, lastSeen: 0, primary: blue.primary, accent: blue.accent, paletteHistory: [], foldedCards: [], openCalls: [], pet: "cat", catColour: "orange", dogColour: "golden", petName: "" };
+
+export function toggled(list: readonly string[], id: string, on: boolean): string[] {
+  const rest = list.filter((other) => other !== id);
+  return (on ? [...rest, id] : rest).slice(-KEPT_IDS);
+}
 
 export const storageKey = "scv.preferences";
 
@@ -46,12 +51,18 @@ export function parsePrefs(raw: string | null): Prefs {
     primary: parseHex(stored.primary) ?? defaults.primary,
     accent: parseHex(stored.accent) ?? defaults.accent,
     paletteHistory: Array.isArray(stored.paletteHistory) ? stored.paletteHistory.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 200).slice(0, 20) : defaults.paletteHistory,
+    foldedCards: idList(stored.foldedCards, defaults.foldedCards),
+    openCalls: idList(stored.openCalls, defaults.openCalls),
     pet: oneOf(petKinds, stored.pet, defaults.pet),
     catColour: isCatColour(stored.catColour) ? stored.catColour : defaults.catColour,
     dogColour: isDogColour(stored.dogColour) ? stored.dogColour : defaults.dogColour,
     petName: typeof stored.petName === "string" && petNameProblem(stored.petName) === null ? stored.petName : defaults.petName,
   };
 }
+
+const KEPT_IDS = 100;
+
+const idList = (value: unknown, fallback: string[]): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 200).slice(-KEPT_IDS) : fallback);
 
 export const motionLocked = (motion: Motion, systemReduced: boolean): boolean => systemReduced && motion === "system";
 

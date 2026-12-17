@@ -3,6 +3,7 @@ import { personaBust } from "../bust.ts";
 import { bdi, h, keepFocus } from "../dom.ts";
 import type { Store } from "../store.ts";
 import { createAskDialog, type AskDialog, type HeadingLevel } from "./askdialog.ts";
+import { fold, type Fold } from "./fold.ts";
 
 export type AskListOptions = {
   level: HeadingLevel;
@@ -23,6 +24,7 @@ const groupTag = (level: HeadingLevel) => (["h1", "h1", "h2", "h3"] as const)[le
 export function createAskList(store: Store, options: AskListOptions): AskListView {
   const element = h("div", { class: "ask-list" });
   const dialogs = new Map<string, AskDialog>();
+  const folds = new Map<string, Fold>();
   const kept = new Set<string>();
   let order: string[] = [];
   let shown = "";
@@ -41,7 +43,15 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
     }
     const made = createAskDialog(store, ask, { level: options.level, escape: options.escape, sent: () => focusAfter(ask.id) });
     dialogs.set(ask.id, made);
+    folds.set(ask.id, fold(ask.id, made.element, () => made.heading.textContent ?? ""));
     return made;
+  }
+
+  function nodeOf(ask: Ask): HTMLElement {
+    dialogOf(ask);
+    const folded = folds.get(ask.id)!;
+    folded.sync();
+    return folded.node;
   }
 
   function groupNode(personaId: string, asks: Ask[], open: number): HTMLElement {
@@ -49,7 +59,7 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
       "section",
       { class: "ask-group", "data-persona": personaId },
       h(groupTag(options.level), { class: "ask-group-head" }, personaBust(store.bustOf(personaId), "sm", "waiting"), h("span", { "data-persona-id": personaId }, bdi(groupLabel(store.nameOf(personaId), open)))),
-      ...asks.map((ask) => dialogOf(ask).element),
+      ...asks.map(nodeOf),
     );
   }
 
@@ -71,10 +81,10 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
         element.replaceChildren(
           ...(options.group
             ? groups.map((group) => groupNode(group.personaId, group.asks, group.asks.filter((ask) => fresh.has(ask.id)).length))
-            : ordered.map((ask) => dialogOf(ask).element)),
+            : ordered.map(nodeOf)),
         ),
       );
-    } else for (const ask of ordered) dialogOf(ask);
+    } else for (const ask of ordered) nodeOf(ask);
     element.hidden = ordered.length === 0;
     return asks.length;
   }
@@ -85,6 +95,7 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
     open(askId) {
       const dialog = dialogs.get(askId);
       if (dialog === undefined) return false;
+      folds.get(askId)?.open();
       dialog.element.scrollIntoView?.({ block: "nearest" });
       dialog.heading.focus({ preventScroll: true });
       return true;
@@ -92,6 +103,7 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
     stop() {
       for (const dialog of dialogs.values()) dialog.stop();
       dialogs.clear();
+      folds.clear();
     },
   };
 }

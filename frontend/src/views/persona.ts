@@ -14,6 +14,7 @@ import { createProgressLine } from "./progress.ts";
 import { createRunBarcode } from "./runbarcode.ts";
 import { plainButton as button } from "./shared.ts";
 import { emptyState, pageHead } from "./ui.ts";
+import { createSidePane } from "./sidepane.ts";
 import { createThreadPane, liveChip } from "./threadpane.ts";
 import type { Look } from "../voxel.js";
 import { contextText, controlsKey, newConversationWarning } from "../threadmodel.ts";
@@ -41,14 +42,24 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
   const memory = memoryPanel(personaId);
   const gone = emptyState({ icon: "team", title: "That persona doesn't exist", body: "It may have been sent home or never added.", action: h("a", { class: "link-button", href: hrefOf.team }, "Back to the team") });
   gone.hidden = true;
-  const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open) => closeAsksFor(open), suggestionsOutside: true });
+  const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open, shared) => showFile(open, shared), suggestionsOutside: true });
   const { problem, composer } = pane;
   const asksHeading = h("h2", { id: "persona-asks-title", tabindex: -1 }, "Questions and plans");
   const closeAsks = h("button", { type: "button", id: "persona-asks-close" }, "Close");
   const asks = createAskList(store, { level: 3, group: false, escape: () => hideAsks(), away: () => composer.text });
   const confirms = createConfirmList(store, { level: 3, away: () => composer.text });
   const asksPanel = h("aside", { class: "ask-panel", "aria-labelledby": asksHeading.id, hidden: true }, h("div", { class: "ask-panel-head" }, asksHeading, closeAsks), asks.element, confirms.element, pane.suggestions);
-  const body = h("div", { class: "persona-body" }, pane.node, pane.viewer.element, asksPanel);
+  const side = createSidePane("Beside the conversation");
+  side.define({ id: "asks", label: "Waiting for you", node: asksPanel, onClose: () => hideAsks() });
+  side.define({ id: "file", label: "File", node: pane.viewer.element, onClose: () => pane.viewer.close() });
+  const body = h("div", { class: "persona-body" }, pane.node, side.element);
+  const waitingPill = h("button", { type: "button", class: "waiting-pill", id: "persona-asks-reopen", hidden: true });
+  waitingPill.addEventListener("click", () => {
+    asksHidden = false;
+    render();
+    side.show("asks");
+    asksHeading.focus({ preventScroll: true });
+  });
   let asksHidden = false;
   let seenAsks = new Set<string>();
   let trigger: HTMLElement | null = null;
@@ -62,10 +73,10 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     back.focus({ preventScroll: true });
   }
 
-  function closeAsksFor(viewing: boolean) {
-    if (!viewing) return;
-    asksHidden = true;
-    render();
+  function showFile(open: boolean, shared: string) {
+    if (open) side.label("file", shared);
+    side.present("file", open);
+    if (open) side.show("file");
   }
 
   function openAsk(askId: string) {
@@ -73,6 +84,7 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     trigger = document.activeElement as HTMLElement | null;
     asksHidden = false;
     render();
+    side.show("asks");
     asks.open(askId);
   }
 
@@ -89,9 +101,13 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     const title = goals.length === 0 ? (confirming === 0 ? "Questions and plans" : "Questions, plans and confirmations") : open + confirming === 0 ? "Goals suggested to you" : "Waiting for you";
     asksHeading.textContent = waiting === 0 ? title : `${title} (${waiting})`;
     asksPanel.hidden = (asks.element.hidden && confirms.element.hidden && goals.length === 0) || asksHidden;
+    side.label("asks", waiting === 0 ? "Waiting for you" : `Waiting for you (${waiting})`, side.shown() !== "asks");
+    side.present("asks", !asksPanel.hidden);
+    waitingPill.hidden = !(asksHidden && waiting > 0);
+    waitingPill.textContent = `Waiting for you (${waiting})`;
   }
   const away = createAwayNote(store, personaId, () => title.focus({ preventScroll: true }));
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), h("div", { class: "desk-head" }, portrait, head), away.node, context, progress.element, barcode.node, kept.node, notesWaiting, memory.node, problem, gone, body);
+  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), h("div", { class: "desk-head" }, portrait, head), away.node, context, progress.element, barcode.node, kept.node, notesWaiting, memory.node, problem, gone, waitingPill, body);
 
   let shownControls = "";
   let confirming = false;

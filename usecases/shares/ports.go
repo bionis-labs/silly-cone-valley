@@ -50,6 +50,10 @@ type Disk interface {
 	RunFolders
 }
 
+type Downloads interface {
+	Save(ctx context.Context, name string, body io.Reader) (string, error)
+}
+
 type Places interface {
 	OriginOf(ctx context.Context, run domain.RunID) (domain.AskOrigin, error)
 	FoldersOf(ctx context.Context, run domain.RunID) ([]string, error)

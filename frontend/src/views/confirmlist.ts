@@ -3,6 +3,7 @@ import { orderConfirmations } from "../confirmmodel.ts";
 import { h, keepFocus } from "../dom.ts";
 import type { Store } from "../store.ts";
 import { createConfirmCard, type ConfirmCard, type HeadingLevel } from "./confirmdialog.ts";
+import { fold, type Fold } from "./fold.ts";
 
 export type ConfirmListOptions = {
   level: HeadingLevel;
@@ -18,6 +19,7 @@ export type ConfirmListView = {
 export function createConfirmList(store: Store, options: ConfirmListOptions): ConfirmListView {
   const element = h("div", { class: "ask-list confirm-list" });
   const cards = new Map<string, ConfirmCard>();
+  const folds = new Map<string, Fold>();
   let shown = "";
 
   function cardOf(confirmation: Confirmation): ConfirmCard {
@@ -31,6 +33,7 @@ export function createConfirmList(store: Store, options: ConfirmListOptions): Co
       decided: () => (options.away?.() ?? null)?.focus({ preventScroll: false }),
     });
     cards.set(confirmation.id, made);
+    folds.set(confirmation.id, fold(confirmation.id, made.element, () => made.heading.textContent ?? ""));
     return made;
   }
 
@@ -42,9 +45,15 @@ export function createConfirmList(store: Store, options: ConfirmListOptions): Co
         if (!ordered.some((confirmation) => confirmation.id === id)) {
           cards.get(id)?.stop();
           cards.delete(id);
+          folds.delete(id);
         }
       const signature = ordered.map((confirmation) => confirmation.id).join(",");
-      const nodes = ordered.map((confirmation) => cardOf(confirmation).element);
+      const nodes = ordered.map((confirmation) => {
+        cardOf(confirmation);
+        const folded = folds.get(confirmation.id)!;
+        folded.sync();
+        return folded.node;
+      });
       if (signature !== shown) {
         shown = signature;
         keepFocus(element, () => element.replaceChildren(...nodes));
@@ -55,6 +64,7 @@ export function createConfirmList(store: Store, options: ConfirmListOptions): Co
     stop() {
       for (const card of cards.values()) card.stop();
       cards.clear();
+      folds.clear();
     },
   };
 }

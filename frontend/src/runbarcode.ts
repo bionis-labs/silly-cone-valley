@@ -1,8 +1,9 @@
 import type { AnyEvent } from "./events.ts";
-import { doingOf } from "./floordoing.ts";
+import { doingOf, shownName } from "./floordoing.ts";
 
 export type Verb = "read" | "edit" | "shell" | "tests" | "web" | "other" | "denied";
-export type Column = { readonly seq: number; readonly at: number; readonly kind: Verb | "gap"; readonly repeat: number };
+export type Outcome = "running" | "done" | "failed";
+export type Column = { readonly seq: number; readonly at: number; readonly kind: Verb | "gap"; readonly repeat: number; readonly label: string; outcome: Outcome };
 
 export const VERBS: readonly Verb[] = ["read", "edit", "shell", "tests", "web", "other", "denied"];
 export const GAP_MS = 60_000;
@@ -20,8 +21,14 @@ export function verbOf(tool: string, input: string): Verb {
   return "other";
 }
 
+export function labelOf(tool: string, input: string): string {
+  const parts = doingOf(tool, input);
+  return parts === null ? shownName(tool.replace(/^mcp__[^_]+__/, "").replace(/_/g, " ")) : parts.map((part) => part.text).join("");
+}
+
 export class Barcode {
   readonly columns: Column[] = [];
+  private uses = new Map<string, Column>();
   private lastSeq = 0;
   private loaded = false;
   private pending: AnyEvent[] = [];
@@ -41,13 +48,14 @@ export class Barcode {
 
   add(event: AnyEvent): boolean {
     if (!this.loaded) {
-      if (event.type === "tool.requested") this.pending.push(event);
+      if (event.type === "tool.requested" || event.type === "tool.completed") this.pending.push(event);
       return false;
     }
     return this.take(event);
   }
 
   private take(event: AnyEvent): boolean {
+    if (event.type === "tool.completed") return this.finish(event.data.tool_use_id, event.data.is_error);
     if (event.type !== "tool.requested" || event.seq <= this.lastSeq) return false;
     this.lastSeq = event.seq;
     const { tool, input, input_hash: hash, verdict } = event.data;
@@ -56,9 +64,19 @@ export class Barcode {
     const at = Number.isNaN(stamp) ? (this.previous?.at ?? 0) : stamp;
     const key = `${tool}\u0000${hash}`;
     const repeat = this.previous?.key === key ? this.previous.repeat + 1 : 1;
-    if (this.previous !== null && at - this.previous.at >= GAP_MS) this.columns.push({ seq: event.seq, at, kind: "gap", repeat: 1 });
-    this.columns.push({ seq: event.seq, at, kind: verdict === "deny" ? "denied" : verbOf(tool, input), repeat });
+    if (this.previous !== null && at - this.previous.at >= GAP_MS) this.columns.push({ seq: event.seq, at, kind: "gap", repeat: 1, label: "", outcome: "done" });
+    const denied = verdict === "deny";
+    const column: Column = { seq: event.seq, at, kind: denied ? "denied" : verbOf(tool, input), repeat, label: labelOf(tool, input), outcome: denied ? "failed" : "running" };
+    this.columns.push(column);
+    this.uses.set(event.data.tool_use_id, column);
     this.previous = { key, at, repeat };
+    return true;
+  }
+
+  private finish(useId: string, failed: boolean): boolean {
+    const column = this.uses.get(useId);
+    if (column === undefined || column.outcome !== "running") return false;
+    column.outcome = failed ? "failed" : "done";
     return true;
   }
 }

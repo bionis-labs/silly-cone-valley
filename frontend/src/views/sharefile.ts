@@ -2,16 +2,8 @@ import { fetchSharedText } from "../api.ts";
 import { h } from "../dom.ts";
 import { markdownBody } from "../markdown.ts";
 import { linesOf, moreLabel, separatorOf, sizeText, tableRows, urlWith, viewOf, viewWord, type ShareFile } from "../sharemodel.ts";
-import { formDialog } from "./formdialog.ts";
+import { openLightbox, type SaveFile } from "./lightbox.ts";
 import { webLinks } from "./weblink.ts";
-
-export function openFullSize(file: ShareFile, opener: HTMLElement) {
-  const picture = h("img", { class: "share-full", src: file.url, alt: file.name });
-  const frame = formDialog(`share-full-${file.n}`, file.name, true, picture, h("p", { class: "hint" }, `${viewWord(file)}, ${sizeText(file.size)}`));
-  document.body.append(frame.dialog);
-  frame.dialog.addEventListener("close", () => window.setTimeout(() => frame.dialog.remove(), 0));
-  frame.open(opener, () => frame.dialog.querySelector<HTMLElement>("h2")?.focus());
-}
 
 const failure = (file: ShareFile) => h("p", { class: "field-error", role: "alert" }, "This file could not be read. ", h("a", { href: urlWith(file.url, "download=1"), download: file.name }, "Download it instead"), ".");
 
@@ -48,14 +40,20 @@ function textBlock(file: ShareFile, source: string, table: boolean): HTMLElement
 }
 
 
+export type Gallery = { pictures: readonly ShareFile[]; save: SaveFile | null };
 export type FilePanel = { show(file: ShareFile, focusLabel?: string): Promise<void>; reset(): void };
 
-function lead(file: ShareFile): HTMLElement {
+const alone = (file: ShareFile): Gallery => ({ pictures: [file], save: null });
+
+function lead(file: ShareFile, galleryOf: (file: ShareFile) => Gallery): HTMLElement {
   const view = viewOf(file);
   const caption = h("p", { class: "hint" }, `${file.name}, ${viewWord(file)}, ${sizeText(file.size)}`);
   if (view === "image" || view === "svg") {
     const zoom = h("button", { type: "button", class: "share-zoom", "aria-label": `Open ${file.name} full size` }, h("img", { class: "share-image", src: file.url, alt: file.name }));
-    zoom.addEventListener("click", () => openFullSize(file, zoom));
+    zoom.addEventListener("click", () => {
+      const { pictures, save } = galleryOf(file);
+      openLightbox(pictures, Math.max(0, pictures.findIndex((picture) => picture.n === file.n)), zoom, save);
+    });
     return h("div", {}, zoom, caption);
   }
   if (view === "file") {
@@ -64,7 +62,7 @@ function lead(file: ShareFile): HTMLElement {
   return caption;
 }
 
-export function createFilePanel(panel: HTMLElement): FilePanel {
+export function createFilePanel(panel: HTMLElement, galleryOf: (file: ShareFile) => Gallery = alone): FilePanel {
   let source: "preview" | "source" = "preview";
   let loadId = 0;
   const texts = new Map<string, string>();
@@ -84,7 +82,7 @@ export function createFilePanel(panel: HTMLElement): FilePanel {
       }
       body.append(switcher);
     }
-    panel.replaceChildren(lead(file), body);
+    panel.replaceChildren(lead(file, galleryOf), body);
     if (view === "html" && source === "preview") {
       body.append(h("iframe", { class: "share-frame", sandbox: "allow-scripts allow-forms allow-popups allow-modals", src: urlWith(file.url, "frame=1"), title: `Preview of ${file.name}`, referrerpolicy: "no-referrer" }));
       return;
@@ -102,7 +100,7 @@ export function createFilePanel(panel: HTMLElement): FilePanel {
         loaded = await fetchSharedText(file.url);
         texts.set(file.url, loaded);
       } catch {
-        if (mine === loadId) panel.replaceChildren(lead(file), failure(file));
+        if (mine === loadId) panel.replaceChildren(lead(file, galleryOf), failure(file));
         return;
       }
       if (mine !== loadId) return;

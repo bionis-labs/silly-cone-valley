@@ -222,6 +222,48 @@ func TestShares_RemoveIsOwnerOnlyIdempotentAndDeletesTheFiles(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, anonymous.StatusCode)
 }
 
+type savedShape struct {
+	Name string `json:"name"`
+}
+
+func TestShares_SaveCopiesTheFileIntoDownloadsOnceAndNeverOverwrites(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	share := h.shareFiles(t)
+	save := func(key, id string, n int) *http.Response {
+		return h.command(t, key, fmt.Sprintf(`{"type":"share.save","payload":{"share_id":%q,"n":%d}}`, id, n))
+	}
+
+	first := save("sv-1", share.ID, 1)
+	require.Equal(t, http.StatusOK, first.StatusCode)
+	require.Equal(t, "shot.png", decode[commandResult[savedShape]](t, first).Result.Name)
+	data, err := os.ReadFile(filepath.Join(h.saveDir, "shot.png"))
+	require.NoError(t, err)
+	require.Equal(t, shareTestPNG, data)
+
+	retry := save("sv-1", share.ID, 1)
+	require.Equal(t, http.StatusOK, retry.StatusCode)
+	require.Equal(t, "shot.png", decode[commandResult[savedShape]](t, retry).Result.Name)
+	second := save("sv-2", share.ID, 1)
+	require.Equal(t, http.StatusOK, second.StatusCode)
+	require.Equal(t, "shot (1).png", decode[commandResult[savedShape]](t, second).Result.Name)
+	entries, err := os.ReadDir(h.saveDir)
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+
+	require.Equal(t, http.StatusNotFound, save("sv-3", "00000000-0000-4000-9000-000000000099", 1).StatusCode)
+	require.Equal(t, http.StatusNotFound, save("sv-4", share.ID, 9).StatusCode)
+	body := fmt.Sprintf(`{"type":"share.save","payload":{"share_id":%q,"n":1}}`, share.ID)
+	anonymous := h.do(t, http.MethodPost, "/api/v1/commands", body, map[string]string{"Origin": "http://evil.test", "X-SCV-Client": "1", "Idempotency-Key": "sv-5", "Content-Type": "application/json"})
+	require.Equal(t, http.StatusForbidden, anonymous.StatusCode)
+
+	require.Equal(t, http.StatusOK, h.command(t, "sv-6", fmt.Sprintf(`{"type":"share.remove","payload":{"share_id":%q}}`, share.ID)).StatusCode)
+	require.Equal(t, http.StatusNotFound, save("sv-7", share.ID, 1).StatusCode)
+	entries, err = os.ReadDir(h.saveDir)
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+}
+
 func TestShares_ARefusedShareIsAnErrorWithTheCountAndStoresNothing(t *testing.T) {
 	h := start(t)
 	h.plant(t, "big.bin", make([]byte, domain.MaxShareFileBytes+1))

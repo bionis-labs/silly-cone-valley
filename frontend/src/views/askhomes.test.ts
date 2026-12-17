@@ -215,10 +215,57 @@ test("on the persona page a goal the persona suggests waits in the same side pan
   const panel = host.find("aside").find((node) => node.className === "ask-panel")!;
   assert.equal(panel.hidden, false);
   assert.equal(host.byId("persona-asks-title")!.textContent, "Goals suggested to you (1)");
-  const card = host.find("li").find((node) => node.getAttribute("data-kind") === "suggestion")!;
+  const card = host.find("div").find((node) => node.getAttribute("data-kind") === "suggestion")!;
   assert.ok(card.textContent.includes("Redo the header"));
-  assert.equal(panel.find("li").includes(card), true);
+  assert.equal(panel.find("div").includes(card), true);
   host.byId("persona-asks-close")!.fire("click");
   assert.equal(panel.hidden, true);
+  stop();
+});
+
+test("on the persona page a file opens in a tab beside the waiting questions, and closing it brings the questions back", async () => {
+  const shared = { id: "s1", persona_id: "dinesh", run_id: "run-7", task_id: "", title: "Quote", note: "", created_at: "2026-12-03T10:00:00Z", removed_at: "", files: [{ n: 1, name: "quote.png", kind: "image", media: "image/png", size: 2048, table: false, url: "/shared/s1/1/quote.png" }] };
+  const withFile = { ...thread, items: [...thread.items, { seq: 5, at: "2026-12-08T14:03:00Z", run_id: "run-7", message_id: "", text: "", kind: "share", goal: null, task: null, share: shared }] } as unknown as Thread;
+  reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: withFile }) });
+  const store = storeWith();
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh");
+  await page.settle();
+
+  const side = host.find("div").find((node) => node.className === "side-pane")!;
+  const panel = host.find("aside").find((node) => node.className === "ask-panel")!;
+  const tabs = () => host.find("button").filter((node) => node.className === "side-tab").map((node) => node.textContent);
+  assert.equal(side.getAttribute("data-shown"), "asks");
+  assert.deepEqual(tabs(), ["Waiting for you (2)", "File"]);
+
+  host.find("button").find((node) => node.className === "share-pill")!.fire("click");
+  await page.settle();
+  assert.equal(side.getAttribute("data-shown"), "file");
+  assert.deepEqual(tabs(), ["Waiting for you (2)", "Quote"]);
+  assert.equal(panel.hidden, false, "the questions are still there behind the file");
+
+  host.byId("share-close")!.fire("click");
+  assert.equal(side.getAttribute("data-shown"), "asks");
+  assert.equal(host.find("button").some((node) => node.className === "side-tab" && node.textContent === "Quote" && !(node.parent as TestElement).hidden), false);
+  stop();
+});
+
+test("closing the waiting questions on the persona page leaves a pill in the chat that brings them back", async () => {
+  reset();
+  const store = storeWith();
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh");
+  await page.settle();
+
+  const panel = host.find("aside").find((node) => node.className === "ask-panel")!;
+  const pill = host.byId("persona-asks-reopen")!;
+  assert.equal(pill.hidden, true);
+  host.byId("persona-asks-close")!.fire("click");
+  assert.equal(panel.hidden, true);
+  assert.equal(pill.hidden, false);
+  assert.equal(pill.textContent, "Waiting for you (2)");
+  pill.fire("click");
+  assert.equal(pill.hidden, true);
+  assert.equal(panel.hidden, false);
   stop();
 });

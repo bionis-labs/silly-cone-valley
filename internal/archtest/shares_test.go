@@ -31,17 +31,17 @@ func TestDesign_OnlyTheOwnersAPIAndTheWiringImportTheShares(t *testing.T) {
 	require.Contains(t, importers, "drivers/httpapi/server.go")
 }
 
-func TestDesign_OnlyTheOwnersAPINamesTheShareRemoveCommand(t *testing.T) {
+func TestDesign_OnlyTheOwnersAPINamesTheShareCommands(t *testing.T) {
 	t.Parallel()
 	var named []string
 	for _, f := range production(loadSources(t)) {
 		ast.Inspect(f.File, func(n ast.Node) bool {
 			lit, ok := n.(*ast.BasicLit)
-			if ok && lit.Value == `"share.remove"` {
+			if ok && (lit.Value == `"share.remove"` || lit.Value == `"share.save"`) {
 				named = append(named, f.Path)
 			}
 			return true
 		})
 	}
-	require.Equal(t, []string{"drivers/httpapi/sharesapi.go"}, named)
+	require.Equal(t, []string{"drivers/httpapi/sharesapi.go", "drivers/httpapi/sharesapi.go"}, named)
 }

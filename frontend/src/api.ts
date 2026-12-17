@@ -377,7 +377,7 @@ type CommandType =
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
-  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "phone.authorize_key" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove"
+  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "phone.authorize_key" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
@@ -467,6 +467,8 @@ export async function fetchSharedText(url: string): Promise<string> {
 }
 
 export const removeShare = async (shareId: string, key?: string): Promise<Share | null> => parseShare(await command<unknown>("share.remove", { share_id: shareId }, key));
+
+export const saveShareFile = async (shareId: string, n: number): Promise<string> => (await command<{ name: string }>("share.save", { share_id: shareId, n })).name;
 
 export const answerAsk = async (payload: AnswerPayload, key?: string): Promise<Ask | null> => parseAsk(await command<unknown>("ask.answer", payload, key));
 

@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -103,4 +104,82 @@ func TestFolders_RefusesAFileOverTheLimitWithItsSize(t *testing.T) {
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	require.Contains(t, err.Error(), "10.0 MiB")
+}
+
+type failingReader struct{ sent bool }
+
+func (r *failingReader) Read(p []byte) (int, error) {
+	if r.sent {
+		return 0, io.ErrUnexpectedEOF
+	}
+	r.sent = true
+	return copy(p, "partial"), nil
+}
+
+func saveText(t *testing.T, d sharefs.Downloads, name, text string) string {
+	t.Helper()
+	saved, err := d.Save(t.Context(), name, strings.NewReader(text))
+	require.NoError(t, err)
+	return saved
+}
+
+func TestDownloads_SavesTheBytesAsAPlainReadableFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Downloads")
+
+	saved := saveText(t, sharefs.Downloads{Dir: dir}, "shot.png", "pixels")
+
+	require.Equal(t, "shot.png", saved)
+	data, err := os.ReadFile(filepath.Join(dir, "shot.png"))
+	require.NoError(t, err)
+	require.Equal(t, "pixels", string(data))
+	info, err := os.Stat(filepath.Join(dir, "shot.png"))
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o644), info.Mode().Perm())
+}
+
+func TestDownloads_NeverOverwritesAndNumbersTheNewcomer(t *testing.T) {
+	dir := t.TempDir()
+	d := sharefs.Downloads{Dir: dir}
+
+	require.Equal(t, "shot.png", saveText(t, d, "shot.png", "one"))
+	require.Equal(t, "shot (1).png", saveText(t, d, "shot.png", "two"))
+	require.Equal(t, "shot (2).png", saveText(t, d, "shot.png", "three"))
+	require.Equal(t, "notes", saveText(t, d, "notes", "x"))
+	require.Equal(t, "notes (1)", saveText(t, d, "notes", "y"))
+	require.Equal(t, ".env", saveText(t, d, ".env", "a"))
+	require.Equal(t, ".env (1)", saveText(t, d, ".env", "b"))
+
+	first, err := os.ReadFile(filepath.Join(dir, "shot.png"))
+	require.NoError(t, err)
+	require.Equal(t, "one", string(first))
+	third, err := os.ReadFile(filepath.Join(dir, "shot (2).png"))
+	require.NoError(t, err)
+	require.Equal(t, "three", string(third))
+}
+
+func TestDownloads_ANameWithPathPartsSavesOnlyTheBaseName(t *testing.T) {
+	dir := t.TempDir()
+	d := sharefs.Downloads{Dir: dir}
+
+	require.Equal(t, "shot.png", saveText(t, d, "out/deep/shot.png", "a"))
+	require.Equal(t, "evil.txt", saveText(t, d, "../../evil.txt", "b"))
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	require.Len(t, entries, 2)
+	for _, bad := range []string{"", ".", "..", "/"} {
+		_, err := d.Save(t.Context(), bad, strings.NewReader("x"))
+		require.Error(t, err, bad)
+	}
+}
+
+func TestDownloads_AFailedCopyLeavesNoPartialFile(t *testing.T) {
+	dir := t.TempDir()
+
+	_, err := sharefs.Downloads{Dir: dir}.Save(t.Context(), "big.bin", &failingReader{})
+
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	entries, readErr := os.ReadDir(dir)
+	require.NoError(t, readErr)
+	require.Empty(t, entries)
 }

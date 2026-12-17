@@ -17,6 +17,10 @@ import { roleWord, roomStateLabel, roomStateTone } from "../roommodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { Latest } from "../snapshot.ts";
+import { fold } from "./fold.ts";
+import { callsLine } from "./callsline.ts";
+import { placeCalls, recentRuns, skippedRuns, skippedText, type Anchor } from "../callsline.ts";
+import { pixelIcon } from "./ui.ts";
 import { createChips, heldFor, release } from "./givefiles.ts";
 import { messageOf as withItems } from "../dropmodel.ts";
 import { createComposer, followScroll, holdCountdown, holdStopButton, liveReply, plainButton as button, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
@@ -136,11 +140,14 @@ export type ThreadPaneOptions = {
   lean?: () => boolean;
   labels?: { composer: string; conversation: string };
   openAsk?: (askId: string) => void;
-  viewerShown?: (open: boolean) => void;
+  viewerShown?: (open: boolean, title: string) => void;
   mobile?: boolean;
   askHref?: string;
   suggestionsOutside?: boolean;
+  dots?: number;
 };
+
+const anchorOf = (item: ThreadItem): Anchor | null => (item.run_id === "" ? null : { seq: item.seq, runId: item.run_id });
 
 const shareIdOf = (raw: unknown): string => parseShare(raw)?.id ?? "";
 
@@ -175,7 +182,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const scroller = h("div", { class: "scroller", tabindex: 0, "aria-label": conversation }, olderBar, list);
   const minimap = phone ? null : createThreadMinimap(scroller, list);
   const frame = minimap === null ? scroller : h("div", { class: "scroll-frame" }, scroller, minimap.node);
-  const jump = h("button", { type: "button", class: "jump", hidden: true }, "Jump to latest");
+  const jump = h("button", { type: "button", class: "jump", hidden: true, "aria-label": "Jump to latest", title: "Jump to latest" }, pixelIcon("arrowDown"));
   const scroll = followScroll(scroller, jump);
   const empty = h("p", { class: "empty", hidden: true }, "Nothing here yet. Say hello below.");
   const messageKey = onceKey();
@@ -230,7 +237,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     ? { element: h("div", { hidden: true }), openId: "", open() {}, close() {}, sync() {} }
     : createShareViewer(store, {
         findOpener: (id) => openerOf(list, id),
-        shown: (open) => options.viewerShown?.(open),
+        shown: (open, title) => options.viewerShown?.(open, title),
       });
   const chips = createChips(personaId);
   const presence = createPresenceBust(store, personaId);
@@ -339,13 +346,15 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     start.disabled = answering !== "" || projects.length === 0 || !store.can("suggestion.accept");
     const dismiss = button("Dismiss", `suggestion-dismiss-${g.id}`, () => void answer(g.id, false));
     dismiss.disabled = answering !== "" || !store.can("suggestion.dismiss");
-    return h(
-      "li",
+    const title = g.from ? `${store.nameOf(g.from)} asks ${who} for work` : `${who} suggests a goal`;
+    const card = h(
+      "div",
       { class: "thread-card", "data-kind": "suggestion" },
-      h("p", { class: "who" }, g.from ? `${store.nameOf(g.from)} asks ${who} for work` : `${who} suggests a goal`),
+      h("p", { class: "who" }, title),
       h("p", { class: "said" }, g.brief),
       h("div", { class: "actions" }, projects.length === 0 ? h("span", { class: "hint" }, "Add a project first.") : select, start, dismiss),
     );
+    return fold(`goal:${g.id}`, card, () => `${title}: ${firstLine(g.brief)}`, "li").node;
   }
 
   function renderSuggestions(who: string) {
@@ -367,18 +376,37 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     return messageNode(item, who, phone);
   }
 
+  function callsSignature(items: ThreadItem[]): string {
+    return recentRuns(items.map(anchorOf))
+      .map((runId) => {
+        const barcode = store.barcodeFor(runId);
+        return barcode.isLoaded ? `${barcode.columns.length}/${barcode.columns.filter((column) => column.outcome === "running").length}` : "-";
+      })
+      .join();
+  }
+
   function paint() {
     if (closed || !thread) return;
     const who = store.nameOf(personaId);
     const hostName = store.hostName();
     const markers = thread.items.flatMap((item) => (item.kind === "ask" ? [item.ask.id] : []));
     const sharedIds = thread.items.flatMap((item) => (item.kind === "share" ? [shareIdOf(item.share)] : []));
-    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null));
+    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items);
     if (signature !== shown) {
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));
       const placed = built.filter((entry): entry is { item: ThreadItem; node: HTMLElement } => entry.node !== null);
-      keepFocus(list, () => list.replaceChildren(...placed.map((entry) => entry.node), pending.node, reply.node));
+      const anchors = placed.map(({ item }) => anchorOf(item));
+      const recent = recentRuns(anchors);
+      const calls = placeCalls(anchors, (runId) => {
+        if (!recent.includes(runId)) return [];
+        const barcode = store.barcodeFor(runId);
+        return barcode.isLoaded ? barcode.columns : [];
+      });
+      const lines = new Map(calls.map((group) => [`${group.index}:${group.before}`, callsLine(group.key, group.calls, options.dots)]));
+      const nodes = placed.flatMap(({ node }, index) => [lines.get(`${index}:true`), node, lines.get(`${index}:false`)]).filter((node): node is HTMLElement => node !== undefined);
+      const note = skippedRuns(anchors) > 0 ? [h("li", { class: "calls-note step is-notice" }, skippedText)] : [];
+      keepFocus(list, () => list.replaceChildren(...note, ...nodes, pending.node, reply.node));
       minimap?.update(placed.map(({ item, node }): MinimapEntry => ({ kind: item.kind, runId: item.run_id, node })));
     }
     viewer.sync();

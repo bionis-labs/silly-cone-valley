@@ -31,11 +31,11 @@ test("tools fall into the verbs, and a shell command that runs tests is its own 
   assert.equal(verbOf("Bash", "not json"), "shell");
 });
 
-test("a column keeps only its verb, never the call's input", () => {
+test("a column keeps its verb and a plain label, never the call's input", () => {
   const barcode = new Barcode();
   barcode.load([bash(1, "cat secrets.txt")]);
 
-  assert.deepEqual(Object.keys(barcode.columns[0]).sort(), ["at", "kind", "repeat", "seq"]);
+  assert.deepEqual(Object.keys(barcode.columns[0]).sort(), ["at", "kind", "label", "outcome", "repeat", "seq"]);
   assert.ok(!JSON.stringify(barcode.columns).includes("secrets"));
 });
 

@@ -9,7 +9,7 @@ import type { Store } from "../store.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { createRunBarcode } from "./runbarcode.ts";
 import { createComposer, followScroll, liveReply, plainButton as button, shellNodes, watchLive } from "./shared.ts";
-import { emptyState, pageHead, sectionHead, skeleton, toast } from "./ui.ts";
+import { emptyState, pageHead, sectionHead, pixelIcon, skeleton, toast } from "./ui.ts";
 
 function describeEntry(entry: FeedEntry): { line: string; shell?: string; badge?: [string, string] } {
   const first = (entry.detail ?? "").split("\n")[0];
@@ -71,7 +71,7 @@ export function mountDesk(host: HTMLElement, store: Store, runId: string): () =>
   const feedList = h("ol", { class: "feed", "aria-label": "Activity" });
   const reply = liveReply();
   const scroller = h("div", { class: "scroller", tabindex: 0, "aria-label": "Activity feed" }, feedList);
-  const jump = h("button", { type: "button", class: "jump", hidden: true }, "Jump to latest");
+  const jump = h("button", { type: "button", class: "jump", hidden: true, "aria-label": "Jump to latest", title: "Jump to latest" }, pixelIcon("arrowDown"));
   const scroll = followScroll(scroller, jump);
   const requests = h("section", { class: "side-requests", "aria-label": "Requests waiting for you" });
   const facts = h("dl", { class: "facts" });

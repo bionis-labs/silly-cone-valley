@@ -18,6 +18,8 @@ type Service struct {
 	places Places
 	env    Environment
 	log    *slog.Logger
+
+	downloads Downloads
 }
 
 func New(repo Repository, disk Disk, places Places, env Environment) *Service {
@@ -26,6 +28,11 @@ func New(repo Repository, disk Disk, places Places, env Environment) *Service {
 
 func (s *Service) WithLogger(log *slog.Logger) *Service {
 	s.log = log
+	return s
+}
+
+func (s *Service) WithDownloads(d Downloads) *Service {
+	s.downloads = d
 	return s
 }
 
@@ -120,18 +127,29 @@ type Content struct {
 	ModTime time.Time
 }
 
-func (s *Service) Content(ctx context.Context, id, n, name string) (Content, error) {
+func (s *Service) locate(ctx context.Context, id, n string) (domain.ShareID, domain.SharedFile, domain.Share, error) {
 	shareID, err := domain.ParseShareID(id)
 	if err != nil {
-		return Content{}, fmt.Errorf("%w: share %s", domain.ErrNotFound, id)
+		return "", domain.SharedFile{}, domain.Share{}, fmt.Errorf("%w: share %s", domain.ErrNotFound, id)
 	}
 	share, err := s.repo.GetShare(ctx, shareID)
 	if err != nil {
-		return Content{}, err
+		return "", domain.SharedFile{}, domain.Share{}, err
 	}
 	number, err := strconv.Atoi(n)
 	file, found := share.File(number)
-	if err != nil || !found || file.Name != name || share.Removed() {
+	if err != nil || !found || share.Removed() {
+		return "", domain.SharedFile{}, domain.Share{}, domain.NotFound("share", shareID)
+	}
+	return shareID, file, share, nil
+}
+
+func (s *Service) Content(ctx context.Context, id, n, name string) (Content, error) {
+	shareID, file, share, err := s.locate(ctx, id, n)
+	if err != nil {
+		return Content{}, err
+	}
+	if file.Name != name {
 		return Content{}, domain.NotFound("share", shareID)
 	}
 	body, err := s.disk.Open(ctx, shareID, file.StoredName())
@@ -139,6 +157,22 @@ func (s *Service) Content(ctx context.Context, id, n, name string) (Content, err
 		return Content{}, err
 	}
 	return Content{File: file, Body: body, ModTime: share.CreatedAt()}, nil
+}
+
+func (s *Service) Save(ctx context.Context, id, n string) (string, error) {
+	if s.downloads == nil {
+		return "", &domain.ConflictError{Reason: "this engine has no Downloads folder to save into"}
+	}
+	shareID, file, _, err := s.locate(ctx, id, n)
+	if err != nil {
+		return "", err
+	}
+	body, err := s.disk.Open(ctx, shareID, file.StoredName())
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	return s.downloads.Save(ctx, file.Name, body)
 }
 
 type Picture struct {

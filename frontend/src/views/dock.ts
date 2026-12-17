@@ -8,8 +8,10 @@ import { hrefOf, type Route } from "../router.ts";
 import type { Store } from "../store.ts";
 import { createAskList, type AskListView } from "./asklist.ts";
 import { createConfirmList, type ConfirmListView } from "./confirmlist.ts";
+import { fold } from "./fold.ts";
 import { createProgressLine } from "./progress.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
+import { createSidePane } from "./sidepane.ts";
 import { createThreadPane, liveChip, type ThreadPane } from "./threadpane.ts";
 
 export type DockEnv = {
@@ -24,6 +26,8 @@ export type DockEnv = {
   keys: { addEventListener: (type: "keydown", listener: (event: KeyboardEvent) => void) => void };
 };
 
+const DOCK_DOTS = 16;
+
 export function createDock(store: Store, env: DockEnv) {
   const { app, pane: aside, toggle, prefs } = env;
   const title = h("h2", { id: "dock-title" });
@@ -33,10 +37,13 @@ export function createDock(store: Store, env: DockEnv) {
   const waiting = h("section", { class: "dock-cards", "aria-label": "Waiting for you", hidden: true });
   const asksPlace = h("section", { class: "dock-asks-list", "aria-label": "Questions, plans and confirmations", hidden: true });
   const decisions = h("div", { class: "dock-asks", id: "dock-asks" }, asksPlace, waiting);
-  const pill = h("button", { type: "button", class: "dock-asks-pill", id: "dock-asks-pill", "aria-expanded": "false", "aria-controls": "dock-asks", hidden: true });
-  let decisionsOpen = false;
-  let decisionCount = 0;
   const progress = createProgressLine("dock-progress");
+  const chatBox = h("div", { class: "dock-chat" }, progress.element);
+  const fileBox = h("div", { class: "dock-file" });
+  const side = createSidePane("Chat and what is waiting for you");
+  side.define({ id: "chat", label: "Chat", node: chatBox });
+  side.define({ id: "asks", label: "Waiting for you", node: decisions });
+  side.define({ id: "file", label: "File", node: fileBox, onClose: () => pane?.viewer.close() });
   const shownCards = new Map<string, HTMLElement>();
   let refocus = false;
   const face = h("span", { class: "dock-face" });
@@ -47,7 +54,7 @@ export function createDock(store: Store, env: DockEnv) {
   toggle.replaceChildren(face, label, dot, keyHint);
   toggle.setAttribute("aria-controls", aside.id);
   aside.setAttribute("aria-labelledby", title.id);
-  aside.append(h("header", { class: "dock-head" }, headFace, title, state, close, h("div", { class: "actions dock-head-actions" }, thread)), progress.element, pill, decisions);
+  aside.append(h("header", { class: "dock-head" }, headFace, title, state, close, h("div", { class: "actions dock-head-actions" }, thread)), side.element);
 
   let open = false;
   let hostId = "";
@@ -81,9 +88,10 @@ export function createDock(store: Store, env: DockEnv) {
     }
     for (const { run, approval } of cards) {
       if (shownCards.has(approval.id)) continue;
-      const node = requestCard(run, approval, (id) => store.nameOf(id), () => {
+      const card = requestCard(run, approval, (id) => store.nameOf(id), () => {
         refocus = true;
       }, store);
+      const node = fold(approval.id, card, () => card.querySelector("h3")?.textContent ?? "").node;
       shownCards.set(approval.id, node);
       waiting.append(node);
     }
@@ -108,18 +116,9 @@ export function createDock(store: Store, env: DockEnv) {
   }
 
   function paintDecisions(cards: number) {
-    decisionCount = askCount + cards;
-    if (decisionCount === 0) decisionsOpen = false;
-    pill.hidden = decisionCount === 0;
-    pill.setAttribute("aria-expanded", String(decisionsOpen));
-    pill.replaceChildren(h("span", { class: "dock-asks-count" }, `Waiting for you (${decisionCount})`), h("span", { class: "dock-asks-verb" }, decisionsOpen ? "Hide" : "Show"));
-    aside.dataset.asks = decisionsOpen ? "open" : "closed";
-  }
-
-  function toggleDecisions(next: boolean) {
-    decisionsOpen = next;
-    paintDecisions(shownCards.size);
-    if (!next) pill.focus({ preventScroll: true });
+    const count = askCount + cards + (pane?.thread?.suggestions.length ?? 0);
+    side.label("asks", count === 0 ? "Waiting for you" : `Waiting for you (${count})`, count > 0 && side.shown() !== "asks");
+    side.present("asks", count > 0);
   }
 
   function dropPane() {
@@ -132,12 +131,15 @@ export function createDock(store: Store, env: DockEnv) {
     confirms = null;
     asksPlace.hidden = true;
     askCount = 0;
-    decisionsOpen = false;
     pane.close();
     pane.node.remove();
     pane.viewer.element.remove();
+    pane.suggestions.remove();
     pane.problem.remove();
     pane = null;
+    side.present("chat", false);
+    side.present("file", false);
+    side.present("asks", false);
     announced = null;
     dropCards();
   }
@@ -155,18 +157,27 @@ export function createDock(store: Store, env: DockEnv) {
     pane = createThreadPane(store, id, {
       openAsk: (askId) => {
         pane?.viewer.close();
-        decisionsOpen = true;
         paintDecisions(shownCards.size);
+        side.show("asks");
         void list.open(askId);
       },
-      viewerShown: (shown) => void (aside.dataset.viewer = String(shown)),
+      viewerShown: (shown, shared) => {
+        if (shown) side.label("file", shared);
+        side.present("file", shown);
+        if (shown) side.show("file");
+      },
+      suggestionsOutside: true,
+      dots: DOCK_DOTS,
       composerId: "dock-composer",
       render: () => paint(),
       announceHolds: false,
       lean: () => !open,
       labels: id === store.hostId() ? { composer: "Message the host", conversation: "Conversation with the host" } : { composer: `Message ${store.nameOf(id)}`, conversation: `Conversation with ${store.nameOf(id)}` },
     });
-    aside.append(pane.problem, pane.viewer.element, pane.node);
+    chatBox.append(pane.problem, pane.node);
+    fileBox.append(pane.viewer.element);
+    decisions.append(pane.suggestions);
+    side.present("chat", true);
   }
 
   function focusIsFree(): boolean {
@@ -259,7 +270,6 @@ export function createDock(store: Store, env: DockEnv) {
 
   toggle.addEventListener("click", () => setOpen(!open));
   close.addEventListener("click", () => setOpen(false));
-  pill.addEventListener("click", () => toggleDecisions(!decisionsOpen));
   aside.addEventListener("keydown", (event) => {
     const key = event as KeyboardEvent;
     if (key.key !== "Escape" || key.isComposing || !open) return;

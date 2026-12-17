@@ -355,7 +355,7 @@ test("the host's requests are cards in the pane, with the same buttons as in the
 
   const section = t.aside.find("section").find((node) => node.className === "dock-cards")!;
   assert.equal(section.hidden, false);
-  assert.deepEqual(section.find("button").map((button) => button.textContent), ["Allow once", "Allow for this task", "Deny"]);
+  assert.deepEqual(section.find("button").filter((button) => button.className !== "fold-bar").map((button) => button.textContent), ["Allow once", "Allow for this task", "Deny"]);
 });
 
 test("a request from the host is allowed in the dock, and the card goes once the engine closes it", async () => {
@@ -756,7 +756,7 @@ test("on another persona's page the dock's box and conversation are named apart 
   await page.settle();
 
   const labels = (root: TestElement) => root.find("label").map((label) => label.textContent);
-  const regions = (root: TestElement) => [...root.find("ol"), ...root.find("div")].map((node) => node.getAttribute("aria-label")).filter((name) => name !== null);
+  const regions = (root: TestElement) => [...root.find("ol"), ...root.find("div").filter((node) => node.getAttribute("role") !== "tablist")].map((node) => node.getAttribute("aria-label")).filter((name) => name !== null);
   assert.deepEqual(labels(t.aside), ["Message the host"]);
   assert.deepEqual(labels(host), ["Message"]);
   assert.deepEqual(regions(t.aside), ["Conversation with the host", "Conversation with the host"]);
@@ -799,37 +799,58 @@ test("the Close button is the corner icon of the head, named for what it closes,
   assert.equal(((t.aside.byId("dock-thread") as TestElement).parent as TestElement).className, "actions dock-head-actions");
 });
 
-test("what waits for the owner is one pill that opens to cover the pane and folds back to leave the conversation readable", async () => {
+const tabOf = (aside: TestElement, label: RegExp) => aside.find("button").find((button) => button.className === "side-tab" && label.test(button.textContent))!;
+const panelOf = (aside: TestElement, id: string) => (aside.byId(id) as TestElement).parent as TestElement;
+
+test("what waits for the owner is a tab beside the chat that covers the pane, and the chat tab brings the conversation back", async () => {
   const t = setup({ persona: { ...celeste }, items: [said(1, "Hi.")], thread: { live: true, turn_running: false } });
   t.store.desk = deskOf([run("r1", "celeste", { approvals: [approval("a1", { reason: "runtime_ask", tool: "Bash", keeps: ["task"], rules: ["Bash(ls)"] })], confined: false })]);
   await page.settle();
   t.toggle.fire("click");
   await page.settle();
 
-  const pill = t.aside.byId("dock-asks-pill") as TestElement;
-  assert.equal(pill.hidden, false);
-  assert.match(pill.textContent, /Waiting for you \(1\)/);
-  assert.equal(pill.getAttribute("aria-expanded"), "false");
-  assert.equal(t.aside.dataset.asks, "closed");
+  const waiting = tabOf(t.aside, /Waiting for you \(1\)/);
+  assert.equal(waiting.getAttribute("aria-selected"), "false");
+  assert.equal(panelOf(t.aside, "dock-asks").hidden, true);
+  assert.equal(waiting.parent!.getAttribute("data-attention"), "true");
 
-  pill.fire("click");
-  assert.equal(pill.getAttribute("aria-expanded"), "true");
-  assert.equal(t.aside.dataset.asks, "open");
-  assert.match(pill.textContent, /Hide/);
+  waiting.fire("click");
+  assert.equal(waiting.getAttribute("aria-selected"), "true");
+  assert.equal(panelOf(t.aside, "dock-asks").hidden, false);
+  const chat = t.aside.find("div").find((node) => node.className === "dock-chat")!.parent as TestElement;
+  assert.equal(chat.hidden, true);
 
-  pill.fire("click");
-  assert.equal(t.aside.dataset.asks, "closed");
-  assert.match(pill.textContent, /Show/);
+  tabOf(t.aside, /^Chat$/).fire("click");
+  assert.equal(panelOf(t.aside, "dock-asks").hidden, true);
+  assert.equal(chat.hidden, false);
 });
 
-test("with nothing waiting there is no pill", async () => {
+test("a file opened from the chat takes the whole pane as a tab, and closing it returns to the chat", async () => {
+  const shared = { id: "s1", persona_id: "erlich", run_id: "r1", task_id: "", title: "Quote", note: "", created_at: "2026-12-03T10:00:00Z", removed_at: "", files: [{ n: 1, name: "quote.png", kind: "image", media: "image/png", size: 2048, table: false, url: "/shared/s1/1/quote.png" }] };
+  const t = setup({ items: [said(1, "Hi."), { seq: 2, at: null, run_id: "r1", message_id: "", text: "", kind: "share", goal: null, task: null, share: shared } as never] });
+  await page.settle();
+  t.toggle.fire("click");
+  await page.settle();
+
+  const chat = t.aside.find("div").find((node) => node.className === "dock-chat")!.parent as TestElement;
+  t.aside.find("button").find((button) => button.className === "share-pill")!.fire("click");
+  await page.settle();
+  assert.equal(chat.hidden, true);
+  assert.equal(tabOf(t.aside, /^Quote$/).getAttribute("aria-selected"), "true");
+
+  t.aside.find("button").find((button) => button.className === "side-tab-close")!.fire("click");
+  await page.settle();
+  assert.equal(chat.hidden, false);
+});
+
+test("with nothing waiting the chat is alone in the pane and there is no tab strip", async () => {
   const t = setup({ items: [said(1, "Hi.")] });
   await page.settle();
   t.toggle.fire("click");
   await page.settle();
 
-  assert.equal((t.aside.byId("dock-asks-pill") as TestElement).hidden, true);
-  assert.equal(t.aside.dataset.asks, "closed");
+  assert.equal(t.aside.find("div").find((node) => node.className === "side-tabs")!.hidden, true);
+  assert.equal(t.aside.find("button").some((button) => /Waiting for you/.test(button.textContent) && button.className === "side-tab" && !(button.parent as TestElement).hidden), false);
 });
 
 test("a plain Enter sends from the composer, and Shift with Enter adds a line", async () => {

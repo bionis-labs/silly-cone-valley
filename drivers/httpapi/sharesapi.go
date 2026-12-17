@@ -57,8 +57,18 @@ type shareRemovePayload struct {
 	ShareID string `json:"share_id"`
 }
 
+type shareSavePayload struct {
+	ShareID string `json:"share_id"`
+	N       int    `json:"n"`
+}
+
+type shareSavedDTO struct {
+	Name string `json:"name"`
+}
+
 var shareCommands = map[string]commandSpec{
 	"share.remove": spec(`{"share_id": "..."}`, bound((*Server).removeShare)),
+	"share.save":   spec(`{"share_id": "...", "n": 1}`, bound((*Server).saveShare)),
 }
 
 func shareURL(id domain.ShareID, f domain.SharedFile) string {
@@ -101,6 +111,14 @@ func (s *Server) removeShare(ctx context.Context, p shareRemovePayload) (any, er
 		return nil, err
 	}
 	return shareDTOOf(removed), nil
+}
+
+func (s *Server) saveShare(ctx context.Context, p shareSavePayload) (any, error) {
+	name, err := s.opts.Shares.Save(ctx, p.ShareID, strconv.Itoa(p.N))
+	if err != nil {
+		return nil, err
+	}
+	return shareSavedDTO{Name: name}, nil
 }
 
 func (s *Server) sharesSnapshot(w http.ResponseWriter, r *http.Request) {

@@ -4,14 +4,14 @@ import { test } from "node:test";
 
 import { blue, cssToken, derive, parseHex, presets, tokenNames } from "./colour.ts";
 import { backdropOf, tintOf } from "./floortint.ts";
-import { applyPrefs, bootKey, createPrefs, defaults, floorViews, keepBoot, motionLocked, motions, nightOn, parsePrefs, rootState, startPrefs, steppedTextSize, storageKey, textSizes, themes, type Prefs, type RootState } from "./prefs.ts";
+import { applyPrefs, bootKey, createPrefs, defaults, floorViews, keepBoot, motionLocked, motions, nightOn, parsePrefs, rootState, startPrefs, steppedTextSize, storageKey, textSizes, themes, toggled, type Prefs, type RootState } from "./prefs.ts";
 import { fakeRoot, memoryPrefs, memoryStorage, throwingStorage } from "./testing/prefskit.ts";
 
 const stored = (value: unknown) => JSON.stringify(value);
 
 test("nothing stored, or a value that is not an object, gives the defaults: match the system, 100 percent, shortcuts on, automatic view", () => {
   assert.deepEqual(parsePrefs(null), defaults);
-  assert.deepEqual(defaults, { theme: "system", motion: "system", textSize: 100, shortcuts: true, hands: true, floorView: "automatic", dockPersona: "", dockSeq: 0, lastSeen: 0, primary: "#1f6fc9", accent: "#3be3ff", paletteHistory: [], pet: "cat", catColour: "orange", dogColour: "golden", petName: "" });
+  assert.deepEqual(defaults, { theme: "system", motion: "system", textSize: 100, shortcuts: true, hands: true, floorView: "automatic", dockPersona: "", dockSeq: 0, lastSeen: 0, primary: "#1f6fc9", accent: "#3be3ff", paletteHistory: [], foldedCards: [], openCalls: [], pet: "cat", catColour: "orange", dogColour: "golden", petName: "" });
   for (const raw of ["", "not json", "null", "7", '"night"', "[1,2]", "{"]) assert.deepEqual(parsePrefs(raw), defaults, raw);
 });
 
@@ -358,4 +358,15 @@ test("only a choice that differs from the default is written, so a cat in the de
   prefs.set({ pet: "dog", dogColour: "brown", petName: "Rex" });
   const kept = JSON.parse(storage.getItem(storageKey)!);
   assert.deepEqual([kept.pet, kept.dogColour, kept.petName, kept.catColour], ["dog", "brown", "Rex", undefined]);
+});
+
+test("the folded cards and open call lines are kept as short lists of ids, newest last, and a bad list is dropped", () => {
+  const long = Array.from({ length: 130 }, (_, index) => `c${index}`);
+
+  assert.equal(parsePrefs(JSON.stringify({ foldedCards: long })).foldedCards.length, 100);
+  assert.equal(parsePrefs(JSON.stringify({ foldedCards: long })).foldedCards.at(-1), "c129");
+  assert.deepEqual(parsePrefs(JSON.stringify({ openCalls: ["a", 3, "", "b"] })).openCalls, ["a", "b"]);
+  assert.deepEqual(parsePrefs(JSON.stringify({ openCalls: "a" })).openCalls, []);
+  assert.deepEqual(toggled(["a", "b"], "a", true), ["b", "a"]);
+  assert.deepEqual(toggled(["a", "b"], "a", false), ["b"]);
 });
