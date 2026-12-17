@@ -97,7 +97,7 @@ test("with no side pane the capped chat frame and composer are centred, and the 
 test("a key chord and the Floor monitor text use the shared mono token", () => {
   const sheet = sheetText();
   assert.match(sheet, /^\.palette-chord \{ font-family: var\(--mono\);/m);
-  assert.match(sheet, /^\.floor-monitor-text \{[^}]*font-family: var\(--mono\);/m);
+  assert.match(sheet, /^\.floor-monitor-screen \{[^}]*font-family: var\(--mono\);/m);
   assert.doesNotMatch(sheet, /font-family: ui-monospace, SFMono-Regular, Menlo, monospace/);
 });
 

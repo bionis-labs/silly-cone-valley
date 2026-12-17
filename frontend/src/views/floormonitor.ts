@@ -1,154 +1,95 @@
+import { faceOf } from "../calldetail.ts";
 import { bdi, h } from "../dom.ts";
-import { loopWanted } from "../floormotion.ts";
-import { NoContextError } from "../floorpaint.ts";
-import { isIdle, monitorLabel, REFRESH_MS, rowsOf, scrollOffset, spokenLine, type MonitorView, type Row, type RowKind } from "../monitormodel.ts";
-import { paintScreen, rowsFit, SCREEN_HEIGHT, SCREEN_WIDTH, tonesOf } from "../monitorscreen.ts";
-import type { Pack } from "../pack.ts";
-import type { StageEnv } from "./floorstage.ts";
+import { timeOfDay } from "../format.ts";
+import { callsOf, idleText, monitorLabel, stateOf } from "../monitormodel.ts";
+import type { Barcode, Column } from "../runbarcode.ts";
+import { followScroll, shellNodes } from "./shared.ts";
+import { pixelIcon } from "./ui.ts";
 
-export type MonitorEnv = Pick<StageEnv, "canvas" | "ratio" | "clock" | "frame" | "later" | "visible">;
+export type MonitorCalls = Pick<Barcode, "columns" | "detailOf">;
 
-export type MonitorHooks = { read: (personaId: string) => Promise<MonitorView | null>; moving: () => boolean };
+export type MonitorHooks = { watch: (personaId: string, update: (calls: MonitorCalls | null) => void) => () => void };
 
 export type MonitorPanel = { element: HTMLElement; show: (personaId: string, name: string) => void; hide: () => void; stop: () => void; focusTarget: () => HTMLElement };
 
-const FRAME_MS = 1000 / 30;
-const MARKS: Partial<Record<RowKind, string>> = { add: "+", remove: "-", hunk: "@", context: " " };
+type Shown = { node: HTMLElement; state: HTMLElement; outcome: string; text: string };
 
-export function createMonitor(pack: Pack, env: MonitorEnv, hooks: MonitorHooks): MonitorPanel {
-  const tones = tonesOf(pack);
+const whenOf = (at: number): string => (at > 0 ? timeOfDay(new Date(at).toISOString()) : "");
+
+export function createMonitor(hooks: MonitorHooks): MonitorPanel {
   const heading = h("h2", { tabindex: "-1" }, "Monitor");
-  const canvas = env.canvas(SCREEN_WIDTH, SCREEN_HEIGHT);
-  canvas.setAttribute("class", "floor-monitor-screen");
-  canvas.setAttribute("aria-hidden", "true");
-  const list = h("ul", { class: "floor-monitor-lines" });
-  const region = h("div", { class: "floor-monitor-text", role: "region", "aria-label": "Changes in the working folder", tabindex: "0", dir: "ltr" }, list);
-  const element = h("section", { class: "panel floor-monitor", "aria-label": "Monitor" }, heading, canvas, region);
-  let who: { id: string; name: string } | null = null;
-  let rows: Row[] = [];
-  let view: MonitorView | null = null;
-  let token = 0;
-  let startedAt = 0;
-  let cancelRefresh: (() => void) | null = null;
-  let chain = false;
-  let lastPaint = Number.NEGATIVE_INFINITY;
-  let broken = false;
+  const idle = h("p", { class: "floor-monitor-idle" });
+  const list = h("ol", { class: "floor-monitor-lines" });
+  const screen = h("div", { class: "floor-monitor-screen", role: "region", "aria-label": "Calls in the current run", tabindex: "0", dir: "ltr" }, idle, list);
+  const jump = h("button", { type: "button", class: "jump", hidden: true, "aria-label": "Jump to latest", title: "Jump to latest" }, pixelIcon("arrowDown"));
+  const element = h("section", { class: "panel floor-monitor", "aria-label": "Monitor" }, heading, screen, jump);
+  const scroll = followScroll(screen, jump);
+  const rows = new Map<number, Shown>();
+  let who: string | null = null;
+  let stopWatching: (() => void) | null = null;
 
-  const ratio = () => env.ratio();
+  function rowOf(call: Column, calls: MonitorCalls): Shown {
+    const detail = calls.detailOf(call);
+    const face = detail === undefined ? { name: call.label, target: "", syntax: "text" } : faceOf(detail.tool, detail.input);
+    const state = h("span", { class: "floor-monitor-state" });
+    const target = h("code", { class: "floor-monitor-target", dir: "ltr" }, ...(face.syntax === "shell" ? shellNodes(face.target) : [face.target]));
+    const node = h("li", { "data-verb": call.kind, "data-outcome": call.outcome }, h("time", { class: "floor-monitor-time" }, whenOf(call.at)), h("span", { class: "floor-monitor-call" }, h("span", { class: "floor-monitor-tool" }, bdi(face.name)), " ", target), state);
+    return { node, state, outcome: "", text: "" };
+  }
 
-  function paint(now: number) {
-    if (who === null || broken) return;
-    const dpr = ratio();
-    const width = Math.round(SCREEN_WIDTH * dpr);
-    const height = Math.round(SCREEN_HEIGHT * dpr);
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    try {
-      if (ctx === null) throw new NoContextError("no 2D canvas");
-      const offset = hooks.moving() ? scrollOffset(rows.length, rowsFit(), (now - startedAt) / 1000) : 0;
-      paintScreen(ctx, tones, { rows, offset }, dpr);
-    } catch (error) {
-      if (!(error instanceof NoContextError)) throw error;
-      broken = true;
-      canvas.hidden = true;
+  function sync(call: Column, shown: Shown) {
+    const text = stateOf(call);
+    if (shown.outcome === call.outcome && shown.text === text) return;
+    shown.outcome = call.outcome;
+    shown.text = text;
+    shown.node.setAttribute("data-outcome", call.outcome);
+    shown.state.replaceChildren(text === "" ? h("span", { class: "visually-hidden" }, "Done") : text);
+  }
+
+  function accept(calls: MonitorCalls | null) {
+    const wanted = calls === null ? [] : callsOf(calls.columns);
+    if (who !== null) element.setAttribute("aria-label", monitorLabel(who, calls === null ? null : wanted));
+    idle.textContent = idleText(calls === null ? null : wanted);
+    idle.hidden = wanted.length > 0;
+    list.hidden = wanted.length === 0;
+    const keep = new Set(wanted.map((call) => call.seq));
+    for (const [seq, shown] of rows)
+      if (!keep.has(seq)) {
+        shown.node.remove();
+        rows.delete(seq);
+      }
+    for (const call of wanted) {
+      let shown = rows.get(call.seq);
+      if (shown === undefined) {
+        shown = rowOf(call, calls!);
+        rows.set(call.seq, shown);
+        list.append(shown.node);
+      }
+      sync(call, shown);
     }
-    lastPaint = now;
+    scroll.stick();
   }
 
-  const scrolls = (): boolean => who !== null && rows.length > rowsFit() && loopWanted({ motion: hooks.moving(), animating: true, walking: false, visible: env.visible() });
-
-  function frame() {
-    if (!scrolls()) {
-      chain = false;
-      return;
-    }
-    const now = env.clock();
-    if (now - lastPaint >= FRAME_MS) paint(now);
-    env.frame(frame);
-  }
-
-  function wake() {
-    if (chain || !scrolls()) return;
-    chain = true;
-    env.frame(frame);
-  }
-
-  function renderText() {
-    list.replaceChildren(
-      ...rows.map((row) => {
-        const item = h("li", { "data-kind": row.kind });
-        const mark = MARKS[row.kind];
-        item.append(h("span", { class: "visually-hidden" }, `${spokenLine(row).split(":")[0]}: `), ...(mark === undefined ? [] : [h("span", { "aria-hidden": "true", class: "floor-monitor-mark" }, mark)]));
-        if (row.kind === "more") item.append("...");
-        else item.append(bdi(row.text), ...(row.stat === undefined ? [] : [` ${row.stat}`]));
-        return item;
-      }),
-    );
-  }
-
-  function accept(next: MonitorView | null) {
-    view = next;
-    rows = next === null || isIdle(next) ? [] : rowsOf(next);
-    if (who !== null) element.setAttribute("aria-label", monitorLabel(who.name, view));
-    renderText();
-    paint(env.clock());
-    wake();
-  }
-
-  function refresh(id: string, mine: number) {
-    void hooks.read(id).then(
-      (next) => {
-        if (mine !== token) return;
-        accept(next);
-        schedule(id, mine);
-      },
-      () => {
-        if (mine === token) schedule(id, mine);
-      },
-    );
-  }
-
-  function schedule(id: string, mine: number) {
-    cancelRefresh?.();
-    cancelRefresh = null;
-    if (!hooks.moving() || mine !== token) return;
-    cancelRefresh = env.later(REFRESH_MS, () => {
-      cancelRefresh = null;
-      if (env.visible()) refresh(id, mine);
-      else schedule(id, mine);
-    });
+  function release() {
+    stopWatching?.();
+    stopWatching = null;
+    who = null;
   }
 
   return {
     element,
     focusTarget: () => heading,
     show(id, name) {
-      who = { id, name };
-      token++;
-      cancelRefresh?.();
-      cancelRefresh = null;
+      release();
+      who = name;
       heading.replaceChildren(bdi(name), "'s monitor");
-      element.setAttribute("aria-label", monitorLabel(name, null));
-      startedAt = env.clock();
-      rows = [];
-      view = null;
-      renderText();
-      canvas.hidden = broken;
-      paint(startedAt);
-      refresh(id, token);
+      rows.clear();
+      list.replaceChildren();
+      scroll.follow();
+      accept(null);
+      stopWatching = hooks.watch(id, accept);
     },
-    hide() {
-      who = null;
-      token++;
-      cancelRefresh?.();
-      cancelRefresh = null;
-    },
-    stop() {
-      who = null;
-      token++;
-      cancelRefresh?.();
-      cancelRefresh = null;
-    },
+    hide: release,
+    stop: release,
   };
 }

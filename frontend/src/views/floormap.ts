@@ -21,7 +21,6 @@ import type { Persona, Task } from "../api.ts";
 import type { Store } from "../store.ts";
 import { shortcutNodes, type ShortcutHooks } from "./shortcuts.ts";
 import { browserMotion } from "./motion.ts";
-import { motionOn } from "../floormotion.ts";
 import { createMonitor, type MonitorHooks } from "./floormonitor.ts";
 import { createPopups, type PopupKind } from "./floorpopup.ts";
 import { createPetCard } from "./floorpetcard.ts";
@@ -59,7 +58,7 @@ export type MapHooks = {
   list: () => void;
   shortcuts: () => boolean;
   shortcutActions: Omit<ShortcutHooks, "monitor">;
-  readMonitor: MonitorHooks["read"];
+  watchMonitor: MonitorHooks["watch"];
   host: () => string;
   chat: () => void;
   lamp: () => string;
@@ -82,7 +81,7 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
   const pending = hooks.pending?.(focusDetails) ?? null;
   const actions: ShortcutHooks = { ...hooks.shortcutActions, monitor: (id) => openMonitor(id) };
   const details = createDetails(pack, env, actions, pending?.element ?? null, hooks.asks?.element ?? null);
-  const monitor = createMonitor(pack, env, { read: hooks.readMonitor, moving: () => motionOn(hooks.motion.get(), env.reduced()) });
+  const monitor = createMonitor({ watch: hooks.watchMonitor });
   const wall = createWallSign(pack);
   const usage = createUsageSign(pack);
 

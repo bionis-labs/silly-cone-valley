@@ -51,7 +51,6 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
 	"github.com/bionis-labs/silly-cone-valley/usecases/land"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
-	"github.com/bionis-labs/silly-cone-valley/usecases/monitor"
 	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
@@ -128,7 +127,6 @@ type Bridges struct {
 	Run           *run.Service
 	Footprint     *footprint.Service
 	Folders       *folderlisting.Service
-	Monitor       *monitor.Service
 	Wrap          *wrap.Service
 	City          *city.Service
 	Audit         *audit.Service
@@ -289,7 +287,6 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.AlwaysBlue = newAlwaysBlue(cfg, b.Roster, b.Environment.Now, logger)
 	b.Footprint = footprint.New(store, diskstat.New(), footprint.Settings{Home: resolved(cfg.Home), AppRoot: resolved(cfg.Root), OS: runtime.GOOS, PhoneKeys: phoneKeysPath(resolved(cfg.Home))})
 	b.Folders = folderlisting.New(folderfs.New(), b.Git, cfg.Home)
-	b.Monitor = monitor.New(store, b.Git)
 	b.City = city.New(store, b.Git, folderfs.New(), b.Environment.Now)
 	b.Wrap = wrap.New(wrap.Sources{Events: store, Goals: b.Goal, Receipts: b.Task, Records: b.Records, Board: b.AlwaysBlue}, b.Environment.Now)
 	team := roster.TeamHost
@@ -559,7 +556,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
 		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Weather: b.Weather, Skills: b.Skills, Confirmations: b.Confirmations,
-		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, Monitor: b.Monitor, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
+		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}
 }

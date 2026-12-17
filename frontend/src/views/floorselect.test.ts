@@ -488,7 +488,7 @@ test("the floor styles no transition; it animates only the arrival glow, a popup
     [".floor-toast", /animation: floor-toast-in var\(--t-base\) var\(--ease-out\);/],
   ]);
   for (const [, selector, body] of floorRules) {
-    assert.doesNotMatch(body, /transition|scroll-behavior/, selector.trim());
+    assert.doesNotMatch(body, /transition|(?<!over)scroll-behavior/, selector.trim());
     if (!/animation/.test(body)) continue;
     const plain = selector.trim().replace(':root[data-motion="full"] ', "");
     assert.ok(allowed.has(plain), selector.trim());

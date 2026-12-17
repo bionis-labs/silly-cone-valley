@@ -37,7 +37,6 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/idempotency"
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
-	"github.com/bionis-labs/silly-cone-valley/usecases/monitor"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
 	"github.com/bionis-labs/silly-cone-valley/usecases/progress"
@@ -202,7 +201,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	done := make(chan error, 1)
 	go func() {
 		done <- httpapi.Serve(ctx, ln, httpapi.Options{Confirmations: confirmSvc, Phones: phones.New(sshfile.New(phoneHome), phoneHost),
-			Roster: rosterSvc, Run: runSvc, Runtimes: map[domain.RuntimeKind]httpapi.RuntimeSource{domain.RuntimeClaude: {Check: claudeSvc}}, Audit: audit.New(chain, chain), FirstRun: firstrun.New(store, time.Now), Owner: owner.New(store, time.Now), Task: taskSvc, Work: workSvc, Footprint: footprintSvc, Folders: folders.New(folderfs.New(), nil, foldersHome), Monitor: monitor.New(store, neverDiffs{}), Wrap: wrap.New(wrap.Sources{Events: store, Goals: stubs.goals, Receipts: taskSvc, Records: recordsSvc, Board: alwaysBlue}, func() time.Time { return time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC) }), Settings: settingsSvc, Feed: events, Guard: guard,
+			Roster: rosterSvc, Run: runSvc, Runtimes: map[domain.RuntimeKind]httpapi.RuntimeSource{domain.RuntimeClaude: {Check: claudeSvc}}, Audit: audit.New(chain, chain), FirstRun: firstrun.New(store, time.Now), Owner: owner.New(store, time.Now), Task: taskSvc, Work: workSvc, Footprint: footprintSvc, Folders: folders.New(folderfs.New(), nil, foldersHome), Wrap: wrap.New(wrap.Sources{Events: store, Goals: stubs.goals, Receipts: taskSvc, Records: recordsSvc, Board: alwaysBlue}, func() time.Time { return time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC) }), Settings: settingsSvc, Feed: events, Guard: guard,
 			Goal: stubs.goals, Integrate: stubs.integrate, Schedule: stubs.schedule, Thread: threadSvc, Suggestions: ideas, Memory: memorySvc, Proposals: proposalSvc, Asks: asksSvc, Shares: sharesSvc, Uploads: sharefs.Uploads{Dir: uploadDir}, Progress: progress.New(store, askPlaces{}, time.Now), Records: recordsSvc, Knowledge: knowledgeSvc, Standup: standup.New(standups, standups, stubEnv{}), Room: roomSvc, AlwaysBlue: alwaysBlue, NotifyPrefs: notifyPrefsForTests(), Skills: skillRig.svc, Recheck: stubs.recheck,
 			UI: fs.FS(ui), Token: launchToken, Logger: slog.New(slog.DiscardHandler),
 		})
@@ -490,10 +489,4 @@ func TestSession_TheOldestIsEvictedSoNewWindowsAlwaysConnect(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	require.Equal(t, http.StatusOK, h.do(t, http.MethodGet, "/api/v1/snapshot/roster", "", nil).StatusCode)
-}
-
-type neverDiffs struct{}
-
-func (neverDiffs) WorkingDiff(context.Context, string, domain.GitHash) (string, error) {
-	return "", nil
 }

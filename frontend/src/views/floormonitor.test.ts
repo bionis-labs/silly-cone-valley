@@ -2,110 +2,143 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { parseMonitor, type MonitorView } from "../monitormodel.ts";
-import { showPack } from "../pack.ts";
+import type { AnyEvent } from "../events.ts";
+import { Barcode } from "../runbarcode.ts";
 import { Store } from "../store.ts";
-import { boardOf, deskOf, team } from "../testing/floorkit.ts";
+import { boardOf, deskOf, run, team } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { testStage } from "../testing/stageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { mountFloor } from "./floor.ts";
-import { createMonitor } from "./floormonitor.ts";
+import { createMonitor, type MonitorCalls } from "./floormonitor.ts";
 
 const page = installPage();
 const { fake } = page;
 const roster = team(readFileSync(new URL("../../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 
-const diff = (lines: number): MonitorView =>
-  parseMonitor({ persona_id: "dinesh", task_id: "t1", more: false, roots: [{ root: "r1", branch: "main", files: [{ path: "a.go", added: lines, removed: 0, lines: Array.from({ length: lines }, (_, i) => ({ kind: "add", text: `line ${i}` })) }] }] })!;
+const stamp = (seq: number) => new Date(Date.parse("2026-12-17T10:00:00Z") + seq * 1000).toISOString();
 
-function panel(options: { moving?: boolean; answers: (MonitorView | null)[] }) {
-  const t = testStage(fake, { reduced: false });
-  const asked: string[] = [];
-  const answers = [...options.answers];
-  const state = { moving: options.moving ?? true };
-  const monitor = createMonitor(showPack, t.env, { read: async (id) => (asked.push(id), answers.length > 1 ? answers.shift()! : answers[0]), moving: () => state.moving });
-  return { t, monitor, asked, state };
+const requested = (seq: number, tool: string, input: string, verdict = "allow", hash = `h${seq}`): AnyEvent =>
+  ({ seq, type: "tool.requested", v: 1, at: stamp(seq), data: { run_id: "r1", tool_use_id: `u${seq}`, tool, input, input_hash: hash, verdict, tier: "T0" } }) as AnyEvent;
+
+const completed = (seq: number, of: number, failed = false): AnyEvent =>
+  ({ seq, type: "tool.completed", v: 1, at: stamp(seq), data: { run_id: "r1", tool_use_id: `u${of}`, is_error: failed, preview: "" } }) as AnyEvent;
+
+const bash = (command: string) => JSON.stringify({ command });
+
+function barcodeOf(events: AnyEvent[]): Barcode {
+  const barcode = new Barcode();
+  barcode.load(events);
+  return barcode;
 }
 
-const settle = () => page.settle();
-const texts = (root: TestElement) => root.find("li").map((item) => item.textContent);
+function panel() {
+  const watching: { id: string; push: (calls: MonitorCalls | null) => void; stopped: boolean }[] = [];
+  const monitor = createMonitor({
+    watch: (id, push) => {
+      const entry = { id, push, stopped: false };
+      watching.push(entry);
+      return () => {
+        entry.stopped = true;
+      };
+    },
+  });
+  return { monitor, watching, push: (calls: MonitorCalls | null) => watching[watching.length - 1].push(calls) };
+}
 
-test("showing a monitor reads the person's changes at once and lists them as text for a screen reader", async () => {
-  const p = panel({ answers: [diff(2)] });
+const items = (root: TestElement) => root.find("li");
+const text = (node: TestElement) => node.textContent;
+
+test("a person with no run shows a plain idle line and no rows", () => {
+  const p = panel();
   p.monitor.show("dinesh", "Dinesh");
-  await settle();
-  assert.deepEqual(p.asked, ["dinesh"]);
-  const region = p.monitor.element.find("div").find((node) => node.getAttribute("role") === "region")!;
-  assert.equal(region.getAttribute("aria-label"), "Changes in the working folder");
-  assert.equal(region.getAttribute("tabindex"), "0");
-  assert.deepEqual(texts(region), ["File: a.go +2 -0", "Added: +line 0", "Added: +line 1"]);
-  assert.equal(p.monitor.element.find("canvas")[0].getAttribute("aria-hidden"), "true");
-  assert.equal(p.monitor.element.getAttribute("aria-label"), "Dinesh's monitor, the changes in their working folder");
+  assert.deepEqual(p.watching.map((entry) => entry.id), ["dinesh"]);
   assert.equal(p.monitor.element.find("h2")[0].textContent, "Dinesh's monitor");
+  assert.equal(p.monitor.element.getAttribute("aria-label"), "Dinesh's monitor, nothing running");
+  const idle = p.monitor.element.find("p")[0];
+  assert.equal(idle.textContent, "Nothing running.");
+  assert.equal(idle.hidden, false);
+  assert.equal(items(p.monitor.element).length, 0);
 });
 
-test("someone with nothing to show gets the idle screen and no lines", async () => {
-  const p = panel({ answers: [parseMonitor({ persona_id: "dinesh", task_id: "", roots: [], more: false })] });
+test("a run with no calls yet says so", () => {
+  const p = panel();
   p.monitor.show("dinesh", "Dinesh");
-  await settle();
-  assert.equal(texts(p.monitor.element).length, 0);
-  assert.equal(p.monitor.element.getAttribute("aria-label"), "Dinesh's monitor, no changes yet");
+  p.push(barcodeOf([]));
+  assert.equal(p.monitor.element.find("p")[0].textContent, "No calls yet.");
+  assert.equal(p.monitor.element.getAttribute("aria-label"), "Dinesh's monitor, the calls in their current run");
 });
 
-test("while it is open and motion is on it reads again every few seconds, and a closed monitor stops asking", async () => {
-  const p = panel({ answers: [diff(1), diff(3)] });
+test("every call is a row with its tool, its command or target, and its state, as real text in a labelled region", () => {
+  const p = panel();
   p.monitor.show("dinesh", "Dinesh");
-  await settle();
-  assert.equal(p.asked.length, 1);
-  p.t.advance(4000);
-  await settle();
-  assert.equal(p.asked.length, 2);
-  assert.equal(texts(p.monitor.element).length, 4);
+  p.push(barcodeOf([requested(1, "Bash", bash("go test ./...")), completed(2, 1), requested(3, "Read", JSON.stringify({ file_path: "src/api.ts" })), requested(4, "Bash", bash("npm run check")), completed(5, 4, true)]));
+  const region = p.monitor.element.find("div").find((node) => node.getAttribute("role") === "region")!;
+  assert.equal(region.getAttribute("aria-label"), "Calls in the current run");
+  assert.equal(region.getAttribute("tabindex"), "0");
+  assert.equal(p.monitor.element.find("canvas").length, 0);
+  const rows = items(p.monitor.element);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((row) => row.getAttribute("data-verb")), ["tests", "read", "tests"]);
+  assert.match(text(rows[0]), /Bash go test \.\/\.\.\./);
+  assert.match(text(rows[0]), /Done$/);
+  assert.match(text(rows[1]), /Read src\/api\.ts/);
+  assert.match(text(rows[1]), /Running$/);
+  assert.match(text(rows[2]), /npm run check/);
+  assert.match(text(rows[2]), /Failed$/);
+});
+
+test("a denied call reads as denied and a repeated call shows its count", () => {
+  const p = panel();
+  p.monitor.show("dinesh", "Dinesh");
+  p.push(barcodeOf([requested(1, "Bash", bash("rm -rf x"), "deny"), requested(2, "Read", "{}", "allow", "same"), requested(3, "Read", "{}", "allow", "same")]));
+  const rows = items(p.monitor.element);
+  assert.match(text(rows[0]), /Denied$/);
+  assert.match(text(rows[2]), /×2$/);
+});
+
+test("a later update keeps the rows it has, appends the new ones and changes a row's state in place", () => {
+  const p = panel();
+  p.monitor.show("dinesh", "Dinesh");
+  const barcode = barcodeOf([requested(1, "Bash", bash("make"))]);
+  p.push(barcode);
+  const first = items(p.monitor.element)[0];
+  assert.match(text(first), /Running$/);
+  barcode.add(completed(2, 1));
+  barcode.add(requested(3, "Grep", JSON.stringify({ pattern: "TODO" })));
+  p.push(barcode);
+  const rows = items(p.monitor.element);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0], first, "the same row node is reused");
+  assert.match(text(first), /Done$/);
+  assert.equal(first.getAttribute("data-outcome"), "done");
+  assert.match(text(rows[1]), /Grep TODO/);
+});
+
+test("a gap between calls is not a row, and the list is capped at the newest calls", () => {
+  const p = panel();
+  p.monitor.show("dinesh", "Dinesh");
+  const events = Array.from({ length: 230 }, (_, i) => ({ ...requested(i + 1, "Read", JSON.stringify({ file_path: `f${i}` })), at: stamp(i + (i >= 5 ? 200 : 0)) }) as AnyEvent);
+  p.push(barcodeOf(events));
+  const rows = items(p.monitor.element);
+  assert.equal(rows.length, 200);
+  assert.match(text(rows[199]), /f229/);
+});
+
+test("showing someone else stops the first watch and clears the rows, and hide stops watching", () => {
+  const p = panel();
+  p.monitor.show("dinesh", "Dinesh");
+  p.push(barcodeOf([requested(1, "Read", "{}")]));
+  p.monitor.show("jared", "Jared");
+  assert.equal(p.watching[0].stopped, true);
+  assert.equal(items(p.monitor.element).length, 0);
+  assert.equal(p.monitor.element.find("h2")[0].textContent, "Jared's monitor");
   p.monitor.hide();
-  p.t.advance(60000);
-  await settle();
-  assert.equal(p.asked.length, 2);
-});
-
-test("with motion off it reads once and shows a still page", async () => {
-  const p = panel({ moving: false, answers: [diff(60)] });
-  p.monitor.show("dinesh", "Dinesh");
-  await settle();
-  p.t.advance(60000);
-  await settle();
-  assert.equal(p.asked.length, 1);
-  assert.equal(p.t.frames.length, 0, "no frame is asked for");
-});
-
-test("a long diff runs a frame chain only while the page is visible and stops when closed", async () => {
-  const p = panel({ answers: [diff(80)] });
-  p.monitor.show("dinesh", "Dinesh");
-  await settle();
-  assert.equal(p.t.frames.length, 1);
-  p.t.flush();
-  assert.equal(p.t.frames.length, 1, "it asks for the next frame while it scrolls");
-  p.monitor.hide();
-  p.t.flush();
-  assert.equal(p.t.frames.length, 0);
-});
-
-test("an answer that arrives after the monitor moved to someone else is dropped", async () => {
-  const t = testStage(fake, { reduced: false });
-  const late: ((view: MonitorView | null) => void)[] = [];
-  const monitor = createMonitor(showPack, t.env, { read: () => new Promise((resolve) => late.push(resolve)), moving: () => true });
-  monitor.show("dinesh", "Dinesh");
-  monitor.show("jared", "Jared");
-  late[0](diff(1));
-  await settle();
-  assert.equal(texts(monitor.element).length, 0);
-  late[1](diff(1));
-  await settle();
-  assert.equal(texts(monitor.element).length, 2);
+  assert.equal(p.watching[1].stopped, true);
 });
 
 function floor() {
-  page.reset({ "/api/v1/snapshot/monitor": () => ({ status: 200, body: { persona_id: "dinesh", task_id: "t1", more: false, roots: [{ root: "r1", branch: "main", files: [{ path: "a.go", added: 1, removed: 0, lines: [{ kind: "add", text: "hello" }] }] }] } }) });
+  page.reset({});
   const t = testStage(fake, { origin: { x: 0, y: 0 }, reduced: true, narrow: false, width: 1000, height: 760 }, {});
   const store = new Store();
   store.setPersonas(roster);
@@ -116,7 +149,7 @@ function floor() {
   return { t, host, stop };
 }
 
-test("the W key on a focused person opens their monitor, and Escape closes it", async () => {
+test("the W key on a focused person opens their monitor, and Escape closes it", () => {
   const h = floor();
   const region = h.host.find("section").find((node) => node.className.split(" ").includes("floor-region"))!;
   const tag = h.host.find("button").find((node) => node.id === "tag-dinesh")!;
@@ -125,12 +158,31 @@ test("the W key on a focused person opens their monitor, and Escape closes it", 
   assert.equal(popup.hidden, true);
   const key = region.fire("keydown", { key: "w", ctrlKey: false, metaKey: false, altKey: false, target: tag });
   assert.equal(key.defaultPrevented, true);
-  await settle();
   assert.equal(popup.hidden, false);
-  assert.ok(page.calls.some((call) => call.path === "/api/v1/snapshot/monitor?persona=dinesh"));
   assert.equal(popup.find("h2")[0].textContent, "Dinesh's monitor");
-  assert.ok(popup.find("li").some((item) => item.textContent.includes("hello")));
+  assert.equal(popup.find("p")[0].textContent, "Nothing running.");
   region.fire("keydown", { key: "Escape", ctrlKey: false, metaKey: false, altKey: false, target: fake.activeElement });
   assert.equal(popup.hidden, true);
   h.stop();
+});
+
+test("a person on a live run shows their calls on the open monitor, and a new call arrives without reopening", async () => {
+  const store = new Store();
+  store.setPersonas(roster);
+  store.load(deskOf([run("r1", "dinesh")]), null, { board: boardOf([]), usage: {} as never, goals: [] });
+  page.reset({ "/api/v1/snapshot/run/r1": () => ({ status: 200, body: { run: run("r1", "dinesh"), events: [requested(1, "Bash", bash("go vet ./..."))], next_after: 1, more: false } }) });
+  const t = testStage(fake, { origin: { x: 0, y: 0 }, reduced: true, narrow: false, width: 1000, height: 760 }, {});
+  const host = new TestElement("section", fake);
+  const stop = mountFloor(host as unknown as HTMLElement, store, t.env);
+  t.flush();
+  const region = host.find("section").find((node) => node.className.split(" ").includes("floor-region"))!;
+  const tag = host.find("button").find((node) => node.id === "tag-dinesh")!;
+  fake.activeElement = tag;
+  region.fire("keydown", { key: "w", ctrlKey: false, metaKey: false, altKey: false, target: tag });
+  await page.settle();
+  const popup = host.find("*").find((node) => node.getAttribute("data-popup") === "monitor")!;
+  assert.match(text(items(popup)[0]), /Bash go vet \.\/\.\.\./);
+  store.ingest(requested(2, "Read", JSON.stringify({ file_path: "a.go" })));
+  assert.equal(items(popup).length, 2);
+  stop();
 });

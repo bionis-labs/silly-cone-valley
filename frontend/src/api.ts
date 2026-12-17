@@ -1,4 +1,3 @@
-import { parseMonitor, type MonitorView } from "./monitormodel.ts";
 import type { CityWire } from "./citymodel.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { Consult, ReviewChoice } from "./events.ts";
@@ -284,10 +283,6 @@ export async function exchangeToken(token: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token }),
   });
-}
-
-export async function fetchMonitor(personaId: string): Promise<MonitorView | null> {
-  return parseMonitor(await (await send(`/api/v1/snapshot/monitor?${new URLSearchParams({ persona: personaId })}`)).json());
 }
 
 export async function fetchHello(): Promise<Hello> {

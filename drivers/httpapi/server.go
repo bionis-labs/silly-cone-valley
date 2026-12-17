@@ -28,7 +28,6 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
 	"github.com/bionis-labs/silly-cone-valley/usecases/land"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
-	"github.com/bionis-labs/silly-cone-valley/usecases/monitor"
 	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
@@ -96,7 +95,6 @@ type Options struct {
 	Recheck       Rechecker
 	Footprint     *footprint.Service
 	Folders       *folders.Service
-	Monitor       *monitor.Service
 	City          *city.Service
 	Wrap          *wrap.Service
 	Settings      *settings.Service
@@ -144,7 +142,6 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /city/file", s.authenticated(http.HandlerFunc(s.cityFileContent)))
 	mux.Handle("GET /api/v1/snapshot/folders", s.authenticated(http.HandlerFunc(s.foldersSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/wrap", s.authenticated(http.HandlerFunc(s.wrapSnapshot)))
-	mux.Handle("GET /api/v1/snapshot/monitor", s.authenticated(http.HandlerFunc(s.monitorSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/models", s.authenticated(http.HandlerFunc(s.modelsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/persona/{id}", s.authenticated(http.HandlerFunc(s.personaSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/memory/{id}", s.authenticated(http.HandlerFunc(s.memorySnapshot)))

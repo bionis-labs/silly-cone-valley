@@ -1,10 +1,11 @@
-import { fetchMonitor, messageOf, moveRun, startTask } from "../api.ts";
+import { messageOf, moveRun, startTask } from "../api.ts";
 import type { AwayWatch } from "../away.ts";
 import { startedText } from "../personadrop.ts";
 import { taskFailure } from "./shared.ts";
 import { toast } from "./ui.ts";
 import { bust, bustStateOf } from "../bust.ts";
 import { bdi, h, keepFocus, partNode } from "../dom.ts";
+import { isActive } from "../format.ts";
 import { activityDue } from "../floordoing.ts";
 import { progressDue, type Progress } from "../progressmodel.ts";
 import { byAttention, deskHref, deskParts, doneDue, describeFloor, floorSignature, loadingText, stateWord, waitingText, type Desk, type FloorView, type StateKind } from "../floormodel.ts";
@@ -141,7 +142,15 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
         ),
       chat: (personaId) => (env.chatWith === undefined ? env.open(hrefOf.persona(personaId)) : env.chatWith(personaId)),
     },
-    readMonitor: fetchMonitor,
+    watchMonitor: (personaId, update) => {
+      const push = () => {
+        const run = store.runs.find((candidate) => candidate.persona_id === personaId && isActive(candidate));
+        const barcode = run === undefined ? null : store.barcodeFor(run.id);
+        update(barcode !== null && barcode.isLoaded ? barcode : null);
+      };
+      push();
+      return store.subscribe(push);
+    },
     host: () => store.hostId(),
     chat: () => env.chat(),
     lamp: () => {
