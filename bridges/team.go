@@ -6,6 +6,7 @@ import (
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/drivers/mcpgateway"
+	"github.com/bionis-labs/silly-cone-valley/usecases/handoff"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/suggestion"
@@ -118,6 +119,13 @@ func (w *workRequests) Request(ctx context.Context, run domain.RunID, what, why,
 func (b *Bridges) wireTeam(toolbox *mcpgateway.Toolbox, store Store) {
 	b.Run.WithTeam(teamCounts{store})
 	toolbox.WithRequests(b.requests)
+}
+
+func (b *Bridges) newHandoff(store Store, logger *slog.Logger) *handoff.Service {
+	return handoff.New(store, b.Goal, func(ctx context.Context, persona domain.PersonaID, text string) error {
+		_, err := b.Thread.Send(ctx, persona.String(), text)
+		return err
+	}).WithLogger(logger)
 }
 
 func (b *Bridges) newSuggestions(store Store, logger *slog.Logger) *suggestion.Service {

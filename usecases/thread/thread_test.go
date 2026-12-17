@@ -14,6 +14,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
 	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
+	"github.com/bionis-labs/silly-cone-valley/usecases/handoff"
 	"github.com/bionis-labs/silly-cone-valley/usecases/review"
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
@@ -518,6 +519,7 @@ func TestThread_ThePromptsTheEngineWritesAreNotShownAsOwnerMessages(t *testing.T
 		events: map[string][]feed.Entry{run1: {
 			said(1, run1, domain.RoleOwner, goal.PromptMarker+"\nYou are the host of a software team."), said(2, run1, domain.RoleAssistant, "planned"),
 			said(3, run1, domain.RoleOwner, work.PromptMarker+"\nYou are working on a task."), said(4, run1, domain.RoleOwner, review.PromptMarker+"\nYou are the reviewer."),
+			said(5, run1, domain.RoleOwner, handoff.PromptMarker+"\nA goal you planned has finished."),
 		}},
 	}
 	r.svc.WithReader(reader, reader)

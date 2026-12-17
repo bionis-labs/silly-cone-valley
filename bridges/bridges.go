@@ -45,6 +45,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/footprint"
 	"github.com/bionis-labs/silly-cone-valley/usecases/gate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
+	"github.com/bionis-labs/silly-cone-valley/usecases/handoff"
 	"github.com/bionis-labs/silly-cone-valley/usecases/idempotency"
 	"github.com/bionis-labs/silly-cone-valley/usecases/integrate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
@@ -148,6 +149,7 @@ type Bridges struct {
 	Goal          *goal.Service
 	Schedule      *schedule.Service
 	Thread        *thread.Service
+	Handoff       *handoff.Service
 	Suggestion    *suggestion.Service
 	requests      *workRequests
 	Memory        *memory.Service
@@ -396,7 +398,11 @@ func (w *wiring) builders() error {
 	}
 	b.Work.AfterRunEnded(b.Schedule.Kick)
 	b.Verify.WithObserver(settledObservers{b.Work, b.Integrate, b.Schedule})
-	b.Integrate.WithObserver(integratedObservers{b.Schedule, tidyAfterMerge{b.Work}}).AfterShip(func(ctx context.Context, g domain.Goal) { b.Work.TidyProject(ctx, g.ProjectID()) })
+	b.Integrate.WithObserver(integratedObservers{b.Schedule, tidyAfterMerge{b.Work}}).AfterShip(func(ctx context.Context, g domain.Goal) { b.Work.TidyProject(ctx, g.ProjectID()) }).AfterReady(func(ctx context.Context, g domain.Goal) {
+		if b.Handoff != nil {
+			b.Handoff.Finished(ctx, g.ID())
+		}
+	})
 	b.Land.AfterLand(func(ctx context.Context, t domain.Task) { b.Work.TidyProject(ctx, t.ProjectID()) })
 	b.Work.WithTidier(worktreeTidier{git: b.Git, lists: lists, host: w.host})
 	return nil
@@ -423,6 +429,7 @@ func (w *wiring) reviewAndGoal() error {
 	if w.o.holds != nil {
 		b.Goal.WithHoldClock(w.o.holds)
 	}
+	b.Handoff = b.newHandoff(w.store, w.logger)
 	b.Roster.WithActivity(rosterActivity{runs: b.Run, goals: b.Goal, work: w.store}).OnArrival(b.Schedule.Kick).OnArrival(b.Review.Arrived)
 	b.Schedule.BeforePass(b.Roster.Settle)
 	return nil
@@ -588,6 +595,7 @@ func (b *Bridges) Drain(ctx context.Context) error {
 	b.Recheck.Close()
 	b.lede.shutDown()
 	b.Room.Drain()
+	b.Handoff.Drain()
 	b.Thread.Close()
 	b.Goal.Drain()
 	b.Schedule.Drain()

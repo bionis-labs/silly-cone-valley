@@ -802,6 +802,26 @@ func TestIntegrate_TheGoalIsReadyOnlyWhenTheLastTaskIsMerged(t *testing.T) {
 	require.Equal(t, taskID(3).String()+" done goal ready_to_ship", r.observer.seen()[2])
 }
 
+func TestIntegrate_TellsTheAfterReadyHookOnceWhenTheGoalFinishesAndNeverForAGoalThatWasAlreadyFinished(t *testing.T) {
+	r := newRig(t)
+	goal := r.runningGoal(t, goalUID, 1, 2)
+	for n := 1; n <= 2; n++ {
+		r.verifiedTask(t, goal, n)
+	}
+	var seen []domain.GoalState
+	r.svc.AfterReady(func(_ context.Context, finished domain.Goal) { seen = append(seen, finished.State()) })
+
+	_, err := r.svc.Integrate(t.Context(), taskID(1))
+	require.NoError(t, err)
+	require.Empty(t, seen, "one task is still to merge")
+	_, err = r.svc.Integrate(t.Context(), taskID(2))
+	require.NoError(t, err)
+	_, err = r.svc.Ready(t.Context(), goal.ID())
+	require.NoError(t, err)
+
+	require.Equal(t, []domain.GoalState{domain.GoalStateReadyToShip}, seen)
+}
+
 func TestIntegrate_ACancelledSiblingDoesNotBlockReadinessButAnUnfinishedOneDoes(t *testing.T) {
 	r := newRig(t)
 	goal := r.runningGoal(t, goalUID, 1, 2, 3)

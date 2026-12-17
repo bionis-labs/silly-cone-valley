@@ -14,6 +14,7 @@ import (
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
+	"github.com/bionis-labs/silly-cone-valley/usecases/handoff"
 	"github.com/bionis-labs/silly-cone-valley/usecases/review"
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
@@ -523,7 +524,7 @@ func messageItem(seq uint64, runID string, m domain.RunMessage) (Item, bool) {
 }
 
 func engineWrote(text string) bool {
-	for _, marker := range []string{goal.PromptMarker, review.PromptMarker, work.PromptMarker, work.ResearchPromptMarker} {
+	for _, marker := range []string{goal.PromptMarker, review.PromptMarker, work.PromptMarker, work.ResearchPromptMarker, handoff.PromptMarker} {
 		if strings.HasPrefix(text, marker) {
 			return true
 		}

@@ -30,23 +30,24 @@ const (
 )
 
 type Service struct {
-	repo      task.Repository
-	personas  task.Personas
-	git       Git
-	env       task.Environment
-	lander    task.Lander
-	publisher Publisher
-	observer  Observer
-	rooms     Rooms
-	log       *slog.Logger
-	ctx       context.Context
-	cancel    context.CancelFunc
-	group     lifecycle.Group
-	mu        sync.Mutex
-	running   map[domain.TaskID]struct{}
-	locks     map[domain.GoalID]chan struct{}
-	shipping  map[domain.GoalID]struct{}
-	afterShip func(ctx context.Context, g domain.Goal)
+	repo       task.Repository
+	personas   task.Personas
+	git        Git
+	env        task.Environment
+	lander     task.Lander
+	publisher  Publisher
+	observer   Observer
+	rooms      Rooms
+	log        *slog.Logger
+	ctx        context.Context
+	cancel     context.CancelFunc
+	group      lifecycle.Group
+	mu         sync.Mutex
+	running    map[domain.TaskID]struct{}
+	locks      map[domain.GoalID]chan struct{}
+	shipping   map[domain.GoalID]struct{}
+	afterShip  func(ctx context.Context, g domain.Goal)
+	afterReady func(ctx context.Context, g domain.Goal)
 }
 
 func New(repo task.Repository, git Git, env task.Environment) *Service {
@@ -79,6 +80,11 @@ func (s *Service) WithObserver(observer Observer) *Service {
 
 func (s *Service) AfterShip(after func(ctx context.Context, g domain.Goal)) *Service {
 	s.afterShip = after
+	return s
+}
+
+func (s *Service) AfterReady(after func(ctx context.Context, g domain.Goal)) *Service {
+	s.afterReady = after
 	return s
 }
 
@@ -391,6 +397,9 @@ func (s *Service) Ready(ctx context.Context, id domain.GoalID) (domain.Goal, err
 	})
 	if errors.Is(err, domain.ErrConflict) {
 		return goal, nil
+	}
+	if err == nil && s.afterReady != nil {
+		s.afterReady(context.WithoutCancel(ctx), ready)
 	}
 	return ready, err
 }

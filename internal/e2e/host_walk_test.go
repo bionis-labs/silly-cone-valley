@@ -18,6 +18,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
 	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
+	"github.com/bionis-labs/silly-cone-valley/usecases/handoff"
 )
 
 const (
@@ -247,7 +248,20 @@ func TestHostWalk_AGoalIsPlannedByTheHostApprovedAndRunsThroughItsFiveTasksToRea
 	require.Equal(t, originBefore, shell(t, w.origin, "git", "for-each-ref"), "nothing was pushed")
 	goalRef := "refs/heads/scv/goal-" + submitted.ID
 	awaitRefs(t, w.source, refsBefore+"\n"+shell(t, w.source, "git", "rev-parse", goalRef)+" commit\t"+goalRef, "the owner's refs are untouched until the push, the goal branch is the one ref added and every task branch goes once merged")
-	require.Len(t, w.hostRecords(t), 1, "one host run for the whole goal")
+	planning := func() []hostRecord { return w.hostRecordsStarting(t, goal.PromptMarker) }
+	require.Len(t, planning(), 1, "one host run plans the whole goal")
+	eventually.Until(t, func() bool { return len(w.hostRecordsStarting(t, handoff.PromptMarker)) == 1 }, 20*time.Second, 50*time.Millisecond, "the host is asked once to tell the owner what the finished goal delivered")
+}
+
+func (w *taskWorld) hostRecordsStarting(t *testing.T, marker string) []hostRecord {
+	t.Helper()
+	var out []hostRecord
+	for _, rec := range w.hostRecords(t) {
+		if len(rec.owner) > 0 && strings.HasPrefix(rec.owner[0], marker) {
+			out = append(out, rec)
+		}
+	}
+	return out
 }
 
 func (w *taskWorld) attemptsOfAllTasks(t *testing.T) []string {
