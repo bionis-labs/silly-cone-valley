@@ -96,6 +96,7 @@ export function mountDesk(host: HTMLElement, store: Store, runId: string): () =>
       } catch (error) {
         const typed = composer.text.value;
         composer.text.value = typed === "" ? value : `${value}\n${typed}`;
+        composer.fit();
         problem.textContent = failure(error);
         problem.hidden = false;
       }

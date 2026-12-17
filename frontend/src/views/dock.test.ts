@@ -253,7 +253,7 @@ test("the composer sends through the same thread.send command, and a refusal sho
   t.toggle.fire("click");
   t.composer().value = "/resume";
 
-  (t.aside.find("button").find((button) => button.textContent === "Send") as TestElement).fire("click");
+  (t.aside.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement).fire("click");
   await page.settle();
 
   assert.deepEqual(t.sent(), [{ type: "thread.send", payload: { persona_id: "celeste", text: "/resume" } }]);
@@ -520,7 +520,7 @@ test("a pane that was dropped leaves no alert behind, and a stale refusal does n
   await page.settle();
   t.toggle.fire("click");
   t.composer().value = "hello";
-  (t.aside.find("button").find((button) => button.textContent === "Send") as TestElement).fire("click");
+  (t.aside.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement).fire("click");
   await page.settle();
   const alerts = () => t.aside.find("p").filter((p) => p.getAttribute("role") === "alert");
   assert.equal(alerts().filter((p) => !p.hidden)[0].textContent, "New runs are paused. Your message was not sent.");
@@ -545,7 +545,7 @@ test("Send stays enabled while a message is on its way, a second press sends not
   let release = () => {};
   page.gate = new Promise<void>((resolve) => void (release = resolve));
   t.composer().value = "one";
-  const send = t.aside.find("button").find((button) => button.textContent === "Send") as TestElement;
+  const send = t.aside.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement;
 
   send.fire("click");
   await page.settle();
@@ -558,7 +558,7 @@ test("Send stays enabled while a message is on its way, a second press sends not
   const host = new TestElement("section", page.fake);
   const stop = mountPersona(host as unknown as HTMLElement, t.store, "jared");
   await page.settle();
-  const own = host.find("button").find((button) => button.textContent === "Send") as TestElement;
+  const own = host.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement;
   let release2 = () => {};
   page.gate = new Promise<void>((resolve) => void (release2 = resolve));
   (host.byId("thread-composer") as TestElement).value = "two";
@@ -600,7 +600,7 @@ test("a message that was sent leaves no draft behind", async () => {
   t.toggle.fire("click");
   t.composer().value = "sent now";
   t.composer().fire("input");
-  (t.aside.find("button").find((button) => button.textContent === "Send") as TestElement).fire("click");
+  (t.aside.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement).fire("click");
   await page.settle();
 
   t.goTo({ name: "persona", id: "celeste" });
@@ -618,7 +618,7 @@ test("the message shows at once as sending, the box empties before the engine an
   page.gate = new Promise<void>((resolve) => void (release = resolve));
   t.composer().value = "hey ce";
   t.composer().fire("input");
-  (t.aside.find("button").find((button) => button.textContent === "Send") as TestElement).fire("click");
+  (t.aside.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement).fire("click");
   await page.settle();
 
   assert.equal(t.composer().value, "");
@@ -642,7 +642,7 @@ test("a refused message comes back into the box and the sending line goes", asyn
   t.toggle.fire("click");
   t.composer().value = "try again";
   t.composer().fire("input");
-  (t.aside.find("button").find((button) => button.textContent === "Send") as TestElement).fire("click");
+  (t.aside.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement).fire("click");
   await page.settle();
 
   assert.equal(t.composer().value, "try again");
@@ -660,7 +660,7 @@ test("a message sent from the persona's own page leaves no draft in the dock tha
   const own = host.byId("thread-composer") as TestElement;
   own.value = "hey ce";
   own.fire("input");
-  (host.find("button").find((button) => button.textContent === "Send") as TestElement).fire("click");
+  (host.find("button").find((button) => button.getAttribute("aria-label") === "Send") as TestElement).fire("click");
   await page.settle();
   stop();
 
@@ -755,7 +755,7 @@ test("on another persona's page the dock's box and conversation are named apart 
   const stop = mountPersona(host as unknown as HTMLElement, t.store, "jared");
   await page.settle();
 
-  const labels = (root: TestElement) => root.find("label").map((label) => label.textContent);
+  const labels = (root: TestElement) => root.find("textarea").map((box) => box.getAttribute("aria-label"));
   const regions = (root: TestElement) => [...root.find("ol"), ...root.find("div").filter((node) => node.getAttribute("role") !== "tablist")].map((node) => node.getAttribute("aria-label")).filter((name) => name !== null);
   assert.deepEqual(labels(t.aside), ["Message the host"]);
   assert.deepEqual(labels(host), ["Message"]);
@@ -866,4 +866,29 @@ test("a plain Enter sends from the composer, and Shift with Enter adds a line", 
   text.fire("keydown", { key: "Enter" });
   await page.settle();
   assert.equal(t.sent().at(-1)?.type, "thread.send");
+});
+
+test("the composer has no visible label, placeholder or key hint, and Send is an icon button after the box; the dock has no face beside it and the persona's page keeps one", async () => {
+  const t = setup();
+  await page.settle();
+  t.toggle.fire("click");
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, t.store, "jared");
+  await page.settle();
+
+  for (const root of [t.aside, host]) {
+    const box = root.find("textarea")[0];
+    assert.equal(box.getAttribute("placeholder"), null);
+    assert.equal(root.find("form").flatMap((form) => form.find("label")).length, 0);
+    const form = root.find("form").find((node) => node.contains(box))!;
+    const children = form.children as TestElement[];
+    assert.equal(children[0], box);
+    assert.equal(children[1].getAttribute("aria-label"), "Send");
+    assert.equal(children[1].textContent, "");
+    assert.equal(children[1].find("svg").length, 1);
+    assert.ok(!form.textContent.includes("Enter sends"));
+  }
+  assert.equal(t.aside.find("div").filter((node) => node.className === "presence").length, 0);
+  assert.equal(host.find("div").filter((node) => node.className.includes("presence")).length, 1);
+  stop();
 });

@@ -148,6 +148,7 @@ export type ThreadPaneOptions = {
   mobile?: boolean;
   askHref?: string;
   suggestionsOutside?: boolean;
+  presence?: boolean;
   dots?: number;
 };
 
@@ -193,7 +194,6 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   let sentNote = "";
   const composer = createComposer({
     id: options.composerId,
-    placeholder: "Message",
     label: options.labels?.composer,
     status: true,
     changed: repaint,
@@ -223,6 +223,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
         sentNote = "";
         if (cleared) {
           composer.text.value = composer.text.value === "" ? typed : `${typed}\n${composer.text.value}`;
+          composer.fit();
           drafts.set(personaId, composer.text.value);
         }
         problem.textContent = error instanceof ApiError && error.code === "lane_paused" ? "New runs are paused. Your message was not sent." : error instanceof ApiError && error.code === "runtime_unusable" ? "Claude Code cannot be used. Your message was not sent. Fix it on the Floor." : messageOf(error);
@@ -233,6 +234,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const suggestions = h("ul", { class: "suggestions", "aria-label": "Goals suggested to you", hidden: true });
   if (phone) composer.text.setAttribute("enterkeyhint", "send");
   composer.text.value = drafts.get(personaId) ?? "";
+  composer.fit();
   composer.text.addEventListener("input", () => {
     drafts.set(personaId, composer.text.value);
     sentNote = "";
@@ -244,8 +246,8 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
         shown: (open, title) => options.viewerShown?.(open, title),
       });
   const chips = createChips(personaId);
-  const presence = createPresenceBust(store, personaId);
-  const node = h("div", { class: "thread", "data-drop-persona": personaId }, frame, jump, empty, options.suggestionsOutside ? null : suggestions, chips.node, h("div", { class: "composer-row" }, presence.node, composer.form));
+  const presence = options.presence === false ? null : createPresenceBust(store, personaId);
+  const node = h("div", { class: "thread", "data-drop-persona": personaId }, frame, jump, empty, options.suggestionsOutside ? null : suggestions, chips.node, h("div", { class: "composer-row" }, presence?.node ?? null, composer.form));
 
   let thread: Thread | null = null;
   let shown = "";
@@ -451,7 +453,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     composer.hint.textContent = sentNote || sendHint(thread, runtimeBlocked(store.desk?.runtimes, store.roster.find((persona) => persona.id === personaId)?.runtime));
     scroll.stick();
     liveWatch.watch(thread.live && thread.chat ? thread.live_run_id : "");
-    presence.update(thread);
+    presence?.update(thread);
   }
 
   const scope = (): ThreadScope => ({
@@ -521,7 +523,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       liveWatch.close();
       viewer.close();
       minimap?.close();
-      presence.close();
+      presence?.close();
     },
   };
 }

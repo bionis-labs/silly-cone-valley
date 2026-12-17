@@ -1,5 +1,6 @@
 import { ApiError, inputMessage, messageOf, stopAutoApproval, type FileChange, type FolderChanges, type Landing, type LinkKind, type TaskKind } from "../api.ts";
 import { announce, h, sendsOnEnter, type Child } from "../dom.ts";
+import { pixelIcon } from "../pixelsvg.ts";
 import { conflictText, goalFailureText, isActive, noRemoteText, noteParts, visible } from "../format.ts";
 import { firstLine, kindLabel } from "../goalmodel.ts";
 import { countdownText, secondsLeft } from "../holdmodel.ts";
@@ -152,28 +153,36 @@ export function watchLive(store: Store) {
   };
 }
 
-export function createComposer(options: { id: string; placeholder: string; label?: string; status?: boolean; deliver: (value: string, clear: () => void) => Promise<void>; changed: () => void; also?: () => boolean }) {
-  const text = h("textarea", { id: options.id, rows: 2, placeholder: options.placeholder, autocomplete: "off" });
-  const send = h("button", { type: "button", class: "primary" }, "Send");
+export function createComposer(options: { id: string; placeholder?: string; label?: string; status?: boolean; deliver: (value: string, clear: () => void) => Promise<void>; changed: () => void; also?: () => boolean }) {
+  const text = h("textarea", { id: options.id, rows: 2, "aria-label": options.label ?? "Message", autocomplete: "off" });
+  if (options.placeholder !== undefined) text.setAttribute("placeholder", options.placeholder);
+  const send = h("button", { type: "button", class: "primary send-button", "aria-label": "Send", title: "Send" }, pixelIcon("arrowUp"));
   const hint = h("p", { class: "hint", role: options.status ? "status" : undefined });
-  const form = h("form", { class: "composer" }, h("label", { class: "field-label", for: options.id }, options.label ?? "Message"), text, h("div", { class: "actions" }, send, hint));
+  const form = h("form", { class: "composer" }, text, send, hint);
+  function fit() {
+    text.style.height = "auto";
+    const height = Number(text.scrollHeight) + (Number(text.offsetHeight) - Number(text.clientHeight) || 0);
+    if (Number.isFinite(height) && height > 0) text.style.height = `${height}px`;
+  }
   let sending = false;
   async function submit(sentence?: string) {
     const value = (sentence ?? text.value).trim();
     if ((!value && options.also?.() !== true) || sending) return;
     sending = true;
-    send.textContent = "Sending…";
+    send.setAttribute("aria-label", "Sending");
     options.changed();
     try {
       await options.deliver(value, () => {
         if (sentence === undefined) text.value = "";
+        fit();
       });
     } finally {
       sending = false;
-      send.textContent = "Send";
+      send.setAttribute("aria-label", "Send");
       options.changed();
     }
   }
+  text.addEventListener("input", fit);
   send.addEventListener("click", () => void submit());
   form.addEventListener("submit", (event) => event.preventDefault());
   text.addEventListener("keydown", (event) => {
@@ -181,7 +190,7 @@ export function createComposer(options: { id: string; placeholder: string; label
     event.preventDefault();
     void submit();
   });
-  return { form, text, send, hint, submit, get sending() { return sending; } };
+  return { form, text, send, hint, submit, fit, get sending() { return sending; } };
 }
 
 type ButtonNames = { id: string; aria?: string; classes?: string };

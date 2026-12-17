@@ -202,16 +202,23 @@ test("after a decision the room is read again, and the record link appears when 
   const { host, stop, control, click } = await open(detail({ state: "escalated" }));
   control("room-decide").value = "Keep it in the gateway.";
   const decided = (record: string) => detail({ state: "decided", decision: { text: "Keep it in the gateway.", rationale: "", by: "owner", at: "2026-12-01T12:05:00Z", record, replaces: "" } });
+  const record = "decisions/2026-12-01-war-room-who-owns-the-limiter";
   current = decided("");
+  let reads = 0;
+  let release!: () => void;
+  page.gatePath = "/api/v1/snapshot/room/r1";
+  page.answers["/api/v1/snapshot/room/r1"] = () => {
+    if (++reads === 1) page.gate = new Promise<void>((resolve) => (release = resolve));
+    return { status: 200, body: reads > 1 ? decided(record) : decided("") };
+  };
 
   await click("room-decide-send");
   assert.ok(host.textContent.includes("The decision record is being written."));
   assert.equal(host.byId("open-decision-record"), null);
 
-  current = decided("decisions/2026-12-01-war-room-who-owns-the-limiter");
-  await page.settle();
-  await page.settle();
-  assert.equal(host.byId("open-decision-record")?.getAttribute("href"), "#/records/decisions/2026-12-01-war-room-who-owns-the-limiter");
+  release();
+  for (let tries = 0; tries < 50 && host.byId("open-decision-record") === null; tries++) await page.settle();
+  assert.equal(host.byId("open-decision-record")?.getAttribute("href"), `#/records/${record}`);
   assert.ok(!host.textContent.includes("The decision record is being written."));
   stop();
 });

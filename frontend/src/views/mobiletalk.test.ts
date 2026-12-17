@@ -84,7 +84,7 @@ test("sending posts one thread.send, also when Send is pressed twice while it go
   const { node, screen } = await open();
   const composer = node.find("textarea")[0] as TestElement & { value: string };
   composer.value = "ship it";
-  const send = node.find("button").find((button) => button.textContent === "Send")!;
+  const send = node.find("button").find((button) => button.getAttribute("aria-label") === "Send")!;
   send.fire("click");
   send.fire("click");
   await page.settle();

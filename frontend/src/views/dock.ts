@@ -167,6 +167,7 @@ export function createDock(store: Store, env: DockEnv) {
         if (shown) side.show("file");
       },
       suggestionsOutside: true,
+      presence: false,
       dots: DOCK_DOTS,
       composerId: "dock-composer",
       render: () => paint(),
