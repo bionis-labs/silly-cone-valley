@@ -73,10 +73,10 @@ export function mountUsage(host: HTMLElement, store: Store): () => void {
   host.append(head, lane, loading, ...body);
   render();
   void store.refreshUsage();
-  const poll = window.setInterval(() => void store.refreshUsage(), 20000);
+  const unfollowUsage = store.followUsage();
   const stop = store.subscribe(render);
   return () => {
     stop();
-    window.clearInterval(poll);
+    unfollowUsage();
   };
 }

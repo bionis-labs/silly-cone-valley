@@ -841,6 +841,10 @@ export class Store {
     }
   }
 
+  get followsUsage() {
+    return this.usageFollowers > 0;
+  }
+
   followUsage(): () => void {
     this.usageFollowers++;
     return () => {

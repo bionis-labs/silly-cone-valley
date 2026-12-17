@@ -18,7 +18,6 @@ import { createPersonaSettings, type PersonaSettings } from "./personasettings.t
 import { createPendingLine } from "./pending.ts";
 import { emptyState, pageHead, skeleton } from "./ui.ts";
 
-const USAGE_POLL_MS = 20000;
 
 function part(id: string, title: string, ...body: (HTMLElement | null)[]) {
   const heading = h("h3", { id, tabindex: -1 }, title);
@@ -329,12 +328,12 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
 
   render();
   void store.refreshUsage();
-  const poll = window.setInterval(() => void store.refreshUsage(), USAGE_POLL_MS);
+  const unfollowUsage = store.followUsage();
   const stop = store.subscribe(render);
   return () => {
     closed = true;
     stop();
-    window.clearInterval(poll);
+    unfollowUsage();
     for (const close of closers) close();
   };
 }

@@ -540,32 +540,26 @@ test("a rename writes the new name once into the heading and the Profile section
   stop();
 });
 
-test("the page reads usage again every 20 seconds and clears its timers when it is left", async () => {
-  const w = (globalThis as unknown as { window: { setInterval: (run: () => void, ms: number) => number; clearInterval: (id: number) => void } }).window;
+test("the page reads usage once when opened, follows the store's one usage refresh while open, and starts no usage timer of its own", async () => {
+  const w = (globalThis as unknown as { window: { setInterval: (run: () => void, ms: number) => number } }).window;
   const realSet = w.setInterval;
-  const realClear = w.clearInterval;
   const delays: number[] = [];
-  const cleared: number[] = [];
   w.setInterval = (run, ms) => {
     delays.push(ms);
     return realSet(run, ms);
   };
-  w.clearInterval = (id) => void cleared.push(id);
   try {
-    const { stop } = open("dinesh");
+    const { store, stop } = open("dinesh");
     await page.settle();
     const reads = () => page.calls.filter((call) => call.path === "/api/v1/snapshot/usage").length;
-    const first = reads();
-    assert.ok(delays.includes(20000), String(delays));
-
-    await page.refresh();
-    assert.equal(reads(), first + 1);
+    assert.equal(reads(), 1);
+    assert.ok(!delays.includes(20000), "no usage timer of its own");
+    assert.equal(store.followsUsage, true);
 
     stop();
-    assert.deepEqual([...cleared].sort(), page.intervals.map((_, i) => i + 1), "every timer the page started is cleared");
+    assert.equal(store.followsUsage, false);
   } finally {
     w.setInterval = realSet;
-    w.clearInterval = realClear;
   }
 });
 
