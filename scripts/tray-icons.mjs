@@ -4,9 +4,9 @@ import { deflateSync, crc32 } from "node:zlib";
 const root = new URL("..", import.meta.url);
 const source = new URL("frontend/public/favicon.svg", root);
 const outputs = { template: new URL("drivers/desktop/tray-template.png", root), colour: new URL("drivers/desktop/tray-colour.png", root) };
-const CANVAS = 48;
+const CANVAS = 44;
 const CELL = 16;
-const SCALE = 3;
+const SCALE = 2;
 const STRIPE = new Set(["#C2C2C2", "#FFFFFF"]);
 
 function encode(width, height, rgba) {
@@ -52,7 +52,7 @@ for (const [key, fill] of cells) {
   const rgb = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
   for (let dy = 0; dy < SCALE; dy++) {
     for (let dx = 0; dx < SCALE; dx++) {
-      const at = ((offsetY + (maxY - cy) * SCALE + dy) * CANVAS + offsetX + (cx - minX) * SCALE + dx) * 4;
+      const at = ((offsetY + (cy - minY) * SCALE + dy) * CANVAS + offsetX + (cx - minX) * SCALE + dx) * 4;
       colour.set([...rgb, 255], at);
       template.set([0, 0, 0, STRIPE.has(fill) ? 0 : 255], at);
     }
