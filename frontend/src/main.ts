@@ -416,7 +416,7 @@ window.setInterval(() => {
 }, 20000);
 window.setInterval(() => {
   if (store.followsUsage) void store.refreshUsage();
-}, 5 * 60_000);
+}, 60_000);
 let settledHash = location.hash;
 onHashReplaced((hash) => void (settledHash = hash));
 window.addEventListener("hashchange", (event) => {

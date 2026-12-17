@@ -64,11 +64,11 @@ export function withBranchName(text: string, branch: string): Child[] {
   return [text.slice(0, at), h("code", { class: "mono branch-name" }, branch), text.slice(at + branch.length)];
 }
 
-export function pushedPanel(landings: readonly Landing[], note: string, open: (root: string, link: LinkKind) => Promise<unknown>, ...extra: Child[]): HTMLElement {
+export function pushedPanel(landings: readonly Landing[], note: string, open: (root: string, link: LinkKind) => Promise<unknown>, reviewed: ReadonlySet<string> = new Set(), ...extra: Child[]): HTMLElement {
   const { headline, detail } = noteParts(visible(note));
   const lines = pushedLinesOf(landings).map((line, index) => [
     h("p", {}, ...withBranchName(line.text, landings[index]?.branch ?? "")),
-    line.pullRequest ? h("p", {}, outsideLink(line.pullLabel, line.pullRequest, () => open(line.root, "pull_request"))) : null,
+    line.pullRequest && !reviewed.has(line.root) ? h("p", {}, outsideLink(line.pullLabel, line.pullRequest, () => open(line.root, "pull_request"))) : null,
     !line.pullRequest && line.compare ? h("p", {}, outsideLink(line.compareLabel, line.compare, () => open(line.root, "compare")), " to open a pull request.") : null,
     !line.pullRequest && !line.compare ? h("p", { class: "hint" }, "No pull request was opened. Open one from the branch when you are ready.") : null,
   ]);
@@ -186,11 +186,23 @@ export function createComposer(options: { id: string; placeholder?: string; labe
     if (Number.isFinite(height) && height > 0) text.style.height = `${height}px`;
   }
   let sending = false;
+  let queuing = false;
+  function nameSend() {
+    const name = sending ? "Sending" : queuing ? "Queue" : "Send";
+    send.setAttribute("aria-label", name);
+    send.setAttribute("title", name);
+  }
+  function queued(on: boolean) {
+    if (on === queuing) return;
+    queuing = on;
+    send.replaceChildren(pixelIcon(on ? "hourglass" : "arrowUp"));
+    nameSend();
+  }
   async function submit(sentence?: string) {
     const value = (sentence ?? text.value).trim();
     if ((!value && options.also?.() !== true) || sending) return;
     sending = true;
-    send.setAttribute("aria-label", "Sending");
+    nameSend();
     options.changed();
     try {
       await options.deliver(value, () => {
@@ -199,7 +211,7 @@ export function createComposer(options: { id: string; placeholder?: string; labe
       });
     } finally {
       sending = false;
-      send.setAttribute("aria-label", "Send");
+      nameSend();
       options.changed();
     }
   }
@@ -211,7 +223,7 @@ export function createComposer(options: { id: string; placeholder?: string; labe
     event.preventDefault();
     void submit();
   });
-  return { form, text, send, hint, submit, fit, get sending() { return sending; } };
+  return { form, text, send, hint, submit, fit, queued, get sending() { return sending; } };
 }
 
 type ButtonNames = { id: string; aria?: string; classes?: string };

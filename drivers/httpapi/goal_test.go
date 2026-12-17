@@ -405,7 +405,7 @@ func TestGoalSubmit_PlansANewGoalOnceAndTheListShowsIt(t *testing.T) {
 	submitted := decode[commandResult[goalShape]](t, first).Result
 	require.Equal(t, "planning", submitted.State)
 	require.Equal(t, project.ID, submitted.ProjectID)
-	require.Equal(t, "scv/add-a-version-endpoint-"+submitted.ID[:8], submitted.Branch)
+	require.Equal(t, "scv/add-a-version-endpoint", submitted.Branch)
 	listed := h.goals(t)
 	require.Len(t, listed.Goals, 1, "a replayed key does not submit a second goal")
 	require.Equal(t, submitted.ID, listed.Goals[0].ID)

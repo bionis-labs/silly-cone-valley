@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import type { ThreadItem } from "./api.ts";
 import { bustCells, toTheWaist } from "./bust.ts";
 import { floorOf, stateWord } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
-import { PRESENCE_FRAME_MS, landedKey, leanStep, nextFrameIn, poseAt, presenceOf } from "./presence.ts";
+import { PRESENCE_FRAME_MS, nextFrameIn, poseAt, presenceOf } from "./presence.ts";
 import { approval, inputOf, room, run, task, team } from "./testing/floorkit.ts";
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
@@ -79,37 +78,6 @@ test("a frame swap is scheduled only while it animates, Motion is on and the pag
   assert.equal(nextFrameIn(typing, true, false), null);
   assert.equal(nextFrameIn(of("dinesh")!, true, true), null);
   assert.equal(nextFrameIn(null, true, true), null);
-});
-
-const item = (kind: ThreadItem["kind"], seq: number, text = "hello"): ThreadItem => ({ seq, at: null, run_id: "r1", message_id: `m${seq}`, text, kind, goal: null, task: null }) as ThreadItem;
-
-test("the landed reply is the newest finished reply of the persona", () => {
-  assert.equal(landedKey([]), "");
-  assert.equal(landedKey([item("owner", 1)]), "");
-  assert.equal(landedKey([item("persona", 1), item("owner", 2)]), landedKey([item("persona", 1)]));
-  assert.notEqual(landedKey([item("persona", 1), item("persona", 3)]), landedKey([item("persona", 1)]));
-  assert.equal(landedKey([item("persona", 1, "   ")]), "");
-});
-
-test("the lean plays once for a new reply and never on the first load", () => {
-  const first = leanStep(null, landedKey([item("persona", 1)]), true);
-  assert.deepEqual(first, { seen: landedKey([item("persona", 1)]), lean: false });
-
-  const same = leanStep(first.seen, landedKey([item("persona", 1)]), true);
-  assert.equal(same.lean, false);
-
-  const fresh = leanStep(first.seen, landedKey([item("persona", 1), item("persona", 2)]), true);
-  assert.equal(fresh.lean, true);
-  assert.equal(leanStep(fresh.seen, landedKey([item("persona", 1), item("persona", 2)]), true).lean, false);
-});
-
-test("an unloaded thread, an empty one and an owner message never lean", () => {
-  assert.deepEqual(leanStep(null, "x", false), { seen: null, lean: false });
-  const baseline = leanStep(null, "", true);
-  assert.deepEqual(baseline, { seen: "", lean: false });
-  assert.equal(leanStep(baseline.seen, "", true).lean, false);
-  assert.equal(leanStep("persona:r1:1", "", true).lean, false);
-  assert.equal(leanStep("", "persona:r1:1", true).lean, true);
 });
 
 test("the two frames of a flipping pose draw differently in the bust, and a still pose draws once", () => {

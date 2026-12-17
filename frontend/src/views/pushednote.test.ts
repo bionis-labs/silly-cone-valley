@@ -57,3 +57,12 @@ test("with two repositories each one has its own line and its own links, and a c
   for (const link of links) link.fire("click");
   assert.deepEqual(opened, ["api pull_request", "web compare"]);
 });
+
+test("a repository whose pull request has its own buttons has no second link to it", () => {
+  const landings = [
+    { root: "api", branch: "scv/goal-1", pull_request: "https://github.com/o/api/pull/4", compare: "" },
+    { root: "web", branch: "scv/goal-1", pull_request: "https://github.com/o/web/pull/5", compare: "" },
+  ];
+  const panel = pushedPanel(landings, "", open, new Set(["api"])) as unknown as TestElement;
+  assert.deepEqual(panel.find("a").map((link) => link.textContent), ["Open the pull request for web"]);
+});

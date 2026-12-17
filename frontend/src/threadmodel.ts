@@ -24,11 +24,8 @@ export function newConversationWarning(role: string): string {
   return "A new conversation forgets what this persona remembers and starts fresh. Finished work and its records stay.";
 }
 
-export function sendHint(thread: Thread, runtimeBlocked = false): string {
-  if (runtimeBlocked && !thread.live) return "Claude Code cannot be used right now. Your message waits and is sent once it works again. Fix it on the Floor.";
-  if (thread.live && !thread.takes_messages) return "It cannot take a message right now. Your message waits and is delivered as soon as it can take one.";
-  if (thread.live && !thread.chat) return "It is working on a task. Your message goes into that run, and it reads it at its next step, unless it hands its work in first.";
-  return "";
+export function willQueue(thread: Thread, runtimeBlocked: boolean): boolean {
+  return thread.live ? !thread.takes_messages : runtimeBlocked;
 }
 
 export function sentText(sent: Sent, who: string, intoTask = false): string {

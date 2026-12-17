@@ -102,6 +102,7 @@ type Options struct {
 	Settings      *settings.Service
 	Feed          *feed.Service
 	Guard         *idempotency.Guard
+	Uploads       Uploader
 	UI            fs.FS
 	Token         string
 	Logger        *slog.Logger
@@ -182,6 +183,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/run/{id}", s.authenticated(http.HandlerFunc(s.runSnapshot)))
 	mux.Handle("GET /api/v1/events", s.authenticated(http.HandlerFunc(s.events)))
 	mux.Handle("GET /api/v1/live/{run}", s.authenticated(http.HandlerFunc(s.live)))
+	mux.Handle("POST /api/v1/uploads", s.authenticated(s.sameOrigin(http.HandlerFunc(s.upload))))
 	mux.Handle("POST /api/v1/commands", s.authenticated(s.sameOrigin(http.HandlerFunc(s.commands))))
 	mux.Handle("GET /", http.FileServerFS(s.opts.UI))
 	return s.hostGuard(securityHeaders(mux))

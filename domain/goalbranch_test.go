@@ -18,17 +18,32 @@ func submitted(t *testing.T, text string) domain.Goal {
 	return goal
 }
 
-func TestSubmitGoal_TheBranchNamesTheGoalAndEndsInTheStartOfItsID(t *testing.T) {
-	short := goalUID[:8]
+func TestSubmitGoal_TheBranchIsTheStartOfTheBriefInShortWordsWithNoHash(t *testing.T) {
 	cases := map[string]string{
-		"Move the Bionis brand kit and the PDF report library into _ops, so any partner who clones it can build": "scv/move-the-bionis-brand-kit-and-the-pdf-report-" + short,
-		"Añadir límite de peticiones\nsecond line is ignored":                                                    "scv/anadir-limite-de-peticiones-" + short,
-		"  Fix: the login (again)!  ": "scv/fix-the-login-again-" + short,
-		"???":                         "scv/goal-" + goalUID,
+		"Move the Bionis brand kit and the PDF report library into _ops, so any partner who clones it can build": "scv/move-the-bionis-brand-kit-and",
+		"In alcance, make each project's four settings editable on screen":                                       "scv/in-alcance-make-each-project",
+		"Añadir límite de peticiones\nsecond line is ignored":                                                    "scv/anadir-limite-de-peticiones",
+		"  Fix: the login (again)!  ":                                                                            "scv/fix-the-login-again",
+		"???":                                                                                                    "scv/goal-" + goalUID,
 	}
 	for brief, want := range cases {
 		require.Equal(t, want, submitted(t, brief).Branch().String(), brief)
 	}
+}
+
+func TestSubmitGoalAvoiding_ABranchAnotherGoalHoldsGetsTheNextNumber(t *testing.T) {
+	brief, err := domain.ParseBrief("Add a rate limit")
+	require.NoError(t, err)
+	project, err := domain.ParseProjectID(projectUID)
+	require.NoError(t, err)
+	first, err := domain.ParseBranch("scv/add-a-rate-limit")
+	require.NoError(t, err)
+	second, err := domain.ParseBranch("scv/add-a-rate-limit-2")
+	require.NoError(t, err)
+
+	goal, _ := domain.SubmitGoalAvoiding(goalID(t), project, brief, nil, at, []domain.Branch{first, second})
+
+	require.Equal(t, "scv/add-a-rate-limit-3", goal.Branch().String())
 }
 
 func TestRestoreGoal_AGoalWithoutAStoredBranchKeepsTheBranchMadeFromItsID(t *testing.T) {

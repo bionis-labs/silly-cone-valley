@@ -1,8 +1,6 @@
-import type { Thread } from "./api.ts";
 import { detailsOf } from "./floornav.ts";
 import type { FloorView, LinePart, StateKind } from "./floormodel.ts";
 import type { Pack } from "./pack.ts";
-import { sendHint } from "./threadmodel.ts";
 import type { Look } from "./voxel.js";
 
 export const CARD_DELAY_MS = 400;
@@ -22,6 +20,5 @@ export const hoverAllowed = (pointerType: string, onFloorMap: boolean): boolean 
 
 export const quickUnavailable = "Sending messages is not available right now.";
 
-export const quickHintOf = (thread: Thread | null, blocked: boolean): string => (thread === null ? "" : sendHint(thread, blocked));
 
 export const quickSendLabel = (name: string): string => `Message to ${name}`;

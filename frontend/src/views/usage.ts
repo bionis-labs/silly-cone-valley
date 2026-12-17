@@ -79,7 +79,6 @@ export function mountUsage(host: HTMLElement, store: Store): () => void {
 
   host.append(head, lane, loading, ...body);
   render();
-  void store.refreshUsage();
   const unfollowUsage = store.followUsage();
   const stop = store.subscribe(render);
   return () => {

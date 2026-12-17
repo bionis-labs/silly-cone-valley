@@ -86,7 +86,7 @@ test("a sheet dock leaves room under the Team page, and the run page collapses t
 
 test("with no side pane the capped chat frame and composer are centred, and the jump button follows the frame instead of a fixed composer height", () => {
   const sheet = sheetText();
-  assert.match(sheet, /^\.persona-body:has\(> \.side-pane\[hidden\]\) > \.thread :is\(\.scroll-frame, \.composer-row\) \{ margin-inline: auto; width: 100%; \}$/m);
+  assert.match(sheet, /^\.persona-body:has\(> \.side-pane\[hidden\]\) > \.thread :is\(\.scroll-frame, \.composer-row, \.drop-chips\) \{ margin-inline: auto; width: 100%; \}$/m);
   assert.doesNotMatch(sheet, /\.jump \{[^}]*bottom: \d/);
   assert.doesNotMatch(sheet, /\.jump \{[^}]*inset-inline-end/);
   assert.match(sheet, /^\.jump \{ position: relative; top: -3\.25rem;[^}]*margin-block: 0 -2\.25rem;/m);
@@ -99,4 +99,8 @@ test("a key chord and the Floor monitor text use the shared mono token", () => {
   assert.match(sheet, /^\.palette-chord \{ font-family: var\(--mono\);/m);
   assert.match(sheet, /^\.floor-monitor-text \{[^}]*font-family: var\(--mono\);/m);
   assert.doesNotMatch(sheet, /font-family: ui-monospace, SFMono-Regular, Menlo, monospace/);
+});
+
+test("code blocks in chat messages wrap instead of scrolling the thread sideways", () => {
+  assert.match(sheetText(), /^\.msg \.md pre \{ white-space: pre-wrap; overflow-wrap: anywhere; \}$/m);
 });

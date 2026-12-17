@@ -107,6 +107,7 @@ type fakeGit struct {
 	failMove   map[string]error
 	conflictAt map[string][]string
 	goals      []domain.GoalID
+	owners     map[domain.Branch]domain.GoalID
 	ancestors  map[domain.GitHash][]domain.GitHash
 }
 
@@ -133,6 +134,9 @@ func (g *fakeGit) goalOfRoot(root string) domain.GoalID {
 }
 
 func (g *fakeGit) goalOfBranch(branch domain.Branch) domain.GoalID {
+	if id, ok := g.owners[branch]; ok {
+		return id
+	}
 	for _, id := range g.goals {
 		if strings.HasSuffix(branch.String(), "-"+id.String()[:8]) {
 			return id
@@ -357,6 +361,7 @@ type rig struct {
 	observer *fakeObserver
 	lander   *fakeLander
 	project  domain.Project
+	taken    []domain.Branch
 }
 
 func newRig(t *testing.T) *rig {
@@ -379,7 +384,12 @@ func (r *rig) runningGoal(t *testing.T, uid string, tasks ...int) domain.Goal {
 	brief, err := domain.ParseBrief(cmp.Or(r.brief, "Add a /version endpoint\nwith a test"))
 	require.NoError(t, err)
 	id := goalID(uid)
-	goal, events := domain.SubmitGoal(id, r.project.ID(), brief, r.rootBases(), at)
+	goal, events := domain.SubmitGoalAvoiding(id, r.project.ID(), brief, r.rootBases(), at, r.taken)
+	r.taken = append(r.taken, goal.Branch())
+	if r.git.owners == nil {
+		r.git.owners = map[domain.Branch]domain.GoalID{}
+	}
+	r.git.owners[goal.Branch()] = id
 	var items []domain.PlanItemInput
 	var ids []domain.TaskID
 	for _, n := range tasks {

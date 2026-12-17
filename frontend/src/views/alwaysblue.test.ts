@@ -41,6 +41,7 @@ beforeEach(() => {
   status = 200;
   console.warn = (...args: unknown[]) => void warned.push(args);
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).startsWith("/api/v1/snapshot/usage")) return new Response(JSON.stringify({ windows: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
     if (String(input).startsWith("/api/v1/snapshot/runs")) return new Response(JSON.stringify({ runs: [], next: 0 }), { status: 200, headers: { "Content-Type": "application/json" } });
     const headers = (init?.headers ?? {}) as Record<string, string>;
     const method = init?.method ?? "GET";

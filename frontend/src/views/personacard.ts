@@ -4,8 +4,7 @@ import { bdi, h, partNode } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
 import { placePopup } from "../floorpopover.ts";
 import { showPack } from "../pack.ts";
-import { CARD_DELAY_MS, CARD_LEAVE_MS, hoverAllowed, personCardOf, quickHintOf, quickSendLabel, quickUnavailable, type PersonCard } from "../personacard.ts";
-import { runtimeBlocked } from "../runtimemodel.ts";
+import { CARD_DELAY_MS, CARD_LEAVE_MS, hoverAllowed, personCardOf, quickSendLabel, quickUnavailable, type PersonCard } from "../personacard.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { sentText } from "../threadmodel.ts";
@@ -75,7 +74,7 @@ export function mountPersonCards(store: Store, env: PersonCardEnv = browserEnv()
     input.disabled = !allowed || sending;
     send.disabled = !allowed || sending;
     send.textContent = sending ? "Sending…" : "Send";
-    const note = allowed ? quickHintOf(thread, runtimeBlocked(store.desk?.runtimes, store.roster.find((persona) => persona.id === model.personaId)?.runtime)) : quickUnavailable;
+    const note = allowed ? "" : quickUnavailable;
     hint.textContent = note;
     hint.hidden = note === "";
     place();

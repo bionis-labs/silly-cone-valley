@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { Thread } from "./api.ts";
 import { floorOf } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
-import { hoverAllowed, personCardOf, quickHintOf } from "./personacard.ts";
+import { hoverAllowed, personCardOf } from "./personacard.ts";
 import { approval, inputOf, room, run, task, team } from "./testing/floorkit.ts";
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
@@ -74,12 +74,4 @@ test("only a mouse opens a card, and never over the Floor map", () => {
   assert.equal(hoverAllowed("touch", false), false);
   assert.equal(hoverAllowed("pen", false), false);
   assert.equal(hoverAllowed("mouse", true), false);
-});
-
-test("the quick-send hint is the composer's, and says nothing when it is only the usual line", () => {
-  assert.equal(quickHintOf(null, false), "");
-  assert.equal(quickHintOf(thread(), false), "");
-  assert.equal(quickHintOf(thread({ live: true, chat: true, turn_running: true }), false), "");
-  assert.match(quickHintOf(thread({ live: true, chat: false }), false), /goes into that run/);
-  assert.match(quickHintOf(thread(), true), /Claude Code cannot be used/);
 });

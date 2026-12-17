@@ -1344,9 +1344,9 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .scroll-frame > .scroller::-webkit-scrollbar { display: none; }
 .persona-body > .thread .scroll-frame, .dock .thread .scroll-frame { flex: 1 1 auto; }
 .dock .thread .scroll-frame { min-height: 5rem; }
-.persona-body > .thread .scroll-frame, .persona-body > .thread .composer-row { max-width: 47.5rem; }
+.persona-body > .thread :is(.scroll-frame, .composer-row, .drop-chips) { max-width: 47.5rem; }
 .persona-body > .thread .jump { margin-inline-end: max(1.25rem, calc(100% - 46rem)); }
-.persona-body:has(> .side-pane[hidden]) > .thread :is(.scroll-frame, .composer-row) { margin-inline: auto; width: 100%; }
+.persona-body:has(> .side-pane[hidden]) > .thread :is(.scroll-frame, .composer-row, .drop-chips) { margin-inline: auto; width: 100%; }
 .persona-body:has(> .side-pane[hidden]) > .thread .jump { margin-inline-end: max(1.25rem, calc((100% - 44.5rem) / 2)); }
 .minimap { position: relative; flex: 0 0 0.75rem; width: 0.75rem; touch-action: none; cursor: pointer; user-select: none; background: var(--surface-lo); border-inline: 1px solid var(--border); }
 .minimap-ticks { position: absolute; inset: 0; }
@@ -1497,6 +1497,8 @@ mark { color: var(--text); background: var(--warning-subtle); font-weight: 600; 
 .md code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); padding: 0.0625rem 0.25rem; border-radius: 2px; }
 .md pre { margin: 0; padding: 0.5rem 0.75rem; max-height: 22rem; overflow: auto; background: var(--sunken); border: 1px solid var(--border); border-radius: 2px; font-family: var(--mono); font-size: 0.8125rem; white-space: pre; unicode-bidi: isolate; }
 .md pre code { background: none; padding: 0; font-size: inherit; }
+.msg .md pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg .md { min-width: 0; }
 .md pre.md-plain { white-space: pre-wrap; }
 .md .md-url { color: var(--text-2); overflow-wrap: anywhere; }
 .md .md-open { font: inherit; color: var(--primary); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; text-align: start; }
@@ -2057,6 +2059,10 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .root-add { margin-top: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .root-add > * + * { margin-top: 0.5rem; }
 .pushed-roots li { padding: 0.5rem 0.875rem; }
+.pull-requests { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.pull-request { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.pull-request > .chips { margin: 0; }
+.pull-request > .actions { margin-top: 0; }
 .pushed-roots li > * + * { margin-top: 0.25rem; }
 @media (max-width: 40rem) { .check-fields { grid-template-columns: minmax(0, 1fr); } }
 .desk-plate-row { margin: 0.5rem 0 0; color: var(--text-2); font-size: 0.8125rem; }

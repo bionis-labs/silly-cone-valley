@@ -1,6 +1,6 @@
 export type DropKind = "file" | "folder" | "unknown";
 
-export type DropItem = { name: string; path: string | null; kind: DropKind; size: number | null };
+export type DropItem = { name: string; path: string | null; kind: DropKind; size: number | null; file?: Blob };
 
 export const MAX_DROPPED = 20;
 
@@ -53,13 +53,9 @@ export function chipText(item: DropItem): string {
   return item.name;
 }
 
-export const chipTitle = (item: DropItem): string => item.path ?? `${item.name}: the browser does not give the folder it came from`;
+export const chipTitle = (item: DropItem): string => item.path ?? item.name;
 
 export const leftText = (left: number): string => (left === 0 ? "" : left === 1 ? "1 more was not added. A message takes 20 items." : `${left} more were not added. A message takes 20 items.`);
-
-export const countLine = (items: readonly DropItem[]): string => (items.length === 1 ? "1 item will go with your message." : `${items.length} items will go with your message.`);
-
-export const unknownPaths = (items: readonly DropItem[]): number => items.filter((item) => item.path === null).length;
 
 const lineOf = (item: DropItem): string => {
   if (item.path === null) return `- ${item.name}${item.kind === "folder" ? " (folder)" : ""} (name only, the path is not known)`;
@@ -69,7 +65,7 @@ const lineOf = (item: DropItem): string => {
 export function messageOf(items: readonly DropItem[], text: string): string {
   const body = text.trim();
   if (items.length === 0) return body;
-  const head = "Files from the owner. These are paths on this computer: read what you need, nothing was uploaded.";
+  const head = "Files from the owner. These are paths on this computer: read what you need.";
   const section = [head, ...items.map(lineOf)].join("\n");
   return body === "" ? section : `${section}\n\n${body}`;
 }

@@ -1,13 +1,15 @@
 package domain
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
 const (
-	maxSlugLength = 48
-	idLabelLength = 8
+	maxSlugLength = 30
+	maxSameBranch = 99
 )
 
 var accentFold = strings.NewReplacer(
@@ -44,18 +46,23 @@ func slugOf(text string) string {
 	return strings.Trim(slug, "-")
 }
 
-func goalBranchOf(id GoalID, brief Brief) Branch {
+func goalBranchOf(id GoalID, brief Brief, taken []Branch) Branch {
 	slug := slugOf(brief.String())
 	if slug == "" {
 		return id.Branch()
 	}
-	label := string(id)
-	if len(label) > idLabelLength {
-		label = label[:idLabelLength]
+	for n := 1; n <= maxSameBranch; n++ {
+		name := branchPrefix + slug
+		if n > 1 {
+			name += "-" + strconv.Itoa(n)
+		}
+		branch, err := ParseBranch(name)
+		if err != nil {
+			return id.Branch()
+		}
+		if !slices.Contains(taken, branch) {
+			return branch
+		}
 	}
-	branch, err := ParseBranch(branchPrefix + slug + "-" + label)
-	if err != nil {
-		return id.Branch()
-	}
-	return branch
+	return id.Branch()
 }

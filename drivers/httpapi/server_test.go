@@ -60,30 +60,31 @@ import (
 const launchToken = "launch-token-for-tests"
 
 type harness struct {
-	base    string
-	origin  string
-	client  *http.Client
-	store   *memorydriver.Store
-	rt      *stubRuntime
-	source  *stubSource
-	floor   *floorStubs
-	ideas   *suggestion.Service
-	vault   *recordsVault
-	standup *standupStub
-	claude  *runtimecheck.Service
-	probe   *stubInspector
-	chain   *stubChain
-	held    *activityProbe
-	skills  *skillRig
-	notes   *proposalNotes
-	memory  *memory.Service
-	asks    *asks.Service
-	shares  *shares.Service
-	shared  string
-	saveDir string
-	home    string
-	reads   *runReads
-	keys    int
+	base      string
+	origin    string
+	client    *http.Client
+	store     *memorydriver.Store
+	rt        *stubRuntime
+	source    *stubSource
+	floor     *floorStubs
+	ideas     *suggestion.Service
+	vault     *recordsVault
+	standup   *standupStub
+	claude    *runtimecheck.Service
+	probe     *stubInspector
+	chain     *stubChain
+	held      *activityProbe
+	skills    *skillRig
+	notes     *proposalNotes
+	memory    *memory.Service
+	asks      *asks.Service
+	shares    *shares.Service
+	shared    string
+	saveDir   string
+	uploadDir string
+	home      string
+	reads     *runReads
+	keys      int
 
 	phoneHome string
 	phoneHost *phoneHostStub
@@ -177,6 +178,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	t.Cleanup(asksSvc.Drain)
 	sharedHome := t.TempDir()
 	saveDir := filepath.Join(t.TempDir(), "Downloads")
+	uploadDir := t.TempDir()
 	sharesSvc := shares.New(store, shareDisk{Store: sharefs.New(filepath.Join(t.TempDir(), "shared")), Folders: sharefs.Folders{}}, sharePlaces{folders: []string{sharedHome}}, stubEnv{}).WithDownloads(sharefs.Downloads{Dir: saveDir})
 
 	skillRig := newSkillRig(t, rosterSvc)
@@ -201,7 +203,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	go func() {
 		done <- httpapi.Serve(ctx, ln, httpapi.Options{Confirmations: confirmSvc, Phones: phones.New(sshfile.New(phoneHome), phoneHost),
 			Roster: rosterSvc, Run: runSvc, Runtimes: map[domain.RuntimeKind]httpapi.RuntimeSource{domain.RuntimeClaude: {Check: claudeSvc}}, Audit: audit.New(chain, chain), FirstRun: firstrun.New(store, time.Now), Owner: owner.New(store, time.Now), Task: taskSvc, Work: workSvc, Footprint: footprintSvc, Folders: folders.New(folderfs.New(), nil, foldersHome), Monitor: monitor.New(store, neverDiffs{}), Wrap: wrap.New(wrap.Sources{Events: store, Goals: stubs.goals, Receipts: taskSvc, Records: recordsSvc, Board: alwaysBlue}, func() time.Time { return time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC) }), Settings: settingsSvc, Feed: events, Guard: guard,
-			Goal: stubs.goals, Integrate: stubs.integrate, Schedule: stubs.schedule, Thread: threadSvc, Suggestions: ideas, Memory: memorySvc, Proposals: proposalSvc, Asks: asksSvc, Shares: sharesSvc, Progress: progress.New(store, askPlaces{}, time.Now), Records: recordsSvc, Knowledge: knowledgeSvc, Standup: standup.New(standups, standups, stubEnv{}), Room: roomSvc, AlwaysBlue: alwaysBlue, NotifyPrefs: notifyPrefsForTests(), Skills: skillRig.svc, Recheck: stubs.recheck,
+			Goal: stubs.goals, Integrate: stubs.integrate, Schedule: stubs.schedule, Thread: threadSvc, Suggestions: ideas, Memory: memorySvc, Proposals: proposalSvc, Asks: asksSvc, Shares: sharesSvc, Uploads: sharefs.Uploads{Dir: uploadDir}, Progress: progress.New(store, askPlaces{}, time.Now), Records: recordsSvc, Knowledge: knowledgeSvc, Standup: standup.New(standups, standups, stubEnv{}), Room: roomSvc, AlwaysBlue: alwaysBlue, NotifyPrefs: notifyPrefsForTests(), Skills: skillRig.svc, Recheck: stubs.recheck,
 			UI: fs.FS(ui), Token: launchToken, Logger: slog.New(slog.DiscardHandler),
 		})
 	}()
@@ -213,7 +215,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
 	base := "http://" + ln.Addr().String()
-	return &harness{reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, saveDir: saveDir, phoneHome: phoneHome, phoneHost: phoneHost}
+	return &harness{reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, saveDir: saveDir, uploadDir: uploadDir, phoneHome: phoneHome, phoneHost: phoneHost}
 }
 
 func (h *harness) login(t *testing.T) {

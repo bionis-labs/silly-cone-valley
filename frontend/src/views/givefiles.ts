@@ -1,4 +1,5 @@
-import { addItems, chipText, chipTitle, countLine, leftText, unknownPaths, type DropItem } from "../dropmodel.ts";
+import { addItems, chipText, chipTitle, leftText, type DropItem } from "../dropmodel.ts";
+import { uploadFile } from "../api.ts";
 import { announce, h } from "../dom.ts";
 import { pixelIcon } from "./ui.ts";
 
@@ -33,6 +34,9 @@ function removeAt(personaId: string, index: number) {
   }
 }
 
+export const saved = (items: readonly DropItem[]): Promise<DropItem[]> =>
+  Promise.all(items.map(async ({ file, ...item }) => (item.path === null && file !== undefined ? { ...item, path: await uploadFile(file, item.name) } : item)));
+
 export function createChips(personaId: string) {
   const list = h("ul", { class: "plain drop-chip-list", "aria-label": "Items going with your message" });
   const note = h("p", { class: "row-meta" });
@@ -47,8 +51,8 @@ export function createChips(personaId: string) {
         return h("li", { class: "drop-chip", "data-kind": item.kind, title: chipTitle(item) }, h("span", { class: "drop-chip-text" }, chipText(item)), remove);
       }),
     );
-    const parts = [countLine(items), unknownPaths(items) > 0 ? "The browser does not tell where a file came from, so the agent gets its name only." : "", leftText(over.get(personaId) ?? 0)];
-    note.textContent = parts.filter((part) => part !== "").join(" ");
+    note.textContent = leftText(over.get(personaId) ?? 0);
+    note.hidden = note.textContent === "";
   }
   listeners.add(paint);
   paint();

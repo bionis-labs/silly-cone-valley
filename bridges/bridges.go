@@ -123,6 +123,7 @@ func compactTasks(cfg config.Config) func(domain.Role) bool {
 }
 
 type Bridges struct {
+	Uploads       sharefs.Uploads
 	Roster        *roster.Service
 	Run           *run.Service
 	Footprint     *footprint.Service
@@ -227,7 +228,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 		apply(&o)
 	}
 
-	b := &Bridges{}
+	b := &Bridges{Uploads: sharefs.Uploads{Dir: cfg.UploadsDir()}}
 	store := o.store
 	if store == nil {
 		opened, err := openDatabase(ctx, cfg)
@@ -559,7 +560,7 @@ func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpa
 	return httpapi.Options{
 		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Weather: b.Weather, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, Monitor: b.Monitor, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
-		UI: ui, Token: token, Logger: logger,
+		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}
 }
 

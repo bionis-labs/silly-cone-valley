@@ -273,6 +273,11 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
+export async function uploadFile(file: Blob, name: string): Promise<string> {
+  const response = await send(`/api/v1/uploads?name=${encodeURIComponent(name)}`, { method: "POST", headers: { "X-SCV-Client": "1" }, body: file });
+  return ((await response.json()) as { path: string }).path;
+}
+
 export async function exchangeToken(token: string): Promise<void> {
   await send("/auth/session", {
     method: "POST",

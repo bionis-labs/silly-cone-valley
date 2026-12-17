@@ -23,13 +23,13 @@ import { fold } from "./fold.ts";
 import { callsLine, noteLine, type DetailOf } from "./callsline.ts";
 import { placeCalls, recentRuns, skippedRuns, skippedText, type Anchor } from "../callsline.ts";
 import { pixelIcon } from "./ui.ts";
-import { createChips, heldFor, release } from "./givefiles.ts";
+import { createChips, heldFor, release, saved } from "./givefiles.ts";
 import { messageOf as withItems } from "../dropmodel.ts";
 import { createComposer, followScroll, holdCountdown, holdPosition, holdStopButton, liveReply, plainButton as button, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
 import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.ts";
-import { runtimeBlocked } from "../runtimemodel.ts";
 import { conversationFrom, sitePrefs, startConversationAfter } from "../prefs.ts";
-import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, sendHint, sentText, showOlderLabel, suggestionsKey, threadSignature, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
+import { runtimeBlocked } from "../runtimemodel.ts";
+import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, showOlderLabel, suggestionsKey, threadSignature, willQueue, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
 
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
@@ -195,7 +195,6 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const scroll = followScroll(scroller, jump, list);
   const empty = h("p", { class: "empty", hidden: true }, "Nothing here yet. Say hello below.");
   const messageKey = onceKey();
-  let sentNote = "";
   const composer = createComposer({
     id: options.composerId,
     label: options.labels?.composer,
@@ -205,7 +204,14 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     async deliver(value, clear) {
       problem.hidden = true;
       const typed = composer.text.value;
-      const message = withItems(heldFor(personaId), value);
+      let message: string;
+      try {
+        message = withItems(await saved(heldFor(personaId)), value);
+      } catch (error) {
+        problem.textContent = messageOf(error);
+        problem.hidden = false;
+        return;
+      }
       clear();
       const cleared = typed !== "" && composer.text.value === "";
       if (cleared) drafts.delete(personaId);
@@ -213,9 +219,8 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       scroll.follow();
       repaint();
       try {
-        const sent = await sendToThread(personaId, message, messageKey.for(message));
+        await sendToThread(personaId, message, messageKey.for(message));
         messageKey.done();
-        sentNote = sent.queued ? sentText(sent, store.nameOf(personaId), thread !== null && thread.live && !thread.chat) : "";
         release(personaId);
         void load().then(() => {
           if (!composer.sending) pending.hide();
@@ -223,7 +228,6 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
         });
       } catch (error) {
         pending.hide();
-        sentNote = "";
         if (cleared) {
           composer.text.value = composer.text.value === "" ? typed : `${typed}\n${composer.text.value}`;
           composer.fit();
@@ -240,7 +244,6 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   composer.fit();
   composer.text.addEventListener("input", () => {
     drafts.set(personaId, composer.text.value);
-    sentNote = "";
   });
   const viewer: ShareViewer = phone
     ? { element: h("div", { hidden: true }), openId: "", open() {}, close() {}, sync() {} }
@@ -456,10 +459,10 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     renderSuggestions(who);
     empty.hidden = thread.items.length > 0;
     reply.show(thread.chat && thread.live_run_id ? store.liveTextOf(thread.live_run_id) : "");
-    composer.hint.textContent = sentNote || sendHint(thread, runtimeBlocked(store.desk?.runtimes, store.roster.find((persona) => persona.id === personaId)?.runtime));
+    composer.queued(willQueue(thread, runtimeBlocked(store.desk?.runtimes, store.roster.find((persona) => persona.id === personaId)?.runtime)));
     scroll.stick();
     liveWatch.watch(thread.live && thread.chat ? thread.live_run_id : "");
-    presence?.update(thread);
+    presence?.update();
   }
 
   const scope = (): ThreadScope => ({

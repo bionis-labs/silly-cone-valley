@@ -348,3 +348,15 @@ test("every message starts its head line with a face: yours and the persona's ar
     assert.equal((head.children as TestElement[])[0]!.className.startsWith("bust"), true);
   }
 });
+
+test("the send button is an arrow, and an hourglass named Queue while the message would only wait", async () => {
+  const idle = await open([item(1, "persona", "hi")]);
+  const idleButton = idle.host.find("button").find((node) => node.className === "primary send-button")!;
+  assert.equal(idleButton.getAttribute("aria-label"), "Send");
+  idle.pane.close();
+  const busy = await open([item(1, "persona", "hi")], undefined, undefined, "r1");
+  const busyButton = busy.host.find("button").find((node) => node.className === "primary send-button")!;
+  assert.equal(busyButton.getAttribute("aria-label"), "Queue");
+  assert.equal(busyButton.getAttribute("title"), "Queue");
+  busy.pane.close();
+});

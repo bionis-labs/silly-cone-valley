@@ -73,3 +73,31 @@ test("a drag that carries no files is left alone", () => {
   listeners.get("drop")?.({ clientX: 0, clientY: 0, preventDefault: () => void (prevented += 1), dataTransfer: { types: ["text/plain"] } });
   assert.equal(prevented, 0);
 });
+
+test("pasting files into a person's chat gives them the files with their bytes, and a paste of plain text is left alone", () => {
+  const { listeners, given } = setup();
+  const target = (id: string) => ({ closest: () => ({ getAttribute: () => id }) });
+  let prevented = 0;
+  const paste = (files: unknown[], id: string) => ({ target: target(id), clipboardData: { files }, preventDefault: () => void (prevented += 1) });
+  const file = { name: "image.png", size: 620 };
+
+  listeners.get("paste")!(paste([], "a"));
+  listeners.get("paste")!(paste([file], "gone"));
+  assert.equal(prevented, 0);
+  assert.equal(given.length, 0);
+
+  listeners.get("paste")!(paste([file], "a"));
+  assert.equal(prevented, 1);
+  assert.equal(given[0][0], "a");
+  assert.equal(given[0][1][0].name, "image.png");
+  assert.equal(given[0][1][0].file, file);
+});
+
+test("a late drag-over from the shell after a drop does not bring the highlight back", () => {
+  const { attributes, win } = setup();
+  const wails = win._wails as Record<string, (...args: unknown[]) => void>;
+  wails.handleDragOver(5, 5);
+  wails.handlePlatformFileDrop(["/x"], 5, 5);
+  wails.handleDragOver(5, 5);
+  assert.equal(attributes.size, 0);
+});

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Goal, Thread } from "./api.ts";
-import { planningNote, sendHint } from "./threadmodel.ts";
+import { planningNote } from "./threadmodel.ts";
 
 const planning = (wait: Goal["plan_wait"]): Goal => ({
   id: "g1", project_id: "p1", brief: "ship it", state: "planning", branch: "", problem: "", note: "", answer: "", answered: false, plan: { rationale: "", items: [] }, tasks: [],
@@ -27,11 +27,4 @@ test("a host waiting for the owner's answer says so and that planning starts aga
 
 test("a real lane pause keeps the lane's wording", () => {
   assert.match(planningNote(planning("lane_paused"), "Erlich")!.text, /Runs are paused/);
-});
-
-test("a message that would queue while Claude Code cannot be used gets the same hint, a live run keeps its own", () => {
-  assert.equal(sendHint(thread(), true), "Claude Code cannot be used right now. Your message waits and is sent once it works again. Fix it on the Floor.");
-  assert.equal(sendHint(thread({ live: true, chat: true, takes_messages: true, turn_running: true }), true), "");
-  assert.equal(sendHint(thread(), false), "");
-  assert.equal(sendHint(thread()), "");
 });

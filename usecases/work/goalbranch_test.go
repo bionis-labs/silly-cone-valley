@@ -20,7 +20,7 @@ func (r *rig) shippedGoal(t *testing.T, uid string, roots ...domain.RootID) doma
 	t.Helper()
 	id, err := domain.ParseGoalID(uid)
 	require.NoError(t, err)
-	brief, _ := domain.ParseBrief("Add a thing")
+	brief, _ := domain.ParseBrief("Add a thing " + uid[:1])
 	base, _ := domain.ParseGitHash(commitB)
 	goal, events := domain.SubmitGoal(id, r.project.ID(), brief, []domain.RootCommit{{Root: r.project.Home().ID(), Commit: base}}, at)
 	r.saveRunningGoal(t, goal, events)

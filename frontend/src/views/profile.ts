@@ -330,7 +330,6 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
 
   render();
   const unwatch = nav.watch(sections);
-  void store.refreshUsage();
   const unfollowUsage = store.followUsage();
   const stop = store.subscribe(render);
   return () => {

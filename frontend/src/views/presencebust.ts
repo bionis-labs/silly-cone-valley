@@ -1,13 +1,10 @@
-import type { Thread } from "../api.ts";
 import { bust, bustStateOf, toTheWaist } from "../bust.ts";
 import { h, isShown } from "../dom.ts";
 import { showPack } from "../pack.ts";
-import { landedKey, leanStep, nextFrameIn, poseAt, type Presence, presenceOf } from "../presence.ts";
+import { nextFrameIn, poseAt, type Presence, presenceOf } from "../presence.ts";
 import type { Store } from "../store.ts";
 import { floorViewOf } from "./floorview.ts";
-import { browserMotion, MOTION, PIXEL, type MotionEnv } from "./motion.ts";
-
-const LEAN = [{ translate: "0 0" }, { translate: "4px 2px", offset: 0.4 }, { translate: "0 0" }];
+import { browserMotion, type MotionEnv } from "./motion.ts";
 
 export function createPresenceBust(store: Store, personaId: string, motion: MotionEnv = browserMotion()) {
   const face = h("span", { class: "presence-face" });
@@ -15,7 +12,6 @@ export function createPresenceBust(store: Store, personaId: string, motion: Moti
   const node = h("div", { class: "presence", "aria-hidden": "true", hidden: true }, face, word);
   let presence: Presence | null = null;
   let shown = "";
-  let seen: string | null = null;
   let tick = 0;
   let timer = 0;
   let closed = false;
@@ -41,17 +37,10 @@ export function createPresenceBust(store: Store, personaId: string, motion: Moti
     }, wait);
   }
 
-  function leanIn() {
-    if (!motion.allowed() || !isShown(node) || typeof node.animate !== "function") return;
-    node.animate(LEAN, { duration: MOTION.slow, easing: PIXEL });
-  }
-
-  function update(thread: Thread | null) {
+  function update() {
     if (closed) return;
     presence = presenceOf(floorViewOf(store, showPack, Date.now()), personaId, showPack);
     node.hidden = presence === null;
-    const step = leanStep(seen, landedKey(thread?.items ?? []), thread !== null);
-    seen = step.seen;
     const key = JSON.stringify([presence?.kind, presence?.look, motion.allowed()]);
     if (key !== shown) {
       shown = key;
@@ -60,7 +49,6 @@ export function createPresenceBust(store: Store, personaId: string, motion: Moti
       draw();
     }
     schedule();
-    if (step.lean) leanIn();
   }
 
   const resume = () => schedule();

@@ -81,3 +81,13 @@ func createFresh(dir, base string) (*os.File, string, error) {
 	}
 	return nil, "", fmt.Errorf("sharefs: %d files named like %s already sit in the Downloads folder", maxSameNames+1, base)
 }
+
+type Uploads struct{ Dir string }
+
+func (u Uploads) Save(ctx context.Context, name string, body io.Reader) (string, error) {
+	saved, err := Downloads(u).Save(ctx, name, body)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(u.Dir, saved), nil
+}

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { Goal, Thread, ThreadItem } from "./api.ts";
 import { decodeEvent } from "./events.ts";
-import { conversationOf, itemKey, replyTextOf, sendHint, sentText, compactionText, contextText, controlsKey, eventTouchesThread, newConversationWarning, planningNote, suggestionsKey, threadSignature, type ThreadScope } from "./threadmodel.ts";
+import { willQueue, conversationOf, itemKey, replyTextOf, sentText, compactionText, contextText, controlsKey, eventTouchesThread, newConversationWarning, planningNote, suggestionsKey, threadSignature, type ThreadScope } from "./threadmodel.ts";
 
 const blank = (id: string): Goal => ({
   id, project_id: "p1", brief: "ship it", state: "planning", branch: "", problem: "", note: "", answer: "", answered: false, plan: { rationale: "", items: [] }, tasks: [],
@@ -27,15 +27,6 @@ test("a goal that is not planning, or whose planning failed, has no planning not
 test("starting over warns that the talk is forgotten and goals stay for the host", () => {
   assert.match(newConversationWarning("host"), /goal and its tasks stay|Every goal/);
   assert.match(newConversationWarning("builder"), /Finished work/);
-});
-
-test("the composer says whether a message goes into the live run or waits for it to end", () => {
-  assert.equal(sendHint(thread({ live: true, chat: false })), "It cannot take a message right now. Your message waits and is delivered as soon as it can take one.");
-  assert.equal(sendHint(thread({ live: true, chat: true, takes_messages: false })), "It cannot take a message right now. Your message waits and is delivered as soon as it can take one.");
-  assert.equal(sendHint(thread({ live: true, chat: false, takes_messages: true, turn_running: true })), "It is working on a task. Your message goes into that run, and it reads it at its next step, unless it hands its work in first.");
-  assert.equal(sendHint(thread({ live: true, chat: true, takes_messages: true, turn_running: true })), "");
-  assert.equal(sendHint(thread({ live: true, chat: true, takes_messages: true })), "");
-  assert.equal(sendHint(thread()), "");
 });
 
 test("after a send one sentence says whether the message was delivered or queued", () => {
@@ -203,4 +194,12 @@ test("only a finished persona reply with words in it counts as a reply", () => {
   assert.equal(replyTextOf(message("owner", 1, "Use the retry wrapper.")), null);
   assert.equal(replyTextOf(message("queued", 1, "Use the retry wrapper.")), null);
   assert.equal(replyTextOf(message("compaction", 1, "done")), null);
+});
+
+test("a message queues when the persona is mid-run and cannot take one, or Claude Code is blocked and no run is live", () => {
+  assert.equal(willQueue(thread({ live: true, chat: false, takes_messages: false }), false), true);
+  assert.equal(willQueue(thread({ live: true, chat: true, takes_messages: true }), false), false);
+  assert.equal(willQueue(thread({ live: true, chat: false, takes_messages: true }), true), false);
+  assert.equal(willQueue(thread(), true), true);
+  assert.equal(willQueue(thread(), false), false);
 });

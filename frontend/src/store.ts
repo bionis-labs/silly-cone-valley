@@ -847,6 +847,7 @@ export class Store {
 
   followUsage(): () => void {
     this.usageFollowers++;
+    if (this.usageFollowers === 1) void this.refreshUsage();
     return () => {
       this.usageFollowers = Math.max(0, this.usageFollowers - 1);
       if (this.usageFollowers > 0 || this.usageTimer === undefined) return;

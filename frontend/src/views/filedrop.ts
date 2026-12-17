@@ -8,7 +8,7 @@ export type DropWindow = { _wails?: Record<string, unknown> };
 
 export type FileDropEnv = {
   win: DropWindow;
-  doc: { addEventListener: (type: string, listener: (event: DragEvent) => void) => void; removeEventListener: (type: string, listener: (event: DragEvent) => void) => void };
+  doc: { addEventListener: (type: string, listener: (event: Event) => void) => void; removeEventListener: (type: string, listener: (event: Event) => void) => void };
   at: Resolver;
   known: (personaId: string) => boolean;
   nameOf: (personaId: string) => string;
@@ -17,6 +17,8 @@ export type FileDropEnv = {
 };
 
 const OVER = "data-drop-over";
+const STALE_MS = 1500;
+const AFTER_DROP_MS = 400;
 
 export const dropText = (name: string): string => `Drop to give to ${name}`;
 
@@ -25,14 +27,18 @@ function itemsOf(transfer: DataTransfer): DropItem[] {
   if (entries.length > 0) {
     return entries.flatMap((entry) => {
       const file = entry.kind === "file" ? entry.getAsFile() : null;
-      return file === null ? [] : [itemOfFile(file, entry.webkitGetAsEntry?.()?.isDirectory === true)];
+      return file === null ? [] : [withBytes(file, entry.webkitGetAsEntry?.()?.isDirectory === true)];
     });
   }
-  return Array.from(transfer.files ?? []).map((file) => itemOfFile(file, false));
+  return Array.from(transfer.files ?? []).map((file) => withBytes(file, false));
 }
+
+const withBytes = (file: File, folder: boolean): DropItem => ({ ...itemOfFile(file, folder), ...(folder ? {} : { file }) });
 
 export function createFileDrop(env: FileDropEnv) {
   let over: Hit | null = null;
+  let stale = 0;
+  let quietUntil = 0;
 
   function resolve(x: number, y: number): Hit | null {
     const hit = env.at(x, y);
@@ -40,6 +46,7 @@ export function createFileDrop(env: FileDropEnv) {
   }
 
   function clear() {
+    clearTimeout(stale);
     over?.mark?.removeAttribute(OVER);
     over = null;
     env.hint(null, 0, 0);
@@ -53,26 +60,41 @@ export function createFileDrop(env: FileDropEnv) {
       hit?.mark?.setAttribute(OVER, "");
     }
     env.hint(hit === null ? null : dropText(env.nameOf(hit.id)), x, y);
+    clearTimeout(stale);
+    if (hit !== null) stale = setTimeout(clear, STALE_MS) as unknown as number;
     return hit;
   }
 
-  const onOver = (event: DragEvent) => {
+  const onOver = (dragged: Event) => {
+    const event = dragged as DragEvent;
     if (!hasFiles(event.dataTransfer?.types)) return;
     event.preventDefault();
     const hit = look(event.clientX, event.clientY);
     if (event.dataTransfer) event.dataTransfer.dropEffect = hit === null ? "none" : "copy";
   };
-  const onLeave = (event: DragEvent) => {
-    if (event.relatedTarget === null) clear();
+  const onLeave = (left: Event) => {
+    if ((left as DragEvent).relatedTarget === null) clear();
   };
-  const onDrop = (event: DragEvent) => {
+  const onDrop = (dropped: Event) => {
+    const event = dropped as DragEvent;
     if (!hasFiles(event.dataTransfer?.types)) return;
     event.preventDefault();
+    quietUntil = Date.now() + AFTER_DROP_MS;
     const hit = resolve(event.clientX, event.clientY);
     const items = hit === null || event.dataTransfer === null ? [] : itemsOf(event.dataTransfer);
     clear();
     if (hit !== null && items.length > 0) env.given(hit.id, items);
   };
+  const onPaste = (pasted: Event) => {
+    const event = pasted as ClipboardEvent;
+    const files = Array.from(event.clipboardData?.files ?? []);
+    const target = event.target as Element | null;
+    const id = target?.closest?.("[data-drop-persona]")?.getAttribute("data-drop-persona") ?? "";
+    if (files.length === 0 || id === "" || !env.known(id)) return;
+    event.preventDefault();
+    env.given(id, files.map((file) => withBytes(file, false)));
+  };
+  env.doc.addEventListener("paste", onPaste);
   env.doc.addEventListener("dragenter", onOver);
   env.doc.addEventListener("dragover", onOver);
   env.doc.addEventListener("dragleave", onLeave);
@@ -81,9 +103,15 @@ export function createFileDrop(env: FileDropEnv) {
   const wails = (env.win._wails ??= {});
   const shim: Record<string, unknown> = {
     handleDragEnter: () => {},
-    handleDragOver: (x: number, y: number) => void look(x, y),
-    handleDragLeave: clear,
+    handleDragOver: (x: number, y: number) => {
+      if (Date.now() >= quietUntil) look(x, y);
+    },
+    handleDragLeave: () => {
+      quietUntil = Date.now() + AFTER_DROP_MS;
+      clear();
+    },
     handlePlatformFileDrop: (paths: string[], x: number, y: number) => {
+      quietUntil = Date.now() + AFTER_DROP_MS;
       const hit = resolve(x, y);
       clear();
       if (hit !== null && paths.length > 0) env.given(hit.id, paths.map(itemOfPath));
@@ -93,6 +121,7 @@ export function createFileDrop(env: FileDropEnv) {
 
   return {
     stop() {
+      env.doc.removeEventListener("paste", onPaste);
       env.doc.removeEventListener("dragenter", onOver);
       env.doc.removeEventListener("dragover", onOver);
       env.doc.removeEventListener("dragleave", onLeave);

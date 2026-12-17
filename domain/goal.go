@@ -79,7 +79,11 @@ type Goal struct {
 }
 
 func SubmitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time) (Goal, []Event) {
-	g := Goal{id: id, branch: goalBranchOf(id, brief), project: project, brief: brief, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
+	return SubmitGoalAvoiding(id, project, brief, rootBases, at, nil)
+}
+
+func SubmitGoalAvoiding(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time, taken []Branch) (Goal, []Event) {
+	g := Goal{id: id, branch: goalBranchOf(id, brief, taken), project: project, brief: brief, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
 	return g, []Event{GoalSubmitted{GoalID: id, ProjectID: project, Brief: brief.String(), RootBases: slices.Clone(rootBases), At: at}}
 }
 

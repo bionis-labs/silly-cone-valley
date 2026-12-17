@@ -224,7 +224,15 @@ func (s *Service) Submit(ctx context.Context, projectID, brief string) (GoalView
 	if err != nil {
 		return GoalView{}, err
 	}
-	submitted, events := domain.SubmitGoal(id, pid, parsed, rootBases, s.env.Now())
+	board, err := s.store.Board(ctx)
+	if err != nil {
+		return GoalView{}, err
+	}
+	taken := make([]domain.Branch, 0, len(board.Goals))
+	for _, other := range board.Goals {
+		taken = append(taken, other.Branch())
+	}
+	submitted, events := domain.SubmitGoalAvoiding(id, pid, parsed, rootBases, s.env.Now(), taken)
 	if err := s.saveAndQueue(ctx, submitted, events); err != nil {
 		return GoalView{}, err
 	}

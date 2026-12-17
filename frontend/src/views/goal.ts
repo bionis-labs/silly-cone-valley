@@ -580,7 +580,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     if (goal.state === "proposed") panels.push(map, ...planCard(goal));
     if (goal.state === "ready_to_ship") panels.push(shipPanel(goal, detail));
     if (goal.state === "shipped" && goal.published) panels.push(publishedPanel(recordLinks(detail.tasks), publishedDoneText(goal.folder_roots, publishedTasks(detail.tasks).length > 0), goal.folder_roots.length > 0 ? "Done" : "Published"));
-    if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), pullRequestActions(pulls, pullControls(goal.id)), pushedSummary(detail, summary !== null)));
+    if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), new Set(pulls.map((info) => info.root)), pullRequestActions(pulls, pullControls(goal.id)), pushedSummary(detail, summary !== null)));
     if (goal.state === "running") panels.push(map, tasksPanel(goal, detail.tasks));
     if (goal.state === "cancelled" && goal.answered) panels.push(answerPanel(goal));
     if (goal.state === "ready_to_ship" || goal.state === "shipped" || goal.state === "cancelled") panels.push(map, tasksPanel(goal, detail.tasks));

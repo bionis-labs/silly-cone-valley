@@ -124,7 +124,7 @@ test("the stack's tag has a place on the stage at a wide and at a narrow window,
   }
 });
 
-test("the Floor follows the usage windows only while it is open, and asks for them after a turn is done and not before", async () => {
+test("the Floor follows the usage windows only while it is open: it reads them when it opens and after a turn is done", async () => {
   const asked: string[] = [];
   const timers: { id: number; ms: number; run: () => void }[] = [];
   let next = 0;
@@ -154,12 +154,13 @@ test("the Floor follows the usage windows only while it is open, and asks for th
   await settle();
   assert.equal(usageAsks(), 0, "nobody follows, nothing is asked");
   const stop = store.followUsage();
-  assert.equal(usageAsks(), 0, "following asks nothing by itself");
+  await settle();
+  assert.equal(usageAsks(), 1, "opening the Floor reads the windows, which the engine may have found after the first read");
   store.ingest({ ...turn, seq: 6 });
   store.ingest({ ...turn, seq: 7 });
   assert.equal(waiting().length, 1, "a burst of turns schedules one request");
   await settle();
-  assert.equal(usageAsks(), 1, "a burst of turns is one request");
+  assert.equal(usageAsks(), 2, "a burst of turns is one request");
   assert.equal(store.usage?.windows[0].utilization, 0.5);
   store.ingest({ ...turn, seq: 8 });
   assert.equal(waiting().length, 1, "a request is waiting");
@@ -168,7 +169,7 @@ test("the Floor follows the usage windows only while it is open, and asks for th
   store.ingest({ ...turn, seq: 9 });
   assert.deepEqual(waiting(), [], "after the Floor closes no turn schedules anything");
   await settle();
-  assert.equal(usageAsks(), 1);
+  assert.equal(usageAsks(), 2);
 });
 
 test("Tab to the wall or the stack brings it onto the stage when a zoom pushed it off", () => {
