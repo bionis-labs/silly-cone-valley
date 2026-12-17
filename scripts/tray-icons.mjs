@@ -4,7 +4,7 @@ import { deflateSync, crc32 } from "node:zlib";
 const root = new URL("..", import.meta.url);
 const source = new URL("frontend/public/favicon.svg", root);
 const outputs = { template: new URL("drivers/desktop/tray-template.png", root), colour: new URL("drivers/desktop/tray-colour.png", root) };
-const CANVAS = 44;
+const CANVAS = 48;
 const CELL = 16;
 const SCALE = 3;
 const STRIPE = new Set(["#C2C2C2", "#FFFFFF"]);
