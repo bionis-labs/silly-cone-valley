@@ -168,7 +168,7 @@ func TestSession_AskedToolCallReachesApprovalAndItsCompletionComesFromTheStream(
 	require.Equal(t, []string{"Bash"}, approved)
 	require.Contains(t, texts(events), "ran Bash")
 	require.Contains(t, events, run.ToolRequested{ToolUseID: "toolu_1", Tool: "Bash", Input: []byte(`{"command":"echo hi"}`)})
-	require.Contains(t, events, run.ToolCompleted{ToolUseID: "toolu_1", IsError: false, Size: 4})
+	require.Contains(t, events, run.ToolCompleted{ToolUseID: "toolu_1", IsError: false, Size: 4, Output: "hi"})
 }
 
 func TestSession_ADeniedVerdictNeverReachesApproval(t *testing.T) {

@@ -158,7 +158,7 @@ test("a run event moves the page of the persona that owns the run, found by the 
 test("tool calls and approvals do not move the thread, whoever owns the run", () => {
   const host = scopeOf("host");
 
-  assert.equal(eventTouchesThread(wire("tool.completed", { run_id: "mine", tool_use_id: "u", is_error: false, size: 1 }), host), false);
+  assert.equal(eventTouchesThread(wire("tool.completed", { run_id: "mine", tool_use_id: "u", is_error: false, size: 1, preview: "" }), host), false);
   assert.equal(eventTouchesThread(wire("approval.decided", { run_id: "mine", approval_id: "a", tool_use_id: "u", decision: "allow", keep: "", rules: [], note: "" }), host), false);
 });
 

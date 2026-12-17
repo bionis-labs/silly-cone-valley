@@ -8,7 +8,7 @@ const at = "2026-11-25T10:00:00Z";
 const run_id = "r1";
 
 const requested = (seq: number): AnyEvent => ({ seq, type: "tool.requested", v: 1, at, data: { run_id, tool_use_id: "t1", tool: "Bash", input: '{"command":"ls"}', input_hash: "h", verdict: "allow", tier: "T0" } });
-const completed = (seq: number): AnyEvent => ({ seq, type: "tool.completed", v: 1, at, data: { run_id, tool_use_id: "t1", is_error: false, size: 4 } });
+const completed = (seq: number): AnyEvent => ({ seq, type: "tool.completed", v: 1, at, data: { run_id, tool_use_id: "t1", is_error: false, size: 4, preview: "" } });
 const opened = (seq: number): AnyEvent => ({ seq, type: "approval.opened", v: 1, at, data: { run_id, approval_id: "a1", tool_use_id: "t2", tool: "Bash", input: "{}", hash: "h", tier: "T2", expires_at: at } });
 const decided = (seq: number): AnyEvent => ({ seq, type: "approval.decided", v: 1, at, data: { run_id, approval_id: "a1", tool_use_id: "t2", decision: "allow", note: "" } });
 const said = (seq: number, role: string, text: string): AnyEvent => ({ seq, type: "run.message", v: 1, at, data: { run_id, role, text } });
@@ -127,7 +127,7 @@ test("a tool call of a regular Claude session says that the owner's settings dec
 
 const submitted = (seq: number, isError: boolean): AnyEvent[] => [
   { seq, type: "tool.requested", v: 1, at, data: { run_id, tool_use_id: "s1", tool: "mcp__scv__work_submit", input: "{}", input_hash: "h", verdict: "allow", tier: "T0" } },
-  { seq: seq + 1, type: "tool.completed", v: 1, at, data: { run_id, tool_use_id: "s1", is_error: isError, size: 4 } },
+  { seq: seq + 1, type: "tool.completed", v: 1, at, data: { run_id, tool_use_id: "s1", is_error: isError, size: 4, preview: "" } },
 ];
 const ended = (seq: number, outcome: string): AnyEvent => ({ seq, type: "run.ended", v: 1, at, data: { run_id, outcome, exit_code: 1, swept: 0 } });
 

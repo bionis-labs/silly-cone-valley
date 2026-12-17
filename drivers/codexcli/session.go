@@ -240,7 +240,7 @@ func (s *session) onItem(it item) {
 		if !known {
 			s.serving.Go(func() { s.observe(it) })
 		}
-		s.emit(run.ToolCompleted{ToolUseID: it.ID, IsError: it.failed(), Size: len(it.AggregatedOutput)})
+		s.emit(run.ToolCompleted{ToolUseID: it.ID, IsError: it.failed(), Size: len(it.AggregatedOutput), Output: it.AggregatedOutput})
 	}
 }
 

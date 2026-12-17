@@ -36,6 +36,7 @@ type ToolCompleted struct {
 	ToolUseID string
 	IsError   bool
 	Size      int
+	Output    string
 }
 
 type Usage struct {

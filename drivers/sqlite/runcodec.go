@@ -112,6 +112,7 @@ type toolCompletedPayload struct {
 	ToolUseID string `json:"tool_use_id"`
 	IsError   bool   `json:"is_error"`
 	Size      int    `json:"size"`
+	Preview   string `json:"preview"`
 }
 
 type approvalOpenedPayload struct {
@@ -183,7 +184,7 @@ func encodeRunEvent(e domain.Event) (any, bool) {
 	case domain.ToolRequested:
 		return toolRequestedPayload{run, e.ToolUseID, e.Tool, e.Input, e.InputHash, string(e.Verdict), e.Tier.String()}, true
 	case domain.ToolCompleted:
-		return toolCompletedPayload{run, e.ToolUseID, e.IsError, e.Size}, true
+		return toolCompletedPayload{run, e.ToolUseID, e.IsError, e.Size, e.Preview}, true
 	case domain.ApprovalOpened:
 		return approvalOpenedPayload{run, e.ApprovalID.String(), e.ToolUseID, e.Tool, e.Input, e.Hash, e.Tier.String(), string(e.Cause), e.Rules, keepNames(e.Keeps), e.ExpiresAt.UTC().Format(time.RFC3339Nano)}, true
 	case domain.ApprovalDecided:
@@ -349,7 +350,7 @@ func toolRequested(p toolRequestedPayload, s domain.RunScope, at time.Time) (dom
 }
 
 func toolCompleted(p toolCompletedPayload, s domain.RunScope, at time.Time) (domain.Event, error) {
-	return domain.ToolCompleted{RunScope: s, ToolUseID: p.ToolUseID, IsError: p.IsError, Size: p.Size, At: at}, nil
+	return domain.ToolCompleted{RunScope: s, ToolUseID: p.ToolUseID, IsError: p.IsError, Size: p.Size, Preview: p.Preview, At: at}, nil
 }
 
 func approvalOpened(p approvalOpenedPayload, s domain.RunScope, at time.Time) (domain.Event, error) {

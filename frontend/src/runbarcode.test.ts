@@ -178,3 +178,14 @@ test("arrows pan by a few columns, Home and End jump, and any other key is not o
   assert.equal(keyOffset("a", 0, count, viewport), null);
   assert.equal(keyOffset("Tab", 0, count, viewport), null);
 });
+
+test("a call keeps its tool and input apart from the column, and its output arrives when it completes", () => {
+  const barcode = new Barcode();
+  barcode.load([bash(1, "go test ./...")]);
+  const [column] = barcode.columns;
+  assert.deepEqual(barcode.detailOf(column!), { tool: "Bash", input: JSON.stringify({ command: "go test ./..." }), output: "" });
+  const done = { seq: 2, type: "tool.completed", v: 1, at: stamp(2000), data: { run_id: "r1", tool_use_id: "t1", is_error: false, size: 7, preview: "ok  main" } } as AnyEvent;
+  barcode.add(done);
+  assert.equal(barcode.detailOf(column!)!.output, "ok  main");
+  assert.equal("input" in column!, false);
+});

@@ -18,7 +18,7 @@ import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { Latest } from "../snapshot.ts";
 import { fold } from "./fold.ts";
-import { callsLine } from "./callsline.ts";
+import { callsLine, noteLine, type DetailOf } from "./callsline.ts";
 import { placeCalls, recentRuns, skippedRuns, skippedText, type Anchor } from "../callsline.ts";
 import { pixelIcon } from "./ui.ts";
 import { createChips, heldFor, release } from "./givefiles.ts";
@@ -388,7 +388,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     return recentRuns(items.map(anchorOf))
       .map((runId) => {
         const barcode = store.barcodeFor(runId);
-        return barcode.isLoaded ? `${barcode.columns.length}/${barcode.columns.filter((column) => column.outcome === "running").length}` : "-";
+        return barcode.isLoaded ? `${barcode.columns.length}/${barcode.columns.filter((column) => column.outcome === "running").length}/${barcode.notes.length}` : "-";
       })
       .join();
   }
@@ -411,8 +411,17 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
         const barcode = store.barcodeFor(runId);
         return barcode.isLoaded ? barcode.columns : [];
       });
-      const lines = new Map(calls.map((group) => [`${group.index}:${group.before}`, callsLine(group.key, group.calls, options.dots)]));
-      const nodes = placed.flatMap(({ node }, index) => [lines.get(`${index}:true`), node, lines.get(`${index}:false`)]).filter((node): node is HTMLElement => node !== undefined);
+      const detailOfRun = (runId: string): DetailOf | undefined => (phone ? undefined : (call) => store.barcodeFor(runId).detailOf(call));
+      const lines = new Map(calls.map((group) => [`${group.index}:${group.before}`, callsLine(group.key, group.calls, options.dots, detailOfRun(group.runId), phone ? undefined : hrefOf.run(group.runId))]));
+      const notes = placeCalls(anchors, (runId) => {
+        if (!recent.includes(runId)) return [];
+        const barcode = store.barcodeFor(runId);
+        return barcode.isLoaded ? barcode.notes : [];
+      });
+      const noted = new Map<string, HTMLElement[]>();
+      for (const group of notes) noted.set(`${group.index}:${group.before}`, group.calls.map(noteLine));
+      const around = (slot: string): HTMLElement[] => [lines.get(slot), ...(noted.get(slot) ?? [])].filter((node): node is HTMLElement => node !== undefined);
+      const nodes = placed.flatMap(({ node }, index) => [...around(`${index}:true`), node, ...around(`${index}:false`)]);
       const note = skippedRuns(anchors) > 0 ? [h("li", { class: "calls-note step is-notice" }, skippedText)] : [];
       keepFocus(list, () => list.replaceChildren(...note, ...nodes, pending.node, reply.node));
       minimap?.update(placed.map(({ item, node }): MinimapEntry => ({ kind: item.kind, runId: item.run_id, node })));

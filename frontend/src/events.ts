@@ -58,7 +58,7 @@ const shapes = {
   "run.resumed": { run_id: "string", cli_version: "string" },
   "run.ended": { run_id: "string", outcome: "string", exit_code: "number", swept: "number" },
   "tool.requested": { run_id: "string", tool_use_id: "string", tool: "string", input: "string", input_hash: "string", verdict: "string", tier: "string" },
-  "tool.completed": { run_id: "string", tool_use_id: "string", is_error: "boolean", size: "number" },
+  "tool.completed": { run_id: "string", tool_use_id: "string", is_error: "boolean", size: "number", preview: "string" },
   "approval.opened": {
     run_id: "string", approval_id: "string", tool_use_id: "string", tool: "string",
     input: "string", hash: "string", tier: "string", reason: "string", rules: "string[]", keeps: "string[]", expires_at: "string",

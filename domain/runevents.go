@@ -168,6 +168,7 @@ type ToolCompleted struct {
 	ToolUseID string
 	IsError   bool
 	Size      int
+	Preview   string
 	At        time.Time
 }
 
@@ -262,8 +263,8 @@ func (r Run) ToolWasRequested(toolUseID, tool string, input []byte, decision Pol
 	return ToolRequested{RunID: r.id, ToolUseID: toolUseID, Tool: tool, Input: clip(string(input), maxEventInput), InputHash: hashOf(input), Verdict: decision.Verdict, Tier: decision.Tier, At: at}
 }
 
-func (r Run) ToolCompleted(toolUseID string, isError bool, size int, at time.Time) ToolCompleted {
-	return ToolCompleted{RunID: r.id, ToolUseID: toolUseID, IsError: isError, Size: size, At: at}
+func (r Run) ToolCompleted(toolUseID string, isError bool, size int, output string, at time.Time) ToolCompleted {
+	return ToolCompleted{RunID: r.id, ToolUseID: toolUseID, IsError: isError, Size: size, Preview: clip(scrubSecrets(output), maxEventPreview), At: at}
 }
 
 func (r Run) RuntimeSaidSomethingUnknown(raw []byte, at time.Time) RuntimeUnknownEvent {

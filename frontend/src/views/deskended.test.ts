@@ -80,7 +80,7 @@ test("a run that handed its work in before the engine stopped it says so instead
   const at = "2026-12-16T17:25:28Z";
   const events = [
     { seq: 1, type: "tool.requested", v: 1, at, data: { run_id: "done", tool_use_id: "s1", tool: "mcp__scv__work_submit", input: "{}", input_hash: "h", verdict: "allow", tier: "T0" } },
-    { seq: 2, type: "tool.completed", v: 1, at, data: { run_id: "done", tool_use_id: "s1", is_error: false, size: 4 } },
+    { seq: 2, type: "tool.completed", v: 1, at, data: { run_id: "done", tool_use_id: "s1", is_error: false, size: 4, preview: "" } },
     { seq: 3, type: "run.ended", v: 1, at, data: { run_id: "done", outcome: "stopped", exit_code: 1, swept: 0 } },
   ];
   const ended = run("done", "erlich", { state: "ended", ended_as: "stopped" });
@@ -107,5 +107,23 @@ test("a shell command in the feed is coloured word by word and still reads as th
   assert.deepEqual(painted("flag"), ["--oneline", "-5", "-n"]);
   assert.deepEqual(painted("str"), ["'a b'"]);
   assert.match(host.textContent, new RegExp(`Bash: ${command.replace(/[|]/g, "\\|")}`));
+  stop();
+});
+
+test("a reply in the feed is rendered as markdown like the chat, and the owner's words stay plain text", async () => {
+  const at = "2026-12-16T17:25:28Z";
+  const events = [
+    { seq: 1, type: "run.message", v: 1, at, data: { run_id: "md", role: "owner", text: "**not bold**" } },
+    { seq: 2, type: "run.message", v: 1, at, data: { run_id: "md", role: "assistant", text: "**Where it stands**\n\n- one\n- two" } },
+  ];
+  const { host, stop } = open("md", { "/api/v1/snapshot/run/md": () => ({ status: 200, body: { run: run("md", "erlich", { state: "ended", ended_as: "stopped" }), events, next_after: 2, more: false } }) });
+
+  await page.settle();
+
+  const said = host.find("div").filter((node) => node.className === "said md");
+  assert.equal(said.length, 1);
+  assert.equal(said[0]!.find("strong")[0]!.textContent, "Where it stands");
+  assert.equal(said[0]!.find("li").length, 2);
+  assert.equal(host.find("p").some((node) => node.className === "said" && node.textContent === "**not bold**"), true);
   stop();
 });

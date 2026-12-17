@@ -11,7 +11,7 @@ func (a *actor) onEvent(e Event) bool {
 	case Delta:
 		a.hub.publish(e)
 	case ToolCompleted:
-		completed := a.run.ToolCompleted(e.ToolUseID, e.IsError, e.Size, a.svc.env.Now())
+		completed := a.run.ToolCompleted(e.ToolUseID, e.IsError, e.Size, e.Output, a.svc.env.Now())
 		a.save(completed)
 		a.watched(completed, Decision{})
 	case Usage:

@@ -21,7 +21,7 @@ const breakerTitles: Record<string, string> = {
   freeze: "Coned off by a circuit breaker",
 };
 
-function breakerTitle(action: string, enforced: boolean): string {
+export function breakerTitle(action: string, enforced: boolean): string {
   if (action === "") return "Circuit breakers lost this run's history";
   const title = breakerTitles[action] ?? "A circuit breaker tripped";
   return enforced ? title : `${title} (breakers are off, nothing was done)`;

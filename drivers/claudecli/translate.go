@@ -1,6 +1,7 @@
 package claudecli
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -125,7 +126,7 @@ func translateUser(raw []byte) ([]run.Event, error) {
 	var events []run.Event
 	for _, b := range m.Message.Content {
 		if b.Type == "tool_result" {
-			events = append(events, run.ToolCompleted{ToolUseID: b.ToolUseID, IsError: b.IsError, Size: len(b.Content)})
+			events = append(events, run.ToolCompleted{ToolUseID: b.ToolUseID, IsError: b.IsError, Size: len(b.Content), Output: resultText(b.Content)})
 		}
 	}
 	return events, nil
@@ -209,4 +210,25 @@ func resetTime(epochSeconds float64) time.Time {
 		return time.Time{}
 	}
 	return time.Unix(int64(epochSeconds), 0).UTC()
+}
+
+func resultText(content jsontext.Value) string {
+	var text string
+	if json.Unmarshal(content, &text) == nil {
+		return text
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(content, &parts) != nil {
+		return ""
+	}
+	var out []string
+	for _, part := range parts {
+		if part.Type == "text" {
+			out = append(out, part.Text)
+		}
+	}
+	return strings.Join(out, "\n")
 }

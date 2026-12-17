@@ -15,6 +15,7 @@ const (
 	ApprovalLifetime = 24 * time.Hour
 	maxNoteLength    = 500
 	maxEventInput    = 2048
+	maxEventPreview  = 2048
 )
 
 type ApprovalID string

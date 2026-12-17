@@ -95,7 +95,7 @@ func SampleEvents(t testing.TB) []domain.Event {
 		domain.RunResumed{RunID: id, CLIVersion: "2.1.333", Note: "Claude Code started this run in the \"default\" permission mode instead of auto mode, so it may ask you before it uses a tool.", At: sampleAt},
 		domain.RunEnded{RunID: id, Outcome: domain.OutcomeAuthFailed, ExitCode: 1, Swept: 2, At: sampleAt},
 		domain.ToolRequested{RunID: id, ToolUseID: "toolu_1", Tool: "Bash", Input: `{"command":"rm -rf build"}`, InputHash: "ab12", Verdict: domain.VerdictAsk, Tier: domain.TierT2, At: sampleAt},
-		domain.ToolCompleted{RunID: id, ToolUseID: "toolu_1", IsError: true, Size: 512, At: sampleAt},
+		domain.ToolCompleted{RunID: id, ToolUseID: "toolu_1", IsError: true, Size: 512, Preview: "rm: build: Permission denied", At: sampleAt},
 		domain.ApprovalOpened{RunID: id, ApprovalID: approval, ToolUseID: "toolu_1", Tool: "Bash", Input: `{"command":"rm -rf build"}`, Hash: "ab12", Tier: domain.TierT2, Cause: domain.CauseRuntimeAsk, ExpiresAt: sampleAt.Add(domain.ApprovalLifetime), At: sampleAt},
 		domain.ApprovalDecided{RunID: id, ApprovalID: approval, ToolUseID: "toolu_1", Decision: domain.ApprovalDenied, Note: "not this one", At: sampleAt},
 		domain.ApprovalOpened{RunID: id, ApprovalID: approval, ToolUseID: "toolu_3", Tool: "Bash", Input: `{"command":"touch x.txt"}`, Hash: "ef56", Tier: domain.TierT2, Cause: domain.CauseRuntimeAsk, Rules: []string{"Bash(touch x.txt)", "Read(//tmp/**)"}, Keeps: []domain.ApprovalKeep{domain.KeepTask, domain.KeepAlways}, ExpiresAt: sampleAt.Add(domain.ApprovalLifetime), At: sampleAt},

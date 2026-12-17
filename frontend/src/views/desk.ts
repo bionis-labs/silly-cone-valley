@@ -3,6 +3,7 @@ import { tabTitle } from "../format.ts";
 import { chip, h } from "../dom.ts";
 import { closeLabel, interruptLabel, isActive, outcomeLabel, stateLabel, timeOfDay, whatItDoes } from "../format.ts";
 import type { Feed, FeedEntry } from "../feed.ts";
+import { markdownBody } from "../markdown.ts";
 import { onceKey } from "../idempotency.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
@@ -40,7 +41,7 @@ function describeEntry(entry: FeedEntry): { line: string; shell?: string; badge?
 function entryNode(entry: FeedEntry): HTMLElement {
   const time = h("time", { datetime: entry.at }, timeOfDay(entry.at));
   if (entry.kind === "owner" || entry.kind === "assistant") {
-    return h("li", { class: `msg ${entry.kind}`, "data-key": entry.key }, h("p", { class: "who" }, entry.title, " ", time), h("p", { class: "said" }, entry.detail ?? ""));
+    return h("li", { class: `msg ${entry.kind}`, "data-key": entry.key }, h("p", { class: "who" }, entry.title, " ", time), entry.kind === "owner" ? h("p", { class: "said" }, entry.detail ?? "") : markdownBody(entry.detail ?? "", "said md"));
   }
   const { line, shell, badge } = describeEntry(entry);
   const node = h("li", { class: `step is-${entry.kind}`, "data-key": entry.key }, time, h("span", { class: entry.mono ? "line mono" : "line" }, line, ...(shell === undefined ? [] : shellNodes(shell))));

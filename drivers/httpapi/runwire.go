@@ -106,6 +106,7 @@ type toolCompletedData struct {
 	ToolUseID string `json:"tool_use_id"`
 	IsError   bool   `json:"is_error"`
 	Size      int    `json:"size"`
+	Preview   string `json:"preview"`
 }
 
 type approvalOpenedData struct {
@@ -180,7 +181,7 @@ func runEventData(e domain.Event) (any, bool) {
 	case domain.ToolRequested:
 		return toolRequestedData{run, e.ToolUseID, e.Tool, e.Input, e.InputHash, string(e.Verdict), e.Tier.String()}, true
 	case domain.ToolCompleted:
-		return toolCompletedData{run, e.ToolUseID, e.IsError, e.Size}, true
+		return toolCompletedData{run, e.ToolUseID, e.IsError, e.Size, e.Preview}, true
 	case domain.ApprovalOpened:
 		return approvalOpenedData{run, e.ApprovalID.String(), e.ToolUseID, e.Tool, e.Input, e.Hash, e.Tier.String(), e.Cause.String(), nonNil(e.Rules), keepsOf(e.Keeps), e.ExpiresAt.UTC().Format(time.RFC3339Nano)}, true
 	case domain.ApprovalDecided:

@@ -174,15 +174,21 @@ test("a goal a colleague asked the host for names who asked and starts on the pr
 });
 
 const toolCall = (seq: number, tool: string, input = "{}") => ({ seq, type: "tool.requested", v: 1, at: "2026-12-08T14:00:00Z", data: { run_id: "r1", tool_use_id: `t${seq}`, tool, input, input_hash: `h${seq}`, verdict: "allow", tier: "T0" } });
-const toolDone = (seq: number, useId: string, isError: boolean) => ({ seq, type: "tool.completed", v: 1, at: "2026-12-08T14:00:01Z", data: { run_id: "r1", tool_use_id: useId, is_error: isError, size: 1 } });
+const toolDone = (seq: number, useId: string, isError: boolean, output = "") => ({ seq, type: "tool.completed", v: 1, at: "2026-12-08T14:00:01Z", data: { run_id: "r1", tool_use_id: useId, is_error: isError, size: 1, preview: output } });
 
-test("the tool calls a run made between two messages show as a line of dots that opens into one row per call", async () => {
-  const events = [toolCall(11, "Read", JSON.stringify({ file_path: "/repo/main.go" })), toolDone(12, "t11", false), toolCall(13, "Bash"), toolDone(14, "t13", true)];
-  const { pane, host, store } = await open([item(10, "persona", "First"), item(20, "persona", "Second")]);
-  page.reset({ "/api/v1/snapshot/run/r1": () => ({ status: 200, body: { run: {}, events, next_after: 14, more: false } }) });
-  store.barcodeFor("r1");
+const callsRun = [toolCall(11, "Read", JSON.stringify({ file_path: "/repo/main.go" })), toolDone(12, "t11", false, "package main"), toolCall(13, "Bash", JSON.stringify({ command: "go test ./..." })), toolDone(14, "t13", true, "FAIL: TestX")];
+
+async function openWithCalls(mobile?: boolean) {
+  const opened = await open([item(10, "persona", "First"), item(20, "persona", "Second")], mobile);
+  page.reset({ "/api/v1/snapshot/run/r1": () => ({ status: 200, body: { run: {}, events: callsRun, next_after: 14, more: false } }) });
+  opened.store.barcodeFor("r1");
   await page.settle();
-  pane.paint();
+  opened.pane.paint();
+  return opened;
+}
+
+test("the tool calls a run made between two messages show as a line of dots that opens into one row per call, with the tool, its command and its output", async () => {
+  const { pane, host } = await openWithCalls();
 
   const lines = host.find("li").filter((node) => node.className === "calls-line");
   assert.equal(lines.length, 1);
@@ -195,7 +201,42 @@ test("the tool calls a run made between two messages show as a line of dots that
   assert.equal(line.find("ol")[0]!.hidden, true);
   line.find("button")[0]!.fire("click");
   assert.equal(line.find("ol")[0]!.hidden, false);
-  assert.deepEqual(line.find("li").filter((row) => row.className === "calls-row").map((row) => row.find("span").map((span) => span.textContent).join("|")), ["Reading main.go|Done", "Running a command|Failed"]);
+  const rows = line.find("li").filter((row) => row.className.startsWith("calls-row"));
+  assert.deepEqual(rows.map((row) => [row.find("span")[0]!.textContent, row.find("code")[0]!.textContent, row.find("span")[1]!.textContent]), [["Read", "/repo/main.go", "Done"], ["Bash", "go test ./...", "Failed"]]);
+  const detail = rows[1]!.find("div")[0]!;
+  assert.equal(detail.hidden, true, "a row starts closed");
+  rows[1]!.find("button")[0]!.fire("click");
+  assert.equal(detail.hidden, false);
+  assert.deepEqual(detail.find("pre").map((pre) => pre.textContent), ["go test ./...", "FAIL: TestX"]);
+  assert.deepEqual(line.find("a").map((link) => [link.textContent, link.getAttribute("href")]), [["Open the run log", "#/runs/r1"]]);
+  pane.close();
+});
+
+test("a run that was interrupted or ended a turn in error says so as a quiet line between the messages", async () => {
+  const events = [toolCall(11, "Bash", JSON.stringify({ command: "ls" })), toolDone(12, "t11", false), { seq: 15, type: "run.interrupted", v: 1, at: "2026-12-08T14:00:05Z", data: { run_id: "r1", reason: "shutdown" } }];
+  const { pane, host, store } = await open([item(10, "persona", "First"), item(20, "persona", "Second")]);
+  page.reset({ "/api/v1/snapshot/run/r1": () => ({ status: 200, body: { run: {}, events, next_after: 15, more: false } }) });
+  store.barcodeFor("r1");
+  await page.settle();
+  pane.paint();
+
+  const feed = host.find("ol").filter((node) => node.className === "feed")[0]!;
+  const order = feed.children.map((child) => (child as TestElement).className);
+  assert.deepEqual(order.slice(0, 4), ["msg assistant", "calls-line", "calls-note step is-problem", "msg assistant"]);
+  assert.match((feed.children[2] as TestElement).textContent, /^Run interrupted: /);
+  pane.close();
+});
+
+test("with mobile on the rows stay labels with no command and no output", async () => {
+  const { pane, host } = await openWithCalls(true);
+
+  const line = host.find("li").filter((node) => node.className === "calls-line")[0]!;
+  line.find("button")[0]!.fire("click");
+  const rows = line.find("li").filter((row) => row.className === "calls-row");
+  assert.deepEqual(rows.map((row) => row.find("span").map((span) => span.textContent).join("|")), ["Reading main.go|Done", "Running tests|Failed"]);
+  assert.equal(line.find("code").length, 0);
+  assert.equal(line.find("pre").length, 0);
+  assert.equal(line.find("a").length, 0);
   pane.close();
 });
 

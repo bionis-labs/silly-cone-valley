@@ -1087,7 +1087,8 @@
       "run_id": "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
       "tool_use_id": "toolu_1",
       "is_error": true,
-      "size": 512
+      "size": 512,
+      "preview": "rm: build: Permission denied"
     }
   },
   {

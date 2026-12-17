@@ -4,14 +4,14 @@ export const MAX_DOTS = 40;
 export const MAX_CALL_RUNS = 6;
 
 export type Anchor = { seq: number; runId: string };
-export type Placed = { index: number; before: boolean; key: string; calls: Column[] };
+export type Placed<T extends { seq: number } = Column> = { index: number; before: boolean; key: string; runId: string; calls: T[] };
 
-export function placeCalls(anchors: readonly (Anchor | null)[], callsOf: (runId: string) => readonly Column[]): Placed[] {
+export function placeCalls<T extends { seq: number; kind?: string }>(anchors: readonly (Anchor | null)[], callsOf: (runId: string) => readonly T[]): Placed<T>[] {
   const byRun = new Map<string, number[]>();
   anchors.forEach((anchor, index) => {
     if (anchor !== null) byRun.set(anchor.runId, [...(byRun.get(anchor.runId) ?? []), index]);
   });
-  const groups = new Map<string, Placed>();
+  const groups = new Map<string, Placed<T>>();
   for (const [runId, indexes] of byRun) {
     for (const call of callsOf(runId)) {
       if (call.kind === "gap") continue;
@@ -21,7 +21,7 @@ export function placeCalls(anchors: readonly (Anchor | null)[], callsOf: (runId:
       const key = `${runId}:${before ? "before" : "after"}:${(anchors[index] as Anchor).seq}`;
       const group = groups.get(key);
       if (group) group.calls.push(call);
-      else groups.set(key, { index, before, key, calls: [call] });
+      else groups.set(key, { index, before, key, runId, calls: [call] });
     }
   }
   return [...groups.values()].sort((a, b) => a.index - b.index);
