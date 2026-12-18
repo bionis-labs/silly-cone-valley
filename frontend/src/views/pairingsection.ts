@@ -10,7 +10,7 @@ const POLL_MS = 1000;
 const PROBLEM = "settings-pairing-problem";
 const SHOWS_MATCH: readonly Phase[] = ["number", "confirmed", "writing"];
 
-export function createPairingBlock(store: Store): { node: HTMLElement; load: () => Promise<void>; stop: () => void } {
+export function createPairingBlock(store: Store, onAdded: () => void = () => undefined): { node: HTMLElement; load: () => Promise<void>; stop: () => void } {
   const start = h("button", { type: "button", "data-kind": "primary" }, "Pair a phone");
   const matches = h("button", { type: "button", "data-kind": "primary" }, "It matches");
   const cancel = h("button", { type: "button" }, "Cancel");
@@ -126,6 +126,7 @@ export function createPairingBlock(store: Store): { node: HTMLElement; load: () 
       if (outcome.kind === "done") {
         toasted.add(session);
         toast(addedText(outcome.result.added), outcome.result.added ? {} : { tone: "info" });
+        onAdded();
       }
       if (outcome.kind === "failed") showProblem(outcome.reason);
       void tick();

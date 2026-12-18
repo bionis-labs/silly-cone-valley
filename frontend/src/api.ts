@@ -379,7 +379,7 @@ type CommandType =
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
-  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
+  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.ready_pull_request" | "goal.merge_pull_request" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
@@ -743,6 +743,14 @@ export const cancelPairing = () => guarded<PairingWire>("phone.pair_cancel");
 
 export const allowPairing = (host: PhoneHost, pairing: { session: string; code: string }) =>
   guarded<{ added: boolean }>("phone.pair_allow", { session: pairing.session, code: pairing.code, port: host.port, command: host.command });
+
+export type PairedPhone = { fingerprint: string; comment: string };
+
+export async function fetchPairedPhones(): Promise<PairedPhone[]> {
+  return ((await (await send("/api/v1/snapshot/phones")).json()) as { phones: PairedPhone[] }).phones;
+}
+
+export const removePhone = (fingerprint: string) => guarded<{ removed: number }>("phone.remove", { fingerprint });
 
 export async function fetchCity(project: string): Promise<CityWire> {
   return (await send(`/api/v1/snapshot/city?${new URLSearchParams({ project })}`)).json();

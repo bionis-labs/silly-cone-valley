@@ -193,6 +193,32 @@ func TestPairingWalk_BothSidesSeeOneNumberAndTheKeyIsWrittenOnlyAfterTheOwnersAl
 	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 	require.Equal(t, "done", p.snapshot().State)
 	require.Empty(t, p.a.openIDs())
+
+	var listed struct {
+		Phones []struct {
+			Fingerprint string `json:"fingerprint"`
+			Comment     string `json:"comment"`
+		} `json:"phones"`
+	}
+	p.a.get("/api/v1/snapshot/phones", &listed)
+	require.Len(t, listed.Phones, 1)
+	removal := p.a.parkKeyed("phone-remove-1", "phone.remove", fmt.Sprintf(`{"fingerprint":%q}`, listed.Phones[0].Fingerprint))
+	require.Contains(t, removal.Text, wantLine)
+	after, err := os.ReadFile(p.keysFile)
+	require.NoError(t, err)
+	require.Equal(t, wantLine+"\n", string(after), "nothing is removed while the card waits")
+
+	var removed struct {
+		Removed int `json:"removed"`
+	}
+	require.NoError(t, json.Unmarshal(p.a.decideConfirmation(removal.ID, "allow"), &removed))
+
+	require.Equal(t, 1, removed.Removed)
+	gone, err := os.ReadFile(p.keysFile)
+	require.NoError(t, err)
+	require.Empty(t, string(gone))
+	p.a.get("/api/v1/snapshot/phones", &listed)
+	require.Empty(t, listed.Phones)
 }
 
 func relay(t *testing.T, mac string, swapped []string) string {

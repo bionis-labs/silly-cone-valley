@@ -34,6 +34,7 @@ function open(start: PairingWire = wire(), answers: Record<string, () => { statu
   page.reset({
     "/api/v1/snapshot/phone-pairing": () => ({ status: 200, body: snapshot.current }),
     "/api/v1/snapshot/phone-host": () => ({ status: 200, body: host }),
+    "/api/v1/snapshot/phones": () => ({ status: 200, body: { phones: [] } }),
     "/api/v1/snapshot/confirmations": () => ({ status: 200, body: { as_of_seq: 1, open: [], recent: [] } }),
     "/api/v1/commands": () => {
       const type = JSON.parse(page.calls.at(-1)!.body).type as string;

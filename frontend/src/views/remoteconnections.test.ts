@@ -8,7 +8,7 @@ import {
   droppedText,
   groupCode,
   mountConnections,
-  NO_MACS,
+  NO_REMOTES,
   numberAnnouncement,
   PAIR_AGAIN_ASK,
   PAIR_HEADING,
@@ -21,10 +21,10 @@ import {
   unwrapped,
   type Api,
   type Host,
-} from "./macconnections.ts";
+} from "./remoteconnections.ts";
 
-const home: Host = { id: "aa11", name: "Home Mac", address: "home.test:22", user: "alex", pinned: true };
-const work: Host = { id: "bb22", name: "Work Mac", address: "work.example.com:2222", user: "ruby", pinned: false };
+const home: Host = { id: "aa11", name: "Home Remote", address: "home.test:22", user: "alex", pinned: true };
+const work: Host = { id: "bb22", name: "Work Remote", address: "work.example.com:2222", user: "ruby", pinned: false };
 
 type Calls = [string, ...unknown[]][];
 
@@ -94,44 +94,44 @@ test("the model reads ports, repairs, fragments and sentences the way the engine
 test("a code is shown as two groups of three digits and read digit by digit", () => {
   assert.deepEqual(groupCode("482913"), ["482", "913"]);
   assert.deepEqual(groupCode("4829"), ["4829"]);
-  assert.equal(PAIR_HEADING, "Does your Mac show the same number?");
-  assert.equal(numberAnnouncement("482913"), "The number is 4 8 2, 9 1 3. Does your Mac show the same number?");
+  assert.equal(PAIR_HEADING, "Does the remote show the same number?");
+  assert.equal(numberAnnouncement("482913"), "The number is 4 8 2, 9 1 3. Does the remote show the same number?");
 });
 
-test("with no Macs the page says so and opens the form, with nothing to cancel back to", async () => {
+test("with no remotes the page says so and opens the form, with nothing to cancel back to", async () => {
   const page = setup();
   await page.view.ready;
   assert.equal(page.root.find("h1").length, 1);
   assert.equal(page.root.find("h1")[0].textContent, "Silly-Cone Valley");
-  assert.ok(page.visibleText().includes(NO_MACS));
+  assert.ok(page.visibleText().includes(NO_REMOTES));
   assert.ok(page.form.checkVisibility());
-  assert.ok(!page.button("Add a Mac").checkVisibility());
+  assert.ok(!page.button("Add a Remote").checkVisibility());
   assert.ok(!page.button("Cancel").checkVisibility());
   assert.deepEqual(page.cancels, ["cancel"]);
 });
 
-test("a list of saved Macs that cannot be read says so beside the list and announces it", async () => {
+test("a list of saved remotes that cannot be read says so beside the list and announces it", async () => {
   const page = setup({ overrides: { hosts: async () => Promise.reject(new Error("Could not read the saved hosts.")) } });
   await page.view.ready;
   assert.ok(page.visibleText().includes("Could not read the saved hosts."));
   assert.deepEqual(page.spoken, ["Could not read the saved hosts."]);
 });
 
-test("a saved Mac is one row with its name and address and two icon buttons, Connect and Edit", async () => {
+test("a saved remote is one row with its name and address and two icon buttons, Connect and Edit", async () => {
   const page = setup({ hosts: [home, work] });
   await page.view.ready;
   assert.deepEqual(
-    page.row("Home Mac").find("span").map((span) => span.textContent),
-    ["Home Mac", "alex@home.test:22"],
+    page.row("Home Remote").find("span").map((span) => span.textContent),
+    ["Home Remote", "alex@home.test:22"],
   );
-  assert.equal(page.row("Work Mac").find("span")[1].textContent, "ruby@work.example.com:2222");
+  assert.equal(page.row("Work Remote").find("span")[1].textContent, "ruby@work.example.com:2222");
   assert.deepEqual(
-    page.row("Home Mac").find("button").filter((item) => item.checkVisibility()).map((item) => item.getAttribute("aria-label")),
-    ["Connect to Home Mac", "Edit Home Mac"],
+    page.row("Home Remote").find("button").filter((item) => item.checkVisibility()).map((item) => item.getAttribute("aria-label")),
+    ["Connect to Home Remote", "Edit Home Remote"],
   );
-  assert.ok(!page.visibleText().includes(NO_MACS));
+  assert.ok(!page.visibleText().includes(NO_REMOTES));
   assert.ok(!page.form.checkVisibility());
-  assert.ok(page.button("Add a Mac").checkVisibility());
+  assert.ok(page.button("Add a Remote").checkVisibility());
 });
 
 test("a stored name with markup and a user that looks like an option render as inert text", async () => {
@@ -145,8 +145,8 @@ test("a stored name with markup and a user that looks like an option render as i
 test("a port that is not a number from 1 to 65535 is refused beside the field, focuses it and calls nothing", async () => {
   const page = setup();
   await page.view.ready;
-  page.inputs["add-name"].value = "Mac";
-  page.inputs["add-address"].value = "mac.local";
+  page.inputs["add-name"].value = "Remote";
+  page.inputs["add-address"].value = "remote.local";
   page.inputs["add-user"].value = "alex";
   page.inputs["add-port"].value = "99999";
   page.form.fire("submit");
@@ -166,36 +166,36 @@ test("a port that is not a number from 1 to 65535 is refused beside the field, f
   assert.ok(!fault.checkVisibility());
 });
 
-test("adding a Mac saves it, closes the form and starts pairing it on the spot", async () => {
+test("adding a remote saves it, closes the form and starts pairing it on the spot", async () => {
   const page = setup({ hosts: [home] });
   await page.view.ready;
-  page.inputs["add-name"].value = " Work Mac ";
+  page.inputs["add-name"].value = " Work Remote ";
   page.inputs["add-address"].value = "work.example.com";
   page.inputs["add-port"].value = "2222";
   page.inputs["add-user"].value = "ruby";
   page.form.fire("submit");
   await page.settle();
   assert.deepEqual(page.calls, [
-    ["addHost", "Work Mac", "work.example.com", 2222, "ruby"],
+    ["addHost", "Work Remote", "work.example.com", 2222, "ruby"],
     ["pairBegin", "cc33"],
   ]);
-  assert.deepEqual(page.spoken, ["Added Work Mac.", pairingText("Work Mac"), numberAnnouncement("482913")]);
+  assert.deepEqual(page.spoken, ["Added Work Remote.", pairingText("Work Remote"), numberAnnouncement("482913")]);
   assert.ok(!page.form.checkVisibility());
   assert.deepEqual([page.inputs["add-name"].value, page.inputs["add-address"].value, page.inputs["add-port"].value, page.inputs["add-user"].value], ["", "", "22", ""]);
   assert.deepEqual(
-    page.row("Work Mac").find("span").filter((span) => span.getAttribute("aria-hidden") === "true").map((span) => span.textContent),
+    page.row("Work Remote").find("span").filter((span) => span.getAttribute("aria-hidden") === "true").map((span) => span.textContent),
     ["482", "913"],
   );
-  assert.equal(page.fake.activeElement, page.status("Work Mac"));
-  assert.equal(page.status("Work Mac").textContent, PAIR_HEADING);
+  assert.equal(page.fake.activeElement, page.status("Work Remote"));
+  assert.equal(page.status("Work Remote").textContent, PAIR_HEADING);
 });
 
-test("the engine's refusal of a new Mac shows beside the form and keeps what was typed", async () => {
+test("the engine's refusal of a new remote shows beside the form and keeps what was typed", async () => {
   const sentence = "A user is 1 to 32 characters of letters, digits, dots, underscores and hyphens.";
   const page = setup({ overrides: { addHost: async () => Promise.reject(new Error(sentence)) } });
   await page.view.ready;
-  page.inputs["add-name"].value = "Mac";
-  page.inputs["add-address"].value = "mac.local";
+  page.inputs["add-name"].value = "Remote";
+  page.inputs["add-address"].value = "remote.local";
   page.inputs["add-user"].value = "bad user";
   page.form.fire("submit");
   await page.settle();
@@ -206,65 +206,65 @@ test("the engine's refusal of a new Mac shows beside the form and keeps what was
   assert.deepEqual(page.calls, []);
 });
 
-test("Add a Mac opens the form and Cancel closes it again", async () => {
+test("Add a Remote opens the form and Cancel closes it again", async () => {
   const page = setup({ hosts: [home] });
   await page.view.ready;
-  page.button("Add a Mac").fire("click");
+  page.button("Add a Remote").fire("click");
   assert.ok(page.form.checkVisibility());
-  assert.ok(!page.button("Add a Mac").checkVisibility());
+  assert.ok(!page.button("Add a Remote").checkVisibility());
   assert.equal(page.fake.activeElement, page.inputs["add-name"]);
   page.button("Cancel").fire("click");
   assert.ok(!page.form.checkVisibility());
-  assert.equal(page.fake.activeElement, page.button("Add a Mac"));
+  assert.equal(page.fake.activeElement, page.button("Add a Remote"));
 });
 
 test("Edit opens a row's panel with Pair again and the trash can, and closes it again", async () => {
   const page = setup({ hosts: [home] });
   await page.view.ready;
-  const edit = page.rowButton("Home Mac", "Edit Home Mac");
+  const edit = page.rowButton("Home Remote", "Edit Home Remote");
   assert.equal(edit.getAttribute("aria-expanded"), "false");
-  assert.ok(!page.rowButton("Home Mac", "Pair again").checkVisibility());
+  assert.ok(!page.rowButton("Home Remote", "Pair again").checkVisibility());
   edit.fire("click");
   assert.equal(edit.getAttribute("aria-expanded"), "true");
-  assert.ok(page.rowButton("Home Mac", "Pair again").checkVisibility());
-  assert.ok(page.rowButton("Home Mac", "Remove Home Mac").checkVisibility());
+  assert.ok(page.rowButton("Home Remote", "Pair again").checkVisibility());
+  assert.ok(page.rowButton("Home Remote", "Remove Home Remote").checkVisibility());
   edit.fire("click");
   assert.equal(edit.getAttribute("aria-expanded"), "false");
-  assert.ok(!page.rowButton("Home Mac", "Pair again").checkVisibility());
+  assert.ok(!page.rowButton("Home Remote", "Pair again").checkVisibility());
 });
 
-test("the trash can asks first: Keep leaves the Mac, Remove calls the engine once and drops the row", async () => {
+test("the trash can asks first: Keep leaves the remote, Remove calls the engine once and drops the row", async () => {
   const page = setup({ hosts: [home, work] });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  const trash = page.rowButton("Home Mac", "Remove Home Mac");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  const trash = page.rowButton("Home Remote", "Remove Home Remote");
   trash.fire("click");
-  assert.ok(page.visibleText().includes("Remove Home Mac?"));
+  assert.ok(page.visibleText().includes("Remove Home Remote?"));
   assert.ok(!trash.checkVisibility());
-  assert.equal(page.fake.activeElement, page.rowButton("Home Mac", "Remove"));
+  assert.equal(page.fake.activeElement, page.rowButton("Home Remote", "Remove"));
 
-  page.rowButton("Home Mac", "Keep").fire("click");
+  page.rowButton("Home Remote", "Keep").fire("click");
   assert.deepEqual(page.calls, []);
   assert.ok(trash.checkVisibility());
   assert.equal(page.fake.activeElement, trash);
 
   trash.fire("click");
-  page.rowButton("Home Mac", "Remove").fire("click");
+  page.rowButton("Home Remote", "Remove").fire("click");
   await page.settle();
   assert.deepEqual(page.calls, [["removeHost", "aa11"]]);
-  assert.equal(page.root.find("li").filter((item) => item.find("span").some((span) => span.textContent === "Home Mac")).length, 0);
-  assert.equal(page.spoken.at(-1), "Removed Home Mac.");
+  assert.equal(page.root.find("li").filter((item) => item.find("span").some((span) => span.textContent === "Home Remote")).length, 0);
+  assert.equal(page.spoken.at(-1), "Removed Home Remote.");
   assert.equal(page.fake.activeElement, page.root.find("h1")[0]);
 });
 
-test("removing the last Mac brings back the empty line and the form", async () => {
+test("removing the last remote brings back the empty line and the form", async () => {
   const page = setup({ hosts: [home] });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  page.rowButton("Home Mac", "Remove Home Mac").fire("click");
-  page.rowButton("Home Mac", "Remove").fire("click");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  page.rowButton("Home Remote", "Remove Home Remote").fire("click");
+  page.rowButton("Home Remote", "Remove").fire("click");
   await page.settle();
-  assert.ok(page.visibleText().includes(NO_MACS));
+  assert.ok(page.visibleText().includes(NO_REMOTES));
   assert.ok(page.form.checkVisibility());
 });
 
@@ -272,13 +272,13 @@ test("a Remove the engine refuses shows its sentence and puts focus back on the 
   const sentence = "The saved Macs could not be written.";
   const page = setup({ hosts: [home], overrides: { removeHost: async () => Promise.reject(new Error(sentence)) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  page.rowButton("Home Mac", "Remove Home Mac").fire("click");
-  page.rowButton("Home Mac", "Remove").fire("click");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  page.rowButton("Home Remote", "Remove Home Remote").fire("click");
+  page.rowButton("Home Remote", "Remove").fire("click");
   await page.settle();
   assert.ok(page.visibleText().includes(sentence));
-  assert.equal(page.fake.activeElement, page.rowButton("Home Mac", "Remove Home Mac"));
-  assert.ok(page.row("Home Mac"));
+  assert.equal(page.fake.activeElement, page.rowButton("Home Remote", "Remove Home Remote"));
+  assert.ok(page.row("Home Remote"));
 });
 
 test("Connect asks the owner to confirm it is them while it waits, announces it once, and comes back ready after a cancelled prompt", async () => {
@@ -286,7 +286,7 @@ test("Connect asks the owner to confirm it is them while it waits, announces it 
   let refuse: (error: Error) => void = () => {};
   const page = setup({ hosts: [home], overrides: { connect: () => new Promise<void>((_, reject) => void (refuse = reject)) } });
   await page.view.ready;
-  const connect = page.rowButton("Home Mac", "Connect to Home Mac");
+  const connect = page.rowButton("Home Remote", "Connect to Home Remote");
   connect.fire("click");
   await page.settle();
   assert.ok((connect as TestElement).disabled);
@@ -298,19 +298,19 @@ test("Connect asks the owner to confirm it is them while it waits, announces it 
   assert.ok(page.visibleText().includes(cancelled));
   assert.ok(!page.visibleText().includes(CONFIRM_IT_IS_YOU));
   assert.equal(page.fake.activeElement, connect);
-  assert.ok(!page.rowButton("Home Mac", "Pair again").checkVisibility());
+  assert.ok(!page.rowButton("Home Remote", "Pair again").checkVisibility());
 });
 
-test("a key the host does not accept opens that Mac's panel with Pair again as the main button", async () => {
+test("a key the host does not accept opens that remote's panel with Pair again as the main button", async () => {
   const notAccepted = "The host did not accept this phone's key, so nothing connected. Check the user name in the saved host.";
   const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error(notAccepted)) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Connect to Home Mac").fire("click");
+  page.rowButton("Home Remote", "Connect to Home Remote").fire("click");
   await page.settle();
-  const pairAgain = page.rowButton("Home Mac", "Pair again");
+  const pairAgain = page.rowButton("Home Remote", "Pair again");
   assert.ok(page.visibleText().includes(notAccepted));
   assert.ok(pairAgain.checkVisibility());
-  assert.equal(pairAgain.className, "primary");
+  assert.equal(pairAgain.className, "has-icon primary");
   assert.equal(page.fake.activeElement, pairAgain);
   assert.deepEqual(page.keySection().scrolled, []);
   assert.ok(!page.visibleText().includes(UNLOCK_CHANGED));
@@ -320,22 +320,22 @@ test("a key a change of fingerprints or face unlock invalidated shows its banner
   const sentence = "The phone's fingerprints or face unlock changed, so the key no longer works.";
   const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error(sentence)) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Connect to Home Mac").fire("click");
+  page.rowButton("Home Remote", "Connect to Home Remote").fire("click");
   await page.settle();
   assert.ok(page.visibleText().includes(UNLOCK_CHANGED));
   assert.equal(page.button("Make a new key").className, "icon primary");
   assert.deepEqual(page.keySection().scrolled, [{ block: "nearest", behavior: "auto" }]);
   assert.equal(page.spoken.at(-1), sentence);
-  assert.ok(!page.rowButton("Home Mac", "Pair again").checkVisibility());
+  assert.ok(!page.rowButton("Home Remote", "Pair again").checkVisibility());
 });
 
 test("an error that has nothing to do with the key neither opens the panel nor scrolls", async () => {
-  const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error("Could not connect to Home Mac: the host is down")) } });
+  const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error("Could not connect to Home Remote: the host is down")) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Connect to Home Mac").fire("click");
+  page.rowButton("Home Remote", "Connect to Home Remote").fire("click");
   await page.settle();
-  assert.ok(page.visibleText().includes("Could not connect to Home Mac: the host is down"));
-  assert.ok(!page.rowButton("Home Mac", "Pair again").checkVisibility());
+  assert.ok(page.visibleText().includes("Could not connect to Home Remote: the host is down"));
+  assert.ok(!page.rowButton("Home Remote", "Pair again").checkVisibility());
   assert.deepEqual(page.keySection().scrolled, []);
 });
 
@@ -366,7 +366,7 @@ test("the new-key button asks first, Keep changes nothing, and Make new key clea
   assert.deepEqual(page.calls, [["pairAgain"]]);
   assert.ok(!page.visibleText().includes(UNLOCK_CHANGED));
   assert.equal(key.className, "icon");
-  assert.equal(page.spoken.at(-1), "Made a new key. Pair it with each Mac.");
+  assert.equal(page.spoken.at(-1), "Made a new key. Pair it with each remote.");
   assert.equal(page.fake.activeElement, key);
 });
 
@@ -380,25 +380,25 @@ test("a failed Make new key shows its sentence and puts focus back on the key bu
   assert.ok(page.visibleText().includes("The phone's key could not be made."));
 });
 
-test("a dropped connection shows its banner and focuses that Mac's Connect", async () => {
+test("a dropped connection shows its banner and focuses that remote's Connect", async () => {
   const page = setup({ hosts: [home, work], fragment: "#dropped=bb22" });
   await page.view.ready;
-  assert.ok(page.visibleText().includes(droppedText("Work Mac")));
-  assert.equal(page.fake.activeElement, page.rowButton("Work Mac", "Connect to Work Mac"));
-  assert.equal(page.spoken.at(-1), droppedText("Work Mac"));
+  assert.ok(page.visibleText().includes(droppedText("Work Remote")));
+  assert.equal(page.fake.activeElement, page.rowButton("Work Remote", "Connect to Work Remote"));
+  assert.equal(page.spoken.at(-1), droppedText("Work Remote"));
 });
 
-test("a drop for a Mac that is gone still says so without moving focus", async () => {
+test("a drop for a remote that is gone still says so without moving focus", async () => {
   const page = setup({ hosts: [home], fragment: "#dropped=zz99" });
   await page.view.ready;
-  assert.ok(page.visibleText().includes(droppedText("your Mac")));
+  assert.ok(page.visibleText().includes(droppedText("the remote")));
   assert.equal(page.fake.activeElement, null);
 });
 
 test("no web address with a session token ever shows, whatever the flow", async () => {
-  const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error("Could not connect to Home Mac: the host is down")) } });
+  const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error("Could not connect to Home Remote: the host is down")) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Connect to Home Mac").fire("click");
+  page.rowButton("Home Remote", "Connect to Home Remote").fire("click");
   await page.settle();
   const everything = page.root.textContent + page.spoken.join(" ");
   assert.ok(!everything.includes("#t="));
@@ -419,11 +419,11 @@ test("an error that arrives wrapped, as on Android, shows the engine's sentence 
   const notAccepted = "The host did not accept this phone's key, so nothing connected. Check the user name in the saved host.";
   const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error(WRAP + notAccepted)) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Connect to Home Mac").fire("click");
+  page.rowButton("Home Remote", "Connect to Home Remote").fire("click");
   await page.settle();
   assert.ok(page.visibleText().includes(notAccepted));
   assert.ok(!page.visibleText().includes("Binding call failed"));
-  assert.equal(page.rowButton("Home Mac", "Pair again").className, "primary");
+  assert.equal(page.rowButton("Home Remote", "Pair again").className, "has-icon primary");
 });
 
 test("the page clears a pairing a reloaded page left open on the phone, once, when it opens", async () => {
@@ -436,70 +436,70 @@ test("Pair again says it is connecting once, then shows the number in two groups
   let reveal: (code: string) => void = () => {};
   const page = setup({ hosts: [home], overrides: { pairBegin: (id) => new Promise<string>((resolve) => void ((reveal = resolve), page.calls.push(["pairBegin", id]))) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  const pair = page.rowButton("Home Mac", "Pair again");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  const pair = page.rowButton("Home Remote", "Pair again");
   pair.fire("click");
   await page.settle();
   assert.deepEqual(page.calls, [["pairBegin", "aa11"]]);
   assert.ok((pair as TestElement).disabled);
-  assert.ok(page.visibleText().includes(pairingText("Home Mac")));
-  assert.deepEqual(page.spoken, [pairingText("Home Mac")]);
+  assert.ok(page.visibleText().includes(pairingText("Home Remote")));
+  assert.deepEqual(page.spoken, [pairingText("Home Remote")]);
 
   reveal("482913");
   await page.settle();
-  assert.ok(page.status("Home Mac").checkVisibility());
-  assert.equal(page.fake.activeElement, page.status("Home Mac"));
+  assert.ok(page.status("Home Remote").checkVisibility());
+  assert.equal(page.fake.activeElement, page.status("Home Remote"));
   assert.deepEqual(
-    page.row("Home Mac").find("span").filter((span) => span.getAttribute("aria-hidden") === "true").map((span) => span.textContent),
+    page.row("Home Remote").find("span").filter((span) => span.getAttribute("aria-hidden") === "true").map((span) => span.textContent),
     ["482", "913"],
   );
-  assert.deepEqual(page.spoken, [pairingText("Home Mac"), numberAnnouncement("482913")]);
-  assert.ok(page.rowButton("Home Mac", "Same number").checkVisibility());
-  assert.ok(page.rowButton("Home Mac", "Different number").checkVisibility());
-  assert.ok(!page.visibleText().includes(pairingText("Home Mac")));
+  assert.deepEqual(page.spoken, [pairingText("Home Remote"), numberAnnouncement("482913")]);
+  assert.ok(page.rowButton("Home Remote", "Same number").checkVisibility());
+  assert.ok(page.rowButton("Home Remote", "Different number").checkVisibility());
+  assert.ok(!page.visibleText().includes(pairingText("Home Remote")));
 });
 
-test("Same number sends match true, says it is waiting once, then shows the Mac's outcome once and puts focus on Connect", async () => {
+test("Same number sends match true, says it is waiting once, then shows the remote's outcome once and puts focus on Connect", async () => {
   let finish: (sentence: string) => void = () => {};
   const page = setup({ hosts: [home], overrides: { pairFinish: (match) => new Promise<string>((resolve) => void ((finish = resolve), page.calls.push(["pairFinish", match]))) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  page.rowButton("Home Mac", "Pair again").fire("click");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  page.rowButton("Home Remote", "Pair again").fire("click");
   await page.settle();
-  page.rowButton("Home Mac", "Same number").fire("click");
+  page.rowButton("Home Remote", "Same number").fire("click");
   await page.settle();
   assert.deepEqual(page.calls, [["pairBegin", "aa11"], ["pairFinish", true]]);
   assert.ok(page.visibleText().includes(PAIR_WAITING));
   assert.equal(page.spoken.filter((text) => text === PAIR_WAITING).length, 1);
-  assert.ok((page.rowButton("Home Mac", "Same number") as TestElement).disabled);
+  assert.ok((page.rowButton("Home Remote", "Same number") as TestElement).disabled);
 
   finish("Added. Tap Connect.");
   await page.settle();
   assert.ok(page.visibleText().includes("Added. Tap Connect."));
   assert.ok(!page.visibleText().includes(PAIR_WAITING));
   assert.equal(page.spoken.filter((text) => text === "Added. Tap Connect.").length, 1);
-  assert.ok(!page.status("Home Mac").checkVisibility());
-  assert.equal(page.fake.activeElement, page.rowButton("Home Mac", "Connect to Home Mac"));
+  assert.ok(!page.status("Home Remote").checkVisibility());
+  assert.equal(page.fake.activeElement, page.rowButton("Home Remote", "Connect to Home Remote"));
 });
 
 test("Different number sends match false, shows the sentence it gets back and gives Pair again back with focus", async () => {
   const page = setup({ hosts: [home] });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  page.rowButton("Home Mac", "Pair again").fire("click");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  page.rowButton("Home Remote", "Pair again").fire("click");
   await page.settle();
-  page.rowButton("Home Mac", "Different number").fire("click");
+  page.rowButton("Home Remote", "Different number").fire("click");
   await page.settle();
   assert.deepEqual(page.calls, [["pairBegin", "aa11"], ["pairFinish", false]]);
   assert.ok(page.visibleText().includes("Nothing was added. Pairing stopped."));
-  assert.ok(!page.status("Home Mac").checkVisibility());
-  const pairAgain = page.rowButton("Home Mac", "Pair again");
+  assert.ok(!page.status("Home Remote").checkVisibility());
+  const pairAgain = page.rowButton("Home Remote", "Pair again");
   assert.ok(!(pairAgain as TestElement).disabled);
   assert.equal(page.fake.activeElement, pairAgain);
 });
 
 const FAILURES = [
-  "Could not reach the pairing port on Home Mac. Open Pair a phone on the Mac first. If it is open, the Mac's firewall may be blocking it.",
+  "Could not reach the pairing port on Home Remote. Open Pair a phone on the Mac first. If it is open, the Mac's firewall may be blocking it.",
   "This Mac's user is casey, but you saved it as alex. Fix the saved Mac and pair again.",
   "Pairing is already open. Answer it first.",
 ];
@@ -508,19 +508,20 @@ for (const sentence of FAILURES) {
   test(`a Pair again that fails says "${sentence.slice(0, 40)}" beside the row, announces it once and gives Pair again back with focus`, async () => {
     const page = setup({ hosts: [home], overrides: { pairBegin: async () => Promise.reject(new Error(`${WRAP}${sentence}`)) } });
     await page.view.ready;
-    page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-    const pair = page.rowButton("Home Mac", "Pair again");
+    page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+    const pair = page.rowButton("Home Remote", "Pair again");
     pair.fire("click");
     await page.settle();
     assert.ok(page.visibleText().includes(sentence));
-    assert.deepEqual(page.spoken, [pairingText("Home Mac"), sentence]);
+    assert.deepEqual(page.spoken, [pairingText("Home Remote"), sentence]);
     assert.ok(!(pair as TestElement).disabled);
+    assert.equal(pair.className, "has-icon");
     assert.equal(page.fake.activeElement, pair);
-    assert.ok(!page.status("Home Mac").checkVisibility());
+    assert.ok(!page.status("Home Remote").checkVisibility());
   });
 }
 
-test("a Mac that cannot be reached right after it is added stays saved, with the sentence and Pair again ready", async () => {
+test("a remote that cannot be reached right after it is added stays saved, with the sentence and Pair again ready", async () => {
   const sentence = "Could not reach the pairing port on Studio.";
   const page = setup({ overrides: { pairBegin: async () => Promise.reject(new Error(sentence)) } });
   await page.view.ready;
@@ -538,27 +539,27 @@ test("a failed answer shows its sentence, hides the number and gives Pair again 
   const sentence = "The Mac's pairing window ran out before you answered. Open Pair a phone on the Mac and try again.";
   const page = setup({ hosts: [home], overrides: { pairFinish: async () => Promise.reject(new Error(sentence)) } });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  page.rowButton("Home Mac", "Pair again").fire("click");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  page.rowButton("Home Remote", "Pair again").fire("click");
   await page.settle();
-  page.rowButton("Home Mac", "Same number").fire("click");
+  page.rowButton("Home Remote", "Same number").fire("click");
   await page.settle();
   assert.ok(page.visibleText().includes(sentence));
   assert.equal(page.spoken.at(-1), sentence);
-  assert.ok(!page.status("Home Mac").checkVisibility());
-  assert.equal(page.fake.activeElement, page.rowButton("Home Mac", "Pair again"));
+  assert.ok(!page.status("Home Remote").checkVisibility());
+  assert.equal(page.fake.activeElement, page.rowButton("Home Remote", "Pair again"));
 });
 
-test("while one Mac is pairing, no other Pair again button can be pressed, and they come back afterwards", async () => {
+test("while one remote is pairing, no other Pair again button can be pressed, and they come back afterwards", async () => {
   const page = setup({ hosts: [home, work] });
   await page.view.ready;
-  page.rowButton("Home Mac", "Edit Home Mac").fire("click");
-  page.rowButton("Home Mac", "Pair again").fire("click");
+  page.rowButton("Home Remote", "Edit Home Remote").fire("click");
+  page.rowButton("Home Remote", "Pair again").fire("click");
   await page.settle();
-  assert.ok((page.rowButton("Work Mac", "Pair again") as TestElement).disabled);
+  assert.ok((page.rowButton("Work Remote", "Pair again") as TestElement).disabled);
   assert.ok((page.button("Add and pair") as TestElement).disabled);
-  page.rowButton("Home Mac", "Different number").fire("click");
+  page.rowButton("Home Remote", "Different number").fire("click");
   await page.settle();
-  assert.ok(!(page.rowButton("Work Mac", "Pair again") as TestElement).disabled);
+  assert.ok(!(page.rowButton("Work Remote", "Pair again") as TestElement).disabled);
   assert.ok(!(page.button("Add and pair") as TestElement).disabled);
 });

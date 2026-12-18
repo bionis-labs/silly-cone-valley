@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -28,6 +29,15 @@ type fakeStore struct {
 	blobs []string
 	added bool
 	err   error
+	lines []string
+}
+
+func (f *fakeStore) Lines(context.Context) ([]string, error) { return f.lines, f.err }
+
+func (f *fakeStore) Remove(_ context.Context, drop func(string) bool) (int, error) {
+	before := len(f.lines)
+	f.lines = slices.DeleteFunc(f.lines, drop)
+	return before - len(f.lines), f.err
 }
 
 func (f *fakeStore) Append(_ context.Context, line, blob string) (bool, error) {
@@ -154,6 +164,10 @@ type slowStore struct {
 	lines []string
 }
 
+func (s *slowStore) Lines(context.Context) ([]string, error) { return nil, nil }
+
+func (s *slowStore) Remove(context.Context, func(string) bool) (int, error) { return 0, nil }
+
 func (s *slowStore) Append(_ context.Context, line, blob string) (bool, error) {
 	s.mu.Lock()
 	seen := slices.Contains(s.lines, line)
@@ -185,4 +199,78 @@ func TestAuthorize_TwoCallsForTheSameKeyAtOnceWriteOneLine(t *testing.T) {
 	group.Wait()
 	require.Equal(t, []string{wantLine(t)}, store.lines)
 	require.EqualValues(t, 1, added.Load())
+}
+
+func pairedLine(t *testing.T) string {
+	t.Helper()
+	return strings.TrimSuffix(wantLine(t), "\n")
+}
+
+func TestPaired_ListsOnlyTheLinesTheEngineWroteForItsOwnCommand(t *testing.T) {
+	own := pairedLine(t)
+	strangers := []string{
+		"ssh-rsa AAAAB3one a@b",
+		"# " + own,
+		"restrict,port-forwarding,permitopen=\"127.0.0.1:52000\",command=\"/bin/sh\" ecdsa-sha2-nistp256 " + blob + " other",
+		"ecdsa-sha2-nistp256 " + blob + " bare",
+		"",
+	}
+	store := &fakeStore{lines: append(strangers, own)}
+
+	paired, err := newService(store).Paired(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, paired, 1)
+	require.Equal(t, "alex-phone", paired[0].Comment)
+	require.Regexp(t, `^SHA256:[A-Za-z0-9+/]{43}$`, paired[0].Fingerprint)
+}
+
+func TestPaired_AnEngineThatCannotPairListsNothing(t *testing.T) {
+	store := &fakeStore{lines: []string{pairedLine(t)}}
+
+	paired, err := phones.New(store, fakeHost{}).Paired(t.Context())
+
+	require.NoError(t, err)
+	require.Empty(t, paired)
+}
+
+func TestRemove_TakesOutOnlyTheLineOfThatPhoneAndLeavesTheOwnersKeys(t *testing.T) {
+	own := pairedLine(t)
+	theirs := "ecdsa-sha2-nistp256 " + blob + " same-key-added-by-hand"
+	store := &fakeStore{lines: []string{"ssh-rsa AAAAB3one a@b", theirs, own}}
+	service := newService(store)
+	paired, err := service.Paired(t.Context())
+	require.NoError(t, err)
+
+	removed, err := service.Remove(t.Context(), paired[0].Fingerprint)
+
+	require.NoError(t, err)
+	require.Equal(t, 1, removed)
+	require.Equal(t, []string{"ssh-rsa AAAAB3one a@b", theirs}, store.lines)
+}
+
+func TestRemove_AFingerprintNobodyHoldsRemovesNothing(t *testing.T) {
+	store := &fakeStore{lines: []string{pairedLine(t)}}
+
+	removed, err := newService(store).Remove(t.Context(), "SHA256:nobody")
+
+	require.NoError(t, err)
+	require.Zero(t, removed)
+	require.Len(t, store.lines, 1)
+}
+
+func TestRemovalLines_ShowTheExactLineAndRefuseAFingerprintNobodyHolds(t *testing.T) {
+	store := &fakeStore{lines: []string{pairedLine(t)}}
+	service := newService(store)
+	paired, err := service.Paired(t.Context())
+	require.NoError(t, err)
+
+	shown, err := service.RemovalLines(t.Context(), paired[0].Fingerprint)
+	require.NoError(t, err)
+	require.Equal(t, pairedLine(t), shown)
+
+	_, err = service.RemovalLines(t.Context(), "SHA256:nobody")
+	conflict, ok := errors.AsType[*domain.ConflictError](err)
+	require.True(t, ok)
+	require.Equal(t, "No paired phone has that key.", conflict.Reason)
 }

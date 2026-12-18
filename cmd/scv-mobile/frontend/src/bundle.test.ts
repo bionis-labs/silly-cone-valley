@@ -34,5 +34,5 @@ test("the phone page owns only its bridge: no stylesheet, icon or component of i
   assert.match(page, /href="\.\.\/\.\.\/\.\.\/frontend\/public\/pixel-masks\.css"/);
   assert.match(page, /href="\.\.\/\.\.\/\.\.\/frontend\/public\/style\.css"/);
   const main = readFileSync(join(here, "src", "main.ts"), "utf8");
-  assert.match(main, /frontend\/src\/views\/macconnections\.ts/);
+  assert.match(main, /frontend\/src\/views\/remoteconnections\.ts/);
 });

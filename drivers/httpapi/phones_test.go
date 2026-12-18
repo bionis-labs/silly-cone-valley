@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -94,4 +95,114 @@ func TestPhones_TheHelloNamesTheSnapshot(t *testing.T) {
 	}](t, h.do(t, http.MethodGet, "/api/v1/hello", "", nil))
 
 	require.Contains(t, hello.Capabilities, "snapshot.phone_host")
+}
+
+type pairedPhonesShape struct {
+	Phones []struct {
+		Fingerprint string `json:"fingerprint"`
+		Comment     string `json:"comment"`
+	} `json:"phones"`
+}
+
+type removedShape struct {
+	Removed int `json:"removed"`
+}
+
+const ownersKey = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCowner alex@laptop\n"
+
+func (h *harness) seedKeys(t *testing.T, content string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Join(h.phoneHome, ".ssh"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(h.phoneHome, ".ssh", "authorized_keys"), []byte(content), 0o600))
+}
+
+func (h *harness) pairedPhones(t *testing.T) pairedPhonesShape {
+	t.Helper()
+	resp := h.do(t, http.MethodGet, "/api/v1/snapshot/phones", "", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	return decode[pairedPhonesShape](t, resp)
+}
+
+func removeBody(fingerprint string) string {
+	return fmt.Sprintf(`{"type":"phone.remove","payload":{"fingerprint":%q}}`, fingerprint)
+}
+
+func TestPhones_ThePairedListHasTheEnginesOwnLinesAndNeverTheOwnersKeys(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	h.seedKeys(t, ownersKey+h.authorizedLine(t))
+
+	got := h.pairedPhones(t)
+
+	require.Len(t, got.Phones, 1)
+	require.Equal(t, "alex-phone", got.Phones[0].Comment)
+	require.Regexp(t, `^SHA256:[A-Za-z0-9+/]{43}$`, got.Phones[0].Fingerprint)
+}
+
+func TestPhones_NoKeyFileIsAnEmptyListAndNothingIsCreated(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	require.Empty(t, h.pairedPhones(t).Phones)
+	_, err := os.Stat(filepath.Join(h.phoneHome, ".ssh"))
+	require.True(t, os.IsNotExist(err))
+}
+
+func TestPhones_OnlyTheSignedInOwnerReachesThePairedList(t *testing.T) {
+	h := start(t)
+
+	require.Equal(t, http.StatusUnauthorized, h.do(t, http.MethodGet, "/api/v1/snapshot/phones", "", nil).StatusCode)
+}
+
+func TestPhones_RemovingAPhoneWaitsForTheOwnerAndTheCardShowsTheExactLine(t *testing.T) {
+	r := startConfirming(t)
+	line := r.authorizedLine(t)
+	r.seedKeys(t, ownersKey+line)
+	fingerprint := r.pairedPhones(t).Phones[0].Fingerprint
+
+	parked := r.park(t, "remove-1", removeBody(fingerprint))
+
+	require.Equal(t, "phone.remove", parked.Command)
+	require.Contains(t, parked.Text, strings.TrimSuffix(line, "\n"))
+	require.Equal(t, ownersKey+line, r.keysFile(t))
+
+	resp := r.decide(t, "remove-decide-1", parked.ID, "allow")
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, removedShape{Removed: 1}, decode[commandResult[removedShape]](t, resp).Result)
+	require.Equal(t, ownersKey, r.keysFile(t))
+	require.Empty(t, r.pairedPhones(t).Phones)
+}
+
+func TestPhones_DenyingTheCardRemovesNothing(t *testing.T) {
+	r := startConfirming(t)
+	line := r.authorizedLine(t)
+	r.seedKeys(t, line)
+	parked := r.park(t, "remove-1", removeBody(r.pairedPhones(t).Phones[0].Fingerprint))
+
+	resp := r.decide(t, "remove-decide-1", parked.ID, "deny")
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, line, r.keysFile(t))
+}
+
+func TestPhones_RemovingAKeyNobodyPairedIsRefusedBeforeAnythingParks(t *testing.T) {
+	r := startConfirming(t)
+	r.seedKeys(t, ownersKey+r.authorizedLine(t))
+
+	failed := r.errorOf(t, r.command(t, "remove-nobody", removeBody("SHA256:nobody")), http.StatusConflict)
+
+	require.Equal(t, "No paired phone has that key.", failed.Error.Message)
+	require.Empty(t, r.confirmations(t).Open)
+}
+
+func TestPhones_ThePhoneRemovalNamesAreInTheHello(t *testing.T) {
+	h := start(t)
+	hello := decode[struct {
+		Capabilities []string `json:"capabilities"`
+	}](t, h.do(t, http.MethodGet, "/api/v1/hello", "", nil))
+
+	for _, name := range []string{"phone.remove", "snapshot.phones"} {
+		require.Contains(t, hello.Capabilities, name)
+	}
 }

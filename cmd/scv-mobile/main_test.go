@@ -88,7 +88,7 @@ func TestThePageAgreesWithTheGoSideOnTheNamesItMatches(t *testing.T) {
 		require.Contains(t, api, `"`+method+`"`)
 	}
 
-	page := read(t, "../../frontend/src/views/macconnections.ts")
+	page := read(t, "../../frontend/src/views/remoteconnections.ts")
 	require.True(t, strings.HasPrefix(domain.ErrKeyNotAuthorized.Error(), constant(t, page, "KEY_NOT_ACCEPTED")))
 	require.True(t, strings.HasPrefix(domain.ErrKeyInvalidated.Error(), constant(t, page, "KEY_INVALIDATED")))
 }

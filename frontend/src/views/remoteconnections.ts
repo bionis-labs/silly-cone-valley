@@ -15,17 +15,17 @@ export interface Api {
   keyInvalidated(): Promise<boolean>;
 }
 
-export const PORT_FAULT = "Port must be a number from 1 to 65535.";
+export const PORT_FAULT = "SSH port must be a number from 1 to 65535.";
 export const CONFIRM_IT_IS_YOU = "Confirm it's you.";
 export const KEY_NOT_ACCEPTED = "The host did not accept this phone's key";
 export const KEY_INVALIDATED = "The phone's fingerprints or face unlock changed";
 export const UNLOCK_CHANGED = "Your fingerprints or face unlock changed, so the old key no longer works.";
 export const KEY_HEADING = "Key";
-export const PAIR_AGAIN_ASK = "Make a new key for this phone? Your Mac will need the new key before this phone can connect again.";
-export const NO_MACS = "No Macs yet.";
+export const PAIR_AGAIN_ASK = "Make a new key for this phone? Each remote needs the new key before this phone can connect again.";
+export const NO_REMOTES = "No remotes yet.";
 
-export const PAIR_HEADING = "Does your Mac show the same number?";
-export const PAIR_WAITING = "Waiting for your Mac. Choose It matches there, then allow the card.";
+export const PAIR_HEADING = "Does the remote show the same number?";
+export const PAIR_WAITING = "Waiting for the remote. Choose It matches there, then allow the card.";
 
 export const pairingText = (name: string): string => `Connecting to ${name} to pair.`;
 
@@ -96,11 +96,11 @@ export type Deps = {
 
 export type Connections = { ready: Promise<void>; dropped: (fragment: string) => void };
 
-type MacRow = { node: HTMLElement; connect: HTMLButtonElement; pairAgain: HTMLButtonElement; pair: () => Promise<void>; remove: () => void };
+type RemoteRow = { node: HTMLElement; connect: HTMLButtonElement; pairAgain: HTMLButtonElement; pair: () => Promise<void>; remove: () => void };
 
 export function mountConnections({ root, region, api, fragment }: Deps): Connections {
   const known = new Map<string, Host>();
-  const macs = new Map<string, MacRow>();
+  const remotes = new Map<string, RemoteRow>();
   let pairingActive = false;
 
   const announce = (text: string) => {
@@ -111,16 +111,16 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
   const title = h("h1", { tabindex: "-1" }, "Silly-Cone Valley");
   const banner = h("p", { class: "banner", hidden: true });
   const hostsError = h("p", { class: "field-error", hidden: true });
-  const empty = h("p", { class: "hint", hidden: true }, NO_MACS);
+  const empty = h("p", { class: "hint", hidden: true }, NO_REMOTES);
   const list = h("ul", { class: "rows", "aria-labelledby": "hosts-heading" });
 
   function lockPairs(active: boolean) {
     pairingActive = active;
-    for (const mac of macs.values()) mac.pairAgain.disabled = active;
+    for (const remote of remotes.values()) remote.pairAgain.disabled = active;
     addButton.disabled = active;
   }
 
-  function macRow(host: Host): MacRow {
+  function remoteRow(host: Host): RemoteRow {
     const note = h("p", { hidden: true });
     const connect = iconButton("play", `Connect to ${host.name}`, "primary");
     const edit = iconButton("pencil", `Edit ${host.name}`);
@@ -169,7 +169,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       editActions.hidden = false;
     };
     const emphasizePair = (on: boolean) => {
-      pairAgain.className = on ? "primary" : "";
+      pairAgain.className = on ? "has-icon primary" : "has-icon";
     };
 
     const endPairing = (sentence: string, tone: Tone, matched: boolean) => {
@@ -294,7 +294,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
         return;
       }
       known.delete(host.id);
-      macs.delete(host.id);
+      remotes.delete(host.id);
       node.remove();
       refreshList();
       announce(`Removed ${host.name}.`);
@@ -304,13 +304,13 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     return { node, connect, pairAgain, pair, remove: () => node.remove() };
   }
 
-  function addMac(host: Host): MacRow {
+  function addRemote(host: Host): RemoteRow {
     known.set(host.id, host);
-    const mac = macRow(host);
-    macs.set(host.id, mac);
-    list.append(mac.node);
+    const remote = remoteRow(host);
+    remotes.set(host.id, remote);
+    list.append(remote.node);
     refreshList();
-    return mac;
+    return remote;
   }
 
   const nameField = h("input", { id: "add-name", name: "name", type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", maxlength: "40" });
@@ -328,12 +328,12 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     { class: "task-form", novalidate: true },
     field("Name", "add-name", nameField),
     field("Address (host name or IP)", "add-address", addressField),
-    h("div", { class: "field-grid" }, field("Port", "add-port", portField, portError), field("User", "add-user", userField)),
+    h("div", { class: "field-grid" }, field("SSH port", "add-port", portField, portError), field("User", "add-user", userField)),
     h("div", { class: "actions" }, addButton, cancelAdd),
     formError,
   );
-  const formPanel = h("section", { class: "panel", "aria-labelledby": "add-heading", hidden: true }, h("h2", { id: "add-heading" }, "Add a Mac"), form);
-  const openAdd = h("button", { type: "button", class: "has-icon" }, pixelIcon("plus"), "Add a Mac");
+  const formPanel = h("section", { class: "panel", "aria-labelledby": "add-heading", hidden: true }, h("h2", { id: "add-heading" }, "Add a Remote"), form);
+  const openAdd = h("button", { type: "button", class: "has-icon" }, pixelIcon("plus"), "Add a Remote");
 
   function showForm(open: boolean) {
     formPanel.hidden = !open;
@@ -378,10 +378,10 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     }
     portProblem("");
     addButton.disabled = true;
-    let mac: MacRow;
+    let remote: RemoteRow;
     try {
       const added = await api.addHost(nameField.value.trim(), addressField.value.trim(), port, userField.value.trim());
-      mac = addMac(added);
+      remote = addRemote(added);
       nameField.value = "";
       addressField.value = "";
       portField.value = "22";
@@ -396,7 +396,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       addButton.focus();
       return;
     }
-    await mac.pair();
+    await remote.pair();
     addButton.disabled = pairingActive;
   });
 
@@ -437,7 +437,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       keyButton.className = "icon";
       keyConfirm.hidden = true;
       keyActions.hidden = false;
-      announce("Made a new key. Pair it with each Mac.");
+      announce("Made a new key. Pair it with each remote.");
       keyButton.focus();
     } catch (error) {
       const sentence = sentenceOf(error);
@@ -454,10 +454,10 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     const id = droppedId(next);
     if (id === null) return;
     const host = known.get(id);
-    const text = droppedText(host?.name ?? "your Mac");
+    const text = droppedText(host?.name ?? "the remote");
     setBanner(banner, text);
     announce(text);
-    macs.get(id)?.connect.focus();
+    remotes.get(id)?.connect.focus();
   }
 
   root.append(
@@ -466,7 +466,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       {},
       banner,
       title,
-      h("h2", { id: "hosts-heading", class: "section-title" }, "Macs"),
+      h("h2", { id: "hosts-heading", class: "section-title" }, "Remotes"),
       empty,
       hostsError,
       list,
@@ -481,7 +481,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
   async function load() {
     await api.pairCancel().catch(() => undefined);
     try {
-      for (const host of await api.hosts()) addMac(host);
+      for (const host of await api.hosts()) addRemote(host);
       refreshList();
     } catch (error) {
       const sentence = sentenceOf(error);

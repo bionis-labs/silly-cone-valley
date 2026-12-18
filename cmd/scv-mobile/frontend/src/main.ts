@@ -1,4 +1,4 @@
-import { mountConnections } from "../../../../frontend/src/views/macconnections.ts";
+import { mountConnections } from "../../../../frontend/src/views/remoteconnections.ts";
 import { wailsApi } from "./api.ts";
 
 const connections = mountConnections({

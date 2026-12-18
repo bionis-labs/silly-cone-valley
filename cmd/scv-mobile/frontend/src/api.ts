@@ -1,4 +1,4 @@
-import type { Api, Host } from "../../../../frontend/src/views/macconnections.ts";
+import type { Api, Host } from "../../../../frontend/src/views/remoteconnections.ts";
 
 export const SERVICE = "github.com/bionis-labs/silly-cone-valley/drivers/mobile.Service";
 

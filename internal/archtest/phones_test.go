@@ -44,20 +44,20 @@ func TestDesign_OnlyThePhoneWiringOpensTheSSHKeyFile(t *testing.T) {
 	require.Equal(t, []string{"bridges/phones.go"}, importers, "only the wiring of the phone key service may touch the file that lets someone log in to this Mac")
 }
 
-func TestDesign_OnlyTheOwnersAPIAndTheConfirmationTextNameThePairingCommand(t *testing.T) {
+func TestDesign_OnlyTheOwnersAPIAndTheConfirmationTextNameThePhoneKeyCommands(t *testing.T) {
 	t.Parallel()
 	var named []string
 	for _, f := range production(loadSources(t)) {
 		ast.Inspect(f.File, func(n ast.Node) bool {
 			lit, ok := n.(*ast.BasicLit)
-			if ok && strings.Contains(lit.Value, "phone.pair_allow") {
+			if ok && (strings.Contains(lit.Value, "phone.pair_allow") || strings.Contains(lit.Value, "phone.remove")) {
 				named = append(named, f.Path)
 			}
 			return true
 		})
 	}
 	for _, path := range named {
-		require.Truef(t, strings.HasPrefix(path, "drivers/httpapi/") || path == "domain/guarded.go", "%s names the pairing command, which no run's tool may reach", path)
+		require.Truef(t, strings.HasPrefix(path, "drivers/httpapi/") || path == "domain/guarded.go", "%s names a phone key command, which no run's tool may reach", path)
 	}
 	require.NotEmpty(t, named)
 }

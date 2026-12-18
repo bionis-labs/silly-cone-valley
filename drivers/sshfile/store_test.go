@@ -259,3 +259,83 @@ func requireLinked(t *testing.T, err error, path string) {
 	require.Equal(t, path, linked.Path)
 	require.Equal(t, path+" is a link or a special file, so the app leaves it alone; add the line from the card to ~/.ssh/authorized_keys by hand", conflictReason(t, err))
 }
+
+func TestLines_AFolderWithNoKeysIsEmptyAndIsNotCreated(t *testing.T) {
+	home := t.TempDir()
+
+	lines, err := sshfile.New(home).Lines(t.Context())
+
+	require.NoError(t, err)
+	require.Empty(t, lines)
+	_, err = os.Stat(filepath.Join(home, ".ssh"))
+	require.True(t, os.IsNotExist(err))
+}
+
+func TestLines_AreTheFilesLinesAsTheyAre(t *testing.T) {
+	home := t.TempDir()
+	seed(t, home, "ssh-rsa AAAAB3one a@b\n# note\n"+line)
+
+	lines, err := sshfile.New(home).Lines(t.Context())
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"ssh-rsa AAAAB3one a@b", "# note", strings.TrimSuffix(line, "\n"), ""}, lines)
+}
+
+func TestRemove_DropsOnlyTheLinesTheTestSaysAndKeepsEveryOtherByteAndTheMode(t *testing.T) {
+	home := t.TempDir()
+	old := "ssh-rsa AAAAB3one a@b\n\n# a comment\n\tssh-ed25519 AAAAC3two c@d\n"
+	seed(t, home, old+line)
+	require.NoError(t, os.Chmod(keysPath(home), 0o640))
+
+	removed, err := sshfile.New(home).Remove(t.Context(), func(l string) bool { return strings.Contains(l, blob) })
+
+	require.NoError(t, err)
+	require.Equal(t, 1, removed)
+	require.Equal(t, old, readKeys(t, home))
+	info, err := os.Stat(keysPath(home))
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o640), info.Mode().Perm())
+	entries, err := os.ReadDir(filepath.Join(home, ".ssh"))
+	require.NoError(t, err)
+	require.Len(t, entries, 1, "no temporary copy is left behind")
+}
+
+func TestRemove_TheOnlyLineLeavesAnEmptyFile(t *testing.T) {
+	home := t.TempDir()
+	seed(t, home, line)
+
+	removed, err := sshfile.New(home).Remove(t.Context(), func(l string) bool { return strings.Contains(l, blob) })
+
+	require.NoError(t, err)
+	require.Equal(t, 1, removed)
+	require.Empty(t, readKeys(t, home))
+}
+
+func TestRemove_NothingToDropWritesNothingAndCreatesNothing(t *testing.T) {
+	home := t.TempDir()
+	removed, err := sshfile.New(home).Remove(t.Context(), func(string) bool { return true })
+	require.NoError(t, err)
+	require.Zero(t, removed)
+	_, err = os.Stat(filepath.Join(home, ".ssh"))
+	require.True(t, os.IsNotExist(err))
+
+	seed(t, home, line)
+	before, err := os.Stat(keysPath(home))
+	require.NoError(t, err)
+	removed, err = sshfile.New(home).Remove(t.Context(), func(string) bool { return false })
+	require.NoError(t, err)
+	require.Zero(t, removed)
+	after, err := os.Stat(keysPath(home))
+	require.NoError(t, err)
+	require.True(t, os.SameFile(before, after), "the file was not replaced")
+}
+
+func TestRemove_RefusesALooseFileLikeAppend(t *testing.T) {
+	home := t.TempDir()
+	seed(t, home, line)
+	require.NoError(t, os.Chmod(keysPath(home), 0o664))
+	_, err := sshfile.New(home).Remove(t.Context(), func(string) bool { return true })
+	var loose *sshfile.ErrLooseMode
+	require.ErrorAs(t, err, &loose)
+	require.Equal(t, line, readKeys(t, home))
+}

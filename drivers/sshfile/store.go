@@ -18,6 +18,7 @@ const (
 	maxFileBytes = 1 << 20
 	sshFolder    = ".ssh"
 	keysFile     = "authorized_keys"
+	keysTemp     = "authorized_keys.scv-new"
 	looseBits    = 0o022
 )
 
@@ -100,6 +101,103 @@ func (s *Store) Append(ctx context.Context, line string, blob string) (bool, err
 		return false, fmt.Errorf("sshfile: write %s: %w", path, err)
 	}
 	return true, nil
+}
+
+func (s *Store) Lines(ctx context.Context) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	home, ssh, err := s.openExisting()
+	if err != nil || ssh == nil {
+		return nil, err
+	}
+	defer home.Close()
+	defer ssh.Close()
+	data, err := readKeys(ssh, Path(s.home))
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(string(data), "\n"), nil
+}
+
+func (s *Store) openExisting() (*os.Root, *os.Root, error) {
+	home, err := os.OpenRoot(s.home)
+	if err != nil {
+		return nil, nil, fmt.Errorf("sshfile: open the home folder: %w", err)
+	}
+	folder := filepath.Join(s.home, sshFolder)
+	info, err := home.Lstat(sshFolder)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, nil, errors.Join(nil, home.Close())
+	case err != nil:
+		return nil, nil, errors.Join(fmt.Errorf("sshfile: look at %s: %w", folder, err), home.Close())
+	case !info.IsDir():
+		return nil, nil, errors.Join(&ErrLinkedPath{Path: folder}, home.Close())
+	}
+	ssh, err := home.OpenRoot(sshFolder)
+	if err != nil {
+		return nil, nil, errors.Join(fmt.Errorf("sshfile: open %s: %w", folder, err), home.Close())
+	}
+	return home, ssh, nil
+}
+
+func (s *Store) Remove(ctx context.Context, drop func(line string) bool) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	home, ssh, err := s.openExisting()
+	if err != nil || ssh == nil {
+		return 0, err
+	}
+	defer home.Close()
+	defer ssh.Close()
+	path := Path(s.home)
+	data, err := readKeys(ssh, path)
+	if err != nil {
+		return 0, err
+	}
+	var kept []string
+	removed := 0
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if drop(line) {
+			removed++
+			continue
+		}
+		kept = append(kept, line)
+	}
+	if removed == 0 {
+		return 0, nil
+	}
+	info, err := ssh.Lstat(keysFile)
+	if err != nil {
+		return 0, fmt.Errorf("sshfile: look at %s: %w", path, err)
+	}
+	if err := replaceKeys(ssh, path, []byte(strings.Join(kept, "\n")), info.Mode().Perm()); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
+
+func replaceKeys(ssh *os.Root, path string, content []byte, mode fs.FileMode) error {
+	opened, err := ssh.OpenFile(keysTemp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	if err != nil {
+		return fmt.Errorf("sshfile: open a new copy of %s: %w", path, err)
+	}
+	_, writeErr := opened.Write(content)
+	if writeErr == nil {
+		writeErr = opened.Chmod(mode)
+	}
+	if writeErr == nil {
+		writeErr = opened.Sync()
+	}
+	if err := errors.Join(writeErr, opened.Close()); err != nil {
+		return errors.Join(fmt.Errorf("sshfile: write a new copy of %s: %w", path, err), ssh.Remove(keysTemp))
+	}
+	if err := ssh.Rename(keysTemp, keysFile); err != nil {
+		return errors.Join(fmt.Errorf("sshfile: replace %s: %w", path, err), ssh.Remove(keysTemp))
+	}
+	return nil
 }
 
 func (s *Store) prepareFolder(home *os.Root, folder string) error {

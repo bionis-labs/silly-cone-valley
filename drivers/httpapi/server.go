@@ -180,6 +180,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/skills/global", s.authenticated(http.HandlerFunc(s.globalSkillsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/skill/{id}", s.authenticated(http.HandlerFunc(s.skillSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/phone-host", s.authenticated(http.HandlerFunc(s.phoneHostSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/phones", s.authenticated(http.HandlerFunc(s.pairedPhonesSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/phone-pairing", s.authenticated(http.HandlerFunc(s.pairingSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/confirmations", s.authenticated(http.HandlerFunc(s.confirmationsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/rooms", s.authenticated(http.HandlerFunc(s.roomsSnapshot)))

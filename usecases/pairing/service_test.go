@@ -136,6 +136,20 @@ type fakeStore struct {
 	err     error
 }
 
+func (f *fakeStore) Lines(context.Context) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.lines), f.err
+}
+
+func (f *fakeStore) Remove(_ context.Context, drop func(string) bool) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	before := len(f.lines)
+	f.lines = slices.DeleteFunc(f.lines, drop)
+	return before - len(f.lines), f.err
+}
+
 func (f *fakeStore) Append(_ context.Context, line, _ string) (bool, error) {
 	if f.waiting != nil {
 		close(f.waiting)
