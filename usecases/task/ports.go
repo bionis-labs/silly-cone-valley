@@ -87,13 +87,14 @@ type Repositories interface {
 }
 
 type LandRequest struct {
-	Repository domain.Repository
-	Task       domain.TaskID
-	Branch     domain.Branch
-	Commit     domain.GitHash
-	Base       domain.Branch
-	Title      string
-	Body       string
+	Repository  domain.Repository
+	Task        domain.TaskID
+	Branch      domain.Branch
+	PullRequest string
+	Commit      domain.GitHash
+	Base        domain.Branch
+	Title       string
+	Body        string
 }
 
 type LandResult struct {

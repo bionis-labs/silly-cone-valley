@@ -136,10 +136,16 @@ func (h *Host) Land(ctx context.Context, req task.LandRequest) (task.LandResult,
 		return task.LandResult{}, fmt.Errorf("githost: the recorded commit %s is not in the repository, nothing was pushed: %w", req.Commit, err)
 	}
 	if _, err := h.gitIn(ctx, repo, "push", "--no-verify", originRemote, req.Commit.String()+":refs/heads/"+branch.String()); err != nil {
+		if req.PullRequest != "" {
+			return task.LandResult{}, fmt.Errorf("githost: the branch %s of the pull request did not take the push, so it may have moved since the work started, and nothing was forced: %w", branch, err)
+		}
 		return task.LandResult{}, err
 	}
 	compare := compareURL(remote.stdout, req.Base, branch)
-	pullRequest, note := h.openPullRequest(ctx, req, branch, repo)
+	pullRequest, note := req.PullRequest, ""
+	if pullRequest == "" {
+		pullRequest, note = h.openPullRequest(ctx, req, branch, repo)
+	}
 	landing, err := domain.ParseLanding(branch, pullRequest, compare)
 	if err != nil {
 		return task.LandResult{}, err
