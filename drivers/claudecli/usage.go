@@ -15,7 +15,7 @@ import (
 
 const (
 	usageTimeout = 30 * time.Second
-	usageGlimpse = 120
+	usageGlimpse = 400
 )
 
 var (
@@ -49,8 +49,8 @@ func windowsOf(panel string, now time.Time) ([]run.Status, error) {
 	if len(windows) > 0 {
 		return windows, nil
 	}
-	first, _, _ := strings.Cut(strings.TrimSpace(panel), "\n")
-	return nil, fmt.Errorf("claude: the usage panel held no window, it began %q", truncate(first, usageGlimpse))
+	head := strings.Join(strings.Split(strings.TrimSpace(panel), "\n"), " | ")
+	return nil, fmt.Errorf("claude: the usage panel held no window, it began %q", truncate(head, usageGlimpse))
 }
 
 func truncate(text string, limit int) string {

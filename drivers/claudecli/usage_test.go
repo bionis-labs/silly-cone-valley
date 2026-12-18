@@ -48,11 +48,21 @@ func TestParseUsage_APanelWithoutWindowsGivesNothing(t *testing.T) {
 
 func TestWindowsOf_APanelWithoutWindowsIsAnErrorThatSaysHowItBegan(t *testing.T) {
 	_, err := windowsOf("Estimated cost:        $0.0000\nTotal duration (API):  0s", time.Now())
-	if err == nil || !strings.Contains(err.Error(), "Estimated cost:        $0.0000") {
+	if err == nil || !strings.Contains(err.Error(), "Estimated cost:        $0.0000 | Total duration (API):  0s") {
 		t.Fatalf("got %v", err)
 	}
 	got, err := windowsOf("Current week (all models): 37% used · resets Dec 20 at 4pm (America/Santiago)", time.Now())
 	if err != nil || len(got) != 1 {
 		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestWindowsOf_ALongPanelIsCutAfterItsOpeningLines(t *testing.T) {
+	panel := "You are currently using your subscription to power your Claude Code usage\n\n" + strings.Repeat("Last 24h · requests\n", 100)
+
+	_, err := windowsOf(panel, time.Now())
+
+	if err == nil || !strings.Contains(err.Error(), "You are currently using your subscription to power your Claude Code usage |  | Last 24h") || len(err.Error()) > 600 {
+		t.Fatalf("got %v", err)
 	}
 }
