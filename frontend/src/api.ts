@@ -121,6 +121,7 @@ export type Goal = {
   id: string; project_id: string; brief: string; state: GoalState; branch: string; problem: string; note: string; answer: string; answered: boolean;
   plan: { rationale: string; items: PlanItem[]; team_needs?: TeamNeed[] }; tasks: GoalTask[]; total: number; merged: number; cancelled: number;
   landings: Landing[]; published: boolean; folder_roots: string[]; plan_wait: "" | "persona_busy" | "slots_full" | "lane_paused" | "runtime_unusable" | "answer";
+  pull_request?: string; ship_failure?: string;
   auto_approval: GoalAutoApproval;
 };
 export type GoalAutoApproval = { checked: boolean; reason: string; held_until: string | null; approved_by: "" | "owner" | "engine"; note: string };

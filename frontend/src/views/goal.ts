@@ -501,6 +501,8 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       { class: "request ship", "aria-label": "Approve the push" },
       h("h2", {}, "Ready to push"),
       h("p", {}, shipIntro(d.tasks), " ", branchName(goal.branch), ". ", hasResearch(d.tasks) ? "Research tasks are published to Records and are not on the branch. " : "", shipPushText(card?.roots ?? []), card && card.folder_roots.length > 0 ? ` ${inPlaceText(card.folder_roots)}` : ""),
+      goal.pull_request ? h("p", {}, `The work is pushed to the pull request ${goal.pull_request}.`) : null,
+      goal.ship_failure ? h("p", { class: "banner", role: "alert" }, `The engine could not push this by itself: ${goal.ship_failure}`) : null,
       pushList(pushLines(roots, card?.roots ?? [], goal.branch)),
       h("h3", {}, "What changes"),
       files

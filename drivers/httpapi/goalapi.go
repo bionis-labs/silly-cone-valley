@@ -50,25 +50,27 @@ type goalTaskDTO struct {
 }
 
 type goalDTO struct {
-	ID        string        `json:"id"`
-	ProjectID string        `json:"project_id"`
-	Brief     string        `json:"brief"`
-	State     string        `json:"state"`
-	Branch    string        `json:"branch"`
-	Problem   string        `json:"problem"`
-	Note      string        `json:"note"`
-	Answer    string        `json:"answer"`
-	Answered  bool          `json:"answered"`
-	Plan      planDTO       `json:"plan"`
-	Tasks     []goalTaskDTO `json:"tasks"`
-	Total     int           `json:"total"`
-	Merged    int           `json:"merged"`
-	Cancelled int           `json:"cancelled"`
-	Landings  []landingDTO  `json:"landings"`
-	Published bool          `json:"published"`
-	Folders   []string      `json:"folder_roots"`
-	PlanWait  string        `json:"plan_wait"`
-	Auto      goalAutoDTO   `json:"auto_approval"`
+	ID          string        `json:"id"`
+	ProjectID   string        `json:"project_id"`
+	Brief       string        `json:"brief"`
+	State       string        `json:"state"`
+	Branch      string        `json:"branch"`
+	Problem     string        `json:"problem"`
+	Note        string        `json:"note"`
+	Answer      string        `json:"answer"`
+	Answered    bool          `json:"answered"`
+	Plan        planDTO       `json:"plan"`
+	Tasks       []goalTaskDTO `json:"tasks"`
+	Total       int           `json:"total"`
+	Merged      int           `json:"merged"`
+	Cancelled   int           `json:"cancelled"`
+	Landings    []landingDTO  `json:"landings"`
+	Published   bool          `json:"published"`
+	Folders     []string      `json:"folder_roots"`
+	PlanWait    string        `json:"plan_wait"`
+	PullRequest string        `json:"pull_request"`
+	ShipFailure string        `json:"ship_failure"`
+	Auto        goalAutoDTO   `json:"auto_approval"`
 }
 
 type goalAutoDTO struct {
@@ -188,7 +190,7 @@ func toGoalDTO(v goal.GoalView) goalDTO {
 	dto := goalDTO{
 		ID: v.ID, ProjectID: v.Project, Brief: v.Brief, State: v.State, Branch: v.Branch, Problem: v.Problem, Note: v.Note, Answer: v.Answer, Answered: v.Answered,
 		Plan: planDTO{Rationale: v.Plan.Rationale, Items: []planItemDTO{}, TeamNeeds: []teamNeedDTO{}}, Tasks: []goalTaskDTO{},
-		Total: v.Total, Merged: v.Merged, Cancelled: v.Cancelled, Landings: toLandingDTOs(v.Landings), Published: v.Published, Folders: append([]string{}, v.FolderRoots...), PlanWait: v.PlanWait,
+		Total: v.Total, Merged: v.Merged, Cancelled: v.Cancelled, Landings: toLandingDTOs(v.Landings), Published: v.Published, Folders: append([]string{}, v.FolderRoots...), PlanWait: v.PlanWait, PullRequest: v.PullRequest, ShipFailure: v.ShipFailure,
 		Auto: toGoalAutoDTO(v.Auto),
 	}
 	for _, need := range v.Plan.TeamNeeds {

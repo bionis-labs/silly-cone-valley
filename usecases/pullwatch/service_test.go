@@ -3,6 +3,7 @@ package pullwatch_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -162,7 +163,29 @@ func TestPoll_TheOwnersChoiceOfAutonomyIsInTheBriefing(t *testing.T) {
 	require.Len(t, said, 1)
 	require.Contains(t, said[0], "lets you act on this yourself")
 	require.Contains(t, said[0], "personas act on their pull requests without asking")
+	require.Contains(t, said[0], "pull_request_work")
+	require.Contains(t, said[0], "pushed to the pull request by the engine")
 	require.NotContains(t, said[0], "Do not start any work")
+}
+
+func TestBriefing_TheToolIsOfferedOnlyWhereTheOwnerLetsTheHostActAndTheEngineOnlyPushesWhereThePersonasMayAct(t *testing.T) {
+	t.Parallel()
+	events := []domain.PullEvent{{Kind: domain.EventChecksFailed, Pull: pull(nil)}}
+	cases := []struct {
+		settings           pullwatch.Settings
+		tool, push, refuse bool
+	}{
+		{pullwatch.Settings{Watch: true}, false, false, true},
+		{pullwatch.Settings{Watch: true, HostActs: true}, true, false, false},
+		{pullwatch.Settings{Watch: true, PersonasAct: true}, false, true, true},
+		{pullwatch.Settings{Watch: true, HostActs: true, PersonasAct: true}, true, true, false},
+	}
+	for _, c := range cases {
+		text := pullwatch.Briefing(events, c.settings)
+		require.Equal(t, c.tool, strings.Contains(text, "pull_request_work"), text)
+		require.Equal(t, c.push, strings.Contains(text, "pushed to the pull request by the engine"), text)
+		require.Equal(t, c.refuse, strings.Contains(text, "Do not start any work"), text)
+	}
 }
 
 func TestPoll_WatchingOffDoesNotLookAtGitHubAndForgetsTheBaseline(t *testing.T) {

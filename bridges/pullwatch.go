@@ -8,7 +8,9 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/config"
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/drivers/ghwatch"
+	"github.com/bionis-labs/silly-cone-valley/drivers/mcpgateway"
 	"github.com/bionis-labs/silly-cone-valley/drivers/prefsfile"
+	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 )
@@ -40,8 +42,34 @@ func newPullWatch(cfg config.Config, now func() time.Time, logger *slog.Logger, 
 	return pullwatch.New(prefsfile.NewPullWatch(cfg.PullWatchPath(), now, logger), ghwatch.New(cfg.Claude.Env, now), host, env).WithLogger(logger)
 }
 
-func (b *Bridges) startPullWatch(cfg config.Config, team hostTeam, logger *slog.Logger) {
+type pullPolicy struct{ watch *pullwatch.Service }
+
+func (p pullPolicy) settings(ctx context.Context) pullwatch.Settings {
+	settings, err := p.watch.Settings(ctx)
+	if err != nil {
+		return pullwatch.Settings{}
+	}
+	return settings
+}
+
+func (p pullPolicy) ShipPullRequestWork(ctx context.Context) bool { return p.settings(ctx).PersonasAct }
+
+func (p pullPolicy) HostActs(ctx context.Context) bool { return p.settings(ctx).HostActs }
+
+type pullWorker struct {
+	pullPolicy
+	goals *goal.Service
+}
+
+func (w pullWorker) SubmitOnPullRequest(ctx context.Context, address, brief string) (goal.GoalView, error) {
+	return w.goals.SubmitOnPullRequest(ctx, address, brief)
+}
+
+func (b *Bridges) startPullWatch(cfg config.Config, team hostTeam, toolbox *mcpgateway.Toolbox, logger *slog.Logger) {
 	b.PullWatch = newPullWatch(cfg, b.Environment.Now, logger, b.Environment, hostTeller{team: team, offer: b.Thread.Offer}).Start()
+	policy := pullPolicy{watch: b.PullWatch}
+	b.Integrate.WithPushPolicy(policy)
+	toolbox.WithPullWork(pullWorker{pullPolicy: policy, goals: b.Goal})
 	b.closers = append(b.closers, func() error {
 		b.PullWatch.Close()
 		return nil

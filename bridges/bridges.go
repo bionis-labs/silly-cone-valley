@@ -300,7 +300,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	if err := b.Roster.Bootstrap(ctx, team); err != nil {
 		return nil, errors.Join(fmt.Errorf("bridges: bootstrap the roster: %w", err), b.Close())
 	}
-	b.startPullWatch(cfg, store, logger)
+	b.startPullWatch(cfg, store, toolbox, logger)
 	logger.InfoContext(ctx, "bridges ready")
 	return b, nil
 }

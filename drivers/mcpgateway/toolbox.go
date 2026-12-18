@@ -33,6 +33,7 @@ type Toolbox struct {
 	progress  ProgressKeeper
 	sharer    Sharer
 	knowledge KnowledgeKeeper
+	puller    PullWorker
 }
 
 func NewToolbox(gateway *Gateway, port int) *Toolbox {

@@ -100,6 +100,8 @@ goal planning .goal.plan_wait string
 goal planning .goal.problem string
 goal planning .goal.project_id string
 goal planning .goal.published bool
+goal planning .goal.pull_request string
+goal planning .goal.ship_failure string
 goal planning .goal.state string
 goal planning .goal.tasks[] empty
 goal planning .goal.total number
@@ -144,6 +146,8 @@ goal ready .goal.plan_wait string
 goal ready .goal.problem string
 goal ready .goal.project_id string
 goal ready .goal.published bool
+goal ready .goal.pull_request string
+goal ready .goal.ship_failure string
 goal ready .goal.state string
 goal ready .goal.tasks[].attempts number
 goal ready .goal.tasks[].attention string
@@ -256,6 +260,8 @@ goal shipped .goal.plan_wait string
 goal shipped .goal.problem string
 goal shipped .goal.project_id string
 goal shipped .goal.published bool
+goal shipped .goal.pull_request string
+goal shipped .goal.ship_failure string
 goal shipped .goal.state string
 goal shipped .goal.tasks[].attempts number
 goal shipped .goal.tasks[].attention string
@@ -360,6 +366,8 @@ goals .goals[].plan_wait string
 goals .goals[].problem string
 goals .goals[].project_id string
 goals .goals[].published bool
+goals .goals[].pull_request string
+goals .goals[].ship_failure string
 goals .goals[].state string
 goals .goals[].tasks[] empty
 goals .goals[].tasks[].attempts number

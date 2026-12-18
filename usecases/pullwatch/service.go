@@ -254,12 +254,12 @@ func Briefing(events []domain.PullEvent, settings Settings) string {
 		b.WriteString("- " + e.Line() + "\n")
 	}
 	if settings.HostActs {
-		b.WriteString("\nThe owner lets you act on this yourself. Hand red checks and requested changes back to the persona who worked on that pull request, turn a review request into a review task for a reviewer, and tell the owner what you did.")
+		b.WriteString("\nThe owner lets you act on this yourself. For red checks, requested changes and merge conflicts on the owner's own pull requests, call pull_request_work with the pull request's address and a brief of what to fix: a persona does the work and it ends up on that pull request. Turn a review request into a review task for a reviewer. For anything else, ask the owner first. Tell the owner what you did.")
 	} else {
 		b.WriteString("\nDo not start any work on this yourself. Tell the owner what happened and wait for their go-ahead.")
 	}
 	if settings.PersonasAct {
-		b.WriteString("\nThe owner lets personas act on their pull requests without asking first.")
+		b.WriteString("\nThe owner lets personas act on their pull requests without asking first: a finished fix is pushed to the pull request by the engine, with no click from the owner.")
 	}
 	return b.String()
 }
