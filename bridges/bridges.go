@@ -53,6 +53,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
 	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
+	"github.com/bionis-labs/silly-cone-valley/usecases/pairing"
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
 	"github.com/bionis-labs/silly-cone-valley/usecases/progress"
 	"github.com/bionis-labs/silly-cone-valley/usecases/proposals"
@@ -168,6 +169,7 @@ type Bridges struct {
 	NotifyPrefs   *notifyprefs.Service
 	Appearance    *appearance.Service
 	Phones        *phones.Service
+	Pairing       *pairing.Service
 	Weather       *weather.Service
 	Update        *update.Service
 	PullWatch     *pullwatch.Service
@@ -179,6 +181,7 @@ type Bridges struct {
 	Environment run.Environment
 	closers     []func() error
 	phoneHost   *phoneHost
+	pairWire    *pairListener
 	decisions   goalDecisions
 	roomRecords *roomRecords
 	lede        *hostLede
@@ -193,6 +196,7 @@ type options struct {
 	clock  standup.Clock
 	holds  goal.Clock
 	web    webfetch.Network
+	pair   pairWiring
 }
 
 type Option func(*options)
@@ -219,6 +223,14 @@ func WithHoldClock(clock goal.Clock) Option {
 
 func WithStore(store Store) Option {
 	return func(o *options) { o.store = store }
+}
+
+func WithPairingListenAddress(addr string) Option {
+	return func(o *options) { o.pair.addr = addr }
+}
+
+func WithPairingProbe(probe pairing.Probe) Option {
+	return func(o *options) { o.pair.probe = probe }
 }
 
 func WithWebNetwork(network webfetch.Network) Option {
@@ -255,17 +267,17 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 		logger.WarnContext(ctx, "bridges: the engine settings file could not be read, the environment and the defaults apply", "error", err)
 	}
 	b.Roster.WithDefaultRuntime(func() domain.RuntimeKind { return b.Settings.Live().DefaultRuntime })
-	b.Run = b.withProviders(run.New(store, b.Runtime, b.Workspaces, b.Environment)).WithSettings(run.Settings{
+	b.Run = b.withProviders(run.New(store, b.Runtime, b.Workspaces, b.Environment).WithSettings(run.Settings{
 		EngineRoot: resolved(cfg.Root), Home: resolved(cfg.Home), SkillsRoot: cfg.SkillRunsDir(), Live: b.Settings.Live, Logger: logger, ResumeJitter: o.jitter, StartGap: o.gap,
 		FreshTasks:   freshTasks(cfg),
 		CompactTasks: compactTasks(cfg),
-	})
+	}))
 	b.Skills = newSkills(cfg, b.Roster, b.Environment.Now, logger, webfetch.New(o.web))
 	if err := b.Skills.Start(ctx); err != nil {
 		logger.WarnContext(ctx, "bridges: the shipped skills could not be written, runs start with the skills that are there", "error", err)
 	}
 	b.NotifyPrefs, b.Appearance = newNotifyPrefs(cfg, b.Environment.Now, logger), newAppearance(cfg, b.Environment.Now, logger)
-	b.Phones, b.phoneHost = newPhones(cfg)
+	b.Phones, b.phoneHost, b.Pairing, b.pairWire = newPhoneSide(cfg, o.pair)
 	b.Weather, b.Update = newWeather(cfg, b.Environment.Now, logger, webfetch.New(o.web)), newUpdate(b.Environment.Now, webfetch.New(o.web))
 	b.Run.WithSkills(b.Skills).WithColours(b.Appearance)
 	toolbox, stopGateway, err := mcpgateway.Launch(logger)
@@ -562,7 +574,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}
@@ -596,6 +608,8 @@ func (b *Bridges) DecisionsCaughtUp() <-chan struct{} { return b.decisions.caugh
 
 func (b *Bridges) Drain(ctx context.Context) error {
 	b.closeRuntimes()
+	b.Pairing.Close()
+	b.pairWire.wait()
 	b.Asks.Drain()
 	b.Confirmations.Drain()
 	b.Recheck.Close()

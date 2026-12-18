@@ -3,7 +3,11 @@ package phones_test
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -143,4 +147,42 @@ func TestAuthorize_AnEngineThatCouldNotBuildItsHostSaysSoAndWritesNothing(t *tes
 	require.True(t, ok)
 	require.Equal(t, "This engine cannot pair phones; the engine log says why.", conflict.Reason)
 	require.Empty(t, store.calls)
+}
+
+type slowStore struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (s *slowStore) Append(_ context.Context, line, blob string) (bool, error) {
+	s.mu.Lock()
+	seen := slices.Contains(s.lines, line)
+	s.mu.Unlock()
+	time.Sleep(20 * time.Millisecond)
+	if seen {
+		return false, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lines = append(s.lines, line)
+	return true, nil
+}
+
+func TestAuthorize_TwoCallsForTheSameKeyAtOnceWriteOneLine(t *testing.T) {
+	store := &slowStore{}
+	service := phones.New(store, fakeHost{phones.Host{Port: hostPort, Command: hostCmd}})
+	var added atomic.Int32
+	var group sync.WaitGroup
+	for range 2 {
+		group.Go(func() {
+			result, err := service.Authorize(t.Context(), input())
+			require.NoError(t, err)
+			if result.Added {
+				added.Add(1)
+			}
+		})
+	}
+	group.Wait()
+	require.Equal(t, []string{wantLine(t)}, store.lines)
+	require.EqualValues(t, 1, added.Load())
 }

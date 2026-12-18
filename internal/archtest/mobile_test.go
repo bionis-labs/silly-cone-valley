@@ -88,7 +88,7 @@ func TestMobile_ThePhoneSideClosureIsExactlyTheNamedSet(t *testing.T) {
 		}
 	}
 	got := slices.Sorted(maps.Keys(closure))
-	require.Equal(t, []string{"bridges/mobilelink", "cmd/scv-mobile", "domain", "drivers/mobile", "drivers/sshtunnel", "usecases/connect"}, got)
+	require.Equal(t, []string{"bridges/mobilelink", "cmd/scv-mobile", "domain", "drivers/mobile", "drivers/pairnet", "drivers/sshtunnel", "usecases/connect"}, got)
 	app := reachable(graph, "cmd/scv-mobile")
 	for _, forbidden := range []string{"bridges", "drivers/sqlite", "drivers/httpapi", "usecases/run", "drivers/claudecli"} {
 		require.Falsef(t, app[forbidden], "the phone app reaches %s, which belongs to the engine", forbidden)

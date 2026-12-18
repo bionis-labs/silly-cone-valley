@@ -11,6 +11,15 @@ export const SEE_PAIR = "See Pair this phone below.";
 export const PAIR_STEPS = "On your Mac, open Silly-Cone Valley, go to Settings, Phone, paste this key and choose Add this phone.";
 export const PAIR_AGAIN_ASK = "Make a new key for this phone? Your Mac will need the new key before this phone can connect again.";
 
+export const PAIR_HEADING = "Does your Mac show the same number?";
+export const PAIR_WAITING = "Waiting for your Mac. Choose It matches there, then allow the card.";
+
+export const pairingText = (name: string): string => `Connecting to ${name} to pair.`;
+
+export const groupCode = (code: string): string[] => (/^\d{6}$/.test(code) ? [code.slice(0, 3), code.slice(3)] : [code]);
+
+export const numberAnnouncement = (code: string): string => `The number is ${groupCode(code).map((group) => [...group].join(" ")).join(", ")}. ${PAIR_HEADING}`;
+
 export type Repair = "add-key" | "new-key" | null;
 
 export function parsePort(text: string): number | null {
@@ -81,6 +90,7 @@ export type Connections = { ready: Promise<void>; dropped: (fragment: string) =>
 export function mountConnections({ root, region, api, copy, fragment }: Deps): Connections {
   const known = new Map<string, Host>();
   const connectButtons = new Map<string, HTMLButtonElement>();
+  const pairButtons = new Map<string, HTMLButtonElement>();
 
   const announce = (text: string) => {
     region.textContent = "";
@@ -92,6 +102,10 @@ export function mountConnections({ root, region, api, copy, fragment }: Deps): C
   const hostsError = h("p", { class: "note", hidden: true });
   const empty = h("p", { class: "hint", hidden: true }, "No Macs saved yet. Add one below.");
   const list = h("ul", { class: "cards", "aria-labelledby": "hosts-heading" });
+
+  function lockPairs(activeId: string | null) {
+    for (const button of pairButtons.values()) button.disabled = activeId !== null;
+  }
 
   function setNote(note: HTMLElement, text: string) {
     note.textContent = text;
@@ -106,20 +120,28 @@ export function mountConnections({ root, region, api, copy, fragment }: Deps): C
     const note = h("p", { class: "note", hidden: true });
     const seePair = h("p", { class: "note", hidden: true }, SEE_PAIR);
     const connect = h("button", { type: "button", "data-kind": "primary", "aria-label": `Connect to ${host.name}` }, "Connect");
+    const pairHost = h("button", { type: "button", "data-kind": "secondary", "aria-label": `Pair with ${host.name}` }, "Pair");
     const remove = h("button", { type: "button", "data-kind": "quiet", "aria-label": `Remove ${host.name}` }, "Remove");
-    const actions = h("div", { class: "actions" }, connect, remove);
+    const actions = h("div", { class: "actions" }, connect, pairHost, remove);
     const confirmRemove = h("button", { type: "button", "data-kind": "danger", "aria-label": `Remove ${host.name}` }, "Remove");
     const keep = h("button", { type: "button", "data-kind": "quiet" }, "Keep");
     const ask = h("p", {}, removeAsk(host));
     const confirm = h("div", { class: "confirm", hidden: true }, ask, h("div", { class: "actions" }, confirmRemove, keep));
+    const keyHint = h("p", { class: "hint" }, keyNote(host));
+    const pairHeading = h("h4", { tabindex: "-1" }, PAIR_HEADING);
+    const codeLine = h("p", { class: "pair-code" });
+    const same = h("button", { type: "button", "data-kind": "primary" }, "Same number");
+    const different = h("button", { type: "button", "data-kind": "secondary" }, "Different number");
+    const pairing = h("div", { class: "pairing", hidden: true }, pairHeading, codeLine, h("div", { class: "actions" }, same, different));
     const card = h(
       "li",
       { class: "card", "data-host-id": host.id },
       h("h3", {}, host.name),
       h("p", { class: "address" }, addressLine(host)),
-      h("p", { class: "hint" }, keyNote(host)),
+      keyHint,
       actions,
       confirm,
+      pairing,
       note,
       seePair,
     );
@@ -128,6 +150,71 @@ export function mountConnections({ root, region, api, copy, fragment }: Deps): C
       connect.disabled = busy;
       remove.disabled = busy;
     };
+
+    const endPairing = (sentence: string) => {
+      pairing.hidden = true;
+      same.disabled = false;
+      different.disabled = false;
+      setNote(note, sentence);
+      announce(sentence);
+      setBusy(false);
+      lockPairs(null);
+      pairHost.focus();
+    };
+
+    const showCode = (code: string) => {
+      codeLine.replaceChildren(
+        ...groupCode(code).map((group) => h("span", { "aria-hidden": "true" }, group)),
+        h("span", { class: "visually-hidden" }, [...code].join(" ")),
+      );
+      pairing.hidden = false;
+      setNote(note, "");
+      announce(numberAnnouncement(code));
+      pairHeading.focus();
+    };
+
+    const refreshKeyNote = async () => {
+      const fresh = (await api.hosts().catch(() => [] as Host[])).find((item) => item.id === host.id);
+      if (fresh === undefined) return;
+      known.set(host.id, fresh);
+      keyHint.textContent = keyNote(fresh);
+    };
+
+    pairHost.addEventListener("click", async () => {
+      setBusy(true);
+      lockPairs(host.id);
+      seePair.hidden = true;
+      setNote(note, pairingText(host.name));
+      announce(pairingText(host.name));
+      let code: string;
+      try {
+        code = await api.pairBegin(host.id);
+      } catch (error) {
+        endPairing(sentenceOf(error));
+        return;
+      }
+      showCode(code);
+    });
+
+    const answer = async (match: boolean) => {
+      same.disabled = true;
+      different.disabled = true;
+      if (match) {
+        setNote(note, PAIR_WAITING);
+        announce(PAIR_WAITING);
+      }
+      let sentence: string;
+      try {
+        sentence = await api.pairFinish(match);
+      } catch (error) {
+        endPairing(sentenceOf(error));
+        return;
+      }
+      await refreshKeyNote();
+      endPairing(sentence);
+    };
+    same.addEventListener("click", () => void answer(true));
+    different.addEventListener("click", () => void answer(false));
 
     connect.addEventListener("click", async () => {
       setBusy(true);
@@ -178,6 +265,7 @@ export function mountConnections({ root, region, api, copy, fragment }: Deps): C
       }
       known.delete(host.id);
       connectButtons.delete(host.id);
+      pairButtons.delete(host.id);
       card.remove();
       refreshEmpty();
       announce(`Removed ${host.name}.`);
@@ -185,6 +273,7 @@ export function mountConnections({ root, region, api, copy, fragment }: Deps): C
     });
 
     connectButtons.set(host.id, connect);
+    pairButtons.set(host.id, pairHost);
     return card;
   }
 
@@ -380,6 +469,7 @@ export function mountConnections({ root, region, api, copy, fragment }: Deps): C
   );
 
   async function load() {
+    await api.pairCancel().catch(() => undefined);
     try {
       for (const host of await api.hosts()) addCard(host);
       refreshEmpty();

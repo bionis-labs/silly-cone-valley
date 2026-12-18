@@ -2,6 +2,7 @@ package phones
 
 import (
 	"context"
+	"sync"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
@@ -25,8 +26,9 @@ type HostFacts interface {
 }
 
 type Service struct {
-	store Store
-	host  HostFacts
+	store  Store
+	host   HostFacts
+	append sync.Mutex
 }
 
 func New(store Store, host HostFacts) *Service { return &Service{store: store, host: host} }
@@ -53,6 +55,8 @@ func (s *Service) Authorize(ctx context.Context, in Input) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	s.append.Lock()
+	defer s.append.Unlock()
 	added, err := s.store.Append(ctx, line, key.Blob())
 	if err != nil {
 		return Result{}, err

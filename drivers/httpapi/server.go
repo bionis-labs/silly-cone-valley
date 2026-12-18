@@ -30,6 +30,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
 	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
+	"github.com/bionis-labs/silly-cone-valley/usecases/pairing"
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
 	"github.com/bionis-labs/silly-cone-valley/usecases/progress"
 	"github.com/bionis-labs/silly-cone-valley/usecases/proposals"
@@ -92,6 +93,7 @@ type Options struct {
 	NotifyPrefs   *notifyprefs.Service
 	Appearance    *appearance.Service
 	Phones        *phones.Service
+	Pairing       *pairing.Service
 	Weather       *weather.Service
 	Update        *update.Service
 	PullWatch     *pullwatch.Service
@@ -128,6 +130,9 @@ func New(opts Options, port int) *Server {
 	origins := map[string]bool{"http://127.0.0.1:" + p: true}
 	s := &Server{opts: opts, sessions: newSessions(), hosts: hosts, origins: origins}
 	s.runStored = s.runConfirmed
+	if opts.Pairing != nil && opts.Confirmations != nil {
+		opts.Pairing.OnClosed(s.closePairingCards)
+	}
 	return s
 }
 
@@ -175,6 +180,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/skills/global", s.authenticated(http.HandlerFunc(s.globalSkillsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/skill/{id}", s.authenticated(http.HandlerFunc(s.skillSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/phone-host", s.authenticated(http.HandlerFunc(s.phoneHostSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/phone-pairing", s.authenticated(http.HandlerFunc(s.pairingSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/confirmations", s.authenticated(http.HandlerFunc(s.confirmationsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/rooms", s.authenticated(http.HandlerFunc(s.roomsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/room/{id}", s.authenticated(http.HandlerFunc(s.roomSnapshot)))

@@ -432,6 +432,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   };
   renderEngineSide();
   void store.refreshWeather();
+  void phone.load();
   void store.refreshGithub();
   const stopPrefs = prefs.subscribe(render);
   const stopStore = store.subscribe(renderEngineSide);
@@ -440,6 +441,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
     stopStore();
     unwatch();
     engine.stop();
+    phone.stop();
     notifications.stop();
   };
 }

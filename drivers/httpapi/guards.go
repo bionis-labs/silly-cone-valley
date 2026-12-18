@@ -37,6 +37,8 @@ func (s *Server) guardFacts(ctx context.Context, req commandRequest) (domain.Gua
 		return s.autoApprovalFacts(ctx, req)
 	case "phone.authorize_key":
 		return s.phoneFacts(req)
+	case "phone.pair_allow":
+		return s.pairingFacts(req)
 	}
 	return domain.GuardFacts{}, domain.ConfirmFacts{}, fmt.Errorf("httpapi: %s is in the guarded table but has no facts", req.Type)
 }

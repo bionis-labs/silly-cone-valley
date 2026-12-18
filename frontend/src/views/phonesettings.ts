@@ -3,12 +3,13 @@ import { announce, h } from "../dom.ts";
 import { addedText, phoneKeyFault, trimmedKey } from "../phonemodel.ts";
 import type { Store } from "../store.ts";
 import { settle } from "./confirmdialog.ts";
+import { createPairingBlock } from "./pairingsection.ts";
 import { settingsSection, toast } from "./ui.ts";
 
 const FIELD = "settings-phone-key";
 const PROBLEM = "settings-phone-problem";
 
-export function createPhoneSection(store: Store): { node: HTMLElement; render: () => void } {
+export function createPhoneSection(store: Store): { node: HTMLElement; render: () => void; load: () => Promise<void>; stop: () => void } {
   const field = h("textarea", { id: FIELD, rows: "3", autocomplete: "off", spellcheck: "false", "aria-describedby": PROBLEM });
   const add = h("button", { type: "submit", "data-kind": "primary", disabled: true }, "Add this phone");
   const problem = h("p", { class: "field-error", id: PROBLEM, hidden: true });
@@ -69,12 +70,16 @@ export function createPhoneSection(store: Store): { node: HTMLElement; render: (
   });
   field.addEventListener("input", check);
 
+  const pairing = createPairingBlock(store);
   const node = settingsSection(
     "settings-phone",
     "Phone",
+    h("h3", {}, "Pair with a number"),
+    pairing.node,
+    h("h3", {}, "Paste its key"),
     h("p", { class: "hint" }, "Adds one line to ~/.ssh/authorized_keys after you confirm it. The phone signs in over SSH."),
     form,
   );
   render();
-  return { node, render };
+  return { node, render, load: pairing.load, stop: pairing.stop };
 }

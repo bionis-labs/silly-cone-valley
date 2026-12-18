@@ -5,6 +5,9 @@ export interface Api {
   addHost(name: string, host: string, port: number, user: string): Promise<Host>;
   removeHost(id: string): Promise<void>;
   connect(id: string): Promise<void>;
+  pairBegin(id: string): Promise<string>;
+  pairFinish(match: boolean): Promise<string>;
+  pairCancel(): Promise<void>;
   pairingKey(): Promise<string>;
   pairAgain(): Promise<void>;
   keyInvalidated(): Promise<boolean>;
@@ -26,6 +29,9 @@ export const wailsApi: Api = {
   addHost: async (name, host, port, user) => hostOf(await call<WireHost>("AddHost", name, host, port, user)),
   removeHost: (id) => call("RemoveHost", id),
   connect: (id) => call("Connect", id),
+  pairBegin: (id) => call("PairBegin", id),
+  pairFinish: (match) => call("PairFinish", match),
+  pairCancel: () => call("PairCancel"),
   pairingKey: () => call("PairingKey"),
   pairAgain: () => call("PairAgain"),
   keyInvalidated: () => call("KeyInvalidated"),

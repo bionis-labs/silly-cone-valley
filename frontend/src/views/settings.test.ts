@@ -249,7 +249,7 @@ test("the words are plain: sentence case labels, no exclamation marks, no money,
   const words = host.textContent;
   assert.doesNotMatch(words, /!/);
   assert.doesNotMatch(words, /\$|dollar|price|cost|cap\b|budget/i);
-  assert.deepEqual(host.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Reset to Blue", "Make text smaller", "Make text larger", "Reset text size", "Check again", "Pause new runs", "Save", "Turn off", "Add this phone"]);
+  assert.deepEqual(host.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Reset to Blue", "Make text smaller", "Make text larger", "Reset text size", "Check again", "Pause new runs", "Save", "Turn off", "Pair a phone", "Add this phone"]);
   for (const label of [...host.find("label"), ...host.find("legend"), ...host.find("h2")]) assert.match(label.textContent.replace(/(?<=.)Floor/, "floor").replace("GitHub", "Github"), /^[A-Z][^A-Z]*$/, label.textContent);
 });
 

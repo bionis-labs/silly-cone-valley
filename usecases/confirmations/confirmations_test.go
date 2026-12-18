@@ -336,3 +336,34 @@ func TestSweep_AConfirmationForACardThatClosedIsClosedAndOneWithoutACardWaits(t 
 	_, _, late := r.svc.Decide(t.Context(), card.ID.String(), "allow", r.pushes("x", nil))
 	require.Equal(t, confirmations.CardClosed, refusalOf(t, late))
 }
+
+func TestShut_OnlyTheOpenConfirmationsThatMatchAreClosedWithTheGivenReason(t *testing.T) {
+	r := newRig(t)
+	first := r.park(t, request("k1", "g1"))
+	second := r.park(t, request("k2", "g2"))
+	decided := r.park(t, request("k3", "g3"))
+	_, _, err := r.svc.Decide(t.Context(), decided.ID.String(), "deny", nil)
+	require.NoError(t, err)
+
+	err = r.svc.Shut(t.Context(), func(c domain.Confirmation) bool { return c.Command == "goal.ship" && c.Payload != second.Payload }, "Closed by test.")
+	require.NoError(t, err)
+
+	list, err := r.svc.List(t.Context())
+	require.NoError(t, err)
+	var open []domain.ConfirmationID
+	for _, c := range list.Open {
+		open = append(open, c.ID)
+	}
+	require.Equal(t, []domain.ConfirmationID{second.ID}, open)
+	closed, err := r.store.GetConfirmation(t.Context(), first.ID)
+	require.NoError(t, err)
+	require.Equal(t, domain.ConfirmationClosed, closed.State)
+	require.Equal(t, domain.ConfirmationShut, closed.Outcome)
+	require.Equal(t, "Closed by test.", closed.Reason)
+	_, _, err = r.svc.Decide(t.Context(), first.ID.String(), "allow", r.pushes(`{}`, nil))
+	require.ErrorIs(t, err, domain.ErrConflict)
+	require.Zero(t, r.runs.Load())
+	denied, err := r.store.GetConfirmation(t.Context(), decided.ID)
+	require.NoError(t, err)
+	require.Equal(t, domain.ConfirmationDenied, denied.State)
+}

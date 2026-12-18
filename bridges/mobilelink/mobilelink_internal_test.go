@@ -270,7 +270,7 @@ func TestMobilePage_AnAddressItCannotReadIsRefusedWithoutEchoingIt(t *testing.T)
 func TestMobileConnector_PairAgainOnTheRealServiceMakesANewKeyAndKeepsTheHosts(t *testing.T) {
 	file := mobile.NewHostFile(t.TempDir())
 	vault := mobile.NewFakeVault()
-	service := connect.New(file, NewMobileLink(vault, &fakePins{}, nil), NewPairingVault(vault))
+	service := connect.New(file, NewMobileLink(vault, &fakePins{}, nil), NewPairingVault(vault), NewPairer())
 	connector := NewMobileConnector(service, file)
 	_, err := connector.AddHost(t.Context(), "Home Mac", "home.example", 22, "alex")
 	require.NoError(t, err)

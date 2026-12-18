@@ -17,7 +17,7 @@ const (
 func TestDesign_OnlyTheOwnersAPIAndItsWiringReachThePhoneKeyService(t *testing.T) {
 	t.Parallel()
 	allowed := func(rel string) bool {
-		return strings.HasPrefix(rel, "usecases/phones/") || strings.HasPrefix(rel, "drivers/httpapi/") || rel == "bridges/phones.go" || rel == "bridges/bridges.go"
+		return strings.HasPrefix(rel, "usecases/phones/") || strings.HasPrefix(rel, "usecases/pairing/") || strings.HasPrefix(rel, "drivers/httpapi/") || rel == "bridges/phones.go" || rel == "bridges/pairing.go" || rel == "bridges/bridges.go"
 	}
 	var importers []string
 	for _, f := range production(loadSources(t)) {

@@ -9,9 +9,24 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
 
-const connectLimit = 2 * time.Minute
+const (
+	connectLimit   = 2 * time.Minute
+	pairBeginLimit = 30 * time.Second
+)
 
 var errShuttingDown = errors.New("The app is closing.")
+
+const pairKeyReplaced = "This Mac's saved host key was replaced with the one it showed."
+
+var pairStatusSentences = map[domain.PairStatus]string{
+	domain.PairAdded:    "Added. Tap Connect.",
+	domain.PairAlready:  "This phone was already added. Tap Connect.",
+	domain.PairDeclined: "Your Mac declined this phone. Nothing was added.",
+	domain.PairFailed:   "The Mac could not add this phone's key. Add it by hand with Show this phone's key.",
+	domain.PairExpired:  "The pairing window on the Mac ended before it added this phone. Pair again.",
+	domain.PairNoAnswer: "The Mac did not answer, so this phone may not be added yet. Check Settings, Phone on the Mac, or add the key by hand.",
+	domain.PairNoMatch:  "Nothing was added. Pairing stopped.",
+}
 
 var errNavigate = errors.New("The app could not open the Mac's page.")
 
@@ -22,6 +37,9 @@ type Connector interface {
 	Connect(ctx context.Context, id domain.HostID) (string, error)
 	PairingKey(ctx context.Context) (string, error)
 	PairAgain(ctx context.Context) error
+	PairBegin(ctx context.Context, id domain.HostID) (string, error)
+	PairFinish(ctx context.Context, match bool) (domain.PairOutcome, error)
+	PairCancel()
 	DisconnectAll()
 }
 
@@ -85,6 +103,22 @@ func (s *Service) PairAgain() error {
 	return s.connector.PairAgain(ctx)
 }
 
+func (s *Service) PairBegin(id string) (string, error) {
+	ctx, cancel := context.WithTimeout(s.lifetime, pairBeginLimit)
+	defer cancel()
+	return s.connector.PairBegin(ctx, domain.HostID(id))
+}
+
+func (s *Service) PairFinish(match bool) (string, error) {
+	outcome, err := s.connector.PairFinish(s.lifetime, match)
+	if err != nil {
+		return "", err
+	}
+	return pairSentence(outcome), nil
+}
+
+func (s *Service) PairCancel() { s.connector.PairCancel() }
+
 func (s *Service) Connect(id string) error {
 	ctx, cancel := context.WithTimeout(s.lifetime, connectLimit)
 	defer cancel()
@@ -99,6 +133,14 @@ func (s *Service) Connect(id string) error {
 }
 
 func (s *Service) KeyInvalidated() bool { return s.vault.Invalidated(s.lifetime) }
+
+func pairSentence(outcome domain.PairOutcome) string {
+	sentence := pairStatusSentences[outcome.Status]
+	if outcome.PinReplaced {
+		sentence += " " + pairKeyReplaced
+	}
+	return sentence
+}
 
 func viewOf(h domain.SavedHost) HostView {
 	return HostView{ID: h.ID().String(), Name: h.Name(), Address: h.Address(), User: h.User(), Pinned: h.HostKey() != ""}

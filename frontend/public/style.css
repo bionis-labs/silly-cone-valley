@@ -975,6 +975,11 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .bust[data-state="waiting"] { --st: var(--signal); }
 .bust[data-state="done"] { --st: var(--success); }
 
+.pairing { display: grid; gap: 0.5rem; justify-items: start; }
+.pairing p { margin: 0; }
+.pair-status:focus { outline: none; }
+.pair-code { display: flex; gap: 1.25rem; font: 700 2.5rem/1.1 var(--mono); letter-spacing: 0.08em; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.pair-left { font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 @media (max-width: 62rem) {

@@ -19,6 +19,7 @@ type Hosts interface {
 	List(ctx context.Context) ([]domain.SavedHost, error)
 	Save(ctx context.Context, h domain.SavedHost) error
 	Remove(ctx context.Context, id domain.HostID) error
+	KeepOrSetPin(ctx context.Context, id domain.HostID, offered []string) (replaced bool, err error)
 }
 
 type Link interface {
@@ -33,14 +34,17 @@ type Vault interface {
 }
 
 type Service struct {
-	hosts Hosts
-	link  Link
-	vault Vault
-	mu    sync.Mutex
+	hosts  Hosts
+	link   Link
+	vault  Vault
+	pairer Pairer
+	mu     sync.Mutex
+	pairMu sync.Mutex
+	pair   *pairSession
 }
 
-func New(hosts Hosts, link Link, vault Vault) *Service {
-	return &Service{hosts: hosts, link: link, vault: vault}
+func New(hosts Hosts, link Link, vault Vault, pairer Pairer) *Service {
+	return &Service{hosts: hosts, link: link, vault: vault, pairer: pairer}
 }
 
 func (s *Service) AddHost(ctx context.Context, name, host string, port int, user string) (domain.SavedHost, error) {
@@ -70,6 +74,7 @@ func (s *Service) AddHost(ctx context.Context, name, host string, port int, user
 }
 
 func (s *Service) RemoveHost(ctx context.Context, id domain.HostID) error {
+	s.abandonPairOf(id)
 	s.link.Down(id)
 	return s.hosts.Remove(ctx, id)
 }
@@ -90,7 +95,10 @@ func (s *Service) Connect(ctx context.Context, id domain.HostID) (string, error)
 	return pageURL, nil
 }
 
-func (s *Service) DisconnectAll() { s.link.DownAll() }
+func (s *Service) DisconnectAll() {
+	s.PairCancel()
+	s.link.DownAll()
+}
 
 func (s *Service) PinnedKey(ctx context.Context, id domain.HostID) (string, bool) {
 	s.mu.Lock()
@@ -137,6 +145,7 @@ func (s *Service) PairingKey(ctx context.Context) (string, error) {
 }
 
 func (s *Service) PairAgain(ctx context.Context) error {
+	s.PairCancel()
 	s.link.DownAll()
 	return s.vault.Reset(ctx)
 }

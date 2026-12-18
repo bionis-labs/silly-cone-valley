@@ -208,3 +208,65 @@ func TestHostFile_ConcurrentSavesAreAllKept(t *testing.T) {
 	require.Len(t, listed, 20)
 	require.Equal(t, []string{"hosts.json"}, r.names(t))
 }
+
+const (
+	pinEd25519 = "ssh-ed25519 SHA256:O8Z0tUIsDnYGwoW5D0FkQvJm3Zl3XhlcJ0vWb5Rk7aA"
+	pinECDSA   = "ecdsa-sha2-nistp256 SHA256:5mMkFhtI3aE6mEGyYC3c1iL3w2Qc3WjB1l2iY9m0vXs"
+	pinStale   = "ssh-rsa SHA256:Zk3a9nF0kYw1g1xH4lWq2l0PzXr0uQ2m5oJ8dN7bT1c"
+)
+
+func TestHostFile_KeepOrSetPin_ASavedPinThatIsOfferedStaysEvenWhenItIsNotTheFirst(t *testing.T) {
+	r := newHostRig(t)
+	home := savedHost(t, "Home Mac", "home.example", 22, 41000).WithHostKey(pinECDSA)
+	require.NoError(t, r.file.Save(t.Context(), home))
+
+	replaced, err := r.file.KeepOrSetPin(t.Context(), home.ID(), []string{pinEd25519, pinECDSA})
+
+	require.NoError(t, err)
+	require.False(t, replaced)
+	listed, _ := r.file.List(t.Context())
+	require.Equal(t, pinECDSA, listed[0].HostKey())
+}
+
+func TestHostFile_KeepOrSetPin_AHostWithNoPinTakesTheFirstOfferedWithoutSayingReplaced(t *testing.T) {
+	r := newHostRig(t)
+	home := savedHost(t, "Home Mac", "home.example", 22, 41000)
+	require.NoError(t, r.file.Save(t.Context(), home))
+
+	replaced, err := r.file.KeepOrSetPin(t.Context(), home.ID(), []string{pinEd25519, pinECDSA})
+
+	require.NoError(t, err)
+	require.False(t, replaced)
+	listed, _ := r.file.List(t.Context())
+	require.Equal(t, pinEd25519, listed[0].HostKey())
+}
+
+func TestHostFile_KeepOrSetPin_ASavedPinInNoneOfTheOfferedIsReplacedAndSaidSo(t *testing.T) {
+	r := newHostRig(t)
+	home := savedHost(t, "Home Mac", "home.example", 22, 41000).WithHostKey(pinStale)
+	other := savedHost(t, "Office Mac", "office.example", 22, 41001).WithHostKey(pinStale)
+	require.NoError(t, r.file.Save(t.Context(), home))
+	require.NoError(t, r.file.Save(t.Context(), other))
+
+	replaced, err := r.file.KeepOrSetPin(t.Context(), home.ID(), []string{pinEd25519, pinECDSA})
+
+	require.NoError(t, err)
+	require.True(t, replaced)
+	listed, _ := r.file.List(t.Context())
+	require.Equal(t, pinEd25519, listed[0].HostKey())
+	require.Equal(t, pinStale, listed[1].HostKey())
+	require.Equal(t, 41000, listed[0].ProxyPort())
+}
+
+func TestHostFile_KeepOrSetPin_RefusesAnUnknownHostAndAnEmptyOffer(t *testing.T) {
+	r := newHostRig(t)
+	home := savedHost(t, "Home Mac", "home.example", 22, 41000).WithHostKey(pinStale)
+	require.NoError(t, r.file.Save(t.Context(), home))
+
+	_, err := r.file.KeepOrSetPin(t.Context(), "nope", []string{pinEd25519})
+	require.ErrorIs(t, err, domain.ErrNotFound)
+	_, err = r.file.KeepOrSetPin(t.Context(), home.ID(), nil)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	listed, _ := r.file.List(t.Context())
+	require.Equal(t, pinStale, listed[0].HostKey())
+}

@@ -97,6 +97,26 @@ func (f *HostFile) Remove(ctx context.Context, id domain.HostID) error {
 	})
 }
 
+func (f *HostFile) KeepOrSetPin(ctx context.Context, id domain.HostID, offered []string) (replaced bool, err error) {
+	if len(offered) == 0 {
+		return false, &domain.ValidationError{Field: "host keys", Reason: "At least one offered host key is required."}
+	}
+	err = f.change(ctx, func(saved []domain.SavedHost) ([]domain.SavedHost, error) {
+		i := slices.IndexFunc(saved, func(s domain.SavedHost) bool { return s.ID() == id })
+		if i < 0 {
+			return nil, domain.NotFound("saved host", id)
+		}
+		pin, changedPin := domain.PairPinKept(saved[i].HostKey(), offered)
+		replaced = changedPin
+		if pin == saved[i].HostKey() {
+			return nil, nil
+		}
+		saved[i] = saved[i].WithHostKey(pin)
+		return saved, nil
+	})
+	return replaced, err
+}
+
 func (f *HostFile) change(ctx context.Context, edit func([]domain.SavedHost) ([]domain.SavedHost, error)) error {
 	if err := ctx.Err(); err != nil {
 		return err

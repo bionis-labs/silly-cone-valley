@@ -25,6 +25,7 @@ type fakeHosts struct {
 	mu      sync.Mutex
 	hosts   []domain.SavedHost
 	saveErr error
+	keepErr error
 	events  *[]string
 }
 
@@ -48,6 +49,22 @@ func (f *fakeHosts) Save(_ context.Context, h domain.SavedHost) error {
 	}
 	f.hosts = append(f.hosts, h)
 	return nil
+}
+
+func (f *fakeHosts) KeepOrSetPin(_ context.Context, id domain.HostID, offered []string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.keepErr != nil {
+		return false, f.keepErr
+	}
+	for i, h := range f.hosts {
+		if h.ID() == id {
+			kept, replaced := domain.PairPinKept(h.HostKey(), offered)
+			f.hosts[i] = h.WithHostKey(kept)
+			return replaced, nil
+		}
+	}
+	return false, domain.NotFound("saved host", id)
 }
 
 func (f *fakeHosts) Remove(_ context.Context, id domain.HostID) error {
@@ -99,14 +116,15 @@ type world struct {
 	hosts  *fakeHosts
 	link   *fakeLink
 	vault  *fakeVault
+	pairer *fakePairer
 	events *[]string
 	svc    *connect.Service
 }
 
 func newWorld() world {
 	events := &[]string{}
-	w := world{hosts: &fakeHosts{events: events}, link: &fakeLink{events: events}, vault: &fakeVault{key: keyLine, events: events}, events: events}
-	w.svc = connect.New(w.hosts, w.link, w.vault)
+	w := world{hosts: &fakeHosts{events: events}, link: &fakeLink{events: events}, vault: &fakeVault{key: keyLine, events: events}, pairer: newFakePairer(), events: events}
+	w.svc = connect.New(w.hosts, w.link, w.vault, w.pairer)
 	return w
 }
 
@@ -124,7 +142,7 @@ func TestAddHost_TwoHostsGetTwoPortsFromFortyOneThousandAndKeepThemAfterAReload(
 	require.Equal(t, firstTry, first.ProxyPort())
 	require.Equal(t, firstTry+1, second.ProxyPort())
 
-	reloaded := connect.New(w.hosts, w.link, w.vault)
+	reloaded := connect.New(w.hosts, w.link, w.vault, w.pairer)
 	third, err := reloaded.AddHost(t.Context(), "Lab Mac", "lab.example", 22, "alex")
 	require.NoError(t, err)
 	require.Equal(t, firstTry+2, third.ProxyPort())

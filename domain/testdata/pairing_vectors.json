@@ -1,0 +1,103 @@
+[
+  {
+    "name": "one ed25519 pin",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOt9MWX3B5jhe+ORlGNpp6kDM/MrsPwrDCzQJ4WuuBLrUqP1Ahi1/S7LGerBG8JE1wn5n2c8PZznQ+c2o0fLulc= pair-test-1",
+    "phone_nonce": "f55ff16f66f43360266b95db6f8fec01",
+    "mac_nonce": "7dc96f776c8423e57a2785489a3f9c43",
+    "user": "richard",
+    "pins": [
+      "ssh-ed25519 SHA256:MxEu4U7kacPrUv6QMi7IHdQEoAk9Vlptcc53y8gSTjs"
+    ],
+    "commit": "a5ea50938fed257bdb0da9c1d4c454c2924cdf15a3ca2def807679499d7cc76d",
+    "code": "390540"
+  },
+  {
+    "name": "three pins best first",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCPviDb7fmDZFQwzF+QELx9yphYpZ4MEd7zWwqkubPkKPO+r9FElquvaeQ0SjoRjca1osZH8IiQobdwHjwVGUUI= pair-test-2",
+    "phone_nonce": "2c3a4249d77070058649dbd822dcaf79",
+    "mac_nonce": "4814d92093ac8a0f4a2163ab87dee509",
+    "user": "richard",
+    "pins": [
+      "ssh-ed25519 SHA256:MxEu4U7kacPrUv6QMi7IHdQEoAk9Vlptcc53y8gSTjs",
+      "ecdsa-sha2-nistp256 SHA256:+Zj+Bq+gz75z4ESdwrFpgwnhtXFJYPAnsoWDErFSwnU",
+      "ssh-rsa SHA256:l/tfhTi4n2wazP0Zg2tlpzth+8Lgy/hLuFig//o/FZI"
+    ],
+    "commit": "75d17b3c1847c109def8cee2a46097ed287cadb76b5cd391d5aba62de6ee8bc6",
+    "code": "818468"
+  },
+  {
+    "name": "same inputs, key line with no comment",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOt9MWX3B5jhe+ORlGNpp6kDM/MrsPwrDCzQJ4WuuBLrUqP1Ahi1/S7LGerBG8JE1wn5n2c8PZznQ+c2o0fLulc=",
+    "phone_nonce": "f55ff16f66f43360266b95db6f8fec01",
+    "mac_nonce": "7dc96f776c8423e57a2785489a3f9c43",
+    "user": "richard",
+    "pins": [
+      "ssh-ed25519 SHA256:MxEu4U7kacPrUv6QMi7IHdQEoAk9Vlptcc53y8gSTjs"
+    ],
+    "commit": "a5ea50938fed257bdb0da9c1d4c454c2924cdf15a3ca2def807679499d7cc76d",
+    "code": "390540"
+  },
+  {
+    "name": "different user",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOt9MWX3B5jhe+ORlGNpp6kDM/MrsPwrDCzQJ4WuuBLrUqP1Ahi1/S7LGerBG8JE1wn5n2c8PZznQ+c2o0fLulc= pair-test-1",
+    "phone_nonce": "f55ff16f66f43360266b95db6f8fec01",
+    "mac_nonce": "7dc96f776c8423e57a2785489a3f9c43",
+    "user": "dinesh",
+    "pins": [
+      "ssh-ed25519 SHA256:MxEu4U7kacPrUv6QMi7IHdQEoAk9Vlptcc53y8gSTjs"
+    ],
+    "commit": "a5ea50938fed257bdb0da9c1d4c454c2924cdf15a3ca2def807679499d7cc76d",
+    "code": "201928"
+  },
+  {
+    "name": "pins in the other order",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCPviDb7fmDZFQwzF+QELx9yphYpZ4MEd7zWwqkubPkKPO+r9FElquvaeQ0SjoRjca1osZH8IiQobdwHjwVGUUI= pair-test-2",
+    "phone_nonce": "2c3a4249d77070058649dbd822dcaf79",
+    "mac_nonce": "4814d92093ac8a0f4a2163ab87dee509",
+    "user": "richard",
+    "pins": [
+      "ssh-rsa SHA256:l/tfhTi4n2wazP0Zg2tlpzth+8Lgy/hLuFig//o/FZI",
+      "ecdsa-sha2-nistp256 SHA256:+Zj+Bq+gz75z4ESdwrFpgwnhtXFJYPAnsoWDErFSwnU",
+      "ssh-ed25519 SHA256:MxEu4U7kacPrUv6QMi7IHdQEoAk9Vlptcc53y8gSTjs"
+    ],
+    "commit": "75d17b3c1847c109def8cee2a46097ed287cadb76b5cd391d5aba62de6ee8bc6",
+    "code": "781496"
+  },
+  {
+    "name": "third key, two pins",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBELIO9hElMpgUu0b4Vdjq8hHCdXPYRKHykoKynIliwz+hlhPADRE8pDJU8q6yisHbKnaANuRBshl9hB10EQab+0= pair-test-3",
+    "phone_nonce": "f46dd28a5499d8efef0b8fb8ee1ec1c5",
+    "mac_nonce": "76a8277347f52530e1cf979175a17898",
+    "user": "gilfoyle",
+    "pins": [
+      "ecdsa-sha2-nistp256 SHA256:+Zj+Bq+gz75z4ESdwrFpgwnhtXFJYPAnsoWDErFSwnU",
+      "ssh-rsa SHA256:l/tfhTi4n2wazP0Zg2tlpzth+8Lgy/hLuFig//o/FZI"
+    ],
+    "commit": "e9e460c385e6eb4f34b9b1d6861bc5f20be4eff0a7a8b019f014b5389b2f316e",
+    "code": "915790"
+  },
+  {
+    "name": "long user",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBELIO9hElMpgUu0b4Vdjq8hHCdXPYRKHykoKynIliwz+hlhPADRE8pDJU8q6yisHbKnaANuRBshl9hB10EQab+0= pair-test-3",
+    "phone_nonce": "4539e4b4889079c2a00afeae0bfc1439",
+    "mac_nonce": "486bacc5c2d8a71a73d51bf8e522deaa",
+    "user": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pins": [
+      "ecdsa-sha2-nistp256 SHA256:6VkMBM6lS+t2mpYUhYMXZgU4mzo4CRYvL9Y5K0P7g4I"
+    ],
+    "commit": "cc92488b0cf239de7f53d0ed2d4fa94af39dba6ae20e36209de9bcd23f1d6de8",
+    "code": "155478"
+  },
+  {
+    "name": "swapped nonces",
+    "key": "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOt9MWX3B5jhe+ORlGNpp6kDM/MrsPwrDCzQJ4WuuBLrUqP1Ahi1/S7LGerBG8JE1wn5n2c8PZznQ+c2o0fLulc= pair-test-1",
+    "phone_nonce": "7dc96f776c8423e57a2785489a3f9c43",
+    "mac_nonce": "f55ff16f66f43360266b95db6f8fec01",
+    "user": "richard",
+    "pins": [
+      "ssh-ed25519 SHA256:MxEu4U7kacPrUv6QMi7IHdQEoAk9Vlptcc53y8gSTjs"
+    ],
+    "commit": "25fc0b3d60d050344b60a8ef898747204ec6ad5a76137f08060d42f79bf6c815",
+    "code": "588652"
+  }
+]

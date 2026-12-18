@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { ApiError, approveTask, authorizePhone, decideApproval, decideConfirmation, fetchConfirmations, messageOf, moveTask, setAutoApproval, shipGoal } from "./api.ts";
+import { ApiError, approveTask, allowPairing, authorizePhone, decideApproval, decideConfirmation, fetchConfirmations, messageOf, moveTask, setAutoApproval, shipGoal } from "./api.ts";
 import { confirmationWire, parked } from "./testing/confirmkit.ts";
 import { installPage } from "./testing/pageenv.ts";
 
@@ -18,13 +18,14 @@ const calls: Record<string, () => Promise<unknown>> = {
   "approval.decide": () => decideApproval({ approval_id: "a", decision: "allow", note: "" }, key),
   "goal.ship": () => shipGoal("g"),
   "phone.authorize_key": () => authorizePhone({ port: 52000, command: "/Users/alex/.scv/bin/phone-gate" }, "ecdsa-sha2-nistp256 AAAA"),
+  "phone.pair_allow": () => allowPairing({ port: 52000, command: "/Users/alex/.scv/bin/phone-gate" }, { session: "s1", code: "482913" }),
   "project.set_auto_approval": () => setAutoApproval("j", { on: true, max_items: 4, max_size: "M", kinds: ["code", "document"], hold_seconds: 30 }, key),
   "task.approve": () => approveTask("t"),
 };
 
 test("the table of calls covers exactly the engine's guarded commands, so a new guarded command fails here until it has a wrapper that can return a confirmation", () => {
   assert.deepEqual(Object.keys(calls).sort(), [...golden].sort());
-  assert.equal(golden.length, 5);
+  assert.equal(golden.length, 6);
 });
 
 for (const command of golden) {

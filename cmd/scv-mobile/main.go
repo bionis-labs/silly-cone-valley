@@ -61,7 +61,7 @@ func wire(p platform) *mobile.Service {
 			slog.Warn("scv-mobile: the connection page could not be opened after a drop", "host", id, "error", err)
 		}
 	})
-	service := connect.New(hosts, link, mobilelink.NewPairingVault(p.vault))
+	service := connect.New(hosts, link, mobilelink.NewPairingVault(p.vault), mobilelink.NewPairer())
 	pins.service.Store(service)
 	return mobile.NewService(mobilelink.NewMobileConnector(service, hosts), p.nav, p.vault)
 }

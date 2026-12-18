@@ -6,6 +6,7 @@ import { parseShare, parseShareList, type Share, type ShareList } from "./sharem
 import { parseAsk, parseAskList, type Ask, type AskCard, type AnswerPayload, type AskList } from "./askmodel.ts";
 import { parseConfirmationList, parseRequired, type Confirmation, type ConfirmationList, type Decision } from "./confirmmodel.ts";
 import type { NotifyPrefs, NotifySnapshot } from "./notifymodel.ts";
+import type { PairingWire } from "./pairingmodel.ts";
 import { bulkPayload, payloadOf, type BulkProgress, type BulkResult, type BulkReview, type BulkScope, type GlobalSkills, type SkillDetail, type SkillInfo, type SkillPersona, type SkillRequest, type SkillReview, type SkillsSnapshot } from "./skillsmodel.ts";
 import type { Look } from "./voxel.js";
 
@@ -378,7 +379,7 @@ type CommandType =
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
-  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.authorize_key" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
+  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.authorize_key" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.ready_pull_request" | "goal.merge_pull_request" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
@@ -733,6 +734,17 @@ export async function fetchPhoneHost(): Promise<PhoneHost> {
 }
 
 export const authorizePhone = (host: PhoneHost, publicKey: string) => guarded<{ added: boolean }>("phone.authorize_key", { public_key: publicKey, port: host.port, command: host.command });
+
+export async function fetchPhonePairing(): Promise<PairingWire> {
+  return (await send("/api/v1/snapshot/phone-pairing")).json();
+}
+
+export const startPairing = () => guarded<PairingWire>("phone.pair_start");
+
+export const cancelPairing = () => guarded<PairingWire>("phone.pair_cancel");
+
+export const allowPairing = (host: PhoneHost, pairing: { session: string; code: string }) =>
+  guarded<{ added: boolean }>("phone.pair_allow", { session: pairing.session, code: pairing.code, port: host.port, command: host.command });
 
 export async function fetchCity(project: string): Promise<CityWire> {
   return (await send(`/api/v1/snapshot/city?${new URLSearchParams({ project })}`)).json();

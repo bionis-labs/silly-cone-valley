@@ -285,6 +285,26 @@ func (s *Service) Sweep(ctx context.Context) error {
 	return nil
 }
 
+func (s *Service) Shut(ctx context.Context, match func(domain.Confirmation) bool, reason string) error {
+	snap, err := s.repo.Confirmations(ctx, 0)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, c := range snap.Live {
+		if c.State != domain.ConfirmationOpen || !match(c) {
+			continue
+		}
+		unlock := s.lock(c.ID)
+		_, err := s.repo.UpdateConfirmation(ctx, c.ID, func(current domain.Confirmation) (domain.Confirmation, []domain.Event, error) {
+			return current.Finish(domain.ConfirmationShut, reason, s.env.Now())
+		})
+		unlock()
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
 func closesCards(e domain.Event) bool {
 	switch e.(type) {
 	case domain.ApprovalDecided, domain.ApprovalExpired, domain.RunEnded:

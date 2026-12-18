@@ -90,6 +90,7 @@ type harness struct {
 
 	phoneHome string
 	phoneHost *phoneHostStub
+	pair      *pairRig
 }
 
 type approvalCards struct{ run *run.Service }
@@ -202,10 +203,12 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	phoneHome := t.TempDir()
 	phoneHost := &phoneHostStub{}
 	phoneHost.set(phones.Host{Port: ln.Addr().(*net.TCPAddr).Port, Command: phoneCommand})
+	phoneKeys := phones.New(sshfile.New(phoneHome), phoneHost)
+	pair := newPairRig(phoneKeys)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- httpapi.Serve(ctx, ln, httpapi.Options{Confirmations: confirmSvc, Phones: phones.New(sshfile.New(phoneHome), phoneHost),
+		done <- httpapi.Serve(ctx, ln, httpapi.Options{Confirmations: confirmSvc, Phones: phoneKeys, Pairing: pair.service,
 			Roster: rosterSvc, Run: runSvc, Runtimes: map[domain.RuntimeKind]httpapi.RuntimeSource{domain.RuntimeClaude: {Check: claudeSvc}}, Audit: audit.New(chain, chain), FirstRun: firstrun.New(store, time.Now), Owner: owner.New(store, time.Now), Task: taskSvc, Work: workSvc, Footprint: footprintSvc, Folders: folders.New(folderfs.New(), nil, foldersHome), Wrap: wrap.New(wrap.Sources{Events: store, Goals: stubs.goals, Receipts: taskSvc, Records: recordsSvc, Board: alwaysBlue}, func() time.Time { return time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC) }), Settings: settingsSvc, Feed: events, Guard: guard,
 			Goal: stubs.goals, Integrate: stubs.integrate, Schedule: stubs.schedule, Thread: threadSvc, Suggestions: ideas, Memory: memorySvc, Proposals: proposalSvc, Asks: asksSvc, Shares: sharesSvc, Uploads: sharefs.Uploads{Dir: uploadDir}, Progress: progress.New(store, askPlaces{}, time.Now), Records: recordsSvc, Knowledge: knowledgeSvc, Standup: standup.New(standups, standups, stubEnv{}), Room: roomSvc, AlwaysBlue: alwaysBlue, NotifyPrefs: notifyPrefsForTests(), Skills: skillRig.svc, Recheck: stubs.recheck, Update: updateForTests(), PullWatch: watch,
 			UI: fs.FS(ui), Token: launchToken, Logger: slog.New(slog.DiscardHandler),
@@ -219,7 +222,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
 	base := "http://" + ln.Addr().String()
-	return &harness{pulls: pulls, watch: watch, reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, saveDir: saveDir, uploadDir: uploadDir, phoneHome: phoneHome, phoneHost: phoneHost}
+	return &harness{pulls: pulls, watch: watch, reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, saveDir: saveDir, uploadDir: uploadDir, phoneHome: phoneHome, phoneHost: phoneHost, pair: pair}
 }
 
 func (h *harness) login(t *testing.T) {
