@@ -113,7 +113,7 @@ export const floorHelp =
   "Arrow keys move between people. Page Up and Page Down move between rooms. Home and End go to the first and last person. Space selects a person and opens their details beside them, and Escape closes them. Enter opens the person's page, or the chat for the host. W opens their monitor, the changes in the folder they are working in. N shows what waits for you, O opens the office menu and the question mark lists every key and gesture. L shows the list and D describes the floor. Plus and minus zoom in and out, zero fits the floor and turns it to fill the window, and Q and E turn the floor a quarter to the left or the right.";
 
 export const floorHelpWithoutLetters =
-  "Arrow keys move between people. Page Up and Page Down move between rooms. Home and End go to the first and last person. Space selects a person and opens their details beside them, and Escape closes them. Enter opens the person's page, or the chat for the host. Single-key shortcuts are off in Settings: the office menu, the button after Needs you, has the list, the zoom, the turns and the help.";
+  "Arrow keys move between people. Page Up and Page Down move between rooms. Home and End go to the first and last person. Space selects a person and opens their details beside them, and Escape closes them. Enter opens the person's page, or the chat for the host. Single-key shortcuts are off in Settings: the office menu, the button after Needs you, has the list and the help.";
 
 export type HelpLine = { keys: string; does: string };
 

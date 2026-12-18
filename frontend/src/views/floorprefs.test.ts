@@ -70,21 +70,25 @@ test("the Floor's keys follow the stored switch: on by default, off when the own
   assert.equal(off.host.getAttribute("data-floor"), "map", "the Map is still showing");
 });
 
-test("with shortcuts off the menu does not advertise keys, the help text drops the letters, and the menu items still work", () => {
+test("with shortcuts off the turn and zoom keys do nothing, the menu does not advertise keys, and the help text drops the letters", () => {
   const on = open();
-  assert.equal(menuItem(on.host, "Turn left").getAttribute("aria-keyshortcuts"), "Q");
-  assert.equal(menuItem(on.host, "Turn right").getAttribute("aria-keyshortcuts"), "E");
+  assert.equal(menuItem(on.host, "Show the list").getAttribute("aria-keyshortcuts"), "L");
+  assert.equal(menuItem(on.host, "Keys and gestures").getAttribute("aria-keyshortcuts"), "?");
   assert.equal(helpOf(on.host), `${floorHelp} ${chatHelp}`);
+  press(on.host, "e");
+  assert.deepEqual(on.t.spoken, ["Floor turned to 90 degrees, window wall on the right."]);
   const off = open({ shortcuts: false });
-  assert.equal(menuItem(off.host, "Turn left").getAttribute("aria-keyshortcuts"), null);
-  assert.equal(menuItem(off.host, "Turn right").getAttribute("aria-keyshortcuts"), null);
+  const painted = off.t.draws.length;
+  for (const key of ["q", "Q", "e", "E", "0", "+", "=", "-", "_"]) press(off.host, key);
+  off.t.flush();
+  assert.deepEqual(off.t.spoken, []);
+  assert.equal(off.t.draws.length, painted, "the camera did not move");
   assert.equal(menuItem(off.host, "Show the list").getAttribute("aria-keyshortcuts"), null);
+  assert.equal(menuItem(off.host, "Keys and gestures").getAttribute("aria-keyshortcuts"), null);
   const menu = off.host.find("nav").find((node) => node.getAttribute("aria-label") === "Office menu")!;
   assert.equal(menu.find("kbd").length, 0, "no key is drawn in the menu");
   assert.equal(helpOf(off.host), floorHelpWithoutLetters);
   assert.doesNotMatch(floorHelpWithoutLetters, /\b[LDMNOQE]\b|zero|Plus|minus/);
-  menuItem(off.host, "Turn left").fire("click");
-  assert.deepEqual(off.t.spoken, ["Floor turned to 270 degrees, window wall on the left."]);
 });
 
 test("Show the list and Show the map write the stored default view, and the List key does too when shortcuts are on", () => {

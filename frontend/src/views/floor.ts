@@ -12,7 +12,8 @@ import { byAttention, deskHref, deskParts, doneDue, describeFloor, floorSignatur
 import { roomLabel, showPack, type Pack } from "../pack.ts";
 import { nightOn, sitePrefs, type PrefStore } from "../prefs.ts";
 import { needsFirstProject } from "../firstrunmodel.ts";
-import { emptyFloorLine, emptyFloorSign, hireCount, hireListOf, hiringNeeded } from "../hiremodel.ts";
+import { presetOf } from "../colour.ts";
+import { emptyFloorLine, emptyFloorSign, hiringNeeded } from "../hiremodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { createAlwaysBlue } from "./alwaysblue.ts";
@@ -159,7 +160,10 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
       return lampLine(night);
     },
     hireList: (spot, fallback) => createHireList(store, "floor-map", fallback, spot),
-    hireLine: () => hireCount(hireListOf(store.hirable, store.roster.length)),
+    colours: {
+      get: () => presetOf(env.prefs.get().primary, env.prefs.get().accent),
+      set: (preset) => env.prefs.set({ primary: preset.primary, accent: preset.accent }),
+    },
     pending: (restoreFocus) => {
       const line = createPendingLine(store, "floor-details", restoreFocus);
       return {

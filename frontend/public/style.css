@@ -1718,9 +1718,16 @@ button.floor-details-link[data-danger] { color: var(--danger); }
 .floor-menu-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); gap: 0.375rem; margin-top: 0.75rem; }
 .floor-menu-item { display: flex; align-items: center; gap: 0.375rem; min-height: 2.25rem; padding-inline: 0.625rem; font-size: 0.8125rem; text-align: start; }
 .floor-menu-item kbd { margin-inline-start: auto; padding: 0.125rem 0.25rem; color: var(--muted); border: 1px solid var(--border-strong); font: 600 0.625rem/1 var(--mono); }
-.floor-menu-count { color: var(--muted); font-weight: 400; }
+.floor-menu-colours { margin: 0.75rem 0 0; padding: 0; border: 0; min-width: 0; }
+.floor-menu-colours > legend { padding: 0; margin-bottom: 0.375rem; color: var(--muted); font-size: 0.75rem; }
+.floor-menu-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
+.floor-menu-chip { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; padding-inline: 0.5rem; font-size: 0.8125rem; text-align: start; }
+.floor-menu-chip[aria-pressed="true"] { --fill: var(--selected); --edge: var(--accent); }
 .floor-motion[aria-pressed="true"] { --fill: var(--selected); --edge: var(--accent); }
 .floor-motion-state { margin-inline-start: auto; color: var(--muted); font-size: 0.75rem; }
+.floor-theme[aria-pressed="true"] { --fill: var(--selected); --edge: var(--accent); }
+.floor-theme-state { margin-inline-start: auto; color: var(--muted); font-size: 0.75rem; }
+.floor-theme[aria-pressed="true"] .floor-theme-state { color: var(--text); }
 .floor-motion[aria-pressed="true"] .floor-motion-state { color: var(--text); }
 .floor-motion:disabled { --fill: var(--surface); --edge: var(--border-strong); --lo: transparent; color: var(--text-2); opacity: 1; }
 .floor-help-list { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); align-items: baseline; gap: 0.375rem 0.75rem; margin: 0.375rem 0 0; font-size: 0.8125rem; }
@@ -1845,6 +1852,8 @@ section > .facts dd { white-space: normal; overflow-wrap: anywhere; }
   .floor-tag[data-level="dot"]:not(:hover):not(:focus-visible) { border-color: transparent; }
   .floor-tag[data-level="dot"]:not(:hover):not(:focus-visible) .tag-dot { background: CanvasText; box-shadow: none; }
   .floor-motion[aria-pressed="true"] { border-width: 3px; }
+  .floor-menu-chip[aria-pressed="true"] { border-width: 3px; }
+  .floor-theme[aria-pressed="true"] { border-width: 3px; }
   .floor-popup, .floor-toast, .floor-hire, .thing-label, .floor-room-hint { color: CanvasText; background: Canvas; border-color: CanvasText; }
   .thing-badge { forced-color-adjust: none; color: HighlightText; background: Highlight; }
   .diff-switch button[aria-pressed="true"] { border-width: 3px; }

@@ -144,7 +144,7 @@ test("Escape closes the office menu and gives the focus back to the console", ()
   const h = open();
   const consoleButton = buttonOf(h.host, "tag-console");
   consoleButton.fire("click", { clientX: 0, clientY: 0 });
-  menuItem(h.host, "Zoom in").focus();
+  menuItem(h.host, "Show the list").focus();
   assert.equal(press(h, "Escape").defaultPrevented, true);
   assert.equal(popupOf(h.host, "menu").hidden, true);
   assert.equal(fake.activeElement, consoleButton);

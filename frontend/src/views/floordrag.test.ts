@@ -607,8 +607,7 @@ test("at a floor turned a quarter, a lift, the desks under the pointer and the d
 
 test("zoomed in and then panned, a lift and a drop still land on the desks drawn under the pointer", async () => {
   const h = open({ reduced: true });
-  const zoom = h.host.find("button").find((button) => button.textContent.startsWith("Zoom in"))!;
-  zoom.fire("click");
+  regionKey(h, "+");
   const zoomed = clampCamera(plan, { ...fitCamera(plan), k: 1.4 });
   useCamera(zoomed);
   const before = layout;

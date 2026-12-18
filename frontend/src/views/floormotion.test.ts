@@ -17,6 +17,7 @@ import { asContext, recordingCanvas, recordingFactory, type Recorded } from "../
 import { testStage } from "../testing/stageenv.ts";
 import { installDocument, TestElement } from "../testing/testdom.ts";
 import { mountFloor } from "./floor.ts";
+import { keysOn } from "./floorkeys.ts";
 
 const fake = installDocument();
 const roster = team(readFileSync(new URL("../../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
@@ -58,7 +59,7 @@ const tags = (host: TestElement) => stageOf(host).find("button").filter((node) =
 const tagOf = (host: TestElement, id: string) => tags(host).find((node) => node.id === `tag-${id}`)!;
 const menuItem = (host: TestElement, name: string) => host.find("button").find((button) => button.textContent.startsWith(name))!;
 const motionButton = (host: TestElement) => host.find("button").find((button) => button.className.split(" ").includes("floor-motion"))!;
-const zoomIn = (host: TestElement) => menuItem(host, "Zoom in");
+const press = keysOn(fake);
 const showList = (host: TestElement) => menuItem(host, "Show the list");
 const detailsHeading = (host: TestElement) => host.find("*").find((node) => node.getAttribute("data-popup") === "details")!.find("h2")[0];
 const zoomInto = (h: Harness, times = 3, at = { clientX: 40, clientY: 40 }) => {
@@ -131,7 +132,7 @@ test("under reduced motion the floor is still: Motion reads off and cannot be tu
   assert.equal(h.t.frames.length, 0);
   assert.equal(glowsOf(h.host).length, 0);
   h.t.state.time = 1000;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   const jumped = positionOf(tagOf(h.host, "carla"));
   h.t.flush();
   assert.deepEqual(positionOf(tagOf(h.host, "carla")), jumped, "the camera moved at once and has nothing left to do");
@@ -277,7 +278,7 @@ test("the loop does not run while the page is hidden or the List is showing, and
 test("leaving the floor leaves no timer, no glow and no frame that draws", () => {
   const h = open({ runs: [working("r1", "dinesh")] });
   reload(h, [working("r1", "dinesh"), asked("r2", "gwart")]);
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   assert.equal(glowsOf(h.host).length, 1);
   h.stop();
   assert.equal(h.t.timers.length, 0);
@@ -430,7 +431,7 @@ test("a glow follows its desk when the camera moves, through the CSSOM and with 
   reload(h, [asked("r1", "dinesh")]);
   const before = glowsOf(h.host)[0].style.transform;
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.state.time = PAN_MS;
   h.t.flush();
   assert.notEqual(glowsOf(h.host)[0].style.transform, before);
@@ -443,12 +444,12 @@ function positions(h: Harness) {
 
 test("zooming moves the camera over 240 ms and ends exactly where an instant jump ends, tags and all", () => {
   const instant = open({ reduced: true });
-  zoomIn(instant.host).fire("click");
+  press(instant.host, "+");
   const target = positions(instant);
   const h = open({ runs: [] });
   const start = positions(h);
   h.t.state.time = 1000;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.flush();
   const first = positions(h);
   h.t.state.time = 1000 + PAN_MS / 2;
@@ -470,13 +471,13 @@ test("zooming moves the camera over 240 ms and ends exactly where an instant jum
 
 test("a tag that is on at the end of a move is on from its first frame, and one that is off at the end is off from it", () => {
   const instant = open({ reduced: true });
-  zoomIn(instant.host).fire("click");
-  zoomIn(instant.host).fire("click");
+  press(instant.host, "+");
+  press(instant.host, "+");
   const finish = positions(instant);
   const h = open({ runs: [] });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
+  press(h.host, "+");
   for (const time of [0, 60, 120, 180, 239]) {
     h.t.state.time = time;
     h.t.flush();
@@ -487,17 +488,17 @@ test("a tag that is on at the end of a move is on from its first frame, and one 
 
 test("a second move in mid-flight sets off from where the camera is and lands where one jump of both would", () => {
   const instant = open({ reduced: true, height: 700 });
-  zoomIn(instant.host).fire("click");
-  zoomIn(instant.host).fire("click");
+  press(instant.host, "+");
+  press(instant.host, "+");
   const target = positions(instant);
   const h = open({ runs: [], height: 700 });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.flush();
   h.t.state.time = 100;
   h.t.flush();
   const mid = positions(h);
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.flush();
   const spot = (all: ReturnType<typeof positions>) => Object.fromEntries(Object.entries(all).map(([id, tag]) => [id, [tag.x, tag.y]]));
   assert.deepEqual(spot(positions(h)), spot(mid), "the second move begins from the camera as it is, with no jump");
@@ -513,8 +514,8 @@ test("the selected tag stays in the stage in every frame of a move, and the focu
   const heading = detailsHeading(h.host);
   assert.equal(fake.activeElement, heading);
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
+  press(h.host, "+");
   for (let time = 0; time <= PAN_MS; time += 20) {
     h.t.state.time = time;
     h.t.flush();
@@ -559,7 +560,7 @@ test("no two visible tags sit on one spot in any frame of a move, so the pile of
   h.t.state.time = 10_000;
   h.t.flush();
   h.t.state.time = 10_000;
-  menuItem(h.host, "Reset the view").fire("click");
+  press(h.host, "0");
   for (let time = 10_000; time <= 10_000 + PAN_MS; time += 20) {
     h.t.state.time = time;
     h.t.flush();
@@ -571,7 +572,7 @@ test("no two visible tags sit on one spot in any frame of a move, so the pile of
 test("a drag pans at once, with no easing, even with Motion on", () => {
   const h = open({ runs: [] });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.state.time = PAN_MS;
   h.t.flush();
   const before = positionOf(tagOf(h.host, "carla"));
@@ -584,11 +585,11 @@ test("a drag pans at once, with no easing, even with Motion on", () => {
   assert.deepEqual(positionOf(tagOf(h.host, "carla")), moved);
 });
 
-test("Reset the view and the zoom move over 240 ms too, and with Motion off they jump", () => {
+test("The 0 key and the zoom keys move over 240 ms too, and with Motion off they jump", () => {
   const h = open({ runs: [] });
   h.t.state.time = 0;
   const rest = positions(h);
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.flush();
   const first = positions(h);
   for (const [id, tag] of Object.entries(first)) {
@@ -600,7 +601,7 @@ test("Reset the view and the zoom move over 240 ms too, and with Motion off they
   const zoomed = positions(h);
   assert.notDeepEqual(zoomed, rest);
   h.t.state.time = 1000;
-  menuItem(h.host, "Reset the view").fire("click");
+  press(h.host, "0");
   h.t.flush();
   const spot = (all: ReturnType<typeof positions>) => Object.fromEntries(Object.entries(all).map(([id, tag]) => [id, [tag.x, tag.y]]));
   assert.deepEqual(spot(positions(h)), spot(zoomed), "the first frame of the glide back has not moved");
@@ -609,7 +610,7 @@ test("Reset the view and the zoom move over 240 ms too, and with Motion off they
   assert.deepEqual(positions(h), rest);
   const off = open({ runs: [], choice: false });
   const offRest = positions(off);
-  zoomIn(off.host).fire("click");
+  press(off.host, "+");
   assert.notDeepEqual(positions(off), offRest, "it jumped on the click");
   assert.equal(off.t.frames.length <= 1, true, "only the redraw is waiting, no steps");
 });
@@ -617,10 +618,10 @@ test("Reset the view and the zoom move over 240 ms too, and with Motion off they
 test("a drag begun in the middle of a move pans from where the camera is, and ends the move", () => {
   const h = open({ runs: [] });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.state.time = PAN_MS;
   h.t.flush();
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.state.time = PAN_MS + 100;
   h.t.flush();
   const mid = positionOf(tagOf(h.host, "carla"));
@@ -636,11 +637,11 @@ test("a drag begun in the middle of a move pans from where the camera is, and en
 
 test("turning Motion off in the middle of a move finishes it at once and nothing carries on", () => {
   const instant = open({ reduced: true });
-  zoomIn(instant.host).fire("click");
+  press(instant.host, "+");
   const target = positions(instant);
   const h = open({ runs: [] });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.state.time = 100;
   h.t.flush();
   motionButton(h.host).fire("click");
@@ -657,7 +658,7 @@ test("turning Motion off in the middle of a move finishes it at once and nothing
 test("each step of a move is drawn in its own frame, not the next", () => {
   const h = open({ runs: [] });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.flush();
   for (const time of [40, 80, 120]) {
     const before = h.t.draws.length;
@@ -674,7 +675,7 @@ test("while the camera glides back to Fit no tag is off", () => {
   h.t.state.time = PAN_MS;
   h.t.flush();
   h.t.state.time = 1000;
-  menuItem(h.host, "Reset the view").fire("click");
+  press(h.host, "0");
   h.t.flush();
   for (let time = 1000; time <= 1000 + PAN_MS; time += 20) {
     h.t.state.time = time;
@@ -690,7 +691,7 @@ test("on a narrow stage the pill of a desk that needs the person is never off wh
   h.t.state.time = PAN_MS;
   h.t.flush();
   h.t.state.time = 1000;
-  menuItem(h.host, "Reset the view").fire("click");
+  press(h.host, "0");
   for (let time = 1000; time <= 1000 + PAN_MS; time += 20) {
     h.t.state.time = time;
     h.t.flush();
@@ -705,8 +706,8 @@ test("a press on the empty floor in the middle of a glide ends it where the came
   const to = zoomCamera(plan, zoomCamera(plan, fitCamera(plan), ZOOM_STEP), ZOOM_STEP);
   const h = open({ runs: [] });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
+  press(h.host, "+");
   h.t.state.time = 15;
   h.t.flush();
   const stage = stageOf(h.host);
@@ -726,7 +727,7 @@ test("a press on the empty floor in the middle of a glide ends it where the came
 test("a press early in a zoom from Fit, while the camera is still at Fit, ends the glide and starts no drag", () => {
   const h = open({ runs: [] });
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.state.time = 5;
   h.t.flush();
   const stage = stageOf(h.host);
@@ -745,7 +746,7 @@ test("a press early in a zoom from Fit, while the camera is still at Fit, ends t
 
 test("decisions made in the middle of a glide use the camera it is going to: arrow keys, a focus that reveals a desk and a keyboard zoom land as one jump would", () => {
   const sequence = (h: Harness, between: () => void) => {
-    zoomIn(h.host).fire("click");
+    press(h.host, "+");
     between();
     const region = byClass(h.host, "section", "floor-region")[0];
     tagOf(h.host, "dinesh").focus();
@@ -778,7 +779,7 @@ test("sixty milliseconds into a glide the glow and the tags are all placed for t
   const h = open({ runs: [] });
   reload(h, [asked("r1", "erlich")]);
   h.t.state.time = 0;
-  zoomIn(h.host).fire("click");
+  press(h.host, "+");
   h.t.state.time = 60;
   h.t.flush();
   const layout = layoutOf(plan, 1000, 760, cameraAt(fitCamera(plan), to, 60));

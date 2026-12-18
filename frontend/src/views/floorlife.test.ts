@@ -17,8 +17,10 @@ import { approval, boardOf, deskOf, inputOf, room, run, team } from "../testing/
 import { testStage } from "../testing/stageenv.ts";
 import { installDocument, TestElement } from "../testing/testdom.ts";
 import { mountFloor } from "./floor.ts";
+import { keysOn } from "./floorkeys.ts";
 
 const fake = installDocument();
+const press = keysOn(fake);
 const roster = team(readFileSync(new URL("../../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 const realWindow = (globalThis as { window?: unknown }).window;
 
@@ -678,8 +680,7 @@ test("a wanderer walking beside a war room walker does not slow the walk: the fu
 
 test("focus on the tag of a wanderer who is off stage when zoomed centres the camera on the figure, not on the empty desk", () => {
   const h = open({ people: [person("dinesh")] });
-  const plus = h.host.find("button").find((button) => button.textContent.startsWith("Zoom in"))!;
-  for (let zoom = 0; zoom < 6; zoom++) plus.fire("click");
+  for (let zoom = 0; zoom < 6; zoom++) press(h.host, "+");
   h.elapse(1);
   h.elapse(IDLE_MIN + 25);
   assert.equal(tagOf(h.host, "dinesh")!.getAttribute("data-off"), "true", "the wanderer is off stage");

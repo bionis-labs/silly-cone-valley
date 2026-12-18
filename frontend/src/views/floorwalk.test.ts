@@ -68,7 +68,6 @@ const walkLine = (host: TestElement) => {
   return node === undefined || node.hidden ? null : node.textContent;
 };
 const groups = (host: TestElement) => byClass(host, "div", "floor-tags")[0].find("div").filter((node) => node.className === "floor-group");
-const menuItem = (host: TestElement, name: string) => host.find("button").find((button) => button.textContent.startsWith(name))!;
 const motionButton = (host: TestElement) => host.find("button").find((button) => button.className.split(" ").includes("floor-motion"))!;
 const glowsOf = (host: TestElement) => byClass(host, "div", "floor-stage")[0].find("span").filter((node) => node.className === "floor-glow");
 const positionOf = (node: TestElement) => {
@@ -278,7 +277,7 @@ test("the camera does not follow the walker, and turning or zooming the floor mi
   press(h, "e");
   h.step(500);
   assert.equal(walkLine(h.host), "Walking to the Fishbowl");
-  menuItem(h.host, "Turn left").fire("click");
+  press(h, "q");
   h.step(300);
   assert.equal(walkLine(h.host), "Walking to the Fishbowl");
   finish(h);
@@ -287,7 +286,7 @@ test("the camera does not follow the walker, and turning or zooming the floor mi
   const turnedDirect = open({ rooms: [room("r1")] });
   press(turnedDirect, "e");
   turnedDirect.step(300);
-  menuItem(turnedDirect.host, "Turn left").fire("click");
+  press(turnedDirect, "q");
   finish(turnedDirect);
   assert.deepEqual(positionOf(tagOf(h.host, "dinesh")), positionOf(tagOf(turnedDirect.host, "dinesh")), "after the walk the tag is where a figure seated there from the start has it");
 });

@@ -3,24 +3,28 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { Persona, Run, Task } from "../api.ts";
+import { presets } from "../colour.ts";
 import { floorOf } from "../floormodel.ts";
 import { fitCamera, planOf } from "../floorscene.ts";
 import { showPack } from "../pack.ts";
+import type { Prefs } from "../prefs.ts";
 import { Store } from "../store.ts";
 import { approval, boardOf, deskOf, goal, inputOf, run, task, team } from "../testing/floorkit.ts";
 import { testStage } from "../testing/stageenv.ts";
 import { installDocument, TestElement } from "../testing/testdom.ts";
 import { mountFloor } from "./floor.ts";
+import { keysOn } from "./floorkeys.ts";
 import { browserEnv, clientSize } from "./floorstage.ts";
 
 const fake = installDocument();
+const press = keysOn(fake);
 const roster = team(readFileSync(new URL("../../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 const empty = { usage: {} as never, goals: [] };
 
 type Harness = ReturnType<typeof open>;
 
-function open(options: { personas?: Persona[]; runs?: Run[]; tasks?: Task[]; narrow?: boolean; width?: number; height?: number; goals?: ReturnType<typeof goal>[] } = {}) {
-  const t = testStage(fake, { narrow: options.narrow ?? false, width: options.width ?? 1000, height: options.height ?? 700 });
+function open(options: { personas?: Persona[]; runs?: Run[]; tasks?: Task[]; narrow?: boolean; width?: number; height?: number; goals?: ReturnType<typeof goal>[]; stored?: Partial<Prefs> } = {}) {
+  const t = testStage(fake, { narrow: options.narrow ?? false, width: options.width ?? 1000, height: options.height ?? 700 }, options.stored);
   const store = new Store();
   store.setPersonas(options.personas ?? roster);
   store.load(deskOf(options.runs ?? []), null, { board: boardOf(options.tasks ?? []), usage: {} as never, goals: options.goals ?? [] });
@@ -43,6 +47,7 @@ const canvasOf = (host: TestElement) => host.find("canvas")[0] as TestElement & 
 const mapBox = (host: TestElement) => byClass(host, "div", "floor-map")[0];
 const listBox = (host: TestElement) => byClass(host, "div", "floor-list")[0];
 const click = (button: TestElement) => button.fire("click");
+const chipsOf = (host: TestElement) => byClass(host, "button", "floor-menu-chip");
 const drawn = (h: Harness) => h.t.draws.length;
 
 test("on a wide window the floor opens on the Map, on a narrow one on the List, and the other view is hidden", () => {
@@ -69,6 +74,30 @@ test("the map has no page header and no Map or List switch, and the list says ho
   assert.equal(mapBox(host).hidden, false);
   assert.equal(listBox(host).hidden, true);
   assert.equal(host.getAttribute("data-floor"), "map");
+});
+
+test("the office menu holds Show the list, Keys and gestures, Motion, Theme and a chip for each colour pair, and a chip stores its pair", () => {
+  const { host, t } = open({ stored: { primary: presets[2].primary, accent: presets[2].accent } });
+  const menu = host.find("nav").find((node) => node.getAttribute("aria-label") === "Office menu")!;
+  assert.deepEqual(menu.find("button").filter((node) => node.className !== "floor-popup-close").map((node) => node.directText().join("")), ["Show the list", "Keys and gestures", "Motion", "Theme", ...presets.map((preset) => preset.name)]);
+  const chips = chipsOf(host);
+  assert.deepEqual(chips.map((node) => node.textContent), presets.map((preset) => preset.name));
+  assert.deepEqual(chips.map((node) => node.getAttribute("aria-pressed")), presets.map((_, index) => String(index === 2)));
+  click(chips[4]);
+  assert.equal(t.prefs.get().primary, presets[4].primary);
+  assert.equal(t.prefs.get().accent, presets[4].accent);
+  assert.deepEqual(chipsOf(host).map((node) => node.getAttribute("aria-pressed")), presets.map((_, index) => String(index === 4)));
+});
+
+test("the Theme button in the office menu shows the office's mode and a press stores the other one", () => {
+  const { host, t } = open();
+  const theme = () => byClass(host, "button", "floor-menu-item floor-theme")[0];
+  assert.equal(theme().getAttribute("aria-pressed"), "true");
+  assert.equal(theme().textContent, "ThemeNight");
+  click(theme());
+  assert.equal(t.prefs.get().theme, "daylight");
+  click(theme());
+  assert.equal(t.prefs.get().theme, "night");
 });
 
 test("Show the map is a native button in the tab order, with no tabindex, no disabled and no key handler of its own", () => {
@@ -288,18 +317,17 @@ test("the camera is part of what makes the stage redraw: a new camera draws, the
   const h = open();
   h.t.flush();
   assert.equal(drawn(h), 1);
-  const [zoomIn, fit] = [menuItem(h.host, "Zoom in"), menuItem(h.host, "Reset the view")];
-  fit.fire("click");
+  press(h.host, "0");
   assert.equal(h.t.frames.length, 0);
-  zoomIn.fire("click");
+  press(h.host, "+");
   assert.equal(h.t.frames.length, 1);
   h.t.flush();
   assert.equal(drawn(h), 2);
-  fit.fire("click");
+  press(h.host, "0");
   assert.equal(h.t.frames.length, 1);
   h.t.flush();
   assert.equal(drawn(h), 3);
-  fit.fire("click");
+  press(h.host, "0");
   assert.equal(h.t.frames.length, 0);
 });
 

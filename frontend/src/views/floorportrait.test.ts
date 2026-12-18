@@ -44,7 +44,6 @@ const canvasOf = (h: Harness) => h.host.find("canvas")[0];
 const regionOf = (h: Harness) => byClass(h.host, "section", "floor-region")[0];
 const tags = (h: Harness) => stageOf(h).find("button").filter((node) => node.className === "floor-tag");
 const tagOf = (h: Harness, id: string) => tags(h).find((node) => node.id === `tag-${id}`)!;
-const menuItem = (h: Harness, text: string) => byClass(h.host, "button", "floor-menu-item").find((node) => node.textContent.startsWith(text))!;
 const positionOf = (node: TestElement) => {
   const [, x, y] = node.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!;
   return { x: Number(x), y: Number(y) };
@@ -108,22 +107,22 @@ test("a window dragged back and forth near the threshold turns once past 5% tall
   assert.deepEqual(seen, ["0°", "0°", "270°", "270°", "270°", "0°", "0°"]);
 });
 
-test("a turn by hand is kept across resizes until Reset or a double click on the empty floor fits again", () => {
+test("a turn by hand is kept across resizes until the 0 key or a double click on the empty floor fits again", () => {
   const h = open(1000, 760);
-  menuItem(h, "Turn right").fire("click");
+  press(h, "e");
   assert.equal(turnOf(h), "90°");
   resize(h, 600, 900);
   assert.equal(turnOf(h), "90°", "the owner's turn wins over the portrait stage");
   resize(h, 1000, 760);
   assert.equal(turnOf(h), "90°");
   const said = h.t.spoken.length;
-  menuItem(h, "Reset the view").fire("click");
+  press(h, "0");
   assert.equal(turnOf(h), "0°");
   assert.deepEqual(h.t.spoken.slice(said), ["Floor turned to 0 degrees, window wall at the top."]);
   resize(h, 600, 900);
   assert.equal(turnOf(h), "270°", "after a fit the stage's shape chooses again");
   assert.equal(h.t.spoken.length, said + 1, "and an automatic fit says nothing");
-  menuItem(h, "Turn left").fire("click");
+  press(h, "q");
   assert.equal(turnOf(h), "180°");
   resize(h, 1000, 760);
   resize(h, 600, 900);
@@ -133,16 +132,16 @@ test("a turn by hand is kept across resizes until Reset or a double click on the
   assert.deepEqual(h.t.spoken.slice(-1), ["Floor turned to 270 degrees, window wall on the left."]);
 });
 
-test("Reset, the 0 key and a double click fit a portrait stage on its side, announce the turn they make, and say nothing at rest", () => {
+test("the 0 key and a double click fit a portrait stage on its side, announce the turn they make, and say nothing at rest", () => {
   const gestures: [string, (h: Harness) => void][] = [
-    ["Reset the view", (h) => menuItem(h, "Reset the view").fire("click")],
-    ["the 0 key", (h) => (tagOf(h, "richard").focus(), void press(h, "0"))],
+    ["the 0 key", (h) => void press(h, "0")],
+    ["the 0 key on a desk", (h) => (tagOf(h, "richard").focus(), void press(h, "0"))],
     ["a double click", (h) => stageOf(h).fire("dblclick", { target: canvasOf(h), clientX: 4, clientY: 4 })],
   ];
   for (const [name, gesture] of gestures) {
     const h = open(600, 900);
-    menuItem(h, "Turn right").fire("click");
-    menuItem(h, "Zoom in").fire("click");
+    press(h, "e");
+    press(h, "+");
     assert.equal(fitted(h), false);
     const said = h.t.spoken.length;
     gesture(h);
@@ -168,11 +167,11 @@ test("a right drag that settles on another quarter is a turn by hand, and one th
 
 test("zooming keeps the office on its side, and a resize across re-fits a zoom that was not a turn", () => {
   const h = open(600, 900);
-  menuItem(h, "Zoom in").fire("click");
-  menuItem(h, "Zoom out").fire("click");
+  press(h, "+");
+  press(h, "-");
   assert.equal(fitted(h), true);
   assert.equal(turnOf(h), "270°");
-  menuItem(h, "Zoom in").fire("click");
+  press(h, "+");
   resize(h, 1000, 760);
   assert.equal(fitted(h), true);
   assert.equal(turnOf(h), "0°");

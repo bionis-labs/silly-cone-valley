@@ -52,9 +52,6 @@ const tagOf = (host: TestElement, id: string) => tags(host).find((node) => node.
 const stops = (host: TestElement) => tags(host).filter((node) => node.getAttribute("tabindex") === "0").map((node) => node.id);
 const pressed = (host: TestElement) => tags(host).filter((node) => node.getAttribute("aria-pressed") === "true").map((node) => node.id);
 const menuItem = (host: TestElement, text: string) => byClass(host, "button", "floor-menu-item").find((node) => node.textContent.startsWith(text))!;
-const zoomIn = (host: TestElement) => menuItem(host, "Zoom in");
-const zoomOut = (host: TestElement) => menuItem(host, "Zoom out");
-const fitItem = (host: TestElement) => menuItem(host, "Reset the view");
 const SPAN = ["dinesh", "laflamme", "jared", "erlich", "bighead"];
 const zoomOf = (host: TestElement) => {
   const [a, b] = tags(host).filter((node) => SPAN.includes(node.id.slice("tag-".length)) && node !== fake.activeElement && node.getAttribute("aria-pressed") !== "true");
@@ -164,7 +161,7 @@ test("keys inside an open popup are left alone, and Escape closes it and gives t
   const h = open();
   const console = h.host.find("button").find((node) => node.id === "tag-console")!;
   console.fire("click");
-  const item = menuItem(h.host, "Zoom out");
+  const item = menuItem(h.host, "Show the list");
   item.focus();
   assert.equal(popupOf(h.host, "menu").hidden, false);
   for (const key of ["ArrowRight", "Home", "+", "q", "l"]) assert.equal(press(h, key).defaultPrevented, false, key);
@@ -359,7 +356,7 @@ test("D reads the summary of the floor aloud, again each time", () => {
   assert.match(summary, /^15 personas: 1 needs you/);
 });
 
-test("plus, minus, zero and the menu items zoom by the same step and fit", () => {
+test("plus, equals, minus and zero zoom by the same step, stop at the limits and fit", () => {
   const h = open();
   near(zoomOf(h.host), 1);
   focus(h, "gwart");
@@ -371,13 +368,13 @@ test("plus, minus, zero and the menu items zoom by the same step and fit", () =>
   near(zoomOf(h.host), 1.4);
   press(h, "0");
   near(zoomOf(h.host), 1);
-  for (let i = 0; i < 5; i++) zoomIn(h.host).fire("click");
+  for (let i = 0; i < 5; i++) press(h, "+");
   near(zoomOf(h.host), 3.6, 0.1);
-  zoomOut(h.host).fire("click");
+  press(h, "-");
   near(zoomOf(h.host), 3.6 / ZOOM_STEP, 0.1);
-  fitItem(h.host).fire("click");
+  press(h, "0");
   near(zoomOf(h.host), 1);
-  zoomOut(h.host).fire("click");
+  press(h, "-");
   near(zoomOf(h.host), 1, 0.02);
 });
 test("the wheel always zooms around the pointer, by at most one step an event, and holds the page still", () => {
@@ -405,7 +402,7 @@ test("a drag pans the floor only while it is zoomed in, only from the empty floo
   stage.fire("pointermove", { clientX: 60, clientY: 80 });
   h.t.flush();
   assert.deepEqual(positionOf(tagOf(h.host, "carla")), before, "at the fit nothing pans");
-  zoomIn(h.host).fire("click");
+  press(h, "+");
   const zoomed = positionOf(tagOf(h.host, "carla"));
   stage.fire("pointerdown", { target: tagOf(h.host, "carla"), button: 0, clientX: 100, clientY: 100, pointerId: 1 });
   stage.fire("pointermove", { clientX: 60, clientY: 80 });
@@ -428,7 +425,7 @@ test("a drag pans the floor only while it is zoomed in, only from the empty floo
 test("a pointer that is cancelled stops the drag", () => {
   const h = open();
   const stage = stageOf(h.host);
-  zoomIn(h.host).fire("click");
+  press(h, "+");
   stage.fire("pointerdown", { target: canvasOf(h.host), button: 0, clientX: 100, clientY: 100, pointerId: 1 });
   stage.fire("pointercancel", {});
   const still = positionOf(tagOf(h.host, "carla"));
@@ -439,20 +436,20 @@ test("a pointer that is cancelled stops the drag", () => {
 test("zooming in keeps a selected desk on the screen, however far it is from the middle", () => {
   const h = open();
   tagOf(h.host, "gilfoyle").fire("click");
-  for (let i = 0; i < 4; i++) zoomIn(h.host).fire("click");
+  for (let i = 0; i < 4; i++) press(h, "+");
   const spot = positionOf(tagOf(h.host, "gilfoyle"));
   assert.equal(tagOf(h.host, "gilfoyle").getAttribute("data-off"), "false");
   assert.ok(spot.x < 1000 - 108 && spot.x > 108, `x ${spot.x}`);
   const unselected = open();
-  for (let i = 0; i < 4; i++) zoomIn(unselected.host).fire("click");
+  for (let i = 0; i < 4; i++) press(unselected, "+");
   assert.equal(tagOf(unselected.host, "gilfoyle").getAttribute("data-off"), "true", "without a selection the camera stays on the middle and the far desk's tag is off the stage");
 });
 
 test("moving the focus to a desk that is out of view brings it into view", () => {
   const h = open();
-  zoomIn(h.host).fire("click");
-  zoomIn(h.host).fire("click");
-  zoomIn(h.host).fire("click");
+  press(h, "+");
+  press(h, "+");
+  press(h, "+");
   focus(h, "richard");
   press(h, "End");
   assert.equal(fake.activeElement?.id, "tag-laflamme");
@@ -545,7 +542,7 @@ test("choosing a desk with the pointer puts the focus in Details, and Escape put
   assert.notEqual(fake.activeElement?.id, "tag-gwart");
 });
 const zoomed = (h: Harness, steps: number) => {
-  for (let i = 0; i < steps; i++) zoomIn(h.host).fire("click");
+  for (let i = 0; i < steps; i++) press(h, "+");
 };
 const visibleTags = (host: TestElement) => tags(host).filter((node) => node.getAttribute("data-off") !== "true");
 test("zooming in leaves no two visible tags on the same spot, and clicking one selects that desk and keeps it on the stage", () => {
@@ -679,23 +676,23 @@ test("when the selected persona leaves the roster Details close, and the focus i
 });
 test("the focus is not moved when it was not on a tag", () => {
   const h = open();
-  const item = zoomOut(h.host);
+  const item = menuItem(h.host, "Show the list");
   item.focus();
   reload(h, [run("r1", "carla", { approvals: [approval("a1")] })], []);
   assert.equal(fake.activeElement, item);
 });
 test("a drag is measured from where it began, so two moves in a row do not add up", () => {
   const one = open();
-  zoomIn(one.host).fire("click");
-  zoomIn(one.host).fire("click");
+  press(one, "+");
+  press(one, "+");
   const start = positionOf(tagOf(one.host, "carla"));
   stageOf(one.host).fire("pointerdown", { target: canvasOf(one.host), button: 0, clientX: 500, clientY: 300, pointerId: 1 });
   stageOf(one.host).fire("pointermove", { clientX: 460, clientY: 280 });
   stageOf(one.host).fire("pointermove", { clientX: 420, clientY: 260 });
   const twice = positionOf(tagOf(one.host, "carla"));
   const two = open();
-  zoomIn(two.host).fire("click");
-  zoomIn(two.host).fire("click");
+  press(two, "+");
+  press(two, "+");
   stageOf(two.host).fire("pointerdown", { target: canvasOf(two.host), button: 0, clientX: 500, clientY: 300, pointerId: 1 });
   stageOf(two.host).fire("pointermove", { clientX: 420, clientY: 260 });
   assert.deepEqual(twice, positionOf(tagOf(two.host, "carla")), "the position depends on where the pointer is now, not on how many moves it took");
@@ -827,16 +824,16 @@ test("a selected tag stays on the stage while zoomed, clamped to its edge, and g
   press(h, "Escape");
   assert.equal(fake.activeElement, node);
   assert.equal(node.getAttribute("data-off"), "false", "the tag still has the focus, so it stays on the stage");
-  zoomOut(h.host).focus();
+  menuItem(h.host, "Show the list").focus();
   h.t.changed();
   assert.equal(node.getAttribute("data-off"), "true");
 });
-test("zooming from the menu keeps the selected desk on the stage when the focus is not on a tag", () => {
+test("zooming by key keeps the selected desk on the stage when the focus is not on a tag", () => {
   const h = open({ width: 768, height: 684 });
   tagOf(h.host, "gilfoyle").fire("click");
-  zoomIn(h.host).focus();
+  stageOf(h.host).focus();
   for (let i = 0; i < 4; i++) {
-    zoomIn(h.host).fire("click");
+    press(h, "+");
     assert.equal(tagOf(h.host, "gilfoyle").getAttribute("data-off"), "false");
   }
   const spot = positionOf(tagOf(h.host, "gilfoyle"));

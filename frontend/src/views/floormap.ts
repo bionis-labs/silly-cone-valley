@@ -1,8 +1,6 @@
 import { bdi, h } from "../dom.ts";
 import { addDropSurface } from "./filedrop.ts";
-import { ZOOM_STEP } from "../floorcamera.ts";
 import { describeFloor, type Desk, type FloorView } from "../floormodel.ts";
-import { outsideText } from "../floorweather.ts";
 import { chatHelp } from "../dockmodel.ts";
 import { commandOf, detailsOf, floorGestures, floorHelp, floorHelpWithoutLetters, floorKeys, mapLabel, type HelpLine } from "../floornav.ts";
 import { moreLine, needsListOf, needsTitle } from "../floorneeds.ts";
@@ -29,6 +27,8 @@ import type { GameRecord } from "../flooralwaysblue.ts";
 import type { HireList, HireSpot } from "./hirelist.ts";
 import { createStage, type StageEnv } from "./floorstage.ts";
 import { emptyState } from "./ui.ts";
+import { swatch } from "./appearance.ts";
+import { presets, type Preset } from "../colour.ts";
 
 export type FloorMap = {
   element: HTMLElement;
@@ -65,7 +65,7 @@ export type MapHooks = {
   motion: { get: () => boolean; set: (on: boolean) => void };
   desks: DeskActions;
   hireList: (spot: () => HireSpot | null, fallback: () => HTMLElement | null) => HireList;
-  hireLine: () => string;
+  colours: { get: () => Preset | null; set: (preset: Preset) => void };
   pending?: (restoreFocus: () => void) => FloorPending;
 };
 
@@ -101,7 +101,7 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     "section",
     { class: "floor-help-box" },
     h("h2", { tabindex: "-1" }, "Keys and gestures"),
-    hooks.shortcuts() ? null : h("p", { class: "hint" }, "Single-key shortcuts are off in Settings, so the letter, plus, minus and zero keys do nothing here. The office menu has the same actions."),
+    hooks.shortcuts() ? null : h("p", { class: "hint" }, "Single-key shortcuts are off in Settings, so the letter, plus, minus and zero keys do nothing here."),
     h("h3", {}, "Keys"),
     helpList("Keys", floorKeys, true),
     h("h3", {}, "Mouse and touch"),
@@ -110,12 +110,16 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
 
   const motionState = h("span", { class: "floor-motion-state", "aria-hidden": "true" }, "Off");
   const motion = h("button", { type: "button", class: "floor-menu-item floor-motion", "aria-pressed": "false", onclick: () => toggleMotion() }, "Motion", motionState);
+  const themeState = h("span", { class: "floor-theme-state", "aria-hidden": "true" });
+  const theme = h("button", { type: "button", class: "floor-menu-item floor-theme", "aria-pressed": "false", onclick: () => flipTheme() }, "Theme", themeState);
   const note = h("p", { id: "floor-motion-note", class: "hint floor-motion-note", hidden: true }, motionNote, " ", h("a", { href: hrefOf.settings }, "Change motion in Settings"));
-  const hireCount = h("span", { class: "floor-menu-count" });
-  const outsideLine = h("p", { class: "row-meta floor-outside", hidden: true });
-  const item = (text: string, act: () => void, key = "", extra: HTMLElement | null = null) =>
-    h("button", { type: "button", class: "floor-menu-item", "aria-keyshortcuts": key !== "" && hooks.shortcuts() ? key : undefined, onclick: act }, text, extra, key !== "" && hooks.shortcuts() ? h("kbd", { "aria-hidden": "true" }, key) : null);
+  const item = (text: string, act: () => void, key = "") =>
+    h("button", { type: "button", class: "floor-menu-item", "aria-keyshortcuts": key !== "" && hooks.shortcuts() ? key : undefined, onclick: act }, text, key !== "" && hooks.shortcuts() ? h("kbd", { "aria-hidden": "true" }, key) : null);
   const consoleNode = () => stage.thingNode("console") ?? null;
+  const chips = presets.map((preset) => ({
+    preset,
+    node: h("button", { type: "button", class: "floor-menu-chip", "aria-pressed": "false", onclick: () => pickColours(preset) }, swatch(preset.primary, preset.accent), preset.name),
+  }));
   const menuTitle = h("h2", { tabindex: "-1" }, "Office menu");
   const menuBox = h(
     "nav",
@@ -125,25 +129,12 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
       "div",
       { class: "floor-menu-group", role: "group", "aria-label": "Open" },
       item("Show the list", () => hooks.list(), "L"),
-      item("Hire people", () => openHire(null, consoleNode()), "", hireCount),
-      item("Task wall", () => openThing("wall", consoleNode())),
-      item("Usage windows", () => openThing("stack", consoleNode())),
-      item("Always Blue board", () => openThing("circle", consoleNode())),
       item("Keys and gestures", () => openHelp(consoleNode()), "?"),
-    ),
-    h(
-      "div",
-      { class: "floor-menu-group", role: "group", "aria-label": "View" },
-      item("Zoom in", () => stage.zoom(ZOOM_STEP), "+"),
-      item("Zoom out", () => stage.zoom(1 / ZOOM_STEP), "-"),
-      item("Turn left", () => stage.turn("left"), "Q"),
-      item("Turn right", () => stage.turn("right"), "E"),
-      item("Reset the view", () => stage.fit(), "0"),
       motion,
+      theme,
     ),
-    outsideLine,
     note,
-    h("p", { class: "floor-popup-links" }, h("a", { class: "link-button", href: hrefOf.knowledge() }, "Knowledge"), " ", h("a", { class: "link-button", href: hrefOf.settings }, "Colours, theme and motion in Settings")),
+    h("fieldset", { class: "floor-menu-colours" }, h("legend", {}, "Colours"), h("div", { class: "floor-menu-chips" }, ...chips.map((chip) => chip.node))),
   );
 
   const boardBox = h("div", { class: "floor-board-popup", "aria-labelledby": "floor-board-title" }, hooks.board);
@@ -252,8 +243,7 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
 
   function openThing(id: ThingId, opener: HTMLElement | null) {
     if (id === "lamp") {
-      env.speak(hooks.lamp());
-      if (latest !== null) stage.render(latest);
+      flipTheme();
       return;
     }
     const kind: PopupKind = id === "cone" ? "needs" : id === "console" ? "menu" : kindOf[id];
@@ -384,6 +374,28 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
     hooks.desks,
   );
 
+  function flipTheme() {
+    env.speak(hooks.lamp());
+    if (latest !== null) stage.render(latest);
+    showTheme();
+  }
+
+  function showTheme() {
+    const night = env.dark();
+    theme.setAttribute("aria-pressed", String(night));
+    themeState.textContent = night ? "Night" : "Day";
+  }
+
+  function showColours() {
+    const chosen = hooks.colours.get();
+    for (const chip of chips) chip.node.setAttribute("aria-pressed", String(chip.preset === chosen));
+  }
+
+  function pickColours(preset: Preset) {
+    hooks.colours.set(preset);
+    showColours();
+  }
+
   function toggleMotion() {
     hooks.motion.set(!hooks.motion.get());
     stage.prefer(hooks.motion.get());
@@ -430,6 +442,8 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
 
   details.render(null);
   stage.prefer(hooks.motion.get());
+  showColours();
+  showTheme();
 
   function renderNeeds(view: FloorView) {
     const list = needsListOf(view);
@@ -469,9 +483,6 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
       usage.render(view);
       you.render(view.ownerLook ?? pack.youLook);
       renderNeeds(view);
-      hireCount.textContent = ` (${hooks.hireLine()})`;
-      outsideLine.hidden = view.outside === undefined;
-      outsideLine.textContent = view.outside === undefined ? "" : `${outsideText(view.outside)}, ${view.outside.place}.`;
       hireList.render();
       showDetails();
       if (popups.current() === "hire" && spot !== null) {

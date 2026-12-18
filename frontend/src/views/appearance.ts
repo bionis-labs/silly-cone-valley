@@ -9,7 +9,7 @@ function paintVars(element: HTMLElement, vars: Record<string, string>) {
   for (const [name, value] of Object.entries(vars)) element.style.setProperty(name, value);
 }
 
-function swatch(primary: Hex, accent: Hex): HTMLElement {
+export function swatch(primary: Hex, accent: Hex): HTMLElement {
   const first = h("span", {});
   const second = h("span", {});
   paintVars(first, { "--swatch": primary });
