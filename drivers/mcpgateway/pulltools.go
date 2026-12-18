@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"fmt"
+	"slices"
 
 	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
 )
@@ -66,7 +67,7 @@ func (b *Toolbox) pullWork(ctx context.Context, agent any) []Tool {
 		return nil
 	}
 	b.mu.Lock()
-	worker := b.puller
+	worker, reviewer := b.puller, b.pullReviewer
 	b.mu.Unlock()
-	return pullWorkTools(worker)
+	return slices.Concat(pullWorkTools(worker), pullReviewTools(reviewer))
 }

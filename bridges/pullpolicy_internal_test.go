@@ -41,6 +41,7 @@ func TestPullPolicy_EachChoiceOfTheOwnerOpensOnlyItsOwnDoor(t *testing.T) {
 
 			require.Equal(t, c.host, policy.HostActs(t.Context()))
 			require.Equal(t, c.ship, policy.ShipPullRequestWork(t.Context()))
+			require.Equal(t, c.ship, policy.PersonasAct(t.Context()))
 		})
 	}
 }
@@ -50,4 +51,5 @@ func TestPullPolicy_SettingsThatCannotBeReadAllowNothing(t *testing.T) {
 
 	require.False(t, policy.HostActs(t.Context()))
 	require.False(t, policy.ShipPullRequestWork(t.Context()))
+	require.False(t, policy.PersonasAct(t.Context()))
 }

@@ -24,16 +24,17 @@ const (
 )
 
 type Toolbox struct {
-	gateway   *Gateway
-	port      int
-	mu        sync.Mutex
-	tokens    map[domain.RunID]string
-	asker     Asker
-	requester Requester
-	progress  ProgressKeeper
-	sharer    Sharer
-	knowledge KnowledgeKeeper
-	puller    PullWorker
+	gateway      *Gateway
+	port         int
+	mu           sync.Mutex
+	tokens       map[domain.RunID]string
+	asker        Asker
+	requester    Requester
+	progress     ProgressKeeper
+	sharer       Sharer
+	knowledge    KnowledgeKeeper
+	puller       PullWorker
+	pullReviewer PullReviewer
 }
 
 func NewToolbox(gateway *Gateway, port int) *Toolbox {

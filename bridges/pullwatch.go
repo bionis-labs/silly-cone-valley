@@ -11,6 +11,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/mcpgateway"
 	"github.com/bionis-labs/silly-cone-valley/drivers/prefsfile"
 	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
+	"github.com/bionis-labs/silly-cone-valley/usecases/pullreview"
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 )
@@ -52,7 +53,9 @@ func (p pullPolicy) settings(ctx context.Context) pullwatch.Settings {
 	return settings
 }
 
-func (p pullPolicy) ShipPullRequestWork(ctx context.Context) bool { return p.settings(ctx).PersonasAct }
+func (p pullPolicy) ShipPullRequestWork(ctx context.Context) bool { return p.PersonasAct(ctx) }
+
+func (p pullPolicy) PersonasAct(ctx context.Context) bool { return p.settings(ctx).PersonasAct }
 
 func (p pullPolicy) HostActs(ctx context.Context) bool { return p.settings(ctx).HostActs }
 
@@ -70,6 +73,7 @@ func (b *Bridges) startPullWatch(cfg config.Config, team hostTeam, toolbox *mcpg
 	policy := pullPolicy{watch: b.PullWatch}
 	b.Integrate.WithPushPolicy(policy)
 	toolbox.WithPullWork(pullWorker{pullPolicy: policy, goals: b.Goal})
+	toolbox.WithPullReview(pullreview.New(policy, b.pullHost))
 	b.closers = append(b.closers, func() error {
 		b.PullWatch.Close()
 		return nil

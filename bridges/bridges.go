@@ -182,6 +182,7 @@ type Bridges struct {
 	decisions   goalDecisions
 	roomRecords *roomRecords
 	lede        *hostLede
+	pullHost    *githost.Host
 }
 
 type options struct {
@@ -375,6 +376,7 @@ func (w *wiring) checks() error {
 	if w.host, err = githost.New(cfg.GitScratchDir(), cfg.Claude.Env); err != nil {
 		return fmt.Errorf("bridges: set up the git host: %w", err)
 	}
+	b.pullHost = w.host
 	b.Task = task.New(w.store, b.Git, b.Environment).WithPersonas(w.store).WithOpener(opener.New()).WithLogger(w.logger).WithIdentity(b.Git).WithEngineRoot(resolved(cfg.Root))
 	b.Land = land.New(w.store, w.host, b.Environment).WithPersonas(w.store)
 	w.gates = gate.New(b.Git, b.Environment)
