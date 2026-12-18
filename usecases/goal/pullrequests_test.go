@@ -11,10 +11,23 @@ import (
 )
 
 type fakePulls struct {
-	phase   string
-	err     error
-	readied []string
-	merged  []string
+	phase    string
+	err      error
+	readied  []string
+	merged   []string
+	head     domain.PullHead
+	headErr  error
+	fetched  []string
+	fetchErr error
+}
+
+func (f *fakePulls) PullRequestHead(context.Context, string) (domain.PullHead, error) {
+	return f.head, f.headErr
+}
+
+func (f *fakePulls) FetchCommit(_ context.Context, repository domain.Repository, branch domain.Branch, commit domain.GitHash) error {
+	f.fetched = append(f.fetched, repository.String()+" "+branch.String()+" "+commit.String())
+	return f.fetchErr
 }
 
 func (f *fakePulls) PullRequestPhase(context.Context, string) (string, error) { return f.phase, f.err }

@@ -69,3 +69,7 @@ type Publisher interface {
 type Observer interface {
 	Integrated(ctx context.Context, t domain.Task, g domain.Goal)
 }
+
+type PushPolicy interface {
+	ShipPullRequestWork(ctx context.Context) bool
+}

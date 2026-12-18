@@ -196,6 +196,11 @@ type fakeClones struct {
 	summary goal.RepoSummary
 	failure error
 	asked   []domain.GitHash
+	remote  string
+}
+
+func (c *fakeClones) Remote(context.Context, domain.Repository) (string, error) {
+	return c.remote, nil
 }
 
 func (c *fakeClones) BaseCommit(context.Context, domain.Repository, domain.Branch) (domain.GitHash, error) {
@@ -396,7 +401,7 @@ func newRigOn(t *testing.T, env *counterEnv, personas ...domain.Persona) *rig {
 	project, events := domain.AddProject(projectID, name, domain.NewRepositoryRoot(domain.RootIDOf(repository), repository, branch), at)
 	require.NoError(t, memStore.SaveProject(t.Context(), project, events...))
 	r := &rig{
-		store: &flakyStore{Store: memStore}, clones: &fakeClones{base: hash(7), summary: goal.RepoSummary{Tree: []string{"README.md", "cmd/", "cmd/main.go"}, Readme: "# Demo\n"}},
+		store: &flakyStore{Store: memStore}, clones: &fakeClones{base: hash(7), remote: "git@github.com:o/r.git", summary: goal.RepoSummary{Tree: []string{"README.md", "cmd/", "cmd/main.go"}, Readme: "# Demo\n"}},
 		runs: newFakeRuns(), tasks: &fakeTasks{store: memStore, failOn: map[string]error{}, conflicts: map[string]int{}}, kicker: &fakeKicker{}, project: project, clock: fakeclock.New(at),
 	}
 	env.clock = r.clock

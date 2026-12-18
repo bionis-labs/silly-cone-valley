@@ -362,6 +362,7 @@ type rig struct {
 	lander   *fakeLander
 	project  domain.Project
 	taken    []domain.Branch
+	pull     domain.PullTarget
 }
 
 func newRig(t *testing.T) *rig {
@@ -385,6 +386,10 @@ func (r *rig) runningGoal(t *testing.T, uid string, tasks ...int) domain.Goal {
 	require.NoError(t, err)
 	id := goalID(uid)
 	goal, events := domain.SubmitGoalAvoiding(id, r.project.ID(), brief, r.rootBases(), at, r.taken)
+	if !r.pull.IsZero() {
+		goal, events, err = domain.SubmitGoalOnPullRequest(id, r.project.ID(), brief, r.rootBases(), r.pull, at, r.taken)
+		require.NoError(t, err)
+	}
 	r.taken = append(r.taken, goal.Branch())
 	if r.git.owners == nil {
 		r.git.owners = map[domain.Branch]domain.GoalID{}

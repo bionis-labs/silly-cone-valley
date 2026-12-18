@@ -50,6 +50,35 @@ func TestShip_PushesTheGoalBranchFromTheOwnersRepositoryWithOneDraftPullRequestA
 	}
 }
 
+func TestShip_AGoalOnAPullRequestPushesToThePullRequestBranchAndAsksForNoPullRequestOfItsOwn(t *testing.T) {
+	r := newRig(t)
+	target, err := domain.ParsePullTarget("https://github.com/o/r/pull/12", "feature/login", r.project.Home().ID())
+	require.NoError(t, err)
+	r.pull = target
+	goal := r.readyGoal(t)
+
+	got, err := r.svc.Ship(t.Context(), goal.ID())
+
+	require.NoError(t, err)
+	require.Equal(t, domain.GoalStateShipped, got.Goal.State())
+	require.Equal(t, "feature/login", got.Goal.Landings()[0].Landing.Branch().String())
+	req := r.lander.reqs[0]
+	require.Equal(t, "feature/login", req.Branch.String())
+	require.Equal(t, "https://github.com/o/r/pull/12", req.PullRequest)
+	require.Equal(t, r.git.tip(goal.ID()).Commit(), req.Commit)
+	require.NotEqual(t, goal.Branch(), req.Branch)
+}
+
+func TestShip_AGoalOfItsOwnAsksForANewPullRequest(t *testing.T) {
+	r := newRig(t)
+	goal := r.readyGoal(t)
+
+	_, err := r.svc.Ship(t.Context(), goal.ID())
+
+	require.NoError(t, err)
+	require.Empty(t, r.lander.reqs[0].PullRequest)
+}
+
 func TestShip_TellsTheAfterShipHookWithTheShippedGoal(t *testing.T) {
 	r := newRig(t)
 	goal := r.readyGoal(t)
@@ -251,4 +280,84 @@ func TestShip_ALongBriefMakesAPullRequestTitleCutAtAWordWithAnEllipsisNeverInThe
 	title := r.lander.reqs[0].Title
 	require.Equal(t, "Add a Whisper(name string) string function to demo.go that returns…", title)
 	require.LessOrEqual(t, len([]rune(title)), 72)
+}
+
+type fakePolicy struct{ on bool }
+
+func (p fakePolicy) ShipPullRequestWork(context.Context) bool { return p.on }
+
+func (r *rig) onPullRequest(t *testing.T) {
+	t.Helper()
+	target, err := domain.ParsePullTarget("https://github.com/o/r/pull/12", "feature/login", r.project.Home().ID())
+	require.NoError(t, err)
+	r.pull = target
+}
+
+func (r *rig) readyGoalHoldingItsWork(t *testing.T) domain.Goal {
+	t.Helper()
+	goal := r.runningGoal(t, goalUID, 1, 2)
+	for n := 1; n <= 2; n++ {
+		r.verifiedTask(t, goal, n)
+		r.git.held[hash(100+n)] = true
+		_, err := r.svc.Integrate(t.Context(), taskID(n))
+		require.NoError(t, err)
+	}
+	return goal
+}
+
+func TestReady_AGoalOnAPullRequestIsPushedByTheEngineWhenThePolicyAllowsIt(t *testing.T) {
+	r := newRig(t)
+	r.svc.WithPushPolicy(fakePolicy{on: true})
+	r.onPullRequest(t)
+
+	r.readyGoalHoldingItsWork(t)
+	r.svc.Wait()
+
+	got := r.goal(t, goalUID)
+	require.Equal(t, domain.GoalStateShipped, got.State())
+	require.Equal(t, "https://github.com/o/r/pull/12", r.lander.reqs[0].PullRequest)
+	require.Empty(t, r.svc.ShipFailure(got.ID()))
+}
+
+func TestReady_AGoalOnAPullRequestWaitsForTheOwnersClickWhenThePolicyDoesNotAllowIt(t *testing.T) {
+	r := newRig(t)
+	r.svc.WithPushPolicy(fakePolicy{on: false})
+	r.onPullRequest(t)
+
+	r.readyGoalHoldingItsWork(t)
+	r.svc.Wait()
+
+	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
+	require.Empty(t, r.lander.reqs)
+}
+
+func TestReady_AGoalOfItsOwnIsNeverPushedByTheEngine(t *testing.T) {
+	r := newRig(t)
+	r.svc.WithPushPolicy(fakePolicy{on: true})
+
+	r.readyGoalHoldingItsWork(t)
+	r.svc.Wait()
+
+	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
+	require.Empty(t, r.lander.reqs)
+}
+
+func TestReady_APushThatFailsLeavesTheGoalReadyWithTheErrorAndTheOwnersClickStillWorks(t *testing.T) {
+	r := newRig(t)
+	r.svc.WithPushPolicy(fakePolicy{on: true})
+	r.onPullRequest(t)
+	r.lander.err = errors.New("the branch moved on")
+
+	goal := r.readyGoalHoldingItsWork(t)
+	r.svc.Wait()
+
+	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
+	require.Contains(t, r.svc.ShipFailure(goal.ID()), "the branch moved on")
+
+	r.lander.mu.Lock()
+	r.lander.err = nil
+	r.lander.mu.Unlock()
+	_, err := r.svc.Ship(t.Context(), goal.ID())
+	require.NoError(t, err)
+	require.Empty(t, r.svc.ShipFailure(goal.ID()))
 }

@@ -48,13 +48,15 @@ type Service struct {
 	shipping   map[domain.GoalID]struct{}
 	afterShip  func(ctx context.Context, g domain.Goal)
 	afterReady func(ctx context.Context, g domain.Goal)
+	policy     PushPolicy
+	failures   map[domain.GoalID]string
 }
 
 func New(repo task.Repository, git Git, env task.Environment) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Service{
 		repo: repo, git: git, env: env, log: slog.New(slog.DiscardHandler), ctx: ctx, cancel: cancel,
-		running: map[domain.TaskID]struct{}{}, locks: map[domain.GoalID]chan struct{}{}, shipping: map[domain.GoalID]struct{}{},
+		running: map[domain.TaskID]struct{}{}, locks: map[domain.GoalID]chan struct{}{}, shipping: map[domain.GoalID]struct{}{}, failures: map[domain.GoalID]string{},
 	}
 }
 
@@ -85,6 +87,11 @@ func (s *Service) AfterShip(after func(ctx context.Context, g domain.Goal)) *Ser
 
 func (s *Service) AfterReady(after func(ctx context.Context, g domain.Goal)) *Service {
 	s.afterReady = after
+	return s
+}
+
+func (s *Service) WithPushPolicy(policy PushPolicy) *Service {
+	s.policy = policy
 	return s
 }
 
@@ -401,7 +408,39 @@ func (s *Service) Ready(ctx context.Context, id domain.GoalID) (domain.Goal, err
 	if err == nil && s.afterReady != nil {
 		s.afterReady(context.WithoutCancel(ctx), ready)
 	}
+	if err == nil && s.shipsItself(ctx, ready) {
+		s.shipByEngine(ready.ID())
+	}
 	return ready, err
+}
+
+func (s *Service) shipsItself(ctx context.Context, g domain.Goal) bool {
+	return g.State() == domain.GoalStateReadyToShip && !g.PullTarget().IsZero() && s.policy != nil && s.policy.ShipPullRequestWork(ctx)
+}
+
+func (s *Service) shipByEngine(id domain.GoalID) {
+	s.group.Go(func() {
+		if _, err := s.Ship(s.ctx, id); err != nil && !errors.Is(err, context.Canceled) {
+			s.log.ErrorContext(s.ctx, "integrate: the engine could not push the work to the pull request", "goal", id.String(), "error", err)
+			s.setShipFailure(id, err.Error())
+		}
+	})
+}
+
+func (s *Service) ShipFailure(id domain.GoalID) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.failures[id]
+}
+
+func (s *Service) setShipFailure(id domain.GoalID, text string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if text == "" {
+		delete(s.failures, id)
+		return
+	}
+	s.failures[id] = text
 }
 
 func (s *Service) Settled(_ context.Context, t domain.Task) {
@@ -504,7 +543,7 @@ func (s *Service) Ship(ctx context.Context, id domain.GoalID) (ShipResult, error
 	notes := make([]land.RootNote, 0, len(roots))
 	for _, r := range roots {
 		landed, err := s.lander.Land(ctx, task.LandRequest{
-			Repository: r.root.Repository(), Branch: goal.Branch(), Commit: r.tip,
+			Repository: r.root.Repository(), Branch: goal.LandingBranch(r.root.ID()), PullRequest: goal.PullRequestIn(r.root.ID()), Commit: r.tip,
 			Base: r.root.Branch(), Title: goalTitle(goal), Body: body,
 		})
 		if err != nil {
@@ -519,6 +558,7 @@ func (s *Service) Ship(ctx context.Context, id domain.GoalID) (ShipResult, error
 	if err != nil {
 		return ShipResult{}, err
 	}
+	s.setShipFailure(id, "")
 	if s.afterShip != nil {
 		s.afterShip(context.WithoutCancel(ctx), shipped)
 	}

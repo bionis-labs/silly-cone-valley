@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
 )
 
 type pullRequestShape struct {
@@ -20,6 +22,14 @@ type stubPulls struct {
 	mu      sync.Mutex
 	phase   string
 	actions []string
+}
+
+func (p *stubPulls) PullRequestHead(context.Context, string) (domain.PullHead, error) {
+	return domain.PullHead{}, nil
+}
+
+func (p *stubPulls) FetchCommit(context.Context, domain.Repository, domain.Branch, domain.GitHash) error {
+	return nil
 }
 
 func (p *stubPulls) PullRequestPhase(context.Context, string) (string, error) { return p.phase, nil }

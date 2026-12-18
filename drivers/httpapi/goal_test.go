@@ -30,6 +30,8 @@ type stubGoalClones struct {
 	unreadable bool
 }
 
+func (c *stubGoalClones) Remote(context.Context, domain.Repository) (string, error) { return "", nil }
+
 func (c *stubGoalClones) BaseCommit(context.Context, domain.Repository, domain.Branch) (domain.GitHash, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

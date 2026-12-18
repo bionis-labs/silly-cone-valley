@@ -80,6 +80,8 @@ type GoalView struct {
 	FolderRoots []string
 	Published   bool
 	PlanWait    string
+	PullRequest string
+	ShipFailure string
 	Auto        AutoApprovalView
 }
 
@@ -102,6 +104,9 @@ func (s *Service) view(ctx context.Context, g domain.Goal) (GoalView, error) {
 func (s *Service) viewWithWait(g domain.Goal, tasks map[domain.TaskID]domain.Task) GoalView {
 	v := viewOf(g, tasks)
 	v.PlanWait = s.planWait(g.ID())
+	if s.ships != nil {
+		v.ShipFailure = s.ships.ShipFailure(g.ID())
+	}
 	return v
 }
 
@@ -155,7 +160,7 @@ func viewOf(g domain.Goal, tasks map[domain.TaskID]domain.Task) GoalView {
 	view := GoalView{
 		ID: g.ID().String(), Project: g.ProjectID().String(), Brief: g.Brief().String(), State: string(g.State()), Branch: g.Branch().String(),
 		RootBase: g.RootBase().String(), Problem: g.Problem(), Note: g.SendBackNote(), Answer: g.Answer(), Answered: g.Answered(), Plan: PlanView{Rationale: plan.Rationale(), Items: []PlanItemView{}, TeamNeeds: teamNeedViews(plan)}, Tasks: []TaskProgress{},
-		Landings: task.ViewOfLandings(g.Landings()), ShipRoots: shipRoots(g, tasks), FolderRoots: folderRoots(g, tasks), Published: g.Published(),
+		Landings: task.ViewOfLandings(g.Landings()), ShipRoots: shipRoots(g, tasks), FolderRoots: folderRoots(g, tasks), Published: g.Published(), PullRequest: g.PullTarget().Address(),
 		Auto: AutoApprovalView{
 			Checked: g.AutoApprovalCheck().Checked(), Reason: g.AutoApprovalCheck().Reason(), HeldUntil: g.HeldUntil(), ApprovedBy: string(g.ApprovedBy()), Note: g.ApprovalNote(),
 		},

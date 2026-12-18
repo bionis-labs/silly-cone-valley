@@ -33,6 +33,7 @@ type RepoSummary struct {
 
 type Repositories interface {
 	BaseCommit(ctx context.Context, repository domain.Repository, branch domain.Branch) (domain.GitHash, error)
+	Remote(ctx context.Context, repository domain.Repository) (string, error)
 	Summary(ctx context.Context, project domain.Project, commit domain.GitHash) (RepoSummary, error)
 }
 
@@ -80,8 +81,11 @@ type PullRequests interface {
 	PullRequestPhase(ctx context.Context, address string) (string, error)
 	MarkPullRequestReady(ctx context.Context, address string) error
 	MergePullRequest(ctx context.Context, address string) error
+	PullRequestHead(ctx context.Context, address string) (domain.PullHead, error)
+	FetchCommit(ctx context.Context, repository domain.Repository, branch domain.Branch, commit domain.GitHash) error
 }
 
 type Ships interface {
 	HoldShip(id domain.GoalID) (release func(), ok bool)
+	ShipFailure(id domain.GoalID) string
 }

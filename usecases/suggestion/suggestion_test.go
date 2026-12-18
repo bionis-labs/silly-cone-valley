@@ -193,3 +193,10 @@ func TestMayRequest_EveryoneButTheHost(t *testing.T) {
 	require.False(t, svc.MayRequest(t.Context(), "erlich"))
 	require.False(t, svc.MayRequest(t.Context(), "nobody"))
 }
+
+func TestIsHost_OnlyTheHost(t *testing.T) {
+	svc, _, _ := newRig(t)
+	require.True(t, svc.IsHost(t.Context(), "erlich"))
+	require.False(t, svc.IsHost(t.Context(), "dinesh"))
+	require.False(t, svc.IsHost(t.Context(), "nobody"))
+}

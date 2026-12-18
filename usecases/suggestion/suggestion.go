@@ -135,6 +135,11 @@ func (s *Service) MayRequest(ctx context.Context, persona domain.PersonaID) bool
 	return err == nil && p.Role() != domain.RoleHost
 }
 
+func (s *Service) IsHost(ctx context.Context, persona domain.PersonaID) bool {
+	p, err := s.personas.Get(ctx, persona)
+	return err == nil && p.Role() == domain.RoleHost
+}
+
 func (s *Service) told(ctx context.Context, from domain.PersonaID, text string) {
 	if from == "" || s.tell == nil {
 		return

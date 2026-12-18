@@ -140,6 +140,10 @@ func (s repoSummarizer) BaseCommit(ctx context.Context, repository domain.Reposi
 	return s.git.BaseCommit(ctx, repository, branch)
 }
 
+func (s repoSummarizer) Remote(ctx context.Context, repository domain.Repository) (string, error) {
+	return s.git.Remote(ctx, repository)
+}
+
 func (s repoSummarizer) Summary(ctx context.Context, project domain.Project, commit domain.GitHash) (goal.RepoSummary, error) {
 	if project.Home().IsFolder() {
 		return goal.RepoSummary{}, nil

@@ -242,7 +242,10 @@ type fakeShips struct {
 	held    map[domain.GoalID]bool
 	holds   int
 	refused bool
+	failure string
 }
+
+func (f *fakeShips) ShipFailure(domain.GoalID) string { return f.failure }
 
 func (f *fakeShips) HoldShip(id domain.GoalID) (func(), bool) {
 	f.mu.Lock()

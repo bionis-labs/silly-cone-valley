@@ -209,14 +209,21 @@ func (s *Service) Submit(ctx context.Context, projectID, brief string) (GoalView
 	if err != nil {
 		return GoalView{}, err
 	}
+	return s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{})
+}
+
+func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, target domain.PullTarget, head domain.GitHash) (GoalView, error) {
 	var rootBases []domain.RootCommit
 	for _, root := range project.Roots() {
 		if root.IsFolder() {
 			continue
 		}
-		base, err := s.repos.BaseCommit(ctx, root.Repository(), root.Branch())
-		if err != nil {
-			return GoalView{}, fmt.Errorf("%w: %s in %s (%v). Check that the branch exists in the repository, then submit again", ErrBaseUnreadable, root.Branch(), root.Repository(), err)
+		base := head
+		if target.IsZero() || root.ID() != target.Root() {
+			var err error
+			if base, err = s.repos.BaseCommit(ctx, root.Repository(), root.Branch()); err != nil {
+				return GoalView{}, fmt.Errorf("%w: %s in %s (%v). Check that the branch exists in the repository, then submit again", ErrBaseUnreadable, root.Branch(), root.Repository(), err)
+			}
 		}
 		rootBases = append(rootBases, domain.RootCommit{Root: root.ID(), Commit: base})
 	}
@@ -232,7 +239,12 @@ func (s *Service) Submit(ctx context.Context, projectID, brief string) (GoalView
 	for _, other := range board.Goals {
 		taken = append(taken, other.Branch())
 	}
-	submitted, events := domain.SubmitGoalAvoiding(id, pid, parsed, rootBases, s.env.Now(), taken)
+	submitted, events := domain.SubmitGoalAvoiding(id, project.ID(), brief, rootBases, s.env.Now(), taken)
+	if !target.IsZero() {
+		if submitted, events, err = domain.SubmitGoalOnPullRequest(id, project.ID(), brief, rootBases, target, s.env.Now(), taken); err != nil {
+			return GoalView{}, err
+		}
+	}
 	if err := s.saveAndQueue(ctx, submitted, events); err != nil {
 		return GoalView{}, err
 	}
