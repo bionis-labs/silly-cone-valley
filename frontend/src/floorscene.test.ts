@@ -377,6 +377,11 @@ test("the scene's signature ignores everything the canvas does not draw, and cha
   assert.notEqual(sceneSignature({ ...base, ownerLook: { ...showPack.youLook, style: "spiky" } }), sceneSignature(base));
 });
 
+test("the scene's signature changes when the usage stack appears, so a stage already open builds the stack once the first number arrives", () => {
+  assert.notEqual(sceneSignature(warned()), sceneSignature(calm()));
+  assert.equal(sceneSignature(floorOf(inputOf({ roster, usage: { windows: [{ ...warnedUsage.windows[0]!, utilization: 0.95 }] } as Usage }))), sceneSignature(warned()));
+});
+
 test("the owner's figure wears the look the owner saved, and the office's plain look when there is none", () => {
   const mine: Look = { ...showPack.youLook, style: "spiky", hair: "#2a1f1a", acc: ["headphones"] };
   const ownerOf = (view: FloorView) => sceneOf(showPack, view).objects.find((object) => object.kind === "figure" && object.personaId === null);

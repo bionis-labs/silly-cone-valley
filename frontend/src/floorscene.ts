@@ -225,7 +225,7 @@ export function sceneOf(pack: Pack, view: FloorView): Scene {
     else model(spec.model, x, y, spec.zb ?? 0);
   }
   for (const spec of pack.art.fixtures) {
-    if (spec.id === "stack" && view.usage.shown.kind === "unknown") continue;
+    if (spec.id === "stack" && !stackStands(view)) continue;
     const [x, y] = spec.at;
     const [wd, dd, hd] = FIXTURE_SIZES[spec.id];
     const [kx, ky] = spec.key ?? spec.at;
@@ -415,7 +415,9 @@ export function depthOrder(layout: Layout, objects: SceneObject[]): { order: Sce
 
 export const drawOrder = (layout: Layout, objects: SceneObject[]): SceneObject[] => depthOrder(layout, objects).order;
 
-export const sceneSignature = (view: FloorView): string => JSON.stringify([view.ownerLook ?? null, view.desks.map((desk) => [desk.personaId, desk.state.kind, desk.room, desk.at, desk.look, desk.title, desk.props])]);
+export const stackStands = (view: FloorView): boolean => view.usage.shown.kind !== "unknown";
+
+export const sceneSignature = (view: FloorView): string => JSON.stringify([stackStands(view), view.ownerLook ?? null, view.desks.map((desk) => [desk.personaId, desk.state.kind, desk.room, desk.at, desk.look, desk.title, desk.props])]);
 
 export function ringOf(pack: Pack, kind: StateKind, theme: Theme): string {
   return pack.art.tones[pack.art.states[kind].tone][theme];
