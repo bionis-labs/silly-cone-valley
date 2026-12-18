@@ -193,6 +193,13 @@ func sampleAutoApprovalEvents() []domain.Event {
 	}
 }
 
+func samplePullTarget(t testing.TB) domain.PullTarget {
+	t.Helper()
+	target, err := domain.ParsePullTarget("https://github.com/o/r/pull/3", "feature/version", "repo")
+	require.NoError(t, err)
+	return target
+}
+
 func sampleBases(t testing.TB) []domain.RootCommit {
 	t.Helper()
 	repo, err := domain.ParseGitHash(sampleCommit)
@@ -286,6 +293,7 @@ func SampleGoalEvents(t testing.TB) []domain.Event {
 	}
 	return []domain.Event{
 		domain.GoalSubmitted{GoalScope: goal, ProjectID: sampleProjectID, Brief: "Add a /version endpoint. <with> a test", RootBases: sampleBases(t), At: sampleAt},
+		domain.GoalSubmitted{GoalScope: goal, ProjectID: sampleProjectID, Brief: "Fix the failing check.", RootBases: sampleBases(t), PullTarget: samplePullTarget(t), At: sampleAt},
 		domain.GoalPlanProposed{GoalScope: goal, Plan: plan, At: sampleAt},
 		domain.GoalPlanFailed{GoalScope: goal, Problem: "the host did not answer", At: sampleAt},
 		domain.GoalPlanSentBack{GoalScope: goal, Note: "split the docs from the code", At: sampleAt},

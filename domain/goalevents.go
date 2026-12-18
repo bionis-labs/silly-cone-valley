@@ -16,10 +16,11 @@ func GoalOf(e Event) (GoalID, bool) {
 
 type GoalSubmitted struct {
 	GoalScope
-	ProjectID ProjectID
-	Brief     string
-	RootBases []RootCommit
-	At        time.Time
+	ProjectID  ProjectID
+	Brief      string
+	RootBases  []RootCommit
+	PullTarget PullTarget
+	At         time.Time
 }
 
 func (GoalSubmitted) EventName() string { return "goal.submitted" }

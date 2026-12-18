@@ -167,6 +167,9 @@ type GoalSnapshot struct {
 	ProjectID    ProjectID
 	Brief        string
 	RootBases    []RootCommit
+	PullAddress  string
+	PullBranch   string
+	PullRoot     RootID
 	State        GoalState
 	Plan         PlanInput
 	Problem      string
@@ -185,7 +188,7 @@ type GoalSnapshot struct {
 
 func (g Goal) Snapshot() GoalSnapshot {
 	return GoalSnapshot{
-		ID: g.id, Branch: g.branch.String(), ProjectID: g.project, Brief: g.brief.String(), RootBases: slices.Clone(g.rootBases), State: g.state, Plan: g.plan.Input(),
+		ID: g.id, Branch: g.branch.String(), ProjectID: g.project, Brief: g.brief.String(), RootBases: slices.Clone(g.rootBases), PullAddress: g.pull.address, PullBranch: g.pull.branch.String(), PullRoot: g.pull.root, State: g.state, Plan: g.plan.Input(),
 		Problem: g.problem, Note: g.note, Tasks: slices.Clone(g.tasks), Landings: slices.Clone(g.landings),
 		AutoChecked: g.check.checked, AutoReason: g.check.reason, AutoCheckAt: g.checkedAt, HeldUntil: g.heldUntil, ApprovedBy: g.approvedBy, ApprovalNote: g.approval,
 		Reply: g.reply, PlanAsked: g.planAsked,
@@ -206,8 +209,12 @@ func RestoreGoal(s GoalSnapshot) (Goal, error) {
 			return Goal{}, err
 		}
 	}
+	pull, err := restorePullTarget(s)
+	if err != nil {
+		return Goal{}, err
+	}
 	g := Goal{
-		id: s.ID, branch: branch, project: s.ProjectID, brief: brief, rootBases: slices.Clone(s.RootBases), state: s.State,
+		id: s.ID, pull: pull, branch: branch, project: s.ProjectID, brief: brief, rootBases: slices.Clone(s.RootBases), state: s.State,
 		problem: s.Problem, note: s.Note, tasks: slices.Clone(s.Tasks), landings: slices.Clone(s.Landings),
 		check: AutoApprovalVerdict{checked: s.AutoChecked, reason: s.AutoReason}, checkedAt: s.AutoCheckAt, heldUntil: s.HeldUntil, approvedBy: s.ApprovedBy, approval: s.ApprovalNote,
 		reply: s.Reply, planAsked: s.PlanAsked,
@@ -218,6 +225,13 @@ func RestoreGoal(s GoalSnapshot) (Goal, error) {
 		}
 	}
 	return g, g.checkInvariants()
+}
+
+func restorePullTarget(s GoalSnapshot) (PullTarget, error) {
+	if s.PullAddress == "" && s.PullBranch == "" && s.PullRoot == "" {
+		return PullTarget{}, nil
+	}
+	return ParsePullTarget(s.PullAddress, s.PullBranch, s.PullRoot)
 }
 
 func (g Goal) tasksFitTheState() bool {
@@ -257,8 +271,10 @@ func (g Goal) checkInvariants() error {
 		return invalid("tasks", "must be distinct task ids")
 	case len(g.landings) > 0 && g.state != GoalStateShipped:
 		return invalid("landings", "are set only when the goal is shipped")
-	case len(g.landings) > 0 && checkLandings(g.landings, g.Branch(), "goal") != nil:
-		return checkLandings(g.landings, g.Branch(), "goal")
+	case !g.pull.IsZero() && !slices.ContainsFunc(g.rootBases, func(b RootCommit) bool { return b.Root == g.pull.root }):
+		return invalid("pull_request", "belongs to a root the goal has no base commit for")
+	case len(g.landings) > 0 && checkLandings(g.landings, g.LandingBranch, "goal") != nil:
+		return checkLandings(g.landings, g.LandingBranch, "goal")
 	}
 	return g.checkAutoApproval()
 }

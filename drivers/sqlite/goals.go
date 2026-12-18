@@ -43,16 +43,17 @@ func upsertGoal(ctx context.Context, tx *sql.Tx, g domain.Goal) error {
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO goals(id, position, project_id, brief, root_bases, state, plan, problem, send_back, task_ids,
-			landings, auto_checked, auto_reason, auto_checked_at, held_until, approved_by, approval_note, reply, plan_asked, branch)
-		VALUES(?, (SELECT COALESCE(MAX(position), 0) + 1 FROM goals), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			landings, auto_checked, auto_reason, auto_checked_at, held_until, approved_by, approval_note, reply, plan_asked, branch, pull_address, pull_branch, pull_root)
+		VALUES(?, (SELECT COALESCE(MAX(position), 0) + 1 FROM goals), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, brief = excluded.brief, root_bases = excluded.root_bases,
 			state = excluded.state, plan = excluded.plan, problem = excluded.problem, send_back = excluded.send_back, task_ids = excluded.task_ids,
 			landings = excluded.landings,
 			auto_checked = excluded.auto_checked, auto_reason = excluded.auto_reason, auto_checked_at = excluded.auto_checked_at, held_until = excluded.held_until,
-			approved_by = excluded.approved_by, approval_note = excluded.approval_note, reply = excluded.reply, plan_asked = excluded.plan_asked, branch = excluded.branch`,
+			approved_by = excluded.approved_by, approval_note = excluded.approval_note, reply = excluded.reply, plan_asked = excluded.plan_asked, branch = excluded.branch,
+			pull_address = excluded.pull_address, pull_branch = excluded.pull_branch, pull_root = excluded.pull_root`,
 		snap.ID.String(), snap.ProjectID.String(), snap.Brief, string(bases), string(snap.State), string(plan), snap.Problem, snap.Note, string(tasks),
 		string(landings),
-		snap.AutoChecked, snap.AutoReason, timeText(snap.AutoCheckAt), timeText(snap.HeldUntil), string(snap.ApprovedBy), snap.ApprovalNote, snap.Reply, snap.PlanAsked, snap.Branch)
+		snap.AutoChecked, snap.AutoReason, timeText(snap.AutoCheckAt), timeText(snap.HeldUntil), string(snap.ApprovedBy), snap.ApprovalNote, snap.Reply, snap.PlanAsked, snap.Branch, snap.PullAddress, snap.PullBranch, snap.PullRoot.String())
 	return wrap("save goal", err)
 }
 
@@ -91,7 +92,8 @@ func (s *Store) UpdateGoal(ctx context.Context, id domain.GoalID, change func(do
 func queryGoals(ctx context.Context, q querier, where string, args ...any) ([]domain.Goal, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, project_id, brief, root_bases, state, plan, problem, send_back, task_ids, landings,
-			auto_checked, auto_reason, auto_checked_at, held_until, approved_by, approval_note, reply, plan_asked, branch
+			auto_checked, auto_reason, auto_checked_at, held_until, approved_by, approval_note, reply, plan_asked, branch,
+			pull_address, pull_branch, pull_root
 		FROM goals `+where+` ORDER BY position`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query goals: %w", err)
@@ -101,7 +103,7 @@ func queryGoals(ctx context.Context, q querier, where string, args ...any) ([]do
 	for rows.Next() {
 		var row goalRow
 		if err := rows.Scan(&row.id, &row.project, &row.brief, &row.rootBases, &row.state, &row.plan, &row.problem, &row.note, &row.tasks,
-			&row.landings, &row.autoChecked, &row.autoReason, &row.autoCheckedAt, &row.heldUntil, &row.approvedBy, &row.approvalNote, &row.reply, &row.planAsked, &row.branch); err != nil {
+			&row.landings, &row.autoChecked, &row.autoReason, &row.autoCheckedAt, &row.heldUntil, &row.approvedBy, &row.approvalNote, &row.reply, &row.planAsked, &row.branch, &row.pullAddress, &row.pullBranch, &row.pullRoot); err != nil {
 			return nil, fmt.Errorf("sqlite: scan goal: %w", err)
 		}
 		g, err := row.restore()

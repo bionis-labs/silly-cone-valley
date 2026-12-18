@@ -15,9 +15,12 @@ func (p goalPayload) goalIdentity() string { return p.GoalID }
 
 type goalSubmittedPayload struct {
 	goalPayload
-	ProjectID string              `json:"project_id"`
-	Brief     string              `json:"brief"`
-	RootBases []rootCommitPayload `json:"root_bases"`
+	ProjectID   string              `json:"project_id"`
+	Brief       string              `json:"brief"`
+	RootBases   []rootCommitPayload `json:"root_bases"`
+	PullAddress string              `json:"pull_address,omitempty"`
+	PullBranch  string              `json:"pull_branch,omitempty"`
+	PullRoot    string              `json:"pull_root,omitempty"`
 }
 
 type goalPlanProposedPayload struct {
@@ -96,7 +99,7 @@ func encodeGoalEvent(e domain.Event) (any, bool) {
 		goal := goalPayload{GoalID: id.String()}
 		switch e := e.(type) {
 		case domain.GoalSubmitted:
-			return goalSubmittedPayload{goal, e.ProjectID.String(), e.Brief, rootCommitPayloads(e.RootBases)}, true
+			return goalSubmittedPayload{goal, e.ProjectID.String(), e.Brief, rootCommitPayloads(e.RootBases), e.PullTarget.Address(), e.PullTarget.Branch().String(), e.PullTarget.Root().String()}, true
 		case domain.GoalPlanProposed:
 			return goalPlanProposedPayload{goal, planPayloadOf(e.Plan)}, true
 		case domain.GoalPlanFailed:
@@ -200,7 +203,13 @@ func goalSubmitted(p goalSubmittedPayload, s domain.GoalScope, at time.Time) (do
 	if err != nil {
 		return nil, err
 	}
-	return domain.GoalSubmitted{GoalScope: s, ProjectID: project, Brief: p.Brief, RootBases: bases, At: at}, nil
+	var target domain.PullTarget
+	if p.PullAddress != "" {
+		if target, err = domain.ParsePullTarget(p.PullAddress, p.PullBranch, domain.RootID(p.PullRoot)); err != nil {
+			return nil, err
+		}
+	}
+	return domain.GoalSubmitted{GoalScope: s, ProjectID: project, Brief: p.Brief, RootBases: bases, PullTarget: target, At: at}, nil
 }
 
 func goalPlanProposed(p goalPlanProposedPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {

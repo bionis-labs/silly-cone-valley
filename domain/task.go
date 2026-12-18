@@ -225,7 +225,7 @@ type RootLanding struct {
 	Landing Landing
 }
 
-func checkLandings(landings []RootLanding, branch Branch, of string) error {
+func checkLandings(landings []RootLanding, branchOf func(RootID) Branch, of string) error {
 	if len(landings) == 0 {
 		return invalid("landings", "needs the landing of at least one root")
 	}
@@ -236,7 +236,7 @@ func checkLandings(landings []RootLanding, branch Branch, of string) error {
 			return invalid("landings", "names a landing without its root")
 		case seen[l.Root]:
 			return invalid("landings", "names the root "+string(l.Root)+" twice")
-		case l.Landing.branch != branch:
+		case l.Landing.branch != branchOf(l.Root):
 			return invalid("branch", "is not the branch of this "+of)
 		}
 		seen[l.Root] = true
@@ -586,7 +586,7 @@ func (t Task) Land(landings []RootLanding, at time.Time) (Task, []Event, error) 
 }
 
 func (t Task) checkLandings(landings []RootLanding) error {
-	if err := checkLandings(landings, t.Branch(), "task"); err != nil {
+	if err := checkLandings(landings, func(RootID) Branch { return t.Branch() }, "task"); err != nil {
 		return err
 	}
 	for _, l := range landings {

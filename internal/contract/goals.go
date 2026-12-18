@@ -100,6 +100,21 @@ func (w workFixture) goalIn(t *testing.T, id string, state domain.GoalState) dom
 	return goal
 }
 
+func (w workFixture) pullGoal(t *testing.T) domain.Goal {
+	t.Helper()
+	target, err := domain.ParsePullTarget("https://github.com/o/r/pull/3", "feature/version", w.project.Home().ID())
+	require.NoError(t, err)
+	goalID, err := domain.ParseGoalID(goalOne)
+	require.NoError(t, err)
+	brief, err := domain.ParseBrief("Fix the failing check.")
+	require.NoError(t, err)
+	root, err := domain.ParseGitHash(sampleCommit)
+	require.NoError(t, err)
+	goal, _, err := domain.SubmitGoalOnPullRequest(goalID, w.project.ID(), brief, []domain.RootCommit{{Root: w.project.Home().ID(), Commit: root}}, target, sampleAt, nil)
+	require.NoError(t, err)
+	return goal
+}
+
 func (w workFixture) leftoverGoals(t *testing.T) []domain.Goal {
 	t.Helper()
 	sentBack, _, err := w.goalIn(t, goalOne, domain.GoalStateProposed).SendBack("split the docs from the code", sampleAt)
@@ -178,6 +193,7 @@ func goalsRoundTrip(t *testing.T, newStore StoreFactory) {
 	w := newWork(t)
 	seedProject(t, s, w)
 	shapes := append(w.leftoverGoals(t), w.autoApprovalGoals(t)...)
+	shapes = append(shapes, w.pullGoal(t))
 	for _, state := range []domain.GoalState{domain.GoalStatePlanning, domain.GoalStateProposed, domain.GoalStateRunning, domain.GoalStateReadyToShip, domain.GoalStateShipped, domain.GoalStateCancelled} {
 		shapes = append(shapes, w.goalIn(t, goalOne, state))
 	}

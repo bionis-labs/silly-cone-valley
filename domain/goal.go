@@ -63,6 +63,7 @@ type Goal struct {
 	project    ProjectID
 	brief      Brief
 	rootBases  []RootCommit
+	pull       PullTarget
 	state      GoalState
 	plan       Plan
 	problem    string
@@ -85,6 +86,17 @@ func SubmitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommi
 func SubmitGoalAvoiding(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time, taken []Branch) (Goal, []Event) {
 	g := Goal{id: id, branch: goalBranchOf(id, brief, taken), project: project, brief: brief, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
 	return g, []Event{GoalSubmitted{GoalID: id, ProjectID: project, Brief: brief.String(), RootBases: slices.Clone(rootBases), At: at}}
+}
+
+func SubmitGoalOnPullRequest(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, target PullTarget, at time.Time, taken []Branch) (Goal, []Event, error) {
+	if !slices.ContainsFunc(rootBases, func(b RootCommit) bool { return b.Root == target.root }) {
+		return Goal{}, nil, invalid("pull_request", "belongs to a root the goal has no base commit for")
+	}
+	g, events := SubmitGoalAvoiding(id, project, brief, rootBases, at, taken)
+	g.pull = target
+	submitted := events[0].(GoalSubmitted)
+	submitted.PullTarget = target
+	return g, []Event{submitted}, nil
 }
 
 func (g Goal) ID() GoalID { return g.id }
@@ -141,6 +153,22 @@ func (g Goal) PlannedTasks() []PlannedTask {
 func (g Goal) Landings() []RootLanding { return slices.Clone(g.landings) }
 
 func (g Goal) Branch() Branch { return g.branch }
+
+func (g Goal) PullTarget() PullTarget { return g.pull }
+
+func (g Goal) PullRequestIn(root RootID) string {
+	if g.pull.root == root {
+		return g.pull.address
+	}
+	return ""
+}
+
+func (g Goal) LandingBranch(root RootID) Branch {
+	if !g.pull.IsZero() && g.pull.root == root {
+		return g.pull.branch
+	}
+	return g.branch
+}
 
 func (g Goal) AutoApprovalCheck() AutoApprovalVerdict { return g.check }
 
@@ -373,7 +401,7 @@ func (g Goal) Ship(landings []RootLanding, at time.Time) (Goal, []Event, error) 
 	if err := g.require("ship", GoalStateReadyToShip); err != nil {
 		return g, nil, err
 	}
-	if err := checkLandings(landings, g.Branch(), "goal"); err != nil {
+	if err := checkLandings(landings, g.LandingBranch, "goal"); err != nil {
 		return g, nil, err
 	}
 	g.state, g.landings = GoalStateShipped, slices.Clone(landings)
