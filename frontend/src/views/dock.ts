@@ -50,8 +50,7 @@ export function createDock(store: Store, env: DockEnv) {
   const headFace = h("span", { class: "dock-head-face" });
   const label = h("span", { class: "dock-label" });
   const dot = h("span", { class: "dock-dot", "aria-hidden": "true", hidden: true });
-  const keyHint = h("kbd", { class: "dock-key", "aria-hidden": "true" }, dockShortcutKey);
-  toggle.replaceChildren(face, label, dot, keyHint);
+  toggle.replaceChildren(face, label, dot);
   toggle.setAttribute("aria-controls", aside.id);
   aside.append(h("header", { class: "dock-head" }, headFace, title, thread, close, state), side.element);
 
@@ -265,7 +264,6 @@ export function createDock(store: Store, env: DockEnv) {
     const keys = prefs.get().shortcuts;
     if (keys) toggle.setAttribute("aria-keyshortcuts", dockShortcutKey);
     else toggle.removeAttribute("aria-keyshortcuts");
-    keyHint.hidden = !keys;
     if (!gone) paint();
   }
 

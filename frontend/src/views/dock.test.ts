@@ -714,16 +714,14 @@ test("the pane shows the open cards of the host's runs only, and keeps a card it
   assert.deepEqual(section.find("article"), first);
 });
 
-test("the C keycap shows while the shortcuts are on and goes with them", async () => {
+test("the chat button draws no keycap and still names its shortcut while the shortcuts are on", async () => {
   const t = setup();
   await page.settle();
-  const cap = () => t.toggle.find("kbd")[0];
-  assert.equal(cap().hidden, false);
+  assert.equal(t.toggle.find("kbd").length, 0);
+  assert.equal(t.toggle.getAttribute("aria-keyshortcuts"), "C");
 
   t.prefs.set({ shortcuts: false });
-  assert.equal(cap().hidden, true);
-  t.prefs.set({ shortcuts: true });
-  assert.equal(cap().hidden, false);
+  assert.equal(t.toggle.getAttribute("aria-keyshortcuts"), null);
 });
 
 test("an automatic approval is announced by the persona's page and not by the dock", async () => {
