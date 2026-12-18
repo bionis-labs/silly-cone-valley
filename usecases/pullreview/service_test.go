@@ -63,14 +63,14 @@ func TestRead_NeedsTheHostToBeAllowedToActAndNothingElse(t *testing.T) {
 	}
 }
 
-func TestReview_NeedsPersonasToBeAllowedToActAndTheHostSettingDoesNotMatter(t *testing.T) {
+func TestReview_NeedsTheHostAndPersonasToBeAllowedToAct(t *testing.T) {
 	for name, c := range map[string]struct {
 		policy policy
 		allow  bool
 	}{
 		"nothing allowed":       {policy{}, false},
 		"only the host acts":    {policy{hostActs: true}, false},
-		"only personas act":     {policy{personasAct: true}, true},
+		"only personas act":     {policy{personasAct: true}, false},
 		"the host and personas": {policy{hostActs: true, personasAct: true}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -84,7 +84,7 @@ func TestReview_NeedsPersonasToBeAllowedToActAndTheHostSettingDoesNotMatter(t *t
 				return
 			}
 			require.ErrorIs(t, err, domain.ErrConflict)
-			require.ErrorContains(t, err, "The owner has not let personas post on pull requests without asking. Put the review to the owner with owner_ask, with the review text in your question, and let them decide; they can allow it in the pull request watch settings.")
+			require.ErrorContains(t, err, "The owner has not let")
 			require.Empty(t, h.posted)
 		})
 	}

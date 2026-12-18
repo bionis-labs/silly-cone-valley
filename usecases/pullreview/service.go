@@ -44,6 +44,9 @@ func (s *Service) Read(ctx context.Context, address string) (domain.PullReading,
 }
 
 func (s *Service) Review(ctx context.Context, address string, verdict domain.PullReviewVerdict, body string) error {
+	if !s.policy.HostActs(ctx) {
+		return fmt.Errorf("%w: %s", domain.ErrConflict, readRefused)
+	}
 	if !s.policy.PersonasAct(ctx) {
 		return fmt.Errorf("%w: %s", domain.ErrConflict, reviewRefused)
 	}
