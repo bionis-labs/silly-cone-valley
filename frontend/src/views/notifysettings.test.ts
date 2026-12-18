@@ -93,6 +93,16 @@ test("turning a kind off sends the whole choice to the engine and says so", asyn
   assert.equal(region.textContent, "Notification settings saved.");
 });
 
+test("GitHub activity is a kind of its own and turning it off is sent like any other", async () => {
+  const { host } = open();
+  await page.settle();
+  const label = host.find("label").find((node) => node.getAttribute("for") === "notify-kind-github")!;
+  assert.equal(label.textContent, "GitHub activity");
+  tick(input(host, "notify-kind-github"), false);
+  await page.settle();
+  assert.deepEqual(sent(), [{ type: "notify.set", payload: { disabled: ["github"], quiet: "" } }]);
+});
+
 test("quiet hours are sent as one HH:MM-HH:MM range and an empty one when switched off again", async () => {
   const { host } = open();
   await page.settle();

@@ -3,6 +3,7 @@ package pullwatch_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
+	"github.com/bionis-labs/silly-cone-valley/internal/fakeclock"
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 )
 
@@ -198,4 +200,35 @@ func TestStart_TheLoopLooksAgainEveryTickAndStopsOnClose(t *testing.T) {
 	eventually.Until(t, func() bool { return f.source.count() == 2 }, 5*time.Second, time.Millisecond)
 	f.svc.Close()
 	f.svc.Close()
+}
+
+func TestFresh_OnlyWhatHappenedInTheLastTenMinutesCountsAndTheFirstLookGivesNothing(t *testing.T) {
+	t.Parallel()
+	clock := fakeclock.New(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
+	source := &scripted{seen: []pullwatch.Observation{observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing })), observe(pull(nil)), observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing }))}}
+	svc := pullwatch.New(&memory{settings: pullwatch.Settings{Watch: true}, set: true}, source, &host{}, clock)
+
+	require.NoError(t, svc.Poll(t.Context()))
+	require.Empty(t, svc.Fresh(), "a baseline is not news")
+
+	clock.Advance(2 * time.Minute)
+	require.NoError(t, svc.Poll(t.Context()))
+	passed := svc.Fresh()
+	require.Len(t, passed, 1)
+	require.Equal(t, domain.EventChecksPassed, passed[0].Kind)
+	require.Equal(t, "github:checks_passed:https://github.com/bionis-labs/scv/pull/7:"+strconv.FormatInt(clock.Now().Unix(), 10), passed[0].Key())
+
+	clock.Advance(2 * time.Minute)
+	require.NoError(t, svc.Poll(t.Context()))
+	require.Len(t, svc.Fresh(), 2)
+
+	clock.Advance(pullwatch.FreshFor - time.Minute)
+	fresh := svc.Fresh()
+	require.Len(t, fresh, 1, "the first event is now older than the window")
+	require.Equal(t, domain.EventChecksFailed, fresh[0].Kind)
+
+	clock.Advance(time.Minute)
+	require.Empty(t, svc.Fresh())
+	status, _ := svc.Status(t.Context())
+	require.Len(t, status.Events, 2, "the log keeps what the window lets go")
 }

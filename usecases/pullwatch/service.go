@@ -17,6 +17,7 @@ const (
 	observeLimit = time.Minute
 	logKept      = 100
 	holdKept     = 50
+	FreshFor     = 10 * time.Minute
 )
 
 type Environment interface {
@@ -54,6 +55,10 @@ type Logged struct {
 	Line    string
 	Address string
 	Told    bool
+}
+
+func (l Logged) Key() string {
+	return fmt.Sprintf("github:%s:%s:%d", l.Kind, l.Address, l.At.Unix())
 }
 
 type Status struct {
@@ -122,6 +127,13 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 		}
 	}
 	return Status{Settings: settings, Login: s.login, CheckedAt: s.checked, Failure: s.failure, Open: open, Events: slices.Clone(s.log)}, nil
+}
+
+func (s *Service) Fresh() []Logged {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.env.Now()
+	return slices.DeleteFunc(slices.Clone(s.log), func(l Logged) bool { return now.Sub(l.At) >= FreshFor })
 }
 
 func (s *Service) Start() *Service {

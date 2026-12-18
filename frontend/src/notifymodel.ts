@@ -5,7 +5,7 @@ import { standalone, unconfirmedCards } from "./confirmmodel.ts";
 import type { Store } from "./store.ts";
 import { hrefOf } from "./router.ts";
 
-export const needKinds = ["approval", "ask", "plan", "ship", "task", "room", "hire", "lane"] as const;
+export const needKinds = ["approval", "ask", "plan", "ship", "task", "room", "hire", "lane", "github"] as const;
 export type NeedKind = (typeof needKinds)[number];
 export type Need = { key: string; kind: NeedKind; detail: string; href: string };
 export type Notice = { title: string; body: string; href: string; keys?: string[] };
@@ -25,6 +25,7 @@ export const kindChoices: { kind: NeedKind; label: string }[] = [
   { kind: "room", label: "War rooms" },
   { kind: "hire", label: "People to hire" },
   { kind: "lane", label: "Work on hold" },
+  { kind: "github", label: "GitHub activity" },
 ];
 
 const titles: Record<NeedKind, string> = {
@@ -36,6 +37,7 @@ const titles: Record<NeedKind, string> = {
   room: "War room escalated",
   hire: "Someone needs to be hired",
   lane: "Work is on hold",
+  github: "GitHub activity",
 };
 
 const counts: Record<NeedKind, [string, string]> = {
@@ -47,6 +49,7 @@ const counts: Record<NeedKind, [string, string]> = {
   room: ["war room", "war rooms"],
   hire: ["hire", "hires"],
   lane: ["hold", "holds"],
+  github: ["update", "updates"],
 };
 
 type Source = Pick<Store, "openCards" | "openConfirmations" | "tasksWaiting" | "goalsWaiting" | "roomsWaiting" | "hiresWaiting" | "asksWaiting" | "personaOf"> & {

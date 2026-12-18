@@ -3,11 +3,13 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 )
 
@@ -22,10 +24,20 @@ func (p *pullWatchPrefs) Save(_ context.Context, s pullwatch.Settings) error {
 	return nil
 }
 
-type noPulls struct{}
+type scriptedPulls struct {
+	mu    sync.Mutex
+	looks [][]domain.PullSight
+	calls int
+}
 
-func (noPulls) Observe(context.Context) (pullwatch.Observation, error) {
-	return pullwatch.Observation{Login: "zhad"}, nil
+func (s *scriptedPulls) Observe(context.Context) (pullwatch.Observation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls++
+	if len(s.looks) == 0 {
+		return pullwatch.Observation{Login: "zhad"}, nil
+	}
+	return pullwatch.Observation{Login: "zhad", Pulls: s.looks[min(s.calls, len(s.looks))-1]}, nil
 }
 
 type silentHost struct{}
@@ -37,8 +49,8 @@ type stillClock struct{}
 func (stillClock) Now() time.Time                       { return time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC) }
 func (stillClock) After(time.Duration) <-chan time.Time { return nil }
 
-func pullWatchForTests() *pullwatch.Service {
-	return pullwatch.New(&pullWatchPrefs{}, noPulls{}, silentHost{}, stillClock{})
+func pullWatchForTests(pulls *scriptedPulls) *pullwatch.Service {
+	return pullwatch.New(&pullWatchPrefs{}, pulls, silentHost{}, stillClock{})
 }
 
 type githubStatus struct {

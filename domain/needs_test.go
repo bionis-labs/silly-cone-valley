@@ -108,3 +108,26 @@ func TestNeedsOf_AShipOrApproveConfirmationIsCountedByItsGoalOrTask(t *testing.T
 
 	require.ElementsMatch(t, []string{"goal:g1:ship", "confirmation:c3", "confirmation:c4"}, needKeys(needs))
 }
+
+func TestNeedsOf_AGitHubEventIsAGitHubNeedWithItsLineMinusTheAddressAndTheSettingsRoute(t *testing.T) {
+	line := `Dani approved o/r#7 "Add it" (https://github.com/o/r/pull/7)`
+	needs := domain.NeedsOf(domain.NeedFacts{GitHub: []domain.NeedGitHubFact{{Key: "github:approved:https://github.com/o/r/pull/7:1", Line: line, Address: "https://github.com/o/r/pull/7"}}})
+
+	require.Equal(t, []domain.Need{{Key: "github:approved:https://github.com/o/r/pull/7:1", Kind: domain.NeedGitHub, Detail: `Dani approved o/r#7 "Add it"`, Href: "#/settings"}}, needs)
+}
+
+func TestNeedsOf_TheNoticeOfGitHubEventsSaysUpdatesAndTheOwnerCanSwitchTheKindOff(t *testing.T) {
+	one := domain.Need{Key: "github:a", Kind: domain.NeedGitHub, Detail: "Dani approved o/r#7", Href: "#/settings"}
+	two := domain.Need{Key: "github:b", Kind: domain.NeedGitHub, Detail: "Dani commented on o/r#7", Href: "#/settings"}
+
+	single := domain.NoticeOf([]domain.Need{one})
+	require.Equal(t, "GitHub activity", single.Title)
+	require.Equal(t, "Dani approved o/r#7", single.Body)
+	require.Equal(t, "2 updates waiting.", domain.NoticeOf([]domain.Need{one, two}).Body)
+	require.Equal(t, "1 task, 1 update waiting.", domain.NoticeOf([]domain.Need{one, {Key: "task:t", Kind: domain.NeedTask}}).Body)
+
+	off, err := domain.NewNotifyPrefs([]string{"github"}, "")
+	require.NoError(t, err)
+	require.False(t, off.Wants(domain.NeedGitHub))
+	require.True(t, off.Wants(domain.NeedTask))
+}

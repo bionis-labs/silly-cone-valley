@@ -56,7 +56,7 @@ func TestNotify_TheDefaultsAreAllKindsOnAndTheQuietHoursOfTheStandup(t *testing.
 
 	got := h.notifySnapshot(t)
 
-	require.Equal(t, []string{"approval", "ask", "plan", "ship", "task", "room", "hire", "lane"}, got.Kinds)
+	require.Equal(t, []string{"approval", "ask", "plan", "ship", "task", "room", "hire", "lane", "github"}, got.Kinds)
 	require.Empty(t, got.Disabled)
 	require.Equal(t, "23:00-06:30", got.Quiet)
 }
