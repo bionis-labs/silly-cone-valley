@@ -266,7 +266,8 @@ func Briefing(events []domain.PullEvent, settings Settings) string {
 		b.WriteString("- " + e.Line() + "\n")
 	}
 	if settings.HostActs {
-		b.WriteString("\nThe owner lets you act on this yourself. For red checks, requested changes and merge conflicts on the owner's own pull requests, call pull_request_work with the pull request's address and a brief of what to fix: a persona does the work and it ends up on that pull request. Turn a review request into a review task for a reviewer. For anything else, ask the owner first. Tell the owner what you did.")
+		b.WriteString("\nThe owner lets you act on this yourself. For red checks, requested changes and merge conflicts on the owner's own pull requests, call pull_request_work with the pull request's address and a brief of what to fix: a persona does the work and it ends up on that pull request. When someone asks the owner for a review, read that pull request with pull_request_read and tell the owner what you found. For anything else, ask the owner first. Tell the owner what you did.")
+		b.WriteString(reviewAdvice(settings))
 	} else {
 		b.WriteString("\nDo not start any work on this yourself. Tell the owner what happened and wait for their go-ahead.")
 	}
@@ -274,4 +275,11 @@ func Briefing(events []domain.PullEvent, settings Settings) string {
 		b.WriteString("\nThe owner lets personas act on their pull requests without asking first: a finished fix is pushed to the pull request by the engine, with no click from the owner.")
 	}
 	return b.String()
+}
+
+func reviewAdvice(settings Settings) string {
+	if settings.PersonasAct {
+		return "\nYou may post your review yourself with pull_request_review, as a comment, an approval or a request for changes. Approve only when the checks are green and you have read the whole diff."
+	}
+	return "\nDo not post a review yourself: put the review text to the owner with owner_ask and let them decide."
 }

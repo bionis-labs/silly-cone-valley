@@ -190,6 +190,28 @@ func TestBriefing_TheToolIsOfferedOnlyWhereTheOwnerLetsTheHostActAndTheEngineOnl
 	}
 }
 
+func TestBriefing_ReviewsAreReadWhereTheHostMayActAndPostedOnlyWherePersonasMayAct(t *testing.T) {
+	t.Parallel()
+	events := []domain.PullEvent{{Kind: domain.EventChecksFailed, Pull: pull(nil)}}
+	cases := []struct {
+		settings   pullwatch.Settings
+		read, post bool
+		propose    bool
+	}{
+		{pullwatch.Settings{Watch: true}, false, false, false},
+		{pullwatch.Settings{Watch: true, PersonasAct: true}, false, false, false},
+		{pullwatch.Settings{Watch: true, HostActs: true}, true, false, true},
+		{pullwatch.Settings{Watch: true, HostActs: true, PersonasAct: true}, true, true, false},
+	}
+	for _, c := range cases {
+		text := pullwatch.Briefing(events, c.settings)
+		require.Equal(t, c.read, strings.Contains(text, "pull_request_read"), text)
+		require.Equal(t, c.post, strings.Contains(text, "pull_request_review"), text)
+		require.Equal(t, c.post, strings.Contains(text, "Approve only when the checks are green and you have read the whole diff"), text)
+		require.Equal(t, c.propose, strings.Contains(text, "owner_ask"), text)
+	}
+}
+
 func TestPoll_WatchingOffDoesNotLookAtGitHubAndForgetsTheBaseline(t *testing.T) {
 	t.Parallel()
 	f := start(t, pullwatch.Settings{}, observe(pull(nil)))
