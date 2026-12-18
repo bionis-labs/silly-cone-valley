@@ -1026,6 +1026,166 @@
      "expect": null
     }
    ]
+  },
+  {
+   "name": "a GitHub event notifies once with its own line, two events become a count of updates, and an event that has aged out is not told again",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-18T10:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-18T10:00:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
+       "kind": "github",
+       "detail": "the checks failed on: o/r#7 \"Add it\"",
+       "href": "#/settings"
+      }
+     ],
+     "expect": {
+      "title": "GitHub activity",
+      "body": "the checks failed on: o/r#7 \"Add it\"",
+      "href": "#/settings",
+      "keys": [
+       "github:checks_failed:https://github.com/o/r/pull/7:1796000000"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-18T10:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
+       "kind": "github",
+       "detail": "the checks failed on: o/r#7 \"Add it\"",
+       "href": "#/settings"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-18T10:01:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
+       "kind": "github",
+       "detail": "the checks failed on: o/r#7 \"Add it\"",
+       "href": "#/settings"
+      },
+      {
+       "key": "github:approved:https://github.com/o/r/pull/7:1796000100",
+       "kind": "github",
+       "detail": "Dani approved o/r#7 \"Add it\"",
+       "href": "#/settings"
+      }
+     ],
+     "expect": {
+      "title": "GitHub activity",
+      "body": "Dani approved o/r#7 \"Add it\"",
+      "href": "#/settings",
+      "keys": [
+       "github:approved:https://github.com/o/r/pull/7:1796000100"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-18T10:02:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "github:approved:https://github.com/o/r/pull/7:1796000100",
+       "kind": "github",
+       "detail": "Dani approved o/r#7 \"Add it\"",
+       "href": "#/settings"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-18T10:03:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-18T10:03:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
+       "kind": "github",
+       "detail": "the checks failed on: o/r#7 \"Add it\"",
+       "href": "#/settings"
+      },
+      {
+       "key": "github:approved:https://github.com/o/r/pull/7:1796000100",
+       "kind": "github",
+       "detail": "Dani approved o/r#7 \"Add it\"",
+       "href": "#/settings"
+      }
+     ],
+     "expect": {
+      "title": "2 things need you",
+      "body": "2 updates waiting.",
+      "href": "#/inbox",
+      "keys": [
+       "github:approved:https://github.com/o/r/pull/7:1796000100",
+       "github:checks_failed:https://github.com/o/r/pull/7:1796000000"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "a GitHub event the owner turned off never notifies, and turning it on later does not bring back the one already seen",
+   "disabled": [
+    "github"
+   ],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-18T11:00:00",
+     "focused": false,
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-18T11:00:30",
+     "focused": false,
+     "needs": [
+      {
+       "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
+       "kind": "github",
+       "detail": "the checks failed on: o/r#7 \"Add it\"",
+       "href": "#/settings"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-18T11:01:00",
+     "focused": false,
+     "needs": [
+      {
+       "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
+       "kind": "github",
+       "detail": "the checks failed on: o/r#7 \"Add it\"",
+       "href": "#/settings"
+      }
+     ],
+     "disabled": [],
+     "expect": null
+    }
+   ]
   }
  ]
 }

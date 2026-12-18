@@ -2,7 +2,9 @@ package httpapi_test
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -177,4 +179,25 @@ func TestNeeds_TheAnswerOfANotificationButtonIsTheCommandTheInboxSendsAndTheCard
 			require.NotContains(t, r.needs(t).keys(), "approval:"+card.ID)
 		})
 	}
+}
+
+func TestNeeds_AGitHubEventTheWatchSawIsANeedAndTheFirstLookIsNot(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	pull := domain.PullSight{Ref: domain.PullRef{Repo: "o/r", Number: 7}, Title: "Add it", Address: "https://github.com/o/r/pull/7", Author: "zhad", State: domain.PullOpen, Checks: domain.ChecksPassing}
+	red := pull
+	red.Checks = domain.ChecksFailing
+	h.pulls.looks = [][]domain.PullSight{{pull}, {red}}
+	require.Equal(t, http.StatusOK, h.command(t, "gh-needs", `{"type":"github.set","payload":{"watch":true,"host_acts":false,"personas_act":false}}`).StatusCode)
+
+	require.NoError(t, h.watch.Poll(t.Context()))
+	require.Empty(t, h.needs(t).Needs, "the first look is only a baseline")
+
+	require.NoError(t, h.watch.Poll(t.Context()))
+	got := h.needs(t).Needs
+	require.Len(t, got, 1)
+	require.Equal(t, "github", got[0].Kind)
+	require.Equal(t, "github:checks_failed:https://github.com/o/r/pull/7:"+strconv.FormatInt(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC).Unix(), 10), got[0].Key)
+	require.Equal(t, `the checks failed on: o/r#7 "Add it"`, got[0].Detail)
+	require.Equal(t, "#/settings", got[0].Href)
 }

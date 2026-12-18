@@ -26,4 +26,4 @@ export const engineSettings: EngineSettings = {
   ],
 };
 
-export const notifySnapshot = (disabled: string[] = [], quiet = "") => ({ kinds: ["approval", "plan", "ship", "task", "room", "hire", "lane"], disabled, quiet });
+export const notifySnapshot = (disabled: string[] = [], quiet = "") => ({ kinds: ["approval", "plan", "ship", "task", "room", "hire", "lane", "github"], disabled, quiet });

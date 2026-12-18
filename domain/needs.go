@@ -18,9 +18,10 @@ const (
 	NeedRoom     NeedKind = "room"
 	NeedHire     NeedKind = "hire"
 	NeedLane     NeedKind = "lane"
+	NeedGitHub   NeedKind = "github"
 )
 
-var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane}
+var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane, NeedGitHub}
 
 func ParseNeedKind(raw string) (NeedKind, error) {
 	kind := NeedKind(raw)
@@ -96,6 +97,12 @@ type NeedLaneFact struct {
 	Reason string
 }
 
+type NeedGitHubFact struct {
+	Key     string
+	Line    string
+	Address string
+}
+
 type NeedFacts struct {
 	Approvals       []NeedApprovalFact
 	Confirmations   []NeedConfirmationFact
@@ -106,6 +113,7 @@ type NeedFacts struct {
 	HireRoles       []string
 	BlockedRuntimes []RuntimeKind
 	Lane            NeedLaneFact
+	GitHub          []NeedGitHubFact
 }
 
 const maxNameRunes = 40
@@ -234,6 +242,9 @@ func NeedsOf(facts NeedFacts) []Need {
 			}
 			needs = append(needs, Need{Key: "lane:login", Kind: NeedLane, Detail: "A run reported a failed sign-in.", Href: "#/settings"})
 		}
+	}
+	for _, event := range facts.GitHub {
+		needs = append(needs, Need{Key: event.Key, Kind: NeedGitHub, Detail: PlainDetail(strings.TrimSuffix(event.Line, " ("+event.Address+")")), Href: "#/settings"})
 	}
 	return needs
 }

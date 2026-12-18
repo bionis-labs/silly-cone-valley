@@ -91,7 +91,11 @@ func (s *Server) needFacts(ctx context.Context) (domain.NeedFacts, uint64, error
 	for _, c := range confirmed.Open {
 		confirmWire.Open = append(confirmWire.Open, toConfirmationDTO(c))
 	}
-	return needFactsOf(deskWire, boardWire, goalsWire, roomsWire, rosterWire, asksWire, confirmWire), desk.AsOf, nil
+	facts := needFactsOf(deskWire, boardWire, goalsWire, roomsWire, rosterWire, asksWire, confirmWire)
+	for _, event := range s.opts.PullWatch.Fresh() {
+		facts.GitHub = append(facts.GitHub, domain.NeedGitHubFact{Key: event.Key(), Line: event.Line, Address: event.Address})
+	}
+	return facts, desk.AsOf, nil
 }
 
 func needFactsOf(desk deskResponse, board boardResponse, goals goalsResponse, rooms roomsResponse, roster rosterSnapshotResponse, asks asksResponse, confirms confirmationsDTO) domain.NeedFacts {
