@@ -80,18 +80,15 @@ const later = async () => {
   await new Promise((resolve) => setTimeout(resolve, 60));
 };
 
-test("a closed window shows Pair a phone above the paste form, which is still there", async () => {
+test("a closed window shows Pair a phone and nothing to paste a key into", async () => {
   const rig = open();
   await later();
-  const headings = rig.node.find("h3").map((heading) => heading.textContent);
-  assert.deepEqual(headings, ["Pair with a number", "Paste its key"]);
+  assert.equal(rig.node.find("h2")[0].textContent, "Phone");
   assert.ok(rig.button("Pair a phone"));
   assert.equal(rig.button("Cancel"), undefined);
   assert.equal(rig.button("It matches"), undefined);
-  assert.ok(rig.button("Add this phone"), "the paste flow stays");
-  assert.ok(rig.node.find("textarea")[0], "and so does its field");
-  const all = rig.node.find("*");
-  assert.ok(all.indexOf(rig.node.find("h3")[0]) < all.indexOf(rig.node.find("textarea")[0]), "the block is above the form");
+  assert.equal(rig.node.find("textarea").length, 0);
+  assert.equal(rig.node.find("form").length, 0);
   assert.equal(page.intervals.length, 0, "nothing polls while the window is closed");
 });
 
@@ -158,7 +155,7 @@ test("the poll stops when the window closes, and the closing sentence is shown a
   const rig = open(listening());
   await later();
   const reads = rig.reads();
-  rig.snapshot.current = wire({ state: "closed", session: "s1", reason: "A device connected and left before the numbers were compared. Nothing was added. If this repeats, add the key by hand." });
+  rig.snapshot.current = wire({ state: "closed", session: "s1", reason: "A device connected and left before the numbers were compared. Nothing was added." });
   await page.refresh();
   await later();
   assert.equal(rig.paragraph("pair-status")!.textContent, rig.snapshot.current.reason);

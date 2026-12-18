@@ -25,7 +25,6 @@ type GuardedCommand struct {
 var guardedCommands = []GuardedCommand{
 	{"approval.decide", GuardPushOrPublish},
 	{"goal.ship", GuardAlways},
-	{"phone.authorize_key", GuardAlways},
 	{"phone.pair_allow", GuardAlways},
 	{"project.set_auto_approval", GuardAutoWider},
 	{"task.approve", GuardAlways},
@@ -140,8 +139,6 @@ func Confirm(command string, f ConfirmFacts) string {
 		return withFolders(fmt.Sprintf("Push the branch of the task %s to its remote and open a draft pull request.", task), f.Folders)
 	case "approval.decide":
 		return fmt.Sprintf("Allow %s to push or publish work outside the app with %s, once. %s", persona, named(f.Tool), request(f.Value))
-	case "phone.authorize_key":
-		return "This adds a phone's key to the file that lets someone log in to this Mac. The line below is written as is. " + request(f.Line)
 	case "phone.pair_allow":
 		return "This adds a phone's key to the file that lets someone log in to this Mac, after the numbers matched. Allow only if the phone shows " + SpacedPairCode(f.Code) + ". The line below is written as is. " + request(f.Line)
 	case "project.set_auto_approval":

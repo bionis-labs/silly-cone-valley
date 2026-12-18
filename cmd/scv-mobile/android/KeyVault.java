@@ -1,5 +1,7 @@
 package com.wails.app;
 
+import android.content.ComponentCallbacks;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
@@ -13,6 +15,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
 import androidx.fragment.app.FragmentActivity;
 
 import org.json.JSONObject;
@@ -62,6 +65,24 @@ public class KeyVault {
         KeyVault vault = new KeyVault(activity, webView, bridge);
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backToApp);
         nativeInit(vault);
+        followSystemBars(activity);
+    }
+
+    private static void followSystemBars(FragmentActivity activity) {
+        activity.registerComponentCallbacks(new ComponentCallbacks() {
+            @Override
+            public void onConfigurationChanged(Configuration config) {
+                boolean night = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+                WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView())
+                        .setAppearanceLightStatusBars(!night);
+                WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView())
+                        .setAppearanceLightNavigationBars(!night);
+            }
+
+            @Override
+            public void onLowMemory() {
+            }
+        });
     }
 
     public static boolean refuses(String path) {
@@ -85,6 +106,9 @@ public class KeyVault {
     public String publicKey() {
         try {
             synchronized (KeyVault.class) {
+                if (!keyStore().containsAlias(ALIAS) && !biometricEnrolled()) {
+                    return failure("not_enrolled", "No fingerprint or face unlock is set up.");
+                }
                 ensureKey();
                 byte[] spki = keyStore().getCertificate(ALIAS).getPublicKey().getEncoded();
                 return ok(Base64.encodeToString(spki, Base64.NO_WRAP));
@@ -218,6 +242,11 @@ public class KeyVault {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
         return store;
+    }
+
+    private boolean biometricEnrolled() {
+        return BiometricManager.from(activity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                != BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED;
     }
 
     private static synchronized void ensureKey() throws Exception {

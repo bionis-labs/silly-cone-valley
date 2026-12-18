@@ -35,7 +35,7 @@ func moveGoal(move func(*goal.Service, context.Context, string) (goal.GoalView, 
 }
 
 var commandTables = []map[string]commandSpec{
-	accountCommands, taskCommands, goalCommands, roomCommands, alwaysBlueCommands, notifyCommands, appearanceCommands, weatherCommands, updateCommands, githubCommands, settingsCommands, skillCommands, proposalCommands, askCommands, shareCommands, confirmationCommands, ownerCommands, knowledgeCommands, phoneCommands, pairingCommands,
+	accountCommands, taskCommands, goalCommands, roomCommands, alwaysBlueCommands, notifyCommands, appearanceCommands, weatherCommands, updateCommands, githubCommands, settingsCommands, skillCommands, proposalCommands, askCommands, shareCommands, confirmationCommands, ownerCommands, knowledgeCommands, pairingCommands,
 }
 
 var allCommands = sync.OnceValue(func() map[string]commandSpec {

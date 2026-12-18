@@ -73,17 +73,17 @@ func TestPatchScript_PatchesAFreshProjectAndASecondRunChangesNothing(t *testing.
 
 	out, code := runPatch(t, "--check", dir)
 	require.Equal(t, 1, code)
-	require.Equal(t, 15, strings.Count(out, "unpatched:"), out)
+	require.Equal(t, 16, strings.Count(out, "unpatched:"), out)
 
 	out, code = runPatch(t, dir)
 	require.Zero(t, code, out)
-	require.Equal(t, 15, strings.Count(out, "patched:"), out)
+	require.Equal(t, 16, strings.Count(out, "patched:"), out)
 	require.NotContains(t, out, "unpatched:")
 	after := snapshot(t, dir)
 
 	out, code = runPatch(t, dir)
 	require.Zero(t, code, out)
-	require.Equal(t, 15, strings.Count(out, "already:"), out)
+	require.Equal(t, 16, strings.Count(out, "already:"), out)
 	require.Equal(t, after, snapshot(t, dir))
 	_, code = runPatch(t, "--check", dir)
 	require.Zero(t, code)

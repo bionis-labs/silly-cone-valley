@@ -56,8 +56,6 @@ func TestNeedsConfirmation_FollowsTheTable(t *testing.T) {
 		{"project.set_auto_approval", domain.GuardFacts{Publishes: true}, false},
 		{"project.set_auto_approval", domain.GuardFacts{WidensAutoApproval: true}, true},
 		{"goal.approve", domain.GuardFacts{WidensAutoApproval: true}, false},
-		{"phone.authorize_key", none, true},
-		{"phone.authorize_key", domain.GuardFacts{Publishes: true}, true},
 		{"phone.pair_allow", none, true},
 		{"phone.pair_start", none, false},
 		{"phone.pair_cancel", none, false},
@@ -86,12 +84,6 @@ func TestConfirm_EveryGuardedCommandHasASentenceWrittenFromTheFacts(t *testing.T
 	require.Equal(t, "Push the branch of the task “Fix the parser” in each of its roots “pied-piper” and “web” to that root's remote and open a draft pull request in each.", domain.Confirm("task.approve", facts))
 	facts.Roots, facts.Folders = []string{"pied-piper"}, []string{"notes"}
 	require.Equal(t, "Push the branch of the task “Fix the parser” to its remote and open a draft pull request. Nothing is pushed from its folder root “notes”: its files were changed in place.", domain.Confirm("task.approve", facts))
-}
-
-func TestConfirm_APhoneKeyCardIsOneSentenceThenTheLineAsWritten(t *testing.T) {
-	line := `command="scv-pair --port 7000",restrict ecdsa-sha2-nistp256 AAAA phone`
-	want := "This adds a phone's key to the file that lets someone log in to this Mac. The line below is written as is. Everything after this line, to the end, is the request exactly as sent (" + strconv.Itoa(utf8.RuneCountInString(line)) + " characters; a line break shows as ⏎, and an invisible character or a repeated space as <U+XXXX>):\n" + line
-	require.Equal(t, want, domain.Confirm("phone.authorize_key", domain.ConfirmFacts{Line: line}))
 }
 
 func TestConfirm_APairingCardNamesTheNumberToCheckThenTheLineAsWritten(t *testing.T) {

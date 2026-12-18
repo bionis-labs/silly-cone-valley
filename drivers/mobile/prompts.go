@@ -15,6 +15,7 @@ const (
 	replyCancelled   = "cancelled"
 	replyInterrupted = "interrupted"
 	replyInvalidated = "invalidated"
+	replyNotEnrolled = "not_enrolled"
 )
 
 type vaultReply struct {
@@ -39,6 +40,8 @@ func decodeReply(text string) (string, error) {
 		return "", domain.ErrPromptInterrupted
 	case replyInvalidated:
 		return "", domain.ErrKeyInvalidated
+	case replyNotEnrolled:
+		return "", errors.New("Set up a fingerprint or face unlock on this phone, then try again.")
 	}
 	return "", fmt.Errorf("The phone's key vault failed: %s", reply.Message)
 }

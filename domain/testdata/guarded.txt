@@ -1,6 +1,5 @@
 approval.decide	push_or_publish
 goal.ship	always
-phone.authorize_key	always
 phone.pair_allow	always
 project.set_auto_approval	auto_approval_on_or_wider
 task.approve	always

@@ -22,9 +22,9 @@ var pairStatusSentences = map[domain.PairStatus]string{
 	domain.PairAdded:    "Added. Tap Connect.",
 	domain.PairAlready:  "This phone was already added. Tap Connect.",
 	domain.PairDeclined: "Your Mac declined this phone. Nothing was added.",
-	domain.PairFailed:   "The Mac could not add this phone's key. Add it by hand with Show this phone's key.",
+	domain.PairFailed:   "The Mac could not add this phone's key. Try pairing again.",
 	domain.PairExpired:  "The pairing window on the Mac ended before it added this phone. Pair again.",
-	domain.PairNoAnswer: "The Mac did not answer, so this phone may not be added yet. Check Settings, Phone on the Mac, or add the key by hand.",
+	domain.PairNoAnswer: "The Mac did not answer, so this phone may not be added yet. Try pairing again.",
 	domain.PairNoMatch:  "Nothing was added. Pairing stopped.",
 }
 
@@ -35,7 +35,6 @@ type Connector interface {
 	AddHost(ctx context.Context, name, host string, port int, user string) (domain.SavedHost, error)
 	RemoveHost(ctx context.Context, id domain.HostID) error
 	Connect(ctx context.Context, id domain.HostID) (string, error)
-	PairingKey(ctx context.Context) (string, error)
 	PairAgain(ctx context.Context) error
 	PairBegin(ctx context.Context, id domain.HostID) (string, error)
 	PairFinish(ctx context.Context, match bool) (domain.PairOutcome, error)
@@ -94,8 +93,6 @@ func (s *Service) AddHost(name, host string, port int, user string) (HostView, e
 func (s *Service) RemoveHost(id string) error {
 	return s.connector.RemoveHost(s.lifetime, domain.HostID(id))
 }
-
-func (s *Service) PairingKey() (string, error) { return s.connector.PairingKey(s.lifetime) }
 
 func (s *Service) PairAgain() error {
 	ctx, cancel := context.WithTimeout(s.lifetime, connectLimit)

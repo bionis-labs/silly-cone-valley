@@ -3,7 +3,11 @@ package e2e_test
 import (
 	"bufio"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json/v2"
 	"fmt"
 	"net"
@@ -24,6 +28,22 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/pairnet"
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
 )
+
+const phoneKeyType = "ecdsa-sha2-nistp256"
+
+func phoneKeyBlob(t *testing.T) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	point, err := key.PublicKey.Bytes()
+	require.NoError(t, err)
+	var wire []byte
+	for _, field := range [][]byte{[]byte(phoneKeyType), []byte("nistp256"), point} {
+		wire = binary.BigEndian.AppendUint32(wire, uint32(len(field)))
+		wire = append(wire, field...)
+	}
+	return base64.StdEncoding.EncodeToString(wire)
+}
 
 type fixedHostKeys []string
 
@@ -152,6 +172,7 @@ func TestPairingWalk_BothSidesSeeOneNumberAndTheKeyIsWrittenOnlyAfterTheOwnersAl
 	require.Contains(t, parked.Text, wantLine)
 	require.Contains(t, parked.Text, "Allow only if the phone shows "+domain.SpacedPairCode(phoneCode)+".")
 	require.NoFileExists(t, p.keysFile, "nothing is written while the card waits")
+	require.NoDirExists(t, filepath.Dir(p.keysFile), "~/.ssh is not even made while the card waits")
 
 	var added struct {
 		Added bool `json:"added"`

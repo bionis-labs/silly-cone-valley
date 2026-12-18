@@ -35,8 +35,6 @@ func (s *Server) guardFacts(ctx context.Context, req commandRequest) (domain.Gua
 		return s.decideFacts(ctx, req)
 	case "project.set_auto_approval":
 		return s.autoApprovalFacts(ctx, req)
-	case "phone.authorize_key":
-		return s.phoneFacts(req)
 	case "phone.pair_allow":
 		return s.pairingFacts(req)
 	}

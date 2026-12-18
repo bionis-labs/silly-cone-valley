@@ -426,7 +426,6 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
     lane.render();
     weather.render();
     github.render();
-    phone.render();
     engine.render();
     projects.render();
   };

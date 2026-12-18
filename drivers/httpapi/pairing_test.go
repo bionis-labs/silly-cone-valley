@@ -6,8 +6,11 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,6 +25,8 @@ const (
 	pairUser = "alex"
 	pairPeer = "192.168.1.20:51000"
 )
+
+var pairStarts atomic.Int64
 
 var pairPhoneNonce = []byte("0123456789abcdef")
 
@@ -104,7 +109,7 @@ func (h *harness) pairStart(t *testing.T, key string) pairingShape {
 
 func (h *harness) pairConfirmed(t *testing.T) (session, code string) {
 	t.Helper()
-	h.pairStart(t, "pair-start-"+t.Name())
+	h.pairStart(t, fmt.Sprintf("pair-start-%s-%d", t.Name(), pairStarts.Add(1)))
 	key, err := domain.ParsePhoneKey(phoneKeyLine)
 	require.NoError(t, err)
 	handler := h.pair.listener.current()
@@ -190,15 +195,79 @@ func TestPairing_ACardForSessionAIsNotWrittenByTheOwnerAllowingItAfterSessionBSt
 
 func TestPairing_AnAlreadyAuthorizedKeyAnswersAddedFalse(t *testing.T) {
 	r := startConfirming(t)
-	first := r.park(t, "phone-1", r.ownBody())
-	require.Equal(t, http.StatusOK, r.decide(t, "phone-allow-1", first.ID, "allow").StatusCode)
+	session, code := r.pairConfirmed(t)
+	first := r.park(t, "pair-allow-1", r.pairAllowBody(session, code))
+	require.Equal(t, http.StatusOK, r.decide(t, "pair-decide-1", first.ID, "allow").StatusCode)
+	session, code = r.pairConfirmed(t)
+	parked := r.park(t, "pair-allow-2", r.pairAllowBody(session, code))
+
+	resp := r.decide(t, "pair-decide-2", parked.ID, "allow")
+
+	require.Equal(t, addedShape{Added: false}, decode[commandResult[addedShape]](t, resp).Result)
+	require.Equal(t, r.authorizedLine(t), r.keysFile(t), "the line is there once")
+}
+
+func TestPairing_APortOrCommandThatIsNotTheEnginesOwnIsRefusedWithTheSentenceAndNothingParks(t *testing.T) {
+	r := startConfirming(t)
+	session, code := r.pairConfirmed(t)
+	host := r.phoneHost.Host()
+	body := func(port int, command string) string {
+		return fmt.Sprintf(`{"type":"phone.pair_allow","payload":{"session":%q,"code":%q,"port":%d,"command":%q}}`, session, code, port, command)
+	}
+
+	port := r.errorOf(t, r.command(t, "pair-port", body(host.Port+1, host.Command)), http.StatusConflict)
+	command := r.errorOf(t, r.command(t, "pair-command", body(host.Port, "/usr/bin/true")), http.StatusConflict)
+
+	require.Equal(t, engineMoved, port.Error.Message)
+	require.Equal(t, engineMoved, command.Error.Message)
+	require.Empty(t, r.confirmations(t).Open)
+	require.Empty(t, r.keysFile(t))
+}
+
+func TestPairing_AnEngineThatMovedWhileTheCardWaitedRefusesTheAllowWithTheSentenceAndTheCardFails(t *testing.T) {
+	r := startConfirming(t)
+	session, code := r.pairConfirmed(t)
+	parked := r.park(t, "pair-allow-1", r.pairAllowBody(session, code))
+	host := r.phoneHost.Host()
+	r.phoneHost.set(phones.Host{Port: host.Port + 1, Command: host.Command})
+
+	failed := r.errorOf(t, r.decide(t, "pair-decide-1", parked.ID, "allow"), http.StatusConflict)
+
+	require.Equal(t, engineMoved, failed.Error.Message)
+	require.Empty(t, r.keysFile(t))
+	done := r.confirmation(t, parked.ID)
+	require.Equal(t, "allowed", done.State)
+	require.Equal(t, "failed", done.Outcome)
+	require.Equal(t, engineMoved, done.Reason)
+}
+
+func TestPairing_AFolderThatSshdWouldIgnoreRefusesTheAllowWithItsSentenceNotTheGenericOne(t *testing.T) {
+	r := startConfirming(t)
+	require.NoError(t, os.Mkdir(filepath.Join(r.phoneHome, ".ssh"), 0o700))
+	require.NoError(t, os.Chmod(filepath.Join(r.phoneHome, ".ssh"), 0o777))
 	session, code := r.pairConfirmed(t)
 	parked := r.park(t, "pair-allow-1", r.pairAllowBody(session, code))
 
-	resp := r.decide(t, "pair-decide-1", parked.ID, "allow")
+	failed := r.errorOf(t, r.decide(t, "pair-decide-1", parked.ID, "allow"), http.StatusConflict)
 
-	require.Equal(t, addedShape{Added: false}, decode[commandResult[addedShape]](t, resp).Result)
-	require.Equal(t, r.authorizedLine(t), r.keysFile(t))
+	require.Equal(t, "conflict", failed.Error.Code)
+	require.Contains(t, failed.Error.Message, "sshd would ignore the key")
+	require.NotContains(t, failed.Error.Message, "reload and try again")
+	done := r.confirmation(t, parked.ID)
+	require.Equal(t, "failed", done.Outcome)
+	require.Contains(t, done.Reason, "sshd would ignore the key")
+	require.Empty(t, r.keysFile(t))
+}
+
+func TestPairing_DenyWritesNothing(t *testing.T) {
+	r := startConfirming(t)
+	session, code := r.pairConfirmed(t)
+	parked := r.park(t, "pair-allow-1", r.pairAllowBody(session, code))
+
+	require.Equal(t, http.StatusOK, r.decide(t, "pair-deny-1", parked.ID, "deny").StatusCode)
+
+	require.Empty(t, r.keysFile(t))
+	require.Equal(t, "denied", r.confirmation(t, parked.ID).State)
 }
 
 func TestPairing_StartIsRefusedWhileOpenAndTheSnapshotShowsOnlyWhatThePageNeeds(t *testing.T) {

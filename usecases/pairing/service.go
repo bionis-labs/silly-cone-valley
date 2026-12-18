@@ -27,7 +27,7 @@ const (
 const (
 	ReasonNoPhone        = "No phone connected. Pairing closed after 3 minutes."
 	ReasonTimedOut       = "Pairing closed after 3 minutes. Nothing was added."
-	ReasonLeft           = "A device connected and left before the numbers were compared. Nothing was added. If this repeats, add the key by hand."
+	ReasonLeft           = "A device connected and left before the numbers were compared. Nothing was added."
 	ReasonDeclined       = "The phone said the numbers did not match. Pairing stopped, nothing was added."
 	ReasonCommit         = "The phone's answer did not match what it sent first. Pairing stopped, nothing was added."
 	ReasonStopped        = "Pairing stopped, nothing was added."

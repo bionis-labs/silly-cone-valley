@@ -54,10 +54,6 @@ func (f *fakeConnector) Connect(context.Context, domain.HostID) (string, error) 
 	return pageURL, nil
 }
 
-func (f *fakeConnector) PairingKey(ctx context.Context) (string, error) {
-	return f.vault.PublicKeyLine(ctx)
-}
-
 func (f *fakeConnector) PairAgain(ctx context.Context) error { return f.vault.Reset(ctx) }
 
 func (f *fakeConnector) PairBegin(_ context.Context, id domain.HostID) (string, error) {
@@ -148,7 +144,7 @@ func TestService_ANavigationFailureIsAPlainSentenceWithoutTheAddress(t *testing.
 func TestService_NoResultOrErrorTheCallerSeesCarriesTheAddressTheTokenOrAKey(t *testing.T) {
 	w := newWorld()
 	home := w.add(t, "Home Mac", "home.example")
-	line, err := w.service.PairingKey()
+	line, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(line, "ecdsa-sha2-nistp256 "))
 
@@ -190,7 +186,7 @@ func TestService_AListFailureShowsAnEmptyListNotAnError(t *testing.T) {
 func TestService_PairAgainAfterAnInvalidatedKeyMakesANewKeyAndKeepsTheHosts(t *testing.T) {
 	w := newWorld()
 	w.add(t, "Home Mac", "home.example")
-	before, err := w.service.PairingKey()
+	before, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	w.vault.SetMode(FakeInvalidates)
 	require.True(t, w.service.KeyInvalidated())
@@ -198,7 +194,7 @@ func TestService_PairAgainAfterAnInvalidatedKeyMakesANewKeyAndKeepsTheHosts(t *t
 	require.NoError(t, w.service.PairAgain())
 
 	require.False(t, w.service.KeyInvalidated())
-	after, err := w.service.PairingKey()
+	after, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.NotEqual(t, before, after)
 	require.Len(t, w.service.Hosts(), 1)
@@ -248,10 +244,10 @@ func TestService_PairFinishSaysOneSentenceForEveryOutcome(t *testing.T) {
 		"added, key moved": {domain.PairOutcome{Status: domain.PairAdded, PinReplaced: true}, "Added. Tap Connect. This Mac's saved host key was replaced with the one it showed."},
 		"already":          {domain.PairOutcome{Status: domain.PairAlready}, "This phone was already added. Tap Connect."},
 		"declined":         {domain.PairOutcome{Status: domain.PairDeclined}, "Your Mac declined this phone. Nothing was added."},
-		"failed":           {domain.PairOutcome{Status: domain.PairFailed}, "The Mac could not add this phone's key. Add it by hand with Show this phone's key."},
+		"failed":           {domain.PairOutcome{Status: domain.PairFailed}, "The Mac could not add this phone's key. Try pairing again."},
 		"expired":          {domain.PairOutcome{Status: domain.PairExpired}, "The pairing window on the Mac ended before it added this phone. Pair again."},
-		"no answer":        {domain.PairOutcome{Status: domain.PairNoAnswer}, "The Mac did not answer, so this phone may not be added yet. Check Settings, Phone on the Mac, or add the key by hand."},
-		"no answer, moved": {domain.PairOutcome{Status: domain.PairNoAnswer, PinReplaced: true}, "The Mac did not answer, so this phone may not be added yet. Check Settings, Phone on the Mac, or add the key by hand. This Mac's saved host key was replaced with the one it showed."},
+		"no answer":        {domain.PairOutcome{Status: domain.PairNoAnswer}, "The Mac did not answer, so this phone may not be added yet. Try pairing again."},
+		"no answer, moved": {domain.PairOutcome{Status: domain.PairNoAnswer, PinReplaced: true}, "The Mac did not answer, so this phone may not be added yet. Try pairing again. This Mac's saved host key was replaced with the one it showed."},
 		"no match":         {domain.PairOutcome{Status: domain.PairNoMatch}, "Nothing was added. Pairing stopped."},
 	} {
 		t.Run(name, func(t *testing.T) {

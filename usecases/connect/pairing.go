@@ -245,7 +245,7 @@ func pairFaultOf(host domain.SavedHost, err error) error {
 	case errors.Is(err, ErrPairBusy):
 		return &pairFault{sentence: "Another device is pairing with this Mac.", cause: err}
 	case errors.Is(err, ErrPairUnreachable):
-		return &pairFault{sentence: fmt.Sprintf("Could not reach the pairing port on %s. Open Pair a phone on the Mac first. If it is open, the Mac's firewall may be blocking it; you can add the key by hand.", host.Name()), cause: err}
+		return &pairFault{sentence: fmt.Sprintf("Could not reach the pairing port on %s. Open Pair a phone on the Mac first. If it is open, the Mac's firewall may be blocking it.", host.Name()), cause: err}
 	case errors.Is(err, ErrPairProtocol):
 		return &pairFault{sentence: fmt.Sprintf("%s sent something this app does not understand, so pairing stopped. Nothing was added.", host.Name()), cause: err}
 	}

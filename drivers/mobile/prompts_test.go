@@ -98,6 +98,12 @@ func TestDecodeReply_ReturnsTheValue(t *testing.T) {
 	require.Equal(t, "false", value)
 }
 
+func TestDecodeReply_NoFingerprintSetUpGivesAPlainSentence(t *testing.T) {
+	t.Parallel()
+	_, err := decodeReply(`{"ok":false,"error":"not_enrolled","message":"No fingerprint or face unlock is set up."}`)
+	require.EqualError(t, err, "Set up a fingerprint or face unlock on this phone, then try again.")
+}
+
 func TestPairingLineFromSPKI_MatchesTheLineOfTheSameKey(t *testing.T) {
 	t.Parallel()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

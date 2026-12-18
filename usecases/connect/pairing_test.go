@@ -256,7 +256,7 @@ func TestPairBegin_EveryFailureOfTheDialIsOneSentenceAndLeavesNoSessionOpen(t *t
 		want string
 	}{
 		"busy":        {connect.ErrPairBusy, "Another device is pairing with this Mac."},
-		"unreachable": {connect.ErrPairUnreachable, "Could not reach the pairing port on Home Mac. Open Pair a phone on the Mac first. If it is open, the Mac's firewall may be blocking it; you can add the key by hand."},
+		"unreachable": {connect.ErrPairUnreachable, "Could not reach the pairing port on Home Mac. Open Pair a phone on the Mac first. If it is open, the Mac's firewall may be blocking it."},
 		"protocol":    {connect.ErrPairProtocol, "Home Mac sent something this app does not understand, so pairing stopped. Nothing was added."},
 		"other":       {errors.New("reset"), "Pairing with Home Mac stopped. Nothing was added."},
 	} {

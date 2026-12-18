@@ -98,7 +98,7 @@ func TestErrHostKeyChanged_SaysWhatToDo(t *testing.T) {
 }
 
 func TestErrKeyNotAuthorized_NamesNoCause(t *testing.T) {
-	require.EqualError(t, domain.ErrKeyNotAuthorized, "The host did not accept this phone's key, so nothing connected. Check the user name in the saved host, and that the phone was added in the desktop app's Settings, Phone section.")
+	require.EqualError(t, domain.ErrKeyNotAuthorized, "The host did not accept this phone's key, so nothing connected. Check the user name in the saved host, and that this phone is paired with this Mac.")
 }
 
 func TestErrUserCancelled_SaysNothingConnected(t *testing.T) {

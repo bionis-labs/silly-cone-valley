@@ -274,13 +274,13 @@ func TestMobileConnector_PairAgainOnTheRealServiceMakesANewKeyAndKeepsTheHosts(t
 	connector := NewMobileConnector(service, file)
 	_, err := connector.AddHost(t.Context(), "Home Mac", "home.example", 22, "alex")
 	require.NoError(t, err)
-	before, err := connector.PairingKey(t.Context())
+	before, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	vault.SetMode(mobile.FakeInvalidates)
 
 	require.NoError(t, connector.PairAgain(t.Context()))
 
-	after, err := connector.PairingKey(t.Context())
+	after, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.NotEqual(t, before, after)
 	require.False(t, vault.Invalidated(t.Context()))

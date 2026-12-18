@@ -23,6 +23,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_dir="$here/../cmd/scv-mobile/android"
 icons_dir="$source_dir/icons/res"
 classes=(KeyVault.java WailsRoutes.java)
+theme_dir="$source_dir/theme"
+theme_files=(values/themes.xml values-night/themes.xml)
 check=0
 project=""
 for arg in "$@"; do
@@ -47,7 +49,7 @@ strings_xml="$res_dir/values/strings.xml"
 manifest="$project/app/src/main/AndroidManifest.xml"
 activity="$java_dir/MainActivity.java"
 bridge="$java_dir/WailsBridge.java"
-for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/WailsRoutes.java" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
+for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/WailsRoutes.java" "$theme_dir/values/themes.xml" "$theme_dir/values-night/themes.xml" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
   if [ ! -f "$required" ]; then
     echo "missing $required" >&2
     exit 2
@@ -183,6 +185,21 @@ icons_apply() {
   grep -qF 'android:roundIcon="@mipmap/ic_launcher_round"' "$manifest" || set_manifest_attribute roundIcon "@mipmap/ic_launcher_round"
 }
 
+theme_done() {
+  local file
+  for file in "${theme_files[@]}"; do
+    [ -f "$res_dir/$file" ] && cmp -s "$theme_dir/$file" "$res_dir/$file" || return 1
+  done
+}
+theme_anchor() { [ -d "$res_dir/values" ]; }
+theme_apply() {
+  local file
+  for file in "${theme_files[@]}"; do
+    mkdir -p "$(dirname "$res_dir/$file")"
+    cp "$theme_dir/$file" "$res_dir/$file"
+  done
+}
+
 build_tag_done() { grep -qF -- "$PRODUCTION_TAGS" "$taskfile" && ! grep -qF -- "$DEBUG_TAGS" "$taskfile"; }
 build_tag_anchor() { grep -qF -- "$DEBUG_TAGS" "$taskfile"; }
 build_tag_apply() { rewrite "$taskfile" sed "s|$DEBUG_TAGS|$PRODUCTION_TAGS|g"; }
@@ -232,6 +249,7 @@ steps=(
   "Back through the dispatcher|back"
   "page URL out of the log|page_log"
   "launcher icons|icons"
+  "system bars follow the page theme|theme"
   "production build tag|build_tag"
   "dev server URL off|dev_server"
   "unused permissions out of the manifest|permissions"
