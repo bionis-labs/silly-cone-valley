@@ -56,6 +56,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
 	"github.com/bionis-labs/silly-cone-valley/usecases/progress"
 	"github.com/bionis-labs/silly-cone-valley/usecases/proposals"
+	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/recheck"
 	"github.com/bionis-labs/silly-cone-valley/usecases/records"
 	"github.com/bionis-labs/silly-cone-valley/usecases/review"
@@ -169,6 +170,7 @@ type Bridges struct {
 	Phones        *phones.Service
 	Weather       *weather.Service
 	Update        *update.Service
+	PullWatch     *pullwatch.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       *recheck.Service
@@ -263,8 +265,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	}
 	b.NotifyPrefs, b.Appearance = newNotifyPrefs(cfg, b.Environment.Now, logger), newAppearance(cfg, b.Environment.Now, logger)
 	b.Phones, b.phoneHost = newPhones(cfg)
-	b.Weather = newWeather(cfg, b.Environment.Now, logger, webfetch.New(o.web))
-	b.Update = newUpdate(b.Environment.Now, webfetch.New(o.web))
+	b.Weather, b.Update = newWeather(cfg, b.Environment.Now, logger, webfetch.New(o.web)), newUpdate(b.Environment.Now, webfetch.New(o.web))
 	b.Run.WithSkills(b.Skills).WithColours(b.Appearance)
 	toolbox, stopGateway, err := mcpgateway.Launch(logger)
 	if err != nil {
@@ -299,6 +300,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	if err := b.Roster.Bootstrap(ctx, team); err != nil {
 		return nil, errors.Join(fmt.Errorf("bridges: bootstrap the roster: %w", err), b.Close())
 	}
+	b.startPullWatch(cfg, store, logger)
 	logger.InfoContext(ctx, "bridges ready")
 	return b, nil
 }
@@ -558,7 +560,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Weather: b.Weather, Update: b.Update, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}

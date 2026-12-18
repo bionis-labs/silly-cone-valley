@@ -33,6 +33,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
 	"github.com/bionis-labs/silly-cone-valley/usecases/progress"
 	"github.com/bionis-labs/silly-cone-valley/usecases/proposals"
+	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/records"
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
@@ -93,6 +94,7 @@ type Options struct {
 	Phones        *phones.Service
 	Weather       *weather.Service
 	Update        *update.Service
+	PullWatch     *pullwatch.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       Rechecker
@@ -140,6 +142,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/metrics", s.authenticated(http.HandlerFunc(s.metricsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/board", s.authenticated(http.HandlerFunc(s.boardSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/weather", s.authenticated(http.HandlerFunc(s.weatherSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/github", s.authenticated(http.HandlerFunc(s.githubSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/update", s.authenticated(http.HandlerFunc(s.updateSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/city", s.authenticated(http.HandlerFunc(s.citySnapshot)))
 	mux.Handle("GET /api/v1/snapshot/city-file", s.authenticated(http.HandlerFunc(s.cityFileSnapshot)))

@@ -1,0 +1,201 @@
+package pullwatch_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
+	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
+)
+
+const me = "zhad"
+
+type memory struct {
+	settings pullwatch.Settings
+	set      bool
+}
+
+func (m *memory) Load(context.Context) (pullwatch.Settings, bool, error) {
+	return m.settings, m.set, nil
+}
+
+func (m *memory) Save(_ context.Context, s pullwatch.Settings) error {
+	m.settings, m.set = s, true
+	return nil
+}
+
+type scripted struct {
+	mu    sync.Mutex
+	seen  []pullwatch.Observation
+	calls int
+	fail  error
+}
+
+func (s *scripted) Observe(context.Context) (pullwatch.Observation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calls++
+	if s.fail != nil {
+		return pullwatch.Observation{}, s.fail
+	}
+	return s.seen[min(s.calls, len(s.seen))-1], nil
+}
+
+func (s *scripted) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls
+}
+
+type host struct {
+	mu     sync.Mutex
+	busy   bool
+	spoken []string
+}
+
+func (h *host) Tell(_ context.Context, text string) (bool, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.busy {
+		return false, nil
+	}
+	h.spoken = append(h.spoken, text)
+	return true, nil
+}
+
+func (h *host) said() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]string(nil), h.spoken...)
+}
+
+type env struct{ tick chan time.Time }
+
+func (e env) Now() time.Time                       { return time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC) }
+func (e env) After(time.Duration) <-chan time.Time { return e.tick }
+
+func pull(edit func(*domain.PullSight)) domain.PullSight {
+	p := domain.PullSight{Ref: domain.PullRef{Repo: "bionis-labs/scv", Number: 7}, Title: "Add it", Address: "https://github.com/bionis-labs/scv/pull/7", Author: me, State: domain.PullOpen, Checks: domain.ChecksPassing}
+	if edit != nil {
+		edit(&p)
+	}
+	return p
+}
+
+func observe(pulls ...domain.PullSight) pullwatch.Observation {
+	return pullwatch.Observation{Login: me, Pulls: pulls}
+}
+
+type fixture struct {
+	svc    *pullwatch.Service
+	source *scripted
+	host   *host
+	store  *memory
+	tick   chan time.Time
+}
+
+func start(t *testing.T, settings pullwatch.Settings, seen ...pullwatch.Observation) fixture {
+	t.Helper()
+	f := fixture{source: &scripted{seen: seen}, host: &host{}, store: &memory{settings: settings, set: true}, tick: make(chan time.Time)}
+	f.svc = pullwatch.New(f.store, f.source, f.host, env{f.tick})
+	return f
+}
+
+func TestPoll_TheFirstLookOnlySetsTheBaselineAndTellsNobody(t *testing.T) {
+	t.Parallel()
+	f := start(t, pullwatch.Settings{Watch: true}, observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing })))
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.Empty(t, f.host.said())
+	status, err := f.svc.Status(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 1, status.Open)
+	require.Equal(t, me, status.Login)
+	require.Empty(t, status.Events)
+}
+
+func TestPoll_AChangeAfterTheBaselineReachesTheHostAndTheLog(t *testing.T) {
+	t.Parallel()
+	red := pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing })
+	f := start(t, pullwatch.Settings{Watch: true}, observe(pull(nil)), observe(red))
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.NoError(t, f.svc.Poll(t.Context()))
+	said := f.host.said()
+	require.Len(t, said, 1)
+	require.Contains(t, said[0], "the checks failed on: bionis-labs/scv#7")
+	require.Contains(t, said[0], "Do not start any work")
+	status, _ := f.svc.Status(t.Context())
+	require.Len(t, status.Events, 1)
+	require.True(t, status.Events[0].Told)
+	require.Equal(t, domain.EventChecksFailed, status.Events[0].Kind)
+}
+
+func TestPoll_ABusyHostIsToldOnTheNextLookAndOnlyOnce(t *testing.T) {
+	t.Parallel()
+	red := pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing })
+	f := start(t, pullwatch.Settings{Watch: true}, observe(pull(nil)), observe(red), observe(red))
+	f.host.busy = true
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.Empty(t, f.host.said())
+	f.host.mu.Lock()
+	f.host.busy = false
+	f.host.mu.Unlock()
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.Len(t, f.host.said(), 1)
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.Len(t, f.host.said(), 1)
+}
+
+func TestPoll_TheOwnersChoiceOfAutonomyIsInTheBriefing(t *testing.T) {
+	t.Parallel()
+	red := pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing })
+	f := start(t, pullwatch.Settings{Watch: true, HostActs: true, PersonasAct: true}, observe(pull(nil)), observe(red))
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.NoError(t, f.svc.Poll(t.Context()))
+	said := f.host.said()
+	require.Len(t, said, 1)
+	require.Contains(t, said[0], "lets you act on this yourself")
+	require.Contains(t, said[0], "personas act on their pull requests without asking")
+	require.NotContains(t, said[0], "Do not start any work")
+}
+
+func TestPoll_WatchingOffDoesNotLookAtGitHubAndForgetsTheBaseline(t *testing.T) {
+	t.Parallel()
+	f := start(t, pullwatch.Settings{}, observe(pull(nil)))
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.Zero(t, f.source.count())
+	_, err := f.svc.Configure(t.Context(), pullwatch.Settings{Watch: true})
+	require.NoError(t, err)
+	require.NoError(t, f.svc.Poll(t.Context()))
+	require.Equal(t, 1, f.source.count())
+}
+
+func TestPoll_AFailedLookIsKeptAsTheFailureUntilTheNextGoodOne(t *testing.T) {
+	t.Parallel()
+	f := start(t, pullwatch.Settings{Watch: true}, observe(pull(nil)))
+	f.source.fail = errors.New("gh is not logged in")
+	require.Error(t, f.svc.Poll(t.Context()))
+	status, _ := f.svc.Status(t.Context())
+	require.Equal(t, "gh is not logged in", status.Failure)
+	f.source.fail = nil
+	require.NoError(t, f.svc.Poll(t.Context()))
+	status, _ = f.svc.Status(t.Context())
+	require.Empty(t, status.Failure)
+}
+
+func TestStart_TheLoopLooksAgainEveryTickAndStopsOnClose(t *testing.T) {
+	t.Parallel()
+	f := start(t, pullwatch.Settings{Watch: true}, observe(pull(nil)))
+	f.svc.Start()
+	eventually.Until(t, func() bool { return f.source.count() == 1 }, 5*time.Second, time.Millisecond)
+	f.tick <- time.Time{}
+	eventually.Until(t, func() bool { return f.source.count() == 2 }, 5*time.Second, time.Millisecond)
+	f.svc.Close()
+	f.svc.Close()
+}

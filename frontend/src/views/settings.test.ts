@@ -50,11 +50,11 @@ const isDisabled = (node: TestElement) => (node as unknown as { disabled: boolea
 const petFieldsets = (host: TestElement) => host.find("div").filter((node) => node.id === "settings-pet").flatMap((node) => node.find("fieldset"));
 const sizeText = (host: TestElement) => host.find("span").find((node) => node.id === "settings-text-size-value")!.textContent;
 
-test("the page has one heading and eleven sections, the browser's first and the engine's after, each with its own heading and a link in the section list", () => {
+test("the page has one heading and twelve sections, the browser's first and the engine's after, each with its own heading and a link in the section list", () => {
   const { host } = open();
   assert.deepEqual(host.find("h1").map((node) => node.textContent), ["Settings"]);
   assert.equal(host.find("h1")[0].getAttribute("tabindex"), "-1", "main.ts focuses it on every visit");
-  const order = ["Appearance", "Floor", "Keyboard", "Accessibility", "Notifications", "Lane", "Weather", "Phone", "Engine", "Projects", "Footprint"];
+  const order = ["Appearance", "Floor", "Keyboard", "Accessibility", "Notifications", "Lane", "Weather", "GitHub", "Phone", "Engine", "Projects", "Footprint"];
   assert.deepEqual(host.find("h2").map((node) => node.textContent), order);
   const nav = host.find("nav")[0];
   assert.equal(nav.getAttribute("aria-label"), "Settings sections");
@@ -250,7 +250,7 @@ test("the words are plain: sentence case labels, no exclamation marks, no money,
   assert.doesNotMatch(words, /!/);
   assert.doesNotMatch(words, /\$|dollar|price|cost|cap\b|budget/i);
   assert.deepEqual(host.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Reset to Blue", "Make text smaller", "Make text larger", "Reset text size", "Check again", "Pause new runs", "Save", "Turn off", "Add this phone"]);
-  for (const label of [...host.find("label"), ...host.find("legend"), ...host.find("h2")]) assert.match(label.textContent.replace(/(?<=.)Floor/, "floor"), /^[A-Z][^A-Z]*$/, label.textContent);
+  for (const label of [...host.find("label"), ...host.find("legend"), ...host.find("h2")]) assert.match(label.textContent.replace(/(?<=.)Floor/, "floor").replace("GitHub", "Github"), /^[A-Z][^A-Z]*$/, label.textContent);
 });
 
 test("the choice lists name exactly the stored sets", () => {

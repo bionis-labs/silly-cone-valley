@@ -32,6 +32,7 @@ import { laneButtons } from "./lane.ts";
 import { createColours } from "./appearance.ts";
 import { createNotifySection } from "./notifysettings.ts";
 import { createPhoneSection } from "./phonesettings.ts";
+import { createGithubSection } from "./githubsettings.ts";
 import { createWeatherSection } from "./weathersettings.ts";
 import { createPetSettings } from "./petsettings.ts";
 import { pageHead, settingsSection, switchSetting, toast } from "./ui.ts";
@@ -386,6 +387,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   const notifications = createNotifySection(browser);
   const engine = engineSection(store);
   const weather = createWeatherSection(store);
+  const github = createGithubSection(store);
   const phone = createPhoneSection(store);
   const projects = projectsSection(store);
 
@@ -399,7 +401,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
 
   const nav = sectionNav([
     { label: "This browser", parts: [{ id: "settings-appearance", title: "Appearance" }, { id: "settings-floor", title: "Floor" }, { id: "settings-keyboard", title: "Keyboard" }, { id: "settings-accessibility", title: "Accessibility" }] },
-    { label: "Kept by the engine", parts: [{ id: "settings-notifications", title: "Notifications" }, { id: "settings-lane", title: "Lane" }, { id: "settings-weather", title: "Weather" }, { id: "settings-phone", title: "Phone" }, { id: "settings-engine", title: "Engine" }, { id: "settings-projects", title: "Projects" }, { id: "settings-footprint", title: "Footprint" }] },
+    { label: "Kept by the engine", parts: [{ id: "settings-notifications", title: "Notifications" }, { id: "settings-lane", title: "Lane" }, { id: "settings-weather", title: "Weather" }, { id: "settings-github", title: "GitHub" }, { id: "settings-phone", title: "Phone" }, { id: "settings-engine", title: "Engine" }, { id: "settings-projects", title: "Projects" }, { id: "settings-footprint", title: "Footprint" }] },
   ]);
   const sections = h(
     "div",
@@ -411,6 +413,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
     notifications.node,
     lane.node,
     weather.node,
+    github.node,
     phone.node,
     engine.node,
     projects.node,
@@ -422,12 +425,14 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   const renderEngineSide = () => {
     lane.render();
     weather.render();
+    github.render();
     phone.render();
     engine.render();
     projects.render();
   };
   renderEngineSide();
   void store.refreshWeather();
+  void store.refreshGithub();
   const stopPrefs = prefs.subscribe(render);
   const stopStore = store.subscribe(renderEngineSide);
   return () => {

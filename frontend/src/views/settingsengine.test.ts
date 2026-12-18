@@ -379,7 +379,7 @@ test("every sentence on the new sections is plain: no exclamation marks, every b
   assert.ok(shown.includes("Check again") && shown.includes("Start new runs now"), shown.join(", "));
   const verbs = ["Make", "Reset", "Check", "Pause", "Resume", "Start", "Try", "Open", "Allow", "Read", "Save", "Use", "Clear", "Turn", "Add"];
   for (const label of shown) assert.ok(verbs.includes(label.split(" ")[0]), label);
-  for (const heading of [...host.find("h2"), ...host.find("h3"), ...host.find("h4")]) assert.match(heading.textContent.replace(/(?<=.)Floor/, "floor").replace("Claude Code", "Claude code"), /^[A-Z][^A-Z]*$/, heading.textContent);
+  for (const heading of [...host.find("h2"), ...host.find("h3"), ...host.find("h4")]) assert.match(heading.textContent.replace(/(?<=.)Floor/, "floor").replace("Claude Code", "Claude code").replace("GitHub", "Github"), /^[A-Z][^A-Z]*$/, heading.textContent);
 });
 
 test("when the check already says signed out, the sign-in pause is covered: no sign in again button, and the section says no runs start", () => {

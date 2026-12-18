@@ -35,7 +35,7 @@ func moveGoal(move func(*goal.Service, context.Context, string) (goal.GoalView, 
 }
 
 var commandTables = []map[string]commandSpec{
-	accountCommands, taskCommands, goalCommands, roomCommands, alwaysBlueCommands, notifyCommands, appearanceCommands, weatherCommands, updateCommands, settingsCommands, skillCommands, proposalCommands, askCommands, shareCommands, confirmationCommands, ownerCommands, knowledgeCommands, phoneCommands,
+	accountCommands, taskCommands, goalCommands, roomCommands, alwaysBlueCommands, notifyCommands, appearanceCommands, weatherCommands, updateCommands, githubCommands, settingsCommands, skillCommands, proposalCommands, askCommands, shareCommands, confirmationCommands, ownerCommands, knowledgeCommands, phoneCommands,
 }
 
 var allCommands = sync.OnceValue(func() map[string]commandSpec {
@@ -61,7 +61,7 @@ func (s *Server) commandFor(req commandRequest) (command, error) {
 
 var snapshotCapabilities = []string{
 	"snapshot.desk", "snapshot.needs", "snapshot.runs", "snapshot.run", "snapshot.roster", "snapshot.skill", "snapshot.task_review", "snapshot.task_image", "snapshot.metrics", "snapshot.footprint", "snapshot.settings", "snapshot.board", "snapshot.folders", "snapshot.city", "snapshot.city_file", "snapshot.wrap", "snapshot.models", "snapshot.task",
-	"snapshot.usage", "snapshot.weather", "snapshot.update", "snapshot.thread", "snapshot.persona", "snapshot.memory", "snapshot.goals", "snapshot.goal", "snapshot.goal_pull_requests", "snapshot.records", "snapshot.record", "snapshot.record_diff", "snapshot.knowledge", "snapshot.knowledge_diff", "snapshot.rooms", "snapshot.room", "snapshot.always_blue", "snapshot.notify", "snapshot.skills", "snapshot.skills_global", "snapshot.skills_bulk", "snapshot.note_proposals", "snapshot.asks", "snapshot.ask", "snapshot.shares", "snapshot.confirmations", "snapshot.phone_host", "live.run",
+	"snapshot.usage", "snapshot.weather", "snapshot.update", "snapshot.github", "snapshot.thread", "snapshot.persona", "snapshot.memory", "snapshot.goals", "snapshot.goal", "snapshot.goal_pull_requests", "snapshot.records", "snapshot.record", "snapshot.record_diff", "snapshot.knowledge", "snapshot.knowledge_diff", "snapshot.rooms", "snapshot.room", "snapshot.always_blue", "snapshot.notify", "snapshot.skills", "snapshot.skills_global", "snapshot.skills_bulk", "snapshot.note_proposals", "snapshot.asks", "snapshot.ask", "snapshot.shares", "snapshot.confirmations", "snapshot.phone_host", "live.run",
 }
 
 func capabilityNames() []string {

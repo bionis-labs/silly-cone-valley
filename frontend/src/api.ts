@@ -377,7 +377,7 @@ type CommandType =
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
-  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "update.install" | "phone.authorize_key" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
+  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.authorize_key" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.ready_pull_request" | "goal.merge_pull_request" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
@@ -706,6 +706,16 @@ export async function fetchWeather(): Promise<WeatherWire> {
 }
 
 export const setWeather = (place: string | null) => command<{ place: string }>("weather.set", { place });
+
+export type GithubEventWire = { at: string; kind: string; line: string; address: string; told: boolean };
+
+export type GithubWire = { watch: boolean; host_acts: boolean; personas_act: boolean; login: string; checked_at: string | null; failure: string; open: number; events: GithubEventWire[] };
+
+export async function fetchGithub(): Promise<GithubWire> {
+  return (await send("/api/v1/snapshot/github")).json();
+}
+
+export const setGithub = (choices: Pick<GithubWire, "watch" | "host_acts" | "personas_act">) => command<Pick<GithubWire, "watch" | "host_acts" | "personas_act">>("github.set", choices);
 
 export type UpdateWire = { current: string; latest: string; available: boolean; phase: "idle" | "upgrading" | "upgraded" | "failed"; failure: string };
 

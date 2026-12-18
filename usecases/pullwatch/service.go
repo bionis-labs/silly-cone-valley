@@ -1,0 +1,265 @@
+package pullwatch
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+)
+
+const (
+	Interval     = 2 * time.Minute
+	observeLimit = time.Minute
+	logKept      = 100
+	holdKept     = 50
+)
+
+type Environment interface {
+	Now() time.Time
+	After(d time.Duration) <-chan time.Time
+}
+
+type Observation struct {
+	Login string
+	Pulls []domain.PullSight
+}
+
+type Source interface {
+	Observe(ctx context.Context) (Observation, error)
+}
+
+type Host interface {
+	Tell(ctx context.Context, text string) (delivered bool, err error)
+}
+
+type Settings struct {
+	Watch       bool
+	HostActs    bool
+	PersonasAct bool
+}
+
+type Store interface {
+	Load(ctx context.Context) (Settings, bool, error)
+	Save(ctx context.Context, settings Settings) error
+}
+
+type Logged struct {
+	At      time.Time
+	Kind    domain.PullEventKind
+	Line    string
+	Address string
+	Told    bool
+}
+
+type Status struct {
+	Settings  Settings
+	Login     string
+	CheckedAt time.Time
+	Failure   string
+	Open      int
+	Events    []Logged
+}
+
+type Service struct {
+	store  Store
+	source Source
+	host   Host
+	env    Environment
+	logger *slog.Logger
+
+	mu       sync.Mutex
+	known    map[domain.PullRef]domain.PullSight
+	baseline bool
+	login    string
+	checked  time.Time
+	failure  string
+	held     []domain.PullEvent
+	log      []Logged
+	stop     chan struct{}
+	done     chan struct{}
+}
+
+func New(store Store, source Source, host Host, env Environment) *Service {
+	return &Service{store: store, source: source, host: host, env: env, logger: slog.New(slog.DiscardHandler), stop: make(chan struct{}), done: make(chan struct{})}
+}
+
+func (s *Service) WithLogger(logger *slog.Logger) *Service {
+	s.logger = logger
+	return s
+}
+
+func (s *Service) Settings(ctx context.Context) (Settings, error) {
+	settings, _, err := s.store.Load(ctx)
+	if err != nil {
+		return Settings{}, fmt.Errorf("pullwatch: read the settings: %w", err)
+	}
+	return settings, nil
+}
+
+func (s *Service) Configure(ctx context.Context, settings Settings) (Settings, error) {
+	if err := s.store.Save(ctx, settings); err != nil {
+		return Settings{}, fmt.Errorf("pullwatch: save the settings: %w", err)
+	}
+	return settings, nil
+}
+
+func (s *Service) Status(ctx context.Context) (Status, error) {
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	open := 0
+	for _, p := range s.known {
+		if p.State == domain.PullOpen {
+			open++
+		}
+	}
+	return Status{Settings: settings, Login: s.login, CheckedAt: s.checked, Failure: s.failure, Open: open, Events: slices.Clone(s.log)}, nil
+}
+
+func (s *Service) Start() *Service {
+	go s.loop()
+	return s
+}
+
+func (s *Service) Close() {
+	select {
+	case <-s.stop:
+		return
+	default:
+		close(s.stop)
+	}
+	<-s.done
+}
+
+func (s *Service) loop() {
+	defer close(s.done)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-s.stop
+		cancel()
+	}()
+	for {
+		if err := s.Poll(ctx); err != nil && ctx.Err() == nil {
+			s.logger.Warn("pullwatch: the watch could not complete", "error", err)
+		}
+		select {
+		case <-s.env.After(Interval):
+		case <-s.stop:
+			return
+		}
+	}
+}
+
+func (s *Service) Poll(ctx context.Context) error {
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	if !settings.Watch {
+		s.forget()
+		return nil
+	}
+	look, cancel := context.WithTimeout(ctx, observeLimit)
+	defer cancel()
+	seen, err := s.source.Observe(look)
+	if err != nil {
+		s.fail(err)
+		return fmt.Errorf("pullwatch: look at GitHub: %w", err)
+	}
+	s.absorb(seen)
+	return s.deliver(ctx, settings)
+}
+
+func (s *Service) forget() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.known, s.baseline, s.held, s.failure = nil, false, nil, ""
+}
+
+func (s *Service) fail(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failure = err.Error()
+	s.checked = s.env.Now()
+}
+
+func (s *Service) absorb(seen Observation) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := make(map[domain.PullRef]domain.PullSight, len(seen.Pulls))
+	now := s.env.Now()
+	for _, pull := range seen.Pulls {
+		prev, had := s.known[pull.Ref]
+		pull.AuthoredByWatcher = pull.Author == seen.Login
+		next[pull.Ref] = pull
+		if !s.baseline {
+			continue
+		}
+		var before *domain.PullSight
+		if had {
+			before = &prev
+		}
+		for _, event := range domain.DiffPull(before, pull, seen.Login) {
+			s.held = append(s.held, event)
+			s.log = append([]Logged{{At: now, Kind: event.Kind, Line: event.Line(), Address: event.Pull.Address}}, s.log...)
+		}
+	}
+	s.known, s.baseline, s.login, s.checked, s.failure = next, true, seen.Login, now, ""
+	if len(s.log) > logKept {
+		s.log = s.log[:logKept]
+	}
+	if len(s.held) > holdKept {
+		s.held = s.held[len(s.held)-holdKept:]
+	}
+}
+
+func (s *Service) deliver(ctx context.Context, settings Settings) error {
+	s.mu.Lock()
+	held := slices.Clone(s.held)
+	s.mu.Unlock()
+	if len(held) == 0 {
+		return nil
+	}
+	delivered, err := s.host.Tell(ctx, Briefing(held, settings))
+	if err != nil {
+		return fmt.Errorf("pullwatch: tell the host: %w", err)
+	}
+	if !delivered {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.held = s.held[min(len(held), len(s.held)):]
+	for i := range s.log {
+		if slices.ContainsFunc(held, func(e domain.PullEvent) bool { return e.Pull.Address == s.log[i].Address && e.Kind == s.log[i].Kind }) {
+			s.log[i].Told = true
+		}
+	}
+	return nil
+}
+
+func Briefing(events []domain.PullEvent, settings Settings) string {
+	var b strings.Builder
+	b.WriteString("GitHub activity the owner's watch just saw:\n")
+	for _, e := range events {
+		b.WriteString("- " + e.Line() + "\n")
+	}
+	if settings.HostActs {
+		b.WriteString("\nThe owner lets you act on this yourself. Hand red checks and requested changes back to the persona who worked on that pull request, turn a review request into a review task for a reviewer, and tell the owner what you did.")
+	} else {
+		b.WriteString("\nDo not start any work on this yourself. Tell the owner what happened and wait for their go-ahead.")
+	}
+	if settings.PersonasAct {
+		b.WriteString("\nThe owner lets personas act on their pull requests without asking first.")
+	}
+	return b.String()
+}
