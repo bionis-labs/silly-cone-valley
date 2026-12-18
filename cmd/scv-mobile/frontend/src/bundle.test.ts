@@ -25,3 +25,14 @@ test("the runtime is bundled from the Wails source and called by its bound name"
   assert.match(config, /alias: \{ "@wailsio\/runtime": runtimeSource\(\) \}/);
   assert.doesNotMatch(config, /external/);
 });
+
+test("the phone page owns only its bridge: no stylesheet, icon or component of its own, and it loads the Mac app's stylesheets", () => {
+  const owned = readdirSync(join(here, "src")).sort();
+  assert.deepEqual(owned, ["api.ts", "bundle.test.ts", "main.ts", "wails.d.ts"]);
+  assert.ok(!owned.some((name) => name.endsWith(".css")));
+  const page = readFileSync(join(here, "index.html"), "utf8");
+  assert.match(page, /href="\.\.\/\.\.\/\.\.\/frontend\/public\/pixel-masks\.css"/);
+  assert.match(page, /href="\.\.\/\.\.\/\.\.\/frontend\/public\/style\.css"/);
+  const main = readFileSync(join(here, "src", "main.ts"), "utf8");
+  assert.match(main, /frontend\/src\/views\/macconnections\.ts/);
+});

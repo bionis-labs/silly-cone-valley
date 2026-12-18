@@ -1,17 +1,4 @@
-export type Host = { id: string; name: string; address: string; user: string; pinned: boolean };
-
-export interface Api {
-  hosts(): Promise<Host[]>;
-  addHost(name: string, host: string, port: number, user: string): Promise<Host>;
-  removeHost(id: string): Promise<void>;
-  connect(id: string): Promise<void>;
-  pairBegin(id: string): Promise<string>;
-  pairFinish(match: boolean): Promise<string>;
-  pairCancel(): Promise<void>;
-  pairingKey(): Promise<string>;
-  pairAgain(): Promise<void>;
-  keyInvalidated(): Promise<boolean>;
-}
+import type { Api, Host } from "../../../../frontend/src/views/macconnections.ts";
 
 export const SERVICE = "github.com/bionis-labs/silly-cone-valley/drivers/mobile.Service";
 
@@ -32,7 +19,6 @@ export const wailsApi: Api = {
   pairBegin: (id) => call("PairBegin", id),
   pairFinish: (match) => call("PairFinish", match),
   pairCancel: () => call("PairCancel"),
-  pairingKey: () => call("PairingKey"),
   pairAgain: () => call("PairAgain"),
   keyInvalidated: () => call("KeyInvalidated"),
 };

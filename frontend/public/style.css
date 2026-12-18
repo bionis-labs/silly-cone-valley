@@ -257,7 +257,7 @@ h1:focus, :is(h2, h3)[tabindex="-1"]:focus { outline: none; }
 .status[data-state="live"]::before { background: var(--success); }
 .status[data-state="ended"] { color: var(--danger); font-weight: 600; }
 
-.content { min-width: 0; padding: 2rem clamp(1rem, 3.5vw, 2.75rem) 3rem; container: content / inline-size; }
+.content { min-width: 0; padding: max(2rem, env(safe-area-inset-top)) max(clamp(1rem, 3.5vw, 2.75rem), env(safe-area-inset-right)) max(3rem, env(safe-area-inset-bottom)) max(clamp(1rem, 3.5vw, 2.75rem), env(safe-area-inset-left)); container: content / inline-size; }
 main { max-width: 68rem; margin-inline: auto; }
 main > section > * + * { margin-top: 1rem; }
 main > section > h1 + * { margin-top: 0.75rem; }
@@ -377,6 +377,13 @@ button {
 }
 button:active:not(:disabled, [aria-disabled="true"]), .link-button:active { --press: var(--face); }
 button:disabled, button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+button.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+button.icon { display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; padding-inline: 0.5rem; }
+@media (pointer: coarse) {
+  button, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select { min-height: 2.75rem; }
+  button.icon { min-width: 2.75rem; }
+  input, select, textarea { font-size: 1rem; }
+}
 button.primary { --fill: var(--primary-fill); --edge: var(--primary-fill); --lo: var(--primary-lo); color: var(--on-primary); }
 button.quiet { --fill: transparent; --edge: transparent; --lo: transparent; color: var(--primary); }
 button.quiet-danger { --edge: color-mix(in oklab, var(--danger) 70%, var(--raised)); color: var(--danger); }
@@ -495,6 +502,12 @@ input[type="checkbox"][role="switch"]:disabled { opacity: 0.55; cursor: not-allo
 .row { display: grid; grid-template-columns: minmax(min(12rem, 100%), 1.6fr) auto minmax(0, 1fr); gap: 0.75rem; align-items: center; min-height: 3.25rem; padding: 0.5rem 1rem; }
 .row + .row, .rows li + li { border-top: 1px solid var(--border); }
 .row-title { font-weight: 650; color: var(--text); text-decoration: none; }
+.row-end { grid-template-columns: minmax(0, 1fr) auto; }
+.row-end > :not(.row-name, .row-buttons) { grid-column: 1 / -1; margin: 0; }
+.row-end .actions { margin-top: 0; }
+.row-name { display: grid; min-width: 0; }
+.row-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-buttons { display: flex; gap: 0.5rem; }
 a.row-title { color: var(--primary); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
 @media (hover: hover) {
   a.row-title:hover { text-decoration-thickness: 2px; }

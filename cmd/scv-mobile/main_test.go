@@ -23,7 +23,7 @@ func (n *recordedNavigator) Navigate(url string, _ bool) error {
 	return nil
 }
 
-func TestWire_TheServiceSavesHostsAndShowsThePhonesKey(t *testing.T) {
+func TestWire_TheServiceSavesHosts(t *testing.T) {
 	t.Parallel()
 	service := wire(platform{dir: t.TempDir(), vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
 
@@ -33,9 +33,6 @@ func TestWire_TheServiceSavesHostsAndShowsThePhonesKey(t *testing.T) {
 	require.Equal(t, "home.test:22", added.Address)
 	require.Equal(t, []mobile.HostView{added}, service.Hosts())
 
-	key, err := service.PairingKey()
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(key, "ecdsa-sha2-nistp256 ") && strings.HasSuffix(key, " scv-phone"), "the key line is the pairing line")
 	require.False(t, service.KeyInvalidated())
 	require.NoError(t, service.RemoveHost(added.ID))
 	require.Empty(t, service.Hosts())
@@ -85,13 +82,13 @@ func TestThePageAgreesWithTheGoSideOnTheNamesItMatches(t *testing.T) {
 	api := read(t, "frontend/src/api.ts")
 	service := reflect.TypeFor[mobile.Service]()
 	require.Equal(t, service.PkgPath()+"."+service.Name(), constant(t, api, "SERVICE"))
-	for _, method := range []string{"Hosts", "AddHost", "RemoveHost", "Connect", "PairBegin", "PairFinish", "PairCancel", "PairingKey", "PairAgain", "KeyInvalidated"} {
+	for _, method := range []string{"Hosts", "AddHost", "RemoveHost", "Connect", "PairBegin", "PairFinish", "PairCancel", "PairAgain", "KeyInvalidated"} {
 		_, bound := reflect.TypeFor[*mobile.Service]().MethodByName(method)
 		require.Truef(t, bound, "%s is not a method of the service", method)
 		require.Contains(t, api, `"`+method+`"`)
 	}
 
-	page := read(t, "frontend/src/connections.ts")
+	page := read(t, "../../frontend/src/views/macconnections.ts")
 	require.True(t, strings.HasPrefix(domain.ErrKeyNotAuthorized.Error(), constant(t, page, "KEY_NOT_ACCEPTED")))
 	require.True(t, strings.HasPrefix(domain.ErrKeyInvalidated.Error(), constant(t, page, "KEY_INVALIDATED")))
 }
