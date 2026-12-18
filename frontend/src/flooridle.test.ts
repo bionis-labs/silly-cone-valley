@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { arrive, awayOf, breakText, calm, capLone, circleOf, deadlineOf, goingText, IDLE_MAX, IDLE_MIN, isFriday, LONE_WAIT, playing, poseAt, release, restsOf, seeded, sendBack, spotTarget, STAY_MAX, STAY_MIN, stayUntil, stepLife, wanderers, type Away, type Life, type Person, type Rng } from "./flooridle.ts";
+import { arrive, awayOf, breakText, calm, capLone, circleOf, deadlineOf, dispatch, goingText, IDLE_MAX, IDLE_MIN, isFriday, LONE_WAIT, playing, poseAt, release, restsOf, seeded, sendBack, spotTarget, STAY_MAX, STAY_MIN, stayUntil, stepLife, wanderers, type Away, type Life, type Person, type Rng } from "./flooridle.ts";
 import { officeOf } from "./flooroffice.ts";
 import { pathFinder } from "./floorpath.ts";
 import { advance, seatTarget, settle, type Target } from "./floorwalker.ts";
@@ -341,4 +341,14 @@ test("on a Friday the ping-pong ends are picked more often, no spot is added and
 test("isFriday reads the local day of the week", () => {
   assert.equal(isFriday(new Date(2026, 11, 11, 15).getTime()), true);
   assert.equal(isFriday(new Date(2026, 11, 12, 15).getTime()), false);
+});
+
+test("dispatch sends one person to a spot for a stay of their own, and keeps everyone else's trip", () => {
+  const rng = seeded(3);
+  const before: Life = new Map([["jared", { phase: "there", spot: "fridge", until: 99 }]]);
+  const after = dispatch(before, "dinesh", "bar-1", rng);
+  const sent = after.get("dinesh");
+  assert.ok(sent !== undefined && sent.phase === "going" && sent.spot === "bar-1" && sent.stay >= STAY_MIN && sent.stay <= STAY_MAX);
+  assert.deepEqual(after.get("jared"), before.get("jared"));
+  assert.equal(before.has("dinesh"), false, "the old life is not touched");
 });

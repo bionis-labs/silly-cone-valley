@@ -77,8 +77,9 @@ export const shadowOf = (layout: Layout, k: number): { rx: number; ry: number; a
 export const HOME_SHADOW = 0.6;
 export const DROP_SHADOW = 0.3;
 
-export function landsAt(target: DeskTarget | null, home: Waypoint | null): Waypoint | null {
-  if (target === null || (target.verdict !== "free" && target.verdict !== "swap")) return home;
+export function landsAt(target: DeskTarget | null, home: Waypoint | null, floor: Waypoint | null = null): Waypoint | null {
+  if (target === null) return floor ?? home;
+  if (target.verdict !== "free" && target.verdict !== "swap") return home;
   return seatTarget(target.desk.at).place;
 }
 

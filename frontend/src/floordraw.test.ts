@@ -432,3 +432,26 @@ test("a back wall turned away from the viewer draws no notes, and one turned a q
   assert.equal(noteFills(paint(view, { turn: 1 }).main).length, 5);
   assert.equal(noteFills(paint(view, { theme: "day" }).main).length, 5);
 });
+
+test("a hovered persona is outlined by eight tinted silhouettes under the figure, and nobody else is", () => {
+  const view = calm();
+  const { make } = recordingFactory(owner);
+  const drawer = createDrawer(make);
+  const layout = layoutOf(plan, 1000, 760, fitCamera(plan, 0));
+  const draw = (outline: string | null) => {
+    const main = recordingCanvas(owner);
+    drawer.draw(asContext(main), { pack: showPack, scene: sceneOf(showPack, view), layout, theme: "night", dpr: 1, wall: view.wall, outline });
+    return main;
+  };
+  const atlas = drawer.atlasOf(drawer.figure("dinesh", showPack.looks.dinesh, "sleep"));
+  const layers = atlas.has.filter(Boolean).length;
+  const imagesOf = (main: Recorded, canvas: HTMLCanvasElement) => main.calls.filter((call) => call.name === "drawImage" && call.args[0] === canvas);
+  const plainRun = draw(null);
+  const ringed = draw("dinesh");
+  const total = (main: Recorded) => main.calls.filter((call) => call.name === "drawImage").length;
+  assert.equal(imagesOf(plainRun, atlas.canvas).length, layers);
+  assert.equal(imagesOf(ringed, atlas.canvas).length, layers, "the figure itself is still drawn once");
+  assert.equal(total(ringed) - total(plainRun), 8 * layers, "eight shifted silhouettes per layer, no more");
+  const jared = drawer.atlasOf(drawer.figure("jared", showPack.looks.jared, "sleep"));
+  assert.equal(imagesOf(ringed, jared.canvas).length, imagesOf(plainRun, jared.canvas).length, "nobody else grows an outline");
+});

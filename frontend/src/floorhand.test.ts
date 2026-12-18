@@ -148,3 +148,13 @@ test("turning a drawing about a pivot keeps the pivot where it is and turns ever
   const [tx, ty] = apply(both, 1, 1);
   assert.ok(Math.abs(Math.hypot(tx - pivot.x, ty - pivot.y) - Math.hypot(x - pivot.x, y - pivot.y)) < 1e-9, "distances to the pivot are kept");
 });
+
+test("a drop that is on no desk lands on the floor where the shadow fell when it can, and on their own desk when that floor is not walkable", () => {
+  const view = floorOf(inputOf({ roster: team("erlich\tErlich\thost\ndinesh\tDinesh\tbuilder") }));
+  const home = seatTarget(view.desks.find((desk) => desk.personaId === "dinesh")!.at!).place;
+  const floor: [number, number] = [12.5, 6.1];
+  assert.deepEqual(landsAt(null, home, floor), floor);
+  assert.deepEqual(landsAt(null, home, null), home);
+  const blocked = targetsOf(showPack, view, seatedMover("dinesh", "Dinesh", "builder")).find((target) => target.verdict === "blocked")!;
+  assert.deepEqual(landsAt(blocked, home, floor), home, "a refused desk is not a floor");
+});

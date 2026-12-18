@@ -1,9 +1,13 @@
-import { FIGURE_HEIGHT, FOLD, project, SQUASH, type Layout } from "./floorscene.ts";
-import type { Pack, PackDesk } from "./pack.ts";
+import { hangOf, type Point } from "./floorhand.ts";
+import { FIGURE_HEIGHT, FOLD, inCircle, project, SQUASH, type Layout } from "./floorscene.ts";
+import type { LeisureSpot, Pack, PackDesk } from "./pack.ts";
 
 export const GRAB_SLOP = 4;
 export const HOLD_MS = 500;
 export const HOLD_SLOP = 8;
+
+export const AIR_VOXELS = 5;
+export const SPOT_REACH = 1.1;
 
 const DESK_REACH_X = 1.25;
 const DESK_REACH_Y = 1.3;
@@ -57,4 +61,23 @@ export function figureAt(layout: Layout, standing: Standing[], px: number, py: n
     if (best === null || feet > best.feet) best = { id, feet };
   }
   return best?.id ?? null;
+}
+
+export function groundUnder(layout: Layout, pointer: Point): [number, number] {
+  const feet = hangOf(layout, pointer);
+  return unproject(layout, feet.x, feet.y + AIR_VOXELS * layout.lift);
+}
+
+export function pointerAbove(layout: Layout, ground: Point): Point {
+  const offset = hangOf(layout, { x: 0, y: 0 });
+  return { x: ground.x - offset.x, y: ground.y - AIR_VOXELS * layout.lift - offset.y };
+}
+
+export function spotAt(pack: Pack, x: number, y: number, free: (spot: LeisureSpot) => boolean): LeisureSpot | null {
+  const circle = inCircle(pack, x, y);
+  const near = pack.leisure
+    .map((spot) => ({ spot, away: Math.hypot(spot.at[0] - x, spot.at[1] - y) }))
+    .filter(({ spot, away }) => (circle ? spot.circle !== undefined : spot.circle === undefined && away <= SPOT_REACH));
+  near.sort((a, b) => Number(free(b.spot)) - Number(free(a.spot)) || a.away - b.away);
+  return near[0]?.spot ?? null;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { clientOrigin, deskAt, deskCentre, deskCorners, figureAt, unproject } from "./floorgrab.ts";
+import { clientOrigin, deskAt, deskCentre, deskCorners, figureAt, groundUnder, pointerAbove, spotAt, unproject } from "./floorgrab.ts";
 import { FIGURE_HEIGHT, fitCamera, layoutOf, planOf, project } from "./floorscene.ts";
 import { showPack } from "./pack.ts";
 
@@ -63,4 +63,30 @@ test("a figure is found by its body, the front one wins where two overlap, and t
 
 test("the stage's origin is where its content starts: the corner of its box plus its border", () => {
   assert.deepEqual(clientOrigin({ getBoundingClientRect: () => ({ left: 241, top: 111.5 }), clientLeft: 1, clientTop: 2 }), { x: 242, y: 113.5 });
+});
+
+test("the ground under a hanging person is where the pointer is aimed from: pointerAbove and groundUnder undo each other at every turn and zoom", () => {
+  for (const r of [0, 1, 2, 3]) {
+    for (const k of [1, 2.2]) {
+      const layout = layoutAt(r, k);
+      for (const [x, y] of [[3, 4], [20.5, 13.1], [30, 2]]) {
+        const [gx, gy] = project(layout, x, y);
+        const [ux, uy] = groundUnder(layout, pointerAbove(layout, { x: gx, y: gy }));
+        assert.ok(Math.abs(ux - x) < 1e-9 && Math.abs(uy - y) < 1e-9, `r${r} k${k} ${x},${y} came back as ${ux},${uy}`);
+      }
+    }
+  }
+});
+
+test("a spot is found within a tile of where the shadow falls, a free one wins over a nearer taken one, and the circle takes its nearest free seat", () => {
+  const bar = showPack.leisure.find((spot) => spot.id === "bar-1")!;
+  const free = () => true;
+  assert.equal(spotAt(showPack, bar.at[0] + 0.3, bar.at[1] - 0.3, free)?.id, "bar-1");
+  assert.equal(spotAt(showPack, bar.at[0] + 0.3, bar.at[1], (spot) => spot.id !== "bar-1")?.id, "bar-2");
+  assert.equal(spotAt(showPack, 12.5, 6.1, free), null);
+  const circle = showPack.leisure.filter((spot) => spot.circle !== undefined);
+  const middle = [circle.reduce((sum, spot) => sum + spot.at[0], 0) / circle.length, circle.reduce((sum, spot) => sum + spot.at[1], 0) / circle.length];
+  const taken = new Set(["always-blue-nw", "always-blue-ne"]);
+  const pick = spotAt(showPack, middle[0], middle[1], (spot) => !taken.has(spot.id));
+  assert.ok(pick !== null && pick.circle !== undefined && !taken.has(pick.id));
 });

@@ -2,7 +2,8 @@ import { h } from "../dom.ts";
 import { deskPlace, hostKeeps, liftedLine, moveOf, seatedMover, stayLine, targetsOf, type DeskTarget, type Move, type Mover } from "../deskmove.ts";
 import type { FloorView } from "../floormodel.ts";
 import type { Waypoint } from "../floorpath.ts";
-import { deskAt, deskCentre, deskCorners, GRAB_SLOP, HOLD_MS, HOLD_SLOP, unproject } from "../floorgrab.ts";
+import { deskAt, deskCentre, deskCorners, GRAB_SLOP, groundUnder, HOLD_MS, HOLD_SLOP, unproject } from "../floorgrab.ts";
+import { downLine, type Visit } from "../floordrop.ts";
 import { landsAt } from "../floorhand.ts";
 import { seatTarget } from "../floorwalker.ts";
 import { clamp } from "../colour.ts";
@@ -26,11 +27,14 @@ export type DragHost = {
   open: () => boolean;
   view: () => FloorView | null;
   layout: () => Layout | null;
-  walking: (id: string) => boolean;
+  falling: (id: string) => boolean;
+  landing: (ground: Waypoint) => Waypoint | null;
+  visiting: (personaId: string, ground: Waypoint) => Visit | null;
+  visit: (personaId: string, spot: Visit["spot"]) => void;
   spot: (id: string) => Waypoint | null;
   tag: (id: string) => HTMLElement | undefined;
   select: (id: string) => void;
-  carried: (list: Carried[], released: { id: string; pos: Waypoint }[]) => void;
+  carried: (list: Carried[], released: { id: string; pos: Waypoint; standing?: boolean }[]) => void;
   dropped: (holding: Holding, to: Waypoint) => void;
   lifted: () => void;
   say: (text: string) => void;
@@ -55,7 +59,7 @@ export type Drag = {
 
 type Source = "figure" | "tag";
 type Pending = Start & { source: Source; mover: Mover; look: Look; cancelHold: () => void };
-type Session = { source: Source; mover: Mover; look: Look; id: number; targets: DeskTarget[]; over: DeskTarget | null; pos: Waypoint; px: { x: number; y: number }; from: Waypoint | null; home: Waypoint | null; at: number };
+type Session = { source: Source; mover: Mover; look: Look; id: number; targets: DeskTarget[]; over: DeskTarget | null; floor: Waypoint | null; visit: Visit | null; pos: Waypoint; px: { x: number; y: number }; from: Waypoint | null; home: Waypoint | null; at: number };
 type Standing = { look: Look; pos: Waypoint };
 type Note = { node: HTMLElement; mover: Mover; at: DeskTarget };
 
@@ -86,7 +90,7 @@ const glyphs: Record<DeskTarget["verdict"], string> = { free: "+", swap: "⇄", 
 
 const pointsOf = (corners: [number, number][]): string => corners.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
-const holdingOf = (session: Session): Holding => ({ personaId: session.mover.id, look: session.look, px: session.px, from: session.from, at: session.at, lands: landsAt(session.over, session.home), home: session.home });
+const holdingOf = (session: Session): Holding => ({ personaId: session.mover.id, look: session.look, px: session.px, from: session.from, at: session.at, lands: landsAt(session.over, session.home, session.floor), home: session.home });
 
 export function createDrag(host: DragHost): Drag {
   const marks = svg("svg", { class: "floor-marks", "aria-hidden": "true", focusable: "false", "data-active": "false" }) as unknown as HTMLElement;
@@ -107,7 +111,7 @@ export function createDrag(host: DragHost): Drag {
     ...[...standing].map(([personaId, entry]) => ({ personaId, look: entry.look, pos: entry.pos, hidden: false })),
   ];
 
-  const emit = (released: { id: string; pos: Waypoint }[] = []) => host.carried(carriedList(), released);
+  const emit = (released: { id: string; pos: Waypoint; standing?: boolean }[] = []) => host.carried(carriedList(), released);
 
   const stagePoint = (event: Press) => {
     const origin = host.origin();
@@ -155,9 +159,10 @@ export function createDrag(host: DragHost): Drag {
 
   function placeHint(layout: Layout) {
     if (session === null) return;
-    hint.hidden = session.over === null;
-    if (session.over === null) return;
-    if (hint.textContent !== session.over.text) hint.textContent = session.over.text;
+    const text = session.over?.text ?? session.visit?.text ?? null;
+    hint.hidden = text === null;
+    if (text === null) return;
+    if (hint.textContent !== text) hint.textContent = text;
     const width = Math.min(hint.offsetWidth || 220, layout.w - 8);
     const x = Math.max(4, Math.min(session.px.x - width - 14, layout.w - width - 4));
     const y = Math.max(4, Math.min(session.px.y + 22, layout.h - (hint.offsetHeight || 28) - 4));
@@ -205,6 +210,14 @@ export function createDrag(host: DragHost): Drag {
     stays(mover);
   }
 
+  function setDown(mover: Mover, at: Waypoint, visit: Visit | null) {
+    standing.delete(mover.id);
+    if (visit !== null && visit.refusal === null) host.visit(mover.id, visit.spot);
+    emit([{ id: mover.id, pos: at, standing: true }]);
+    host.tag(mover.id)?.focus({ preventScroll: true });
+    host.say(downLine(mover.name, visit));
+  }
+
   function dismissNote() {
     if (note === null) return;
     const { mover } = note;
@@ -241,10 +254,13 @@ export function createDrag(host: DragHost): Drag {
     if (session === null || layout === null) return;
     const px = stagePoint(event);
     const [x, y] = unproject(layout, px.x, px.y);
-    const desk = deskAt(host.pack, x, y);
+    const ground = groundUnder(layout, px);
+    const desk = deskAt(host.pack, ground[0], ground[1]);
     session.px = px;
     session.pos = [x, y];
     session.over = desk === null ? null : (session.targets.find((target) => target.desk.id === desk.id) ?? null);
+    session.floor = session.over === null ? host.landing(ground) : null;
+    session.visit = session.over === null && session.floor !== null ? host.visiting(session.mover.id, ground) : null;
     markOver(session.over);
     host.zone?.move(px, session.mover.id);
     placeHint(layout);
@@ -258,7 +274,7 @@ export function createDrag(host: DragHost): Drag {
     closeNote();
     const at = view.desks.find((desk) => desk.personaId === mover.id)?.at ?? null;
     const px = stagePoint(event);
-    session = { source, mover, look, id, targets: targetsOf(host.pack, view, mover), over: null, pos: unproject(layout, px.x, px.y), px, from: host.spot(mover.id), home: at === null ? null : seatTarget(at).place, at: host.clock() };
+    session = { source, mover, look, id, targets: targetsOf(host.pack, view, mover), over: null, floor: null, visit: null, pos: unproject(layout, px.x, px.y), px, from: host.spot(mover.id), home: at === null ? null : seatTarget(at).place, at: host.clock() };
     buildMarks(session.targets);
     marks.setAttribute("data-active", "true");
     hint.hidden = false;
@@ -302,7 +318,7 @@ export function createDrag(host: DragHost): Drag {
       guard = false;
       const view = host.view();
       const desk = view?.desks.find((candidate) => candidate.personaId === id);
-      if (view === null || desk === undefined || session !== null || !host.open() || !host.actions.allowed("set") || host.actions.busy(id) || host.walking(id) || standing.has(id)) return false;
+      if (view === null || desk === undefined || session !== null || !host.open() || !host.actions.allowed("set") || host.actions.busy(id) || host.falling(id) || standing.has(id)) return false;
       dismissNote();
       clearPending();
       const next: Pending = { ...startOf(event), source, mover: seatedMover(id, desk.name, desk.role), look: desk.look, cancelHold: () => {} };
@@ -340,9 +356,13 @@ export function createDrag(host: DragHost): Drag {
         host.tag(mover.id)?.focus({ preventScroll: true });
         return;
       }
-      const to = landsAt(over, grabbed.home);
+      const to = landsAt(over, grabbed.home, grabbed.floor);
       if (to !== null) host.dropped(holdingOf(grabbed), to);
       const move = over === null ? null : moveOf(mover, over);
+      if (over === null && grabbed.floor !== null) {
+        setDown(mover, grabbed.floor, grabbed.visit);
+        return;
+      }
       if (over === null || move === null) {
         putBack(mover, to);
         return;

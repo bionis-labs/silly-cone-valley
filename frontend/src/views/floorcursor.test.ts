@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
-import { deskAt, deskCentre, figureAt } from "../floorgrab.ts";
+import { deskAt, deskCentre, figureAt, pointerAbove } from "../floorgrab.ts";
 import { FALL_MS, gripOf, hangOf, RISE_MS } from "../floorhand.ts";
 import { circleOf, fitCamera, FIGURE_HEIGHT, inCircle, layoutOf, planOf, project } from "../floorscene.ts";
 import { assignDesks, showPack } from "../pack.ts";
@@ -90,7 +90,9 @@ const seat = (id: string) => assignDesks(showPack, roster).seats.get(id)!.at;
 const bodyOf = (id: string): [number, number] => project(layout, seat(id)[0] + 1, seat(id)[1] - 0.5, FIGURE_HEIGHT / 2);
 const deskPoint = (deskId: string): [number, number] => {
   const [x, y] = deskCentre(showPack.desks.find((desk) => desk.id === deskId)!);
-  return project(layout, x, y);
+  const [gx, gy] = project(layout, x, y);
+  const above = pointerAbove(layout, { x: gx, y: gy });
+  return [above.x, above.y];
 };
 const empty: [number, number] = project(layout, 20, 10);
 const near = (a: readonly number[], b: readonly number[], within: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= within;

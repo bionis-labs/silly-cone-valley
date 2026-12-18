@@ -54,7 +54,7 @@ export function moveOf(mover: Mover, target: DeskTarget): Move | null {
 
 export const hostKeeps = (name: string): string => `${name} is the host and keeps the host desk. Make someone else host first.`;
 
-export const liftedLine = (name: string): string => `Dragging ${name}. Drop on a highlighted desk, or press Escape to put them back.`;
+export const liftedLine = (name: string): string => `Dragging ${name}. Drop on a desk, a seat or the floor, or press Escape to put them back.`;
 
 export const stayLine = (name: string, place: string): string => `${name} stays at ${place}.`;
 

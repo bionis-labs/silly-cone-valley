@@ -48,7 +48,7 @@ import { quarterOf, turnModel } from "./voxelturn.ts";
 import type { Animal, PetColour } from "./petmodel.ts";
 import { turnAbout, type Point } from "./floorhand.ts";
 
-export type DrawInput = { pack: Pack; scene: Scene; layout: Layout; theme: Theme; dpr: number; tick: number; motion: boolean; wall?: WallView; sky?: Sky; conditions?: Conditions | null; usage?: UsageStack; effects?: DrawEffects; waiting?: number; tint?: Tint };
+export type DrawInput = { pack: Pack; scene: Scene; layout: Layout; theme: Theme; dpr: number; tick: number; motion: boolean; wall?: WallView; sky?: Sky; conditions?: Conditions | null; usage?: UsageStack; effects?: DrawEffects; waiting?: number; tint?: Tint; outline?: string | null };
 export type Atlas = { canvas: HTMLCanvasElement; has: boolean[] };
 export type Stand = { personaId: string | null; look: Look; dpr: number; x: number; y: number; voxel: number; heading: number };
 export type Hang = { personaId: string; look: Look; layout: Layout; dpr: number; feet: Point; turn: number; pivot: Point };
@@ -56,6 +56,8 @@ export type Hang = { personaId: string; look: Look; layout: Layout; dpr: number;
 const CRISP_AT = 2;
 const RING_STEPS = 48;
 const SQUARE = 1e-6;
+const OUTLINE_WIDTH = 3;
+const OUTLINE_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 type Patch = { room: RoomId | null; r: Rect; pattern: FloorPattern; tone: Pair; kerb?: { tone: string; edge: Side } };
 
@@ -150,6 +152,7 @@ export function createDrawer(make: MakeCanvas): Drawer {
   let assets: Assets | null = null;
   const figures = new Map<string, VoxelModel>();
   const figureAtlases = new Map<VoxelModel, Atlas>();
+  const silhouettes = new WeakMap<Atlas, Map<string, Atlas>>();
 
   const { surface, context } = canvasKit(make);
 
@@ -177,6 +180,22 @@ export function createDrawer(make: MakeCanvas): Drawer {
       has[z] = any;
     }
     return { canvas, has };
+  }
+
+  function silhouetteOf(atlas: Atlas, colour: string): Atlas {
+    const known = silhouettes.get(atlas) ?? new Map<string, Atlas>();
+    silhouettes.set(atlas, known);
+    const kept = known.get(colour);
+    if (kept) return kept;
+    const canvas = surface(atlas.canvas.width, atlas.canvas.height);
+    const ctx = context(canvas);
+    ctx.drawImage(atlas.canvas, 0, 0);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const made = { canvas, has: atlas.has };
+    known.set(colour, made);
+    return made;
   }
 
   function atlasOf(model: VoxelModel): Atlas {
@@ -628,15 +647,23 @@ export function createDrawer(make: MakeCanvas): Drawer {
       matrix(x, y, k, heading);
       ctx.drawImage(atlas.canvas, z * (aw + 2 * ATLAS_PAD) + ATLAS_PAD, ATLAS_PAD, aw, ah, -aw / 2, -ah / 2, aw, ah);
     };
-    const model = (m: VoxelModel, atlas: Atlas, x: number, y: number, zb: number, heading = 0) => {
+    const model = (m: VoxelModel, atlas: Atlas, x: number, y: number, zb: number, heading = 0, nudge: Point = { x: 0, y: 0 }) => {
       const p = at(x, y);
       const k = layout.voxel / ATLAS_SCALE;
       ctx.imageSmoothingEnabled = dpr * k < CRISP_AT;
-      for (let z = 0; z < m.hd; z++) if (atlas.has[z]) layer(m, atlas, z, p[0], p[1] - layout.lift * (z + zb), k, heading);
+      for (let z = 0; z < m.hd; z++) if (atlas.has[z]) layer(m, atlas, z, p[0] + nudge.x, p[1] + nudge.y - layout.lift * (z + zb), k, heading);
       ctx.imageSmoothingEnabled = true;
       reset();
     };
     const assetModel = (m: VoxelModel, x: number, y: number, zb: number, heading = 0) => model(m, atlasOf(m), x, y, zb, heading);
+    const ringColour = input.outline === undefined || input.outline === null ? null : tint.primary(night ? "#8ec5ff" : "#1f6fc9");
+    const outlined = (m: VoxelModel, x: number, y: number, zb: number, heading: number, ring: boolean) => {
+      if (ring && ringColour !== null) {
+        const silhouette = silhouetteOf(atlasOf(m), ringColour);
+        for (const [dx, dy] of OUTLINE_STEPS) model(m, silhouette, x, y, zb, heading, { x: dx * OUTLINE_WIDTH, y: dy * OUTLINE_WIDTH });
+      }
+      assetModel(m, x, y, zb, heading);
+    };
 
     reset();
     ctx.clearRect(0, 0, layout.w, layout.h);
@@ -758,10 +785,11 @@ export function createDrawer(make: MakeCanvas): Drawer {
             if (object.personaId === null) return object.pose === "still" ? figure(null, object.look, "still", turns) : owner(object.look, object.pose, turns);
             return figure(object.personaId, object.look, motion && object.state !== null ? poseFor(object.state, object.pose, object.phase, tick) : object.pose, turns);
           };
-          if (object.heading === undefined) return assetModel(shape(object.facing), object.x, object.y, object.zb);
+          const ring = object.personaId !== null && object.personaId === input.outline;
+          if (object.heading === undefined) return outlined(shape(object.facing), object.x, object.y, object.zb, 0, ring);
           const quarter = Math.round(object.heading / (Math.PI / 2));
           const rest = object.heading - quarter * (Math.PI / 2);
-          return assetModel(shape(quarter), object.x, object.y, object.zb, Math.abs(rest) < SQUARE ? 0 : rest);
+          return outlined(shape(quarter), object.x, object.y, object.zb, Math.abs(rest) < SQUARE ? 0 : rest, ring);
         }
         case "monitor":
           return assetModel(current.models.monitors[object.tone], object.x, object.y, object.zb);

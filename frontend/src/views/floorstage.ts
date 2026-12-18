@@ -19,10 +19,11 @@ import { skyDueIn, skyOf } from "../floorsky.ts";
 import { DRILL_TEXT, drillEnd, drillTargets, startDrill, type Drill } from "../floordrill.ts";
 import { reactionFrame, reactionOf, pushWaiting, type Reaction } from "../floorreact.ts";
 import { dueOf, fidgetText, frameOf, ownerKey, STILL, stepFidget, turningAt, withFidget, type Fidget, type OwnerFrame } from "../floorowner.ts";
-import { arrive, awayOf, breakText, calm, capLone, circleOf, deadlineOf, goingText, isFriday, playing, release, restsOf, sendBack, seeded, spotTarget, stayUntil, stepLife, wanderers, type Away, type Life, type Person, type Rest, type Rng } from "../flooridle.ts";
+import { arrive, awayOf, breakText, calm, capLone, circleOf, deadlineOf, dispatch, goingText, isFriday, playing, release, restsOf, sendBack, seeded, spotTarget, stayUntil, stepLife, wanderers, type Away, type Life, type Person, type Rest, type Rng } from "../flooridle.ts";
 import { ballAt, finished, leaveGame, MAX_SECONDS, MIN_PLAYERS, chantText, posted, recordOf, stancesOf, startGame, stepGame, throwText, waitText, type Game, type GameRecord } from "../flooralwaysblue.ts";
 import type { Look } from "../voxel.js";
-import { clientOrigin, deskAt, figureAt, unproject } from "../floorgrab.ts";
+import { clientOrigin, deskAt, figureAt, spotAt, unproject } from "../floorgrab.ts";
+import { visitOf, type Refusal, type Visit } from "../floordrop.ts";
 import type { Waypoint } from "../floorpath.ts";
 import type { DeskActions } from "./deskactions.ts";
 import { createCursor, type HandArt } from "./floorcursor.ts";
@@ -39,7 +40,7 @@ import { usedText } from "../floorusage.ts";
 import { wallLabel } from "../floorwall.ts";
 import { coneLabel } from "../floorneeds.ts";
 import { deskPlace } from "../deskmove.ts";
-import { roomLabel, type Pack, type PackDesk, type RoomId, type Theme } from "../pack.ts";
+import { roomLabel, type LeisureSpot, type Pack, type PackDesk, type RoomId, type Theme } from "../pack.ts";
 import { pixelDigits } from "./ui.ts";
 import { motionLocked, nightOn, sitePrefs, type PrefStore } from "../prefs.ts";
 import { tintOf, type Tint } from "../floortint.ts";
@@ -142,6 +143,7 @@ const WANDER_FRAME_MS = 1000 / 30;
 const CLICK_SLOP = 5;
 const DESK_ZOOM = 2.8;
 const HINT_MS = 1600;
+const LANDING_REACH = 2;
 const MIN_TARGET = 28;
 const TAG_ROOM = 30;
 
@@ -265,7 +267,10 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     open: () => visible && !broken,
     view: () => view,
     layout: shownNow,
-    walking: (id) => walkMap.has(id) || cursor.falling().has(id),
+    falling: (id) => cursor.falling().has(id),
+    landing: (ground) => finderNow().snap(ground, LANDING_REACH),
+    visiting: (id, ground) => visitingFor(id, ground),
+    visit: (id, spot) => setLife(dispatch(life, id, spot.id, env.wander ?? Math.random)),
     spot: (id) => {
       const at = seatOf(id);
       return shownAt(0).get(id)?.pos ?? (at === null ? null : seatTarget(at).place);
@@ -280,6 +285,21 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     zone: hooks.zone,
   };
   const dragging = createDrag(host);
+
+  const takenBy = (spot: LeisureSpot, id: string): boolean => [...trips].some(([other, away]) => other !== id && away.spot.id === spot.id);
+
+  function refusalFor(id: string, spot: LeisureSpot): Refusal | null {
+    const desk = view?.desks.find((candidate) => candidate.personaId === id);
+    if (desk === undefined || desk.state.kind !== "idle" || desk.atWarRoom || drill?.ids.includes(id) === true) return "busy";
+    if (takenBy(spot, id)) return "taken";
+    return game !== null && spot.circle !== undefined && !game.ring.includes(id) ? "closed" : null;
+  }
+
+  function visitingFor(id: string, ground: Waypoint): Visit | null {
+    const spot = spotAt(pack, ground[0], ground[1], (candidate) => !takenBy(candidate, id));
+    if (spot === null) return null;
+    return visitOf(view?.desks.find((candidate) => candidate.personaId === id)?.name ?? id, spot, refusalFor(id, spot));
+  }
   const hand = env.canvas(1, 1);
   hand.className = "floor-hand";
   hand.setAttribute("aria-hidden", "true");
@@ -301,6 +321,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   let cancelTick: (() => void) | null = null;
   let lastMotion: MotionState | null = null;
   let walkState: WalkState = emptyWalk;
+  let ringed: string | null = null;
   let walkMap: ReadonlyMap<string, Walking> = new Map();
   let walkRev = 0;
   let planQueued = false;
@@ -781,7 +802,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function keyOf(layout: Layout, theme: Theme, dpr: number): string {
-    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick) : -1, walkMap.size === 0 ? 0 : walkRev, moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos]))]);
+    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick) : -1, walkMap.size === 0 ? 0 : walkRev, moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos])), ringed]);
   }
 
   function shownNow(): Layout | null {
@@ -817,7 +838,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
         sceneKey = wanted;
       }
       const fx = effectsNow(view);
-      drawer.draw(ctx, { pack, scene: withPet(withBall(withCarried(withWalkers(withEffects(withFidget(scene, ownerNow()), fx.plan), shownAt(moving() ? tick : 0), ghosts), carriedNow()), ballNow()), petRun.draw()), layout, theme, dpr, tick: moving() ? tick : 0, motion: moving(), wall: view.wall, sky: skyOf(env.wall()), conditions: conditionsOf(view.outside ?? null, env.wall(), moving()), usage: view.usage, effects: fx.draw, waiting: view.waiting, tint });
+      drawer.draw(ctx, { pack, scene: withPet(withBall(withCarried(withWalkers(withEffects(withFidget(scene, ownerNow()), fx.plan), shownAt(moving() ? tick : 0), ghosts), carriedNow()), ballNow()), petRun.draw()), layout, theme, dpr, tick: moving() ? tick : 0, motion: moving(), wall: view.wall, sky: skyOf(env.wall()), conditions: conditionsOf(view.outside ?? null, env.wall(), moving()), usage: view.usage, effects: fx.draw, waiting: view.waiting, tint, outline: ringed });
     } catch (error) {
       if (error instanceof NoContextError) return unavailable();
       throw error;
@@ -1076,9 +1097,9 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return [...carriedList.map((entry) => (falling.has(entry.personaId) ? { ...entry, hidden: true } : entry)), ...landing];
   }
 
-  function setCarried(list: Carried[], released: { id: string; pos: Waypoint }[]) {
+  function setCarried(list: Carried[], released: { id: string; pos: Waypoint; standing?: boolean }[]) {
     carriedList = list;
-    for (const { id, pos } of released) if (targets.has(id)) walkState = { ...walkState, figures: new Map(walkState.figures).set(id, placed({ place: pos, facing: 0, seated: true })) };
+    for (const { id, pos, standing } of released) if (targets.has(id)) walkState = { ...walkState, figures: new Map(walkState.figures).set(id, placed({ place: pos, facing: 0, seated: standing !== true })) };
     update();
   }
 
@@ -1252,10 +1273,23 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function advanced(seconds: number): WalkState {
-    const { state, gone } = reap(advance(walkState, seconds, targets, lazyFinder), new Set(ghosts.keys()));
+    const reaped = reap(advance(walkState, seconds, targets, lazyFinder), new Set(ghosts.keys()));
+    const { gone } = reaped;
+    const state = holdFalling(reaped.state);
     for (const id of gone) ghosts.delete(id);
     if (gone.length > 0) targets = compose();
     return state;
+  }
+
+  function holdFalling(next: WalkState): WalkState {
+    const dropping = cursor.falling();
+    if (dropping.size === 0) return next;
+    const figures = new Map(next.figures);
+    for (const id of dropping.keys()) {
+      const before = walkState.figures.get(id);
+      if (before !== undefined && figures.has(id)) figures.set(id, before);
+    }
+    return { ...next, figures };
   }
 
   function planFrame() {
@@ -1493,8 +1527,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   const standingFigures = (current: FloorView) => {
     const resting = restsAt(0);
     return current.desks.flatMap((desk) => {
-      if (desk.at === null || walkMap.has(desk.personaId)) return [];
-      const [x, y] = resting.get(desk.personaId)?.pos ?? [desk.at[0] + 1, desk.at[1] - 0.5];
+      if (desk.at === null) return [];
+      const [x, y] = walkMap.get(desk.personaId)?.pos ?? resting.get(desk.personaId)?.pos ?? [desk.at[0] + 1, desk.at[1] - 0.5];
       return [{ id: desk.personaId, x, y }];
     });
   };
@@ -1527,7 +1561,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
 
   let altHeld = false;
   let peeking: string | null = null;
-  let lastAt: { x: number; y: number; over: boolean } | null = null;
+  let lastAt: { x: number; y: number; over: boolean; canvas: boolean } | null = null;
 
   function peekAt(alt: boolean) {
     const layout = shownNow();
@@ -1546,9 +1580,23 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     applyHireRoving();
   }
 
+  function ringNow(): string | null {
+    const layout = shownNow();
+    if (lastAt === null || !lastAt.canvas || layout === null || view === null || dragging.lifted() || turning !== null) return null;
+    return figureAt(layout, standingFigures(view), lastAt.x, lastAt.y);
+  }
+
+  function refreshRing() {
+    const next = ringNow();
+    if (next === ringed) return;
+    ringed = next;
+    queueUpdate();
+  }
+
   function pointAt(event: PointerEvent) {
     if (event.pointerType !== "mouse") {
       lastAt = null;
+      refreshRing();
       peekAt(false);
       return cursor.point(null, false);
     }
@@ -1558,7 +1606,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     const y = event.clientY - origin.y;
     cursor.point({ x, y }, clickable(event.target, x, y));
     hover(event, x, y);
-    lastAt = { x, y, over: event.target === canvas || String((event.target as Element | null)?.className ?? "").includes("floor-tag") };
+    lastAt = { x, y, over: event.target === canvas || String((event.target as Element | null)?.className ?? "").includes("floor-tag"), canvas: event.target === canvas };
+    refreshRing();
     if ((event.altKey === true) !== altHeld) {
       altHeld = event.altKey === true;
       hooks.alt(altHeld);
@@ -1703,6 +1752,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   });
   element.addEventListener("pointerleave", () => {
     lastAt = null;
+    refreshRing();
     peekAt(false);
     cursor.point(null, false);
     setHover(null, false);

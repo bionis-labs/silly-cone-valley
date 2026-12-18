@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
 import type { Hirable, Persona } from "../api.ts";
-import { deskCentre, HOLD_MS as HOLD } from "../floorgrab.ts";
+import { deskCentre, HOLD_MS as HOLD, pointerAbove } from "../floorgrab.ts";
 import { FALL_MS } from "../floorhand.ts";
 import { clampCamera, panCamera } from "../floorcamera.ts";
 import { fitCamera, FIGURE_HEIGHT, layoutOf, planOf, project, type Camera } from "../floorscene.ts";
+import { seeded } from "../flooridle.ts";
 import { assignDesks, showPack } from "../pack.ts";
 import { Store } from "../store.ts";
-import { boardOf, deskOf, team } from "../testing/floorkit.ts";
+import { boardOf, deskOf, run, team } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { testStage } from "../testing/stageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
@@ -41,7 +42,7 @@ const gate = () => {
 
 type Sent = { type: string; payload: Record<string, string | null> };
 type Answer = { status: number; body: unknown };
-type Options = { shortcuts?: boolean; origin?: { x: number; y: number }; reduced?: boolean; people?: Persona[]; hirable?: Hirable[]; can?: string[]; refuse?: string; roster?: Persona[] };
+type Options = { wander?: boolean; shortcuts?: boolean; origin?: { x: number; y: number }; reduced?: boolean; people?: Persona[]; hirable?: Hirable[]; can?: string[]; refuse?: string; roster?: Persona[] };
 
 const refusal = (message: string): Answer => ({ status: 409, body: { error: { code: "conflict", message } } });
 
@@ -63,7 +64,7 @@ function open(options: Options = {}) {
       return { status: 200, body: { result: { id: payload.persona_id, name: hired?.name, role: hired?.role, desk: payload.desk } } };
     },
   });
-  const t = testStage(fake, { origin: options.origin ?? { x: 0, y: 0 }, reduced: options.reduced ?? false, narrow: false, visible: true, width: 1000, height: 760, time: 1000 }, { floorView: "automatic", motion: "system", shortcuts: options.shortcuts ?? true });
+  const t = testStage(fake, { origin: options.origin ?? { x: 0, y: 0 }, reduced: options.reduced ?? false, wander: options.wander === true ? seeded(7) : null, narrow: false, visible: true, width: 1000, height: 760, time: 1000 }, { floorView: "automatic", motion: "system", shortcuts: options.shortcuts ?? true });
   store.setPersonas(people);
   store.setHirable(options.hirable ?? []);
   store.setCapabilities(options.can ?? everything);
@@ -123,7 +124,9 @@ const bodyOf = (id: string, deskId?: string): [number, number] => {
 };
 const deskPoint = (deskId: string): [number, number] => {
   const [x, y] = deskCentre(showPack.desks.find((desk) => desk.id === deskId)!);
-  return project(layout, x, y);
+  const [gx, gy] = project(layout, x, y);
+  const above = pointerAbove(layout, { x: gx, y: gy });
+  return [above.x, above.y];
 };
 const pointer = { pointerId: 1, pointerType: "mouse" };
 const down = (h: Harness, [x, y]: [number, number], extra: Record<string, unknown> = {}) => stageOf(h.host).fire("pointerdown", { target: canvasOf(h.host), button: 0, clientX: x + h.origin.x, clientY: y + h.origin.y, ...pointer, ...extra });
@@ -218,6 +221,7 @@ test("with Motion off or reduced motion the figure is at its new desk at once an
   dragTo(h, "dinesh", "stealth-garage-3-4");
   await page.settle();
   h.t.flush();
+  h.t.flush();
 
   assert.equal(walkLine(h.host), null);
   assert.equal(walkingNow(h), false);
@@ -262,8 +266,7 @@ test("a swap the engine refuses shows its sentence at the desk and puts the figu
   assert.equal(h.store.personaOf("dinesh")?.desk ?? null, null);
   assert.equal(focused(), "button:Close");
   assert.equal(details(h.host).hidden, true, "a refused drop opens no Details");
-  h.t.flush();
-  h.t.advance(0);
+  land(h);
   select(h, "dinesh");
   assert.equal(walkLine(h.host), "Walking to their desk");
 });
@@ -317,10 +320,16 @@ test("dropping a person on their own desk sends nothing", async () => {
   assert.equal(lifting(h.host), false);
 });
 
-test("dropping anywhere that is not a desk cancels: nothing is sent and the figure is back", async () => {
+const shadowAt = (x: number, y: number): [number, number] => {
+  const [gx, gy] = project(layout, x, y);
+  const above = pointerAbove(layout, { x: gx, y: gy });
+  return [above.x, above.y];
+};
+
+test("dropped in the aisle, nothing is sent: the person falls a short way, stands where the shadow was and then walks to their own desk", async () => {
   const h = open();
   lift(h, "dinesh");
-  const aisle = project(layout, 12.5, 6.1);
+  const aisle = shadowAt(12.5, 6.1);
   move(h, aisle);
   up(h, aisle);
   await page.settle();
@@ -328,24 +337,90 @@ test("dropping anywhere that is not a desk cancels: nothing is sent and the figu
   assert.equal(page.commands().length, 0);
   assert.equal(lifting(h.host), false);
   assert.equal(stageOf(h.host).find("svg")[0].getAttribute("data-active"), "false");
-  assert.equal(h.t.spoken.at(-1), "Dinesh stays at Stealth garage, desk 1-1.");
-  h.t.flush();
-  assert.equal(walkLine(h.host), null, "dropped in the aisle, they fall back into their own chair");
+  assert.equal(h.t.spoken.at(-1), "Dinesh walks back to the desk.");
   land(h);
+  select(h, "dinesh");
+  assert.equal(walkLine(h.host), "Walking to their desk");
+  finish(h);
+  assert.equal(walkLine(h.host), null);
   assert.equal(walkingNow(h), false);
 });
 
-test("dropped off the floor altogether, the person is simply back at their desk with nothing walking", async () => {
-  const h = open();
+test("dropped on a seat, a person goes there and takes a break; dropped where someone already is, they walk back to their desk and the line says why", async () => {
+  const h = open({ wander: true });
   lift(h, "dinesh");
-  move(h, [5, 5]);
-  up(h, [5, 5]);
+  const bar = shadowAt(29.3, 24);
+  move(h, bar);
+  assert.equal(hint(h.host).textContent, "Dinesh goes to the bar.");
+  up(h, bar);
   await page.settle();
   land(h);
+  select(h, "dinesh");
+  assert.equal(h.t.spoken.at(-1), "Dinesh goes to the bar.");
+  assert.equal(walkLine(h.host), "Walking to the bar");
+  finish(h);
+  assert.equal(walkLine(h.host), "Taking a break at the bar");
 
+  lift(h, "jared");
+  move(h, bar);
+  assert.equal(hint(h.host).textContent, "The bar is taken. Jared walks back to the desk.");
+  up(h, bar);
+  await page.settle();
+  land(h);
+  select(h, "jared");
+  assert.equal(walkLine(h.host), "Walking to their desk");
+});
+
+test("dropped on the Always Blue circle, a person joins the game's circle", async () => {
+  const h = open({ wander: true });
+  lift(h, "dinesh");
+  const circle = shadowAt(4.2, 21.8);
+  move(h, circle);
+  assert.equal(hint(h.host).textContent, "Dinesh goes to the Always Blue circle.");
+  up(h, circle);
+  await page.settle();
+  land(h);
+  select(h, "dinesh");
+  assert.equal(walkLine(h.host), "Walking to the Always Blue circle");
+});
+
+test("someone who is working is not sent to a seat: the drop only walks them back to their desk, and the hint says so", async () => {
+  const h = open({ wander: true });
+  h.store.load({ ...deskOf([run("r1", "dinesh", {})]), as_of_seq: 2 }, null, { board: boardOf([]), usage: {} as never, goals: [], rooms: { as_of_seq: 1, rooms: [] } });
+  h.t.flush();
+  lift(h, "dinesh");
+  const bar = shadowAt(29.3, 24);
+  move(h, bar);
+  assert.equal(hint(h.host).textContent, "Dinesh is busy and walks back to the desk.");
+  up(h, bar);
+  await page.settle();
+  land(h);
+  select(h, "dinesh");
+  assert.equal(walkLine(h.host), "Walking to their desk");
+});
+
+test("a person who is walking can be picked up mid-stride by their tag and set down somewhere else", async () => {
+  const h = open();
+  lift(h, "dinesh");
+  const aisle = shadowAt(12.5, 6.1);
+  move(h, aisle);
+  up(h, aisle);
+  await page.settle();
+  land(h);
+  h.step(300);
+  assert.equal(walkingNow(h), true);
+
+  tagOf(h.host, "dinesh").fire("pointerdown", { button: 0, clientX: 300, clientY: 300, ...pointer });
+  move(h, [330, 320]);
+  assert.equal(lifting(h.host), true);
+  const bar = shadowAt(8, 14);
+  move(h, bar);
+  up(h, bar);
+  await page.settle();
+  land(h);
+  select(h, "dinesh");
+  assert.equal(walkLine(h.host), "Walking to their desk");
   assert.equal(page.commands().length, 0);
-  assert.equal(walkLine(h.host), null);
-  assert.equal(walkingNow(h), false);
 });
 
 test("Escape during the lift puts the person back and sends nothing, and the selection is not cleared by it", async () => {
@@ -371,7 +446,7 @@ test("Escape during the lift puts the person back and sends nothing, and the sel
 test("a lift is announced politely in words, and a pointer-cancel puts the person back", async () => {
   const h = open();
   lift(h, "dinesh");
-  assert.equal(h.t.spoken.at(-1), "Dragging Dinesh. Drop on a highlighted desk, or press Escape to put them back.");
+  assert.equal(h.t.spoken.at(-1), "Dragging Dinesh. Drop on a desk, a seat or the floor, or press Escape to put them back.");
   stageOf(h.host).fire("pointercancel", pointer);
   assert.equal(lifting(h.host), false);
   assert.equal(page.commands().length, 0);

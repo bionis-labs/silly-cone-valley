@@ -85,6 +85,12 @@ export function stepLife(life: Life, now: number, people: readonly Person[], spo
   return sameLife(life, next) ? life : next;
 }
 
+export function dispatch(life: Life, id: string, spot: string, rng: Rng): Life {
+  const next = new Map(life);
+  next.set(id, { phase: "going", spot, stay: between(rng, STAY_MIN, STAY_MAX) });
+  return next;
+}
+
 export function arrive(life: Life, arrived: ReadonlySet<string>, now: number): Life {
   let next: Map<string, Entry> | null = null;
   for (const [id, entry] of life) {
