@@ -88,7 +88,7 @@ test("the layout stays on screen, on whole pixels, from a phone to a big window"
   }
 });
 
-function host(overrides: Partial<{ allowed: boolean; seen: boolean }> = {}) {
+function host(overrides: Partial<{ allowed: boolean; seen: boolean; visible: boolean }> = {}) {
   let clock = 0;
   const queue: ((now: number) => void)[] = [];
   const painted: IntroFrame[] = [];
@@ -96,8 +96,12 @@ function host(overrides: Partial<{ allowed: boolean; seen: boolean }> = {}) {
   let skip: () => void = () => undefined;
   let unskipped = 0;
   let marked = 0;
+  let visible = overrides.visible ?? true;
+  const watchers = new Set<() => void>();
   const value: IntroHost = {
     allowed: () => overrides.allowed ?? true,
+    visible: () => visible,
+    onVisible: (run) => (watchers.add(run), () => void watchers.delete(run)),
     seen: () => overrides.seen ?? false,
     markSeen: () => void marked++,
     now: () => clock,
@@ -110,7 +114,11 @@ function host(overrides: Partial<{ allowed: boolean; seen: boolean }> = {}) {
     clock += ms;
     queue.splice(0).forEach((run) => run(clock));
   };
-  return { value, step, painted, removed: () => removed, unskipped: () => unskipped, marked: () => marked, pending: () => queue.length, skip: () => skip() };
+  const show = () => {
+    visible = true;
+    [...watchers].forEach((run) => run());
+  };
+  return { value, step, show, waiting: () => watchers.size, painted, removed: () => removed, unskipped: () => unskipped, marked: () => marked, pending: () => queue.length, skip: () => skip() };
 }
 
 test("it plays once, at no more than 30 frames a second, then leaves nothing scheduled", () => {
@@ -125,7 +133,7 @@ test("it plays once, at no more than 30 frames a second, then leaves nothing sch
   assert.ok(h.painted.length > 20);
 });
 
-test("it never starts when motion is off, the window is hidden or it already played", () => {
+test("it never starts when motion is off or it already played", () => {
   for (const options of [{ allowed: false }, { seen: true }]) {
     const h = host(options);
     assert.equal(playIntro(h.value), null);
@@ -144,4 +152,26 @@ test("any key or click ends it at once and stops the loop", () => {
   assert.equal(h.pending(), 0);
   h.skip();
   assert.equal(h.removed(), 1);
+});
+
+test("a window that is hidden at load plays it once, when it is first shown", () => {
+  const h = host({ visible: false });
+  assert.ok(playIntro(h.value));
+  assert.equal(h.painted.length, 0);
+  assert.equal(h.marked(), 0);
+  assert.equal(h.waiting(), 1);
+  h.show();
+  assert.equal(h.waiting(), 0);
+  assert.equal(h.marked(), 1);
+  for (let i = 0; i < 120; i++) h.step(16.7);
+  assert.equal(h.removed(), 1);
+  assert.ok(h.painted.length > 20);
+});
+
+test("a hidden window waits for nothing when motion is off or it already played", () => {
+  for (const options of [{ allowed: false }, { seen: true }]) {
+    const h = host({ ...options, visible: false });
+    assert.equal(playIntro(h.value), null);
+    assert.equal(h.waiting(), 0);
+  }
 });

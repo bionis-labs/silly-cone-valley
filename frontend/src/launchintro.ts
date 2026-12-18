@@ -94,6 +94,8 @@ export type IntroSurface = { paint(frame: IntroFrame): void; remove(): void };
 
 export type IntroHost = {
   allowed(): boolean;
+  visible(): boolean;
+  onVisible(run: () => void): () => void;
   seen(): boolean;
   markSeen(): void;
   now(): number;
@@ -105,6 +107,13 @@ export type IntroHost = {
 
 export function playIntro(host: IntroHost): (() => void) | null {
   if (host.seen() || !host.allowed()) return null;
+  if (!host.visible()) {
+    const unwait = host.onVisible(() => {
+      unwait();
+      playIntro(host);
+    });
+    return unwait;
+  }
   host.markSeen();
   const surface = host.show();
   const start = host.now();

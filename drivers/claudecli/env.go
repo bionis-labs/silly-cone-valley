@@ -5,11 +5,13 @@ import (
 	"strings"
 )
 
+const nonessentialTrafficOff = "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"
+
 var fixedEnv = []string{
 	"TERM=dumb",
 	"DISABLE_AUTOUPDATER=1",
 	"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
-	"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+	nonessentialTrafficOff,
 	"ENABLE_TOOL_SEARCH=false",
 	"MCP_TIMEOUT=10000",
 	"CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0",

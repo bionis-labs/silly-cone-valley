@@ -1,6 +1,7 @@
 package claudecli
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,5 +65,18 @@ func TestWindowsOf_ALongPanelIsCutAfterItsOpeningLines(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "You are currently using your subscription to power your Claude Code usage |  | Last 24h") || len(err.Error()) > 600 {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestUsageEnvironment_AllowsTheTrafficThatFetchesTheWindows(t *testing.T) {
+	r := &Runtime{env: []string{"HOME=/home/owner"}}
+
+	got := r.usageEnvironment()
+
+	if slices.Contains(got, nonessentialTrafficOff) || !slices.Contains(got, "HOME=/home/owner") || !slices.Contains(got, "TERM=dumb") {
+		t.Fatalf("got %v", got)
+	}
+	if !slices.Contains(r.environment(nil), nonessentialTrafficOff) {
+		t.Fatalf("runs lost the flag: %v", r.environment(nil))
 	}
 }

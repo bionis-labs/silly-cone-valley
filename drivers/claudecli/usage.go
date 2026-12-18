@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,7 +33,7 @@ func (r *Runtime) UsageWindows(ctx context.Context) ([]run.Status, error) {
 	ctx, cancel := context.WithTimeout(ctx, usageTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, r.binary, "-p", "/usage", "--output-format", "json")
-	cmd.Dir, cmd.Env = r.probeDir, r.environment(nil)
+	cmd.Dir, cmd.Env = r.probeDir, r.usageEnvironment()
 	cmd.SysProcAttr = groupAttrs()
 	cmd.Cancel = func() error { killGroup(cmd.Process); return nil }
 	cmd.WaitDelay = inspectWaitDelay
@@ -42,6 +43,10 @@ func (r *Runtime) UsageWindows(ctx context.Context) ([]run.Status, error) {
 		return nil, fmt.Errorf("claude: the usage panel gave no answer: %w", runErr)
 	}
 	return windowsOf(answer.Result, time.Now())
+}
+
+func (r *Runtime) usageEnvironment() []string {
+	return slices.DeleteFunc(r.environment(nil), func(entry string) bool { return entry == nonessentialTrafficOff })
 }
 
 func windowsOf(panel string, now time.Time) ([]run.Status, error) {

@@ -69,7 +69,19 @@ function surfaceOf(root: HTMLElement): IntroSurface {
 
 export function browserIntro(prefs: PrefStore = sitePrefs, root: HTMLElement = document.body): IntroHost {
   return {
-    allowed: () => !document.hidden && motionAllowed(prefs.get().motion, window.matchMedia("(prefers-reduced-motion: reduce)").matches),
+    allowed: () => motionAllowed(prefs.get().motion, window.matchMedia("(prefers-reduced-motion: reduce)").matches),
+    visible: () => !document.hidden,
+    onVisible(run) {
+      const check = () => {
+        if (!document.hidden) run();
+      };
+      document.addEventListener("visibilitychange", check);
+      window.addEventListener("focus", check);
+      return () => {
+        document.removeEventListener("visibilitychange", check);
+        window.removeEventListener("focus", check);
+      };
+    },
     seen: () => introSeen(),
     markSeen: () => markIntroSeen(),
     now: () => performance.now(),
