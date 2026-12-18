@@ -14,13 +14,17 @@ const actTimeout = 60 * time.Second
 var mergeMethods = []string{"--squash", "--merge", "--rebase"}
 
 func (h *Host) gh(ctx context.Context, timeout time.Duration, args ...string) (result, error) {
+	return h.ghInput(ctx, timeout, "", args...)
+}
+
+func (h *Host) ghInput(ctx context.Context, timeout time.Duration, stdin string, args ...string) (result, error) {
 	binary, err := h.lookPath("gh")
 	if err != nil {
 		return result{}, errors.New("githost: gh is not installed")
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return h.command(ctx, "", binary, "", args...)
+	return h.command(ctx, "", binary, stdin, args...)
 }
 
 func (h *Host) PullRequestPhase(ctx context.Context, address string) (string, error) {
