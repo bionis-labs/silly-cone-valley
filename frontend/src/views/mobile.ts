@@ -7,6 +7,10 @@ import { createMobileGoal } from "./mobilegoal.ts";
 import { createMobileInbox } from "./mobileinbox.ts";
 import { createMobileFloor } from "./mobilefloor.ts";
 import { createMobileMore } from "./mobilemore.ts";
+import { createMobileProjects } from "./mobileprojects.ts";
+import { createMobileRecord } from "./mobilerecord.ts";
+import { createMobileRecords } from "./mobilerecords.ts";
+import { createMobileRuns } from "./mobileruns.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
 import { createMobileTask } from "./mobiletask.ts";
 import { createMobileWork } from "./mobilework.ts";
@@ -55,6 +59,10 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
     return { element: view.node, stop: view.stop };
   },
   task: followed((store, _persona, _part, item) => createMobileTask(store, item ?? "")),
+  projects: followed((store) => createMobileProjects(store)),
+  runs: followed((store) => createMobileRuns(store)),
+  records: followed((store) => createMobileRecords(store)),
+  record: followed((store, _persona, _part, item) => createMobileRecord(store, item ?? "")),
 };
 
 type TabView = { id: Tab["id"]; link: HTMLAnchorElement; count: HTMLElement | null; face: HTMLElement | null };

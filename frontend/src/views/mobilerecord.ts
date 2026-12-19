@@ -1,0 +1,50 @@
+import { ApiError, fetchRecord, type RecordDetail } from "../api.ts";
+import { chip, h } from "../dom.ts";
+import { markdownBody } from "../markdown.ts";
+import { routeHref } from "../mobilemodel.ts";
+import { authorLabel, recordStatusLabel, recordTypeLabel, titleOf, unreadableText } from "../recordsmodel.ts";
+import type { Store } from "../store.ts";
+import { emptyState, skeleton } from "./ui.ts";
+
+export type MobileRecord = { node: HTMLElement; render: () => void; stop: () => void };
+
+export function createMobileRecord(store: Store, id: string, load: (id: string) => Promise<RecordDetail> = fetchRecord): MobileRecord {
+  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Record");
+  const back = h("a", { class: "mobile-back", href: routeHref("records") }, "Back to Records");
+  const body = h("div", { class: "mobile-goal-body" }, skeleton(3, "Loading the record"));
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
+  let detail: RecordDetail | null = null;
+  let outcome: "loading" | "failed" | "notfound" = "loading";
+
+  load(id).then(
+    (loaded) => {
+      detail = loaded;
+      render();
+    },
+    (error: unknown) => {
+      outcome = error instanceof ApiError && error.status === 404 ? "notfound" : "failed";
+      render();
+    },
+  );
+
+  function render() {
+    if (detail === null) {
+      heading.textContent = outcome === "notfound" ? "Record not found" : "Record";
+      body.replaceChildren(
+        outcome === "loading"
+          ? skeleton(3, "Loading the record")
+          : emptyState({ icon: "records", title: outcome === "notfound" ? "This record is gone." : "The record could not be loaded.", body: outcome === "notfound" ? "It may have been moved or deleted." : "Go back and open it again." }),
+      );
+      return;
+    }
+    const { record } = detail;
+    heading.textContent = titleOf(record);
+    const chips = [chip(recordTypeLabel(record.type), "idle"), record.status === "" ? null : chip(recordStatusLabel(record.status), record.status === "accepted" ? "ok" : "idle")].filter((node): node is HTMLElement => node !== null);
+    body.replaceChildren(
+      h("p", { class: "chips" }, ...chips, record.author === "" ? "" : h("span", { class: "work-line" }, authorLabel(record.author, (personaId) => store.nameOf(personaId)))),
+      record.readable ? markdownBody(detail.body, "record-body md") : h("p", { class: "mobile-note" }, unreadableText),
+    );
+  }
+
+  return { node, render, stop: () => {} };
+}
