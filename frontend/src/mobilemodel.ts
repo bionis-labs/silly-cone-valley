@@ -8,7 +8,7 @@ import type { PixelIcon } from "./pixelart.ts";
 import type { Store } from "./store.ts";
 import type { Look } from "./voxel.js";
 
-export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal" | "task" | "projects" | "runs" | "records" | "record";
+export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal" | "task" | "projects" | "runs" | "records" | "record" | "person";
 export type WorkPart = "goals" | "tasks";
 export type MobileRoute = { screen: MobileScreen; persona: string | null; part: WorkPart | null; item: string | null };
 export type PersonRow = { id: string; name: string; look: Look; state: StateKind; word: string; line: string; needsYou: boolean; href: string };
@@ -39,13 +39,13 @@ export function parseRoute(hash: string): MobileRoute {
     if (item === null || item === "") return screen === "record" ? { screen: "records", persona: null, part: null, item: null } : { screen: "work", persona: null, part: screen === "task" ? "tasks" : "goals", item: null };
     return { screen, persona: null, part: null, item };
   }
-  if (screen !== "talk") return inboxRoute;
+  if (screen !== "talk" && screen !== "person") return inboxRoute;
   const persona = rest.length === 0 ? null : decoded(rest.join("/"));
-  return persona === null || persona === "" ? floorRoute : { screen: "talk", persona, part: null, item: null };
+  return persona === null || persona === "" ? floorRoute : { screen, persona, part: null, item: null };
 }
 
 export function routeHref(screen: MobileScreen, persona = "", part: WorkPart = "goals"): string {
-  if (screen === "talk" && persona !== "") return `#/talk/${encodeURIComponent(persona)}`;
+  if ((screen === "talk" || screen === "person") && persona !== "") return `#/${screen}/${encodeURIComponent(persona)}`;
   if ((screen === "goal" || screen === "task") && persona !== "") return `#/${screen}/${encodeURIComponent(persona)}`;
   if (screen === "record" && persona !== "") return `#/record/${persona.split("/").map(encodeURIComponent).join("/")}`;
   if (screen === "projects" || screen === "runs" || screen === "records") return `#/${screen}`;
@@ -53,7 +53,7 @@ export function routeHref(screen: MobileScreen, persona = "", part: WorkPart = "
   return screen === "inbox" ? "#/inbox" : screen === "more" ? "#/more" : "#/floor";
 }
 
-export const resolveRoute = (route: MobileRoute, known: ReadonlySet<string> | null): MobileRoute => (route.screen === "talk" && known !== null && !known.has(route.persona ?? "") ? floorRoute : route);
+export const resolveRoute = (route: MobileRoute, known: ReadonlySet<string> | null): MobileRoute => ((route.screen === "talk" || route.screen === "person") && known !== null && !known.has(route.persona ?? "") ? floorRoute : route);
 
 export const rowsOf = (view: FloorView): PersonRow[] =>
   tilesOf(view).map((tile) => ({ id: tile.id, name: tile.name, look: tile.look, state: tile.state, word: tile.word, line: tile.line, needsYou: tile.state === "needs_you", href: routeHref("talk", tile.id) }));
@@ -66,7 +66,7 @@ export const tabsOf = (hostId: string, needs: number, hostName = "Host"): Tab[] 
   { id: "more", label: "More", href: routeHref("more"), count: 0, icon: "more" },
 ];
 
-export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" || route.screen === "task" ? "work" : route.screen === "projects" || route.screen === "runs" || route.screen === "records" || route.screen === "record" ? "more" : route.screen);
+export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" || route.screen === "person" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" || route.screen === "task" ? "work" : route.screen === "projects" || route.screen === "runs" || route.screen === "records" || route.screen === "record" ? "more" : route.screen);
 
 export const tabCounts = (store: Pick<Store, "attentionCount">): { inbox: number } => ({ inbox: store.attentionCount });
 

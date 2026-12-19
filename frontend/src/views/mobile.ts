@@ -7,6 +7,7 @@ import { createMobileGoal } from "./mobilegoal.ts";
 import { createMobileInbox } from "./mobileinbox.ts";
 import { createMobileFloor } from "./mobilefloor.ts";
 import { createMobileMore } from "./mobilemore.ts";
+import { createMobilePerson } from "./mobileperson.ts";
 import { createMobileProjects } from "./mobileprojects.ts";
 import { createMobileRecord } from "./mobilerecord.ts";
 import { createMobileRecords } from "./mobilerecords.ts";
@@ -59,6 +60,7 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
     return { element: view.node, stop: view.stop };
   },
   task: followed((store, _persona, _part, item) => createMobileTask(store, item ?? "")),
+  person: followed((store, persona) => createMobilePerson(store, persona ?? "")),
   projects: followed((store) => createMobileProjects(store)),
   runs: followed((store) => createMobileRuns(store)),
   records: followed((store) => createMobileRecords(store)),

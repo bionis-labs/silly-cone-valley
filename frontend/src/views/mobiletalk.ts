@@ -16,7 +16,7 @@ export function createMobileTalk(store: Store, personaId: string): MobileTalk {
     mobile: true,
     askHref: routeHref("inbox"),
   });
-  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, ...(store.hostId() === personaId ? [] : [back]), heading), pane.problem, gone, pane.node);
+  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, ...(store.hostId() === personaId ? [] : [back]), heading, h("a", { class: "mobile-back", href: routeHref("person", personaId) }, "Profile")), pane.problem, gone, pane.node);
 
   function render() {
     heading.textContent = store.nameOf(personaId);
