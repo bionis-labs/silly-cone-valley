@@ -25,7 +25,7 @@ func (n *recordedNavigator) Navigate(url string, _ bool) error {
 
 func TestWire_TheServiceSavesHosts(t *testing.T) {
 	t.Parallel()
-	service := wire(platform{dir: t.TempDir(), vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
+	service, _ := wire(platform{dir: t.TempDir(), vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
 
 	require.Empty(t, service.Hosts())
 	added, err := service.AddHost("Home Mac", "home.test", 22, "alex")
@@ -41,11 +41,11 @@ func TestWire_TheServiceSavesHosts(t *testing.T) {
 func TestWire_AHostThePageNamesIsSavedForTheNextStart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	first := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
+	first, _ := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
 	_, err := first.AddHost("Home Mac", "home.test", 22, "alex")
 	require.NoError(t, err)
 
-	second := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
+	second, _ := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
 	require.Len(t, second.Hosts(), 1)
 }
 

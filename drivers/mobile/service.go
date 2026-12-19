@@ -54,17 +54,19 @@ type Service struct {
 	connector Connector
 	nav       Navigator
 	vault     Vault
+	keeper    *Keeper
 	lifetime  context.Context
 	stop      context.CancelCauseFunc
 }
 
-func NewService(connector Connector, nav Navigator, vault Vault) *Service {
+func NewService(connector Connector, nav Navigator, vault Vault, keeper *Keeper) *Service {
 	lifetime, stop := context.WithCancelCause(context.Background())
-	return &Service{connector: connector, nav: nav, vault: vault, lifetime: lifetime, stop: stop}
+	return &Service{connector: connector, nav: nav, vault: vault, keeper: keeper, lifetime: lifetime, stop: stop}
 }
 
 func (s *Service) ServiceShutdown() error {
 	s.stop(errShuttingDown)
+	s.keeper.Closed()
 	s.connector.DisconnectAll()
 	return nil
 }
@@ -91,10 +93,12 @@ func (s *Service) AddHost(name, host string, port int, user string) (HostView, e
 }
 
 func (s *Service) RemoveHost(id string) error {
+	s.keeper.Closed()
 	return s.connector.RemoveHost(s.lifetime, domain.HostID(id))
 }
 
 func (s *Service) PairAgain() error {
+	s.keeper.Closed()
 	ctx, cancel := context.WithTimeout(s.lifetime, connectLimit)
 	defer cancel()
 	return s.connector.PairAgain(ctx)
@@ -126,6 +130,7 @@ func (s *Service) Connect(id string) error {
 	if s.nav.Navigate(pageURL, false) != nil {
 		return errNavigate
 	}
+	s.keeper.Opened(domain.HostID(id), pageURL)
 	return nil
 }
 

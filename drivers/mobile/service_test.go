@@ -97,7 +97,8 @@ func newWorld() world {
 	vault := NewFakeVault()
 	connector := &fakeConnector{vault: vault, events: events}
 	nav := &fakeNavigator{events: events}
-	return world{connector: connector, nav: nav, vault: vault, events: events, service: NewService(connector, nav, vault)}
+	keeper := NewKeeper(context.Background(), connector, nav, func(id domain.HostID) string { return "dropped:" + id.String() })
+	return world{connector: connector, nav: nav, vault: vault, events: events, service: NewService(connector, nav, vault, keeper)}
 }
 
 func (w world) add(t *testing.T, name, host string) HostView {
@@ -278,4 +279,21 @@ func TestService_PairCancelAndShutdownEndAnOpenPairing(t *testing.T) {
 	w.service.PairCancel()
 	require.NoError(t, w.service.ServiceShutdown())
 	require.Equal(t, []string{"pair cancel", "down all"}, *w.events)
+}
+
+func TestService_AConnectedHostIsReconnectedAfterADropAndAClosedOneIsNot(t *testing.T) {
+	w := newWorld()
+	home := w.add(t, "Home Mac", "home.example")
+	require.NoError(t, w.service.Connect(home.ID))
+	*w.events = nil
+
+	w.service.keeper.Dropped(domain.HostID(home.ID))
+	w.service.keeper.running.Wait()
+	require.Equal(t, []string{"connect"}, *w.events)
+
+	require.NoError(t, w.service.RemoveHost(home.ID))
+	*w.events = nil
+	w.service.keeper.Dropped(domain.HostID(home.ID))
+	w.service.keeper.running.Wait()
+	require.Empty(t, *w.events)
 }

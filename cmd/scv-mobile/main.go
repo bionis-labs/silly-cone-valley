@@ -6,11 +6,11 @@ import (
 	"errors"
 	"io/fs"
 	"log"
-	"log/slog"
 	"net/url"
 	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/bionis-labs/silly-cone-valley/bridges/mobilelink"
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -53,17 +53,25 @@ func droppedURL(id domain.HostID) string {
 	return "https://" + appHost + "/#dropped=" + url.QueryEscape(id.String())
 }
 
-func wire(p platform) *mobile.Service {
+func wire(p platform) (*mobile.Service, *mobile.Keeper) {
 	hosts := mobile.NewHostFile(p.dir)
 	pins := &latePins{}
-	link := mobilelink.NewMobileLink(p.vault, pins, func(id domain.HostID) {
-		if err := p.nav.Navigate(droppedURL(id), true); err != nil {
-			slog.Warn("scv-mobile: the connection page could not be opened after a drop", "host", id, "error", err)
-		}
-	})
+	var keeper *mobile.Keeper
+	link := mobilelink.NewMobileLink(p.vault, pins, func(id domain.HostID) { keeper.Dropped(id) })
 	service := connect.New(hosts, link, mobilelink.NewPairingVault(p.vault), mobilelink.NewPairer())
 	pins.service.Store(service)
-	return mobile.NewService(mobilelink.NewMobileConnector(service, hosts), p.nav, p.vault)
+	connector := mobilelink.NewMobileConnector(service, hosts)
+	keeper = mobile.NewKeeper(context.Background(), connector, p.nav, droppedURL)
+	return mobile.NewService(connector, p.nav, p.vault, keeper), keeper
+}
+
+func followLifecycle(app *application.App, keeper *mobile.Keeper) {
+	for _, event := range []struct {
+		kind events.ApplicationEventType
+		on   bool
+	}{{events.Android.ActivityStarted, true}, {events.Android.ActivityResumed, true}, {events.Android.ActivityPaused, false}, {events.Android.ActivityStopped, false}} {
+		app.Event.OnApplicationEvent(event.kind, func(*application.ApplicationEvent) { keeper.Foreground(event.on) })
+	}
 }
 
 func main() {
@@ -81,12 +89,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	service, keeper := wire(p)
 	app := application.New(application.Options{
 		Name:     "SCV",
-		Services: []application.Service{application.NewService(wire(p))},
+		Services: []application.Service{application.NewService(service)},
 		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(page)},
 		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
+	followLifecycle(app, keeper)
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{Title: "SCV", Width: 390, Height: 844, URL: "/"})
 	if binder, ok := p.nav.(windowBinder); ok {
 		binder.bind(window)
