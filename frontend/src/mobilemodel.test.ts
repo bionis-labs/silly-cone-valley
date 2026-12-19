@@ -6,23 +6,26 @@ import { currentTab, parseRoute, resolveRoute, rowsOf, routeHref, tabsOf } from 
 import { approval, inputOf, run, team } from "./testing/floorkit.ts";
 
 test("the route is the first part of the hash and anything else is the inbox", () => {
-  assert.deepEqual(parseRoute("#/inbox"), { screen: "inbox", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/floor"), { screen: "floor", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/talk/dinesh"), { screen: "talk", persona: "dinesh", part: null, goal: null });
-  assert.deepEqual(parseRoute("#/talk/big%20head"), { screen: "talk", persona: "big head", part: null, goal: null });
-  assert.deepEqual(parseRoute(""), { screen: "inbox", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/projects"), { screen: "inbox", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/floor/extra"), { screen: "floor", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/more"), { screen: "more", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/work"), { screen: "work", persona: null, part: "goals", goal: null });
-  assert.deepEqual(parseRoute("#/work/tasks"), { screen: "work", persona: null, part: "tasks", goal: null });
-  assert.deepEqual(parseRoute("#/goal/g1"), { screen: "goal", persona: null, part: null, goal: "g1" });
-  assert.deepEqual(parseRoute("#/goal"), { screen: "work", persona: null, part: "goals", goal: null });
+  assert.deepEqual(parseRoute("#/inbox"), { screen: "inbox", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/floor"), { screen: "floor", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/talk/dinesh"), { screen: "talk", persona: "dinesh", part: null, item: null });
+  assert.deepEqual(parseRoute("#/talk/big%20head"), { screen: "talk", persona: "big head", part: null, item: null });
+  assert.deepEqual(parseRoute(""), { screen: "inbox", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/projects"), { screen: "inbox", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/floor/extra"), { screen: "floor", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/more"), { screen: "more", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/work"), { screen: "work", persona: null, part: "goals", item: null });
+  assert.deepEqual(parseRoute("#/work/tasks"), { screen: "work", persona: null, part: "tasks", item: null });
+  assert.deepEqual(parseRoute("#/goal/g1"), { screen: "goal", persona: null, part: null, item: "g1" });
+  assert.deepEqual(parseRoute("#/goal"), { screen: "work", persona: null, part: "goals", item: null });
+  assert.deepEqual(parseRoute("#/task/t1"), { screen: "task", persona: null, part: null, item: "t1" });
+  assert.deepEqual(parseRoute("#/task"), { screen: "work", persona: null, part: "tasks", item: null });
+  assert.equal(routeHref("task", "t 1"), "#/task/t%201");
   assert.equal(routeHref("goal", "a b"), "#/goal/a%20b");
-  assert.deepEqual(parseRoute("#/work/other"), { screen: "work", persona: null, part: "goals", goal: null });
-  assert.deepEqual(parseRoute("#/talk"), { screen: "floor", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/talk/"), { screen: "floor", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/talk/%E0%A4%A"), { screen: "floor", persona: null, part: null, goal: null });
+  assert.deepEqual(parseRoute("#/work/other"), { screen: "work", persona: null, part: "goals", item: null });
+  assert.deepEqual(parseRoute("#/talk"), { screen: "floor", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/talk/"), { screen: "floor", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/talk/%E0%A4%A"), { screen: "floor", persona: null, part: null, item: null });
 });
 
 test("a link names its screen and encodes the persona", () => {
@@ -31,15 +34,15 @@ test("a link names its screen and encodes the persona", () => {
   assert.equal(routeHref("talk", "dinesh"), "#/talk/dinesh");
   assert.equal(routeHref("talk", "big head"), "#/talk/big%20head");
   assert.equal(routeHref("talk"), "#/floor");
-  assert.deepEqual(parseRoute(routeHref("talk", "a/b")), { screen: "talk", persona: "a/b", part: null, goal: null });
+  assert.deepEqual(parseRoute(routeHref("talk", "a/b")), { screen: "talk", persona: "a/b", part: null, item: null });
 });
 
 test("a talk route for a persona who is not on the floor falls back to the floor list once the roster is known", () => {
   const route = parseRoute("#/talk/ghost");
-  assert.deepEqual(resolveRoute(route, new Set(["erlich"])), { screen: "floor", persona: null, part: null, goal: null });
+  assert.deepEqual(resolveRoute(route, new Set(["erlich"])), { screen: "floor", persona: null, part: null, item: null });
   assert.deepEqual(resolveRoute(route, null), route);
-  assert.deepEqual(resolveRoute(parseRoute("#/talk/erlich"), new Set(["erlich"])), { screen: "talk", persona: "erlich", part: null, goal: null });
-  assert.deepEqual(resolveRoute(parseRoute("#/inbox"), new Set()), { screen: "inbox", persona: null, part: null, goal: null });
+  assert.deepEqual(resolveRoute(parseRoute("#/talk/erlich"), new Set(["erlich"])), { screen: "talk", persona: "erlich", part: null, item: null });
+  assert.deepEqual(resolveRoute(parseRoute("#/inbox"), new Set()), { screen: "inbox", persona: null, part: null, item: null });
 });
 
 test("rows list who needs you first with the List's words and a link to their talk screen", () => {
@@ -62,19 +65,19 @@ test("the tab bar has Inbox, Floor, the host in the middle, Work and More, and n
 });
 
 test("the current tab follows the screen, the host's own talk screen is the host tab and anyone else's is the Floor", () => {
-  assert.equal(currentTab({ screen: "inbox", persona: null, part: null, goal: null }, "erlich"), "inbox");
-  assert.equal(currentTab({ screen: "floor", persona: null, part: null, goal: null }, "erlich"), "floor");
-  assert.equal(currentTab({ screen: "work", persona: null, part: "tasks", goal: null }, "erlich"), "work");
-  assert.equal(currentTab({ screen: "more", persona: null, part: null, goal: null }, "erlich"), "more");
-  assert.equal(currentTab({ screen: "talk", persona: "erlich", part: null, goal: null }, "erlich"), "host");
-  assert.equal(currentTab({ screen: "talk", persona: "dinesh", part: null, goal: null }, "erlich"), "floor");
-  assert.equal(currentTab({ screen: "talk", persona: "erlich", part: null, goal: null }, ""), "floor");
+  assert.equal(currentTab({ screen: "inbox", persona: null, part: null, item: null }, "erlich"), "inbox");
+  assert.equal(currentTab({ screen: "floor", persona: null, part: null, item: null }, "erlich"), "floor");
+  assert.equal(currentTab({ screen: "work", persona: null, part: "tasks", item: null }, "erlich"), "work");
+  assert.equal(currentTab({ screen: "more", persona: null, part: null, item: null }, "erlich"), "more");
+  assert.equal(currentTab({ screen: "talk", persona: "erlich", part: null, item: null }, "erlich"), "host");
+  assert.equal(currentTab({ screen: "talk", persona: "dinesh", part: null, item: null }, "erlich"), "floor");
+  assert.equal(currentTab({ screen: "talk", persona: "erlich", part: null, item: null }, ""), "floor");
 });
 
 test("a talk route keeps everything after the first slash as the persona, a query suffix stays in it, and a trailing slash is part of it", () => {
-  assert.deepEqual(parseRoute("#/talk/a/b"), { screen: "talk", persona: "a/b", part: null, goal: null });
-  assert.deepEqual(parseRoute("#/talk/dinesh?x"), { screen: "talk", persona: "dinesh?x", part: null, goal: null });
-  assert.deepEqual(parseRoute("#/talk/dinesh/"), { screen: "talk", persona: "dinesh/", part: null, goal: null });
-  assert.deepEqual(parseRoute("#/floor?x"), { screen: "inbox", persona: null, part: null, goal: null });
-  assert.deepEqual(parseRoute("#/needs/"), { screen: "inbox", persona: null, part: null, goal: null });
+  assert.deepEqual(parseRoute("#/talk/a/b"), { screen: "talk", persona: "a/b", part: null, item: null });
+  assert.deepEqual(parseRoute("#/talk/dinesh?x"), { screen: "talk", persona: "dinesh?x", part: null, item: null });
+  assert.deepEqual(parseRoute("#/talk/dinesh/"), { screen: "talk", persona: "dinesh/", part: null, item: null });
+  assert.deepEqual(parseRoute("#/floor?x"), { screen: "inbox", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/needs/"), { screen: "inbox", persona: null, part: null, item: null });
 });

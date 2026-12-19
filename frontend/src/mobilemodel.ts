@@ -7,17 +7,17 @@ import type { PixelIcon } from "./pixelart.ts";
 import type { Store } from "./store.ts";
 import type { Look } from "./voxel.js";
 
-export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal";
+export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal" | "task";
 export type WorkPart = "goals" | "tasks";
-export type MobileRoute = { screen: MobileScreen; persona: string | null; part: WorkPart | null; goal: string | null };
+export type MobileRoute = { screen: MobileScreen; persona: string | null; part: WorkPart | null; item: string | null };
 export type PersonRow = { id: string; name: string; look: Look; state: StateKind; word: string; line: string; needsYou: boolean; href: string };
 export type TabId = "inbox" | "floor" | "host" | "work" | "more";
 export type Tab = { id: TabId; label: string; href: string; count: number; icon: PixelIcon | null };
 export type WorkRow = { id: string; title: string; project: string; word: string; tone: string; line: string; href: string | null };
 
-const inboxRoute: MobileRoute = { screen: "inbox", persona: null, part: null, goal: null };
-const floorRoute: MobileRoute = { screen: "floor", persona: null, part: null, goal: null };
-const moreRoute: MobileRoute = { screen: "more", persona: null, part: null, goal: null };
+const inboxRoute: MobileRoute = { screen: "inbox", persona: null, part: null, item: null };
+const floorRoute: MobileRoute = { screen: "floor", persona: null, part: null, item: null };
+const moreRoute: MobileRoute = { screen: "more", persona: null, part: null, item: null };
 
 const decoded = (part: string): string | null => {
   try {
@@ -31,19 +31,20 @@ export function parseRoute(hash: string): MobileRoute {
   const [screen = "", ...rest] = hash.startsWith("#/") ? hash.slice(2).split("/") : [];
   if (screen === "floor") return floorRoute;
   if (screen === "more") return moreRoute;
-  if (screen === "work") return { screen: "work", persona: null, part: rest[0] === "tasks" ? "tasks" : "goals", goal: null };
-  if (screen === "goal") {
-    const goal = rest.length === 0 ? null : decoded(rest.join("/"));
-    return goal === null || goal === "" ? { screen: "work", persona: null, part: "goals", goal: null } : { screen: "goal", persona: null, part: null, goal };
+  if (screen === "work") return { screen: "work", persona: null, part: rest[0] === "tasks" ? "tasks" : "goals", item: null };
+  if (screen === "goal" || screen === "task") {
+    const item = rest.length === 0 ? null : decoded(rest.join("/"));
+    if (item === null || item === "") return { screen: "work", persona: null, part: screen === "task" ? "tasks" : "goals", item: null };
+    return { screen, persona: null, part: null, item };
   }
   if (screen !== "talk") return inboxRoute;
   const persona = rest.length === 0 ? null : decoded(rest.join("/"));
-  return persona === null || persona === "" ? floorRoute : { screen: "talk", persona, part: null, goal: null };
+  return persona === null || persona === "" ? floorRoute : { screen: "talk", persona, part: null, item: null };
 }
 
 export function routeHref(screen: MobileScreen, persona = "", part: WorkPart = "goals"): string {
   if (screen === "talk" && persona !== "") return `#/talk/${encodeURIComponent(persona)}`;
-  if (screen === "goal" && persona !== "") return `#/goal/${encodeURIComponent(persona)}`;
+  if ((screen === "goal" || screen === "task") && persona !== "") return `#/${screen}/${encodeURIComponent(persona)}`;
   if (screen === "work") return `#/work/${part}`;
   return screen === "inbox" ? "#/inbox" : screen === "more" ? "#/more" : "#/floor";
 }
@@ -61,7 +62,7 @@ export const tabsOf = (hostId: string, needs: number, hostName = "Host"): Tab[] 
   { id: "more", label: "More", href: routeHref("more"), count: 0, icon: "more" },
 ];
 
-export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" ? "work" : route.screen);
+export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" || route.screen === "task" ? "work" : route.screen);
 
 export const tabCounts = (store: Pick<Store, "attentionCount">): { inbox: number } => ({ inbox: store.attentionCount });
 
@@ -88,5 +89,5 @@ export const taskRowsOf = (tasks: readonly Task[], projectName: (id: string) => 
       word: stageTitle(stageOf(task)),
       tone: task.waiting_needs_you || task.state === "verified" ? "signal" : task.state === "active" || task.state === "verifying" ? "live" : "idle",
       line: task.persona_id === "" ? "" : personaName(task.persona_id),
-      href: null,
+      href: routeHref("task", task.id),
     }));

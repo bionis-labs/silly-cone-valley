@@ -86,7 +86,7 @@ export function createMobileInbox(store: Store): MobileInbox {
     const waitingTasks = store.tasksWaiting;
     tasksList.replaceChildren(
       ...waitingTasks.map((task) =>
-        h("li", {}, h("div", { class: "work-row" }, h("span", { class: "work-title" }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "work-line" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". ")))),
+        h("li", {}, h("a", { class: "work-row", href: routeHref("task", task.id) }, h("span", { class: "work-title" }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "work-line" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". ")))),
       ),
     );
     tasksList.hidden = waitingTasks.length === 0;

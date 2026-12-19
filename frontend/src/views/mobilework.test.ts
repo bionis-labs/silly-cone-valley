@@ -9,6 +9,7 @@ import { installPage } from "../testing/pageenv.ts";
 import type { TestElement } from "../testing/testdom.ts";
 import { createMobileGoal } from "./mobilegoal.ts";
 import { createMobileMore } from "./mobilemore.ts";
+import { createMobileTask } from "./mobiletask.ts";
 import { createMobileWork } from "./mobilework.ts";
 
 const page = installPage();
@@ -27,9 +28,9 @@ test("goal rows list open goals with their state word and a link to the goal scr
   assert.deepEqual(rows.map((row) => [row.id, row.word, row.project, row.href]), [["g1", "Running", "Demo", "#/goal/g1"]]);
 });
 
-test("task rows list what is not done or off the board, with the person and no link", () => {
+test("task rows list what is not done or off the board, with the person and a link to the task", () => {
   const rows = taskRowsOf([task("t1", { state: "active", persona_id: "dinesh" }), task("t2", { state: "done" }), task("t3", { state: "cancelled" })], name, (id) => id.toUpperCase());
-  assert.deepEqual(rows.map((row) => [row.id, row.word, row.line, row.href]), [["t1", "Working", "DINESH", null]]);
+  assert.deepEqual(rows.map((row) => [row.id, row.word, row.line, row.href]), [["t1", "Working", "DINESH", "#/task/t1"]]);
 });
 
 test("the Work screen shows the Goals tab as links and the Tasks tab as rows, and says so when empty", () => {
@@ -44,7 +45,7 @@ test("the Work screen shows the Goals tab as links and the Tasks tab as rows, an
   const tasks = createMobileWork(store, "tasks");
   tasks.render();
   const taskNode = tasks.node as unknown as TestElement;
-  assert.equal(taskNode.find("div").filter((row) => row.className === "work-row").length, 1);
+  assert.deepEqual(taskNode.find("a").filter((link) => link.className === "work-row").map((link) => link.getAttribute("href")), ["#/task/t1"]);
   assert.deepEqual(taskNode.find("a").filter((link) => link.className === "choice").map((link) => link.getAttribute("aria-current")), [null, "page"]);
 
   const none = createMobileWork(loaded([], []), "goals");
@@ -98,4 +99,40 @@ test("a goal that is ready to ship has Approve push and a running goal only Canc
   const running = await goalScreen("running");
   assert.deepEqual(running.buttons(), ["Cancel goal"]);
   running.screen.stop();
+});
+
+async function taskScreen(id: string, tasks = [task("t1", { state: "verified", attention: "approve", title: "Document the modules", persona_id: "dinesh" })]) {
+  const store = loaded(tasks, []);
+  page.reset({ "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: { task: {}, note: "" } } }) });
+  const screen = createMobileTask(store, id);
+  screen.render();
+  const node = screen.node as unknown as TestElement;
+  return { screen, node, buttons: () => node.find("button").map((button) => button.textContent) };
+}
+
+test("a task waiting for approval shows its title and who has it, and Approve sends task.approve", async () => {
+  const { screen, node, buttons } = await taskScreen("t1");
+  assert.equal(node.find("h1")[0]!.textContent, "Document the modules");
+  assert.ok(node.textContent.includes("Dinesh"));
+  assert.deepEqual(buttons(), ["Approve"]);
+  node.find("button")[0]!.click();
+  await page.settle();
+  assert.ok(page.commands().some((call) => JSON.stringify(call.body).includes("task.approve")));
+  screen.stop();
+});
+
+test("a working task offers Stop, a frozen one Unfreeze, and a task that is gone says so", async () => {
+  const working = await taskScreen("t1", [task("t1", { state: "active", persona_id: "dinesh" })]);
+  assert.deepEqual(working.buttons(), ["Stop"]);
+  const frozen = await taskScreen("t1", [task("t1", { state: "frozen", attention: "frozen" })]);
+  assert.deepEqual(frozen.buttons(), ["Unfreeze"]);
+  const gone = await taskScreen("nope");
+  assert.equal(gone.node.find("h1")[0]!.textContent, "Task not found");
+  assert.deepEqual(gone.buttons(), []);
+});
+
+test("the checklist names each criterion by its text, not its id", async () => {
+  const { node } = await taskScreen("t1", [task("t1", { state: "verifying", criteria: [{ id: "a1", text: "alpha.txt is committed" }], checklist: [{ criterion: "a1", met: true, evidence: "" }] })]);
+  assert.ok(node.textContent.includes("alpha.txt is committed"));
+  assert.ok(!node.textContent.includes("a1"));
 });

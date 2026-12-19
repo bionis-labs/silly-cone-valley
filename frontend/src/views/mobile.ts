@@ -8,6 +8,7 @@ import { createMobileInbox } from "./mobileinbox.ts";
 import { createMobileFloor } from "./mobilefloor.ts";
 import { createMobileMore } from "./mobilemore.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
+import { createMobileTask } from "./mobiletask.ts";
 import { createMobileWork } from "./mobilework.ts";
 import { pixelIcon, showCount } from "./ui.ts";
 
@@ -19,12 +20,12 @@ const stateText: Record<ConnectionState, string> = {
 };
 
 type Screen = { element: HTMLElement; stop: () => void };
-type ScreenBuilder = (store: Store, persona: string | null, part: WorkPart | null, goal: string | null) => Screen;
+type ScreenBuilder = (store: Store, persona: string | null, part: WorkPart | null, item: string | null) => Screen;
 
 type Followed = { node: HTMLElement; render: () => void; stop: () => void };
 
-const followed = (build: (store: Store, persona: string | null, part: WorkPart | null) => Followed): ScreenBuilder => (store, persona, part) => {
-  const view = build(store, persona, part);
+const followed = (build: (store: Store, persona: string | null, part: WorkPart | null, item: string | null) => Followed): ScreenBuilder => (store, persona, part, item) => {
+  const view = build(store, persona, part, item);
   view.render();
   const unsubscribe = store.subscribe(view.render);
   return {
@@ -48,11 +49,12 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
   talk: talkScreen,
   work: followed((store, _persona, part) => createMobileWork(store, part ?? "goals")),
   more: followed((store) => createMobileMore(store)),
-  goal: (store, _persona, _part, goal) => {
-    const view = createMobileGoal(store, goal ?? "");
+  goal: (store, _persona, _part, item) => {
+    const view = createMobileGoal(store, item ?? "");
     view.render();
     return { element: view.node, stop: view.stop };
   },
+  task: followed((store, _persona, _part, item) => createMobileTask(store, item ?? "")),
 };
 
 type TabView = { id: Tab["id"]; link: HTMLAnchorElement; count: HTMLElement | null; face: HTMLElement | null };
@@ -104,13 +106,13 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
     const route = routeNow();
     state.textContent = stateText[store.connection];
     state.hidden = store.connection === "live";
-    const key = `${route.screen}/${route.persona ?? ""}/${route.part ?? ""}/${route.goal ?? ""}`;
+    const key = `${route.screen}/${route.persona ?? ""}/${route.part ?? ""}/${route.item ?? ""}`;
     root.setAttribute("data-screen", route.screen);
     if (shown === null || shown.key !== key) {
       const active = document.activeElement;
       const keepsFocus = shown !== null && active !== null && active !== document.body && !shown.screen.element.contains(active);
       shown?.screen.stop();
-      const screen = screens[route.screen](store, route.persona, route.part, route.goal);
+      const screen = screens[route.screen](store, route.persona, route.part, route.item);
       if (shown === null) root.replaceChildren(state, screen.element, tabs);
       else {
         shown.screen.element.replaceWith(screen.element);

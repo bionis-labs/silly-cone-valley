@@ -210,7 +210,7 @@ const emptyOf = (root: TestElement) => root.find("div").find((div) => div.classN
 const elsewhereOf = (root: TestElement) => root.find("p").find((p) => p.className === "mobile-elsewhere")!;
 const waitingTask = task("t1", { state: "verified", attention: "approve" });
 
-const rowsOf = (root: TestElement) => root.find("div").filter((div) => div.className === "work-row");
+const rowsOf = (root: TestElement) => root.find("a").filter((link) => link.getAttribute("href")?.startsWith("#/task/") === true);
 
 test("a task that needs the owner is listed as a row with its project and leaves nothing elsewhere", () => {
   const { screen, store, stop } = open({ cards: false, asks: false, confirmations: false, hires: false, tasks: [waitingTask] });
