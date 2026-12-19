@@ -2672,10 +2672,10 @@ html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0
 .mobile-talk .thread-card, .mobile-talk .msg { max-width: none; }
 .mobile-talk .suggestions { flex: 0 0 auto; max-height: 40dvh; overflow-y: auto; }
 .mobile-talk .composer-row { flex: 0 0 auto; max-width: none; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-.mobile-talk .composer, .mobile-run .composer { --composer-min: var(--touch); display: grid; gap: 0.5rem; max-width: none; margin-top: 0; padding: 0 0 0.25rem; }
+.mobile-talk .composer, .mobile-run .composer { --composer-min: calc(5.5rem + 2px); display: grid; gap: 0.5rem; max-width: none; margin-top: 0; padding: 0 0 0.25rem; }
 .mobile-talk .presence { width: 3.75rem; }
 .mobile-talk .presence .bust { width: 3rem; height: 3rem; }
-.mobile-talk textarea, .mobile-run textarea { width: 100%; min-height: var(--touch); box-sizing: border-box; font-size: 1rem; }
+.mobile-talk textarea, .mobile-run textarea { width: 100%; min-height: var(--composer-min, var(--touch)); box-sizing: border-box; font-size: 1rem; }
 .mobile-talk .composer .hint, .mobile-run .composer .hint { min-width: 0; overflow-wrap: anywhere; }
 .mobile-talk .share-files { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
 .mobile-talk .share-files a { display: inline-flex; align-items: center; min-height: var(--touch); overflow-wrap: anywhere; }

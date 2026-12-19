@@ -128,7 +128,7 @@ test("the talk screen fills the viewport and the composer sits below the thread 
 
 test("the bottom safe area is kept by the tab bar the composer sits above, its controls are at least 44 px and a long name in its hint wraps", () => {
   assert.match(rule(".mobile-tabs"), /env\(safe-area-inset-bottom\)/);
-  assert.match(rule(".mobile-talk textarea"), /min-height: var\(--touch\)/);
+  assert.match(rule(".mobile-talk textarea"), /min-height: var\(--composer-min, var\(--touch\)\)/);
   assert.match(rule(".mobile-back"), /min-height: var\(--touch\)/);
   const hint = rule(".mobile-talk .composer .hint");
   assert.match(hint, /min-width: 0/);

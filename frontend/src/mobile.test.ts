@@ -68,6 +68,8 @@ test("the phone styles keep touch targets, the safe area and one spacing mechani
   assert.match(phone, /\.mobile-tab \{[^}]*min-height: 3\.5rem/);
   assert.match(phone, /\.mobile-tabs \{[^}]*env\(safe-area-inset-bottom\)/);
   assert.match(phone, /\.mobile \{[^}]*min-height: 100dvh/);
+  assert.match(phone, /\.mobile-talk \.composer, \.mobile-run \.composer \{[^}]*--composer-min: calc\(5\.5rem \+ 2px\)/, "the message box starts three lines tall");
+  assert.match(phone, /\.mobile-talk textarea, \.mobile-run textarea \{[^}]*min-height: var\(--composer-min/);
   assert.doesNotMatch(phone, /a\.button/);
   assert.doesNotMatch(phone, /min-height: 100%/);
   assert.doesNotMatch(phone, /\.mobile-screen \{[^}]*gap/);
