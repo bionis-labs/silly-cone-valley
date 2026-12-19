@@ -79,6 +79,12 @@ func TestConfirm_EveryGuardedCommandHasASentenceWrittenFromTheFacts(t *testing.T
 	require.Equal(t, "Push the goal branch “scv/goal-1” of project “Pied Piper” to its remote and open a draft pull request. The goal is “Add a compression flag”.", domain.Confirm("goal.ship", facts))
 	require.Equal(t, "Allow “Gilfoyle” to push or publish work outside the app with “Bash”, once. Everything after this line, to the end, is the request exactly as sent (20 characters; a line break shows as ⏎, and an invisible character or a repeated space as <U+XXXX>):\ngit push origin main", domain.Confirm("approval.decide", facts))
 	require.Equal(t, "Push the branch of the task “Fix the parser” to its remote and open a draft pull request.", domain.Confirm("task.approve", facts))
+	local := facts
+	local.Stage = domain.StageLocal
+	require.Equal(t, "Keep the goal branch “scv/goal-1” of project “Pied Piper” on this computer. Nothing is pushed. The goal is “Add a compression flag”.", domain.Confirm("goal.ship", local))
+	require.Equal(t, "Keep the branch of the task “Fix the parser” on this computer. Nothing is pushed.", domain.Confirm("task.approve", local))
+	local.Roots = []string{"api", "web"}
+	require.Equal(t, "Keep the goal branch “scv/goal-1” of project “Pied Piper” in each of its roots “api” and “web” on this computer. Nothing is pushed. The goal is “Add a compression flag”.", domain.Confirm("goal.ship", local))
 	facts.Roots = []string{"pied-piper", "web"}
 	require.Equal(t, "Push the goal branch “scv/goal-1” of project “Pied Piper” in each of its roots “pied-piper” and “web” to that root's remote and open a draft pull request in each. The goal is “Add a compression flag”.", domain.Confirm("goal.ship", facts))
 	require.Equal(t, "Push the branch of the task “Fix the parser” in each of its roots “pied-piper” and “web” to that root's remote and open a draft pull request in each.", domain.Confirm("task.approve", facts))

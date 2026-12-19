@@ -129,12 +129,24 @@ func Confirm(command string, f ConfirmFacts) string {
 	switch command {
 	case "goal.ship":
 		project, branch, brief := named(f.Project), named(f.Branch), named(f.Brief)
+		if f.Stage == StageLocal {
+			if len(f.Roots) > 1 {
+				return fmt.Sprintf("Keep the goal branch %s of project %s in each of its roots %s on this computer. Nothing is pushed. The goal is %s.", branch, project, namedList(f.Roots), brief)
+			}
+			return fmt.Sprintf("Keep the goal branch %s of project %s on this computer. Nothing is pushed. The goal is %s.", branch, project, brief)
+		}
 		if len(f.Roots) > 1 {
 			return withFolders(fmt.Sprintf("Push the goal branch %s of project %s in each of its roots %s to that root's remote%s in each. The goal is %s.", branch, project, namedList(f.Roots), deliveryAfterPush(f.Stage), brief), f.Folders)
 		}
 		return withFolders(fmt.Sprintf("Push the goal branch %s of project %s to its remote%s. The goal is %s.", branch, project, deliveryAfterPush(f.Stage), brief), f.Folders)
 	case "task.approve":
 		task := named(f.Task)
+		if f.Stage == StageLocal {
+			if len(f.Roots) > 1 {
+				return fmt.Sprintf("Keep the branch of the task %s in each of its roots %s on this computer. Nothing is pushed.", task, namedList(f.Roots))
+			}
+			return fmt.Sprintf("Keep the branch of the task %s on this computer. Nothing is pushed.", task)
+		}
 		if len(f.Roots) > 1 {
 			return withFolders(fmt.Sprintf("Push the branch of the task %s in each of its roots %s to that root's remote%s in each.", task, namedList(f.Roots), deliveryAfterPush(f.Stage)), f.Folders)
 		}
