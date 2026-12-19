@@ -1026,11 +1026,12 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 }
 
 .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; align-items: start; }
-.app:has(#page[data-page="board"]) main { max-width: none; }
-#page[data-page="board"] > :is(#task-form, .claims-panel, .goal-groups, .banner) { max-width: 68rem; }
+.board > .column:is([data-stage="plan"], [data-stage="done"]) { grid-column: 1 / -1; }
+.board > .column:is([data-stage="plan"], [data-stage="done"]) > .task-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); }
 @media (min-width: 62.0625rem) {
-  .board { grid-template-columns: repeat(7, minmax(10rem, 1fr)); gap: 0.5rem; overflow-x: auto; }
+  .board { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2rem 0.5rem; }
   .board > .column { padding: 0.5rem; }
+  .board > .column:is([data-stage="plan"], [data-stage="done"]) > .task-list { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: calc(1.5rem + 2px); row-gap: 0.5rem; }
   .board .task-card { padding: 0.5rem 0.625rem; }
 }
 .column { --stage: var(--idle); min-width: 0; padding: 0.625rem; background: var(--sunken); border: 1px solid var(--border); border-radius: 2px; }

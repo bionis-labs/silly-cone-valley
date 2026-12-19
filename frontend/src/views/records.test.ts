@@ -226,7 +226,7 @@ test("a record page puts its body and history in the main column and its facts a
   stop();
 });
 
-test("the Knowledge link sits among the page head actions, not in the type filters, and a row has its own cells for title, chips, author and time", async () => {
+test("the page head has no Knowledge link, the type filters hold no links, and a row has its own cells for title, chips, author and time", async () => {
   const listing = {
     indexing: false, vault: "/vault", state: { problem: "", waiting: 0 }, counts: { note: 1, decision: 0, standup: 0, research: 0, knowledge: 4 }, not_records: 0, partial: false,
     records: [{ ...header({ type: "note", title: "A long note title" }), snippet: "", snippet_start: 0, snippet_end: 0 }],
@@ -237,10 +237,8 @@ test("the Knowledge link sits among the page head actions, not in the type filte
   const stop = mountRecords(host as unknown as HTMLElement, store);
   await settle();
 
-  const link = host.byId("records-knowledge")!;
-  assert.equal(link.parent!.className, "page-actions");
-  assert.equal(link.className, "link-button");
-  assert.match(link.textContent, /Knowledge\s*4/);
+  assert.equal(host.byId("records-knowledge"), null);
+  assert.equal(host.byId("records-wrap")!.parent!.className, "page-actions");
   const filters = byClass(host, "div", "type-tabs")[0]!;
   assert.equal(filters.find("a").length, 0);
   const row = byClass(host, "li", "record-row")[0]!;

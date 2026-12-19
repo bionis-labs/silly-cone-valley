@@ -1,6 +1,6 @@
 import { pageClock, type AgeClock } from "../age.ts";
 import { inputMessage, recheckTask, startTask, type Board, type Task } from "../api.ts";
-import { capped, moreLabel, newestFirst, overLimit, RECENT_SHOWN } from "../boardcap.ts";
+import { capped, moreLabel, newestFirst, overLimit } from "../boardcap.ts";
 import { applyFilters, checkFact, filterCount, goalsOnTasks, groupByProject, groupByStage, isFiltering, needsYouCount, noFilters, offBoardOf, offersFor, offGroup, ownersOnTasks, personasOnTasks, reviewFacts, sizeFact, stageOf, stages, taskSizes, workTypeFact, workTypes, type BoardFilters, type Fact, type Offer } from "../board.ts";
 import { claimsEmpty, claimsOf, claimsSummary, claimsToggleLabelOf, markLabel, morePatternsText, pairsShownPerGroup, partnersOf, partnersText, patternsText, tooManyText, type Claims } from "../claimsmodel.ts";
 import { commandOf, edgeFrom, headingKey, landingAfter, needStep, shiftOutcome, stepFrom, stopsOf, whereIs, type Column, type Where } from "../boardnav.ts";
@@ -30,6 +30,8 @@ type CardNodes = { item: HTMLElement; link: HTMLAnchorElement; move: HTMLButtonE
 type CardHooks = { shortcuts: boolean; claim: (task: Task) => HTMLElement | null; age: (since: string) => HTMLElement | null; nodes: Map<string, CardNodes>; focus: (id: string) => void; key: (event: KeyboardEvent, id: string) => void; move: (id: string) => void; press: (event: PointerEvent, id: string, item: HTMLElement, move: HTMLButtonElement) => void; block: (event: Event) => void };
 
 const who = (personaId: string, store: Store, state: "working" | "idle"): HTMLElement => h("span", { class: "task-who" }, personaBust(store.bustOf(personaId), "sm", state), h("span", { class: "row-meta", "data-persona-id": personaId }, store.nameOf(personaId)));
+
+const DONE_SHOWN = 10;
 
 function card(task: Task, store: Store, hooks: CardHooks, off = false): HTMLElement {
   const chips: HTMLElement[] = [];
@@ -497,8 +499,8 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   const cardHooks = (): CardHooks => ({ shortcuts: prefs.get().shortcuts, claim: overlapChip, age: ages.node, nodes, focus: setRover, key: onKey, move: openMenu, press: pressCard, block: drag.block });
 
   function doneToggle(key: string, count: number): HTMLElement | null {
-    if (!overLimit(count)) return null;
-    const toggleDone = h("button", { type: "button", class: "quiet board-more", id: `done-more-${key === "" ? "all" : key}` }, moreLabel(count - RECENT_SHOWN, expandedDone.has(key)));
+    if (!overLimit(count, DONE_SHOWN)) return null;
+    const toggleDone = h("button", { type: "button", class: "quiet board-more", id: `done-more-${key === "" ? "all" : key}` }, moreLabel(count - DONE_SHOWN, expandedDone.has(key)));
     toggleDone.addEventListener("click", () => {
       if (expandedDone.has(key)) expandedDone.delete(key);
       else expandedDone.add(key);
@@ -511,7 +513,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     const groups = groupByStage(tasks);
     return stages.map((stage) => {
       const all = stage.id === "done" ? newestFirst(groups.done) : groups[stage.id];
-      const { shown } = stage.id === "done" ? capped(all, expandedDone.has(group)) : { shown: all };
+      const { shown } = stage.id === "done" ? capped(all, expandedDone.has(group), DONE_SHOWN) : { shown: all };
       boardLayout.push({ group, stage: stage.id, ids: shown.map((task) => task.id) });
       const heading = h(level, { tabindex: -1 }, stage.title, " ", h("span", { class: "count-quiet" }, String(all.length)));
       headings.set(headingKey(group, stage.id), heading);
@@ -532,7 +534,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     const parked = groups.off.length;
     const columns = stages.map((stage) => {
       const all = stage.id === "done" ? newestFirst(groups.done) : groups[stage.id];
-      const { shown } = stage.id === "done" ? capped(all, expandedDone.has(goalBoardKey)) : { shown: all };
+      const { shown } = stage.id === "done" ? capped(all, expandedDone.has(goalBoardKey), DONE_SHOWN) : { shown: all };
       return h(
         "section",
         { class: "column", "data-stage": stage.id, "aria-label": stage.title },
@@ -672,7 +674,6 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     applyLayout();
     syncRover();
   });
-  host.setAttribute("data-page", "board");
   render();
   if (start.create) openForm(true);
   const stopStore = store.subscribe(render);
@@ -680,7 +681,6 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   const stopClock = ages.start();
   const stopHologram = createHologram([board, goalsBox], store, browserMotion(prefs));
   return () => {
-    host.removeAttribute("data-page");
     stopHologram();
     stopClock();
     stopStore();

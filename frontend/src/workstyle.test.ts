@@ -13,12 +13,18 @@ const bodyOf = (selector: string): string => {
 };
 const declaration = (body: string, property: string) => body.match(new RegExp(`(?:^|;| )${property}: ([^;]+)`))?.[1];
 
-test("on a wide screen the board lays every stage out in one row, and the page lets it use the full width", () => {
+test("the board stays in the centered page: Planning and Done are full-width grids around a row of the working stages", () => {
   assert.match(bodyOf(".board"), /repeat\(auto-fill/, "below the wide layout the columns still wrap");
-  const wide = rules.filter((candidate) => candidate.selector === ".board" && candidate.body.includes(`repeat(${stages.length}, `));
-  assert.equal(wide.length, 1, `one rule has ${stages.length} columns, one per stage`);
-  assert.equal(declaration(wide[0].body, "overflow-x"), "auto", "only the board scrolls sideways, and only when it cannot fit");
-  assert.equal(declaration(bodyOf('.app:has(#page[data-page="board"]) main'), "max-width"), "none");
+  const working = stages.filter((stage) => stage.id !== "plan" && stage.id !== "done");
+  const wide = rules.filter((candidate) => candidate.selector === ".board" && candidate.body.includes(`repeat(${working.length}, `));
+  assert.equal(wide.length, 1, `one rule has ${working.length} columns, one per working stage`);
+  assert.equal(declaration(wide[0].body, "overflow-x"), undefined, "the board never scrolls sideways");
+  assert.equal(rules.find((candidate) => candidate.selector === '.app:has(#page[data-page="board"]) main'), undefined, "the board page keeps the page width");
+  const spanning = bodyOf('.board > .column:is([data-stage="plan"], [data-stage="done"])');
+  assert.equal(declaration(spanning, "grid-column"), "1 / -1");
+  assert.match(bodyOf('.board > .column:is([data-stage="plan"], [data-stage="done"]) > .task-list'), /grid-template-columns: repeat\(auto-fill/);
+  const aligned = rules.filter((candidate) => candidate.selector === '.board > .column:is([data-stage="plan"], [data-stage="done"]) > .task-list' && candidate.body.includes(`repeat(${working.length}, `));
+  assert.equal(aligned.length, 1, "at the wide width the Planning and Done cards sit on the same five tracks as the columns");
 });
 
 test("the Inbox detail pane follows the selection at the two-column width, with its own height and one scroller", () => {

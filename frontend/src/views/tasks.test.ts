@@ -68,24 +68,24 @@ test("with no filter every task shows in its column, and deferred, frozen and ca
   stop();
 });
 
-test("the Done column shows the 12 most recent tasks and a control for the rest, and its heading counts all of them", () => {
+test("the Done column shows the 10 most recent tasks and a control for the rest, and its heading counts all of them", () => {
   const done = Array.from({ length: 15 }, (_, index) => t(`d${String(index).padStart(2, "0")}`, "done", { state_since: `2026-12-${String(index + 1).padStart(2, "0")}T10:00:00Z` }));
   const { host, stop } = open(done);
 
   const col = () => column(host, "Done");
   assert.equal(col().find("h2")[0].textContent.replace(/\D+/g, ""), "15");
-  assert.equal(cards(col()).length, 12);
+  assert.equal(cards(col()).length, 10);
   assert.deepEqual(titlesIn(col()).slice(0, 2), ["d14", "d13"], "newest first");
   assert.ok(!titlesIn(col()).includes("d00"));
   const more = host.byId("done-more-all")!;
-  assert.equal(more.textContent, "Show 3 more");
+  assert.equal(more.textContent, "Show 5 more");
 
   more.fire("click");
   assert.equal(cards(col()).length, 15);
   assert.equal(host.byId("done-more-all")!.textContent, "Show fewer");
 
   host.byId("done-more-all")!.fire("click");
-  assert.equal(cards(col()).length, 12);
+  assert.equal(cards(col()).length, 10);
   stop();
 });
 
@@ -100,18 +100,16 @@ test("the Done column of the goals board is capped the same way", () => {
   const stop = mountTasks(host as unknown as HTMLElement, store, undefined, undefined, undefined, { filters: { ...noFilters, goals: "board" }, create: false });
 
   const col = () => columns(host).find((node) => node.getAttribute("aria-label") === "Done")!;
-  assert.equal(cards(col()).length, 12);
-  assert.equal(host.byId("done-more-goal-board")!.textContent, "Show 2 more");
+  assert.equal(cards(col()).length, 10);
+  assert.equal(host.byId("done-more-goal-board")!.textContent, "Show 4 more");
   stop();
 });
 
-test("a Done column within the limit has no control, and the page marks itself as the wide board while it is mounted", () => {
+test("a Done column within the limit has no control", () => {
   const { host, stop } = open([t("a", "done"), t("b", "done")]);
 
   assert.equal(host.byId("done-more-all"), null);
-  assert.equal(host.getAttribute("data-page"), "board");
   stop();
-  assert.equal(host.getAttribute("data-page"), null);
 });
 
 test("with nothing off the board the drawer is hidden, and with no tasks there is no filter bar", () => {

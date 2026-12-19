@@ -41,12 +41,6 @@ function later(run: () => void) {
   };
 }
 
-const knowledgeLink = (): { node: HTMLElement; show: (count: number) => void } => {
-  const count = h("span", { class: "count-quiet" }, "0");
-  const node = h("a", { id: "records-knowledge", class: "link-button", href: hrefOf.knowledge() }, "Knowledge", " ", count);
-  return { node, show: (value) => { count.textContent = String(value); } };
-};
-
 const typeChip = (type: string): HTMLElement => chip(recordTypeLabel(type), "idle");
 
 let remembered: RecordsQuery = emptyQuery();
@@ -120,10 +114,9 @@ export function mountRecords(host: HTMLElement, store: Store, writtenBy = ""): (
     summary,
   );
   const tabs = h("div", { class: "type-tabs", role: "group", "aria-label": "Type" });
-  const knowledge = knowledgeLink();
   const standupNow = h("button", { type: "button", id: "standup-now", class: "primary", hidden: true }, "Standup now");
   const standupProblem = h("p", { class: "field-error", role: "alert", hidden: true });
-  const head = pageHead({ title: "Records", actions: [knowledge.node, h("a", { class: "link-button", id: "records-wrap", href: hrefOf.wrap() }, "Weekly wrap"), standupNow] });
+  const head = pageHead({ title: "Records", actions: [h("a", { class: "link-button", id: "records-wrap", href: hrefOf.wrap() }, "Weekly wrap"), standupNow] });
   const notices = h("div", { class: "record-notices" });
   const stateBox = h("div", { class: "records-state", hidden: true });
   const list = h("ul", { class: "rows record-rows", "aria-label": "Records", "data-arrivals": "records" });
@@ -154,7 +147,6 @@ export function mountRecords(host: HTMLElement, store: Store, writtenBy = ""): (
     item.value = query.item;
     itemField.hidden = goals.length === 0 && query.item === "";
     status.value = query.status;
-    knowledge.show(listing?.counts.knowledge ?? 0);
     const next = typeTabs(listing?.counts ?? null, query.type);
     const key = JSON.stringify(next);
     if (key === shownTabs) return;
