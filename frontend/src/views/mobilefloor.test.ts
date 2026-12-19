@@ -43,8 +43,8 @@ test("the screen is one section with the heading People and one link row per per
   assert.equal(node.find("h1")[0]!.textContent, "Floor");
   assert.equal(node.find("h1")[0]!.getAttribute("tabindex"), "-1");
   assert.deepEqual(rows().map((row) => row.getAttribute("data-id")), ["dinesh", "erlich", "jared"]);
-  assert.equal(node.find("ul").length, 1);
-  assert.equal(node.find("li").length, 3);
+  assert.equal(node.find("ul").filter((list) => list.className === "person-list").length, 1);
+  assert.equal(node.find("li").filter((item) => item.getAttribute("data-persona-id") === null).length, 3);
 });
 
 test("a row has the bust, the name, the state chip word with its glyph and the one line, and links to the person's talk screen", () => {
@@ -87,7 +87,7 @@ test("a person sent home is not listed, and is dropped from the list when it hap
   assert.equal(rows().length, 3);
   store.dismissed("jared");
   assert.deepEqual(rows().map((row) => row.getAttribute("data-id")), ["dinesh", "erlich"]);
-  assert.equal(node.textContent.includes("Jared"), false);
+  assert.deepEqual(node.find("li").filter((item) => item.getAttribute("data-persona-id") !== null).map((item) => item.getAttribute("data-persona-id")), ["jared"]);
 });
 
 test("the list follows the store: a person who is hired later gets a row", () => {

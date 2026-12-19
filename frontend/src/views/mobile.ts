@@ -8,7 +8,7 @@ import { createMobileInbox } from "./mobileinbox.ts";
 import { createMobileEditRecord, createMobileEditTask } from "./mobileedit.ts";
 import { createMobileFloor } from "./mobilefloor.ts";
 import { createMobileMore } from "./mobilemore.ts";
-import { createMobileNewGoal, createMobileNewRoom, createMobileNewTask } from "./mobilenew.ts";
+import { createMobileNewGoal, createMobileNewPerson, createMobileNewRoom, createMobileNewTask } from "./mobilenew.ts";
 import { createMobilePerson } from "./mobileperson.ts";
 import { createMobileProjects } from "./mobileprojects.ts";
 import { createMobileRecord } from "./mobilerecord.ts";
@@ -77,6 +77,7 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
   goalnew: followed((store) => createMobileNewGoal(store)),
   tasknew: followed((store) => createMobileNewTask(store)),
   roomnew: followed((store) => createMobileNewRoom(store)),
+  personnew: followed((store) => createMobileNewPerson(store)),
   taskedit: followed((store, _persona, _part, item) => createMobileEditTask(store, item ?? "")),
   recordedit: followed((store, _persona, _part, item) => createMobileEditRecord(store, item ?? "")),
 };

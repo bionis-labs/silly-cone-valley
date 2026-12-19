@@ -1,11 +1,11 @@
-import { addPersona, isSessionEnded, messageOf, setPersonaSetup } from "../api.ts";
+import { addPersona, isSessionEnded, messageOf, setPersonaSetup, type Persona } from "../api.ts";
 import { h } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
 import type { Store } from "../store.ts";
 import { toast } from "./ui.ts";
 import { addableRoles, addProblem, briefStatus, deriveId, hasFreeDesk, noFreeDeskText, planFailure, type AddProblem } from "../teammodel.ts";
 
-export type PersonaFormHooks = { ended: () => void };
+export type PersonaFormHooks = { ended: () => void; added?: (persona: Persona) => void; heading?: boolean };
 
 export type PersonaForm = { root: HTMLElement; render: () => void };
 
@@ -27,8 +27,8 @@ export function createPersonaForm(store: Store, hooks: PersonaFormHooks): Person
 
   const form = h(
     "form",
-    { class: "panel start", id: "add-persona", novalidate: true, "aria-labelledby": "add-heading" },
-    h("h2", { id: "add-heading" }, "Add a persona"),
+    { class: "panel start", id: "add-persona", novalidate: true, ...(hooks.heading === false ? { "aria-label": "Add a persona" } : { "aria-labelledby": "add-heading" }) },
+    hooks.heading === false ? null : h("h2", { id: "add-heading" }, "Add a persona"),
     h(
       "div",
       { class: "add-grid" },
@@ -100,6 +100,7 @@ export function createPersonaForm(store: Store, hooks: PersonaFormHooks): Person
       setup.checked = false;
       idEdited = false;
       role.selectedIndex = 0;
+      hooks.added?.(persona);
       if (ownSetup) {
         try {
           store.upsertPersona(await setPersonaSetup(persona.id, true));

@@ -2,14 +2,17 @@ import { bust, bustStateOf } from "../bust.ts";
 import { glyph, h } from "../dom.ts";
 import { activityDue } from "../floordoing.ts";
 import { doneDue } from "../floormodel.ts";
+import { hireListOf } from "../hiremodel.ts";
 import { earliest } from "../minimodel.ts";
-import { rowsOf, type PersonRow } from "../mobilemodel.ts";
+import { rowsOf, routeHref, type PersonRow } from "../mobilemodel.ts";
 import { showPack } from "../pack.ts";
 import { progressDue } from "../progressmodel.ts";
 import type { Store } from "../store.ts";
 import { floorViewOf } from "./floorview.ts";
+import { createHireList } from "./hirelist.ts";
+import { createPendingList } from "./pending.ts";
 import { stateTones } from "./floorchip.ts";
-import { emptyState, skeleton } from "./ui.ts";
+import { emptyState, sectionHead, skeleton } from "./ui.ts";
 
 export type MobileFloor = { node: HTMLElement; render: () => void; stop: () => void };
 
@@ -29,10 +32,17 @@ const rowOf = (row: PersonRow): HTMLLIElement =>
 
 export function createMobileFloor(store: Store): MobileFloor {
   const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Floor");
+  const add = h("button", { type: "button", id: "mobile-person-new" }, "Add a persona");
+  add.addEventListener("click", () => {
+    window.location.hash = routeHref("personnew");
+  });
+  const pending = createPendingList(store, () => heading);
+  const hires = createHireList(store, "floor", () => heading);
+  const hireHead = sectionHead("People you can hire");
   const loading = skeleton(3, "Loading the team");
   const empty = emptyState({ icon: "team", title: "Nobody is on the floor yet.", body: "People you hire show up here, with what they are doing." });
   const list = h("ul", { class: "person-list" });
-  const node = h("section", { class: "mobile-screen mobile-floor", "aria-labelledby": "mobile-title" }, heading, loading, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-floor", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-head-row" }, heading, add), pending.element, loading, empty, list, hireHead.head, hires.root);
   let shown = "";
   let wakeAt: number | null = null;
   let wake: number | null = null;
@@ -54,6 +64,12 @@ export function createMobileFloor(store: Store): MobileFloor {
     const now = store.now();
     const rows = loaded ? rowsOf(floorViewOf(store, showPack, now)) : [];
     schedule(now);
+    add.disabled = !store.can("persona.add");
+    pending.render();
+    hires.render();
+    const hirable = loaded && hireListOf(store.hirable, store.roster.length).entries.length > 0;
+    hireHead.head.hidden = !hirable;
+    hires.root.hidden = !hirable;
     loading.hidden = loaded;
     empty.hidden = !loaded || rows.length > 0;
     list.hidden = rows.length === 0;
@@ -71,6 +87,7 @@ export function createMobileFloor(store: Store): MobileFloor {
     if (wake !== null) window.clearTimeout(wake);
     wake = null;
     wakeAt = null;
+    hires.stop();
   };
 
   return { node, render, stop };

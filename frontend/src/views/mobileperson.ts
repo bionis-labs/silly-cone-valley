@@ -6,9 +6,14 @@ import { routeHref } from "../mobilemodel.ts";
 import { factsOfRole, historyOf } from "../profilemodel.ts";
 import { renameForm } from "../roster.ts";
 import type { Store } from "../store.ts";
+import { hostStaysText } from "../teammodel.ts";
 import { createBriefEditor } from "./briefeditor.ts";
+import { createMakeHost } from "./makehost.ts";
 import { memoryPanel } from "./memory.ts";
+import { createPendingLine } from "./pending.ts";
+import { runInPlace } from "./inplace.ts";
 import { createPersonaSettings } from "./personasettings.ts";
+import { createSendHome } from "./sendhome.ts";
 import { emptyState, sectionHead } from "./ui.ts";
 
 export type MobilePerson = { node: HTMLElement; render: () => void; stop: () => void };
@@ -69,6 +74,27 @@ export function createMobilePerson(store: Store, id: string, rename: typeof rena
       },
     );
 
+    const pendingLine = createPendingLine(store, `person-${persona.id}`, () => heading.focus({ preventScroll: true }));
+    const makeHostButton = h("button", { type: "button", id: "mobile-make-host" }, "Make host");
+    const sendHomeButton = h("button", { type: "button", class: "quiet-danger", id: "mobile-send-home" }, "Send home");
+    const hostNote = h("p", { class: "mobile-note", hidden: true });
+    const teamProblem = h("p", { class: "field-error", id: "mobile-team-problem", role: "alert", hidden: true });
+    const makeHost = createMakeHost(store, {
+      swapped(swap) {
+        for (const changed of [swap.old_host, swap.new_host]) store.upsertPersona(changed);
+      },
+      ended: () => {},
+    });
+    const sendHome = createSendHome(store, {
+      sent(sentHome) {
+        store.dismissed(sentHome.id);
+        window.location.hash = routeHref("floor");
+      },
+      ended: () => {},
+    });
+    runInPlace(makeHostButton, teamProblem, () => makeHost(store.roster.find((candidate) => candidate.id === id) ?? persona));
+    runInPlace(sendHomeButton, teamProblem, () => sendHome(store.roster.find((candidate) => candidate.id === id) ?? persona));
+
     const shown = { name: "", role: "", title: "", history: "" };
     body.replaceChildren(
       h("div", { class: "mobile-goal-body" }, personaBust(persona, "md", "idle"), identity),
@@ -78,6 +104,7 @@ export function createMobilePerson(store: Store, id: string, rename: typeof rena
       section("History", history, latest),
       section("Settings", h("details", { class: "memory" }, h("summary", {}, "Model, skills and notes"), editor.node)),
       section("Memory", memory.node),
+      section("Team", pendingLine.element, hostNote, h("div", { class: "mobile-decide" }, makeHostButton, sendHomeButton), teamProblem),
     );
 
     return {
@@ -99,6 +126,14 @@ export function createMobilePerson(store: Store, id: string, rename: typeof rena
             h("p", { class: "mobile-note" }, now.job),
           );
         }
+        const isHost = current.role === "host";
+        makeHostButton.hidden = isHost;
+        sendHomeButton.hidden = isHost;
+        makeHostButton.disabled = !store.can("persona.make_host");
+        sendHomeButton.disabled = !store.can("persona.dismiss");
+        hostNote.hidden = !isHost;
+        hostNote.textContent = isHost ? hostStaysText(current.name) : "";
+        pendingLine.show(current, store.roster);
         editor.render(current);
         const { rows } = historyOf(id, store.usage, store.runs, store.tasks);
         const last = store.latestRunOf(id);

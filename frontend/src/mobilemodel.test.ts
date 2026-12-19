@@ -116,3 +116,9 @@ test("the creation and edit screens sit under Work, or under More for war rooms 
   for (const screen of ["goalnew", "tasknew", "taskedit"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "work");
   for (const screen of ["roomnew", "recordedit"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "more");
 });
+
+test("the add-a-persona route parses, builds back and sits under the Floor tab", () => {
+  assert.deepEqual(parseRoute("#/new/person"), { screen: "personnew", persona: null, part: null, item: null });
+  assert.equal(routeHref("personnew"), "#/new/person");
+  assert.equal(currentTab({ screen: "personnew", persona: null, part: null, item: null }, "erlich"), "floor");
+});

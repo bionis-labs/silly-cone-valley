@@ -2,6 +2,7 @@ import { h } from "../dom.ts";
 import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { createGoalForm } from "./goalform.ts";
+import { createPersonaForm } from "./personaform.ts";
 import { createRoomForm } from "./roomform.ts";
 import { createTaskForm } from "./taskforms.ts";
 
@@ -76,4 +77,17 @@ export function createMobileNewRoom(store: Store): MobileNew {
   });
   const { node } = screenOf("Open a war room", back, roomForm.form);
   return { node, render: roomForm.fill, stop: () => {} };
+}
+
+export function createMobileNewPerson(store: Store): MobileNew {
+  const back = h("a", { class: "mobile-back", href: routeHref("floor") }, "Back to Floor");
+  const personaForm = createPersonaForm(store, {
+    ended: () => {},
+    heading: false,
+    added: (persona) => {
+      window.location.hash = routeHref("person", persona.id);
+    },
+  });
+  const { node } = screenOf("Add a persona", back, personaForm.root);
+  return { node, render: personaForm.render, stop: () => {} };
 }
