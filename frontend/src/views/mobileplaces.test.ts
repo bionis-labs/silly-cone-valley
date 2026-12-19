@@ -41,10 +41,10 @@ test("run rows put runs that need you first and say how an ended run finished", 
   assert.ok(rows[2]!.line.includes("1 turn"));
 });
 
-test("the More screen links to Projects, Runs and Records", () => {
+test("the More screen links to Projects, Runs, Records and War rooms", () => {
   const more = createMobileMore(storeWith());
   more.render();
-  assert.deepEqual(links(more.node as unknown as TestElement), ["#/projects", "#/runs", "#/records"]);
+  assert.deepEqual(links(more.node as unknown as TestElement), ["#/projects", "#/runs", "#/records", "#/rooms"]);
 });
 
 test("the Projects screen lists each project and switching auto-approval sends project.set_auto_approval with the other settings kept", async () => {

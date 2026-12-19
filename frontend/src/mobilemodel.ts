@@ -1,14 +1,15 @@
-import type { Goal, Project, Run, Task } from "./api.ts";
+import type { Goal, Project, Room, Run, Task } from "./api.ts";
 import { stageOf, stageTitle } from "./board.ts";
 import type { FloorView, StateKind } from "./floormodel.ts";
 import { dateTime, outcomeLabel, stateLabel } from "./format.ts";
+import { isLive, partiesLine, roomStateLabel, roomStateTone } from "./roommodel.ts";
 import { goalStateLabel, goalStateTone, goalTitle, progressOf, progressText } from "./goalmodel.ts";
 import { tilesOf } from "./minimodel.ts";
 import type { PixelIcon } from "./pixelart.ts";
 import type { Store } from "./store.ts";
 import type { Look } from "./voxel.js";
 
-export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal" | "task" | "projects" | "runs" | "records" | "record" | "person";
+export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal" | "task" | "projects" | "runs" | "records" | "record" | "person" | "rooms" | "room";
 export type WorkPart = "goals" | "tasks";
 export type MobileRoute = { screen: MobileScreen; persona: string | null; part: WorkPart | null; item: string | null };
 export type PersonRow = { id: string; name: string; look: Look; state: StateKind; word: string; line: string; needsYou: boolean; href: string };
@@ -32,11 +33,11 @@ export function parseRoute(hash: string): MobileRoute {
   const [screen = "", ...rest] = hash.startsWith("#/") ? hash.slice(2).split("/") : [];
   if (screen === "floor") return floorRoute;
   if (screen === "more") return moreRoute;
-  if (screen === "projects" || screen === "runs" || screen === "records") return { screen, persona: null, part: null, item: null };
+  if (screen === "projects" || screen === "runs" || screen === "records" || screen === "rooms") return { screen, persona: null, part: null, item: null };
   if (screen === "work") return { screen: "work", persona: null, part: rest[0] === "tasks" ? "tasks" : "goals", item: null };
-  if (screen === "goal" || screen === "task" || screen === "record") {
+  if (screen === "goal" || screen === "task" || screen === "record" || screen === "room") {
     const item = rest.length === 0 ? null : decoded(rest.join("/"));
-    if (item === null || item === "") return screen === "record" ? { screen: "records", persona: null, part: null, item: null } : { screen: "work", persona: null, part: screen === "task" ? "tasks" : "goals", item: null };
+    if (item === null || item === "") return screen === "record" ? { screen: "records", persona: null, part: null, item: null } : screen === "room" ? { screen: "rooms", persona: null, part: null, item: null } : { screen: "work", persona: null, part: screen === "task" ? "tasks" : "goals", item: null };
     return { screen, persona: null, part: null, item };
   }
   if (screen !== "talk" && screen !== "person") return inboxRoute;
@@ -48,7 +49,8 @@ export function routeHref(screen: MobileScreen, persona = "", part: WorkPart = "
   if ((screen === "talk" || screen === "person") && persona !== "") return `#/${screen}/${encodeURIComponent(persona)}`;
   if ((screen === "goal" || screen === "task") && persona !== "") return `#/${screen}/${encodeURIComponent(persona)}`;
   if (screen === "record" && persona !== "") return `#/record/${persona.split("/").map(encodeURIComponent).join("/")}`;
-  if (screen === "projects" || screen === "runs" || screen === "records") return `#/${screen}`;
+  if (screen === "room" && persona !== "") return `#/room/${encodeURIComponent(persona)}`;
+  if (screen === "projects" || screen === "runs" || screen === "records" || screen === "rooms") return `#/${screen}`;
   if (screen === "work") return `#/work/${part}`;
   return screen === "inbox" ? "#/inbox" : screen === "more" ? "#/more" : "#/floor";
 }
@@ -66,7 +68,7 @@ export const tabsOf = (hostId: string, needs: number, hostName = "Host"): Tab[] 
   { id: "more", label: "More", href: routeHref("more"), count: 0, icon: "more" },
 ];
 
-export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" || route.screen === "person" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" || route.screen === "task" ? "work" : route.screen === "projects" || route.screen === "runs" || route.screen === "records" || route.screen === "record" ? "more" : route.screen);
+export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" || route.screen === "person" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" || route.screen === "task" ? "work" : route.screen === "projects" || route.screen === "runs" || route.screen === "records" || route.screen === "record" || route.screen === "rooms" || route.screen === "room" ? "more" : route.screen);
 
 export const tabCounts = (store: Pick<Store, "attentionCount">): { inbox: number } => ({ inbox: store.attentionCount });
 
@@ -123,4 +125,26 @@ export function runRowsOf(live: readonly Run[], history: readonly Run[], nameOf:
     needsYou: run.waiting,
     line: [run.state === "ended" && run.ended_as !== "" ? outcomeLabel(run.ended_as) : "", `${run.turns} ${run.turns === 1 ? "turn" : "turns"}`, run.started_at === "" ? "" : dateTime(run.started_at)].filter((part) => part !== "").join(" · "),
   }));
+}
+
+export type RoomRow = { id: string; topic: string; word: string; tone: string; line: string; needsYou: boolean };
+
+const roomSeenAt = (room: Room): number => Date.parse(room.ended_at ?? room.opened_at);
+
+export function roomRowsOf(rooms: readonly Room[]): RoomRow[] {
+  const rank = (room: Room) => (room.state === "escalated" ? 0 : isLive(room) ? 1 : 2);
+  return [...rooms]
+    .sort((a, b) => rank(a) - rank(b) || roomSeenAt(b) - roomSeenAt(a))
+    .map((room) => ({ id: room.id, topic: room.topic, word: roomStateLabel(room.state), tone: roomStateTone(room.state), line: partiesLine(room), needsYou: room.state === "escalated" }));
+}
+
+const desktopToPhone: Record<string, MobileScreen> = { rooms: "room", tasks: "task", goals: "goal", records: "record" };
+
+export function phoneHrefOf(desktopHash: string): string | null {
+  if (!desktopHash.startsWith("#/")) return null;
+  const [screen = "", ...rest] = desktopHash.slice(2).split("?")[0]!.split("/");
+  const target = desktopToPhone[screen];
+  if (target === undefined || rest.length === 0 || rest.join("/") === "") return null;
+  const item = decoded(rest.join("/"));
+  return item === null || item === "new" ? null : routeHref(target, item);
 }

@@ -142,22 +142,22 @@ test("answering a question sends the Inbox's own command", async () => {
   stop();
 });
 
-test("a plan shows as text with no live link in it", () => {
+test("a plan shows as text, and any link in it goes to a phone screen", () => {
   const { screen, stop } = open({ cards: false, confirmations: false, hires: false });
   const root = node(screen);
   const plan = root.find("section").find((candidate) => candidate.getAttribute("data-ask") === "ask-plan")!;
 
   assert.ok(plan.textContent.includes("Cache layer review plan"));
-  assert.equal(plan.find("a").length, 0);
+  assert.deepEqual(plan.find("a").filter((link) => !(link.getAttribute("href") ?? "").startsWith("#/task/")), []);
   assert.equal(plan.find("iframe").length, 0);
   stop();
 });
 
-test("no link on the screen leads to a desktop page, and the words stay", () => {
+test("every link on the screen leads to a phone screen, and the words stay", () => {
   const { screen, stop } = open();
   const root = node(screen);
 
-  assert.deepEqual(root.find("a").map((link) => link.getAttribute("href")), []);
+  assert.deepEqual(root.find("a").map((link) => link.getAttribute("href")), ["#/task/task-cache", "#/task/task-research", "#/task/task-cache", "#/task/t1"]);
   assert.ok(root.textContent.includes("Add a limiter"));
   stop();
 });

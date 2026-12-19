@@ -1,37 +1,21 @@
-import { ApiError, closeRoom, decideRoom, fetchRoom, inputMessage, isGone, postInRoom, type RoomDetail, type RoomStatement } from "../api.ts";
+import { closeRoom, decideRoom, fetchRoom, inputMessage, isGone, postInRoom, type RoomDetail } from "../api.ts";
 import { personaBust } from "../bust.ts";
 import { announce, bdi, chip, h, keepFocus } from "../dom.ts";
-import { tabTitle, timeOfDay } from "../format.ts";
+import { tabTitle } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
 import {
-  announcementFor, canClose, canDecide, decideLabel, decideSendLabel, endingLine, overruleNote, roomStateLabel, roomStateTone, speakerOf, waitingLine, whyOpened, writingNow,
+  announcementFor, canClose, canDecide, decideLabel, decideSendLabel, endingLine, overruleNote, roomStateLabel, roomStateTone, waitingLine, whyOpened, writingNow,
 } from "../roommodel.ts";
 import { hrefOf } from "../router.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
+import { roomFailure, statementNode } from "./roomstatement.ts";
 import { plainButton } from "./shared.ts";
 import { alertBox, emptyState, pageHead, sectionHead, skeleton, titleWithCount, toast } from "./ui.ts";
 
 const SOON_MS = 150;
 const FALLBACK_POLL_MS = 30000;
 const RECORD_RETRY_MS = [1000, 3000, 8000, 20000];
-
-function roomFailure(error: unknown): string {
-  if (error instanceof ApiError && error.code === "conflict") return "The war room changed while you were looking at it. It is shown again now, so try again if it still applies.";
-  return inputMessage(error);
-}
-
-function statementNode(said: RoomStatement): HTMLElement {
-  const speaker = speakerOf(said);
-  return h(
-    "li",
-    { class: speaker.mine ? "msg owner" : "msg assistant", "data-part": said.part },
-    h("p", { class: "who" }, speaker.mine ? "You" : bdi(said.name), speaker.detail, said.at ? " " : null, said.at ? h("time", { datetime: said.at }, timeOfDay(said.at)) : null),
-    h("p", { class: "said" }, said.text),
-    said.rationale === "" ? null : h("p", { class: "row-meta" }, `Why: ${said.rationale}`),
-    said.refs.length === 0 ? null : h("p", { class: "row-meta mono" }, `Cites: ${said.refs.join(", ")}`),
-  );
-}
 
 export function mountRoom(host: HTMLElement, store: Store, id: string): () => void {
   let room: RoomDetail | null = null;

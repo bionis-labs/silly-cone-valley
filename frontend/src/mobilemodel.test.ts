@@ -27,6 +27,11 @@ test("the route is the first part of the hash and anything else is the inbox", (
   assert.deepEqual(parseRoute("#/record"), { screen: "records", persona: null, part: null, item: null });
   assert.equal(routeHref("record", "notes/a b"), "#/record/notes/a%20b");
   assert.equal(routeHref("records"), "#/records");
+  assert.deepEqual(parseRoute("#/rooms"), { screen: "rooms", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/room/r%201"), { screen: "room", persona: null, part: null, item: "r 1" });
+  assert.deepEqual(parseRoute("#/room"), { screen: "rooms", persona: null, part: null, item: null });
+  assert.equal(routeHref("room", "r 1"), "#/room/r%201");
+  for (const screen of ["rooms", "room"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "more");
   assert.deepEqual(parseRoute("#/person/dinesh"), { screen: "person", persona: "dinesh", part: null, item: null });
   assert.deepEqual(parseRoute("#/person"), { screen: "floor", persona: null, part: null, item: null });
   assert.equal(routeHref("person", "big head"), "#/person/big%20head");

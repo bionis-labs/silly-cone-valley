@@ -10,6 +10,7 @@ const places: { screen: MobileScreen; label: string }[] = [
   { screen: "projects", label: "Projects" },
   { screen: "runs", label: "Runs" },
   { screen: "records", label: "Records" },
+  { screen: "rooms", label: "War rooms" },
 ];
 
 export function createMobileMore(store: Store): MobileMore {
