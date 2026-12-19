@@ -1,5 +1,5 @@
-import { approveTask, fetchReview, fetchTask, messageOf, moveTask, taskImageUrl, type Receipt, type Review, type Task } from "../api.ts";
-import { legalMoves, stageOf, stageTitle } from "../board.ts";
+import { approveTask, fetchReview, fetchTask, messageOf, moveTask, recheckTask, startTask, taskImageUrl, type Receipt, type Review, type Task } from "../api.ts";
+import { legalMoves, stageOf, stageTitle, startChoices } from "../board.ts";
 import { chip, h } from "../dom.ts";
 import { splitReceipts, taskNeedText } from "../goalmodel.ts";
 import { routeHref } from "../mobilemodel.ts";
@@ -11,7 +11,9 @@ import { defaultDeliveryTarget } from "../deliverymodel.ts";
 import { checksList, needsReading } from "./checks.ts";
 import { diffPanel } from "./diffpanel.ts";
 import { reviewSection } from "./review.ts";
-import { createActions, notDone } from "./shared.ts";
+import { startPlaceText } from "../rootsmodel.ts";
+import { checkWord } from "../reviewmodel.ts";
+import { createActions, notDone, personaBusy, taskFailure } from "./shared.ts";
 import { emptyState, sectionHead, toast } from "./ui.ts";
 
 export type MobileTask = { node: HTMLElement; render: () => void; stop: () => void };
@@ -32,6 +34,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
   let loadTicket = 0;
   let chosenMode: DiffMode | null = null;
   let checksOpen: boolean | null = null;
+  let chosenPersona = "";
 
   const showProblem = (text: string) => {
     problem.textContent = text;
@@ -42,7 +45,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     render: () => render(),
     reload: async () => {},
     fail: (error) => {
-      const text = messageOf(error);
+      const text = taskFailure(error);
       showProblem(text);
       return text;
     },
@@ -50,7 +53,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     onSuccess: () => showProblem(""),
   });
 
-  const act = (label: string, work: () => Promise<unknown>, done: string, classes = ""): HTMLButtonElement => actions.button(label, work, done, { id: "", classes });
+  const act = (label: string, work: () => Promise<unknown>, done: string, classes = "", id = ""): HTMLButtonElement => actions.button(label, work, done, { id, classes });
 
   async function loadEvidence(task: Task) {
     const mine = ++loadTicket;
@@ -79,8 +82,29 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     return h("section", { class: "panel", "aria-label": "Checks" }, sectionHead("Checks").head, own.length === 0 ? empty : fold);
   };
 
-  const buttonsOf = (task: Task): HTMLElement[] => {
+  const starterOf = (task: Task): { controls: HTMLElement[]; intro: string } => {
+    const again = task.state === "changes_requested";
+    const choices = startChoices(task, store.roster, (personaId) => personaBusy(store, personaId));
+    const free = choices.filter((choice) => !choice.busy);
+    const fallback = free.find((choice) => choice.persona.id === task.persona_id) ?? free.find((choice) => choice.persona.id === task.owner) ?? free[0];
+    const current = free.find((choice) => choice.persona.id === chosenPersona) ?? fallback;
+    const select = h("select", { id: "mobile-start-persona", "aria-label": "Who works on it" }, ...choices.map((choice) => h("option", { value: choice.persona.id, disabled: choice.busy }, choice.busy ? `${choice.persona.name} (busy)` : choice.persona.name))) as HTMLSelectElement;
+    if (current !== undefined) select.value = current.persona.id;
+    select.addEventListener("change", () => void (chosenPersona = select.value));
+    const start = act(again ? "Start again" : "Start task", () => startTask(task.id, select.value), "The task started.", "primary", "mobile-task-start");
+    const place = startPlaceText(store.rootsOf(task.project_id));
+    if (current === undefined) {
+      start.disabled = true;
+      return { controls: [select, start], intro: choices.length === 0 ? `Nobody on the team has the ${task.role || "builder"} role.` : `Every ${task.role || "builder"} is busy. Try again when one finishes.` };
+    }
+    const sentBack = `The checks failed. ${store.nameOf(task.persona_id) || "The persona"} is sent back automatically up to three attempts, and you can start it by hand here.`;
+    return { controls: [select, start], intro: again ? sentBack : place };
+  };
+
+  const controlsOf = (task: Task): { buttons: HTMLElement[]; intro: string } => {
+    const can = legalMoves(task);
     const buttons: HTMLElement[] = [];
+    let intro = "";
     if (task.attention === "approve" || (task.state === "verified" && task.goal_id === "")) {
       buttons.push(
         deliverySteps({
@@ -97,10 +121,28 @@ export function createMobileTask(store: Store, id: string): MobileTask {
         }),
       );
     }
-    if (legalMoves(task).has("edit")) buttons.push(h("button", { type: "button", id: "mobile-task-edit", onclick: () => void (window.location.hash = routeHref("taskedit", task.id)) }, "Edit contract"));
-    if (task.attention === "frozen") buttons.push(act("Unfreeze", () => moveTask("unfreeze", task.id), "The task is unfrozen.", "primary"));
-    if (task.state === "active") buttons.push(act("Stop", () => moveTask("stop", task.id), "The run was stopped.", "quiet-danger"));
-    return buttons;
+    if (task.attention === "stalled") buttons.push(act("Check again", () => recheckTask(task.id), "Checking again.", "primary"));
+    if (can.has("ready")) buttons.push(act("Make ready", () => moveTask("ready", task.id), "The task is ready.", "primary"));
+    if (can.has("edit")) {
+      const primary = task.state === "draft" && !can.has("ready");
+      if (primary) intro = "Add what should be true and at least one acceptance criterion with Edit contract, then make it ready.";
+      buttons.push(h("button", { type: "button", id: "mobile-task-edit", class: primary ? "primary" : "", onclick: () => void (window.location.hash = routeHref("taskedit", task.id)) }, "Edit contract"));
+    }
+    if (can.has("start")) {
+      const starter = starterOf(task);
+      intro = starter.intro;
+      buttons.push(h("div", { class: "mobile-start" }, ...starter.controls));
+    }
+    if (can.has("undefer")) buttons.push(act("Bring back", () => moveTask("undefer", task.id), "The task is back.", "primary"));
+    if (can.has("unfreeze")) buttons.push(act("Unfreeze", () => moveTask("unfreeze", task.id), "The task is unfrozen.", "primary"));
+    if (task.state === "active") {
+      const runState = store.runById(task.run_id)?.state;
+      if (runState === "hibernated" || runState === "interrupted") buttons.push(act("Resume", () => moveTask("resume", task.id), "The run was resumed.", "primary"));
+      buttons.push(act("Stop", () => moveTask("stop", task.id), "The run was stopped.", "quiet-danger"));
+    }
+    if (can.has("defer")) buttons.push(act("Defer", () => moveTask("defer", task.id), "The task is deferred.", "quiet"));
+    if (can.has("cancel")) buttons.push(act("Cancel task", () => moveTask("cancel", task.id), "The task was cancelled.", "quiet-danger"));
+    return { buttons, intro };
   };
 
   function render() {
@@ -113,7 +155,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     heading.textContent = task.title;
     const need = taskNeedText(task);
     const who = task.persona_id === "" ? "" : store.nameOf(task.persona_id);
-    const buttons = buttonsOf(task);
+    const { buttons, intro } = controlsOf(task);
     const key = `${task.commit}|${task.state}|${task.attempts}`;
     if (key !== loadedKey) {
       loadedKey = key;
@@ -126,6 +168,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     const parts: (HTMLElement | null)[] = [
       h("p", { class: "chips" }, chip(stageTitle(stageOf(task)), toneOf(task)), h("span", { class: "work-line" }, [store.projectNameOf(task.project_id), who].filter((part) => part !== "").join(" · "))),
       need === "" ? null : h("p", { class: "mobile-note" }, need),
+      task.attention === "stalled" ? h("p", { class: "mobile-note" }, `The ${checkWord(task.stalled)} check stopped before it gave an answer.`) : null,
       task.blocker === "" ? null : h("p", { class: "mobile-note" }, task.blocker),
       task.merge === "" ? null : h("section", { class: "panel", "aria-label": "Merge" }, sectionHead("Sent back by the merge").head, h("p", {}, "The checks passed, but the engine could not merge this task into the goal branch."), h("pre", { class: "command", tabindex: 0, "aria-label": "The merge report" }, task.merge)),
       task.objective === "" ? null : h("p", { class: "mobile-brief" }, task.objective),
@@ -134,6 +177,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
         : h("ul", { class: "work-list" }, ...task.checklist.map((item) => h("li", {}, h("div", { class: "work-row" }, h("span", { class: "work-title" }, task.criteria.find((criterion) => criterion.id === item.criterion)?.text ?? item.criterion), chip(item.met ? "Met" : "Open", item.met ? "ok" : "idle"))))),
       task.commit === "" ? null : reviewSection(split),
       task.commit === "" ? null : checksSection(task, split.own),
+      intro === "" ? null : h("p", { class: "mobile-note" }, intro),
       buttons.length === 0 ? null : h("div", { class: "mobile-decide" }, ...buttons),
       task.commit === ""
         ? null

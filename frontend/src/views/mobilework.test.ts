@@ -137,7 +137,7 @@ test("a task waiting for approval shows its title and who has it, and a step sen
   const { screen, node, buttons } = await taskScreen("t1");
   assert.equal(node.find("h1")[0]!.textContent, "Document the modules");
   assert.ok(node.textContent.includes("Dinesh"));
-  assert.deepEqual(buttons(), ["Commit", "Push", "Draft PR", "Open PR", "Merge"]);
+  assert.deepEqual(buttons(), ["Commit", "Push", "Draft PR", "Open PR", "Merge", "Cancel task"]);
   node.find("button").find((button) => button.textContent === "Open PR")!.click();
   await page.settle();
   assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "task.approve", payload: { task_id: "t1", stage: "open_pr" } }]);
@@ -148,7 +148,7 @@ test("a working task offers Stop, a frozen one Unfreeze, and a task that is gone
   const working = await taskScreen("t1", [task("t1", { state: "active", persona_id: "dinesh" })]);
   assert.deepEqual(working.buttons(), ["Stop"]);
   const frozen = await taskScreen("t1", [task("t1", { state: "frozen", attention: "frozen" })]);
-  assert.deepEqual(frozen.buttons(), ["Unfreeze"]);
+  assert.deepEqual(frozen.buttons(), ["Unfreeze", "Cancel task"]);
   const gone = await taskScreen("nope");
   assert.equal(gone.node.find("h1")[0]!.textContent, "Task not found");
   assert.deepEqual(gone.buttons(), []);
