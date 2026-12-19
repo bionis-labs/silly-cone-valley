@@ -1,19 +1,31 @@
 package desktop
 
 import (
+	"fmt"
 	"log/slog"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-const summonShortcut = "Alt+S"
+const (
+	summonShortcut = "Alt+S"
+	leaveFade      = 60 * time.Millisecond
+
+	pageStateScript = "document.documentElement.setAttribute('data-panel','%s')"
+	pageShown       = "shown"
+	pageLeaving     = "leaving"
+	pageAway        = "away"
+)
 
 type panel struct {
-	app    *application.App
-	window *application.WebviewWindow
-	logger *slog.Logger
-	placed atomic.Bool
+	app     *application.App
+	window  *application.WebviewWindow
+	logger  *slog.Logger
+	placed  atomic.Bool
+	leave   atomic.Int32
+	leaving atomic.Bool
 }
 
 type summonAction int
@@ -23,8 +35,8 @@ const (
 	summonHide
 )
 
-func summonActionFor(visible, focused bool) summonAction {
-	if visible && focused {
+func summonActionFor(visible, focused, leaving bool) summonAction {
+	if visible && focused && !leaving {
 		return summonHide
 	}
 	return summonShow
@@ -41,9 +53,9 @@ func centeredBounds(workArea application.Rect, width, height int) application.Re
 }
 
 func (p *panel) toggle() {
-	visible, focused := p.window.IsVisible(), p.window.IsFocused()
-	p.logger.Debug("summon pressed", "visible", visible, "focused", focused)
-	if summonActionFor(visible, focused) == summonHide {
+	visible, focused, leaving := p.window.IsVisible(), p.window.IsFocused(), p.leaving.Load()
+	p.logger.Debug("summon pressed", "visible", visible, "focused", focused, "leaving", leaving)
+	if summonActionFor(visible, focused, leaving) == summonHide {
 		p.hide()
 		return
 	}
@@ -51,18 +63,35 @@ func (p *panel) toggle() {
 }
 
 func (p *panel) show() {
+	p.leave.Add(1)
+	p.leaving.Store(false)
 	p.place()
 	if p.window.IsMinimised() {
 		p.window.UnMinimise()
 	}
 	p.window.Show()
 	p.window.Focus()
+	p.setPageState(pageShown)
 }
 
 func (p *panel) hide() {
+	ticket := p.leave.Add(1)
 	p.placed.Store(true)
-	p.window.Hide()
-	showArrowCursor()
+	p.leaving.Store(true)
+	p.setPageState(pageLeaving)
+	time.AfterFunc(leaveFade, func() {
+		if p.leave.Load() != ticket {
+			return
+		}
+		p.window.Hide()
+		p.setPageState(pageAway)
+		p.leaving.Store(false)
+		showArrowCursor()
+	})
+}
+
+func (p *panel) setPageState(state string) {
+	p.window.ExecJS(fmt.Sprintf(pageStateScript, state))
 }
 
 func (p *panel) place() {

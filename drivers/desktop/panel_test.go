@@ -8,10 +8,14 @@ import (
 )
 
 func TestSummonActionFor_HidesOnlyAWindowTheOwnerIsLookingAt(t *testing.T) {
-	require.Equal(t, summonHide, summonActionFor(true, true))
-	require.Equal(t, summonShow, summonActionFor(true, false), "visible behind another app: bring it forward")
-	require.Equal(t, summonShow, summonActionFor(false, false))
-	require.Equal(t, summonShow, summonActionFor(false, true))
+	require.Equal(t, summonHide, summonActionFor(true, true, false))
+	require.Equal(t, summonShow, summonActionFor(true, false, false), "visible behind another app: bring it forward")
+	require.Equal(t, summonShow, summonActionFor(false, false, false))
+	require.Equal(t, summonShow, summonActionFor(false, true, false))
+}
+
+func TestSummonActionFor_APressWhileTheWindowFadesOutBringsItBack(t *testing.T) {
+	require.Equal(t, summonShow, summonActionFor(true, true, true))
 }
 
 func TestCenteredBounds_CentresInTheWorkAreaAndNeverOverflowsASmallScreen(t *testing.T) {

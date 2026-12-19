@@ -1,0 +1,19 @@
+:root[data-panel] body {
+  transition: opacity 90ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-panel="leaving"] body {
+  opacity: 0;
+  transition-duration: 60ms;
+}
+
+:root[data-panel="away"] body {
+  opacity: 0;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"])[data-panel] body {
+    transition: none;
+  }
+}

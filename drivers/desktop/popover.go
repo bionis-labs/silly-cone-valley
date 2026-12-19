@@ -111,7 +111,7 @@ func newPopoverWindow(app *application.App, address string) *application.Webview
 		Mac: application.MacWindow{
 			WindowClass:        application.MacWindowClassPanel,
 			PanelPreferences:   application.MacPanelPreferences{NonActivating: true},
-			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces | application.MacWindowCollectionBehaviorFullScreenAuxiliary,
+			CollectionBehavior: application.MacWindowCollectionBehaviorMoveToActiveSpace | application.MacWindowCollectionBehaviorFullScreenAuxiliary,
 		},
 	})
 }
