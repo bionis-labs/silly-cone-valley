@@ -240,7 +240,7 @@ func TestGoalWalk_TwoTasksEditTheSameLineTheSecondIsSentBackFixesItAndTheGoalShi
 	require.Equal(t, ownerIndex, index, "the owner's index is untouched")
 	require.Empty(t, shell(t, w.origin, "git", "for-each-ref"), "nothing was pushed before the owner asked")
 
-	shipped, err := w.integrate.Ship(t.Context(), w.goal.ID())
+	shipped, err := w.integrate.Ship(t.Context(), w.goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, shipped.Goal.State())

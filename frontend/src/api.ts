@@ -1,3 +1,4 @@
+import type { DeliveryStage, DeliveryTarget } from "./deliverymodel.ts";
 import type { CityWire } from "./citymodel.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { Consult, ReviewChoice } from "./events.ts";
@@ -63,7 +64,7 @@ export type Project = { id: string; name: string; auto_approval: AutoApproval; l
 export type RootCommit = { root: string; commit: string };
 export type FolderChanges = { added: string[]; changed: string[]; removed: string[]; left: number };
 export type Delivered = { root: string; commit?: string; tree?: string; changes?: FolderChanges };
-export type Landing = { root: string; branch: string; pull_request: string; compare: string };
+export type Landing = { root: string; branch: string; pushed: boolean; pull_request: string; compare: string };
 export type LinkKind = "pull_request" | "compare";
 export type TaskKind = "code" | "document" | "research";
 export type WorkType = "feature" | "fix" | "refactor" | "tests" | "chore" | "spike";
@@ -386,7 +387,7 @@ type CommandType =
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
   | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
-  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.ready_pull_request" | "goal.merge_pull_request" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
+  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
 
@@ -556,7 +557,7 @@ export const startTask = (taskId: string, personaId: string) => command<Task>("t
 
 export const openLink = (taskId: string, root: string, link: LinkKind) => command("task.open_link", { task_id: taskId, root, link });
 
-export const approveTask = (taskId: string) => guarded<{ task: Task; note: string }>("task.approve", { task_id: taskId });
+export const approveTask = (taskId: string, stage?: DeliveryStage) => guarded<{ task: Task; note: string }>("task.approve", stage === undefined ? { task_id: taskId } : { task_id: taskId, stage });
 
 export const sendToRun = (runId: string, text: string, key?: string) => command("run.send", { run_id: runId, text }, key);
 
@@ -621,7 +622,7 @@ export const replanGoal = (goalId: string) => command<Goal>("goal.replan", { goa
 
 export const cancelGoal = (goalId: string) => command<Goal>("goal.cancel", { goal_id: goalId });
 
-export const shipGoal = (goalId: string) => guarded<{ goal: Goal; note: string }>("goal.ship", { goal_id: goalId });
+export const shipGoal = (goalId: string, stage?: DeliveryStage) => guarded<{ goal: Goal; note: string }>("goal.ship", stage === undefined ? { goal_id: goalId } : { goal_id: goalId, stage });
 
 export type PullPhase = "draft" | "open" | "merged" | "closed" | "unknown";
 export type PullRequestInfo = { root: string; address: string; phase: PullPhase };
@@ -630,8 +631,10 @@ export async function fetchGoalPullRequests(id: string): Promise<PullRequestInfo
   return ((await (await send(`/api/v1/snapshot/goal-pull-requests/${encodeURIComponent(id)}`)).json()) as { pull_requests: PullRequestInfo[] }).pull_requests;
 }
 
-export const readyGoalPullRequest = (goalId: string, root: string) => command("goal.ready_pull_request", { goal_id: goalId, root });
-export const mergeGoalPullRequest = (goalId: string, root: string) => command("goal.merge_pull_request", { goal_id: goalId, root });
+export async function fetchTaskPullRequests(id: string): Promise<PullRequestInfo[]> {
+  return ((await (await send(`/api/v1/snapshot/task-pull-requests/${encodeURIComponent(id)}`)).json()) as { pull_requests: PullRequestInfo[] }).pull_requests;
+}
+
 export const openGoalLink = (goalId: string, root: string, link: LinkKind) => command("goal.open_link", { goal_id: goalId, root, link });
 
 export const recheckTask = (taskId: string) => command<Task>("task.recheck", { task_id: taskId });
@@ -717,13 +720,13 @@ export const setWeather = (place: string | null) => command<{ place: string }>("
 
 export type GithubEventWire = { at: string; kind: string; line: string; address: string; told: boolean };
 
-export type GithubWire = { watch: boolean; host_acts: boolean; personas_act: boolean; login: string; checked_at: string | null; failure: string; open: number; events: GithubEventWire[] };
+export type GithubWire = { watch: boolean; host_acts: boolean; personas_act: boolean; delivery: DeliveryTarget; login: string; checked_at: string | null; failure: string; open: number; events: GithubEventWire[] };
 
 export async function fetchGithub(): Promise<GithubWire> {
   return (await send("/api/v1/snapshot/github")).json();
 }
 
-export const setGithub = (choices: Pick<GithubWire, "watch" | "host_acts" | "personas_act">) => command<Pick<GithubWire, "watch" | "host_acts" | "personas_act">>("github.set", choices);
+export const setGithub = (choices: Pick<GithubWire, "watch" | "host_acts" | "personas_act" | "delivery">) => command<Pick<GithubWire, "watch" | "host_acts" | "personas_act" | "delivery">>("github.set", choices);
 
 export type UpdateWire = { current: string; latest: string; available: boolean; phase: "idle" | "upgrading" | "upgraded" | "failed"; failure: string };
 

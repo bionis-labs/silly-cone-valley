@@ -112,6 +112,7 @@ type DeliveryView struct {
 type LandingView struct {
 	Root        string
 	Branch      string
+	Pushed      bool
 	PullRequest string
 	Compare     string
 }
@@ -119,7 +120,7 @@ type LandingView struct {
 func ViewOfLandings(landings []domain.RootLanding) []LandingView {
 	views := make([]LandingView, 0, len(landings))
 	for _, l := range landings {
-		views = append(views, LandingView{Root: l.Root.String(), Branch: l.Landing.Branch().String(), PullRequest: l.Landing.PullRequest(), Compare: l.Landing.Compare()})
+		views = append(views, LandingView{Root: l.Root.String(), Branch: l.Landing.Branch().String(), Pushed: l.Landing.Pushed(), PullRequest: l.Landing.PullRequest(), Compare: l.Landing.Compare()})
 	}
 	return views
 }

@@ -17,7 +17,7 @@ const names: Names = {
 const receipt = (extra: Partial<Receipt> = {}): Receipt => ({ wall: WALL, names, ...extra });
 
 const shipped = (seq: number, at = WALL, goal = "g1"): AnyEvent => ({ seq, type: "goal.shipped", v: 1, at: iso(at), data: { goal_id: goal, branch: "b", pull_request: "", compare: "" } });
-const landed = (seq: number, at = WALL): AnyEvent => ({ seq, type: "task.landed", v: 1, at: iso(at), data: { task_id: "t1", landings: [{ root: "r", branch: "b", pull_request: "", compare: "" }] } });
+const landed = (seq: number, at = WALL): AnyEvent => ({ seq, type: "task.landed", v: 1, at: iso(at), data: { task_id: "t1", landings: [{ root: "r", branch: "b", pushed: true, pull_request: "", compare: "" }] } });
 const runTrip = (seq: number, extra: Partial<{ action: string; enforced: boolean; run: string }> = {}, at = WALL): AnyEvent => ({ seq, type: "run.breaker_tripped", v: 1, at: iso(at), data: { run_id: extra.run ?? "r1", breaker: "tool_loop", action: extra.action ?? "stop", tool: "Bash", count: 8, detail: "d", enforced: extra.enforced ?? true } });
 const taskTrip = (seq: number, extra: Partial<{ action: string; enforced: boolean; task: string }> = {}, at = WALL): AnyEvent => ({ seq, type: "task.breaker_tripped", v: 1, at: iso(at), data: { task_id: extra.task ?? "t1", breaker: "containment", action: extra.action ?? "freeze", count: 3, detail: "d", enforced: extra.enforced ?? true } });
 const frozen = (seq: number, at = WALL): AnyEvent => ({ seq, type: "persona.frozen", v: 1, at: iso(at), data: { persona_id: "dinesh", reason: "r" } } as unknown as AnyEvent);

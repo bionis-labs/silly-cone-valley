@@ -84,6 +84,7 @@ const shapes = {
   "task.verified": { task_id: "string", commit: "string" },
   "task.review_set": { task_id: "string", from: "string", to: "string", by: "string", reason: "string" },
   "task.landed": { task_id: "string", landings: "landings" },
+  "task.delivered": { task_id: "string", landings: "landings" },
   "task.frozen": { task_id: "string", reason: "string" },
   "task.unfrozen": { task_id: "string" },
   "task.breaker_tripped": { task_id: "string", breaker: "string", action: "string", count: "number", detail: "string", enforced: "boolean" },
@@ -105,6 +106,7 @@ const shapes = {
   "goal.replanning": { goal_id: "string" },
   "goal.ready": { goal_id: "string" },
   "goal.shipped": { goal_id: "string", landings: "landings" },
+  "goal.delivered": { goal_id: "string", landings: "landings" },
   "goal.published": { goal_id: "string" },
   "goal.cancelled": { goal_id: "string" },
   "task.goal_created": {
@@ -152,7 +154,7 @@ export type PlanItem = { key: string; contract: TaskContract; kind?: string; rol
 export type Plan = { rationale: string; items: PlanItem[] };
 export type AutoApproval = { on: boolean; max_items: number; max_size: string; kinds: string[]; hold_seconds: number };
 export type SkillRef = { id: string; hash: string };
-export type LandingRef = { root: string; branch: string; pull_request: string; compare: string };
+export type LandingRef = { root: string; branch: string; pushed: boolean; pull_request: string; compare: string };
 export type DeliveryRef = { root: string; commit?: string; tree?: string; changes?: { added: string[]; changed: string[]; removed: string[]; left: number } };
 export type AskOption = { label: string; description: string; preview: string };
 export type AskItem = { header: string; question: string; options: AskOption[]; recommended: string[]; multi_select: boolean };
@@ -227,7 +229,7 @@ const checks: Record<keyof Kinds, (value: unknown) => boolean> = {
   skill_refs: (value) => Array.isArray(value) && value.every((ref) => isRecord(ref) && typeof ref.id === "string" && typeof ref.hash === "string"),
   landings: (value) =>
     Array.isArray(value) &&
-    value.every((item) => isRecord(item) && typeof item.root === "string" && typeof item.branch === "string" && typeof item.pull_request === "string" && typeof item.compare === "string"),
+    value.every((item) => isRecord(item) && typeof item.root === "string" && typeof item.branch === "string" && typeof item.pushed === "boolean" && typeof item.pull_request === "string" && typeof item.compare === "string"),
   deliveries: (value) =>
     Array.isArray(value) &&
     value.every(

@@ -197,11 +197,12 @@ const (
 
 type Landing struct {
 	branch      Branch
+	pushed      bool
 	pullRequest string
 	compare     string
 }
 
-func ParseLanding(branch Branch, pullRequest, compare string) (Landing, error) {
+func ParseLanding(branch Branch, pushed bool, pullRequest, compare string) (Landing, error) {
 	for _, address := range []struct{ field, raw string }{{"pull_request", pullRequest}, {"compare", compare}} {
 		if address.raw == "" {
 			continue
@@ -211,10 +212,14 @@ func ParseLanding(branch Branch, pullRequest, compare string) (Landing, error) {
 			return Landing{}, invalid(address.field, "is not an https address")
 		}
 	}
-	return Landing{branch: branch, pullRequest: pullRequest, compare: compare}, nil
+	return Landing{branch: branch, pushed: pushed || pullRequest != "", pullRequest: pullRequest, compare: compare}, nil
 }
 
+func LocalLanding(branch Branch) Landing { return Landing{branch: branch} }
+
 func (l Landing) Branch() Branch { return l.branch }
+
+func (l Landing) Pushed() bool { return l.pushed }
 
 func (l Landing) PullRequest() string { return l.pullRequest }
 
@@ -583,6 +588,20 @@ func (t Task) Land(landings []RootLanding, at time.Time) (Task, []Event, error) 
 	}
 	t.state, t.landings = TaskStateDone, slices.Clone(landings)
 	return t, []Event{TaskLanded{TaskID: t.id, Landings: slices.Clone(landings), At: at}}, nil
+}
+
+func (t Task) Deliver(landings []RootLanding, at time.Time) (Task, []Event, error) {
+	if err := t.require("be delivered further", TaskStateDone); err != nil {
+		return t, nil, err
+	}
+	if len(t.landings) == 0 {
+		return t, nil, conflict("this task was not pushed, so there is nothing to deliver further")
+	}
+	if err := t.checkLandings(landings); err != nil {
+		return t, nil, err
+	}
+	t.landings = slices.Clone(landings)
+	return t, []Event{TaskDelivered{TaskScope: TaskScope{TaskID: t.id}, Landings: slices.Clone(landings), At: at}}, nil
 }
 
 func (t Task) checkLandings(landings []RootLanding) error {

@@ -66,16 +66,17 @@ export function withBranchName(text: string, branch: string): Child[] {
 
 export function pushedPanel(landings: readonly Landing[], note: string, open: (root: string, link: LinkKind) => Promise<unknown>, reviewed: ReadonlySet<string> = new Set(), ...extra: Child[]): HTMLElement {
   const { headline, detail } = noteParts(visible(note));
+  const heading = landings.length > 0 && landings.every((l) => !l.pushed) ? "Committed locally" : "Pushed";
   const lines = pushedLinesOf(landings).map((line, index) => [
     h("p", {}, ...withBranchName(line.text, landings[index]?.branch ?? "")),
     line.pullRequest && !reviewed.has(line.root) ? h("p", {}, outsideLink(line.pullLabel, line.pullRequest, () => open(line.root, "pull_request"))) : null,
-    !line.pullRequest && line.compare ? h("p", {}, outsideLink(line.compareLabel, line.compare, () => open(line.root, "compare")), " to open a pull request.") : null,
-    !line.pullRequest && !line.compare ? h("p", { class: "hint" }, "No pull request was opened. Open one from the branch when you are ready.") : null,
+    !line.pullRequest && line.compare && landings[index]?.pushed ? h("p", {}, outsideLink(line.compareLabel, line.compare, () => open(line.root, "compare")), " to open a pull request.") : null,
+    !line.pullRequest && !line.compare && landings[index]?.pushed ? h("p", { class: "hint" }, "No pull request was opened. Open one from the branch when you are ready.") : null,
   ]);
   return h(
     "section",
-    { class: "panel", "aria-label": "Pushed" },
-    h("h2", {}, "Pushed"),
+    { class: "panel", "aria-label": heading },
+    h("h2", {}, heading),
     ...(lines.length > 1 ? [h("ul", { class: "rows pushed-roots" }, ...lines.map((parts) => h("li", {}, ...parts)))] : lines.flat()),
     headline ? h("p", { class: "hint" }, headline) : null,
     detail ? h("details", { class: "note-detail" }, h("summary", {}, "Details"), h("pre", { class: "command raw-text", tabindex: 0 }, detail)) : null,

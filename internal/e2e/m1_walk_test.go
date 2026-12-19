@@ -163,7 +163,7 @@ func TestM1Walk_FromAProjectToABranchOnOriginOverTheApiOfTheBuiltEngine(t *testi
 	require.Contains(t, types, "task.verified")
 	require.Contains(t, types, "task.landed")
 	status, body := e.command("task.approve", fmt.Sprintf(`{"task_id":%q}`, taskID))
-	require.Equal(t, http.StatusConflict, status, string(body))
+	require.Equal(t, http.StatusOK, status, string(body))
 }
 
 func TestM1Walk_AUsageLimitPausesTheLaneAndTheOwnerCanStartAgainFromTheApi(t *testing.T) {

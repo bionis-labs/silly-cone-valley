@@ -159,7 +159,7 @@ func landing(t *testing.T) domain.Landing {
 	t.Helper()
 	branch, err := domain.ParseBranch("scv/" + taskUID)
 	require.NoError(t, err)
-	got, err := domain.ParseLanding(branch, "https://github.com/o/r/pull/9", "https://github.com/o/r/compare/main...x")
+	got, err := domain.ParseLanding(branch, true, "https://github.com/o/r/pull/9", "https://github.com/o/r/compare/main...x")
 	require.NoError(t, err)
 	return got
 }

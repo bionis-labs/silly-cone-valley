@@ -1,8 +1,9 @@
 import {
-  approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, fetchTask, hirePersona, isGone, mergeGoalPullRequest, messageOf, openGoalLink, readyGoalPullRequest, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
+  approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, fetchTask, hirePersona, isGone, messageOf, openGoalLink, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
   type Goal, type GoalDetail, type GoalTaskDetail, type Persona, type PlanItem, type PullRequestInfo, type Receipt,
 } from "../api.ts";
 import { reviewFacts } from "../board.ts";
+import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
 import { announce, bdi, chip, clippedChip, h, type Child, iconChip, keepFocus, persistentAlert } from "../dom.ts";
 import { dungeonOf, endsPublished, type RoomView } from "../dungeonstate.ts";
 import { decodeEvents } from "../events.ts";
@@ -24,6 +25,7 @@ import { planReview } from "./reviewpick.ts";
 import { runSummaryCard } from "./runsummary.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createDungeon } from "./dungeon.ts";
+import { deliverySteps } from "./deliverysteps.ts";
 import { createActions, fileList, goalFailure, holdCountdown, kindChip, notDone, publishedPanel, pushedPanel, pushList, startHoldTicker } from "./shared.ts";
 import { pageHead, sectionHead, toast } from "./ui.ts";
 import { pullRequestActions } from "./pullrequests.ts";
@@ -93,7 +95,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     personOf: (personId) => store.bustOf(personId),
     open(room: RoomView) {
       if (room.taskId !== "") window.location.hash = hrefOf.task(room.taskId);
-      else if (room.kind === "exit") document.getElementById("goal-ship")?.focus();
+      else if (room.kind === "exit") root.querySelector<HTMLElement>(".delivery-steps .primary")?.focus();
     },
   });
   const root = h("div", { class: "goal" });
@@ -193,9 +195,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
   const act = actions.button;
 
   const pullControls = (goalId: string) => ({
-    act,
-    ready: (rootId: string) => readyGoalPullRequest(goalId, rootId),
-    merge: (rootId: string) => mergeGoalPullRequest(goalId, rootId),
     openInBrowser: (info: PullRequestInfo) => void openGoalLink(goalId, info.root, "pull_request").catch(() => window.open(info.address, "_blank", "noopener")),
   });
   const { state } = actions;
@@ -488,6 +487,26 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     return dungeon.element;
   }
 
+  function shipSteps(goal: Goal, current: DeliveryStage | null): HTMLElement {
+    return deliverySteps({
+      current,
+      preferred: store.github?.delivery ?? defaultDeliveryTarget,
+      act,
+      idPrefix: "goal-ship",
+      run: async (stage) => {
+        const shipped = await confirmed(shipGoal(goal.id, stage), store, () => document.getElementById(`goal-ship-${stage}`));
+        if (shipped === null) return notDone;
+        shipNote = shipped.note;
+        return null;
+      },
+    });
+  }
+
+  function shippedSteps(goal: Goal): HTMLElement | null {
+    const current = stageOfLandings(goal.landings, pulls);
+    return hasStepsLeft(current) ? shipSteps(goal, current) : null;
+  }
+
   function shipPanel(goal: Goal, d: GoalDetail): HTMLElement {
     const card = d.ship;
     const files = card?.diff;
@@ -539,12 +558,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
           );
         }),
       ),
-      h("div", { class: "actions" }, act("Approve push", async () => {
-        const shipped = await confirmed(shipGoal(goal.id), store, () => document.getElementById("goal-ship"));
-        if (shipped === null) return notDone;
-        shipNote = shipped.note;
-        return null;
-      }, "The goal was pushed.", { id: "goal-ship", classes: "primary" }), cancelControl(goal)),
+      h("div", { class: "actions" }, shipSteps(goal, null), cancelControl(goal)),
     );
   }
 
@@ -582,7 +596,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     if (goal.state === "proposed") panels.push(map, ...planCard(goal));
     if (goal.state === "ready_to_ship") panels.push(shipPanel(goal, detail));
     if (goal.state === "shipped" && goal.published) panels.push(publishedPanel(recordLinks(detail.tasks), publishedDoneText(goal.folder_roots, publishedTasks(detail.tasks).length > 0), goal.folder_roots.length > 0 ? "Done" : "Published"));
-    if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), new Set(pulls.map((info) => info.root)), pullRequestActions(pulls, pullControls(goal.id)), pushedSummary(detail, summary !== null)));
+    if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), new Set(pulls.map((info) => info.root)), pullRequestActions(pulls, pullControls(goal.id)), shippedSteps(goal), pushedSummary(detail, summary !== null)));
     if (goal.state === "running") panels.push(map, tasksPanel(goal, detail.tasks));
     if (goal.state === "cancelled" && goal.answered) panels.push(answerPanel(goal));
     if (goal.state === "ready_to_ship" || goal.state === "shipped" || goal.state === "cancelled") panels.push(map, tasksPanel(goal, detail.tasks));

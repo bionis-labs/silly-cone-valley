@@ -18,10 +18,10 @@ test("task events read as short plain lines", () => {
   assert.equal(lineOf(event("receipt.recorded", { task_id: "t", receipt_id: "i", root: "notes", gate: "guard", profile: "p", commit: "c", verdict: "pass" }))?.text, "Check guard in notes passed");
   assert.equal(lineOf(event("task.changes_requested", { task_id: "t", gate: "test", commit: "c" }))?.text, "Needs changes: test failed");
   assert.equal(lineOf(event("task.check_stalled", { task_id: "t", gate: "review", commit: "c", reason: "no reviewer is free" }))?.text, "Check review could not finish: no reviewer is free");
-  const landing = (root: string, pull_request: string) => ({ root, branch: "b", pull_request, compare: pull_request === "" ? "https://x/c" : "" });
-  assert.equal(lineOf(event("task.landed", { task_id: "t", landings: [landing("r", "https://x/1")] }))?.text, "Pushed with a draft pull request");
+  const landing = (root: string, pull_request: string) => ({ root, branch: "b", pushed: true, pull_request, compare: pull_request === "" ? "https://x/c" : "" });
+  assert.equal(lineOf(event("task.landed", { task_id: "t", landings: [landing("r", "https://x/1")] }))?.text, "Pushed with a pull request");
   assert.equal(lineOf(event("task.landed", { task_id: "t", landings: [landing("r", "")] }))?.text, "Pushed");
-  assert.equal(lineOf(event("task.landed", { task_id: "t", landings: [landing("api", "https://x/1"), landing("web", "https://x/2")] }))?.text, "Pushed with 2 draft pull requests");
+  assert.equal(lineOf(event("task.landed", { task_id: "t", landings: [landing("api", "https://x/1"), landing("web", "https://x/2")] }))?.text, "Pushed with 2 pull requests");
   assert.equal(lineOf(event("task.released", { task_id: "t", run_id: "r", reason: "run_failed" }))?.text, "The run ended without handing its work in");
   assert.equal(lineOf(event("task.released", { task_id: "t", run_id: "r", reason: "run_not_started" }))?.text, "The run could not start, so the attempt was given back");
 });

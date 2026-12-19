@@ -271,11 +271,14 @@ test("the page head carries the one action that moves the task on, and every oth
   ready.stop();
 });
 
-test("Approve and push is the head action of a task ready to push, and the push card only explains", async () => {
+test("the delivery steps are the head action of a task ready to push, with Draft PR as the default, and the push card only explains", async () => {
   const commit = "c".repeat(40);
   const { host, stop } = await open(blankTask("task-1", { state: "verified", commit, branch: "scv/task-1" }));
 
-  assert.ok(headActions(host)!.find("button").some((node) => node.id === "approve-task-1" && isPrimary(node)));
+  const steps = headActions(host)!.find("button").filter((node) => node.id.startsWith("deliver-task-1-"));
+  assert.deepEqual(steps.map((node) => node.textContent), ["Commit", "Push", "Draft PR", "Open PR", "Merge"]);
+  assert.deepEqual(steps.map((node) => isPrimary(node)), [false, false, true, false, false]);
+  assert.ok(steps.every((node) => !(node as unknown as { disabled: boolean }).disabled));
   const card = host.find("section").find((node) => node.getAttribute("aria-label") === "Approve the push")!;
   assert.equal(card.find("button").length, 0);
   stop();

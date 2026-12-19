@@ -65,6 +65,8 @@ function describeEvent(event: AnyEvent, nameOf: (personaId: string) => string, i
       return changeLine(event.data);
     case "task.landed":
       return pushedFeedText(event.data.landings);
+    case "task.delivered":
+      return pushedFeedText(event.data.landings);
     case "task.frozen":
       return `Frozen: ${event.data.reason}`;
     case "task.unfrozen":

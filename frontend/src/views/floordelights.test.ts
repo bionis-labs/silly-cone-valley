@@ -164,7 +164,7 @@ test("the drill is words only with Motion off, and a second siren inside a drill
 test("a single task landing does not make the owner cheer, though the floor celebrates it", () => {
   const h = open();
   openYou(h);
-  h.store.ingest({ seq: (seq += 1), type: "task.landed", v: 1, at: new Date(h.t.state.wall).toISOString(), data: { task_id: "t1", goal_id: "g1", landings: [{ root_id: "r", branch: "b", pull_request: "", compare: "" }] } } as unknown as AnyEvent);
+  h.store.ingest({ seq: (seq += 1), type: "task.landed", v: 1, at: new Date(h.t.state.wall).toISOString(), data: { task_id: "t1", goal_id: "g1", landings: [{ root_id: "r", branch: "b", pushed: true, pull_request: "", compare: "" }] } } as unknown as AnyEvent);
   h.elapse(500);
   assert.equal(h.t.spoken.length, 1, "the floor did celebrate it");
   assert.equal(line(h.host), null);

@@ -308,7 +308,7 @@ func TestIntegrate_AGoalOfOneResearchTaskAndOneCancelledTaskIsShippedWithNoLandi
 	require.Empty(t, r.lander.reqs)
 	require.Empty(t, r.git.named("advance"))
 	require.Equal(t, []string{taskID(1).String() + " done goal shipped"}, r.observer.seen())
-	_, err = r.svc.Ship(t.Context(), goal.ID())
+	_, err = r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.Empty(t, r.lander.reqs, "a published goal has nothing to push")
 }
@@ -360,7 +360,7 @@ func TestIntegrate_AMixedGoalBecomesReadyToShipWhenItsCodeIsMergedAndItsBodyList
 	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
 	require.False(t, r.goal(t, goalUID).Published())
 
-	got, err := r.svc.Ship(t.Context(), goal.ID())
+	got, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, got.Goal.State())
@@ -387,7 +387,7 @@ func TestShip_TheGoalBranchNeedNotHoldTheCommitOfAResearchTaskButMustStillHoldEv
 	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
 	require.False(t, r.git.held[hash(101)], "the research commit was never merged")
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 }
@@ -404,7 +404,7 @@ func TestShip_AMixedGoalWhoseBranchLostTheWorkOfAMergedCodeTaskIsStillNeverPushe
 	}
 	delete(r.git.held, hash(102))
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.Empty(t, r.lander.reqs)

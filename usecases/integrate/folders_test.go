@@ -64,7 +64,7 @@ func TestIntegrate_AMixedGoalMergesAndShipsOnlyItsRepositoryAndAFolderOnlyTaskIs
 	require.Len(t, r.git.named("advance "), 1, "only the repository's goal branch moved")
 	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
 
-	shipped, err := r.svc.Ship(t.Context(), goal.ID())
+	shipped, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, shipped.Goal.State())

@@ -17,6 +17,8 @@ type Service struct {
 	repo     Repository
 	personas task.Personas
 	lander   task.Lander
+	pulls    PullRequests
+	targets  DeliveryTargets
 	after    func(ctx context.Context, t domain.Task)
 	env      task.Environment
 	mu       sync.Mutex
@@ -32,6 +34,16 @@ func (s *Service) WithPersonas(personas task.Personas) *Service {
 	return s
 }
 
+func (s *Service) WithPullRequests(pulls PullRequests) *Service {
+	s.pulls = pulls
+	return s
+}
+
+func (s *Service) WithDeliveryTargets(targets DeliveryTargets) *Service {
+	s.targets = targets
+	return s
+}
+
 func (s *Service) AfterLand(after func(ctx context.Context, t domain.Task)) *Service {
 	s.after = after
 	return s
@@ -42,7 +54,7 @@ type Result struct {
 	Note string
 }
 
-func (s *Service) Approve(ctx context.Context, taskID string) (Result, error) {
+func (s *Service) Approve(ctx context.Context, taskID string, target domain.DeliveryStage) (Result, error) {
 	id, err := domain.ParseTaskID(taskID)
 	if err != nil {
 		return Result{}, err
@@ -55,11 +67,15 @@ func (s *Service) Approve(ctx context.Context, taskID string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if current.State() != domain.TaskStateVerified {
+	landed := current.State() == domain.TaskStateDone && len(current.Landings()) > 0
+	if current.State() != domain.TaskStateVerified && !landed {
 		return Result{}, fmt.Errorf("%w: a %s task has nothing to push", domain.ErrConflict, current.State())
 	}
 	if current.InGoal() {
 		return Result{}, fmt.Errorf("%w: a task of a goal is merged into its goal and shipped with it, not pushed alone", domain.ErrConflict)
+	}
+	if target == "" {
+		target = s.deliveryTarget(ctx)
 	}
 	project, err := s.repo.GetProject(ctx, current.ProjectID())
 	if err != nil {
@@ -69,6 +85,8 @@ func (s *Service) Approve(ctx context.Context, taskID string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	body := BuildBody(current, receipts, NamesOf(ctx, s.personas))
+	ladder := Ladder{Lander: s.lander, Pulls: s.pulls}
 	var landings []domain.RootLanding
 	var notes []RootNote
 	for _, d := range current.Delivery().Roots() {
@@ -79,26 +97,37 @@ func (s *Service) Approve(ctx context.Context, taskID string) (Result, error) {
 		if !ok {
 			return Result{}, fmt.Errorf("%w: the root %s this task changed is no longer in the project, nothing more was pushed", domain.ErrConflict, d.Root)
 		}
-		landed, err := s.lander.Land(ctx, task.LandRequest{
-			Repository: root.Repository(), Task: id, Commit: d.Subject.Commit(),
-			Base: root.Branch(), Title: current.Contract().Title().String(), Body: BuildBody(current, receipts, NamesOf(ctx, s.personas)),
-		})
-		if err != nil {
-			return Result{}, fmt.Errorf("land: push the branch of the root %s: %w", d.Root, err)
+		step := Step{
+			Current: domain.LandingIn(current.Landings(), d.Root), Branch: current.Branch(), Tip: KnownTip(d.Subject.Commit()),
+			Request: task.LandRequest{Repository: root.Repository(), Task: id, Base: root.Branch(), Title: current.Contract().Title().String(), Body: body},
 		}
-		landings = append(landings, domain.RootLanding{Root: d.Root, Landing: landed.Landing})
-		notes = append(notes, RootNote{Root: d.Root, Note: landed.Note})
+		landing, note, err := ladder.Reach(ctx, step, target)
+		if err != nil {
+			return Result{}, fmt.Errorf("land: deliver the branch of the root %s: %w", d.Root, err)
+		}
+		landings = append(landings, domain.RootLanding{Root: d.Root, Landing: landing})
+		notes = append(notes, RootNote{Root: d.Root, Note: note})
 	}
 	done, err := s.repo.UpdateTask(context.WithoutCancel(ctx), id, func(t domain.Task) (domain.Task, []domain.Event, error) {
+		if landed {
+			return t.Deliver(landings, s.env.Now())
+		}
 		return t.Land(landings, s.env.Now())
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	if s.after != nil {
+	if s.after != nil && !landed {
 		s.after(context.WithoutCancel(ctx), done)
 	}
 	return Result{Task: task.ViewOfTask(done), Note: JoinNotes(notes)}, nil
+}
+
+func (s *Service) deliveryTarget(ctx context.Context) domain.DeliveryStage {
+	if s.targets == nil {
+		return domain.DefaultDeliveryTarget
+	}
+	return s.targets.DeliveryTarget(ctx)
 }
 
 func (s *Service) claim(id domain.TaskID) bool {

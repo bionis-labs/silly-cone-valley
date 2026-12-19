@@ -21,7 +21,7 @@ const view = (extra: Partial<Omit<World, "roster">> = {}): FloorView => floorOf(
 const deskOf = (v: FloorView, id: string): Desk => v.desks.find((desk) => desk.personaId === id)!;
 
 const receipt = (taskId: string, verdict: string, when: string, seq = 10): AnyEvent => ({ seq, type: "receipt.recorded", v: 1, at: when, data: { task_id: taskId, receipt_id: "r", gate: "checks", profile: "p", commit: "c", verdict } });
-const landed = (taskId: string, when: string, seq = 11): AnyEvent => ({ seq, type: "task.landed", v: 1, at: when, data: { task_id: taskId, landings: [{ root: "r", branch: "b", pull_request: "", compare: "" }] } });
+const landed = (taskId: string, when: string, seq = 11): AnyEvent => ({ seq, type: "task.landed", v: 1, at: when, data: { task_id: taskId, landings: [{ root: "r", branch: "b", pushed: true, pull_request: "", compare: "" }] } });
 const verified = (taskId: string, when: string, seq = 12): AnyEvent => ({ seq, type: "task.verified", v: 1, at: when, data: { task_id: taskId, commit: "c", profile: "p" } });
 const merged = (taskId: string, when: string, seq = 13): AnyEvent => ({ seq, type: "task.merged", v: 1, at: when, data: { task_id: taskId, goal_id: "g", commit: "c" } });
 

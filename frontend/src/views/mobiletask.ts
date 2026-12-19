@@ -5,6 +5,8 @@ import { taskNeedText } from "../goalmodel.ts";
 import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { confirmed } from "./confirmdialog.ts";
+import { deliverySteps } from "./deliverysteps.ts";
+import { defaultDeliveryTarget } from "../deliverymodel.ts";
 import { createActions, notDone } from "./shared.ts";
 import { emptyState, toast } from "./ui.ts";
 
@@ -42,17 +44,18 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     const buttons: HTMLElement[] = [];
     if (task.attention === "approve" || (task.state === "verified" && task.goal_id === "")) {
       buttons.push(
-        act(
-          "Approve",
-          async () => {
-            const approved = await confirmed(approveTask(task.id), store, () => heading);
+        deliverySteps({
+          current: null,
+          preferred: store.github?.delivery ?? defaultDeliveryTarget,
+          act: (label, work, done, names) => act(label, work, done, names.classes ?? ""),
+          idPrefix: "mobile-deliver",
+          run: async (stage) => {
+            const approved = await confirmed(approveTask(task.id, stage), store, () => heading);
             if (approved === null) return notDone;
-            toast(approved.note === "" ? "The task was approved." : approved.note);
+            if (approved.note !== "") toast(approved.note);
             return null;
           },
-          "The task was approved.",
-          "primary",
-        ),
+        }),
       );
     }
     if (task.attention === "frozen") buttons.push(act("Unfreeze", () => moveTask("unfreeze", task.id), "The task is unfrozen.", "primary"));

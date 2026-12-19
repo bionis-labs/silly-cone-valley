@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/land"
 )
 
 var (
@@ -72,4 +73,7 @@ type Observer interface {
 
 type PushPolicy interface {
 	ShipPullRequestWork(ctx context.Context) bool
+	DeliveryTarget(ctx context.Context) domain.DeliveryStage
 }
+
+type PullRequests = land.PullRequests

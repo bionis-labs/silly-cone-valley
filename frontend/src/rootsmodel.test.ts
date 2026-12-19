@@ -9,7 +9,7 @@ import { projectAt, rootAt } from "./testing/floorkit.ts";
 
 const one = projectAt("p", "Demo", rootAt("/code/api", "main", "api"));
 const three = projectAt("p", "Demo", rootAt("/code/api", "main", "api"), rootAt("/code/web", "dev", "web"), rootAt("/code/docs", "main", "docs"));
-const landing = (root: string, pull_request: string, compare = "") => ({ root, branch: "scv/t1", pull_request, compare });
+const landing = (root: string, pull_request: string, compare = "") => ({ root, branch: "scv/t1", pushed: true, pull_request, compare });
 
 test("the home root is the first, and a project's place names it and counts the others", () => {
   assert.equal(homeOf(three)?.id, "api");
@@ -52,11 +52,11 @@ test("a label names its root only when there are several", () => {
 
 test("the push card says which roots are pushed, and one root reads as before", () => {
   const single = { branch: "scv/t1", commit: "c1c1c1c1c1c1c1c1", delivery: [{ root: "api", commit: "c1", tree: "t" }] };
-  assert.equal(pushIntro(single), "Every check passed on c1c1c1c1c1c1. Approving pushes scv/t1 to origin and opens a draft pull request that lists the contract and the check results.");
+  assert.equal(pushIntro(single), "Every check passed on c1c1c1c1c1c1. Pick how far to take scv/t1: keep it here, push it to origin, or open a pull request that lists the contract and the check results.");
   const several = { ...single, delivery: [{ root: "api", commit: "a1", tree: "t" }, { root: "web" }, { root: "docs", commit: "d1", tree: "t" }] };
-  assert.equal(pushIntro(several), "Every check passed. Approving pushes scv/t1 to origin in api and docs and opens a draft pull request in each that lists the contract and the check results.");
-  assert.equal(shipPushText(["api"]), "Approving pushes this branch to origin and opens one draft pull request that lists every task and its checks.");
-  assert.equal(shipPushText(["api", "web", "docs"]), "Approving pushes this branch to origin in api, web and docs and opens one draft pull request in each that lists every task and its checks.");
+  assert.equal(pushIntro(several), "Every check passed. Pick how far to take scv/t1 in api and docs: keep it here, push it to origin, or open a pull request in each that lists the contract and the check results.");
+  assert.equal(shipPushText(["api"]), "Pick how far to take this branch: keep it here, push it to origin, or open one pull request that lists every task and its checks.");
+  assert.equal(shipPushText(["api", "web", "docs"]), "Pick how far to take this branch in api, web and docs: keep it here, push it to origin, or open one pull request in each that lists every task and its checks.");
   assert.deepEqual(pushLines(three.roots, ["api", "docs"], "scv/goal-1").map((line) => `${line.root}: ${line.text}`), [
     "api: Pushes scv/goal-1 to the remote origin of /code/api, with a draft pull request into main.",
     "web: Unchanged. Nothing is pushed to the remote origin of /code/web.",
@@ -125,7 +125,7 @@ test("a folder root reads changed in place with what changed, never as a commit,
     ["api", true, "Pushes scv/t1 to the remote origin of /code/api, with a draft pull request into main."],
     ["notes", false, "Not pushed: a folder. Its files are changed in place in /home/me/notes."],
   ]);
-  assert.equal(pushIntro({ ...task, commit: "" }), "Every check passed. Approving pushes scv/t1 to origin in api and opens a draft pull request in each that lists the contract and the check results.");
+  assert.equal(pushIntro({ ...task, commit: "" }), "Every check passed. Pick how far to take scv/t1 in api: keep it here, push it to origin, or open a pull request in each that lists the contract and the check results.");
   assert.equal(inPlaceText(["notes"]), "The folder notes was changed in place. Nothing in it is pushed.");
   assert.equal(planStartText(roots.slice(1)), "Approving creates these tasks and starts every one that is ready. They change the files of the folder in place, several at a time, and nothing is pushed.");
   assert.equal(planStartText(roots.slice(0, 1)), "Approving creates these tasks and starts every one that is ready. Each runs in its own git worktree, so the team's work stays off your current branch.");
@@ -137,11 +137,12 @@ test("a folder root reads changed in place with what changed, never as a commit,
   assert.equal(homeLabel(projectAt("p", "Demo", ...roots)), "main");
 });
 
-test("the feed line counts the draft pull requests that were opened", () => {
+test("the feed line says whether the work was kept here, pushed, or pushed with pull requests", () => {
   assert.equal(pushedFeedText([]), "Finished in place, with nothing to push");
+  assert.equal(pushedFeedText([{ ...landing("api", ""), pushed: false }]), "Committed locally");
   assert.equal(pushedFeedText([landing("api", "")]), "Pushed");
-  assert.equal(pushedFeedText([landing("api", "https://x/1"), landing("web", "")]), "Pushed with a draft pull request");
-  assert.equal(pushedFeedText([landing("api", "https://x/1"), landing("web", "https://x/2")]), "Pushed with 2 draft pull requests");
+  assert.equal(pushedFeedText([landing("api", "https://x/1"), landing("web", "")]), "Pushed with a pull request");
+  assert.equal(pushedFeedText([landing("api", "https://x/1"), landing("web", "https://x/2")]), "Pushed with 2 pull requests");
 });
 
 test("a folder's name is the last part of its path, whatever the separators", () => {

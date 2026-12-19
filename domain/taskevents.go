@@ -207,6 +207,16 @@ func (TaskLanded) EventName() string { return "task.landed" }
 
 func (e TaskLanded) OccurredAt() time.Time { return e.At }
 
+type TaskDelivered struct {
+	TaskScope
+	Landings []RootLanding
+	At       time.Time
+}
+
+func (TaskDelivered) EventName() string { return "task.delivered" }
+
+func (e TaskDelivered) OccurredAt() time.Time { return e.At }
+
 type TaskFrozen struct {
 	TaskScope
 	Reason string

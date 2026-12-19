@@ -269,12 +269,21 @@ func (s *Server) sendGoalBack(ctx context.Context, p sendBackPayload) (any, erro
 	return toGoalDTO(view), nil
 }
 
-func (s *Server) shipGoal(ctx context.Context, p goalRef) (any, error) {
+type shipPayload struct {
+	GoalID string `json:"goal_id"`
+	Stage  string `json:"stage"`
+}
+
+func (s *Server) shipGoal(ctx context.Context, p shipPayload) (any, error) {
 	goalID, err := domain.ParseGoalID(p.GoalID)
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.opts.Integrate.Ship(ctx, goalID)
+	stage, err := s.deliveryStageOf(ctx, p.Stage)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.opts.Integrate.Ship(ctx, goalID, stage)
 	if err != nil {
 		return nil, err
 	}
@@ -289,17 +298,11 @@ func (s *Server) openGoalLink(ctx context.Context, p goalLinkPayload) (any, erro
 	return none{}, s.opts.Goal.OpenLink(ctx, p.GoalID, p.Root, p.Link)
 }
 
-type goalRootPayload struct {
-	GoalID string `json:"goal_id"`
-	Root   string `json:"root"`
-}
-
-func (s *Server) readyGoalPullRequest(ctx context.Context, p goalRootPayload) (any, error) {
-	return none{}, s.opts.Goal.ReadyPullRequest(ctx, p.GoalID, p.Root)
-}
-
-func (s *Server) mergeGoalPullRequest(ctx context.Context, p goalRootPayload) (any, error) {
-	return none{}, s.opts.Goal.MergePullRequest(ctx, p.GoalID, p.Root)
+func (s *Server) deliveryStageOf(ctx context.Context, raw string) (domain.DeliveryStage, error) {
+	if raw == "" {
+		return s.opts.PullWatch.DeliveryTarget(ctx), nil
+	}
+	return domain.ParseDeliveryStage(raw)
 }
 
 type pullRequestDTO struct {

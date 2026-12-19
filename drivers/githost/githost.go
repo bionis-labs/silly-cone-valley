@@ -143,14 +143,30 @@ func (h *Host) Land(ctx context.Context, req task.LandRequest) (task.LandResult,
 	}
 	compare := compareURL(remote.stdout, req.Base, branch)
 	pullRequest, note := req.PullRequest, ""
-	if pullRequest == "" {
-		pullRequest, note = h.openPullRequest(ctx, req, branch, repo)
+	if req.Stage.HasPullRequest() {
+		pullRequest, note = h.reachPullRequest(ctx, req, branch, repo)
 	}
-	landing, err := domain.ParseLanding(branch, pullRequest, compare)
+	landing, err := domain.ParseLanding(branch, true, pullRequest, compare)
 	if err != nil {
 		return task.LandResult{}, err
 	}
 	return task.LandResult{Landing: landing, Note: note}, nil
+}
+
+func (h *Host) reachPullRequest(ctx context.Context, req task.LandRequest, branch domain.Branch, repo string) (pullRequest, note string) {
+	pullRequest, note = req.PullRequest, ""
+	if pullRequest == "" {
+		pullRequest, note = h.openPullRequest(ctx, req, branch, repo)
+	}
+	if pullRequest == "" || req.Stage != domain.StageOpenPR {
+		return pullRequest, note
+	}
+	if phase, err := h.PullRequestPhase(ctx, pullRequest); err == nil && phase == string(domain.PullPhaseDraft) {
+		if err := h.MarkPullRequestReady(ctx, pullRequest); err != nil {
+			return pullRequest, "The pull request is still a draft: it could not be marked ready.\n\n" + err.Error()
+		}
+	}
+	return pullRequest, note
 }
 
 func (h *Host) openPullRequest(ctx context.Context, req task.LandRequest, branch domain.Branch, repo string) (pullRequest, note string) {
@@ -167,10 +183,14 @@ func (h *Host) openPullRequest(ctx context.Context, req task.LandRequest, branch
 	if len(body) > maxBodyBytes {
 		body = strings.ToValidUTF8(body[:maxBodyBytes], "")
 	}
-	create := append([]string{"pr", "create", "--draft", "--head", branch.String(), "--base", req.Base.String(), "--title", req.Title, "--body-file", "-"}, scope...)
-	created, err := h.command(ctx, repo, gh, body, create...)
+	create, kind := []string{"pr", "create"}, "pull request"
+	if req.Stage == domain.StageDraftPR {
+		create, kind = append(create, "--draft"), "draft pull request"
+	}
+	create = append(create, "--head", branch.String(), "--base", req.Base.String(), "--title", req.Title, "--body-file", "-")
+	created, err := h.command(ctx, repo, gh, body, append(create, scope...)...)
 	if err != nil {
-		return "", "The branch is pushed. The draft pull request could not be opened.\n\n" + err.Error()
+		return "", "The branch is pushed. The " + kind + " could not be opened.\n\n" + err.Error()
 	}
 	lines := strings.Split(created.stdout, "\n")
 	for i := len(lines) - 1; i >= 0; i-- {

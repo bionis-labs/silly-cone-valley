@@ -158,6 +158,7 @@ type rootSubjectPayload struct {
 type rootLandingPayload struct {
 	Root        string `json:"root"`
 	Branch      string `json:"branch"`
+	Pushed      bool   `json:"pushed,omitzero"`
 	PullRequest string `json:"pull_request"`
 	Compare     string `json:"compare"`
 }
@@ -165,7 +166,7 @@ type rootLandingPayload struct {
 func rootLandingPayloads(landings []domain.RootLanding) []rootLandingPayload {
 	out := make([]rootLandingPayload, len(landings))
 	for i, l := range landings {
-		out[i] = rootLandingPayload{Root: l.Root.String(), Branch: l.Landing.Branch().String(), PullRequest: l.Landing.PullRequest(), Compare: l.Landing.Compare()}
+		out[i] = rootLandingPayload{Root: l.Root.String(), Branch: l.Landing.Branch().String(), Pushed: l.Landing.Pushed(), PullRequest: l.Landing.PullRequest(), Compare: l.Landing.Compare()}
 	}
 	return out
 }
@@ -184,7 +185,7 @@ func rootLandings(payloads []rootLandingPayload) ([]domain.RootLanding, error) {
 		if err != nil {
 			return nil, err
 		}
-		landing, err := domain.ParseLanding(branch, p.PullRequest, p.Compare)
+		landing, err := domain.ParseLanding(branch, p.Pushed, p.PullRequest, p.Compare)
 		if err != nil {
 			return nil, err
 		}
@@ -419,6 +420,8 @@ func encodeWorkEvent(e domain.Event) (any, bool) {
 		return taskVerifiedPayload{task, e.Commit, string(e.Review)}, true
 	case domain.TaskLanded:
 		return taskLandedPayload{task, rootLandingPayloads(e.Landings)}, true
+	case domain.TaskDelivered:
+		return taskLandedPayload{task, rootLandingPayloads(e.Landings)}, true
 	case domain.TaskFrozen:
 		return taskFrozenPayload{task, e.Reason}, true
 	case domain.TaskBreakerTripped:
@@ -453,6 +456,7 @@ var workDecoders = map[string]decoder{
 	"task.verified":            decodeTask(taskVerified),
 	"task.review_set":          decodeTask(taskReviewSet),
 	"task.landed":              decodeTask(taskLanded),
+	"task.delivered":           decodeTask(taskDelivered),
 	"task.frozen":              decodeTask(taskFrozen),
 	"task.breaker_tripped":     decodeTask(taskBreakerTripped),
 	"task.unfrozen": decodeTask(func(_ taskPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {
@@ -679,6 +683,14 @@ func taskCheckStalled(p taskCheckStalledPayload, s domain.TaskScope, at time.Tim
 
 func taskVerified(p taskVerifiedPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {
 	return domain.TaskVerified{TaskScope: s, Commit: p.Commit, Review: domain.ReviewLevel(p.Review), At: at}, nil
+}
+
+func taskDelivered(p taskLandedPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {
+	landings, err := rootLandings(p.Landings)
+	if err != nil {
+		return nil, err
+	}
+	return domain.TaskDelivered{TaskScope: s, Landings: landings, At: at}, nil
 }
 
 func taskReviewSet(p taskReviewSetPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {

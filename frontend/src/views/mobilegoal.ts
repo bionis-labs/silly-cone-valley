@@ -1,13 +1,15 @@
-import { approveGoal, cancelGoal, fetchGoal, isGone, messageOf, replanGoal, sendBackGoal, shipGoal, stopAutoApproval, type Goal, type GoalDetail } from "../api.ts";
+import { approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, isGone, messageOf, replanGoal, sendBackGoal, shipGoal, stopAutoApproval, type Goal, type GoalDetail, type PullRequestInfo } from "../api.ts";
 import { chip, h, type Child } from "../dom.ts";
 import { cancelQuestion, countText, goalStateLabel, goalStateTone, goalTaskStateLabel, goalTitle, shipIntro } from "../goalmodel.ts";
 import { heldUntil } from "../holdmodel.ts";
 import { markdownBody } from "../markdown.ts";
 import { routeHref } from "../mobilemodel.ts";
-import { planStartText, pushLines, shipPushText } from "../rootsmodel.ts";
+import { planStartText, pushedLinesOf, pushLines, shipPushText } from "../rootsmodel.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { confirmed } from "./confirmdialog.ts";
+import { deliverySteps } from "./deliverysteps.ts";
+import { defaultDeliveryTarget, hasStepsLeft, stageOfLanding, stageOfLandings, stageStatus } from "../deliverymodel.ts";
 import { createActions, holdCountdown, notDone, pushList, startHoldTicker } from "./shared.ts";
 import { toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
@@ -24,6 +26,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), problem, body);
   const loads = new Latest();
   let detail: GoalDetail | null = null;
+  let pulls: PullRequestInfo[] = [];
   let missing = false;
   let note = "";
   let sending = false;
@@ -50,6 +53,10 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
     }
     window.clearTimeout(planPoll);
     const goal = detail?.goal;
+    if (goal !== undefined && goal.state === "shipped" && !goal.published && goal.landings.some((landing) => landing.pull_request !== "")) {
+      const fresh = await fetchGoalPullRequests(id).catch(() => null);
+      if (fresh !== null) pulls = fresh;
+    } else pulls = [];
     if (goal !== undefined && goal.state === "planning" && goal.problem === "" && !goal.answered) planPoll = window.setTimeout(() => void load(), PLAN_POLL_MS);
     render();
   }
@@ -146,6 +153,34 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
     ].filter((child): child is HTMLElement => child !== null);
   };
 
+  const deliveryButtons = (goal: Goal, current: ReturnType<typeof stageOfLandings>) =>
+    deliverySteps({
+      current,
+      preferred: store.github?.delivery ?? defaultDeliveryTarget,
+      act: (label, work, done, names) => act(label, work, done, names.classes ?? ""),
+      idPrefix: "mobile-ship",
+      run: async (stage) => {
+        const shipped = await confirmed(shipGoal(goal.id, stage), store, () => heading);
+        if (shipped === null) return notDone;
+        if (shipped.note !== "") toast(shipped.note);
+        return null;
+      },
+    });
+
+  const shippedPanel = (goal: Goal): HTMLElement[] => {
+    const current = stageOfLandings(goal.landings, pulls);
+    const phases = new Map(pulls.map((info) => [info.root, info.phase]));
+    const lines: HTMLElement[] = pushedLinesOf(goal.landings).flatMap((line, i) => {
+      const landing = goal.landings[i]!;
+      const stage = stageOfLanding(landing, phases.get(landing.root));
+      const text: HTMLElement = h("p", { class: "mobile-note" }, line.text);
+      if (line.pullRequest === "") return [text];
+      const status: HTMLElement = h("p", { class: "chips" }, chip(stageStatus[stage], stage === "merged" ? "ok" : "live"), h("a", { href: line.pullRequest, target: "_blank", rel: "noreferrer" }, line.pullLabel));
+      return [text, status];
+    });
+    return hasStepsLeft(current) ? [...lines, h("div", { class: "actions mobile-decide" }, deliveryButtons(goal, current))] : lines;
+  };
+
   const shipPanel = (goal: Goal, d: GoalDetail): HTMLElement[] => {
     const card = d.ship;
     const files = card?.diff;
@@ -158,17 +193,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
       h(
         "div",
         { class: "actions mobile-decide" },
-        act(
-          "Approve push",
-          async () => {
-            const shipped = await confirmed(shipGoal(goal.id), store, () => heading);
-            if (shipped === null) return notDone;
-            toast(shipped.note === "" ? "The goal was pushed." : shipped.note);
-            return null;
-          },
-          "The goal was pushed.",
-          "primary",
-        ),
+        deliveryButtons(goal, null),
         cancelControl(goal),
       ),
     ].filter((child): child is HTMLElement => child !== null);
@@ -202,6 +227,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
       parts.push(cancelControl(goal));
     } else if (goal.state === "proposed") parts.push(...planPanel(goal));
     else if (goal.state === "ready_to_ship") parts.push(...shipPanel(goal, d));
+    else if (goal.state === "shipped" && !goal.published) parts.push(...shippedPanel(goal));
     if (goal.state === "running" || goal.state === "ready_to_ship" || goal.state === "shipped") parts.push(h("h2", {}, countText(d.tasks.length, "task", "tasks")), tasksList(d));
     if (goal.state === "running") parts.push(cancelControl(goal));
     return parts;

@@ -345,6 +345,7 @@ func toFolderChangesDTO(c *domain.FolderChanges) *folderChangesDTO {
 type landingDTO struct {
 	Root        string `json:"root"`
 	Branch      string `json:"branch"`
+	Pushed      bool   `json:"pushed"`
 	PullRequest string `json:"pull_request"`
 	Compare     string `json:"compare"`
 }
@@ -511,8 +512,17 @@ func (s *Server) stopTask(ctx context.Context, p taskRef) (any, error) {
 	return toTaskDTO(view), nil
 }
 
-func (s *Server) approveTask(ctx context.Context, p taskRef) (any, error) {
-	result, err := s.opts.Land.Approve(ctx, p.TaskID)
+type approvePayloadTask struct {
+	TaskID string `json:"task_id"`
+	Stage  string `json:"stage"`
+}
+
+func (s *Server) approveTask(ctx context.Context, p approvePayloadTask) (any, error) {
+	stage, err := s.deliveryStageOf(ctx, p.Stage)
+	if err != nil {
+		return nil, err
+	}
+	result, err := s.opts.Land.Approve(ctx, p.TaskID, stage)
 	if err != nil {
 		return nil, err
 	}
@@ -527,6 +537,21 @@ type openLinkPayload struct {
 
 func (s *Server) openLink(ctx context.Context, p openLinkPayload) (any, error) {
 	return none{}, s.opts.Task.OpenLink(ctx, p.TaskID, p.Root, p.Link)
+}
+
+func (s *Server) taskPullRequests(w http.ResponseWriter, r *http.Request) {
+	views, err := s.opts.Land.PullRequests(r.Context(), r.PathValue("id"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	out := make([]pullRequestDTO, 0, len(views))
+	for _, v := range views {
+		out = append(out, pullRequestDTO{Root: v.Root, Address: v.Address, Phase: v.Phase})
+	}
+	writeJSON(w, http.StatusOK, struct {
+		PullRequests []pullRequestDTO `json:"pull_requests"`
+	}{out})
 }
 
 func landedDTO(r land.Result) approveDTO { return approveDTO{Task: toTaskDTO(r.Task), Note: r.Note} }

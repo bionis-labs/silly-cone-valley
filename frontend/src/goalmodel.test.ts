@@ -356,7 +356,7 @@ test("every goal event updates the goal list the way the engine records it", () 
   goals = applyGoalEvent(goals, event("goal.ready", { goal_id: "g1" })).goals;
   assert.equal(goals[0].state, "ready_to_ship");
 
-  const landings = [{ root: "r", branch: "scv/goal-g1", pull_request: "", compare: "https://github.com/o/r/compare/main...x" }, { root: "web", branch: "scv/goal-g1", pull_request: "https://github.com/o/web/pull/2", compare: "" }];
+  const landings = [{ root: "r", branch: "scv/goal-g1", pushed: true, pull_request: "", compare: "https://github.com/o/r/compare/main...x" }, { root: "web", branch: "scv/goal-g1", pushed: true, pull_request: "https://github.com/o/web/pull/2", compare: "" }];
   goals = applyGoalEvent(goals, event("goal.shipped", { goal_id: "g1", landings })).goals;
   assert.deepEqual([goals[0].state, goals[0].landings], ["shipped", landings]);
 
@@ -388,7 +388,7 @@ test("a goal that was published is shipped and has no pull request and no compar
 });
 
 test("a goal that was pushed is labelled Pushed and is not published, and a published one never says pushed", () => {
-  const pushed = applyGoalEvent([goal()], event("goal.shipped", { goal_id: "g1", landings: [{ root: "r", branch: "b", pull_request: "", compare: "https://github.com/o/r/compare/main...b" }] })).goals[0];
+  const pushed = applyGoalEvent([goal()], event("goal.shipped", { goal_id: "g1", landings: [{ root: "r", branch: "b", pushed: true, pull_request: "", compare: "https://github.com/o/r/compare/main...b" }] })).goals[0];
 
   assert.deepEqual([pushed.published, goalStateLabel(pushed)], [false, "Pushed"]);
   assert.equal(goalStateLabel(goal({ state: "shipped", published: true })), "Published");

@@ -158,7 +158,7 @@ func TestRestoreTask_RefusesAnUnknownKindAndAKindOnAStandaloneTask(t *testing.T)
 
 func landingFor(t *testing.T, branch domain.Branch) []domain.RootLanding {
 	t.Helper()
-	l, err := domain.ParseLanding(branch, "", "")
+	l, err := domain.ParseLanding(branch, true, "", "")
 	require.NoError(t, err)
 	return inRepo(l)
 }

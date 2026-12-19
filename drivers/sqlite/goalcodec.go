@@ -116,6 +116,8 @@ func encodeGoalEvent(e domain.Event) (any, bool) {
 			return goal, true
 		case domain.GoalShipped:
 			return goalShippedPayload{goal, rootLandingPayloads(e.Landings)}, true
+		case domain.GoalDelivered:
+			return goalShippedPayload{goal, rootLandingPayloads(e.Landings)}, true
 		}
 		return nil, false
 	}
@@ -152,7 +154,8 @@ var goalDecoders = map[string]decoder{
 	"goal.ready": decodeGoal(func(_ goalPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
 		return domain.GoalReady{GoalScope: s, At: at}, nil
 	}),
-	"goal.shipped": decodeGoal(goalShipped),
+	"goal.shipped":   decodeGoal(goalShipped),
+	"goal.delivered": decodeGoal(goalDelivered),
 	"goal.published": decodeGoal(func(_ goalPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
 		return domain.GoalPublished{GoalScope: s, At: at}, nil
 	}),
@@ -250,6 +253,14 @@ func goalShipped(p goalShippedPayload, s domain.GoalScope, at time.Time) (domain
 		return nil, fmt.Errorf("landings: %w", err)
 	}
 	return domain.GoalShipped{GoalScope: s, Landings: landings, At: at}, nil
+}
+
+func goalDelivered(p goalShippedPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
+	landings, err := rootLandings(p.Landings)
+	if err != nil {
+		return nil, fmt.Errorf("landings: %w", err)
+	}
+	return domain.GoalDelivered{GoalScope: s, Landings: landings, At: at}, nil
 }
 
 func goalTaskCreated(p goalTaskCreatedPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {

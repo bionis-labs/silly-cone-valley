@@ -71,7 +71,11 @@ func nonEmpty(raw []byte) []byte {
 }
 
 func (s *Server) shipFacts(ctx context.Context, req commandRequest) (domain.GuardFacts, domain.ConfirmFacts, error) {
-	p, err := payloadOf[goalRef](req)
+	p, err := payloadOf[shipPayload](req)
+	if err != nil {
+		return domain.GuardFacts{}, domain.ConfirmFacts{}, err
+	}
+	stage, err := s.deliveryStageOf(ctx, p.Stage)
 	if err != nil {
 		return domain.GuardFacts{}, domain.ConfirmFacts{}, err
 	}
@@ -79,11 +83,15 @@ func (s *Server) shipFacts(ctx context.Context, req commandRequest) (domain.Guar
 	if err != nil {
 		return domain.GuardFacts{}, domain.ConfirmFacts{}, err
 	}
-	return domain.GuardFacts{}, domain.ConfirmFacts{Project: s.projectName(ctx, view.Project), Branch: view.Branch, Brief: view.Brief, Roots: view.ShipRoots, Folders: view.FolderRoots}, nil
+	return domain.GuardFacts{}, domain.ConfirmFacts{Project: s.projectName(ctx, view.Project), Branch: view.Branch, Brief: view.Brief, Roots: view.ShipRoots, Folders: view.FolderRoots, Stage: stage}, nil
 }
 
 func (s *Server) taskFacts(ctx context.Context, req commandRequest) (domain.GuardFacts, domain.ConfirmFacts, error) {
-	p, err := payloadOf[taskRef](req)
+	p, err := payloadOf[approvePayloadTask](req)
+	if err != nil {
+		return domain.GuardFacts{}, domain.ConfirmFacts{}, err
+	}
+	stage, err := s.deliveryStageOf(ctx, p.Stage)
 	if err != nil {
 		return domain.GuardFacts{}, domain.ConfirmFacts{}, err
 	}
@@ -92,7 +100,7 @@ func (s *Server) taskFacts(ctx context.Context, req commandRequest) (domain.Guar
 		return domain.GuardFacts{}, domain.ConfirmFacts{}, err
 	}
 	roots, folders := changedRoots(view.Delivery)
-	return domain.GuardFacts{}, domain.ConfirmFacts{Task: view.Title, Roots: roots, Folders: folders}, nil
+	return domain.GuardFacts{}, domain.ConfirmFacts{Task: view.Title, Roots: roots, Folders: folders, Stage: stage}, nil
 }
 
 func (s *Server) projectName(ctx context.Context, id string) string {

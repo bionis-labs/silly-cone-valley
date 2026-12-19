@@ -295,7 +295,7 @@ func TestOpenLink_OpensTheRecordedPullRequestOrCompareAddressOfAShippedGoalAndNo
 	require.ErrorIs(t, r.svc.OpenLink(t.Context(), approved.ID, "repo", "pull_request"), domain.ErrConflict, "a goal that was not shipped has no address")
 	stored, err := r.store.GetGoal(t.Context(), goalID)
 	require.NoError(t, err)
-	landing, err := domain.ParseLanding(stored.Branch(), "https://github.com/o/r/pull/9", "")
+	landing, err := domain.ParseLanding(stored.Branch(), true, "https://github.com/o/r/pull/9", "")
 	require.NoError(t, err)
 	_, err = r.store.UpdateGoal(t.Context(), goalID, func(g domain.Goal) (domain.Goal, []domain.Event, error) {
 		return g.Ship([]domain.RootLanding{{Root: "repo", Landing: landing}}, at)

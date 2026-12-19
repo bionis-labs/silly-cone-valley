@@ -98,7 +98,7 @@ func (l *lander) Land(_ context.Context, req task.LandRequest) (task.LandResult,
 	if err != nil {
 		return task.LandResult{}, err
 	}
-	landing, perr := domain.ParseLanding(req.Task.Branch(), "https://github.com/o/r/pull/9", "https://github.com/o/r/compare/main...x")
+	landing, perr := domain.ParseLanding(req.Task.Branch(), true, "https://github.com/o/r/pull/9", "https://github.com/o/r/compare/main...x")
 	if perr != nil {
 		return task.LandResult{}, perr
 	}
@@ -155,7 +155,7 @@ func newRigSaying(t *testing.T, claimed, gateSummary string) *rig {
 func TestApprove_PushesTheVerifiedCommitWithTheContractAsTheBodyAndRecordsTheLanding(t *testing.T) {
 	r := newRig(t)
 
-	got, err := r.svc.Approve(t.Context(), taskUID)
+	got, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, "done", got.Task.State)
@@ -179,7 +179,7 @@ func TestApprove_TellsTheAfterLandHookWithTheDoneTask(t *testing.T) {
 	var seen []domain.TaskState
 	r.svc.AfterLand(func(_ context.Context, landed domain.Task) { seen = append(seen, landed.State()) })
 
-	_, err := r.svc.Approve(t.Context(), taskUID)
+	_, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, []domain.TaskState{domain.TaskStateDone}, seen)
@@ -188,7 +188,7 @@ func TestApprove_TellsTheAfterLandHookWithTheDoneTask(t *testing.T) {
 func TestApprove_ThePullRequestBodyTellsTheReviewerWhatWasAskedWhatWasClaimedAndWhatPassed(t *testing.T) {
 	r := newRig(t)
 
-	_, err := r.svc.Approve(t.Context(), taskUID)
+	_, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.NoError(t, err)
 	body := r.lander.reqs[0].Body
@@ -206,7 +206,7 @@ func TestApprove_OnlyAVerifiedTaskCanBePushed(t *testing.T) {
 	_, err := r.store.UpdateTask(t.Context(), r.task.ID(), func(current domain.Task) (domain.Task, []domain.Event, error) { return current.Cancel(at) })
 	require.NoError(t, err)
 
-	_, err = r.svc.Approve(t.Context(), taskUID)
+	_, err = r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.Empty(t, r.lander.reqs)
@@ -216,13 +216,13 @@ func TestApprove_AFailedPushLeavesTheTaskVerifiedSoTheOwnerCanTryAgain(t *testin
 	r := newRig(t)
 	r.lander.err = errors.New("remote rejected the push")
 
-	_, err := r.svc.Approve(t.Context(), taskUID)
+	_, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.ErrorContains(t, err, "remote rejected the push")
 	stored, _ := r.store.GetTask(t.Context(), r.task.ID())
 	require.Equal(t, domain.TaskStateVerified, stored.State())
 	r.lander.err = nil
-	_, err = r.svc.Approve(t.Context(), taskUID)
+	_, err = r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 	require.NoError(t, err)
 }
 
@@ -231,10 +231,10 @@ func TestApprove_ADoubleClickPushesOnce(t *testing.T) {
 	r.lander.gate = make(chan struct{})
 	r.lander.entered = make(chan struct{}, 2)
 	done := make(chan error, 1)
-	go func() { _, err := r.svc.Approve(t.Context(), taskUID); done <- err }()
+	go func() { _, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR); done <- err }()
 	<-r.lander.entered
 	second := make(chan error, 1)
-	go func() { _, err := r.svc.Approve(t.Context(), taskUID); second <- err }()
+	go func() { _, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR); second <- err }()
 
 	select {
 	case err := <-second:
@@ -246,16 +246,17 @@ func TestApprove_ADoubleClickPushesOnce(t *testing.T) {
 	close(r.lander.gate)
 	require.NoError(t, <-done)
 	require.Len(t, r.lander.reqs, 1)
-	_, again := r.svc.Approve(t.Context(), taskUID)
-	require.ErrorIs(t, again, domain.ErrConflict, "a done task has nothing left to push")
+	_, again := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
+	require.NoError(t, again)
+	require.Len(t, r.lander.reqs, 1, "a done task already at that stage has nothing left to push")
 }
 
 func TestApprove_RefusesBadAndUnknownIds(t *testing.T) {
 	r := newRig(t)
 
-	_, err := r.svc.Approve(t.Context(), "nope")
+	_, err := r.svc.Approve(t.Context(), "nope", domain.StageDraftPR)
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	_, err = r.svc.Approve(t.Context(), "00000000-0000-4000-8000-0000000000ff")
+	_, err = r.svc.Approve(t.Context(), "00000000-0000-4000-8000-0000000000ff", domain.StageDraftPR)
 	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 
@@ -268,7 +269,7 @@ func TestApprove_ReceiptsOfAnEarlierCommitAreNotInTheBody(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, r.store.SaveReceipt(t.Context(), stale))
 
-	_, err = r.svc.Approve(t.Context(), taskUID)
+	_, err = r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.NotContains(t, r.lander.reqs[0].Body, "exit 1 after 9s")
@@ -279,7 +280,7 @@ func TestApprove_AgentTextIsOnlyEverShownAsCodeSoItCannotLinkEmbedMentionOrHide(
 	hostile := "[click](http://evil.example) ![beacon](http://evil.example/p.png) <!-- hidden --> @octocat other/repo#12 ``x`` end"
 	r := newRigSaying(t, hostile, hostile+" %d")
 
-	_, err := r.svc.Approve(t.Context(), taskUID)
+	_, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.NoError(t, err)
 	body := r.lander.reqs[0].Body
@@ -346,7 +347,7 @@ func TestApprove_ATaskOfAGoalIsNeverPushedOnItsOwn(t *testing.T) {
 	goal := goalOf(t, r)
 	goalTask(t, r, goal, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a77", "Part", false)
 
-	_, err := r.svc.Approve(t.Context(), "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a77")
+	_, err := r.svc.Approve(t.Context(), "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a77", domain.StageDraftPR)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.Empty(t, r.lander.reqs)
@@ -489,4 +490,29 @@ func TestBuildGoalBody_ACancelledCodeTaskWithAnEarlierPassingAttemptShowsNoRecei
 
 	require.NotContains(t, body, "first attempt")
 	require.Contains(t, body, "Not merged: the task is cancelled.")
+}
+
+func TestApprove_AtTheLocalStageKeepsTheBranchHereAndALaterApproveMovesTheDoneTaskOn(t *testing.T) {
+	r := newRig(t)
+
+	kept, err := r.svc.Approve(t.Context(), taskUID, domain.StageLocal)
+
+	require.NoError(t, err)
+	require.Equal(t, "done", kept.Task.State)
+	require.Empty(t, r.lander.reqs, "nothing is pushed at the local stage")
+	require.Len(t, kept.Task.Landings, 1)
+	require.False(t, kept.Task.Landings[0].Pushed)
+	require.Empty(t, kept.Task.Landings[0].PullRequest)
+	entries, _ := r.store.After(t.Context(), 0, 100)
+	require.IsType(t, domain.TaskLanded{}, entries[len(entries)-1].Event)
+
+	moved, err := r.svc.Approve(t.Context(), taskUID, domain.StageOpenPR)
+
+	require.NoError(t, err)
+	require.Len(t, r.lander.reqs, 1)
+	require.Equal(t, domain.StageOpenPR, r.lander.reqs[0].Stage)
+	require.True(t, moved.Task.Landings[0].Pushed)
+	require.Equal(t, "https://github.com/o/r/pull/9", moved.Task.Landings[0].PullRequest)
+	entries, _ = r.store.After(t.Context(), 0, 100)
+	require.IsType(t, domain.TaskDelivered{}, entries[len(entries)-1].Event)
 }

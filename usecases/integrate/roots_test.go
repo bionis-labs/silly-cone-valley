@@ -165,7 +165,7 @@ func TestIntegrate_ATaskHalfMergedWhoseOtherRootNowConflictsIsSentBackForThatRoo
 	require.Equal(t, domain.TaskStateDone, got.State())
 	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
 
-	shipped, err := r.svc.Ship(t.Context(), goal.ID())
+	shipped, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err, "the first merge of the home root holds work the final delivery builds on")
 	require.Equal(t, domain.GoalStateShipped, shipped.Goal.State())
@@ -180,7 +180,7 @@ func TestShip_APushThatFailsInOneRootLeavesTheGoalReadyAndTheNextShipPushesEvery
 	require.NoError(t, err)
 	r.lander.failIn = map[string]error{webRepository: errors.New("push rejected")}
 
-	_, err = r.svc.Ship(t.Context(), goal.ID())
+	_, err = r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.ErrorContains(t, err, "push rejected")
 	require.ErrorContains(t, err, "of the root web")
@@ -188,7 +188,7 @@ func TestShip_APushThatFailsInOneRootLeavesTheGoalReadyAndTheNextShipPushesEvery
 	require.Len(t, r.lander.reqs, 2, "the home root was pushed before the web root failed")
 
 	delete(r.lander.failIn, webRepository)
-	got, err := r.svc.Ship(t.Context(), goal.ID())
+	got, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, got.Goal.State())

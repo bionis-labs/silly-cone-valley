@@ -408,6 +408,17 @@ func (g Goal) Ship(landings []RootLanding, at time.Time) (Goal, []Event, error) 
 	return g, []Event{GoalShipped{GoalID: g.id, Landings: slices.Clone(landings), At: at}}, nil
 }
 
+func (g Goal) Deliver(landings []RootLanding, at time.Time) (Goal, []Event, error) {
+	if err := g.require("be delivered further", GoalStateShipped); err != nil {
+		return g, nil, err
+	}
+	if err := checkLandings(landings, g.LandingBranch, "goal"); err != nil {
+		return g, nil, err
+	}
+	g.landings = slices.Clone(landings)
+	return g, []Event{GoalDelivered{GoalScope: GoalScope{GoalID: g.id}, Landings: slices.Clone(landings), At: at}}, nil
+}
+
 func (g Goal) Cancel(at time.Time) (Goal, []Event, error) {
 	if err := g.require("be cancelled", GoalStatePlanning, GoalStateProposed, GoalStateRunning, GoalStateReadyToShip); err != nil {
 		return g, nil, err

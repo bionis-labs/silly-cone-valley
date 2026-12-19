@@ -161,6 +161,8 @@ func goalEventData(e domain.Event) (any, bool) {
 			return goalOnlyData{goal}, true
 		case domain.GoalShipped:
 			return goalShippedData{goal, landingWire(e.Landings)}, true
+		case domain.GoalDelivered:
+			return goalShippedData{goal, landingWire(e.Landings)}, true
 		}
 		return nil, false
 	}

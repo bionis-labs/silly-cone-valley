@@ -44,7 +44,7 @@ test("code done and research cancelled, ready to push: the push card says every 
   const { host, stop } = await open(detailOf({ state: "ready_to_ship" }, tasks, card([{ id: "task-a", title: "Task a" }])));
 
   const ship = host.find("section").find((node) => node.getAttribute("aria-label") === "Approve the push")!;
-  assert.ok(ship.textContent.includes("Every task is merged into scv/goal-g1. Approving pushes"));
+  assert.ok(ship.textContent.includes("Every task is merged into scv/goal-g1. Pick how far to take"));
   assert.ok(!/research|Records|published/i.test(ship.textContent), ship.textContent);
   assert.ok(chips(host).includes("1 of 2 merged, 1 cancelled"));
   assert.ok(!chips(host).some((text) => /published/.test(text)));

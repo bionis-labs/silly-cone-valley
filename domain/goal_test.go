@@ -57,7 +57,7 @@ func mustGoal(t *testing.T) domain.Goal {
 
 func goalLanding(t *testing.T, branch domain.Branch) []domain.RootLanding {
 	t.Helper()
-	landing, err := domain.ParseLanding(branch, "https://github.com/o/r/pull/2", "")
+	landing, err := domain.ParseLanding(branch, true, "https://github.com/o/r/pull/2", "")
 	require.NoError(t, err)
 	return inRepo(landing)
 }
@@ -366,7 +366,7 @@ func TestGoalEventNamesAreStable(t *testing.T) {
 	want := map[string]domain.Event{
 		"goal.submitted": domain.GoalSubmitted{}, "goal.plan_proposed": domain.GoalPlanProposed{}, "goal.plan_failed": domain.GoalPlanFailed{},
 		"goal.plan_sent_back": domain.GoalPlanSentBack{}, "goal.approved": domain.GoalApproved{}, "goal.ready": domain.GoalReady{},
-		"goal.shipped": domain.GoalShipped{}, "goal.cancelled": domain.GoalCancelled{}, "goal.replanning": domain.GoalReplanning{}, "goal.replied": domain.GoalReplied{}, "task.goal_created": domain.GoalTaskCreated{},
+		"goal.shipped": domain.GoalShipped{}, "goal.delivered": domain.GoalDelivered{}, "goal.cancelled": domain.GoalCancelled{}, "goal.replanning": domain.GoalReplanning{}, "goal.replied": domain.GoalReplied{}, "task.goal_created": domain.GoalTaskCreated{},
 		"task.merged": domain.TaskMerged{}, "task.merge_failed": domain.TaskMergeFailed{},
 	}
 	for name, event := range want {

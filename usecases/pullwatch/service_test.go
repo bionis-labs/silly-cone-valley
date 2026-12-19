@@ -217,7 +217,7 @@ func TestPoll_WatchingOffDoesNotLookAtGitHubAndForgetsTheBaseline(t *testing.T) 
 	f := start(t, pullwatch.Settings{}, observe(pull(nil)))
 	require.NoError(t, f.svc.Poll(t.Context()))
 	require.Zero(t, f.source.count())
-	_, err := f.svc.Configure(t.Context(), pullwatch.Settings{Watch: true})
+	_, err := f.svc.Configure(t.Context(), pullwatch.Settings{Watch: true, Delivery: domain.StageDraftPR})
 	require.NoError(t, err)
 	require.NoError(t, f.svc.Poll(t.Context()))
 	require.Equal(t, 1, f.source.count())
@@ -276,4 +276,20 @@ func TestFresh_OnlyWhatHappenedInTheLastTenMinutesCountsAndTheFirstLookGivesNoth
 	require.Empty(t, svc.Fresh())
 	status, _ := svc.Status(t.Context())
 	require.Len(t, status.Events, 2, "the log keeps what the window lets go")
+}
+
+func TestDelivery_IsADraftPullRequestUntilTheOwnerChoosesAnotherStopAndNeverMerged(t *testing.T) {
+	t.Parallel()
+	f := start(t, pullwatch.Settings{}, observe(pull(nil)))
+	require.Equal(t, domain.StageDraftPR, f.svc.DeliveryTarget(t.Context()))
+
+	_, err := f.svc.Configure(t.Context(), pullwatch.Settings{Delivery: domain.StageLocal})
+	require.NoError(t, err)
+	require.Equal(t, domain.StageLocal, f.svc.DeliveryTarget(t.Context()))
+
+	for _, bad := range []domain.DeliveryStage{domain.StageMerged, "elsewhere", ""} {
+		_, err := f.svc.Configure(t.Context(), pullwatch.Settings{Delivery: bad})
+		require.ErrorIs(t, err, domain.ErrInvalid, string(bad))
+	}
+	require.Equal(t, domain.StageLocal, f.svc.DeliveryTarget(t.Context()), "a refused choice changes nothing")
 }

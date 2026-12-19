@@ -228,9 +228,9 @@ func sampleLandings(t testing.TB, branch string) []domain.RootLanding {
 	t.Helper()
 	b, err := domain.ParseBranch(branch)
 	require.NoError(t, err)
-	repo, err := domain.ParseLanding(b, "https://github.com/o/r/pull/1", "https://github.com/o/r/compare/x")
+	repo, err := domain.ParseLanding(b, true, "https://github.com/o/r/pull/1", "https://github.com/o/r/compare/x")
 	require.NoError(t, err)
-	web, err := domain.ParseLanding(b, "", "https://github.com/o/web/compare/x")
+	web, err := domain.ParseLanding(b, true, "", "https://github.com/o/web/compare/x")
 	require.NoError(t, err)
 	return []domain.RootLanding{{Root: "repo", Landing: repo}, {Root: "web", Landing: web}}
 }
@@ -266,6 +266,7 @@ func sampleTaskEvents(t testing.TB) []domain.Event {
 		domain.TaskReviewSet{TaskScope: task, From: domain.ReviewFull, To: domain.ReviewLight, By: domain.ChosenByOwner, At: sampleAt},
 		domain.TaskReviewSet{TaskScope: task, From: domain.ReviewLight, To: domain.ReviewLight, By: domain.ChosenByBuilder, Consults: []domain.ConsultRecord{{Role: domain.RoleUX, Ask: "Does the \"empty\" state <say> what to do next?"}}, At: sampleAt},
 		domain.TaskLanded{TaskScope: task, Landings: sampleLandings(t, "scv/"+sampleTaskID), At: sampleAt},
+		domain.TaskDelivered{TaskScope: task, Landings: sampleLandings(t, "scv/"+sampleTaskID), At: sampleAt},
 		domain.TaskFrozen{TaskScope: task, Reason: "breaker tripped", At: sampleAt},
 		domain.TaskUnfrozen{TaskScope: task, At: sampleAt},
 		domain.TaskDeferred{TaskScope: task, At: sampleAt},
@@ -300,6 +301,7 @@ func SampleGoalEvents(t testing.TB) []domain.Event {
 		domain.GoalApproved{GoalScope: goal, TaskIDs: []domain.TaskID{sampleTaskID, sampleTaskID2}, By: domain.ApprovedByOwner, At: sampleAt},
 		domain.GoalReady{GoalScope: goal, At: sampleAt},
 		domain.GoalShipped{GoalScope: goal, Landings: sampleLandings(t, "scv/goal-"+sampleGoalID), At: sampleAt},
+		domain.GoalDelivered{GoalScope: goal, Landings: sampleLandings(t, "scv/goal-"+sampleGoalID), At: sampleAt},
 		domain.GoalCancelled{GoalScope: goal, At: sampleAt},
 		domain.GoalTaskCreated{TaskScope: task, ProjectID: sampleProjectID, GoalID: sampleGoalID, Deps: []domain.TaskID{sampleTaskID2}, Role: domain.RoleBuilder, Size: domain.SizeM, Priority: 2, Contract: domain.ContractRecord{
 			Title: "Add /version", Objective: "Serve the version.", Criteria: []string{"GET /version returns 200."}, Scope: []string{"internal/api/**"},

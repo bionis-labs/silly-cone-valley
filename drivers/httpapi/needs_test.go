@@ -188,7 +188,7 @@ func TestNeeds_AGitHubEventTheWatchSawIsANeedAndTheFirstLookIsNot(t *testing.T) 
 	red := pull
 	red.Checks = domain.ChecksFailing
 	h.pulls.looks = [][]domain.PullSight{{pull}, {red}}
-	require.Equal(t, http.StatusOK, h.command(t, "gh-needs", `{"type":"github.set","payload":{"watch":true,"host_acts":false,"personas_act":false}}`).StatusCode)
+	require.Equal(t, http.StatusOK, h.command(t, "gh-needs", `{"type":"github.set","payload":{"watch":true,"host_acts":false,"personas_act":false,"delivery":"draft_pr"}}`).StatusCode)
 
 	require.NoError(t, h.watch.Poll(t.Context()))
 	require.Empty(t, h.needs(t).Needs, "the first look is only a baseline")

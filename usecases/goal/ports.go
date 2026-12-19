@@ -79,8 +79,6 @@ type Changes interface {
 
 type PullRequests interface {
 	PullRequestPhase(ctx context.Context, address string) (string, error)
-	MarkPullRequestReady(ctx context.Context, address string) error
-	MergePullRequest(ctx context.Context, address string) error
 	PullRequestHead(ctx context.Context, address string) (domain.PullHead, error)
 	FetchCommit(ctx context.Context, repository domain.Repository, branch domain.Branch, commit domain.GitHash) error
 }

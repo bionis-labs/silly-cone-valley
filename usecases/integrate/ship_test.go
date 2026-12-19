@@ -30,7 +30,7 @@ func TestShip_PushesTheGoalBranchFromTheOwnersRepositoryWithOneDraftPullRequestA
 	r := newRig(t)
 	goal := r.readyGoal(t)
 
-	got, err := r.svc.Ship(t.Context(), goal.ID())
+	got, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, got.Goal.State())
@@ -57,7 +57,7 @@ func TestShip_AGoalOnAPullRequestPushesToThePullRequestBranchAndAsksForNoPullReq
 	r.pull = target
 	goal := r.readyGoal(t)
 
-	got, err := r.svc.Ship(t.Context(), goal.ID())
+	got, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, got.Goal.State())
@@ -73,7 +73,7 @@ func TestShip_AGoalOfItsOwnAsksForANewPullRequest(t *testing.T) {
 	r := newRig(t)
 	goal := r.readyGoal(t)
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Empty(t, r.lander.reqs[0].PullRequest)
@@ -85,7 +85,7 @@ func TestShip_TellsTheAfterShipHookWithTheShippedGoal(t *testing.T) {
 	var seen []domain.GoalState
 	r.svc.AfterShip(func(_ context.Context, shipped domain.Goal) { seen = append(seen, shipped.State()) })
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, []domain.GoalState{domain.GoalStateShipped}, seen)
@@ -96,10 +96,10 @@ func TestShip_OnlyAReadyGoalIsShippedAndNothingIsPushedOtherwise(t *testing.T) {
 	running := r.runningGoal(t, goalUID, 1)
 	r.verifiedTask(t, running, 1)
 
-	_, err := r.svc.Ship(t.Context(), running.ID())
+	_, err := r.svc.Ship(t.Context(), running.ID(), domain.StageDraftPR)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
-	_, err = r.svc.Ship(t.Context(), goalID("00000000-0000-4000-8000-0000000000ff"))
+	_, err = r.svc.Ship(t.Context(), goalID("00000000-0000-4000-8000-0000000000ff"), domain.StageDraftPR)
 	require.ErrorIs(t, err, domain.ErrNotFound)
 	require.Empty(t, r.lander.reqs)
 }
@@ -109,12 +109,12 @@ func TestShip_AFailedPushLeavesTheGoalReadyToShipSoTheOwnerCanTryAgain(t *testin
 	goal := r.readyGoal(t)
 	r.lander.err = errors.New("push rejected")
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.ErrorContains(t, err, "push rejected")
 	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
 	r.lander.err = nil
-	_, err = r.svc.Ship(t.Context(), goal.ID())
+	_, err = r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, r.goal(t, goalUID).State())
 }
@@ -124,7 +124,7 @@ func TestShip_ABranchThatLostTheWorkOfAMergedTaskIsNeverPushed(t *testing.T) {
 	goal := r.readyGoal(t)
 	delete(r.git.held, hash(102))
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.ErrorContains(t, err, taskID(2).String())
@@ -136,7 +136,7 @@ func TestShip_ReadsEveryCommitOfTheGoalBranchAndPushesWhenEachIsAMergeTheAppMade
 	r := newRig(t)
 	goal := r.readyGoal(t)
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	chain, err := r.git.FirstParents(t.Context(), goalsDir+goal.ID().String(), goal.RootBase(), r.git.tip(goal.ID()).Commit())
@@ -156,7 +156,7 @@ func TestShip_ACommitOnTheGoalBranchTheAppDidNotMakeIsNeverPushedAndTheRefusalNa
 			goal := r.readyGoal(t)
 			r.git.plant(goal.ID(), planted)
 
-			_, err := r.svc.Ship(t.Context(), goal.ID())
+			_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 			require.ErrorIs(t, err, domain.ErrConflict)
 			require.ErrorContains(t, err, hash(999).String())
@@ -172,12 +172,12 @@ func TestShip_AGoalCannotBeShippedTwiceAtOnce(t *testing.T) {
 	goal := r.readyGoal(t)
 	r.lander.hold, r.lander.in = make(chan struct{}), make(chan struct{}, 2)
 	var wg sync.WaitGroup
-	wg.Go(func() { _, _ = r.svc.Ship(t.Context(), goal.ID()) })
+	wg.Go(func() { _, _ = r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR) })
 	<-r.lander.in
 
 	refused := make(chan error, 1)
 	go func() {
-		_, err := r.svc.Ship(t.Context(), goal.ID())
+		_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 		refused <- err
 	}()
 	select {
@@ -197,7 +197,7 @@ func TestShip_WithoutALanderNothingIsPushed(t *testing.T) {
 	goal := r.readyGoal(t)
 	bare := integrate.New(r.store, r.git, env{})
 
-	_, err := bare.Ship(t.Context(), goal.ID())
+	_, err := bare.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.Equal(t, domain.GoalStateReadyToShip, r.goal(t, goalUID).State())
@@ -232,7 +232,7 @@ func TestHoldShip_AShipThatIsPushingRefusesTheHoldAndAHeldGoalRefusesTheShipUnti
 	goal := r.readyGoal(t)
 	r.lander.hold, r.lander.in = make(chan struct{}), make(chan struct{}, 2)
 	var wg sync.WaitGroup
-	wg.Go(func() { _, _ = r.svc.Ship(t.Context(), goal.ID()) })
+	wg.Go(func() { _, _ = r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR) })
 	<-r.lander.in
 
 	_, held := r.svc.HoldShip(goal.ID())
@@ -248,12 +248,12 @@ func TestHoldShip_AHeldGoalCannotBeShippedAndIsShippableAgainAfterTheRelease(t *
 
 	release, held := r.svc.HoldShip(goal.ID())
 	require.True(t, held)
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.Empty(t, r.lander.reqs, "nothing was pushed while the goal was held")
 	release()
 
-	_, err = r.svc.Ship(t.Context(), goal.ID())
+	_, err = r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 	require.NoError(t, err)
 }
 
@@ -263,7 +263,7 @@ func TestShip_ACancelledGoalIsNotShipped(t *testing.T) {
 	_, err := r.store.UpdateGoal(t.Context(), goal.ID(), func(g domain.Goal) (domain.Goal, []domain.Event, error) { return g.Cancel(time.Now()) })
 	require.NoError(t, err)
 
-	_, err = r.svc.Ship(t.Context(), goal.ID())
+	_, err = r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.Empty(t, r.lander.reqs)
@@ -274,7 +274,7 @@ func TestShip_ALongBriefMakesAPullRequestTitleCutAtAWordWithAnEllipsisNeverInThe
 	r.brief = "Add a Whisper(name string) string function to demo.go that returns lowercase hello plus the name, with a test in demo_test.go"
 	goal := r.readyGoal(t)
 
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 
 	require.NoError(t, err)
 	title := r.lander.reqs[0].Title
@@ -285,6 +285,8 @@ func TestShip_ALongBriefMakesAPullRequestTitleCutAtAWordWithAnEllipsisNeverInThe
 type fakePolicy struct{ on bool }
 
 func (p fakePolicy) ShipPullRequestWork(context.Context) bool { return p.on }
+
+func (p fakePolicy) DeliveryTarget(context.Context) domain.DeliveryStage { return domain.StageDraftPR }
 
 func (r *rig) onPullRequest(t *testing.T) {
 	t.Helper()
@@ -357,7 +359,7 @@ func TestReady_APushThatFailsLeavesTheGoalReadyWithTheErrorAndTheOwnersClickStil
 	r.lander.mu.Lock()
 	r.lander.err = nil
 	r.lander.mu.Unlock()
-	_, err := r.svc.Ship(t.Context(), goal.ID())
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
 	require.NoError(t, err)
 	require.Empty(t, r.svc.ShipFailure(goal.ID()))
 }

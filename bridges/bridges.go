@@ -390,10 +390,10 @@ func (w *wiring) checks() error {
 	}
 	b.pullHost = w.host
 	b.Task = task.New(w.store, b.Git, b.Environment).WithPersonas(w.store).WithOpener(opener.New()).WithLogger(w.logger).WithIdentity(b.Git).WithEngineRoot(resolved(cfg.Root))
-	b.Land = land.New(w.store, w.host, b.Environment).WithPersonas(w.store)
+	b.Land = land.New(w.store, w.host, b.Environment).WithPersonas(w.store).WithPullRequests(w.host)
 	w.gates = gate.New(b.Git, b.Environment)
 	b.Verify = verify.New(w.store, verify.NewChecker(w.gates), b.Environment).WithBreakers(func() bool { return !b.Settings.Live().NoBreakers }).WithLogger(w.logger)
-	b.Integrate = integrate.New(w.store, b.Git, b.Environment).WithPersonas(w.store).WithLander(w.host).WithLogger(w.logger)
+	b.Integrate = integrate.New(w.store, b.Git, b.Environment).WithPersonas(w.store).WithLander(w.host).WithPullRequests(w.host).WithLogger(w.logger)
 	return nil
 }
 

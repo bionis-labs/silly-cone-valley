@@ -107,6 +107,16 @@ func (GoalShipped) EventName() string { return "goal.shipped" }
 
 func (e GoalShipped) OccurredAt() time.Time { return e.At }
 
+type GoalDelivered struct {
+	GoalScope
+	Landings []RootLanding
+	At       time.Time
+}
+
+func (GoalDelivered) EventName() string { return "goal.delivered" }
+
+func (e GoalDelivered) OccurredAt() time.Time { return e.At }
+
 type GoalPublished struct {
 	GoalScope
 	At time.Time

@@ -148,7 +148,7 @@ func TestRealClaude_TheKindsDemoGoalIsPlannedResearchedWrittenAndBuiltOnTheRealC
 	}, realKindsDeadline, 2*time.Second, "the goal did not reach ready_to_ship; the logged states show where it stopped")
 	t.Logf("ready to ship %s after approval, %s after the goal was typed", time.Since(approvedAt).Round(time.Second), time.Since(started).Round(time.Second))
 
-	_, err = b.Integrate.Ship(t.Context(), domain.GoalID(submitted.ID))
+	_, err = b.Integrate.Ship(t.Context(), domain.GoalID(submitted.ID), domain.StageDraftPR)
 	require.NoError(t, err)
 	body, err := os.ReadFile(filepath.Join(ghDir, "pr-body.md"))
 	require.NoError(t, err, "the pull request body was handed to gh")

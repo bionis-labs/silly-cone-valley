@@ -103,7 +103,7 @@ func TestTask_AStandaloneTaskOfTwoRootsLandsOnlyTheRootsItChangedAndAGoalShipsEa
 	snap.Delivery = bothRoots(t, domain.Subject{}, subjectB(t))
 	verified, err := domain.RestoreTask(snap)
 	require.NoError(t, err)
-	web, err := domain.ParseLanding(verified.Branch(), "https://github.com/o/web/pull/1", "")
+	web, err := domain.ParseLanding(verified.Branch(), true, "https://github.com/o/web/pull/1", "")
 	require.NoError(t, err)
 
 	_, _, unchanged := verified.Land([]domain.RootLanding{{Root: "repo", Landing: web}}, at)

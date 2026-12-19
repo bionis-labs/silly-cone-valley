@@ -189,7 +189,7 @@ func TestRealClaude_AOneSentenceGoalIsPlannedBuiltReviewedAndMergedByRealPersona
 		t.Logf("stopped at the ship card; set %s=1 to push the goal branch to a scratch remote", realPushGate)
 		return
 	}
-	shipped, err := b.Integrate.Ship(t.Context(), domain.GoalID(submitted.ID))
+	shipped, err := b.Integrate.Ship(t.Context(), domain.GoalID(submitted.ID), domain.StageDraftPR)
 	require.NoError(t, err)
 	require.Equal(t, domain.GoalStateShipped, shipped.Goal.State())
 	pushed := strings.Fields(shell(t, origin, "git", "for-each-ref", "--format=%(refname) %(objectname)"))

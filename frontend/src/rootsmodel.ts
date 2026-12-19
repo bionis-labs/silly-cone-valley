@@ -209,14 +209,14 @@ export const taskPushLines = (task: Pick<Task, "bases" | "branch" | "delivery">,
   );
 
 export function pushIntro(task: Pick<Task, "branch" | "commit" | "delivery">): string {
-  if (task.delivery.length < 2) return `Every check passed on ${shortHash(task.commit)}. Approving pushes ${task.branch} to origin and opens a draft pull request that lists the contract and the check results.`;
-  return `Every check passed. Approving pushes ${task.branch} to origin in ${andList(changedRoots(task))} and opens a draft pull request in each that lists the contract and the check results.`;
+  if (task.delivery.length < 2) return `Every check passed on ${shortHash(task.commit)}. Pick how far to take ${task.branch}: keep it here, push it to origin, or open a pull request that lists the contract and the check results.`;
+  return `Every check passed. Pick how far to take ${task.branch} in ${andList(changedRoots(task))}: keep it here, push it to origin, or open a pull request in each that lists the contract and the check results.`;
 }
 
 export const shipPushText = (roots: readonly string[]): string =>
   roots.length < 2
-    ? "Approving pushes this branch to origin and opens one draft pull request that lists every task and its checks."
-    : `Approving pushes this branch to origin in ${andList(roots)} and opens one draft pull request in each that lists every task and its checks.`;
+    ? "Pick how far to take this branch: keep it here, push it to origin, or open one pull request that lists every task and its checks."
+    : `Pick how far to take this branch in ${andList(roots)}: keep it here, push it to origin, or open one pull request in each that lists every task and its checks.`;
 
 export type PushedLine = { root: string; text: string; pullRequest: string; pullLabel: string; compare: string; compareLabel: string };
 
@@ -224,7 +224,7 @@ export function pushedLinesOf(landings: readonly Landing[]): PushedLine[] {
   const several = landings.length > 1;
   return landings.map((l) => ({
     root: l.root,
-    text: several ? `${l.root}: branch ${l.branch} is on origin.` : `Branch ${l.branch} is on origin.`,
+    text: `${several ? `${l.root}: branch` : "Branch"} ${l.branch} ${l.pushed ? "is on origin" : "is committed here and not pushed"}.`,
     pullRequest: httpsOnly(l.pull_request),
     pullLabel: several ? `Open the pull request for ${l.root}` : "Open the pull request",
     compare: httpsOnly(l.compare),
@@ -232,7 +232,7 @@ export function pushedLinesOf(landings: readonly Landing[]): PushedLine[] {
   }));
 }
 
-export type PullRequestLine = { status: string; tone: "ok" | "interrupted" | "idle"; openLabel: string; readyLabel: string; mergeLabel: string };
+export type PullRequestLine = { status: string; tone: "ok" | "interrupted" | "idle"; openLabel: string };
 
 const phaseStatus: Record<PullPhase, { status: string; tone: PullRequestLine["tone"] }> = {
   draft: { status: "Draft", tone: "interrupted" },
@@ -244,12 +244,13 @@ const phaseStatus: Record<PullPhase, { status: string; tone: PullRequestLine["to
 
 export function pullRequestLine(info: PullRequestInfo, several: boolean): PullRequestLine {
   const where = several ? ` for ${info.root}` : "";
-  return { ...phaseStatus[info.phase], openLabel: `Open the pull request${where} in the browser`, readyLabel: `Open the pull request${where} for review`, mergeLabel: `Merge the pull request${where}` };
+  return { ...phaseStatus[info.phase], openLabel: `Open the pull request${where} in the browser` };
 }
 
 export function pushedFeedText(landings: readonly Landing[]): string {
   const opened = landings.filter((l) => l.pull_request !== "").length;
   if (landings.length === 0) return "Finished in place, with nothing to push";
+  if (landings.every((l) => !l.pushed)) return "Committed locally";
   if (opened === 0) return "Pushed";
-  return opened === 1 ? "Pushed with a draft pull request" : `Pushed with ${opened} draft pull requests`;
+  return opened === 1 ? "Pushed with a pull request" : `Pushed with ${opened} pull requests`;
 }

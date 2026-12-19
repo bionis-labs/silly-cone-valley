@@ -26,7 +26,7 @@ func (r *rig) shippedGoal(t *testing.T, uid string, roots ...domain.RootID) doma
 	r.saveRunningGoal(t, goal, events)
 	landings := make([]domain.RootLanding, 0, len(roots))
 	for _, root := range roots {
-		landing, err := domain.ParseLanding(goal.Branch(), pullRequestOf(id, root), "")
+		landing, err := domain.ParseLanding(goal.Branch(), true, pullRequestOf(id, root), "")
 		require.NoError(t, err)
 		landings = append(landings, domain.RootLanding{Root: root, Landing: landing})
 	}

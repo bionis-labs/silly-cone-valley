@@ -241,6 +241,8 @@ func workEventData(e domain.Event) (any, bool) {
 		return taskVerifiedData{task, e.Commit, string(e.Review)}, true
 	case domain.TaskLanded:
 		return taskLandedData{task, landingWire(e.Landings)}, true
+	case domain.TaskDelivered:
+		return taskLandedData{task, landingWire(e.Landings)}, true
 	case domain.TaskFrozen:
 		return taskReasonData{task, e.Reason}, true
 	case domain.TaskBreakerTripped:

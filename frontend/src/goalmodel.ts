@@ -336,6 +336,8 @@ export function applyGoalEvent(goals: Goal[], event: AnyEvent): GoalChange {
       return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, state: "ready_to_ship" }));
     case "goal.shipped":
       return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, state: "shipped", landings: event.data.landings }));
+    case "goal.delivered":
+      return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, landings: event.data.landings }));
     case "goal.published":
       return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, state: "shipped", published: true }));
     case "goal.cancelled":

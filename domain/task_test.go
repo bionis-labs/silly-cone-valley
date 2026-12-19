@@ -146,7 +146,7 @@ func walkTask(t *testing.T, task domain.Task, state domain.TaskState) domain.Tas
 		task, ev, err = task.Merged(at)
 		return advance(t, task, ev, err)
 	}
-	landing, err := domain.ParseLanding(task.Branch(), "https://github.com/o/r/pull/1", "")
+	landing, err := domain.ParseLanding(task.Branch(), true, "https://github.com/o/r/pull/1", "")
 	require.NoError(t, err)
 	task, ev, err = task.Land(inRepo(landing), at)
 	return advance(t, task, ev, err)
@@ -223,10 +223,15 @@ func taskTriggers() []taskTrigger {
 			return k.Settle(p, passReceipts(t, p, subjectB(t), ""), at)
 		}, S(domain.TaskStateVerifying)(domain.TaskStateVerified)},
 		{"land", func(t *testing.T, k domain.Task) (domain.Task, []domain.Event, error) {
-			landing, err := domain.ParseLanding(k.Branch(), "", "https://github.com/o/r/compare/x")
+			landing, err := domain.ParseLanding(k.Branch(), true, "", "https://github.com/o/r/compare/x")
 			require.NoError(t, err)
 			return k.Land(inRepo(landing), at)
 		}, S(domain.TaskStateVerified)(domain.TaskStateDone)},
+		{"deliver", func(t *testing.T, k domain.Task) (domain.Task, []domain.Event, error) {
+			landing, err := domain.ParseLanding(k.Branch(), true, "https://github.com/o/r/pull/1", "")
+			require.NoError(t, err)
+			return k.Deliver(inRepo(landing), at)
+		}, S(domain.TaskStateDone)(domain.TaskStateDone)},
 		{"check stalled", func(_ *testing.T, k domain.Task) (domain.Task, []domain.Event, error) {
 			gate, _ := domain.ParseGateID("review")
 			return k.CheckStalled(gate, "no reviewer is free", at)
@@ -429,7 +434,7 @@ func mustGate(t *testing.T, id string) domain.GateID {
 func TestTask_LandingMustBeOnTheTasksOwnBranch(t *testing.T) {
 	task := taskIn(t, domain.TaskStateVerified)
 	other, _ := domain.ParseBranch("main")
-	landing, err := domain.ParseLanding(other, "", "")
+	landing, err := domain.ParseLanding(other, true, "", "")
 	require.NoError(t, err)
 
 	_, _, err = task.Land(inRepo(landing), at)
@@ -440,10 +445,10 @@ func TestTask_LandingMustBeOnTheTasksOwnBranch(t *testing.T) {
 func TestTask_ALandingAddressMustBeHTTPS(t *testing.T) {
 	branch := taskID(t).Branch()
 	for _, bad := range []string{"http://github.com/o/r/pull/1", "javascript:alert(1)", "https://", "/pull/1"} {
-		_, err := domain.ParseLanding(branch, bad, "")
+		_, err := domain.ParseLanding(branch, true, bad, "")
 		require.ErrorIs(t, err, domain.ErrInvalid, bad)
 	}
-	landing, err := domain.ParseLanding(branch, "", "")
+	landing, err := domain.ParseLanding(branch, true, "", "")
 	require.NoError(t, err)
 	require.Empty(t, landing.PullRequest())
 }
@@ -590,7 +595,7 @@ func TestTask_ReasonsAndNotesRefuseANulCharacter(t *testing.T) {
 func TestParseLanding_NamesTheSameBadAddressEveryTime(t *testing.T) {
 	branch := taskID(t).Branch()
 	for range 20 {
-		_, err := domain.ParseLanding(branch, "http://example.com/pull/1", "http://example.com/compare/1")
+		_, err := domain.ParseLanding(branch, true, "http://example.com/pull/1", "http://example.com/compare/1")
 
 		var invalid *domain.ValidationError
 		require.ErrorAs(t, err, &invalid)

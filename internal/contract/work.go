@@ -105,7 +105,7 @@ func (w workFixture) done(t *testing.T, id string) domain.Task {
 	task := w.verifying(t, id)
 	task, _, err := task.Settle(w.profile, w.passingReceipts(t, task), sampleAt)
 	require.NoError(t, err)
-	landing, err := domain.ParseLanding(task.Branch(), "https://github.com/o/r/pull/1", "https://github.com/o/r/compare/x")
+	landing, err := domain.ParseLanding(task.Branch(), true, "https://github.com/o/r/pull/1", "https://github.com/o/r/compare/x")
 	require.NoError(t, err)
 	task, _, err = task.Land([]domain.RootLanding{{Root: task.Pin().Bases()[0].Root, Landing: landing}}, sampleAt)
 	require.NoError(t, err)

@@ -91,6 +91,7 @@ type LandRequest struct {
 	Task        domain.TaskID
 	Branch      domain.Branch
 	PullRequest string
+	Stage       domain.DeliveryStage
 	Commit      domain.GitHash
 	Base        domain.Branch
 	Title       string

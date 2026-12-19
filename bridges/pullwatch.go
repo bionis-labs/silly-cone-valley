@@ -55,6 +55,10 @@ func (p pullPolicy) settings(ctx context.Context) pullwatch.Settings {
 
 func (p pullPolicy) ShipPullRequestWork(ctx context.Context) bool { return p.PersonasAct(ctx) }
 
+func (p pullPolicy) DeliveryTarget(ctx context.Context) domain.DeliveryStage {
+	return p.watch.DeliveryTarget(ctx)
+}
+
 func (p pullPolicy) PersonasAct(ctx context.Context) bool { return p.settings(ctx).PersonasAct }
 
 func (p pullPolicy) HostActs(ctx context.Context) bool { return p.settings(ctx).HostActs }
@@ -72,6 +76,7 @@ func (b *Bridges) startPullWatch(cfg config.Config, team hostTeam, toolbox *mcpg
 	b.PullWatch = newPullWatch(cfg, b.Environment.Now, logger, b.Environment, hostTeller{team: team, offer: b.Thread.Offer}).Start()
 	policy := pullPolicy{watch: b.PullWatch}
 	b.Integrate.WithPushPolicy(policy)
+	b.Land.WithDeliveryTargets(policy)
 	toolbox.WithPullWork(pullWorker{pullPolicy: policy, goals: b.Goal})
 	toolbox.WithPullReview(pullreview.New(policy, b.pullHost))
 	b.closers = append(b.closers, func() error {

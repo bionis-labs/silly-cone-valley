@@ -35,6 +35,7 @@ type Service struct {
 	git        Git
 	env        task.Environment
 	lander     task.Lander
+	pulls      PullRequests
 	publisher  Publisher
 	observer   Observer
 	rooms      Rooms
@@ -67,6 +68,11 @@ func (s *Service) WithPersonas(personas task.Personas) *Service {
 
 func (s *Service) WithLander(lander task.Lander) *Service {
 	s.lander = lander
+	return s
+}
+
+func (s *Service) WithPullRequests(pulls PullRequests) *Service {
+	s.pulls = pulls
 	return s
 }
 
@@ -420,7 +426,7 @@ func (s *Service) shipsItself(ctx context.Context, g domain.Goal) bool {
 
 func (s *Service) shipByEngine(id domain.GoalID) {
 	s.group.Go(func() {
-		if _, err := s.Ship(s.ctx, id); err != nil && !errors.Is(err, context.Canceled) {
+		if _, err := s.Ship(s.ctx, id, domain.StagePushed); err != nil && !errors.Is(err, context.Canceled) {
 			s.log.ErrorContext(s.ctx, "integrate: the engine could not push the work to the pull request", "goal", id.String(), "error", err)
 			s.setShipFailure(id, err.Error())
 		}
@@ -506,10 +512,14 @@ type ShipResult struct {
 	Note string
 }
 
-func (s *Service) Ship(ctx context.Context, id domain.GoalID) (ShipResult, error) {
-	if s.lander == nil {
-		return ShipResult{}, fmt.Errorf("%w: this engine cannot push a goal", domain.ErrConflict)
+func (s *Service) deliveryTarget(ctx context.Context) domain.DeliveryStage {
+	if s.policy == nil {
+		return domain.DefaultDeliveryTarget
 	}
+	return s.policy.DeliveryTarget(ctx)
+}
+
+func (s *Service) Ship(ctx context.Context, id domain.GoalID, target domain.DeliveryStage) (ShipResult, error) {
 	if !s.claimShip(id) {
 		return ShipResult{}, fmt.Errorf("%w: this goal is already being shipped", domain.ErrConflict)
 	}
@@ -518,8 +528,14 @@ func (s *Service) Ship(ctx context.Context, id domain.GoalID) (ShipResult, error
 	if err != nil {
 		return ShipResult{}, err
 	}
-	if goal.State() != domain.GoalStateReadyToShip {
+	if goal.State() != domain.GoalStateReadyToShip && goal.State() != domain.GoalStateShipped {
 		return ShipResult{}, fmt.Errorf("%w: a %s goal has nothing to ship", domain.ErrConflict, goal.State())
+	}
+	if goal.Published() {
+		return ShipResult{}, fmt.Errorf("%w: a published goal has nothing to push", domain.ErrConflict)
+	}
+	if target == "" {
+		target = s.deliveryTarget(ctx)
 	}
 	project, err := s.repo.GetProject(ctx, goal.ProjectID())
 	if err != nil {
@@ -534,35 +550,99 @@ func (s *Service) Ship(ctx context.Context, id domain.GoalID) (ShipResult, error
 		return ShipResult{}, err
 	}
 	defer unlock()
-	roots, err := s.shipRoots(ctx, goal, project, tasks)
+	jobs, err := s.shipJobs(ctx, goal, project, tasks)
 	if err != nil {
 		return ShipResult{}, err
 	}
 	body := land.BuildGoalBody(goal, tasks, receipts, land.NamesOf(ctx, s.personas))
-	landings := make([]domain.RootLanding, 0, len(roots))
-	notes := make([]land.RootNote, 0, len(roots))
-	for _, r := range roots {
-		landed, err := s.lander.Land(ctx, task.LandRequest{
-			Repository: r.root.Repository(), Branch: goal.LandingBranch(r.root.ID()), PullRequest: goal.PullRequestIn(r.root.ID()), Commit: r.tip,
-			Base: r.root.Branch(), Title: goalTitle(goal), Body: body,
-		})
+	landings := make([]domain.RootLanding, 0, len(jobs))
+	notes := make([]land.RootNote, 0, len(jobs))
+	for _, job := range jobs {
+		landing, note, err := s.reach(ctx, goal, job, target, body)
 		if err != nil {
-			return ShipResult{}, fmt.Errorf("integrate: push the goal branch%s: %w", r.ofRoot(len(roots)), err)
+			return ShipResult{}, fmt.Errorf("integrate: deliver the goal branch%s: %w", job.ofRoot(len(jobs)), err)
 		}
-		landings = append(landings, domain.RootLanding{Root: r.root.ID(), Landing: landed.Landing})
-		notes = append(notes, land.RootNote{Root: r.root.ID(), Note: landed.Note})
+		landings = append(landings, domain.RootLanding{Root: job.root.ID(), Landing: landing})
+		notes = append(notes, land.RootNote{Root: job.root.ID(), Note: note})
+	}
+	if goal.State() == domain.GoalStateShipped && slices.Equal(landings, goal.Landings()) {
+		return ShipResult{Goal: goal, Note: land.JoinNotes(notes)}, nil
 	}
 	shipped, err := s.repo.UpdateGoal(context.WithoutCancel(ctx), id, func(g domain.Goal) (domain.Goal, []domain.Event, error) {
+		if g.State() == domain.GoalStateShipped {
+			return g.Deliver(landings, s.env.Now())
+		}
 		return g.Ship(landings, s.env.Now())
 	})
 	if err != nil {
 		return ShipResult{}, err
 	}
 	s.setShipFailure(id, "")
-	if s.afterShip != nil {
+	if s.afterShip != nil && goal.State() == domain.GoalStateReadyToShip {
 		s.afterShip(context.WithoutCancel(ctx), shipped)
 	}
 	return ShipResult{Goal: shipped, Note: land.JoinNotes(notes)}, nil
+}
+
+type shipJob struct {
+	root    domain.Root
+	landing domain.Landing
+	tip     domain.GitHash
+}
+
+func (j shipJob) ofRoot(roots int) string {
+	if roots < 2 {
+		return ""
+	}
+	return " of the root " + j.root.ID().String()
+}
+
+func (s *Service) shipJobs(ctx context.Context, goal domain.Goal, project domain.Project, tasks []domain.Task) ([]shipJob, error) {
+	if goal.State() == domain.GoalStateShipped {
+		jobs := make([]shipJob, 0, len(goal.Landings()))
+		for _, l := range goal.Landings() {
+			root, ok := project.Root(l.Root)
+			if !ok {
+				return nil, fmt.Errorf("%w: the root %s of this goal is no longer in the project", domain.ErrConflict, l.Root)
+			}
+			jobs = append(jobs, shipJob{root: root, landing: l.Landing})
+		}
+		return jobs, nil
+	}
+	roots, err := s.shipRoots(ctx, goal, project, tasks)
+	if err != nil {
+		return nil, err
+	}
+	jobs := make([]shipJob, 0, len(roots))
+	for _, r := range roots {
+		jobs = append(jobs, shipJob{root: r.root, tip: r.tip})
+	}
+	return jobs, nil
+}
+
+func (s *Service) reach(ctx context.Context, goal domain.Goal, job shipJob, target domain.DeliveryStage, body string) (domain.Landing, string, error) {
+	rootID := job.root.ID()
+	step := land.Step{
+		Current: job.landing, Branch: goal.LandingBranch(rootID), PullRequest: goal.PullRequestIn(rootID),
+		Tip:     func(ctx context.Context) (domain.GitHash, error) { return s.tipOf(ctx, goal, job) },
+		Request: task.LandRequest{Repository: job.root.Repository(), Branch: goal.LandingBranch(rootID), Base: job.root.Branch(), Title: goalTitle(goal), Body: body},
+	}
+	return land.Ladder{Lander: s.lander, Pulls: s.pulls}.Reach(ctx, step, target)
+}
+
+func (s *Service) tipOf(ctx context.Context, goal domain.Goal, job shipJob) (domain.GitHash, error) {
+	if job.tip != (domain.GitHash{}) {
+		return job.tip, nil
+	}
+	dir, err := s.git.OpenGoalBranch(ctx, goal.Branch(), job.root.Repository(), goal.RootBaseOf(job.root.ID()))
+	if err != nil {
+		return domain.GitHash{}, fmt.Errorf("open the goal branch of the root %s: %w", job.root.ID(), err)
+	}
+	tip, err := s.git.Tip(ctx, dir, goal.Branch())
+	if err != nil {
+		return domain.GitHash{}, fmt.Errorf("read the goal tip of the root %s: %w", job.root.ID(), err)
+	}
+	return tip.Commit(), nil
 }
 
 type shipRoot struct {

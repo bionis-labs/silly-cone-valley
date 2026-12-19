@@ -84,7 +84,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const receipt = (taskId: string, verdict: string, ms: number, seq: number): AnyEvent => ({ seq, type: "receipt.recorded", v: 1, at: iso(ms), data: { task_id: taskId, receipt_id: "r", gate: "checks", commit: "c", verdict } });
 const verified = (taskId: string, ms: number, seq: number): AnyEvent => ({ seq, type: "task.verified", v: 1, at: iso(ms), data: { task_id: taskId, commit: "c" } });
 const merged = (taskId: string, ms: number, seq: number): AnyEvent => ({ seq, type: "task.merged", v: 1, at: iso(ms), data: { task_id: taskId, goal_id: "g", commit: "c" } });
-const landed = (taskId: string, ms: number, seq: number): AnyEvent => ({ seq, type: "task.landed", v: 1, at: iso(ms), data: { task_id: taskId, landings: [{ root: "r", branch: "b", pull_request: "", compare: "" }] } });
+const landed = (taskId: string, ms: number, seq: number): AnyEvent => ({ seq, type: "task.landed", v: 1, at: iso(ms), data: { task_id: taskId, landings: [{ root: "r", branch: "b", pushed: true, pull_request: "", compare: "" }] } });
 
 test("the Motion button is a real toggle named Motion, on to begin with, and turns the loop on and off", () => {
   const h = open({ runs: [working("r1", "dinesh")] });

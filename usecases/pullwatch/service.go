@@ -1,6 +1,7 @@
 package pullwatch
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -42,6 +43,7 @@ type Settings struct {
 	Watch       bool
 	HostActs    bool
 	PersonasAct bool
+	Delivery    domain.DeliveryStage
 }
 
 type Store interface {
@@ -103,10 +105,22 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if err != nil {
 		return Settings{}, fmt.Errorf("pullwatch: read the settings: %w", err)
 	}
+	settings.Delivery = cmp.Or(settings.Delivery, domain.DefaultDeliveryTarget)
 	return settings, nil
 }
 
+func (s *Service) DeliveryTarget(ctx context.Context) domain.DeliveryStage {
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return domain.DefaultDeliveryTarget
+	}
+	return settings.Delivery
+}
+
 func (s *Service) Configure(ctx context.Context, settings Settings) (Settings, error) {
+	if _, err := domain.ParseDeliveryTarget(string(settings.Delivery)); err != nil {
+		return Settings{}, err
+	}
 	if err := s.store.Save(ctx, settings); err != nil {
 		return Settings{}, fmt.Errorf("pullwatch: save the settings: %w", err)
 	}

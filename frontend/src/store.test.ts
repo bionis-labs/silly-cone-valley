@@ -85,7 +85,7 @@ test("goal events update the goals of the store at once, and each change reaches
   assert.deepEqual(store.goalsWaiting, [], "an approved goal waits for nothing");
   store.ingest(event("goal.ready", { goal_id: "g1" }));
   assert.deepEqual(store.goalsWaiting.map(({ need }) => need.kind), ["ship"]);
-  store.ingest(event("goal.shipped", { goal_id: "g1", landings: [{ root: "r", branch: "b", pull_request: "", compare: "https://github.com/o/r/compare/main...b" }] }));
+  store.ingest(event("goal.shipped", { goal_id: "g1", landings: [{ root: "r", branch: "b", pushed: true, pull_request: "", compare: "https://github.com/o/r/compare/main...b" }] }));
   assert.equal(store.goalById("g1")?.state, "shipped");
   assert.deepEqual(store.goalsWaiting, []);
   assert.equal(changes, 5);

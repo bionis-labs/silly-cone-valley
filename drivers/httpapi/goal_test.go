@@ -145,7 +145,7 @@ func (l *stubLander) Land(ctx context.Context, req task.LandRequest) (task.LandR
 		return task.LandResult{}, l.err
 	}
 	l.landed = append(l.landed, req)
-	landing, err := domain.ParseLanding(req.Branch, l.pullRequest, "https://github.com/o/r/compare/main...goal")
+	landing, err := domain.ParseLanding(req.Branch, true, l.pullRequest, "https://github.com/o/r/compare/main...goal")
 	return task.LandResult{Landing: landing, Note: "gh is not installed, so no pull request was opened"}, err
 }
 
@@ -599,7 +599,7 @@ func TestGoalCancel_CancelsTheGoalAndEveryOpenTaskAndAShippedGoalCannotBeCancell
 	require.Equal(t, "cancelled", states[running.Tasks[1].TaskID])
 	require.Equal(t, "cancelled", h.goalResult(t, "goal.cancel", running.ID).State, "cancelling twice is the same answer")
 	ready := h.readyGoal(t, project.ID)
-	_, err := h.floor.integrate.Ship(t.Context(), domain.GoalID(ready.ID))
+	_, err := h.floor.integrate.Ship(t.Context(), domain.GoalID(ready.ID), domain.StageDraftPR)
 	require.NoError(t, err)
 	require.Equal(t, "conflict", h.code(t, h.goalCommand(t, "goal.cancel", ready.ID), http.StatusConflict))
 	require.Equal(t, "not_found", h.code(t, h.goalCommand(t, "goal.cancel", unknownGoal), http.StatusNotFound))
@@ -627,8 +627,8 @@ func TestGoalShip_PushesOnceAndAnswersWithTheGoalAndTheNote(t *testing.T) {
 	require.Equal(t, "gh is not installed, so no pull request was opened", shipped.Note)
 	require.Len(t, h.floor.lander.landed, 1)
 	require.Equal(t, ready.Branch, h.floor.lander.landed[0].Branch.String())
-	require.Equal(t, "conflict", h.code(t, h.goalCommand(t, "goal.ship", ready.ID), http.StatusConflict))
-	require.Len(t, h.floor.lander.landed, 1, "a second ship pushes nothing")
+	require.Equal(t, http.StatusOK, h.goalCommand(t, "goal.ship", ready.ID).StatusCode)
+	require.Len(t, h.floor.lander.landed, 2, "a repeat ship tries again for the pull request that was not opened")
 }
 
 func TestGoalShip_NothingIsPushedForAGoalThatIsNotReadyUnknownOrWhoseLandingFails(t *testing.T) {

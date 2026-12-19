@@ -7,7 +7,7 @@ import { pushedPanel } from "./shared.ts";
 
 installDocument();
 
-const pushed = [{ root: "r", branch: "scv/goal-1", pull_request: "", compare: "https://github.com/o/r/compare/main...scv/goal-1" }];
+const pushed = [{ root: "r", branch: "scv/goal-1", pushed: true, pull_request: "", compare: "https://github.com/o/r/compare/main...scv/goal-1" }];
 const open = async () => undefined;
 
 test("a note with a detail splits at the first blank line, and a plain note has none", () => {
@@ -45,8 +45,8 @@ test("a note without a detail has no Details disclosure", () => {
 test("with two repositories each one has its own line and its own links, and a click opens the link of that repository", () => {
   const opened: string[] = [];
   const landings = [
-    { root: "api", branch: "scv/goal-1", pull_request: "https://github.com/o/api/pull/4", compare: "https://github.com/o/api/compare/x" },
-    { root: "web", branch: "scv/goal-1", pull_request: "", compare: "https://github.com/o/web/compare/x" },
+    { root: "api", branch: "scv/goal-1", pushed: true, pull_request: "https://github.com/o/api/pull/4", compare: "https://github.com/o/api/compare/x" },
+    { root: "web", branch: "scv/goal-1", pushed: true, pull_request: "", compare: "https://github.com/o/web/compare/x" },
   ];
   const panel = pushedPanel(landings, "", async (root, link) => void opened.push(`${root} ${link}`)) as unknown as TestElement;
 
@@ -60,8 +60,8 @@ test("with two repositories each one has its own line and its own links, and a c
 
 test("a repository whose pull request has its own buttons has no second link to it", () => {
   const landings = [
-    { root: "api", branch: "scv/goal-1", pull_request: "https://github.com/o/api/pull/4", compare: "" },
-    { root: "web", branch: "scv/goal-1", pull_request: "https://github.com/o/web/pull/5", compare: "" },
+    { root: "api", branch: "scv/goal-1", pushed: true, pull_request: "https://github.com/o/api/pull/4", compare: "" },
+    { root: "web", branch: "scv/goal-1", pushed: true, pull_request: "https://github.com/o/web/pull/5", compare: "" },
   ];
   const panel = pushedPanel(landings, "", open, new Set(["api"])) as unknown as TestElement;
   assert.deepEqual(panel.find("a").map((link) => link.textContent), ["Open the pull request for web"]);

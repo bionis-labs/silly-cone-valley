@@ -94,7 +94,7 @@ func (w workFixture) goalIn(t *testing.T, id string, state domain.GoalState) dom
 	if state == domain.GoalStateReadyToShip {
 		return goal
 	}
-	landing, err := domain.ParseLanding(goal.Branch(), "https://github.com/o/r/pull/2", "https://github.com/o/r/compare/y")
+	landing, err := domain.ParseLanding(goal.Branch(), true, "https://github.com/o/r/pull/2", "https://github.com/o/r/compare/y")
 	require.NoError(t, err)
 	step(goal.Ship([]domain.RootLanding{{Root: "repo", Landing: landing}}, sampleAt))
 	return goal

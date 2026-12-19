@@ -38,22 +38,6 @@ func (s *Service) PullRequests(ctx context.Context, id string) ([]PullRequestVie
 	return views, nil
 }
 
-func (s *Service) ReadyPullRequest(ctx context.Context, id, root string) error {
-	address, err := s.pullRequestOf(ctx, id, root)
-	if err != nil {
-		return err
-	}
-	return refused(s.pulls.MarkPullRequestReady(ctx, address))
-}
-
-func (s *Service) MergePullRequest(ctx context.Context, id, root string) error {
-	address, err := s.pullRequestOf(ctx, id, root)
-	if err != nil {
-		return err
-	}
-	return refused(s.pulls.MergePullRequest(ctx, address))
-}
-
 func (s *Service) shippedGoal(ctx context.Context, id string) (domain.Goal, error) {
 	goalID, err := domain.ParseGoalID(id)
 	if err != nil {
@@ -67,25 +51,6 @@ func (s *Service) shippedGoal(ctx context.Context, id string) (domain.Goal, erro
 		return domain.Goal{}, fmt.Errorf("%w: only a pushed goal has a pull request", domain.ErrConflict)
 	}
 	return g, nil
-}
-
-func (s *Service) pullRequestOf(ctx context.Context, id, root string) (string, error) {
-	g, err := s.shippedGoal(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	rootID, err := domain.ParseRootID(root)
-	if err != nil {
-		return "", err
-	}
-	address := domain.LandingIn(g.Landings(), rootID).PullRequest()
-	if address == "" {
-		return "", fmt.Errorf("%w: this goal has no pull request in the root %s", domain.ErrConflict, rootID)
-	}
-	if s.pulls == nil {
-		return "", fmt.Errorf("%w: this engine cannot reach the git host", domain.ErrConflict)
-	}
-	return address, nil
 }
 
 func refused(err error) error {

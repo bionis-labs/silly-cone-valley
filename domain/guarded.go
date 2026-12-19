@@ -70,6 +70,7 @@ type ConfirmFacts struct {
 	Tool    string
 	Value   string
 	Folders []string
+	Stage   DeliveryStage
 	Line    string
 	Code    string
 
@@ -129,15 +130,15 @@ func Confirm(command string, f ConfirmFacts) string {
 	case "goal.ship":
 		project, branch, brief := named(f.Project), named(f.Branch), named(f.Brief)
 		if len(f.Roots) > 1 {
-			return withFolders(fmt.Sprintf("Push the goal branch %s of project %s in each of its roots %s to that root's remote and open a draft pull request in each. The goal is %s.", branch, project, namedList(f.Roots), brief), f.Folders)
+			return withFolders(fmt.Sprintf("Push the goal branch %s of project %s in each of its roots %s to that root's remote%s in each. The goal is %s.", branch, project, namedList(f.Roots), deliveryAfterPush(f.Stage), brief), f.Folders)
 		}
-		return withFolders(fmt.Sprintf("Push the goal branch %s of project %s to its remote and open a draft pull request. The goal is %s.", branch, project, brief), f.Folders)
+		return withFolders(fmt.Sprintf("Push the goal branch %s of project %s to its remote%s. The goal is %s.", branch, project, deliveryAfterPush(f.Stage), brief), f.Folders)
 	case "task.approve":
 		task := named(f.Task)
 		if len(f.Roots) > 1 {
-			return withFolders(fmt.Sprintf("Push the branch of the task %s in each of its roots %s to that root's remote and open a draft pull request in each.", task, namedList(f.Roots)), f.Folders)
+			return withFolders(fmt.Sprintf("Push the branch of the task %s in each of its roots %s to that root's remote%s in each.", task, namedList(f.Roots), deliveryAfterPush(f.Stage)), f.Folders)
 		}
-		return withFolders(fmt.Sprintf("Push the branch of the task %s to its remote and open a draft pull request.", task), f.Folders)
+		return withFolders(fmt.Sprintf("Push the branch of the task %s to its remote%s.", task, deliveryAfterPush(f.Stage)), f.Folders)
 	case "approval.decide":
 		return fmt.Sprintf("Allow %s to push or publish work outside the app with %s, once. %s", persona, named(f.Tool), request(f.Value))
 	case "phone.pair_allow":
@@ -148,6 +149,18 @@ func Confirm(command string, f ConfirmFacts) string {
 		return confirmAutoApproval(f)
 	}
 	return "Run " + named(command) + "."
+}
+
+func deliveryAfterPush(stage DeliveryStage) string {
+	switch stage {
+	case StagePushed:
+		return ""
+	case StageOpenPR:
+		return " and open a pull request that is ready for review"
+	case StageMerged:
+		return ", open a pull request that is ready for review and merge it"
+	}
+	return " and open a draft pull request"
 }
 
 func autoLimits(in AutoApprovalSettingsInput) string {

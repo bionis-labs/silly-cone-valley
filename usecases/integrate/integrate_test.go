@@ -349,7 +349,11 @@ func (l *fakeLander) Land(_ context.Context, req task.LandRequest) (task.LandRes
 	if err != nil {
 		return task.LandResult{}, err
 	}
-	landing, perr := domain.ParseLanding(req.Branch, "https://github.com/o/r/pull/9", "")
+	address := "https://github.com/o/r/pull/9"
+	if req.Stage == domain.StagePushed {
+		address = ""
+	}
+	landing, perr := domain.ParseLanding(req.Branch, true, address, "")
 	return task.LandResult{Landing: landing, Note: "gh said hi"}, perr
 }
 

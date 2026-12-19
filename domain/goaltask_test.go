@@ -226,7 +226,7 @@ func TestGoalTask_LandIsRefusedFromEveryState(t *testing.T) {
 	for _, from := range goalTaskStates {
 		t.Run("land from "+string(from), func(t *testing.T) {
 			task := goalTaskIn(t, from)
-			landing, err := domain.ParseLanding(task.Branch(), "https://github.com/o/r/pull/1", "")
+			landing, err := domain.ParseLanding(task.Branch(), true, "https://github.com/o/r/pull/1", "")
 			require.NoError(t, err)
 
 			after, events, err := task.Land(inRepo(landing), at)
@@ -255,7 +255,7 @@ func TestStandaloneTask_MergedAndMergeFailedAreRefusedFromEveryState(t *testing.
 
 func TestGoalTask_OtherCellsFollowTheSameTableAsAStandaloneTask(t *testing.T) {
 	for _, tr := range taskTriggers() {
-		if tr.name == "land" || tr.name == "make ready" || tr.name == "edit" || tr.name == "check stalled" || tr.name == "review waiting" {
+		if tr.name == "land" || tr.name == "deliver" || tr.name == "make ready" || tr.name == "edit" || tr.name == "check stalled" || tr.name == "review waiting" {
 			continue
 		}
 		for _, from := range goalTaskStates {
@@ -382,7 +382,7 @@ func TestGoalTask_SnapshotsRoundTripInTheStatesAGoalTaskReaches(t *testing.T) {
 func TestRestoreTask_RefusesGoalFieldsNoActionCouldProduce(t *testing.T) {
 	standalone := taskIn(t, domain.TaskStateReady).Snapshot()
 	goalDone := goalTaskIn(t, domain.TaskStateDone).Snapshot()
-	landing, err := domain.ParseLanding(taskID(t).Branch(), "https://github.com/o/r/pull/1", "")
+	landing, err := domain.ParseLanding(taskID(t).Branch(), true, "https://github.com/o/r/pull/1", "")
 	require.NoError(t, err)
 	for name, mutate := range map[string]func(*domain.TaskSnapshot){
 		"standalone with dependencies": func(s *domain.TaskSnapshot) { s.Deps = []domain.TaskID{"x"} },

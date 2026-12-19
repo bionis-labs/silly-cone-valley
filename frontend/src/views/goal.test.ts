@@ -106,7 +106,7 @@ test("a goal of code only keeps the words it had", async () => {
   const { host, stop } = await open(detailOf({ state: "ready_to_ship" }, [row("a"), row("b")], shipCard([{ id: "task-a", title: "Task a", commit: "d".repeat(40) }, { id: "task-b", title: "Task b", commit: "e".repeat(40) }])));
 
   const ship = host.find("section").find((node) => node.getAttribute("aria-label") === "Approve the push")!;
-  assert.ok(ship.textContent.includes("Every task is merged into scv/goal-g1. Approving pushes"));
+  assert.ok(ship.textContent.includes("Every task is merged into scv/goal-g1. Pick how far to take"));
   assert.ok(chips(host).includes("2 of 2 merged"));
   stop();
 });
@@ -170,7 +170,7 @@ test("the goal page links to its tasks on the Tasks page, already filtered to th
 });
 
 async function openPushed(phase: PullPhase) {
-  const detail = detailOf({ state: "shipped", landings: [{ root: "repo", branch: "scv/compare-the-libraries-g1", pull_request: "https://github.com/acme/demo/pull/1", compare: "" }] }, [row("limiter")], shipCard([{ id: "task-limiter", title: "Task limiter", commit: "c".repeat(40) }]));
+  const detail = detailOf({ state: "shipped", landings: [{ root: "repo", branch: "scv/compare-the-libraries-g1", pushed: true, pull_request: "https://github.com/acme/demo/pull/1", compare: "" }] }, [row("limiter")], shipCard([{ id: "task-limiter", title: "Task limiter", commit: "c".repeat(40) }]));
   page.reset({
     "/api/v1/snapshot/goal/": () => ({ status: 200, body: detail }),
     "/api/v1/snapshot/goal-pull-requests/": () => ({ status: 200, body: { pull_requests: [{ root: "repo", address: "https://github.com/acme/demo/pull/1", phase }] } }),
@@ -184,39 +184,60 @@ async function openPushed(phase: PullPhase) {
 
 const labelsOf = (host: TestElement) => host.find("button").map((node) => node.textContent);
 
-test("a pushed goal whose pull request is a draft offers to open it for review and to open it in the browser, and no merge", async () => {
+const stageLabels = ["Commit", "Push", "Draft PR", "Open PR", "Merge"];
+const stepsOf = (host: TestElement) => host.find("button").filter((node) => stageLabels.includes(node.textContent));
+const disabledOf = (host: TestElement) => stepsOf(host).map((node) => (node as unknown as { disabled: boolean }).disabled);
+
+test("a goal with a draft pull request has the first three steps spent, and Open PR sends goal.ship with that stage", async () => {
   const { host, stop } = await openPushed("draft");
 
-  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Open for review", "Open in browser"]);
+  assert.deepEqual(stepsOf(host).map((node) => node.textContent), stageLabels);
+  assert.deepEqual(disabledOf(host), [true, true, true, false, false]);
   assert.ok(chips(host).includes("Draft"));
-  host.find("button").find((node) => node.textContent === "Open for review")!.fire("click");
+  stepsOf(host)[3].fire("click");
   await page.settle();
-  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.ready_pull_request", payload: { goal_id: "g1", root: "repo" } }]);
+  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.ship", payload: { goal_id: "g1", stage: "open_pr" } }]);
   stop();
 });
 
-test("a pushed goal whose pull request is open for review offers to merge it, and the merge asks for nothing else", async () => {
+test("a goal whose pull request is open for review has only Merge left, and Merge sends goal.ship with the merged stage", async () => {
   const { host, stop } = await openPushed("open");
 
-  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Merge", "Open in browser"]);
-  host.find("button").find((node) => node.textContent === "Merge")!.fire("click");
+  assert.deepEqual(disabledOf(host), [true, true, true, true, false]);
+  stepsOf(host)[4].fire("click");
   await page.settle();
-  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.merge_pull_request", payload: { goal_id: "g1", root: "repo" } }]);
+  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.ship", payload: { goal_id: "g1", stage: "merged" } }]);
   stop();
 });
 
-test("a merged pull request says so and keeps only the browser button", async () => {
+test("a merged pull request says so, has no step left to offer and keeps the browser button", async () => {
   const { host, stop } = await openPushed("merged");
 
-  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Open in browser"]);
+  assert.deepEqual(stepsOf(host), []);
   assert.ok(chips(host).includes("Merged"));
+  assert.ok(labelsOf(host).includes("Open in browser"));
   stop();
 });
 
-test("when the host cannot say where the pull request stands, only the browser button is offered", async () => {
+test("when the host cannot say where the pull request stands, the goal counts as a draft and keeps the browser button", async () => {
   const { host, stop } = await openPushed("unknown");
 
-  assert.deepEqual(labelsOf(host).filter((label) => ["Open for review", "Merge", "Open in browser"].includes(label)), ["Open in browser"]);
+  assert.deepEqual(disabledOf(host), [true, true, true, false, false]);
+  assert.ok(labelsOf(host).includes("Open in browser"));
+  stop();
+});
+
+test("a goal that was only committed locally can still push, open a pull request and merge", async () => {
+  const detail = detailOf({ state: "shipped", landings: [{ root: "repo", branch: "scv/goal-g1", pushed: false, pull_request: "", compare: "" }] }, [row("limiter")]);
+  page.reset({ "/api/v1/snapshot/goal/": () => ({ status: 200, body: detail }), "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: null } }) });
+  const host = new TestElement("section", page.fake);
+  const stop = mountGoal(host as unknown as HTMLElement, new Store(), "g1");
+  await page.settle();
+
+  assert.deepEqual(disabledOf(host), [true, false, false, false, false]);
+  stepsOf(host)[1].fire("click");
+  await page.settle();
+  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.ship", payload: { goal_id: "g1", stage: "pushed" } }]);
   stop();
 });
 
@@ -281,7 +302,7 @@ test("branch names are set in the monospace face wherever the page names them", 
 });
 
 test("the Pushed panel names the pushed branch in the monospace face", async () => {
-  const { host, stop } = await open(detailOf({ state: "shipped", landings: [{ root: "repo", branch: "scv/add-a-version-endpoint-9c1c2b3a", pull_request: "", compare: "" }] }, [row("limiter")]));
+  const { host, stop } = await open(detailOf({ state: "shipped", landings: [{ root: "repo", branch: "scv/add-a-version-endpoint-9c1c2b3a", pushed: true, pull_request: "", compare: "" }] }, [row("limiter")]));
 
   const panel = host.find("section").find((node) => node.getAttribute("aria-label") === "Pushed")!;
   assert.deepEqual(panel.find("code").map((node) => [node.className, node.textContent]), [["mono branch-name", "scv/add-a-version-endpoint-9c1c2b3a"]]);

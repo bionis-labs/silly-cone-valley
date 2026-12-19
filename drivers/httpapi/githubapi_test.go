@@ -57,6 +57,7 @@ type githubStatus struct {
 	Watch       bool   `json:"watch"`
 	HostActs    bool   `json:"host_acts"`
 	PersonasAct bool   `json:"personas_act"`
+	Delivery    string `json:"delivery"`
 	Failure     string `json:"failure"`
 	Events      []any  `json:"events"`
 }
@@ -71,12 +72,27 @@ func (h *harness) githubSnapshot(t *testing.T) githubStatus {
 func TestGithub_TheOwnersChoicesAreKeptAndShownInTheSnapshot(t *testing.T) {
 	h := start(t)
 	h.login(t)
-	require.Equal(t, githubStatus{Events: []any{}}, h.githubSnapshot(t))
+	require.Equal(t, githubStatus{Delivery: "draft_pr", Events: []any{}}, h.githubSnapshot(t))
 
-	resp := h.command(t, "gh-1", `{"type":"github.set","payload":{"watch":true,"host_acts":false,"personas_act":true}}`)
+	resp := h.command(t, "gh-1", `{"type":"github.set","payload":{"watch":true,"host_acts":false,"personas_act":true,"delivery":"open_pr"}}`)
 
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	require.Equal(t, githubStatus{Watch: true, PersonasAct: true, Events: []any{}}, h.githubSnapshot(t))
+	require.Equal(t, githubStatus{Watch: true, PersonasAct: true, Delivery: "open_pr", Events: []any{}}, h.githubSnapshot(t))
+}
+
+func TestGithub_TheDeliveryChoiceIsOneOfTheStagesAWorkCanStopAt(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	for _, stage := range []string{"local", "pushed", "draft_pr", "open_pr"} {
+		resp := h.command(t, "gh-d-"+stage, `{"type":"github.set","payload":{"watch":false,"host_acts":false,"personas_act":false,"delivery":"`+stage+`"}}`)
+		require.Equal(t, http.StatusOK, resp.StatusCode, stage)
+		require.Equal(t, stage, h.githubSnapshot(t).Delivery)
+	}
+	for _, stage := range []string{"merged", "elsewhere", ""} {
+		resp := h.command(t, "gh-x-"+stage, `{"type":"github.set","payload":{"watch":false,"host_acts":false,"personas_act":false,"delivery":"`+stage+`"}}`)
+		require.Equal(t, http.StatusBadRequest, resp.StatusCode, stage)
+	}
+	require.Equal(t, "open_pr", h.githubSnapshot(t).Delivery)
 }
 
 func TestGithub_EveryChoiceMustBeSent(t *testing.T) {

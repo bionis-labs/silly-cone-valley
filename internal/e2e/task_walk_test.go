@@ -193,7 +193,7 @@ func TestTaskWalk_FromAReadyTaskThroughARunTheGatesAndApprovalToABranchOnOrigin(
 	for _, r := range receipts {
 		require.Equal(t, "pass", r.Verdict, r.Gate)
 	}
-	landed, err := w.b.Land.Approve(t.Context(), w.task.ID)
+	landed, err := w.b.Land.Approve(t.Context(), w.task.ID, domain.StageDraftPR)
 	require.NoError(t, err)
 	require.Equal(t, "done", landed.Task.State)
 	pushed := shell(t, w.origin, "git", "rev-parse", "refs/heads/scv/"+w.task.ID)

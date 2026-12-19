@@ -80,6 +80,7 @@ echo "$@" >> '` + w.ghLog + `'
 case "$2" in
 list) ` + map[bool]string{true: `echo ` + url + `; exit 0`, false: `exit 0`}[existing] + ` ;;
 create) cat > '` + w.ghLog + `.body'; ` + map[bool]string{true: `echo "boom: not logged in" >&2; exit 1`, false: `echo; echo ` + url}[failCreate] + ` ;;
+view) echo '{"state":"OPEN","isDraft":true}' ;;
 esac
 `
 	write(w.t, filepath.Join(w.bin, "gh"), script, 0o755)
@@ -100,7 +101,7 @@ func (w *world) request(commit string) task.LandRequest {
 	require.NoError(w.t, err)
 	hash, err := domain.ParseGitHash(commit)
 	require.NoError(w.t, err)
-	return task.LandRequest{Repository: repository, Task: id, Commit: hash, Base: base, Title: "Add rate limiting", Body: "Receipts: build pass"}
+	return task.LandRequest{Repository: repository, Task: id, Stage: domain.StageDraftPR, Commit: hash, Base: base, Title: "Add rate limiting", Body: "Receipts: build pass"}
 }
 
 func (w *world) originBranch() string {
@@ -148,6 +149,52 @@ func TestLand_NeverRunsTheOwnersHooks(t *testing.T) {
 
 	require.NoError(t, err)
 	require.NoFileExists(t, marker)
+}
+
+func TestLand_AtThePushedStageOnlyThePushHappensAndGhIsNeverAsked(t *testing.T) {
+	w := newWorld(t)
+	commit := w.commit("work.txt")
+	req := w.request(commit)
+	req.Stage = domain.StagePushed
+
+	got, err := w.host.Land(t.Context(), req)
+
+	require.NoError(t, err)
+	require.Equal(t, commit, w.originBranch())
+	require.True(t, got.Landing.Pushed())
+	require.Empty(t, got.Landing.PullRequest())
+	require.NoFileExists(t, w.ghLog)
+}
+
+func TestLand_AtTheOpenStageThePullRequestIsCreatedWithoutTheDraftFlag(t *testing.T) {
+	w := newWorld(t)
+	commit := w.commit("work.txt")
+	req := w.request(commit)
+	req.Stage = domain.StageOpenPR
+
+	got, err := w.host.Land(t.Context(), req)
+
+	require.NoError(t, err)
+	require.Equal(t, "https://github.com/o/r/pull/7", got.Landing.PullRequest())
+	log, _ := os.ReadFile(w.ghLog)
+	require.Contains(t, string(log), "pr create --head scv/"+taskUID)
+	require.NotContains(t, string(log), "--draft")
+}
+
+func TestLand_AtTheOpenStageAnExistingDraftIsMarkedReadyAndNotCreatedAgain(t *testing.T) {
+	w := newWorld(t)
+	w.fakeGH("https://github.com/o/r/pull/3", true, false)
+	commit := w.commit("work.txt")
+	req := w.request(commit)
+	req.Stage = domain.StageOpenPR
+
+	got, err := w.host.Land(t.Context(), req)
+
+	require.NoError(t, err)
+	require.Equal(t, "https://github.com/o/r/pull/3", got.Landing.PullRequest())
+	log, _ := os.ReadFile(w.ghLog)
+	require.Contains(t, string(log), "pr ready https://github.com/o/r/pull/3")
+	require.NotContains(t, string(log), "pr create")
 }
 
 func TestLand_WithNoRecordedCommitNothingIsPushed(t *testing.T) {

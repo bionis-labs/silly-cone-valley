@@ -1,5 +1,6 @@
-import { ApiError, approveTask, editTask, isGone, setTaskReview, setTaskConsults, openLink, fetchReview, fetchTask, moveTask, recheckTask, startTask, taskImageUrl, type Goal, type Receipt, type Review, type Task, type TaskPage } from "../api.ts";
+import { ApiError, approveTask, editTask, fetchTaskPullRequests, isGone, setTaskReview, setTaskConsults, openLink, fetchReview, fetchTask, moveTask, recheckTask, startTask, taskImageUrl, type Goal, type PullRequestInfo, type Receipt, type Review, type Task, type TaskPage } from "../api.ts";
 import { legalMoves, startChoices, workTypeFact } from "../board.ts";
+import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
 import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert } from "../dom.ts";
 import { decodeEvents } from "../events.ts";
 import { attentionLabel, dateTime, gateLabel, lines, tabTitle, taskStateLabel, timeOfDay, verdictLabel } from "../format.ts";
@@ -21,6 +22,7 @@ import { diffPanel } from "./diffpanel.ts";
 import { progressItems, setAtText } from "./progress.ts";
 import { guardNotesBlock, reviewBody, reviewSection } from "./review.ts";
 import { choiceNote, reviewSelect } from "./reviewpick.ts";
+import { deliverySteps } from "./deliverysteps.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createActions, folderFileList, kindChip, notDone, personaBusy, pushedPanel, pushList, taskFailure } from "./shared.ts";
 import { canMoveRole, roleChoices, roleOf, roleToSend } from "../taskrolemodel.ts";
@@ -122,6 +124,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   let gone = false;
   let editing = false;
   let landNote = "";
+  let pulls: PullRequestInfo[] = [];
   let draftLevel: ReviewLevel | null = null;
   let draftReason = "";
   let draftConsultRole = "";
@@ -161,6 +164,8 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     }
     if (gone) return;
     const task = page?.task;
+    if (task && task.state === "done" && task.landings.some((landing) => landing.pull_request !== "")) pulls = await fetchTaskPullRequests(id).catch(() => pulls);
+    else pulls = [];
     if (task && task.commit && task.commit !== reviewFor && task.state !== "cancelled") {
       try {
         const fresh = await fetchReview(id);
@@ -479,19 +484,25 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     }
     if (can.has("undefer")) lead.push(act("Bring back", () => moveTask("undefer", task.id), "The task is back.", { id: `bring-back-${task.id}`, classes: "primary" }));
     if (can.has("unfreeze")) lead.push(act("Unfreeze", () => moveTask("unfreeze", task.id), "The task is unfrozen.", { id: `unfreeze-${task.id}`, classes: "primary" }));
-    if (can.has("approve") && task.goal_id === "") lead.push(approveButton(task));
+    if (can.has("approve") && task.goal_id === "") lead.push(deliveryButtons(task, null));
     if (can.has("defer")) more.push(act("Defer", () => moveTask("defer", task.id), "The task is deferred.", { id: `defer-${task.id}` }));
     if (can.has("cancel")) more.push(act("Cancel task", () => moveTask("cancel", task.id), "The task was cancelled.", { ...taskButton("Cancel task", task), classes: "quiet-danger" }));
     return { lead, more, intro };
   }
 
-  function approveButton(task: Task): HTMLElement {
-    return act("Approve and push", async () => {
-      const approved = await confirmed(approveTask(task.id), store, () => document.getElementById(`approve-${task.id}`));
-      if (approved === null) return notDone;
-      landNote = approved.note;
-      return null;
-    }, "Pushed.", { id: `approve-${task.id}`, classes: "primary" });
+  function deliveryButtons(task: Task, current: DeliveryStage | null): HTMLElement {
+    return deliverySteps({
+      current,
+      preferred: store.github?.delivery ?? defaultDeliveryTarget,
+      act,
+      idPrefix: `deliver-${task.id}`,
+      run: async (stage) => {
+        const approved = await confirmed(approveTask(task.id, stage), store, () => document.getElementById(`deliver-${task.id}-${stage}`));
+        if (approved === null) return notDone;
+        landNote = approved.note;
+        return null;
+      },
+    });
   }
 
   function pushPanel(task: Task, own: Receipt[], summarised: boolean): HTMLElement | null {
@@ -508,7 +519,10 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       );
     }
     if (task.state === "done" && task.landings.length === 0 && inPlace.length > 0) return h("section", { class: "panel", "aria-label": "Done" }, h("h2", {}, "Done"), h("p", {}, inPlaceText(inPlace)));
-    if (task.state === "done") return pushedPanel(task.landings, landNote, (root, link) => openLink(task.id, root, link));
+    if (task.state === "done") {
+      const current = stageOfLandings(task.landings, pulls);
+      return pushedPanel(task.landings, landNote, (root, link) => openLink(task.id, root, link), new Set(), hasStepsLeft(current) ? deliveryButtons(task, current) : null);
+    }
     if (!legalMoves(task).has("approve")) return null;
     return h(
       "section",

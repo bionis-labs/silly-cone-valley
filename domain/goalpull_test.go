@@ -74,7 +74,7 @@ func TestGoal_AGoalOnAPullRequestKeepsItsOwnBranchAndShipsToThePullRequestBranch
 func TestGoal_ShippingOnAPullRequestNeedsItsBranchOnTheTargetRootAndTheGoalBranchOnOthers(t *testing.T) {
 	goal := readyPullGoal(t)
 	landing := func(root domain.RootID, branch domain.Branch) domain.RootLanding {
-		l, err := domain.ParseLanding(branch, pullAddress, "")
+		l, err := domain.ParseLanding(branch, true, pullAddress, "")
 		require.NoError(t, err)
 		return domain.RootLanding{Root: root, Landing: l}
 	}

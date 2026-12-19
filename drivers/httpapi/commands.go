@@ -182,7 +182,7 @@ var taskCommands = map[string]commandSpec{
 	"task.resume":               spec(`{"task_id": "..."}`, bound((*Server).resumeTask)),
 	"task.stop":                 spec(`{"task_id": "..."}`, bound((*Server).stopTask)),
 	"task.open_link":            spec(`{"task_id": "...", "root": "root id of the landing", "link": "pull_request|compare"}`, bound((*Server).openLink)),
-	"task.approve":              spec(`{"task_id": "..."}`, bound((*Server).approveTask)),
+	"task.approve":              spec(`{"task_id": "...", "stage": "local|pushed|draft_pr|open_pr|merged (optional: the delivery setting of GitHub)"}`, bound((*Server).approveTask)),
 	"task.recheck":              spec(`{"task_id": "..."}`, bound((*Server).recheckTask)),
 }
 
@@ -193,9 +193,7 @@ var goalCommands = map[string]commandSpec{
 	"goal.send_back":          spec(`{"goal_id": "...", "note": "..."}`, bound((*Server).sendGoalBack)),
 	"goal.replan":             spec(`{"goal_id": "..."}`, moveGoal((*goal.Service).Replan)),
 	"goal.cancel":             spec(`{"goal_id": "..."}`, moveGoal((*goal.Service).Cancel)),
-	"goal.ship":               spec(`{"goal_id": "..."}`, bound((*Server).shipGoal)),
-	"goal.ready_pull_request": spec(`{"goal_id": "...", "root": "root id of the landing"}`, bound((*Server).readyGoalPullRequest)),
-	"goal.merge_pull_request": spec(`{"goal_id": "...", "root": "root id of the landing"}`, bound((*Server).mergeGoalPullRequest)),
+	"goal.ship":               spec(`{"goal_id": "...", "stage": "local|pushed|draft_pr|open_pr|merged (optional: the delivery setting of GitHub)"}`, bound((*Server).shipGoal)),
 	"goal.open_link":          spec(`{"goal_id": "...", "root": "root id of the landing", "link": "pull_request|compare"}`, bound((*Server).openGoalLink)),
 	"standup.write":           spec(`{}`, bound((*Server).writeStandup)),
 	"record.edit":             spec(`{"id": "...", "base_hash": "...", "title": "...", "body": "..."}`, bound((*Server).editRecord)),

@@ -584,7 +584,7 @@ func (r *rig) landed(t *testing.T, pullRequest, compare string) domain.Task {
 		if err != nil {
 			return current, nil, err
 		}
-		landing, err := domain.ParseLanding(verified.Branch(), pullRequest, compare)
+		landing, err := domain.ParseLanding(verified.Branch(), true, pullRequest, compare)
 		if err != nil {
 			return current, nil, err
 		}

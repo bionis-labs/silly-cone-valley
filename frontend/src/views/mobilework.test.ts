@@ -92,13 +92,36 @@ test("a proposed goal shows its plan with Approve plan, Send back and Cancel, an
   screen.stop();
 });
 
-test("a goal that is ready to ship has Approve push and a running goal only Cancel goal", async () => {
+test("a goal that is ready to ship has the five delivery steps and a running goal only Cancel goal", async () => {
   const ship = await goalScreen("ready_to_ship");
-  assert.ok(ship.buttons().includes("Approve push"));
+  assert.deepEqual(ship.buttons().filter((label) => ["Commit", "Push", "Draft PR", "Open PR", "Merge"].includes(label)), ["Commit", "Push", "Draft PR", "Open PR", "Merge"]);
   ship.screen.stop();
   const running = await goalScreen("running");
   assert.deepEqual(running.buttons(), ["Cancel goal"]);
   running.screen.stop();
+});
+
+test("a shipped goal says where its branch is and offers only the steps beyond it", async () => {
+  const landing = { root: "repo", branch: "scv/g1", pushed: true, pull_request: "https://github.com/o/r/pull/3", compare: "" };
+  const detail: GoalDetail = { goal: goal("g1", { state: "shipped", brief: "Add a version endpoint", landings: [landing] }), tasks: [], ship: null };
+  page.reset({
+    "/api/v1/snapshot/goal/": () => ({ status: 200, body: detail }),
+    "/api/v1/snapshot/goal-pull-requests/": () => ({ status: 200, body: { pull_requests: [{ root: "repo", address: landing.pull_request, phase: "open" }] } }),
+    "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: { goal: {}, note: "" } } }),
+  });
+  const screen = createMobileGoal(new Store(), "g1");
+  await page.settle();
+  const node = screen.node as unknown as TestElement;
+  const steps = node.find("button").filter((button) => ["Commit", "Push", "Draft PR", "Open PR", "Merge"].includes(button.textContent));
+
+  assert.ok(node.textContent.includes("Branch scv/g1 is on origin."));
+  assert.ok(node.textContent.includes("Open pull request"));
+  assert.deepEqual(node.find("a").filter((link) => link.textContent === "Open the pull request").map((link) => link.getAttribute("href")), ["https://github.com/o/r/pull/3"]);
+  assert.deepEqual(steps.map((button) => (button as unknown as { disabled: boolean }).disabled), [true, true, true, true, false]);
+  steps[4]!.click();
+  await page.settle();
+  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "goal.ship", payload: { goal_id: "g1", stage: "merged" } }]);
+  screen.stop();
 });
 
 async function taskScreen(id: string, tasks = [task("t1", { state: "verified", attention: "approve", title: "Document the modules", persona_id: "dinesh" })]) {
@@ -110,14 +133,14 @@ async function taskScreen(id: string, tasks = [task("t1", { state: "verified", a
   return { screen, node, buttons: () => node.find("button").map((button) => button.textContent) };
 }
 
-test("a task waiting for approval shows its title and who has it, and Approve sends task.approve", async () => {
+test("a task waiting for approval shows its title and who has it, and a step sends task.approve with its stage", async () => {
   const { screen, node, buttons } = await taskScreen("t1");
   assert.equal(node.find("h1")[0]!.textContent, "Document the modules");
   assert.ok(node.textContent.includes("Dinesh"));
-  assert.deepEqual(buttons(), ["Approve"]);
-  node.find("button")[0]!.click();
+  assert.deepEqual(buttons(), ["Commit", "Push", "Draft PR", "Open PR", "Merge"]);
+  node.find("button").find((button) => button.textContent === "Open PR")!.click();
   await page.settle();
-  assert.ok(page.commands().some((call) => JSON.stringify(call.body).includes("task.approve")));
+  assert.deepEqual(page.commands().map((call) => JSON.parse(String(call.body))), [{ type: "task.approve", payload: { task_id: "t1", stage: "open_pr" } }]);
   screen.stop();
 });
 

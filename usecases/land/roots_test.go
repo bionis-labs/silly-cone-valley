@@ -56,7 +56,7 @@ func TestApprove_APushThatFailsInOneRootLeavesTheTaskVerifiedAndTheNextApprovalP
 	r := newRootsRig(t)
 	r.lander.failIn = map[string]error{webRepository: errors.New("remote rejected the push")}
 
-	_, err := r.svc.Approve(t.Context(), taskUID)
+	_, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.ErrorContains(t, err, "remote rejected the push")
 	require.ErrorContains(t, err, "of the root web")
@@ -67,7 +67,7 @@ func TestApprove_APushThatFailsInOneRootLeavesTheTaskVerifiedAndTheNextApprovalP
 	require.Len(t, r.lander.reqs, 2, "the home root was pushed before the web root failed")
 
 	delete(r.lander.failIn, webRepository)
-	got, err := r.svc.Approve(t.Context(), taskUID)
+	got, err := r.svc.Approve(t.Context(), taskUID, domain.StageDraftPR)
 
 	require.NoError(t, err)
 	require.Equal(t, "done", got.Task.State)

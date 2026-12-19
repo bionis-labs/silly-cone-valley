@@ -10,15 +10,17 @@ import (
 )
 
 type githubSetPayload struct {
-	Watch       *bool `json:"watch"`
-	HostActs    *bool `json:"host_acts"`
-	PersonasAct *bool `json:"personas_act"`
+	Watch       *bool   `json:"watch"`
+	HostActs    *bool   `json:"host_acts"`
+	PersonasAct *bool   `json:"personas_act"`
+	Delivery    *string `json:"delivery"`
 }
 
 type githubSettingsDTO struct {
-	Watch       bool `json:"watch"`
-	HostActs    bool `json:"host_acts"`
-	PersonasAct bool `json:"personas_act"`
+	Watch       bool   `json:"watch"`
+	HostActs    bool   `json:"host_acts"`
+	PersonasAct bool   `json:"personas_act"`
+	Delivery    string `json:"delivery"`
 }
 
 type githubEventDTO struct {
@@ -39,7 +41,7 @@ type githubDTO struct {
 }
 
 var githubCommands = map[string]commandSpec{
-	"github.set": spec(`{"watch": "true to watch GitHub for the owner's pull requests (the key is needed)", "host_acts": "true to let the host act on what the watch sees (the key is needed)", "personas_act": "true to let personas act on pull requests without asking (the key is needed)"}`, bound((*Server).setGithub)),
+	"github.set": spec(`{"watch": "true to watch GitHub for the owner's pull requests (the key is needed)", "host_acts": "true to let the host act on what the watch sees (the key is needed)", "personas_act": "true to let personas act on pull requests without asking (the key is needed)", "delivery": "how far finished work is delivered by itself: local, pushed, draft_pr or open_pr (the key is needed)"}`, bound((*Server).setGithub)),
 }
 
 func (s *Server) setGithub(ctx context.Context, p githubSetPayload) (any, error) {
@@ -48,7 +50,10 @@ func (s *Server) setGithub(ctx context.Context, p githubSetPayload) (any, error)
 			return nil, &domain.ValidationError{Field: field, Reason: "Send true or false."}
 		}
 	}
-	settings, err := s.opts.PullWatch.Configure(ctx, pullwatch.Settings{Watch: *p.Watch, HostActs: *p.HostActs, PersonasAct: *p.PersonasAct})
+	if p.Delivery == nil {
+		return nil, &domain.ValidationError{Field: "delivery", Reason: "Send local, pushed, draft_pr or open_pr."}
+	}
+	settings, err := s.opts.PullWatch.Configure(ctx, pullwatch.Settings{Watch: *p.Watch, HostActs: *p.HostActs, PersonasAct: *p.PersonasAct, Delivery: domain.DeliveryStage(*p.Delivery)})
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +61,7 @@ func (s *Server) setGithub(ctx context.Context, p githubSetPayload) (any, error)
 }
 
 func toGithubSettingsDTO(s pullwatch.Settings) githubSettingsDTO {
-	return githubSettingsDTO{Watch: s.Watch, HostActs: s.HostActs, PersonasAct: s.PersonasAct}
+	return githubSettingsDTO{Watch: s.Watch, HostActs: s.HostActs, PersonasAct: s.PersonasAct, Delivery: string(s.Delivery)}
 }
 
 func (s *Server) githubSnapshot(w http.ResponseWriter, r *http.Request) {

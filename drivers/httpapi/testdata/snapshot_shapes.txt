@@ -233,6 +233,7 @@ goal shipped .goal.id string
 goal shipped .goal.landings[].branch string
 goal shipped .goal.landings[].compare string
 goal shipped .goal.landings[].pull_request string
+goal shipped .goal.landings[].pushed bool
 goal shipped .goal.landings[].root string
 goal shipped .goal.merged number
 goal shipped .goal.note string
