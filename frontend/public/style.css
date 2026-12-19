@@ -1952,7 +1952,9 @@ html { font-size: calc(100% * var(--text-scale, 1)); }
   .settings-nav a:not([aria-current="true"]):hover { color: var(--text); background: var(--hover); }
 }
 .settings-sections { display: grid; gap: 2.5rem; min-width: 0; max-width: 46rem; }
-.settings-section { min-width: 0; scroll-margin-top: 1rem; }
+.settings-section { min-width: 0; }
+.settings-section > h2 { scroll-margin-top: 1.5rem; }
+.settings-section .hint { overflow-wrap: anywhere; }
 .settings-section > .hint { margin: 0.125rem 0 0.75rem; }
 .settings-body > * + * { margin-top: 1.125rem; }
 .settings-body .switch-setting + .switch-setting { margin-top: 0; border-top: 1px solid var(--border); }
@@ -1987,6 +1989,7 @@ html { font-size: calc(100% * var(--text-scale, 1)); }
 .live-setting > .actions > :is(input, select) { flex: 1 1 12rem; width: auto; min-width: 0; max-width: 20rem; }
 .live-setting > .hint { margin-top: 0.25rem; }
 .settings-section code { font-family: var(--mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.settings-section .step-status { overflow-wrap: anywhere; }
 .settings-section .rows .row { grid-template-columns: minmax(0, 1fr) auto; }
 @media (max-width: 30rem) {
   .settings-section .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -2183,7 +2186,7 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
   .app[data-dock-layout="sheet"] > .dock { inset-inline-start: var(--rail-w); }
 }
 .app[data-dock="open"][data-dock-layout="sheet"] .content { padding-bottom: calc(var(--dock-sheet) + 1.5rem); }
-.app[data-dock="open"][data-dock-layout="side"] { grid-template-columns: var(--rail-w) minmax(0, 1fr) clamp(20rem, 26vw, 26rem); }
+.app:is([data-dock="open"], [data-dock="closing"])[data-dock-layout="side"] { grid-template-columns: var(--rail-w) minmax(0, 1fr) clamp(20rem, 26vw, 26rem); }
 .app[data-dock-layout="side"] > .dock {
   position: sticky;
   top: 0;
@@ -2399,6 +2402,9 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
   .app[data-dock="open"] > .dock { animation: dock-in var(--t-base) var(--ease-out); }
   .app[data-dock="open"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room var(--t-slow) var(--ease-out); }
   .app[data-dock="open"][data-dock-layout="side"] > .dock { min-width: clamp(20rem, 26vw, 26rem); animation: dock-in var(--t-slow) var(--ease-out); }
+  .app[data-dock="closing"] > .dock { animation: dock-out var(--t-base) var(--ease-out) forwards; }
+  .app[data-dock="closing"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room-out var(--t-slow) var(--ease-out) forwards; }
+  .app[data-dock="closing"][data-dock-layout="side"] > .dock { min-width: clamp(20rem, 26vw, 26rem); animation: dock-out var(--t-slow) var(--ease-out) forwards; }
   .skeleton-row { animation: shimmer var(--t-loop) var(--pixel-8) 3; }
   .holo:not([hidden]) { animation: holo-rise var(--t-base) var(--pixel); }
   .holo:not([hidden]) .holo-glow { animation: holo-pulse var(--t-breathe) ease-in-out 3; }
@@ -2437,6 +2443,9 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 :root[data-motion="full"] .app[data-dock="open"] > .dock { animation: dock-in var(--t-base) var(--ease-out); }
 :root[data-motion="full"] .app[data-dock="open"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room var(--t-slow) var(--ease-out); }
 :root[data-motion="full"] .app[data-dock="open"][data-dock-layout="side"] > .dock { min-width: clamp(20rem, 26vw, 26rem); animation: dock-in var(--t-slow) var(--ease-out); }
+:root[data-motion="full"] .app[data-dock="closing"] > .dock { animation: dock-out var(--t-base) var(--ease-out) forwards; }
+:root[data-motion="full"] .app[data-dock="closing"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room-out var(--t-slow) var(--ease-out) forwards; }
+:root[data-motion="full"] .app[data-dock="closing"][data-dock-layout="side"] > .dock { min-width: clamp(20rem, 26vw, 26rem); animation: dock-out var(--t-slow) var(--ease-out) forwards; }
 :root[data-motion="full"] .skeleton-row { animation: shimmer var(--t-loop) var(--pixel-8) 3; }
 :root[data-motion="full"] .holo:not([hidden]) { animation: holo-rise var(--t-base) var(--pixel); }
 :root[data-motion="full"] .holo:not([hidden]) .holo-glow { animation: holo-pulse var(--t-breathe) ease-in-out 3; }
@@ -2469,6 +2478,8 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 @keyframes drop-in { from { opacity: 0; translate: 0 -4px; } }
 @keyframes dock-room { from { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0px; } }
 @keyframes dock-in { from { opacity: 0; translate: var(--dock-from); } }
+@keyframes dock-out { to { opacity: 0; translate: var(--dock-from); } }
+@keyframes dock-room-out { to { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0px; } }
 @keyframes shimmer { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 @keyframes arrive { from { background-color: var(--arrive-wash); border-color: var(--accent); } }
 @keyframes barcode-glow { from { box-shadow: 0 0 6px 2px var(--bar, var(--accent)); } }

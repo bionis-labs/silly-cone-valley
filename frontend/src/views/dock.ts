@@ -63,6 +63,24 @@ export function createDock(store: Store, env: DockEnv) {
   let layout: DockLayout = dockLayout(env.wide.matches);
   let announced: number | null = null;
   let catchUp = false;
+  let closing = false;
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const animates = () => typeof getComputedStyle === "function" && getComputedStyle(aside).animationName.split(",").some((name) => name.trim() !== "" && name.trim() !== "none");
+  function stopClosing() {
+    closing = false;
+    clearTimeout(closeTimer);
+  }
+  function endClosing() {
+    if (!closing) return;
+    stopClosing();
+    aside.hidden = true;
+    app.dataset.dock = "closed";
+  }
+  function beginClosing() {
+    closing = true;
+    closeTimer = setTimeout(endClosing, 700);
+  }
 
   const seen = (): Seen => ({ persona: prefs.get().dockPersona, seq: prefs.get().dockSeq });
 
@@ -254,19 +272,25 @@ export function createDock(store: Store, env: DockEnv) {
       catchUp = catchUp || onHostThread(env.route(), store.hostId());
     } else ensurePane();
     const showing = !gone && open;
+    if (showing || gone) stopClosing();
+    else if (!closing && app.dataset.dock === "open") beginClosing();
     toggle.hidden = gone;
     if (store.hostId() === "") toggle.removeAttribute("data-drop-persona");
     else toggle.setAttribute("data-drop-persona", store.hostId());
-    aside.hidden = !showing;
+    aside.hidden = !showing && !closing;
     toggle.setAttribute("aria-expanded", String(showing));
-    app.dataset.dock = showing ? "open" : "closed";
+    app.dataset.dock = showing ? "open" : closing ? "closing" : "closed";
     app.dataset.dockLayout = layout;
+    if (closing && !animates()) endClosing();
     const keys = prefs.get().shortcuts;
     if (keys) toggle.setAttribute("aria-keyshortcuts", dockShortcutKey);
     else toggle.removeAttribute("aria-keyshortcuts");
     if (!gone) paint();
   }
 
+  aside.addEventListener("animationend", (event) => {
+    if (event.target === aside) endClosing();
+  });
   toggle.addEventListener("click", () => setOpen(!open));
   close.addEventListener("click", () => setOpen(false));
   aside.addEventListener("keydown", (event) => {

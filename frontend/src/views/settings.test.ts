@@ -274,3 +274,18 @@ test("the page writes no markup and keeps storage to the preferences module", ()
 });
 
 const valueOf = (node: TestElement | null) => (node as unknown as { value: string }).value;
+
+test("a section link scrolls its heading to the top, smoothly unless motion is off, and keeps the link marked", () => {
+  for (const [motion, behavior] of [["full", "smooth"], ["reduced", "auto"]] as const) {
+    const { host, stop } = open({ motion });
+    page.body.append(host);
+    const heading = host.find("h2").find((node) => node.id === "settings-floor")!;
+    const scrolls: unknown[] = [];
+    (heading as unknown as { scrollIntoView: (options: unknown) => void }).scrollIntoView = (options) => void scrolls.push(options);
+    const link = host.find("nav")[0].find("a").find((node) => node.getAttribute("data-section") === "settings-floor")!;
+    link.fire("click");
+    assert.deepEqual(scrolls, [{ block: "start", behavior }]);
+    assert.equal(link.getAttribute("aria-current"), "true");
+    stop();
+  }
+});

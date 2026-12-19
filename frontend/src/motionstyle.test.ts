@@ -61,7 +61,8 @@ type Animation = { name: string; ms: number; timing: string; count: number };
 function animationsOf(rule: Rule): Animation[] {
   const value = rule.body.match(/animation: ([^;]+);/)![1];
   return splitTop(value).map((one) => {
-    const [name, duration, timing, count = "1"] = one.split(" ");
+    const [name, duration, timing, ...rest] = one.split(" ");
+    const count = rest.find((word) => word !== "forwards") ?? "1";
     const token = duration.match(/^var\((--t-[a-z]+)\)$/);
     assert.ok(token !== null, `${rule.selector}: ${name} takes its duration from a --t- token, not ${duration}`);
     return { name, ms: Number.parseInt(declared(token[1]), 10), timing, count: count === "infinite" ? Infinity : Number(count) };
@@ -116,9 +117,9 @@ test("nothing loops fast enough to flash: a loop cycles at least a second, a rep
     }
 });
 
-test("keyframes move only what the compositor or a repaint handles, never the layout, except the dock making room for the Floor", () => {
+test("keyframes move only what the compositor or a repaint handles, never the layout, except the dock making room for the Floor and giving it back", () => {
   const allowed = new Set(["opacity", "translate", "scale", "transform", "box-shadow", "background-position", "background-color", "border-color", "--press"]);
-  const layout = new Map([["dock-room", "grid-template-columns"]]);
+  const layout = new Map([["dock-room", "grid-template-columns"], ["dock-room-out", "grid-template-columns"]]);
   assert.ok(keyframes.size >= 20);
   for (const [name, body] of keyframes)
     for (const [, property] of body.matchAll(/([\w-]+):/g)) assert.ok(allowed.has(property) || layout.get(name) === property, `@keyframes ${name} animates ${property}`);

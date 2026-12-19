@@ -906,3 +906,30 @@ test("a message's head line starts with a face", async () => {
   assert.ok(heads.length >= 1);
   stop();
 });
+
+test("closing the pane slides it out before it is hidden, and opening it again meanwhile keeps it", async () => {
+  const t = setup();
+  await page.settle();
+  const globals = globalThis as unknown as { getComputedStyle?: unknown };
+  globals.getComputedStyle = () => ({ animationName: "dock-out" });
+  try {
+    t.toggle.fire("click");
+    (t.aside.byId("dock-close") as TestElement).fire("click");
+
+    assert.equal(t.aside.hidden, false);
+    assert.equal(t.app.dataset.dock, "closing");
+    assert.equal(t.toggle.getAttribute("aria-expanded"), "false");
+
+    t.toggle.fire("click");
+    assert.equal(t.app.dataset.dock, "open");
+    t.aside.fire("animationend");
+    assert.equal(t.aside.hidden, false);
+
+    (t.aside.byId("dock-close") as TestElement).fire("click");
+    t.aside.fire("animationend");
+    assert.equal(t.aside.hidden, true);
+    assert.equal(t.app.dataset.dock, "closed");
+  } finally {
+    delete globals.getComputedStyle;
+  }
+});

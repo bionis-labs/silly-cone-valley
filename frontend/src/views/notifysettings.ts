@@ -6,7 +6,7 @@ import { deliveryLine, kindChoices, needKinds, quietTimes, quietValue, type Need
 
 type Inputs = { kinds: Map<NeedKind, HTMLInputElement>; quietOn: HTMLInputElement; from: HTMLInputElement; to: HTMLInputElement };
 
-export function createNotifySection(browser: BrowserNotifications): { node: HTMLElement; stop: () => void } {
+export function createNotifySection(browser: BrowserNotifications | null): { node: HTMLElement; stop: () => void } {
   const problem = h("p", { class: "field-error", id: "notify-problem", role: "alert", hidden: true });
   const retry = h("button", { type: "button", hidden: true }, "Read the notification settings again");
   const delivery = h("p", { class: "hint", id: "notify-delivery" });
@@ -114,6 +114,7 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
   }
 
   function renderDelivery() {
+    if (browser === null) return;
     const permission = browser.permission();
     delivery.textContent = deliveryLine(browser.inShell, permission);
     allow.hidden = browser.inShell || permission !== "default";
@@ -144,7 +145,7 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
   allow.addEventListener("click", async () => {
     allow.disabled = true;
     try {
-      await browser.request();
+      await browser?.request();
     } finally {
       allow.disabled = false;
       renderDelivery();
@@ -160,9 +161,7 @@ export function createNotifySection(browser: BrowserNotifications): { node: HTML
     body,
     problem,
     h("div", { class: "actions" }, retry),
-    h("h3", {}, "Where they show"),
-    delivery,
-    h("div", { class: "actions" }, allow),
+    ...(browser === null ? [] : [h("h3", {}, "Where they show"), delivery, h("div", { class: "actions" }, allow)]),
   );
   return {
     node,
