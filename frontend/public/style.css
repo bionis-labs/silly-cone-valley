@@ -1126,6 +1126,7 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .command.small { max-height: 8rem; }
 .command.diff { max-height: none; }
 .command.diff[data-long] { max-height: min(32rem, 70dvh); }
+.mobile-screen .command.diff { display: grid; grid-template-columns: minmax(max-content, 1fr); white-space: pre; overflow-wrap: normal; }
 .diff-switch { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .diff-switch button { min-width: 3.5rem; }
 .diff-switch button[aria-pressed="true"], .type-tab[aria-pressed="true"] { --fill: var(--primary-fill); --edge: var(--primary-fill); --lo: var(--primary-lo); color: var(--on-primary); }

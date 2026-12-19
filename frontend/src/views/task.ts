@@ -3,14 +3,14 @@ import { legalMoves, startChoices, workTypeFact } from "../board.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
 import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert } from "../dom.ts";
 import { decodeEvents } from "../events.ts";
-import { attentionLabel, dateTime, gateLabel, lines, tabTitle, taskStateLabel, timeOfDay, verdictLabel } from "../format.ts";
+import { attentionLabel, dateTime, lines, tabTitle, taskStateLabel, timeOfDay } from "../format.ts";
 import { goalTitle, goalTaskStateLabel, sentence, taskButton, splitReceipts } from "../goalmodel.ts";
 import { placeLine, planPlaceOf, type TaskLink } from "../taskplanmodel.ts";
 import { countText, parseProgress } from "../progressmodel.ts";
 import { factsOfRole } from "../profilemodel.ts";
 import { holdOf, partiesLine, roomsOfTask, roomStateLabel, roomStateTone } from "../roommodel.ts";
 import { hrefOf } from "../router.ts";
-import { baseText, changedRoots, deliveryText, headingOf, inPlaceRoots, inPlaceText, inRoot, pushIntro, rootLinesOf, startPlaceText, taskPushLines } from "../rootsmodel.ts";
+import { baseText, changedRoots, deliveryText, headingOf, inPlaceRoots, inPlaceText, pushIntro, rootLinesOf, startPlaceText, taskPushLines } from "../rootsmodel.ts";
 import { cardOf, taskRunOf } from "../runsummary.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
@@ -21,6 +21,7 @@ import { defaultDiffMode, type DiffMode } from "../redlinemodel.ts";
 import { diffPanel } from "./diffpanel.ts";
 import { progressItems, setAtText } from "./progress.ts";
 import { guardNotesBlock, reviewBody, reviewSection } from "./review.ts";
+import { checksList, needsReading } from "./checks.ts";
 import { choiceNote, reviewSelect } from "./reviewpick.ts";
 import { deliverySteps } from "./deliverysteps.ts";
 import { confirmed } from "./confirmdialog.ts";
@@ -48,27 +49,11 @@ function criterionState(task: Task, id: string): { label: string; tone: string; 
   return entry.met ? { label: "Met", tone: "ok", evidence: entry.evidence } : { label: "Not met", tone: "danger", evidence: entry.evidence };
 }
 
-function receiptRow(receipt: Receipt, several: boolean): HTMLElement {
-  const summary = receipt.evidence.map((e) => e.summary).filter((text) => text !== "").join("\n");
-  const notes = receipt.evidence.flatMap((e) => e.notes);
-  const title = inRoot(gateLabel(receipt.gate), receipt.root, several);
-  return h(
-    "li",
-    { class: "check" },
-    h("strong", {}, title),
-    chip(verdictLabel(receipt.verdict), receipt.verdict === "pass" ? "ok" : "danger"),
-    summary ? h("pre", { class: "command small", tabindex: 0, "aria-label": `Output of ${title}` }, summary) : null,
-    notes.length > 0 ? h("ul", { class: "plain-list", "aria-label": "Notes for the reviewer" }, ...notes.map((note) => h("li", {}, note))) : null,
-  );
-}
-
 type Fold = (key: string, summary: string, open: boolean, ...body: HTMLElement[]) => HTMLElement;
-
-const needsReading = (receipts: Receipt[]): boolean => receipts.some((receipt) => receipt.verdict !== "pass" || receipt.evidence.some((e) => e.notes.length > 0));
 
 function checksPanel(title: string, label: string, receipts: Receipt[], empty: string, several: boolean, running: boolean, fold: Fold): HTMLElement {
   if (receipts.length === 0) return h("section", { class: "panel", "aria-label": label }, sectionHead(title).head, h("p", { class: "hint" }, empty));
-  const list = h("ul", { class: "checks" }, ...receipts.map((receipt) => receiptRow(receipt, several)));
+  const list = checksList(receipts, several);
   const summary = needsReading(receipts) ? `${receipts.length} ${receipts.length === 1 ? "check" : "checks"}` : `All ${receipts.length} ${receipts.length === 1 ? "check" : "checks"} passed`;
   return h("section", { class: "panel", "aria-label": label }, sectionHead(title).head, fold(`checks:${label}`, summary, running || needsReading(receipts), list));
 }
