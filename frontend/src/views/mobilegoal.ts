@@ -213,7 +213,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
       "ul",
       { class: "work-list" },
       ...d.tasks.map((task) =>
-        h("li", {}, h("div", { class: "work-row", "data-id": task.task_id }, h("span", { class: "work-title" }, task.title), chip(goalTaskStateLabel(task), task.state === "done" || task.state === "verified" ? "ok" : task.state === "active" || task.state === "verifying" ? "live" : "idle"), h("span", { class: "work-line" }, task.persona_id === "" ? "" : store.nameOf(task.persona_id)))),
+        h("li", {}, h("a", { class: "work-row", "data-id": task.task_id, href: routeHref("task", task.task_id) }, h("span", { class: "work-title" }, task.title), chip(goalTaskStateLabel(task), task.state === "done" || task.state === "verified" ? "ok" : task.state === "active" || task.state === "verifying" ? "live" : "idle"), h("span", { class: "work-line" }, task.persona_id === "" ? "" : store.nameOf(task.persona_id)))),
       ),
     );
 

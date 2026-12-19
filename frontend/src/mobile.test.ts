@@ -73,3 +73,12 @@ test("the phone styles keep touch targets, the safe area and one spacing mechani
   assert.doesNotMatch(phone, /\.mobile-screen \{[^}]*gap/);
   assert.doesNotMatch(phone, /style=/);
 });
+
+test("navigation tabs keep their box when selected, so nothing shifts", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  for (const selector of [".nav a", ".mobile-tab"]) {
+    const rule = css.match(new RegExp(`(?:^|\\n)${selector.replace(".", "\\.")} \\{[^}]*\\}`));
+    assert.ok(rule, selector);
+    assert.match(rule[0], /border: 1px solid transparent/, selector);
+  }
+});

@@ -159,3 +159,17 @@ test("the checklist names each criterion by its text, not its id", async () => {
   assert.ok(node.textContent.includes("alpha.txt is committed"));
   assert.ok(!node.textContent.includes("a1"));
 });
+
+test("a running goal lists its tasks as links to their task screens", async () => {
+  const detail: GoalDetail = {
+    goal: goal("g1", { state: "running", brief: "Add a version endpoint" }),
+    tasks: [{ task_id: "t1", key: "alpha", title: "Build the alpha module", state: "done", persona_id: "dinesh", kind: "code", attempts: 1, attention: "" } as GoalDetail["tasks"][number]],
+    ship: null,
+  };
+  page.reset({ "/api/v1/snapshot/goal/": () => ({ status: 200, body: detail }) });
+  const screen = createMobileGoal(new Store(), "g1");
+  await page.settle();
+  const rows = (screen.node as unknown as TestElement).find("a").filter((link) => link.className === "work-row");
+  assert.deepEqual(rows.map((link) => [link.getAttribute("href"), link.textContent.includes("Build the alpha module")]), [["#/task/t1", true]]);
+  screen.stop();
+});

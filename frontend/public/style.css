@@ -202,6 +202,7 @@ h1:focus, :is(h2, h3)[tabindex="-1"]:focus { outline: none; }
   gap: 0.1875rem;
   min-height: 3.125rem;
   padding: calc(0.25rem + var(--press)) 0.125rem calc(0.25rem + var(--face) - var(--press));
+  border: 1px solid transparent;
   color: var(--text-2);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -2584,6 +2585,8 @@ html[data-mini], html[data-mini] body { height: 100%; overflow: hidden; }
 @media (forced-colors: active) { .mini-tile[data-state="needs_you"]::after { background: Highlight; } }
 
 html[data-mobile] { --touch: 2.75rem; }
+html[data-mobile] .switch-row, html[data-mobile] .filter-switch .check { min-height: var(--touch); }
+html[data-mobile] .filter-switch .check { display: flex; align-items: center; gap: 0.5rem; }
 html[data-mobile] body { margin: 0; -webkit-text-size-adjust: 100%; }
 .mobile { box-sizing: border-box; display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: none; min-height: 100dvh; margin: 0; padding: max(1rem, env(safe-area-inset-top)) 0 0; background: var(--bg); }
 .mobile > :not(.mobile-tabs) { margin-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
@@ -2591,7 +2594,7 @@ html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not(
 .mobile-screen { flex: 1; min-width: 0; }
 .mobile-state { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
 .mobile-tabs { position: sticky; bottom: 0; display: flex; gap: 2px; margin-top: auto; padding: 0.25rem max(0.25rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left)); background: var(--surface); border-top: 1px solid var(--border); }
-.mobile-tab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1875rem; min-height: 3.5rem; padding: calc(0.25rem + var(--press)) 0.125rem calc(0.25rem + var(--face) - var(--press)); color: var(--text-2); font-size: 0.6875rem; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none; }
+.mobile-tab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1875rem; min-height: 3.5rem; padding: calc(0.25rem + var(--press)) 0.125rem calc(0.25rem + var(--face) - var(--press)); border: 1px solid transparent; color: var(--text-2); font-size: 0.6875rem; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none; }
 .mobile-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-tab-face { display: grid; place-items: center; width: 44px; height: 44px; }
 .mobile-tab-face .bust { margin: 0; }
