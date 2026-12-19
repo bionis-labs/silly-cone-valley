@@ -30,8 +30,8 @@ func (s *Service) Colours(ctx context.Context) (domain.OwnerColours, bool, error
 	return colours, found, nil
 }
 
-func (s *Service) Set(ctx context.Context, primary, accent string) (domain.OwnerColours, error) {
-	colours, err := domain.ParseOwnerColours(primary, accent)
+func (s *Service) Set(ctx context.Context, primary, accent, theme string) (domain.OwnerColours, error) {
+	colours, err := domain.ParseOwnerColours(primary, accent, theme)
 	if err != nil {
 		return domain.OwnerColours{}, err
 	}

@@ -15,11 +15,32 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
 )
 
+func TestColoursWalk_AFreshEngineHasNoLook_AndAfterAppearanceSetTheSnapshotReturnsIt(t *testing.T) {
+	t.Parallel()
+	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=env")
+	owner := serveAPI(t, w)
+	type look struct {
+		Set     bool   `json:"set"`
+		Primary string `json:"primary"`
+		Accent  string `json:"accent"`
+		Theme   string `json:"theme"`
+	}
+	var before look
+	owner.get("/api/v1/snapshot/appearance", &before)
+	require.False(t, before.Set)
+
+	owner.ok("appearance.set", `{"primary":"#E8590C","accent":"#12B886","theme":"daylight"}`)
+
+	var after look
+	owner.get("/api/v1/snapshot/appearance", &after)
+	require.Equal(t, look{Set: true, Primary: "#e8590c", Accent: "#12b886", Theme: "daylight"}, after)
+}
+
 func TestColoursWalk_ARunStartedAfterTheOwnerPicksColoursBuildsAPageInThem(t *testing.T) {
 	t.Parallel()
 	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=env")
 	owner := serveAPI(t, w)
-	owner.ok("appearance.set", `{"primary":"#E8590C","accent":"#12B886"}`)
+	owner.ok("appearance.set", `{"primary":"#E8590C","accent":"#12B886","theme":"night"}`)
 
 	started := w.start(t)
 

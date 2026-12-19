@@ -19,7 +19,7 @@ func TestAppearance_SaveThenLoad_ReturnsTheSameColours(t *testing.T) {
 	_, found, err := store.Load(t.Context())
 	require.NoError(t, err)
 	assert.False(t, found)
-	colours, err := domain.ParseOwnerColours("#e8590c", "#3be3ff")
+	colours, err := domain.ParseOwnerColours("#e8590c", "#3be3ff", "daylight")
 	require.NoError(t, err)
 
 	require.NoError(t, store.Save(t.Context(), colours))
@@ -32,7 +32,7 @@ func TestAppearance_SaveThenLoad_ReturnsTheSameColours(t *testing.T) {
 
 func TestAppearance_AFileItCannotUse_IsMovedAsideAndNothingIsRead(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "appearance.json")
-	require.NoError(t, os.WriteFile(path, []byte(`{"version":1,"primary":"red","accent":"#3be3ff"}`), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte(`{"version":1,"primary":"red","accent":"#3be3ff","theme":"system"}`), 0o600))
 	store := prefsfile.NewAppearance(path, time.Now, slog.New(slog.DiscardHandler))
 
 	_, found, err := store.Load(t.Context())

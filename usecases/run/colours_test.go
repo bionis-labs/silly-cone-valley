@@ -24,7 +24,7 @@ func (f *fakeColours) Colours(context.Context) (domain.OwnerColours, bool, error
 
 func pickedColours(t *testing.T, primary, accent string) *fakeColours {
 	t.Helper()
-	colours, err := domain.ParseOwnerColours(primary, accent)
+	colours, err := domain.ParseOwnerColours(primary, accent, "system")
 	require.NoError(t, err)
 	return &fakeColours{colours: colours, found: true}
 }

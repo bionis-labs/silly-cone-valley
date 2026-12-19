@@ -19,8 +19,8 @@ function rig(stored: Record<string, string> = {}) {
     engine.connection = "live";
     for (const listener of listeners) listener();
   };
-  startOwnerColours(engine, prefs, (primary, accent) => {
-    sent.push(`${primary} ${accent}`);
+  startOwnerColours(engine, prefs, (primary, accent, theme) => {
+    sent.push(`${primary} ${accent} ${theme}`);
     return answers.shift() ?? Promise.resolve();
   });
   return { prefs, sent, go, answers };
@@ -35,7 +35,7 @@ test("the picked pair is sent once the engine is live, and again only when it ch
   prefs.set({ theme: "night" });
   prefs.set({ primary: "#0b7285" });
 
-  assert.deepEqual(sent, ["#e8590c #3be3ff", "#0b7285 #3be3ff"]);
+  assert.deepEqual(sent, ["#e8590c #3be3ff system", "#e8590c #3be3ff night", "#0b7285 #3be3ff night"]);
 });
 
 test("a browser nobody set colours in never overwrites them, but going back to the default is sent", () => {
@@ -47,7 +47,7 @@ test("a browser nobody set colours in never overwrites them, but going back to t
   prefs.set({ primary: "#e8590c" });
   prefs.set({ primary: "#1f6fc9" });
 
-  assert.deepEqual(sent, ["#e8590c #3be3ff", "#1f6fc9 #3be3ff"]);
+  assert.deepEqual(sent, ["#e8590c #3be3ff system", "#1f6fc9 #3be3ff system"]);
 });
 
 test("a pair the engine did not take is sent again at the next change on the page", async (t) => {
@@ -59,5 +59,5 @@ test("a pair the engine did not take is sent again at the next change on the pag
   await new Promise((resolve) => setImmediate(resolve));
   go();
 
-  assert.deepEqual(sent, ["#e8590c #3be3ff", "#e8590c #3be3ff"]);
+  assert.deepEqual(sent, ["#e8590c #3be3ff system", "#e8590c #3be3ff system"]);
 });

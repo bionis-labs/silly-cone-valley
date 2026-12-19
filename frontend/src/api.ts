@@ -317,7 +317,13 @@ export async function fetchNotify(): Promise<NotifySnapshot> {
 
 export const setNotify = (prefs: NotifyPrefs) => command<NotifySnapshot>("notify.set", { disabled: prefs.disabled, quiet: prefs.quiet });
 
-export const setAppearance = (primary: string, accent: string) => command("appearance.set", { primary, accent });
+export const setAppearance = (primary: string, accent: string, theme: string) => command("appearance.set", { primary, accent, theme });
+
+export type Appearance = { set: boolean; primary: string; accent: string; theme: string };
+
+export async function fetchAppearance(): Promise<Appearance> {
+  return (await send("/api/v1/snapshot/appearance")).json();
+}
 
 export async function fetchSkills(): Promise<SkillsSnapshot> {
   return (await send("/api/v1/snapshot/skills")).json();
