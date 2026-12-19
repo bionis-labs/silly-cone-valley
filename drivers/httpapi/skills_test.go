@@ -235,7 +235,7 @@ func TestSkills_TheLibraryListsTheShippedSetWithRoleDefaultsAndWhoHasEachOn(t *t
 	require.Contains(t, byID["review-with-the-verdict"].EnabledFor, "gilfoyle")
 	require.NotContains(t, byID["review-with-the-verdict"].EnabledFor, "dinesh")
 	require.Contains(t, byID["hand-in-your-work"].EnabledFor, "dinesh")
-	require.Equal(t, map[string]int{"max_bytes": 16 << 20, "max_files": 2000, "max_file_bytes": 256 << 10, "max_description": 1536}, got.Limits)
+	require.Equal(t, map[string]int{"max_bytes": 128 << 20, "max_files": 2000, "max_file_bytes": 256 << 10, "max_description": 1536}, got.Limits)
 	require.NotEmpty(t, got.Personas)
 }
 

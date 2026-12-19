@@ -115,6 +115,49 @@ test("Install sends exactly the reviewed hashes once and summarises installed, a
   stop();
 });
 
+test("Install the whole catalogue reads the catalogue, names it, and installs the reviewed hashes", async () => {
+  const { host, stop } = open();
+  await page.settle();
+  assert.equal(part(host, "skills-bulk-catalogue").textContent, "Install the whole catalogue");
+
+  part(host, "skills-bulk-catalogue").fire("click");
+  await page.settle();
+
+  assert.deepEqual(sent(), [{ type: "skill.preview_recommended", payload: { scope: "catalogue" } }]);
+  const dialog = part(host, "skill-bulk-dialog");
+  assert.match(dialog.textContent, /Review before you install/);
+  assert.match(region.textContent, /Nothing is installed yet/);
+  server.command = () => ({ status: 200, body: { accepted: true, result: { installed: ["ponytail", "tdd"], already: [], failed: [] } } });
+
+  part(host, "skill-bulk-dialog-install").fire("click");
+  await page.settle();
+
+  assert.deepEqual(sent().at(-1), { type: "skill.install_recommended", payload: { scope: "catalogue", hashes: { ponytail: "ponytail-hash", tdd: "tdd-hash" } } });
+  assert.match(dialog.textContent, /Installed 2\./);
+  stop();
+});
+
+test("the catalogue dialog says catalogue, not recommended, when nothing can be read or installed", async () => {
+  const { host, stop } = open();
+  server.command = () => ({ status: 200, body: { accepted: true, result: review({ items: [], size: 0, failed: [{ name: "design-taste-frontend", reason: "too big" }] }) } });
+  await page.settle();
+
+  part(host, "skills-bulk-catalogue").fire("click");
+  await page.settle();
+
+  assert.match(part(host, "skill-bulk-dialog").textContent, /None of the catalogue skills could be read\./);
+  assert.doesNotMatch(part(host, "skill-bulk-dialog").textContent, /recommended/);
+  stop();
+});
+
+test("both install buttons are off when the engine cannot preview", async () => {
+  const { host, stop } = open(["skill.preview"]);
+  await page.settle();
+
+  assert.equal(part(host, "skills-bulk-catalogue").disabled, true);
+  stop();
+});
+
 test("a review with nothing to install says so and offers no Install", async () => {
   const { host, stop } = open();
   server.command = () => ({ status: 200, body: { accepted: true, result: review({ items: [], size: 0, left: [{ name: "ponytail", reason: "already in the library" }] }) } });

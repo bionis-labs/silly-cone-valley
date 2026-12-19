@@ -210,8 +210,8 @@ var skillCommands = map[string]commandSpec{
 	"skill.preview":             spec(`{"source": "folder|text|address", "value": "a full folder path, the SKILL.md text, or an https address", "catalogue": "a catalogue skill name", "github": {"source": "owner/repo", "path": "optional folder", "ref": "optional branch, tag or commit"}}`, bound((*Server).previewSkill)),
 	"skill.install":             spec(`{"source": "folder|text|address", "value": "...", "catalogue": "...", "github": {"source": "owner/repo", "path": "...", "ref": "..."}, "hash": "the hash the review showed"}`, bound((*Server).installSkill)),
 	"skill.copy_global":         spec(`{"name": "a skill folder in ~/.claude/skills", "hash": "omit to review, give the reviewed hash to install"}`, bound((*Server).copyGlobalSkill)),
-	"skill.preview_recommended": spec(`{"scope": "floor|all|role", "role": "only with scope role"}`, bound((*Server).previewRecommended)),
-	"skill.install_recommended": spec(`{"scope": "floor|all|role", "role": "only with scope role", "hashes": {"skill name": "the hash the review showed"}}`, bound((*Server).installRecommended)),
+	"skill.preview_recommended": spec(`{"scope": "floor|all|role|catalogue", "role": "only with scope role"}`, bound((*Server).previewRecommended)),
+	"skill.install_recommended": spec(`{"scope": "floor|all|role|catalogue", "role": "only with scope role", "hashes": {"skill name": "the hash the review showed"}}`, bound((*Server).installRecommended)),
 	"skill.remove":              spec(`{"skill_id": "..."}`, bound((*Server).removeSkill)),
 	"persona.set_skill":         spec(`{"persona_id": "...", "skill_id": "...", "enabled": true|false}`, bound((*Server).setPersonaSkill)),
 }

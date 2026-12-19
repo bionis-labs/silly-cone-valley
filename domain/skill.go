@@ -15,7 +15,7 @@ import (
 
 const (
 	SkillFileName       = "SKILL.md"
-	MaxSkillBytes       = 16 << 20
+	MaxSkillBytes       = 128 << 20
 	MaxSkillFiles       = 2000
 	MaxSkillFileBytes   = 256 << 10
 	MaxSkillDescription = 1536

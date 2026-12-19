@@ -3,12 +3,15 @@ import { announce, fillSelect, h } from "../dom.ts";
 import { visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
 import {
+  bulkDialogTitle,
+  bulkNoun,
   bulkNothingText,
   bulkProgressText,
   bulkResultText,
   bulkScopeOptions,
   bulkSummaryText,
   bulkTitle,
+  catalogueTitle,
   hashesOf,
   skillProblem,
   totalSizeText,
@@ -33,7 +36,7 @@ export type Bulk = {
 
 export function createBulk(store: Store, options: { id: string; onDone(result: BulkResult): void; onChange(): void }): Bulk {
   const body = h("div", { class: "skill-bulk" });
-  const modal = formDialog(options.id, bulkTitle, true, body);
+  const modal = formDialog(options.id, bulkDialogTitle, true, body);
   const attempt = onceKey();
   let working = false;
   let closed = false;
@@ -58,10 +61,10 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
     (body.querySelector(`#${options.id}-state`) as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
-  function paintProgress(label: "Reading" | "Installing") {
-    const bar = h("progress", { class: "skill-bulk-bar", "aria-label": `${label} the recommended skills`, max: 1, value: 0 }) as HTMLProgressElement;
+  function paintProgress(label: "Reading" | "Installing", scope: BulkScope) {
+    const bar = h("progress", { class: "skill-bulk-bar", "aria-label": `${label} ${bulkNoun(scope)}`, max: 1, value: 0 }) as HTMLProgressElement;
     const text = h("p", { class: "hint", id: `${options.id}-progress` }, bulkProgressText({ phase: "idle", done: 0, total: 0 }, label));
-    body.replaceChildren(heading(label === "Reading" ? "Reading the recommended skills" : "Installing the recommended skills"), bar, text);
+    body.replaceChildren(heading(`${label} ${bulkNoun(scope)}`), bar, text);
     stopPoll();
     poll = window.setInterval(async () => {
       try {
@@ -100,10 +103,10 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
     );
   }
 
-  function paintProblem(message: string) {
+  function paintProblem(message: string, scope: BulkScope) {
     const close = h("button", { type: "button", class: "primary" }, "Close");
     close.addEventListener("click", () => modal.close());
-    body.replaceChildren(heading("The recommended skills could not be read"), h("p", { class: "field-error", role: "alert" }, message), h("div", { class: "actions" }, close));
+    body.replaceChildren(heading(scope.scope === "catalogue" ? "The catalogue could not be read" : "The recommended skills could not be read"), h("p", { class: "field-error", role: "alert" }, message), h("div", { class: "actions" }, close));
     focusHeading();
   }
 
@@ -113,11 +116,11 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
       close.addEventListener("click", () => modal.close());
       body.replaceChildren(
         heading("Nothing to install"),
-        h("p", {}, bulkNothingText(review)),
+        h("p", {}, bulkNothingText(review, scope)),
         ...(review.failed.length > 0 ? [reasons(review.failed, "Could not be read", `${options.id}-failed`)] : []),
         h("div", { class: "actions" }, close),
       );
-      announce(bulkNothingText(review));
+      announce(bulkNothingText(review, scope));
       focusHeading();
       return;
     }
@@ -159,7 +162,7 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
     if (working) return;
     working = true;
     options.onChange();
-    paintProgress("Installing");
+    paintProgress("Installing", scope);
     const hashes = hashesOf(review);
     try {
       const result = await installRecommended(scope, hashes, attempt.for(JSON.stringify([scope, hashes])));
@@ -171,7 +174,7 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
     } catch (error) {
       stopPoll();
       if (closed || isSessionEnded(error)) return;
-      if (!abandoned) paintProblem(skillProblem(error, messageOf));
+      if (!abandoned) paintProblem(skillProblem(error, messageOf), scope);
     } finally {
       working = false;
       options.onChange();
@@ -183,8 +186,8 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
     working = true;
     abandoned = false;
     options.onChange();
-    paintProgress("Reading");
-    announce("Reading the recommended skills. Nothing is installed yet.");
+    paintProgress("Reading", scope);
+    announce(`Reading ${bulkNoun(scope)}. Nothing is installed yet.`);
     modal.open(opener, focusHeading);
     try {
       const review = await previewRecommended(scope);
@@ -195,7 +198,7 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
     } catch (error) {
       stopPoll();
       if (closed || isSessionEnded(error) || abandoned) return;
-      paintProblem(skillProblem(error, messageOf));
+      paintProblem(skillProblem(error, messageOf), scope);
     } finally {
       working = false;
       options.onChange();
@@ -218,18 +221,21 @@ export type BulkControl = { node: HTMLElement; render(personas: SkillPersona[]):
 export function createBulkControl(store: Store, bulk: Bulk): BulkControl {
   const select = h("select", { id: "skills-bulk-scope", "aria-label": "Roles to install for" }) as HTMLSelectElement;
   const button = h("button", { type: "button", id: "skills-bulk-start", "aria-haspopup": "dialog" }, bulkTitle);
-  const node = h("div", { class: "bulk-control", role: "group", "aria-label": bulkTitle }, select, button);
+  const whole = h("button", { type: "button", id: "skills-bulk-catalogue", "aria-haspopup": "dialog" }, catalogueTitle);
+  const node = h("div", { class: "bulk-control", role: "group", "aria-label": bulkTitle }, select, button, whole);
   let chosen: "floor" | "all" = "floor";
 
   function render(personas: SkillPersona[]) {
     fillSelect(select, bulkScopeOptions(personas));
     select.value = chosen;
     button.disabled = bulk.busy() || !store.can("skill.preview_recommended");
+    whole.disabled = button.disabled;
   }
 
   select.addEventListener("change", () => {
     chosen = select.value === "all" ? "all" : "floor";
   });
   button.addEventListener("click", () => void bulk.start({ scope: chosen }, button));
+  whole.addEventListener("click", () => void bulk.start({ scope: "catalogue" }, whole));
   return { node, render };
 }

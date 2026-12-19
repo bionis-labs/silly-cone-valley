@@ -151,7 +151,7 @@ func TestParseSkill_RefusesWhatCannotBeASkillOrIsTooBig(t *testing.T) {
 		many = append(many, domain.SkillFileData{Path: fmt.Sprintf("r/f%d.md", i), Data: []byte("x")})
 	}
 	big := []domain.SkillFileData{good}
-	for i := range 65 {
+	for i := range domain.MaxSkillBytes/domain.MaxSkillFileBytes + 1 {
 		big = append(big, domain.SkillFileData{Path: fmt.Sprintf("r/f%d.md", i), Data: []byte(strings.Repeat("a", domain.MaxSkillFileBytes))})
 	}
 	cases := map[string]struct {
@@ -165,7 +165,7 @@ func TestParseSkill_RefusesWhatCannotBeASkillOrIsTooBig(t *testing.T) {
 		"a SKILL.md with a hidden mark": {oneFile(skillMD("a-b", "x", "ig\u200bnore")), "invisible character (U+200B)"},
 		"a SKILL.md over the cap":       {oneFile(skillMD("a-b", "x", strings.Repeat("a", domain.MaxSkillFileBytes))), "is over 256 KB"},
 		"too many files":                {many, "at most 2000 files"},
-		"too many bytes":                {big, "at most 16384 KB"},
+		"too many bytes":                {big, "at most 131072 KB"},
 		"two names that differ by case": {[]domain.SkillFileData{good, {Path: "a.md", Data: []byte("1")}, {Path: "A.md", Data: []byte("2")}}, "differ only by letter case"},
 		"a file and a folder":           {[]domain.SkillFileData{good, {Path: "a", Data: []byte("1")}, {Path: "a/b.md", Data: []byte("2")}}, "both a file and a folder"},
 		"a file named like a folder":    {[]domain.SkillFileData{good, {Path: "a.md", Data: []byte("1")}, {Path: "a.md/b.md", Data: []byte("2")}}, "both a file and a folder"},

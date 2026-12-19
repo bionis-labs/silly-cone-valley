@@ -374,7 +374,7 @@ test("every control is a native button, input, textarea or link, with a label, a
     assert.ok(host.find("label").some((label) => label.getAttribute("for") === id), `${id} has a label`);
   }
   assert.deepEqual(host.find("h1").map((node) => node.textContent), ["Skills"]);
-  assert.deepEqual(host.find("h2").filter((node) => !node.hidden).map((node) => node.textContent), ["Library (4)", "Install a skill", "Install all recommended"]);
+  assert.deepEqual(host.find("h2").filter((node) => !node.hidden).map((node) => node.textContent), ["Library (4)", "Install a skill", "Install skills"]);
   assert.ok(host.find("h3").length >= 1);
   assert.doesNotMatch(host.textContent, /!/);
   assert.doesNotMatch(host.textContent, /[$€£]/);

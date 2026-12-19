@@ -304,7 +304,7 @@ export function globalSkillState(skill: GlobalSkill): string {
   return skill.in_catalogue ? "In the catalogue too, pinned to a commit." : "";
 }
 
-export type BulkScope = { scope: "floor" | "all" } | { scope: "role"; role: string };
+export type BulkScope = { scope: "floor" | "all" | "catalogue" } | { scope: "role"; role: string };
 export type BulkItem = { name: string; description: string; source: string; path: string; commit: string; hash: string; size: number; skipped: string[]; roles: string[] };
 export type BulkReason = { name: string; reason: string };
 export type BulkReview = { items: BulkItem[]; failed: BulkReason[]; left: BulkReason[]; size: number };
@@ -326,6 +326,12 @@ export function bulkScopeOptions(personas: SkillPersona[]): { value: "floor" | "
 }
 
 export const bulkTitle = "Install all recommended";
+export const catalogueTitle = "Install the whole catalogue";
+export const bulkDialogTitle = "Install skills";
+
+export function bulkNoun(scope: BulkScope): string {
+  return scope.scope === "catalogue" ? "the catalogue" : "the recommended skills";
+}
 
 export function totalSizeText(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : sizeText(bytes);
@@ -352,7 +358,11 @@ export function bulkResultText(result: BulkResult): string {
   return `${parts.join(", ")}.`;
 }
 
-export function bulkNothingText(review: BulkReview): string {
+export function bulkNothingText(review: BulkReview, scope: BulkScope): string {
+  if (scope.scope === "catalogue") {
+    if (review.failed.length > 0) return "None of the catalogue skills could be read.";
+    return review.left.length > 0 ? "Every catalogue skill is already installed or has nothing to install." : "The catalogue has no skills to install.";
+  }
   if (review.failed.length > 0) return "None of the recommended skills could be read.";
   return review.left.length > 0 ? "Every recommended skill is already installed or has nothing to install." : "No role has recommended skills to install.";
 }

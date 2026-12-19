@@ -174,11 +174,45 @@ func TestInstallRecommended_ANameOutsideTheScopeIsRefusedAndNothingIsFetchedForI
 	require.Empty(t, d.asked)
 }
 
+func TestPreviewRecommended_TheCatalogueScopeTakesEverySkillTheLibraryLacksWhateverTheRole(t *testing.T) {
+	r, d := bulkRig(t)
+	r.lib.add(pkgOf(t, "ponytail", "Mine.", "mine"), domain.SkillInstalled)
+
+	review, err := r.svc.PreviewRecommended(t.Context(), skills.RecommendScope{Kind: skills.ScopeCatalogue})
+
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{"karpathy-guidelines", "tdd", "grilling"}, names(review.Items))
+	require.Contains(t, review.Left, skills.BulkLeft{Name: "ponytail", Reason: "already in the library"})
+	require.Len(t, d.asked, 3)
+}
+
+func TestInstallRecommended_TheCatalogueScopeInstallsTheReviewedSkillsAndRefusesOthers(t *testing.T) {
+	r, _ := bulkRig(t)
+	scope := skills.RecommendScope{Kind: skills.ScopeCatalogue}
+	review, err := r.svc.PreviewRecommended(t.Context(), scope)
+	require.NoError(t, err)
+	hashes := map[domain.SkillID]string{}
+	for _, item := range review.Items {
+		hashes[item.Name] = item.Hash
+	}
+	hashes["nowhere"] = "abc"
+
+	got, err := r.svc.InstallRecommended(t.Context(), scope, hashes)
+
+	require.NoError(t, err)
+	require.Equal(t, []domain.SkillID{"grilling", "karpathy-guidelines", "ponytail", "tdd"}, got.Installed)
+	require.Len(t, got.Failed, 1)
+	require.Equal(t, domain.SkillID("nowhere"), got.Failed[0].Name)
+}
+
 func TestParseRecommendScope_RefusesAnUnknownScopeAndARoleWithoutAKnownName(t *testing.T) {
 	_, err := skills.ParseRecommendScope("everyone", "")
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	_, err = skills.ParseRecommendScope("role", "wizard")
 	require.ErrorIs(t, err, domain.ErrInvalid)
+	catalogue, err := skills.ParseRecommendScope("catalogue", "")
+	require.NoError(t, err)
+	require.Equal(t, skills.ScopeCatalogue, catalogue.Kind)
 	got, err := skills.ParseRecommendScope("role", "qa")
 	require.NoError(t, err)
 	require.Equal(t, domain.RoleQA, got.Role)

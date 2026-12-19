@@ -18,6 +18,8 @@ const (
 	ScopeAll   = "all"
 	ScopeRole  = "role"
 
+	ScopeCatalogue = "catalogue"
+
 	bulkWorkers = 4
 	bulkTimeout = 3 * time.Minute
 
@@ -33,7 +35,7 @@ type RecommendScope struct {
 
 func ParseRecommendScope(kind, role string) (RecommendScope, error) {
 	switch kind {
-	case ScopeFloor, ScopeAll:
+	case ScopeFloor, ScopeAll, ScopeCatalogue:
 		return RecommendScope{Kind: kind}, nil
 	case ScopeRole:
 		parsed, err := domain.ParseRole(role)
@@ -42,7 +44,7 @@ func ParseRecommendScope(kind, role string) (RecommendScope, error) {
 		}
 		return RecommendScope{Kind: kind, Role: parsed}, nil
 	}
-	return RecommendScope{}, fmt.Errorf("%w: choose floor, all or role", domain.ErrInvalid)
+	return RecommendScope{}, fmt.Errorf("%w: choose floor, all, role or catalogue", domain.ErrInvalid)
 }
 
 type BulkItem struct {
@@ -138,7 +140,36 @@ func (s *Service) rolesOf(ctx context.Context, scope RecommendScope) ([]domain.R
 	return roles, nil
 }
 
+func (s *Service) catalogueTargets(entries []Entry) ([]bulkTarget, []BulkLeft) {
+	var targets []bulkTarget
+	var left []BulkLeft
+	for _, c := range s.catalog {
+		id := c.Ref.Name()
+		switch {
+		case slices.ContainsFunc(entries, func(e Entry) bool { return e.ID() == id }):
+			left = append(left, BulkLeft{Name: id, Reason: "already in the library"})
+		case c.Ref.Commit() == "":
+			left = append(left, BulkLeft{Name: id, Reason: "the catalogue pins no commit for it"})
+		default:
+			roles := make([]domain.Role, 0, len(c.Roles))
+			for _, r := range c.Roles {
+				roles = append(roles, r.Role)
+			}
+			targets = append(targets, bulkTarget{skill: c, roles: roles})
+		}
+	}
+	return targets, left
+}
+
 func (s *Service) targets(ctx context.Context, scope RecommendScope) ([]bulkTarget, []BulkLeft, error) {
+	if scope.Kind == ScopeCatalogue {
+		entries, err := s.library.Entries(ctx)
+		if err != nil {
+			return nil, nil, fmt.Errorf("skills: read the library: %w", err)
+		}
+		targets, left := s.catalogueTargets(entries)
+		return targets, left, nil
+	}
 	roles, err := s.rolesOf(ctx, scope)
 	if err != nil {
 		return nil, nil, err
@@ -315,7 +346,7 @@ func (s *Service) InstallRecommended(ctx context.Context, scope RecommendScope, 
 		case s.installedAlready(ctx, name):
 			result.Already = append(result.Already, name)
 		default:
-			result.Failed = append(result.Failed, BulkFailure{Name: name, Reason: "it is not a recommended skill for this choice of roles, so it was not installed"})
+			result.Failed = append(result.Failed, BulkFailure{Name: name, Reason: "it is not part of this install, so it was not installed"})
 		}
 	}
 	finish, err := s.beginBulk(PhaseInstalling, len(chosen))
