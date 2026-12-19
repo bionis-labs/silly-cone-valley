@@ -65,7 +65,7 @@ test("the phone styles keep touch targets, the safe area and one spacing mechani
   const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
   const phone = css.slice(css.indexOf("html[data-mobile] { --touch"), css.indexOf(".launch-intro {"));
   assert.match(phone, /--touch: 2\.75rem/);
-  assert.match(phone, /\.mobile-tab \{[^}]*min-height: var\(--touch\)/);
+  assert.match(phone, /\.mobile-tab \{[^}]*min-height: 3\.5rem/);
   assert.match(phone, /\.mobile-tabs \{[^}]*env\(safe-area-inset-bottom\)/);
   assert.match(phone, /\.mobile \{[^}]*min-height: 100dvh/);
   assert.doesNotMatch(phone, /a\.button/);

@@ -60,7 +60,7 @@ test("the screen is one section whose heading is the person's name, with a Back 
   assert.equal(heading.getAttribute("tabindex"), "-1");
   const back = node.find("a").find((link) => link.className.includes("mobile-back"))!;
   assert.equal(back.getAttribute("href"), routeHref("people"));
-  assert.equal(back.textContent, "Back to People");
+  assert.equal(back.textContent, "Back to Floor");
   screen.stop();
 });
 

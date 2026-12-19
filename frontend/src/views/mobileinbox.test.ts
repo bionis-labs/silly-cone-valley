@@ -10,7 +10,7 @@ import { confirmationWire, longRequest } from "../testing/confirmkit.ts";
 import { approval, boardOf, deskOf, run, task } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
-import { createMobileNeeds } from "./mobileneeds.ts";
+import { createMobileInbox } from "./mobileinbox.ts";
 
 const page = installPage();
 
@@ -65,7 +65,7 @@ function open(options: Setup = {}) {
   store.load(deskOf(runs), null, { board, usage: {} as never, goals: [] });
   store.asks = parseAskList(options.asks === false ? { ...asksWire, open: [], past_deadline: [] } : asksWire) as AskList;
   store.confirmations = parseConfirmationList({ as_of_seq: 3, open: options.confirmations === false ? [] : [confirmationWire({ id: "c1", command: "goal.ship", text: "Push the goal \"Add a cache\"." })], recent: [] });
-  const screen = createMobileNeeds(store);
+  const screen = createMobileInbox(store);
   screen.render();
   const stop = store.subscribe(screen.render);
   return { store, screen, stop: () => (stop(), screen.stop()) };
@@ -82,7 +82,7 @@ test("the screen has one top heading and lists confirmations, requests, question
   assert.equal(root.tag, "section");
   assert.equal(root.className.includes("mobile-screen"), true);
   assert.equal(root.find("h1").length, 1);
-  assert.equal(root.find("h1")[0]!.textContent, "Needs you");
+  assert.equal(root.find("h1")[0]!.textContent, "Inbox");
   assert.equal(root.getAttribute("aria-labelledby"), root.find("h1")[0]!.id);
   assert.deepEqual(root.find("h2").filter((heading) => !heading.hidden).map((heading) => heading.textContent.replace(/\s*\(\d+\)$/, "")), ["Confirm before it runs", "Requests from Claude Code", "Questions and plans", "People to hire"]);
 
@@ -210,31 +210,33 @@ const emptyOf = (root: TestElement) => root.find("div").find((div) => div.classN
 const elsewhereOf = (root: TestElement) => root.find("p").find((p) => p.className === "mobile-elsewhere")!;
 const waitingTask = task("t1", { state: "verified", attention: "approve" });
 
-test("a phone with only a task that needs the owner does not say nothing needs you, and says what it cannot show", () => {
+const rowsOf = (root: TestElement) => root.find("div").filter((div) => div.className === "work-row");
+
+test("a task that needs the owner is listed as a row with its project and leaves nothing elsewhere", () => {
   const { screen, store, stop } = open({ cards: false, asks: false, confirmations: false, hires: false, tasks: [waitingTask] });
   const root = node(screen);
 
   assert.equal(store.attentionCount, 1);
   assert.equal(emptyOf(root).hidden, true);
-  assert.equal(elsewhereOf(root).hidden, false);
-  assert.equal(elsewhereOf(root).textContent, "1 more needs you on a goal, task, war room or runtime. Open the desktop app for it.");
+  assert.equal(elsewhereOf(root).hidden, true);
+  assert.equal(rowsOf(root).length, 1);
   stop();
 });
 
-test("a card and a task: the card shows and the line counts only the task", () => {
+test("a card and a task: the card shows and so does the task row", () => {
   const { screen, stop } = open({ asks: false, confirmations: false, hires: false, tasks: [waitingTask] });
   const root = node(screen);
 
   assert.equal(root.find("article").length, 1);
-  assert.equal(emptyOf(root).hidden, true);
-  assert.ok(elsewhereOf(root).textContent.startsWith("1 more needs you"));
+  assert.equal(rowsOf(root).length, 1);
+  assert.equal(elsewhereOf(root).hidden, true);
   stop();
 });
 
-test("two tasks say how many, in the plural", () => {
+test("two tasks are two rows", () => {
   const { screen, stop } = open({ cards: false, asks: false, confirmations: false, hires: false, tasks: [waitingTask, task("t2", { state: "verified", attention: "approve" })] });
 
-  assert.equal(elsewhereOf(node(screen)).textContent, "2 more need you on a goal, task, war room or runtime. Open the desktop app for them.");
+  assert.equal(rowsOf(node(screen)).length, 2);
   stop();
 });
 

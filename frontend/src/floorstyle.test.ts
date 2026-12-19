@@ -89,13 +89,11 @@ test("a tag is a button that does not take the global button's height, font or c
   assert.equal(declaration(pressed, "background"), "var(--selected)");
   assert.equal(declaration(pressed, "border-color"), "var(--accent)");
   assert.equal(declaration(pressed, "z-index"), "3");
-  assert.doesNotMatch(pressed, /outline/, "the ring is for focus only, selection is the app's pressed cue");
+  assert.doesNotMatch(pressed, /outline/, "selection is the app's pressed cue, never an outline");
   assert.equal(declaration(pressed, "box-shadow"), "0 0 0 1px var(--accent), 0 2px 6px rgb(0 0 0 / 0.28)", "a 2 pixel accent edge that is not only a colour change");
-  assert.match(declaration(only(":focus-visible"), "outline-offset") ?? "", /2px/, "the focus ring sits apart from the edge");
   const order = (selector: string) => rules.findIndex((candidate) => candidate.selector === selector);
   assert.ok(order('.floor-tag[aria-pressed="true"][data-state]') > order('.floor-tag[data-level="card"][data-state="needs_you"]'), "a selected card beats an attention card");
   assert.ok(order('.floor-tag[aria-pressed="true"][data-state]') > order('.floor-tag[data-level="card"][data-state="coned_off"]'));
-  assert.match(only(":focus-visible"), /outline: 2px solid var\(--focus\)/);
   assert.equal(declaration(only(".floor-tags"), "pointer-events"), "none");
   assert.equal(declaration(tag, "pointer-events"), "auto");
 });
@@ -238,7 +236,6 @@ test("a thing in the office is a transparent button that takes the pointer, a ci
   assert.equal(declaration(only(".floor-instruments, .floor-hires"), "pointer-events"), "none");
   const off = only('.floor-thing[data-off="true"]:not(:focus-visible), .floor-thing[data-thing="circle"]');
   assert.equal(declaration(off, "pointer-events"), "none");
-  assert.match(only(".floor-thing:focus-visible"), /outline: 3px solid var\(--focus\)/);
   const label = only(".thing-label");
   assert.equal(declaration(label, "opacity"), "0");
   assert.equal(declaration(label, "pointer-events"), "none");
@@ -255,7 +252,6 @@ test("a hire chip is hidden until the pointer is near or hiring is needed, shows
   assert.match(declaration(chip, "font") ?? "", /^700 0\.75rem\//);
   assert.equal(declaration(only('.floor-hire[data-shown="true"], .floor-hire:hover, .floor-hire:focus-visible, .floor-hire[data-needed="true"]'), "opacity"), "1");
   assert.equal(declaration(only('.floor-hire[data-shown="false"][data-needed="false"]:not(:focus-visible)'), "pointer-events"), "none");
-  assert.match(only(".floor-hire:focus-visible"), /outline: 3px solid var\(--focus\)/);
   const plus = only(".floor-hire .hire-plus");
   for (const theme of ["day", "night"] as const) assert.ok(contrast(tokenOf(theme, declaration(plus, "color"))!, tokenOf(theme, declaration(plus, "background"))!) >= 3, `${theme} plus`);
 });
@@ -267,4 +263,14 @@ test("the Motion toggle in the menu wears the accent edge when pressed, a non-co
   assert.ok(css.includes('.floor-motion[aria-pressed="true"] { border-width: 3px; }'), "3 pixels under forced colours");
   for (const theme of ["day", "night"] as const) assert.ok(contrast(themes[theme]["--accent"], themes[theme]["--surface"]) >= 3, `${theme} accent edge`);
   assert.equal(declaration(only(".floor-motion-note"), "margin"), "0.5rem 0 0");
+});
+
+test("nothing draws a focus ring: focus shows only as the border of a text field", () => {
+  assert.equal(only(":focus-visible"), "outline: none;");
+  const focusRules = rules.filter(({ selector }) => /:focus/.test(selector));
+  const drawing = focusRules.filter(({ body }) => /(^|[; ])outline(-[a-z]+)?: (?!none)/.test(body)).map(({ selector }) => selector);
+  assert.deepEqual(drawing, []);
+  const field = focusRules.find(({ selector }) => selector.startsWith(":is(input:not("));
+  assert.ok(field, "text fields keep their focus border");
+  assert.match(field.body, /border-color: var\(--focus\)/);
 });

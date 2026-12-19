@@ -29,53 +29,53 @@ function open(hash: string, personas = roster, runs = [run("r1", "dinesh", { app
 }
 
 test("the tab bar is a nav of real links, the active one is the current page and the Needs tab shows the Inbox's count", () => {
-  const { store, root, tabs } = open("#/needs");
+  const { store, root, tabs } = open("#/inbox");
   const nav = root.find("nav")[0]!;
   assert.equal(nav.className, "mobile-tabs");
   assert.equal(nav.getAttribute("aria-label"), "Screens");
-  assert.deepEqual(tabs().map((tab) => tab.getAttribute("href")), ["#/needs", "#/people", "#/talk/erlich"]);
-  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), ["page", null, null]);
+  assert.deepEqual(tabs().map((tab) => tab.getAttribute("href")), ["#/inbox", "#/floor", "#/talk/erlich", "#/work/goals", "#/more"]);
+  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), ["page", null, null, null, null]);
   assert.equal(tabs()[0]!.find("span").find((node) => node.className === "count")!.dataset.count, "1");
-  assert.equal(tabCounts(store).needs, store.attentionCount);
+  assert.equal(tabCounts(store).inbox, store.attentionCount);
   assert.equal(tabs()[0]!.find("span").find((node) => node.className === "count")!.dataset.count, String(store.attentionCount));
 });
 
 test("a hash change swaps the screen and the current tab", () => {
-  const { root, tabs } = open("#/needs");
+  const { root, tabs } = open("#/inbox");
   const section = () => root.find("section");
   assert.equal(section().length, 1);
-  assert.equal(section()[0]!.find("h1")[0]!.textContent, "Needs you");
+  assert.equal(section()[0]!.find("h1")[0]!.textContent, "Inbox");
 
-  fakeWindow.location.hash = "#/people";
+  fakeWindow.location.hash = "#/floor";
   page.fireWindow("hashchange");
   assert.equal(section().length, 1);
-  assert.equal(section()[0]!.find("h1")[0]!.textContent, "People");
-  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), [null, "page", null]);
+  assert.equal(section()[0]!.find("h1")[0]!.textContent, "Floor");
+  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), [null, "page", null, null, null]);
 
   fakeWindow.location.hash = "#/talk/erlich";
   page.fireWindow("hashchange");
   assert.equal(section()[0]!.find("h1")[0]!.textContent, "Erlich");
-  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), [null, null, "page"]);
+  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), [null, null, "page", null, null]);
 
   fakeWindow.location.hash = "#/talk/dinesh";
   page.fireWindow("hashchange");
-  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), [null, "page", null]);
+  assert.deepEqual(tabs().map((tab) => tab.getAttribute("aria-current")), [null, "page", null, null, null]);
 });
 
 test("a screen swap puts the page back at the top, and a store event does not", () => {
-  const { store } = open("#/needs");
+  const { store } = open("#/inbox");
   const calls: number[][] = [];
   Object.assign(fakeWindow, { scrollTo: (...position: number[]) => calls.push(position) });
   store.setConnection("reconnecting");
   assert.deepEqual(calls, []);
-  fakeWindow.location.hash = "#/people";
+  fakeWindow.location.hash = "#/floor";
   page.fireWindow("hashchange");
   assert.deepEqual(calls, [[0, 0]]);
 });
 
 test("a talk link for someone who is not on the floor shows the people list, and a deep link survives until the roster is known", () => {
   const ghost = open("#/talk/ghost");
-  assert.equal(ghost.root.find("section")[0]!.find("h1")[0]!.textContent, "People");
+  assert.equal(ghost.root.find("section")[0]!.find("h1")[0]!.textContent, "Floor");
 
   page.reset({});
   fakeWindow.location.hash = "#/talk/dinesh";
@@ -86,27 +86,27 @@ test("a talk link for someone who is not on the floor shows the people list, and
   store.setPersonas(roster);
   store.load(deskOf([]), null, { board: boardOf([]), usage: {} as never, goals: [] });
   assert.equal(root.find("section")[0]!.find("h1")[0]!.textContent, "Dinesh");
-  assert.equal(root.find("section")[0]!.find("a").find((link) => link.className === "mobile-back")!.getAttribute("href"), "#/people");
+  assert.equal(root.find("section")[0]!.find("a").find((link) => link.className === "mobile-back")!.getAttribute("href"), "#/floor");
 });
 
 test("the page says which screen is showing, so the talk screen can fill the viewport", () => {
-  const { root } = open("#/needs");
-  assert.equal(root.getAttribute("data-screen"), "needs");
+  const { root } = open("#/inbox");
+  assert.equal(root.getAttribute("data-screen"), "inbox");
   fakeWindow.location.hash = "#/talk/erlich";
   page.fireWindow("hashchange");
   assert.equal(root.getAttribute("data-screen"), "talk");
-  fakeWindow.location.hash = "#/people";
+  fakeWindow.location.hash = "#/floor";
   page.fireWindow("hashchange");
-  assert.equal(root.getAttribute("data-screen"), "people");
+  assert.equal(root.getAttribute("data-screen"), "floor");
 });
 
 test("the Host tab is left out when nobody is host", () => {
-  const { tabs } = open("#/needs", team("dinesh\tDinesh\tbuilder"), []);
-  assert.deepEqual(tabs().map((tab) => tab.getAttribute("href")), ["#/needs", "#/people"]);
+  const { tabs } = open("#/inbox", team("dinesh\tDinesh\tbuilder"), []);
+  assert.deepEqual(tabs().map((tab) => tab.getAttribute("href")), ["#/inbox", "#/floor", "#/work/goals", "#/more"]);
 });
 
 test("the Needs tab count follows the store and is hidden at zero", () => {
-  const { store, tabs } = open("#/needs");
+  const { store, tabs } = open("#/inbox");
   const count = () => tabs()[0]!.find("span").find((node) => node.className === "count")!;
   assert.equal(count().hidden, false);
   store.load(deskOf([]), null, { board: boardOf([]), usage: {} as never, goals: [] });
@@ -114,7 +114,7 @@ test("the Needs tab count follows the store and is hidden at zero", () => {
 });
 
 test("the session-ended state still shows and a stop removes the listeners and the page", () => {
-  const { store, root, stop } = open("#/needs");
+  const { store, root, stop } = open("#/inbox");
   store.setConnection("ended");
   assert.match(root.textContent, /Your session ended\. Reopen the app to continue\./);
   const before = page.listeners(page.windowListeners, "hashchange");
@@ -125,10 +125,10 @@ test("the session-ended state still shows and a stop removes the listeners and t
 });
 
 test("a screen change replaces the screen only, so a focused tab keeps its place", () => {
-  const { root, tabs } = open("#/needs");
+  const { root, tabs } = open("#/inbox");
   const nav = root.find("nav")[0]!;
   const first = tabs()[0]!;
-  fakeWindow.location.hash = "#/people";
+  fakeWindow.location.hash = "#/floor";
   page.fireWindow("hashchange");
   assert.equal(root.find("nav")[0], nav);
   assert.equal(tabs()[0], first);
@@ -136,10 +136,10 @@ test("a screen change replaces the screen only, so a focused tab keeps its place
 });
 
 test("a tapped tab keeps the focus when the screen swaps, and a link inside the old screen hands it to the new heading", () => {
-  const { root, tabs } = open("#/needs");
+  const { root, tabs } = open("#/inbox");
   const tab = tabs()[1]!;
   tab.focus();
-  fakeWindow.location.hash = "#/people";
+  fakeWindow.location.hash = "#/floor";
   page.fireWindow("hashchange");
   assert.equal(page.fake.activeElement, tab);
 
@@ -152,15 +152,15 @@ test("a tapped tab keeps the focus when the screen swaps, and a link inside the 
   assert.equal(page.fake.activeElement, root.find("section")[0]!.find("h1")[0]);
 
   page.fake.activeElement = null;
-  fakeWindow.location.hash = "#/people";
+  fakeWindow.location.hash = "#/floor";
   page.fireWindow("hashchange");
   assert.equal(page.fake.activeElement, root.find("section")[0]!.find("h1")[0]);
 });
 
 test("the Needs tab says how many wait on the link itself, with the Inbox's words, and the count span is hidden from a screen reader", () => {
-  const { store, tabs } = open("#/needs");
+  const { store, tabs } = open("#/inbox");
   const link = tabs()[0]!;
-  assert.equal(link.getAttribute("aria-label"), "Needs you, 1 waiting for you");
+  assert.equal(link.getAttribute("aria-label"), "Inbox, 1 waiting for you");
   const count = link.find("span").find((node) => node.className === "count")!;
   assert.equal(count.getAttribute("aria-label"), null);
   assert.equal(count.getAttribute("aria-hidden"), "true");
@@ -170,21 +170,21 @@ test("the Needs tab says how many wait on the link itself, with the Inbox's word
 });
 
 test("the Needs screen is the real one: it lists what waits and updates with the store", () => {
-  const { store, root } = open("#/needs");
+  const { store, root } = open("#/inbox");
   assert.equal(root.find("article").length, 1);
   store.load(deskOf([]), null, { board: boardOf([]), usage: {} as never, goals: [] });
   assert.equal(root.find("article").length, 0);
 });
 
 test("the People screen lists the roster as links to Talk and follows the store while it is shown", () => {
-  const { store, root } = open("#/people");
+  const { store, root } = open("#/floor");
   const rows = () => root.find("a").filter((link) => link.className === "person-row");
   assert.deepEqual(rows().map((row) => row.getAttribute("href")), ["#/talk/dinesh", "#/talk/erlich"]);
   store.dismissed("dinesh");
   assert.deepEqual(rows().map((row) => row.getAttribute("href")), ["#/talk/erlich"]);
   const list = root.find("ul")[0]!;
   const before = list.children.slice();
-  fakeWindow.location.hash = "#/needs";
+  fakeWindow.location.hash = "#/inbox";
   page.fireWindow("hashchange");
   store.hired({ id: "jared", name: "Jared", role: "builder" });
   assert.deepEqual(list.children, before);

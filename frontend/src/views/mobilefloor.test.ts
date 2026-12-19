@@ -7,7 +7,7 @@ import { Store } from "../store.ts";
 import { approval, boardOf, deskOf, run, task, team } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
-import { createMobilePeople } from "./mobilepeople.ts";
+import { createMobileFloor } from "./mobilefloor.ts";
 
 const page = installPage();
 const css = readFileSync(new URL("../../public/style.css", import.meta.url), "utf8");
@@ -20,7 +20,7 @@ function open(personas = roster, runs = [run("r1", "dinesh", { approvals: [appro
   const store = new Store();
   store.setPersonas(personas);
   if (loaded) store.load(deskOf(runs), null, { board: boardOf([]), usage: {} as never, goals: [] });
-  const screen = createMobilePeople(store);
+  const screen = createMobileFloor(store);
   screen.render();
   const stop = store.subscribe(screen.render);
   const node = screen.node as unknown as TestElement;
@@ -38,9 +38,9 @@ const rule = (selector: string): string => {
 test("the screen is one section with the heading People and one link row per person on the floor, in the List's order", () => {
   const { node, rows } = open();
   assert.equal(node.localName, "section");
-  assert.equal(node.className, "mobile-screen mobile-people");
+  assert.equal(node.className, "mobile-screen mobile-floor");
   assert.equal(node.getAttribute("aria-labelledby"), "mobile-title");
-  assert.equal(node.find("h1")[0]!.textContent, "People");
+  assert.equal(node.find("h1")[0]!.textContent, "Floor");
   assert.equal(node.find("h1")[0]!.getAttribute("tabindex"), "-1");
   assert.deepEqual(rows().map((row) => row.getAttribute("data-id")), ["dinesh", "erlich", "jared"]);
   assert.equal(node.find("ul").length, 1);
@@ -120,7 +120,7 @@ test("an 80 character name keeps its words and the row can shrink: the CSS cuts 
   const row = rows().find((link) => link.getAttribute("data-id") === "long")!;
   assert.equal(row.find("span").find((part) => part.className === "person-name")!.textContent, longName);
   assert.match(rule(".person-row"), /min-width: 0/);
-  assert.match(rule(".mobile-people"), /min-width: 0/);
+  assert.match(rule(".mobile-floor"), /min-width: 0/);
   assert.match(rule(".person-list"), /min-width: 0/);
   assert.match(rule(".person-list > li"), /min-width: 0/);
   const name = rule(".person-name");
@@ -135,7 +135,7 @@ test("a row is a touch target, has no inline style and the page imports no hand 
   assert.match(rule(".person-row"), /min-height: var\(--touch\)/);
   for (const part of node.find("*")) assert.equal(part.getAttribute("style"), null);
   assert.equal(rows().length, 3);
-  const source = readFileSync(new URL("./mobilepeople.ts", import.meta.url), "utf8");
+  const source = readFileSync(new URL("./mobilefloor.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /hands|palette|hologram|dock|floorpopover|drag/i);
 });
 
@@ -149,7 +149,7 @@ function openDone() {
   store.setPersonas(roster);
   store.load(deskOf([]), null, { board: boardOf([task("t1", { persona_id: "dinesh", state: "merged", goal_id: "g1" })]), usage: {} as never, goals: [] });
   store.doneMarks = [{ taskId: "t1", at: T0 - 59_990, cause: "verified" }];
-  const screen = createMobilePeople(store);
+  const screen = createMobileFloor(store);
   screen.render();
   const word = () => (screen.node as unknown as TestElement).find("a").find((link) => link.getAttribute("data-id") === "dinesh")!.find("span").find((part) => part.className === "chip")!.textContent;
   return { screen, word, advance: (ms: number) => (clock += ms) };

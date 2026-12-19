@@ -11,7 +11,7 @@ import { floorViewOf } from "./floorview.ts";
 import { stateTones } from "./floorchip.ts";
 import { emptyState, skeleton } from "./ui.ts";
 
-export type MobilePeople = { node: HTMLElement; render: () => void; stop: () => void };
+export type MobileFloor = { node: HTMLElement; render: () => void; stop: () => void };
 
 const rowOf = (row: PersonRow): HTMLLIElement =>
   h(
@@ -27,12 +27,12 @@ const rowOf = (row: PersonRow): HTMLLIElement =>
     ),
   );
 
-export function createMobilePeople(store: Store): MobilePeople {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "People");
+export function createMobileFloor(store: Store): MobileFloor {
+  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Floor");
   const loading = skeleton(3, "Loading the team");
   const empty = emptyState({ icon: "team", title: "Nobody is on the floor yet.", body: "People you hire show up here, with what they are doing." });
   const list = h("ul", { class: "person-list" });
-  const node = h("section", { class: "mobile-screen mobile-people", "aria-labelledby": "mobile-title" }, heading, loading, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-floor", "aria-labelledby": "mobile-title" }, heading, loading, empty, list);
   let shown = "";
   let wakeAt: number | null = null;
   let wake: number | null = null;

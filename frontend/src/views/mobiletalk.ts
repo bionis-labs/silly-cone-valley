@@ -7,16 +7,16 @@ export type MobileTalk = { node: HTMLElement; render: () => void; stop: () => vo
 
 export function createMobileTalk(store: Store, personaId: string): MobileTalk {
   const heading = h("h1", { id: "mobile-title", tabindex: -1 }, store.nameOf(personaId));
-  const back = h("a", { class: "mobile-back", href: routeHref("people") }, "Back to People");
+  const back = h("a", { class: "mobile-back", href: routeHref("floor") }, "Back to Floor");
   const gone = h("p", { class: "mobile-gone", hidden: true }, "That person is not on the floor any more.");
   const pane = createThreadPane(store, personaId, {
     composerId: "mobile-composer",
     render: () => render(),
     announceHolds: true,
     mobile: true,
-    askHref: routeHref("needs"),
+    askHref: routeHref("inbox"),
   });
-  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), pane.problem, gone, pane.node);
+  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, ...(store.hostId() === personaId ? [] : [back]), heading), pane.problem, gone, pane.node);
 
   function render() {
     heading.textContent = store.nameOf(personaId);

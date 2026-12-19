@@ -1,4 +1,7 @@
-import { bdi, h } from "../dom.ts";
+import { bdi, chip, h } from "../dom.ts";
+import { attentionLabel } from "../format.ts";
+import { goalStateLabel, goalStateTone, goalTitle, taskNeedText } from "../goalmodel.ts";
+import { routeHref } from "../mobilemodel.ts";
 import { unconfirmedCards } from "../confirmmodel.ts";
 import type { Store } from "../store.ts";
 import { createAskList } from "./asklist.ts";
@@ -7,14 +10,14 @@ import { createHireCards } from "./hirecards.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { emptyState, sectionHead, skeleton, titleWithCount } from "./ui.ts";
 
-export type MobileNeeds = { node: HTMLElement; render: () => void; stop: () => void };
+export type MobileInbox = { node: HTMLElement; render: () => void; stop: () => void };
 
 const EXPIRY_REFRESH_MS = 15000;
 
-const elsewhereText = (count: number): string => `${count} more ${count === 1 ? "needs" : "need"} you on a goal, task, war room or runtime. Open the desktop app for ${count === 1 ? "it" : "them"}.`;
+const elsewhereText = (count: number): string => `${count} more ${count === 1 ? "needs" : "need"} you in a war room or on the runtime. Open the desktop app for ${count === 1 ? "it" : "them"}.`;
 
-export function createMobileNeeds(store: Store): MobileNeeds {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Needs you");
+export function createMobileInbox(store: Store): MobileInbox {
+  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Inbox");
   const loading = skeleton(3, "Loading what needs you");
   const empty = emptyState({ icon: "inbox", title: "Nothing needs you.", body: "Requests, questions, plans and people to hire show up here while they wait for you." });
   const confirmHead = sectionHead("Confirm before it runs");
@@ -25,9 +28,13 @@ export function createMobileNeeds(store: Store): MobileNeeds {
   const asks = createAskList(store, { level: 3, group: false, away: () => heading });
   const hiresHead = sectionHead("People to hire");
   const hires = createHireCards(store, () => heading);
+  const goalsHead = sectionHead("Goals that need you");
+  const goalsList = h("ul", { class: "work-list" });
+  const tasksHead = sectionHead("Tasks that need you");
+  const tasksList = h("ul", { class: "work-list" });
   const elsewhere = h("p", { class: "mobile-elsewhere", hidden: true });
   const shownCards = new Map<string, HTMLElement>();
-  const node = h("section", { class: "mobile-screen mobile-needs", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, elsewhere);
+  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, tasksHead.head, tasksList, elsewhere);
 
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
     section.head.hidden = section.heading.hidden = count === 0;
@@ -54,7 +61,7 @@ export function createMobileNeeds(store: Store): MobileNeeds {
   };
 
   const plainLinks = () => {
-    for (const link of node.querySelectorAll<HTMLAnchorElement>("a")) if (link.getAttribute("href")?.startsWith("#/") === true) link.replaceWith(bdi(link.textContent ?? ""));
+    for (const link of node.querySelectorAll<HTMLAnchorElement>("a")) if (link.className !== "work-row" && link.getAttribute("href")?.startsWith("#/") === true) link.replaceWith(bdi(link.textContent ?? ""));
   };
 
   const render = () => {
@@ -68,11 +75,27 @@ export function createMobileNeeds(store: Store): MobileNeeds {
     hires.list.hidden = hiring === 0;
     show(hiresHead, "People to hire", hiring);
     loading.hidden = store.desk !== null;
-    const listed = unconfirmedCards(store.openCards, store.openConfirmations).length + store.openConfirmations.length + store.asksWaiting.length + store.hiresWaiting.length;
+    const waitingGoals = store.goalsWaiting;
+    goalsList.replaceChildren(
+      ...waitingGoals.map(({ goal, need }) =>
+        h("li", {}, h("a", { class: "work-row", href: routeHref("goal", goal.id) }, h("span", { class: "work-title" }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, need.text))),
+      ),
+    );
+    goalsList.hidden = waitingGoals.length === 0;
+    show(goalsHead, "Goals that need you", waitingGoals.length);
+    const waitingTasks = store.tasksWaiting;
+    tasksList.replaceChildren(
+      ...waitingTasks.map((task) =>
+        h("li", {}, h("div", { class: "work-row" }, h("span", { class: "work-title" }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "work-line" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". ")))),
+      ),
+    );
+    tasksList.hidden = waitingTasks.length === 0;
+    show(tasksHead, "Tasks that need you", waitingTasks.length);
+    const listed = waitingGoals.length + waitingTasks.length + unconfirmedCards(store.openCards, store.openConfirmations).length + store.openConfirmations.length + store.asksWaiting.length + store.hiresWaiting.length;
     const others = Math.max(0, store.attentionCount - listed);
     elsewhere.hidden = others === 0;
     elsewhere.textContent = elsewhereText(others);
-    empty.hidden = store.desk === null || confirming + cards + questions + hiring + others > 0;
+    empty.hidden = store.desk === null || confirming + cards + questions + hiring + waitingGoals.length + waitingTasks.length + others > 0;
     plainLinks();
   };
 
