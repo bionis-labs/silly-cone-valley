@@ -1,9 +1,12 @@
-import { ApiError, fetchRecord, type RecordDetail } from "../api.ts";
+import { ApiError, fetchRecord, fetchRecordDiff, type RecordDetail } from "../api.ts";
+import { diffTextOf } from "../changesmodel.ts";
 import { chip, h } from "../dom.ts";
 import { markdownBody } from "../markdown.ts";
 import { routeHref } from "../mobilemodel.ts";
 import { authorLabel, recordStatusLabel, recordTypeLabel, titleOf, unreadableText } from "../recordsmodel.ts";
 import type { Store } from "../store.ts";
+import { changesControl } from "./changescontrol.ts";
+import { historyNode } from "./revisionhistory.ts";
 import { emptyState, skeleton } from "./ui.ts";
 
 export type MobileRecord = { node: HTMLElement; render: () => void; stop: () => void };
@@ -15,6 +18,17 @@ export function createMobileRecord(store: Store, id: string, load: (id: string) 
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
   let detail: RecordDetail | null = null;
   let outcome: "loading" | "failed" | "notfound" = "loading";
+  let closed = false;
+  const changes = changesControl({
+    host: node,
+    history: () => detail?.history ?? [],
+    async fetch(commit) {
+      const raw = await fetchRecordDiff(id, commit);
+      return detail === null ? null : diffTextOf(detail.record, raw);
+    },
+    render: () => render(),
+    closed: () => closed,
+  });
 
   load(id).then(
     (loaded) => {
@@ -45,8 +59,15 @@ export function createMobileRecord(store: Store, id: string, load: (id: string) 
       record.readable ? markdownBody(detail.body, "record-body md") : h("p", { class: "mobile-note" }, unreadableText),
       detail.editable && store.can("record.edit") ? h("div", { class: "mobile-decide" }, h("button", { type: "button", id: "mobile-record-edit", onclick: () => void (window.location.hash = routeHref("recordedit", id)) }, "Edit record")) : null,
     ];
+    parts.push(historyNode(detail, store, changes.view()));
     body.replaceChildren(...parts.filter((node): node is HTMLElement => node !== null));
   }
 
-  return { node, render, stop: () => {} };
+  return {
+    node,
+    render,
+    stop() {
+      closed = true;
+    },
+  };
 }

@@ -13,6 +13,7 @@ const places: { screen: MobileScreen; label: string }[] = [
   { screen: "knowledge", label: "Knowledge" },
   { screen: "skills", label: "Skills" },
   { screen: "rooms", label: "War rooms" },
+  { screen: "footprint", label: "Footprint" },
   { screen: "settings", label: "Settings" },
 ];
 

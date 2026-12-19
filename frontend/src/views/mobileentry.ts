@@ -1,4 +1,5 @@
-import { ApiError, deleteKnowledge, fetchKnowledgeEntry, messageOf, restoreKnowledge, retireKnowledge, saveKnowledge, type KnowledgeDetail } from "../api.ts";
+import { ApiError, deleteKnowledge, fetchKnowledgeDiff, fetchKnowledgeEntry, messageOf, restoreKnowledge, retireKnowledge, saveKnowledge, type KnowledgeDetail } from "../api.ts";
+import { diffTextOf } from "../changesmodel.ts";
 import { announce, bdi, chip, h } from "../dom.ts";
 import { dateTime, visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
@@ -10,6 +11,8 @@ import { markdownBody } from "../markdown.ts";
 import { routeHref } from "../mobilemodel.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
+import { changesControl } from "./changescontrol.ts";
+import { historyNode } from "./revisionhistory.ts";
 import { alertBox, emptyState, skeleton, toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
 
@@ -35,6 +38,16 @@ export function createMobileEntry(store: Store, id: string, load: (id: string) =
   let seenEpoch = store.epoch;
   let closed = false;
 
+  const changes = changesControl({
+    host: node,
+    history: () => detail?.history ?? [],
+    async fetch(commit) {
+      return diffTextOf({ type: "note", untrusted: false }, await fetchKnowledgeDiff(id, commit));
+    },
+    render: () => render(),
+    closed: () => closed,
+  });
+
   async function reload() {
     const ticket = loads.begin();
     try {
@@ -42,6 +55,7 @@ export function createMobileEntry(store: Store, id: string, load: (id: string) =
       if (closed || !loads.accept(ticket)) return;
       detail = next;
       outcome = "ok";
+      changes.reconcile(next.history);
     } catch (error) {
       if (closed || !loads.isCurrent(ticket)) return;
       outcome = error instanceof ApiError && (error.status === 404 || error.code === "not_found" || error.code === "invalid") ? "notfound" : "failed";
@@ -198,6 +212,7 @@ export function createMobileEntry(store: Store, id: string, load: (id: string) =
         h("dl", { class: "mobile-facts" }, ...facts.flatMap((fact) => [h("dt", {}, fact.label), h("dd", {}, fact.time === undefined ? (hrefOfFact(fact.label) === "" ? bdi(visible(fact.text)) : h("a", { href: hrefOfFact(fact.label) }, bdi(visible(fact.text)))) : h("time", { datetime: fact.time }, dateTime(fact.time)))])),
         retiring ? retireForm() : null,
         buttons.length === 0 ? null : h("div", { class: "mobile-decide" }, ...buttons),
+        historyNode(current, store, changes.view()),
         problem === "" || retiring ? null : h("p", { class: "field-error", role: "alert" }, problem),
       ].filter((part): part is HTMLElement => part !== null),
     );

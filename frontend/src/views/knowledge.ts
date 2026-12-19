@@ -16,7 +16,7 @@ import { markdownBody } from "../markdown.ts";
 import { hrefOf, type KnowledgeFilter } from "../router.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
-import { historyNode } from "./records.ts";
+import { historyNode } from "./revisionhistory.ts";
 import { changesControl } from "./changescontrol.ts";
 import { knowledgeEditor, type KnowledgeEditor } from "./knowledgeedit.ts";
 import { alertBox, emptyState, pageHead, skeleton, switchNode, toast } from "./ui.ts";

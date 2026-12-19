@@ -1,10 +1,10 @@
 import { ApiError, editRecord, fetchRecord, fetchRecordDiff, fetchRecords, messageOf, openSource, writeStandup, type RecordDetail, type RecordEntry, type RecordsListing, type RecordsQuery } from "../api.ts";
-import { changesButtonLabel, diffTextOf } from "../changesmodel.ts";
+import { diffTextOf } from "../changesmodel.ts";
 import { announce, bdi, chip, fillSelect, h, keepFocus, type Child } from "../dom.ts";
-import { dateTime, shortHash, tabTitle, visibleProse } from "../format.ts";
+import { dateTime, tabTitle, visibleProse } from "../format.ts";
 import { firstLine } from "../goalmodel.ts";
 import {
-  authorLabel, authorOptions, bodySegments, emptyQuery, headerStrip, historyView, listView, nextQuery, recordBody, recordFailedText, recordsQueryString, recordStatusLabel, recordTypeLabel, revisionSubject, refreshDelaysAfter,
+  authorLabel, authorOptions, bodySegments, emptyQuery, headerStrip, listView, nextQuery, recordBody, recordFailedText, recordsQueryString, recordStatusLabel, recordTypeLabel, refreshDelaysAfter,
   showsStandupNow, snippetParts, standupButton, standupDoneText, standupFollowUp, standupWriter, statusOptions, titleOf, typeTabs, unreadableText, type ListBody, type Notice, type RecordOutcome, type Resolvers, type StripItem, type TypeTab,
 } from "../recordsmodel.ts";
 import { savedDetail, savedText } from "../recordeditmodel.ts";
@@ -15,8 +15,8 @@ import type { Store } from "../store.ts";
 import { createRecordsNotes } from "./recordsnotes.ts";
 import { Latest } from "../snapshot.ts";
 import { isUntrusted, openFollowUp, researchNotice, sourceOpener, sourceRows, inertLines } from "../sourcemodel.ts";
-import { changesButtonId, changesPanel, changesPanelId } from "./changes.ts";
-import { changesControl, type ChangesView } from "./changescontrol.ts";
+import { changesControl } from "./changescontrol.ts";
+import { historyNode } from "./revisionhistory.ts";
 import { recordEditor, type RecordEditor } from "./recordedit.ts";
 import { noSources, sourcesSection, type SourcesState } from "./sources.ts";
 import { alertBox, emptyState, pageHead, skeleton, toast } from "./ui.ts";
@@ -355,41 +355,6 @@ function linkedFrom(detail: RecordDetail): HTMLElement {
     { "aria-labelledby": "record-linked-from" },
     h("h2", { id: "record-linked-from" }, "Linked from"),
     items.length === 0 ? h("p", { class: "hint" }, "No other record links here yet.") : h("ul", { class: "rows record-rows" }, ...items),
-  );
-}
-
-export function historyNode(detail: Pick<RecordDetail, "history" | "history_problem">, store: Pick<Store, "nameOf">, changes: ChangesView): HTMLElement {
-  const view = historyView(detail);
-  const nameOf = (id: string) => store.nameOf(id);
-  return h(
-    "section",
-    { "aria-labelledby": "record-history" },
-    h("h2", { id: "record-history" }, "History"),
-    view.kind === "list"
-      ? h(
-          "ol",
-          { class: "history record-history" },
-          ...detail.history.map((rev, index) => {
-            const open = changes.state?.commit === rev.commit;
-            const button = h(
-              "button",
-              { type: "button", class: "changes-open", id: changesButtonId(index), "aria-expanded": String(open), "aria-controls": open ? changesPanelId : undefined, "aria-label": changesButtonLabel(rev) },
-              "Changes",
-            );
-            button.addEventListener("click", () => changes.toggle(rev.commit));
-            const subject = revisionSubject(rev);
-            return h(
-              "li",
-              {},
-              h("time", { datetime: rev.at }, dateTime(rev.at)),
-              h("span", { class: "rev-what", title: subject }, h("strong", {}, bdi(authorLabel(rev.author, nameOf))), ": ", bdi(subject)),
-              h("code", { class: "mono" }, shortHash(rev.commit)),
-              button,
-              open && changes.state !== null ? changesPanel(changes.state, changes.diff, changes) : null,
-            );
-          }),
-        )
-      : h("p", { class: "hint" }, view.text),
   );
 }
 
