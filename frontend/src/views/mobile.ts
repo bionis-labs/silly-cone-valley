@@ -15,6 +15,7 @@ import { createMobileRecord } from "./mobilerecord.ts";
 import { createMobileRecords } from "./mobilerecords.ts";
 import { createMobileRoom } from "./mobileroom.ts";
 import { createMobileRooms } from "./mobilerooms.ts";
+import { createMobileRun } from "./mobilerun.ts";
 import { createMobileRuns } from "./mobileruns.ts";
 import { createMobileSettings } from "./mobilesettings.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
@@ -74,6 +75,11 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
     return { element: view.node, stop: view.stop };
   },
   runs: followed((store) => createMobileRuns(store)),
+  run: (store, _persona, _part, item) => {
+    const view = createMobileRun(store, item ?? "");
+    view.render();
+    return { element: view.node, stop: view.stop };
+  },
   records: followed((store) => createMobileRecords(store)),
   record: followed((store, _persona, _part, item) => createMobileRecord(store, item ?? "")),
   goalnew: followed((store) => createMobileNewGoal(store)),

@@ -91,7 +91,7 @@ test("with no side pane the capped chat frame and composer are centred, and the 
   assert.doesNotMatch(sheet, /\.jump \{[^}]*inset-inline-end/);
   assert.match(sheet, /^\.jump \{ position: relative; top: -3\.25rem;[^}]*margin-block: 0 -2\.25rem;/m);
   assert.match(sheet, /^\.dock \.thread \.jump \{ position: static;[^}]*margin: 0\.25rem 0 0;/m);
-  assert.match(sheet, /^\.mobile-talk \.jump \{ position: static;[^}]*margin: 0\.25rem 0 0;/m);
+  assert.match(sheet, /^\.mobile-talk \.jump, \.mobile-run \.jump \{ position: static;[^}]*margin: 0\.25rem 0 0;/m);
 });
 
 test("a key chord and the Floor monitor text use the shared mono token", () => {

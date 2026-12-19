@@ -45,7 +45,7 @@ async function open(items: ThreadItem[] = [said(1, "persona", "Hello there")], e
 
 const rule = (selector: string): string => {
   const escaped = selector.replace(/[.[\]]/g, "\\$&");
-  const match = new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`).exec(css);
+  const match = new RegExp(`(?:^|\\n)(?:[^{\\n]*, )?${escaped}(?:,[^{\\n]*)? \\{([^}]*)\\}`).exec(css);
   assert.ok(match, `no rule for ${selector}`);
   return match[1]!;
 };

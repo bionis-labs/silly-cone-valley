@@ -2656,25 +2656,32 @@ html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0
 .person-line:empty { display: none; }
 .person-row[data-state="needs_you"] { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-subtle); }
 @media (forced-colors: active) { .person-row[data-state="needs_you"] { border-color: Highlight; border-inline-start-width: 4px; } }
-.mobile[data-screen="talk"] { height: 100dvh; min-height: 0; }
-.mobile-talk { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; min-height: 0; }
-.mobile-talk > * { min-width: 0; margin: 0; }
+.mobile[data-screen="talk"], .mobile[data-screen="run"] { height: 100dvh; min-height: 0; }
+.mobile-talk, .mobile-run { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; min-height: 0; }
+.mobile-talk > *, .mobile-run > * { min-width: 0; margin: 0; }
 .mobile-talk-head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
-.mobile-talk h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.mobile-talk h1, .mobile-run h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
 .mobile-back { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--text-2); font-weight: 600; text-decoration: none; }
 .mobile-talk .thread { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; max-width: none; }
-.mobile-talk .scroller { flex: 1 1 auto; max-height: none; min-height: 0; }
+.mobile-talk .scroller, .mobile-run .scroller { flex: 1 1 auto; max-height: none; min-height: 0; }
 .mobile-talk .thread-card, .mobile-talk .msg { max-width: none; }
 .mobile-talk .suggestions { flex: 0 0 auto; max-height: 40dvh; overflow-y: auto; }
 .mobile-talk .composer-row { flex: 0 0 auto; max-width: none; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-.mobile-talk .composer { --composer-min: var(--touch); display: grid; gap: 0.5rem; max-width: none; margin-top: 0; padding: 0 0 0.25rem; }
+.mobile-talk .composer, .mobile-run .composer { --composer-min: var(--touch); display: grid; gap: 0.5rem; max-width: none; margin-top: 0; padding: 0 0 0.25rem; }
 .mobile-talk .presence { width: 3.75rem; }
 .mobile-talk .presence .bust { width: 3rem; height: 3rem; }
-.mobile-talk textarea { width: 100%; min-height: var(--touch); box-sizing: border-box; font-size: 1rem; }
-.mobile-talk .composer .hint { min-width: 0; overflow-wrap: anywhere; }
+.mobile-talk textarea, .mobile-run textarea { width: 100%; min-height: var(--touch); box-sizing: border-box; font-size: 1rem; }
+.mobile-talk .composer .hint, .mobile-run .composer .hint { min-width: 0; overflow-wrap: anywhere; }
 .mobile-talk .share-files { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
 .mobile-talk .share-files a { display: inline-flex; align-items: center; min-height: var(--touch); overflow-wrap: anywhere; }
-.mobile-talk .jump { position: static; align-self: center; margin: 0.25rem 0 0; box-shadow: none; }
+.mobile-talk .jump, .mobile-run .jump { position: static; align-self: center; margin: 0.25rem 0 0; box-shadow: none; }
+.mobile-run-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
+.mobile-run-body > .side-requests { flex: 0 0 auto; max-height: 35dvh; overflow-y: auto; }
+.mobile-run-body > .side-requests > h2 { margin-top: 0; }
+.mobile-run-body > .activity { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.mobile-run .msg, .mobile-run .step { max-width: none; }
+.mobile-run .run-facts .facts dd { white-space: normal; overflow-wrap: anywhere; }
+.mobile-run .barcode { flex: 0 0 auto; }
 .mobile-gone { color: var(--text-2); overflow-wrap: anywhere; }
 
 .launch-intro { position: fixed; inset: 0; z-index: 2000; background: var(--bg); touch-action: none; }

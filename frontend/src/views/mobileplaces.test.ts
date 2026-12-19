@@ -88,6 +88,7 @@ test("the Runs screen lists live runs and the ones the engine kept", async () =>
   const titles = node.find("span").filter((span) => span.className === "work-title").map((span) => span.textContent);
   assert.deepEqual(titles, ["Dinesh", "Erlich"]);
   assert.ok(node.textContent.includes("Needs you"));
+  assert.deepEqual(links(node), ["#/run/r1", "#/run/old"]);
   screen.stop();
 });
 

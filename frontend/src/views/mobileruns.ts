@@ -10,8 +10,8 @@ const rowOf = (row: RunRow): HTMLLIElement =>
     "li",
     {},
     h(
-      "div",
-      { class: "work-row", "data-id": row.id, "aria-label": [row.name, row.word, row.needsYou ? "needs you" : "", row.line].filter((part) => part !== "").join(", ") },
+      "a",
+      { class: "work-row", "data-id": row.id, href: row.href, "aria-label": [row.name, row.word, row.needsYou ? "needs you" : "", row.line].filter((part) => part !== "").join(", ") },
       h("span", { class: "work-title" }, row.name),
       h("span", { class: "chip", "data-tone": row.needsYou ? "signal" : row.tone }, row.needsYou ? "Needs you" : row.word),
       h("span", { class: "work-line" }, row.line),
