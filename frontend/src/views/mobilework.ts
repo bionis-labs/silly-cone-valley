@@ -30,10 +30,14 @@ export function createMobileWork(store: Store, part: WorkPart): MobileWork {
     { class: "seg mobile-seg", "aria-label": "Work" },
     ...parts.map((item) => h("a", { class: "choice", href: routeHref("work", "", item.id), ...(item.id === part ? { "aria-current": "page" } : {}) }, item.label)),
   );
+  const create = h("button", { type: "button", id: "mobile-work-new" }, part === "goals" ? "New goal" : "New task");
+  create.addEventListener("click", () => {
+    window.location.hash = routeHref(part === "goals" ? "goalnew" : "tasknew");
+  });
   const loading = skeleton(3, "Loading the work");
   const empty = emptyState({ icon: part === "goals" ? "goals" : "tasks", title: part === "goals" ? "No open goals." : "No open tasks.", body: part === "goals" ? "Goals you give the host show up here." : "Tasks the team is working on show up here." });
   const list = h("ul", { class: "work-list" });
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, heading, switcher, loading, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-work-head" }, heading, create), switcher, loading, empty, list);
   let shown = "";
 
   const render = () => {
@@ -43,6 +47,7 @@ export function createMobileWork(store: Store, part: WorkPart): MobileWork {
       : part === "goals"
         ? goalRowsOf(store.goals ?? [], store.tasks, (id) => store.projectNameOf(id))
         : taskRowsOf(store.tasks, (id) => store.projectNameOf(id), (id) => store.nameOf(id));
+    create.disabled = !store.can(part === "goals" ? "goal.submit" : "task.create");
     loading.hidden = loaded;
     empty.hidden = !loaded || rows.length > 0;
     list.hidden = rows.length === 0;

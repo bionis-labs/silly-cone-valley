@@ -1,4 +1,4 @@
-import { ApiError, approveTask, editTask, fetchTaskPullRequests, isGone, setTaskReview, setTaskConsults, openLink, fetchReview, fetchTask, moveTask, recheckTask, startTask, taskImageUrl, type Goal, type PullRequestInfo, type Receipt, type Review, type Task, type TaskPage } from "../api.ts";
+import { approveTask, fetchTaskPullRequests, isGone, setTaskReview, setTaskConsults, openLink, fetchReview, fetchTask, moveTask, recheckTask, startTask, taskImageUrl, type Goal, type PullRequestInfo, type Receipt, type Review, type Task, type TaskPage } from "../api.ts";
 import { legalMoves, startChoices, workTypeFact } from "../board.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
 import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert } from "../dom.ts";
@@ -25,9 +25,9 @@ import { choiceNote, reviewSelect } from "./reviewpick.ts";
 import { deliverySteps } from "./deliverysteps.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createActions, folderFileList, kindChip, notDone, personaBusy, pushedPanel, pushList, taskFailure } from "./shared.ts";
-import { canMoveRole, roleChoices, roleOf, roleToSend } from "../taskrolemodel.ts";
 import { createRunBarcode } from "./runbarcode.ts";
 import { runSummaryCard } from "./runsummary.ts";
+import { createEditTaskForm } from "./taskforms.ts";
 import { createTaskKnowledge } from "./taskknowledge.ts";
 import { createTaskShares } from "./taskshares.ts";
 import { moreActions, pageHead, sectionHead, toast } from "./ui.ts";
@@ -390,53 +390,18 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   }
 
   function editForm(task: Task): HTMLElement {
-    const title = h("input", { id: "edit-title", value: task.title, required: true, maxlength: 120 });
-    const objective = h("textarea", { id: "edit-objective", rows: 3, required: true }, task.objective);
-    const criteria = h("textarea", { id: "edit-criteria", rows: 3, required: true }, task.criteria.map((c) => c.text).join("\n"));
-    const constraints = h("textarea", { id: "edit-constraints", rows: 2 }, task.constraints.join("\n"));
-    const scope = h("textarea", { id: "edit-scope", rows: 2, spellcheck: false }, task.scope.join("\n"));
-    const problem = h("p", { class: "field-error", role: "alert", hidden: true });
-    const roleProblem = h("p", { class: "field-error", id: "edit-role-problem", role: "alert", hidden: true });
-    const roleSelect = h("select", { id: "edit-role", "aria-describedby": "edit-role-problem" }, ...roleChoices(task).map((role) => h("option", { value: role }, role)));
-    roleSelect.value = roleOf(task);
-    const roleField = canMoveRole(task)
-      ? [h("div", { class: "field" }, h("label", { class: "field-label", for: "edit-role" }, "Who does it"), roleSelect, roleProblem)]
-      : [];
-    const field = (label: string, control: HTMLElement) => h("div", { class: "field" }, h("label", { class: "field-label", for: control.id }, label), control);
-    const form = h(
-      "form",
-      { class: "panel task-form", "aria-labelledby": "edit-contract-title" },
-      h("h2", { id: "edit-contract-title" }, "Edit contract"),
-      field("Title", title),
-      field("What should be true when it is done", objective),
-      field("Acceptance criteria, one per line", criteria),
-      field("Constraints, one per line", constraints),
-      field("Files it may change, one pattern per line", scope),
-      roleField.length > 0 ? h("div", { class: "field-grid" }, ...roleField) : null,
-      problem,
-      h("div", { class: "actions" }, h("button", { type: "submit", class: "primary" }, "Save contract"), h("button", { type: "button", class: "quiet", id: "edit-cancel" }, "Discard changes")),
-    );
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      problem.hidden = roleProblem.hidden = true;
-      try {
-        await editTask(task.id, { title: title.value.trim(), objective: objective.value.trim(), criteria: lines(criteria.value), constraints: lines(constraints.value), scope: lines(scope.value) }, roleField.length > 0 ? roleToSend(task, roleSelect.value).role : undefined);
-        toast("Contract saved.");
+    return createEditTaskForm(task, {
+      onSaved: async () => {
         editing = false;
         await load();
         focusHeading();
-      } catch (error) {
-        const shown = error instanceof ApiError && error.field === "role" ? roleProblem : problem;
-        shown.textContent = taskFailure(error);
-        shown.hidden = false;
-      }
+      },
+      onCancel: () => {
+        editing = false;
+        render();
+        focusHeading();
+      },
     });
-    form.querySelector("#edit-cancel")?.addEventListener("click", () => {
-      editing = false;
-      render();
-      focusHeading();
-    });
-    return form;
   }
 
   type NextStep = { lead: HTMLElement[]; more: HTMLElement[]; intro: string };

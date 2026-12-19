@@ -5,8 +5,10 @@ import { currentTab, parseRoute, resolveRoute, tabCounts, tabsOf, type MobileRou
 import type { Store } from "../store.ts";
 import { createMobileGoal } from "./mobilegoal.ts";
 import { createMobileInbox } from "./mobileinbox.ts";
+import { createMobileEditRecord, createMobileEditTask } from "./mobileedit.ts";
 import { createMobileFloor } from "./mobilefloor.ts";
 import { createMobileMore } from "./mobilemore.ts";
+import { createMobileNewGoal, createMobileNewRoom, createMobileNewTask } from "./mobilenew.ts";
 import { createMobilePerson } from "./mobileperson.ts";
 import { createMobileProjects } from "./mobileprojects.ts";
 import { createMobileRecord } from "./mobilerecord.ts";
@@ -72,6 +74,11 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
   runs: followed((store) => createMobileRuns(store)),
   records: followed((store) => createMobileRecords(store)),
   record: followed((store, _persona, _part, item) => createMobileRecord(store, item ?? "")),
+  goalnew: followed((store) => createMobileNewGoal(store)),
+  tasknew: followed((store) => createMobileNewTask(store)),
+  roomnew: followed((store) => createMobileNewRoom(store)),
+  taskedit: followed((store, _persona, _part, item) => createMobileEditTask(store, item ?? "")),
+  recordedit: followed((store, _persona, _part, item) => createMobileEditRecord(store, item ?? "")),
 };
 
 type TabView = { id: Tab["id"]; link: HTMLAnchorElement; count: HTMLElement | null; face: HTMLElement | null };

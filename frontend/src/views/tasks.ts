@@ -1,14 +1,12 @@
 import { pageClock, type AgeClock } from "../age.ts";
-import { reviewLevels } from "../reviewmodel.ts";
-import { createTask, inputMessage, recheckTask, startTask, type Board, type Task, type TaskLabels } from "../api.ts";
+import { inputMessage, recheckTask, startTask, type Board, type Task } from "../api.ts";
 import { capped, moreLabel, newestFirst, overLimit, RECENT_SHOWN } from "../boardcap.ts";
 import { applyFilters, checkFact, filterCount, goalsOnTasks, groupByProject, groupByStage, isFiltering, needsYouCount, noFilters, offBoardOf, offersFor, offGroup, ownersOnTasks, personasOnTasks, reviewFacts, sizeFact, stageOf, stages, taskSizes, workTypeFact, workTypes, type BoardFilters, type Fact, type Offer } from "../board.ts";
 import { claimsEmpty, claimsOf, claimsSummary, claimsToggleLabelOf, markLabel, morePatternsText, pairsShownPerGroup, partnersOf, partnersText, patternsText, tooManyText, type Claims } from "../claimsmodel.ts";
 import { commandOf, edgeFrom, headingKey, landingAfter, needStep, shiftOutcome, stepFrom, stopsOf, whereIs, type Column, type Where } from "../boardnav.ts";
 import { personaBust } from "../bust.ts";
 import { announce, chip, fillSelect, h, iconChip, keepFocus } from "../dom.ts";
-import { attentionLabel, lines } from "../format.ts";
-import { onceKey } from "../idempotency.ts";
+import { attentionLabel } from "../format.ts";
 import { countText, dependencyTitles, tasksNeedingYou, goalStateLabel, goalTitle, goalTitleFull, goalStateTone, goalTaskStateLabel, partitionTasks, progressOf, progressText, sentence, taskButton, waitingNote, type TaskGroup } from "../goalmodel.ts";
 import { sitePrefs, type PrefStore } from "../prefs.ts";
 import { hrefOf, replaceHash } from "../router.ts";
@@ -22,6 +20,7 @@ import { browserMotion } from "./motion.ts";
 import { createPersonaStrip } from "./personastrip.ts";
 import { startedText } from "../personadrop.ts";
 import { kindChip, taskFailure } from "./shared.ts";
+import { createTaskForm } from "./taskforms.ts";
 import { emptyState, pageHead, sectionHead, showHeadNumbers, titleWithCount, toast } from "./ui.ts";
 
 const factChips = (facts: (Fact | null)[]): HTMLElement[] => facts.flatMap((fact) => (fact === null ? [] : [chip(fact.text, fact.tone)]));
@@ -133,7 +132,6 @@ function goalGroup(group: TaskGroup, store: Store, check: (task: Task) => void, 
 }
 
 export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = sitePrefs, dragEnv: DragEnv = pageEnv(), clock: AgeClock = pageClock(), start: { filters: BoardFilters; create: boolean } = { filters: noFilters, create: false }): () => void {
-  let creating = false;
   let showClaims = false;
   const noClaims: Claims = claimsOf([], []);
   let claims: Claims = noClaims;
@@ -156,22 +154,8 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   const headings = new Map<string, HTMLElement>();
   const problemLine = h("p", { class: "field-error", id: "board-problem", hidden: true });
   const noticeLine = h("p", { class: "hint", id: "board-notice", hidden: true });
-  const attempt = onceKey();
-  const project = h("select", { id: "task-project", name: "project" });
-  const title = h("input", { id: "task-title", name: "title", autocomplete: "off", required: true, maxlength: 120, placeholder: "Add rate limiting to the API" });
-  const objective = h("textarea", { id: "task-objective", name: "objective", rows: 3, required: true, placeholder: "Requests over the limit get a 429 with a Retry-After header." });
-  const criteria = h("textarea", { id: "task-criteria", name: "criteria", rows: 3, required: true, placeholder: "Returns 429 over the limit\nThe limit is configurable" });
-  const constraints = h("textarea", { id: "task-constraints", name: "constraints", rows: 2, placeholder: "Keep the public function signatures" });
-  const scope = h("textarea", { id: "task-scope", name: "scope", rows: 2, placeholder: "internal/**\ncmd/**", spellcheck: false });
-  const workType = h("select", { id: "task-work-type", name: "work_type" });
-  const owner = h("select", { id: "task-owner", name: "owner" });
-  const size = h("select", { id: "task-size", name: "size" });
-  const review = h("select", { id: "task-review", name: "review" });
-  const submit = h("button", { type: "submit", class: "primary" }, "Create task");
-  const cancelForm = h("button", { type: "button", class: "quiet", id: "task-form-cancel" }, "Cancel");
   const toggle = h("button", { type: "button", class: "primary", id: "task-new", "aria-expanded": "false", "aria-controls": "task-form" }, "New task");
   const head = pageHead({ title: "Tasks", actions: [toggle] });
-  const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const noProjects = h("p", { class: "hint", hidden: true }, "Add a project first, then give it tasks. ", h("a", { href: hrefOf.projects }, "Go to Projects"));
   const board = h("div", { class: "board" });
   const goalViewChoices = (["list", "board"] as const).map((value) => ({ value, input: h("input", { type: "radio", name: "goal-view", id: `goal-view-${value}` }) }));
@@ -227,52 +211,25 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     h("div", { class: "filter-switches" }, h("label", { class: "choice", for: "board-needs-you" }, filterNeeds, "Needs you only ", needsCount), claimsLabel, clearAll),
   );
 
-  const field = (label: string, control: HTMLElement) => h("div", { class: "field" }, h("label", { class: "field-label", for: control.id }, label), control);
-  const form = h(
-    "form",
-    { class: "panel task-form", id: "task-form", hidden: true },
-    field("Project", project),
-    field("Title", title),
-    field("What should be true when it is done", objective),
-    field("Acceptance criteria, one per line", criteria),
-    field("Constraints, one per line (optional)", constraints),
-    field("Files it may change, one pattern per line (optional)", scope),
-    h("div", { class: "field-grid" }, field("Work type (optional)", workType), field("Owner (optional, builders)", owner), field("Size (optional)", size), field("Review", review)),
-    problem,
-    h("div", { class: "actions" }, submit, cancelForm),
-  );
+  const taskForm = createTaskForm(store, {
+    onCreated: (created) => {
+      location.hash = hrefOf.task(created.id);
+    },
+    onCancel: () => openForm(false),
+  });
+  const form = taskForm.form;
+  form.hidden = true;
 
   function openForm(open: boolean) {
     form.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
-    if (open) title.focus();
+    if (open) taskForm.focus();
     else toggle.focus();
   }
   toggle.addEventListener("click", () => openForm(Boolean(form.hidden)));
   noTasks.querySelector("button")?.addEventListener("click", () => openForm(true));
-  cancelForm.addEventListener("click", () => openForm(false));
   form.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape") openForm(false);
-  });
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    creating = true;
-    render();
-    problem.hidden = true;
-    try {
-      const contract = { title: title.value.trim(), objective: objective.value.trim(), criteria: lines(criteria.value), constraints: lines(constraints.value), scope: lines(scope.value) };
-      const labels: Partial<TaskLabels> = { work_type: workType.value as TaskLabels["work_type"], owner: owner.value, size: size.value as TaskLabels["size"], review: review.value as TaskLabels["review"] };
-      const created = await createTask(project.value, contract, attempt.for(JSON.stringify([project.value, contract, labels])), labels);
-      attempt.done();
-      toast(`Created ${created.title}.`);
-      location.hash = hrefOf.task(created.id);
-    } catch (error) {
-      problem.textContent = inputMessage(error);
-      problem.hidden = false;
-      creating = false;
-      render();
-    }
   });
 
   function setFilters(next: BoardFilters) {
@@ -603,9 +560,8 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
       { label: "Ready", value: staged.ready.length },
     ]);
     toggle.disabled = !store.can("task.create");
-    submit.disabled = creating || projects.length === 0 || !store.can("task.create");
     noProjects.hidden = projects.length > 0 || store.board === null;
-    fillSelect(project, projects.map((p) => ({ value: p.id, label: p.name })));
+    taskForm.refresh();
     fillSelect(filterProject, [{ value: "", label: "Any project" }, ...projects.map((p) => ({ value: p.id, label: p.name }))]);
     fillSelect(filterGoal, [{ value: "", label: "Any goal" }, ...goalsOnTasks(store.tasks, filters.goal).map((id) => ({ value: id, label: goalTitle(store.goalById(id)?.brief ?? "") }))]);
     fillSelect(filterPersona, [{ value: "", label: "Anyone" }, ...personasOnTasks(store.tasks, filters.persona).map((id) => ({ value: id, label: store.nameOf(id) }))]);
@@ -614,10 +570,6 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     fillSelect(filterType, typeOptions);
     fillSelect(filterOwner, [{ value: "", label: "Any owner" }, ...ownersOnTasks(store.tasks, filters.owner).map((id) => ({ value: id, label: store.nameOf(id) }))]);
     fillSelect(filterSize, [{ value: "", label: "Any size" }, ...taskSizes.map((id) => ({ value: id, label: id }))]);
-    fillSelect(workType, [{ value: "", label: "No type" }, ...workTypes.map((type) => ({ value: type.id, label: type.label }))]);
-    fillSelect(owner, [{ value: "", label: "No owner" }, ...store.roster.filter((persona) => persona.role === "builder").map((persona) => ({ value: persona.id, label: `${persona.name} (${sentence(persona.role)})` }))]);
-    fillSelect(review, [{ value: "", label: "Full (default)" }, ...reviewLevels.filter((entry) => entry.id !== "full").map((entry) => ({ value: entry.id, label: entry.label }))]);
-    fillSelect(size, [{ value: "", label: "No size" }, ...taskSizes.map((id) => ({ value: id, label: id }))]);
     fillSelect(filterGroup, [{ value: "none", label: "None" }, { value: "project", label: "Project" }]);
     filterProject.value = filters.project;
     filterGoal.value = filters.goal;

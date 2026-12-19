@@ -40,10 +40,12 @@ export function createMobileRecord(store: Store, id: string, load: (id: string) 
     const { record } = detail;
     heading.textContent = titleOf(record);
     const chips = [chip(recordTypeLabel(record.type), "idle"), record.status === "" ? null : chip(recordStatusLabel(record.status), record.status === "accepted" ? "ok" : "idle")].filter((node): node is HTMLElement => node !== null);
-    body.replaceChildren(
+    const parts: (HTMLElement | null)[] = [
       h("p", { class: "chips" }, ...chips, record.author === "" ? "" : h("span", { class: "work-line" }, authorLabel(record.author, (personaId) => store.nameOf(personaId)))),
       record.readable ? markdownBody(detail.body, "record-body md") : h("p", { class: "mobile-note" }, unreadableText),
-    );
+      detail.editable && store.can("record.edit") ? h("div", { class: "mobile-decide" }, h("button", { type: "button", id: "mobile-record-edit", onclick: () => void (window.location.hash = routeHref("recordedit", id)) }, "Edit record")) : null,
+    ];
+    body.replaceChildren(...parts.filter((node): node is HTMLElement => node !== null));
   }
 
   return { node, render, stop: () => {} };

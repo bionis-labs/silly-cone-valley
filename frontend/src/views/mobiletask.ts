@@ -1,5 +1,5 @@
 import { approveTask, messageOf, moveTask, type Task } from "../api.ts";
-import { stageOf, stageTitle } from "../board.ts";
+import { legalMoves, stageOf, stageTitle } from "../board.ts";
 import { chip, h } from "../dom.ts";
 import { taskNeedText } from "../goalmodel.ts";
 import { routeHref } from "../mobilemodel.ts";
@@ -58,6 +58,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
         }),
       );
     }
+    if (legalMoves(task).has("edit")) buttons.push(h("button", { type: "button", id: "mobile-task-edit", onclick: () => void (window.location.hash = routeHref("taskedit", task.id)) }, "Edit contract"));
     if (task.attention === "frozen") buttons.push(act("Unfreeze", () => moveTask("unfreeze", task.id), "The task is unfrozen.", "primary"));
     if (task.state === "active") buttons.push(act("Stop", () => moveTask("stop", task.id), "The run was stopped.", "quiet-danger"));
     return buttons;

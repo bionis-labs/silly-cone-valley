@@ -99,3 +99,20 @@ test("a talk route keeps everything after the first slash as the persona, a quer
   assert.deepEqual(parseRoute("#/floor?x"), { screen: "inbox", persona: null, part: null, item: null });
   assert.deepEqual(parseRoute("#/needs/"), { screen: "inbox", persona: null, part: null, item: null });
 });
+
+test("the creation and edit routes parse, build back the same link, and fall back to the inbox when they name nothing", () => {
+  for (const [hash, screen] of [["#/new/goal", "goalnew"], ["#/new/task", "tasknew"], ["#/new/room", "roomnew"]] as const) {
+    assert.deepEqual(parseRoute(hash), { screen, persona: null, part: null, item: null });
+    assert.equal(routeHref(screen), hash);
+  }
+  assert.deepEqual(parseRoute("#/edit/task/t%201"), { screen: "taskedit", persona: null, part: null, item: "t 1" });
+  assert.equal(routeHref("taskedit", "t 1"), "#/edit/task/t%201");
+  assert.deepEqual(parseRoute("#/edit/record/decisions/2026-11-28-a"), { screen: "recordedit", persona: null, part: null, item: "decisions/2026-11-28-a" });
+  assert.equal(routeHref("recordedit", "decisions/2026-11-28-a"), "#/edit/record/decisions/2026-11-28-a");
+  for (const hash of ["#/new", "#/new/team", "#/edit", "#/edit/task", "#/edit/task/", "#/edit/skill/x"]) assert.equal(parseRoute(hash).screen, "inbox", hash);
+});
+
+test("the creation and edit screens sit under Work, or under More for war rooms and records", () => {
+  for (const screen of ["goalnew", "tasknew", "taskedit"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "work");
+  for (const screen of ["roomnew", "recordedit"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "more");
+});

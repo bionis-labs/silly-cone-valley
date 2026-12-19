@@ -21,15 +21,20 @@ const rowOf = (row: RoomRow): HTMLLIElement =>
 export function createMobileRooms(store: Store): MobileRooms {
   const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "War rooms");
   const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
+  const create = h("button", { type: "button", class: "primary", id: "mobile-room-new" }, "Open a war room");
+  create.addEventListener("click", () => {
+    window.location.hash = routeHref("roomnew");
+  });
   const loading = skeleton(3, "Loading the war rooms");
   const empty = emptyState({ icon: "activity", title: "No war rooms yet.", body: "A war room opens when two people disagree or a task needs a decision." });
   const list = h("ul", { class: "work-list" });
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), loading, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), create, loading, empty, list);
   let shown = "";
 
   function render() {
     const loaded = store.rooms !== null;
     const rows = roomRowsOf(store.rooms ?? []);
+    create.disabled = !store.can("room.open");
     loading.hidden = loaded;
     empty.hidden = !loaded || rows.length > 0;
     list.hidden = rows.length === 0;
