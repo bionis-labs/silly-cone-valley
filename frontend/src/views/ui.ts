@@ -157,6 +157,13 @@ export function moreActions(label: string, items: readonly HTMLElement[]): HTMLE
   return menu;
 }
 
+export function switchNode(id: string, label: HTMLElement, input: HTMLInputElement): HTMLElement {
+  input.setAttribute("id", id);
+  input.type = "checkbox";
+  input.setAttribute("role", "switch");
+  return h("div", { class: "filter filter-switch" }, h("label", { class: "check", for: id }, input, label));
+}
+
 export function switchSetting(input: HTMLInputElement, label: string): HTMLElement {
   input.type = "checkbox";
   input.setAttribute("role", "switch");

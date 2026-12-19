@@ -122,3 +122,20 @@ test("the add-a-persona route parses, builds back and sits under the Floor tab",
   assert.equal(routeHref("personnew"), "#/new/person");
   assert.equal(currentTab({ screen: "personnew", persona: null, part: null, item: null }, "erlich"), "floor");
 });
+
+test("the Knowledge and Skills routes parse, build back and sit under More", () => {
+  assert.deepEqual(parseRoute("#/knowledge"), { screen: "knowledge", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/knowledge?author=jared&retired=1"), { screen: "knowledge", persona: null, part: null, item: "author=jared&retired=1" });
+  assert.deepEqual(parseRoute("#/knowledge/knowledge/p1/api/pg"), { screen: "entry", persona: null, part: null, item: "knowledge/p1/api/pg" });
+  assert.deepEqual(parseRoute("#/skills"), { screen: "skills", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/new/entry"), { screen: "entrynew", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/new/skill"), { screen: "skillnew", persona: null, part: null, item: null });
+  assert.deepEqual(parseRoute("#/edit/entry/knowledge/p1/api/pg"), { screen: "entryedit", persona: null, part: null, item: "knowledge/p1/api/pg" });
+  assert.equal(routeHref("knowledge"), "#/knowledge");
+  assert.equal(routeHref("skills"), "#/skills");
+  assert.equal(routeHref("entrynew"), "#/new/entry");
+  assert.equal(routeHref("skillnew"), "#/new/skill");
+  assert.equal(routeHref("entry", "knowledge/p1/api/pg"), "#/knowledge/knowledge/p1/api/pg");
+  assert.equal(routeHref("entryedit", "knowledge/p1/api/pg"), "#/edit/entry/knowledge/p1/api/pg");
+  for (const screen of ["knowledge", "entry", "entrynew", "entryedit", "skills", "skillnew"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "more", screen);
+});

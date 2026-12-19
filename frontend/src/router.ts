@@ -44,7 +44,7 @@ function decode(segment: string): string {
   }
 }
 
-function parseKnowledge(hash: string): Route | null {
+export function parseKnowledge(hash: string): Route | null {
   if (!hash.startsWith("#/knowledge")) return null;
   const rest = hash.slice("#/knowledge".length);
   if (rest !== "" && !rest.startsWith("/") && !rest.startsWith("?")) return null;

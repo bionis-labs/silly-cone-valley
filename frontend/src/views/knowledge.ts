@@ -19,7 +19,7 @@ import type { Store } from "../store.ts";
 import { historyNode } from "./records.ts";
 import { changesControl } from "./changescontrol.ts";
 import { knowledgeEditor, type KnowledgeEditor } from "./knowledgeedit.ts";
-import { alertBox, emptyState, pageHead, skeleton, toast } from "./ui.ts";
+import { alertBox, emptyState, pageHead, skeleton, switchNode, toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
 
 const REFRESH_MS = 15000;
@@ -46,13 +46,6 @@ const placesOf = (store: Store): Place[] => projectsOf(store.board?.projects ?? 
 const projectNameOf = (store: Store) => (id: string) => store.projectNameOf(id);
 
 const canWrite = (store: Store) => store.can("knowledge.save");
-
-function switchNode(id: string, label: HTMLElement, input: HTMLInputElement): HTMLElement {
-  input.setAttribute("id", id);
-  input.type = "checkbox";
-  input.setAttribute("role", "switch");
-  return h("div", { class: "filter filter-switch" }, h("label", { class: "check", for: id }, input, label));
-}
 
 function rowNode(entry: KnowledgeEntry, row: Row, busy: boolean, stillRight: (entry: KnowledgeEntry) => void): HTMLElement {
   const stale = row.stale === "" ? null : h("button", { type: "button", class: "still-right", "aria-disabled": String(busy), "aria-label": `Still right: ${visible(row.title)}` }, "Still right");

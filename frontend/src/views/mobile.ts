@@ -15,6 +15,11 @@ import { createMobileRecord } from "./mobilerecord.ts";
 import { createMobileRecords } from "./mobilerecords.ts";
 import { createMobileRoom } from "./mobileroom.ts";
 import { createMobileRooms } from "./mobilerooms.ts";
+import { createMobileEntry } from "./mobileentry.ts";
+import { createMobileSkillNew } from "./mobileskillnew.ts";
+import { createMobileSkills } from "./mobileskills.ts";
+import { createMobileEntryEdit } from "./mobileentryedit.ts";
+import { createMobileKnowledge } from "./mobileknowledge.ts";
 import { createMobileRun } from "./mobilerun.ts";
 import { createMobileRuns } from "./mobileruns.ts";
 import { createMobileSettings } from "./mobilesettings.ts";
@@ -74,6 +79,18 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
     const view = createMobileRoom(store, item ?? "");
     return { element: view.node, stop: view.stop };
   },
+  knowledge: followed((store, _persona, _part, item) => createMobileKnowledge(store, item)),
+  entry: followed((store, _persona, _part, item) => createMobileEntry(store, item ?? "")),
+  entrynew: (store) => {
+    const view = createMobileEntryEdit(store, null);
+    return { element: view.node, stop: view.stop };
+  },
+  entryedit: (store, _persona, _part, item) => {
+    const view = createMobileEntryEdit(store, item ?? "");
+    return { element: view.node, stop: view.stop };
+  },
+  skills: followed((store) => createMobileSkills(store)),
+  skillnew: followed((store) => createMobileSkillNew(store)),
   runs: followed((store) => createMobileRuns(store)),
   run: (store, _persona, _part, item) => {
     const view = createMobileRun(store, item ?? "");

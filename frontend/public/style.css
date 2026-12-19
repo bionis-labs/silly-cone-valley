@@ -2641,6 +2641,7 @@ html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0
 .work-row .chip { grid-area: chip; max-width: 9rem; justify-content: center; }
 .work-line { grid-area: line; min-width: 0; color: var(--text-2); font-size: 0.875rem; overflow-wrap: anywhere; }
 .work-line:empty { display: none; }
+.work-line > span { display: block; }
 .mobile-facts { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.5rem; margin: 0; }
 .mobile-facts dt { color: var(--text-2); }
 .mobile-facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
