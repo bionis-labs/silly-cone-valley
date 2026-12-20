@@ -54,7 +54,9 @@ func (f *fakeConnector) Connect(context.Context, domain.HostID) (string, error) 
 	return pageURL, nil
 }
 
-func (f *fakeConnector) PairAgain(ctx context.Context) error { return f.vault.Reset(ctx) }
+func (f *fakeConnector) PairAgain(ctx context.Context, window domain.KeyWindow) error {
+	return f.vault.Reset(ctx, window)
+}
 
 func (f *fakeConnector) PairBegin(_ context.Context, id domain.HostID) (string, error) {
 	*f.events = append(*f.events, "pair begin "+id.String())
@@ -192,13 +194,42 @@ func TestService_PairAgainAfterAnInvalidatedKeyMakesANewKeyAndKeepsTheHosts(t *t
 	w.vault.SetMode(FakeInvalidates)
 	require.True(t, w.service.KeyInvalidated())
 
-	require.NoError(t, w.service.PairAgain())
+	require.NoError(t, w.service.PairAgain(domain.DefaultKeyWindow.Seconds()))
 
 	require.False(t, w.service.KeyInvalidated())
 	after, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.NotEqual(t, before, after)
 	require.Len(t, w.service.Hosts(), 1)
+}
+
+func TestService_ANewKeyStartsAtTheEightHourWindowAndPairAgainSetsTheChosenOne(t *testing.T) {
+	w := newWorld()
+	seconds, err := w.service.KeyWindow()
+	require.NoError(t, err)
+	require.Equal(t, 8*3600, seconds)
+
+	require.NoError(t, w.service.PairAgain(7*24*3600))
+
+	seconds, err = w.service.KeyWindow()
+	require.NoError(t, err)
+	require.Equal(t, 7*24*3600, seconds)
+}
+
+func TestService_APairAgainWithAnUnknownWindowChangesNothing(t *testing.T) {
+	w := newWorld()
+	before, err := w.vault.PublicKeyLine(t.Context())
+	require.NoError(t, err)
+
+	err = w.service.PairAgain(90)
+
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	after, err := w.vault.PublicKeyLine(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, before, after)
+	seconds, err := w.service.KeyWindow()
+	require.NoError(t, err)
+	require.Equal(t, 8*3600, seconds)
 }
 
 func TestService_RemoveGoesToTheConnector(t *testing.T) {

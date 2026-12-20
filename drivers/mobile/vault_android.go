@@ -9,8 +9,11 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"strconv"
 	"sync"
 	"unsafe"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
 )
 
 var (
@@ -99,7 +102,7 @@ func NewAndroidVault() AndroidVault { return AndroidVault{} }
 func AndroidFilesDir(ctx context.Context) (string, error) { return askJava(ctx, "filesDir") }
 
 func (AndroidVault) PublicKeyLine(ctx context.Context) (string, error) {
-	value, err := askJava(ctx, "publicKey")
+	value, err := askJava(ctx, "publicKey", strconv.Itoa(domain.DefaultKeyWindow.Seconds()))
 	if err != nil {
 		return "", err
 	}
@@ -130,8 +133,20 @@ func (AndroidVault) Invalidated(ctx context.Context) bool {
 	return err == nil && value == "true"
 }
 
-func (AndroidVault) Reset(ctx context.Context) error {
-	_, err := askJava(ctx, "reset")
+func (AndroidVault) Window(ctx context.Context) (domain.KeyWindow, error) {
+	value, err := askJava(ctx, "keyWindow", strconv.Itoa(domain.DefaultKeyWindow.Seconds()))
+	if err != nil {
+		return 0, err
+	}
+	seconds, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, errBadKey
+	}
+	return domain.ParseKeyWindow(seconds)
+}
+
+func (AndroidVault) Reset(ctx context.Context, window domain.KeyWindow) error {
+	_, err := askJava(ctx, "reset", strconv.Itoa(window.Seconds()))
 	return err
 }
 

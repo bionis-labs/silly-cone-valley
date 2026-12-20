@@ -82,7 +82,7 @@ func TestThePageAgreesWithTheGoSideOnTheNamesItMatches(t *testing.T) {
 	api := read(t, "frontend/src/api.ts")
 	service := reflect.TypeFor[mobile.Service]()
 	require.Equal(t, service.PkgPath()+"."+service.Name(), constant(t, api, "SERVICE"))
-	for _, method := range []string{"Hosts", "AddHost", "RemoveHost", "Connect", "PairBegin", "PairFinish", "PairCancel", "PairAgain", "KeyInvalidated"} {
+	for _, method := range []string{"Hosts", "AddHost", "RemoveHost", "Connect", "PairBegin", "PairFinish", "PairCancel", "PairAgain", "KeyWindow", "KeyInvalidated"} {
 		_, bound := reflect.TypeFor[*mobile.Service]().MethodByName(method)
 		require.Truef(t, bound, "%s is not a method of the service", method)
 		require.Contains(t, api, `"`+method+`"`)

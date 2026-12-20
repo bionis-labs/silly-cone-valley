@@ -4,8 +4,10 @@ import android.content.ComponentCallbacks;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
+import android.security.keystore.UserNotAuthenticatedException;
 import android.util.Base64;
 import android.util.Log;
 import android.webkit.WebResourceResponse;
@@ -22,6 +24,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.PrivateKey;
@@ -103,13 +106,13 @@ public class KeyVault {
         return ok("");
     }
 
-    public String publicKey() {
+    public String publicKey(String defaultWindow) {
         try {
             synchronized (KeyVault.class) {
                 if (!keyStore().containsAlias(ALIAS) && !biometricEnrolled()) {
                     return failure("not_enrolled", "No fingerprint or face unlock is set up.");
                 }
-                ensureKey();
+                ensureKey(seconds(defaultWindow));
                 byte[] spki = keyStore().getCertificate(ALIAS).getPublicKey().getEncoded();
                 return ok(Base64.encodeToString(spki, Base64.NO_WRAP));
             }
@@ -137,14 +140,27 @@ public class KeyVault {
         }
     }
 
-    public String reset() {
+    public String keyWindow(String defaultWindow) {
+        try {
+            synchronized (KeyVault.class) {
+                if (!keyStore().containsAlias(ALIAS)) {
+                    return ok(String.valueOf(seconds(defaultWindow)));
+                }
+                return ok(String.valueOf(windowOf((PrivateKey) keyStore().getKey(ALIAS, null))));
+            }
+        } catch (Throwable t) {
+            return failed(t);
+        }
+    }
+
+    public String reset(String window) {
         try {
             synchronized (KeyVault.class) {
                 KeyStore store = keyStore();
                 if (store.containsAlias(ALIAS)) {
                     store.deleteEntry(ALIAS);
                 }
-                ensureKey();
+                ensureKey(seconds(window));
             }
             return ok("");
         } catch (Throwable t) {
@@ -189,16 +205,31 @@ public class KeyVault {
                 deliver(id, failure("failed", "no key"));
                 return;
             }
-            Signature signature = signature(key);
+            boolean windowed = windowOf(key) > 0;
+            if (windowed) {
+                try {
+                    deliver(id, ok(Base64.encodeToString(sign(key, data), Base64.NO_WRAP)));
+                    return;
+                } catch (UserNotAuthenticatedException e) {
+                    Log.i(TAG, "the unlock window is over");
+                }
+            }
+            Signature signature = windowed ? null : signature(key);
             BiometricPrompt prompt = new BiometricPrompt(activity, ContextCompat.getMainExecutor(activity),
                     new BiometricPrompt.AuthenticationCallback() {
                         @Override
                         public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                             prompts.remove(id);
                             try {
+                                if (windowed) {
+                                    deliver(id, ok(Base64.encodeToString(sign(key, data), Base64.NO_WRAP)));
+                                    return;
+                                }
                                 Signature signed = result.getCryptoObject().getSignature();
                                 signed.update(data);
                                 deliver(id, ok(Base64.encodeToString(signed.sign(), Base64.NO_WRAP)));
+                            } catch (KeyPermanentlyInvalidatedException e) {
+                                deliver(id, failure("invalidated", "The key was invalidated."));
                             } catch (Throwable t) {
                                 deliver(id, failed(t));
                             }
@@ -217,7 +248,11 @@ public class KeyVault {
                     .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                     .build();
             prompts.put(id, prompt);
-            prompt.authenticate(info, new BiometricPrompt.CryptoObject(signature));
+            if (windowed) {
+                prompt.authenticate(info);
+            } else {
+                prompt.authenticate(info, new BiometricPrompt.CryptoObject(signature));
+            }
         } catch (KeyPermanentlyInvalidatedException e) {
             deliver(id, failure("invalidated", "The key was invalidated."));
         } catch (Throwable t) {
@@ -230,6 +265,22 @@ public class KeyVault {
         if (code == BiometricPrompt.ERROR_USER_CANCELED || code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) return "cancelled";
         if (code == BiometricPrompt.ERROR_CANCELED) return "interrupted";
         return "failed";
+    }
+
+    private static byte[] sign(PrivateKey key, byte[] data) throws Exception {
+        Signature signature = signature(key);
+        signature.update(data);
+        return signature.sign();
+    }
+
+    private static int windowOf(PrivateKey key) throws Exception {
+        KeyFactory factory = KeyFactory.getInstance(key.getAlgorithm(), "AndroidKeyStore");
+        int seconds = factory.getKeySpec(key, KeyInfo.class).getUserAuthenticationValidityDurationSeconds();
+        return Math.max(seconds, 0);
+    }
+
+    private static int seconds(String text) {
+        return Integer.parseInt(text);
     }
 
     private static Signature signature(PrivateKey key) throws Exception {
@@ -249,25 +300,27 @@ public class KeyVault {
                 != BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED;
     }
 
-    private static synchronized void ensureKey() throws Exception {
+    private static synchronized void ensureKey(int window) throws Exception {
         if (keyStore().containsAlias(ALIAS)) {
             return;
         }
         try {
-            generate(true);
+            generate(true, window);
         } catch (Exception e) {
-            generate(false);
+            generate(false, window);
         }
     }
 
-    private static void generate(boolean strongBox) throws Exception {
+    private static void generate(boolean strongBox, int window) throws Exception {
         KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
                 .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
                 .setDigests(KeyProperties.DIGEST_SHA256)
                 .setUserAuthenticationRequired(true)
                 .setInvalidatedByBiometricEnrollment(true);
         if (Build.VERSION.SDK_INT >= 30) {
-            spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
+            spec.setUserAuthenticationParameters(window, KeyProperties.AUTH_BIOMETRIC_STRONG);
+        } else if (window > 0) {
+            spec.setUserAuthenticationValidityDurationSeconds(window);
         }
         if (strongBox && Build.VERSION.SDK_INT >= 28) {
             spec.setIsStrongBoxBacked(true);

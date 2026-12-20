@@ -24,5 +24,5 @@ The APK is `bin/scvmobile.apk` (app id `com.bionislabs.scvmobile`, name Silly-Co
 ## Before a release build
 
 - Sign with a real key: set `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, then assemble `release`. Without them `build.gradle` signs `release` with the debug key.
-- If `minifyEnabled` is turned on, add `-keep class com.wails.app.KeyVault { *; }` to `proguard-rules.pro`. The Go side calls `publicKey`, `signWithPrompt`, `cancelPrompt`, `isInvalidated`, `reset` and `navigate` by name through JNI, and R8 would rename or drop them.
+- If `minifyEnabled` is turned on, add `-keep class com.wails.app.KeyVault { *; }` to `proguard-rules.pro`. The Go side calls `publicKey`, `keyWindow`, `signWithPrompt`, `cancelPrompt`, `isInvalidated`, `reset` and `navigate` by name through JNI, and R8 would rename or drop them.
 - Raise `minSdk` from 21 to 23. `KeyVault` uses `KeyGenParameterSpec`, which API 21 and 22 do not have, so the app would fail there when it makes the phone's key.

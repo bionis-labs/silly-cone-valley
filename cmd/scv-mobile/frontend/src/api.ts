@@ -19,6 +19,7 @@ export const wailsApi: Api = {
   pairBegin: (id) => call("PairBegin", id),
   pairFinish: (match) => call("PairFinish", match),
   pairCancel: () => call("PairCancel"),
-  pairAgain: () => call("PairAgain"),
+  pairAgain: (windowSeconds) => call("PairAgain", windowSeconds),
+  keyWindow: () => call("KeyWindow"),
   keyInvalidated: () => call("KeyInvalidated"),
 };

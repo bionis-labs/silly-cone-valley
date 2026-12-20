@@ -10,7 +10,9 @@ import {
   mountConnections,
   NO_REMOTES,
   numberAnnouncement,
+  KEY_WINDOWS,
   PAIR_AGAIN_ASK,
+  windowAsk,
   PAIR_HEADING,
   PAIR_WAITING,
   pairingText,
@@ -28,7 +30,7 @@ const work: Host = { id: "bb22", name: "Work Remote", address: "work.example.com
 
 type Calls = [string, ...unknown[]][];
 
-function setup(options: { hosts?: Host[]; invalidated?: boolean; fragment?: string; overrides?: Partial<Api> } = {}) {
+function setup(options: { hosts?: Host[]; invalidated?: boolean; window?: number; fragment?: string; overrides?: Partial<Api> } = {}) {
   const fake = installDocument();
   const root = new TestElement("main", fake);
   const region = new TestElement("p", fake);
@@ -56,7 +58,8 @@ function setup(options: { hosts?: Host[]; invalidated?: boolean; fragment?: stri
       return match ? "Added. Tap Connect." : "Nothing was added. Pairing stopped.";
     },
     pairCancel: async () => void cancels.push("cancel"),
-    pairAgain: async () => void calls.push(["pairAgain"]),
+    pairAgain: async (seconds) => void calls.push(["pairAgain", seconds]),
+    keyWindow: async () => options.window ?? 28800,
     keyInvalidated: async () => options.invalidated ?? false,
     ...options.overrides,
   };
@@ -363,7 +366,7 @@ test("the new-key button asks first, Keep changes nothing, and Make new key clea
   key.fire("click");
   page.button("Make new key").fire("click");
   await page.settle();
-  assert.deepEqual(page.calls, [["pairAgain"]]);
+  assert.deepEqual(page.calls, [["pairAgain", 28800]]);
   assert.ok(!page.visibleText().includes(UNLOCK_CHANGED));
   assert.equal(key.className, "icon");
   assert.equal(page.spoken.at(-1), "Made a new key. Pair it with each remote.");
@@ -562,4 +565,50 @@ test("while one remote is pairing, no other Pair again button can be pressed, an
   await page.settle();
   assert.ok(!(page.rowButton("Work Remote", "Pair again") as TestElement).disabled);
   assert.ok(!(page.button("Add and pair") as TestElement).disabled);
+});
+
+test("the key's unlock window is read from the phone and offered as five choices", async () => {
+  const page = setup({ window: 3600 });
+  await page.view.ready;
+  const select = page.root.find("select").find((item) => item.id === "key-window")! as TestElement & { value: string };
+  assert.deepEqual(KEY_WINDOWS.map((choice) => choice.label), ["Every connect", "1 hour", "8 hours", "24 hours", "7 days"]);
+  assert.equal(select.value, "3600");
+});
+
+test("choosing another unlock window asks first, Keep puts the old one back and Make new key sends the chosen one", async () => {
+  const page = setup({ window: 28800 });
+  await page.view.ready;
+  const select = page.root.find("select").find((item) => item.id === "key-window")! as TestElement & { value: string };
+
+  select.value = "604800";
+  select.fire("change");
+  assert.ok(page.visibleText().includes(windowAsk(604800)));
+  assert.ok((select as TestElement & { disabled: boolean }).disabled);
+  page.button("Keep").fire("click");
+  assert.deepEqual(page.calls, []);
+  assert.equal(select.value, "28800");
+  assert.ok(!(select as TestElement & { disabled: boolean }).disabled);
+
+  select.value = "0";
+  select.fire("change");
+  assert.ok(page.visibleText().includes(windowAsk(0)));
+  page.button("Make new key").fire("click");
+  await page.settle();
+  assert.deepEqual(page.calls, [["pairAgain", 0]]);
+  assert.equal(select.value, "0");
+  assert.equal(page.spoken.at(-1), "Made a new key. Pair it with each remote.");
+});
+
+test("a new key made with the key button keeps the window the phone already has", async () => {
+  const page = setup({ window: 86400 });
+  await page.view.ready;
+  page.button("Make a new key").fire("click");
+  page.button("Make new key").fire("click");
+  await page.settle();
+  assert.deepEqual(page.calls, [["pairAgain", 86400]]);
+});
+
+test("the window asks name their choice in words", () => {
+  assert.equal(windowAsk(28800), "Make a new key that stays unlocked for 8 hours? Each remote needs the new key before this phone can connect again.");
+  assert.equal(windowAsk(0), "Make a new key that asks for your fingerprint on every connect? Each remote needs the new key before this phone can connect again.");
 });

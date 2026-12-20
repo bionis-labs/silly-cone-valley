@@ -278,7 +278,7 @@ func TestMobileConnector_PairAgainOnTheRealServiceMakesANewKeyAndKeepsTheHosts(t
 	require.NoError(t, err)
 	vault.SetMode(mobile.FakeInvalidates)
 
-	require.NoError(t, connector.PairAgain(t.Context()))
+	require.NoError(t, connector.PairAgain(t.Context(), domain.KeyWindowHour))
 
 	after, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)

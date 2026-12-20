@@ -58,7 +58,7 @@ func TestFakeVault_ResetChangesTheKeyAndClearsAnInvalidatedMode(t *testing.T) {
 	vault.SetMode(FakeInvalidates)
 	require.True(t, vault.Invalidated(t.Context()))
 
-	require.NoError(t, vault.Reset(t.Context()))
+	require.NoError(t, vault.Reset(t.Context(), domain.DefaultKeyWindow))
 
 	after, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)

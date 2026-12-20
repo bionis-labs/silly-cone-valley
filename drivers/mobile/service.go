@@ -35,7 +35,7 @@ type Connector interface {
 	AddHost(ctx context.Context, name, host string, port int, user string) (domain.SavedHost, error)
 	RemoveHost(ctx context.Context, id domain.HostID) error
 	Connect(ctx context.Context, id domain.HostID) (string, error)
-	PairAgain(ctx context.Context) error
+	PairAgain(ctx context.Context, window domain.KeyWindow) error
 	PairBegin(ctx context.Context, id domain.HostID) (string, error)
 	PairFinish(ctx context.Context, match bool) (domain.PairOutcome, error)
 	PairCancel()
@@ -97,11 +97,15 @@ func (s *Service) RemoveHost(id string) error {
 	return s.connector.RemoveHost(s.lifetime, domain.HostID(id))
 }
 
-func (s *Service) PairAgain() error {
+func (s *Service) PairAgain(windowSeconds int) error {
+	window, err := domain.ParseKeyWindow(windowSeconds)
+	if err != nil {
+		return err
+	}
 	s.keeper.Closed()
 	ctx, cancel := context.WithTimeout(s.lifetime, connectLimit)
 	defer cancel()
-	return s.connector.PairAgain(ctx)
+	return s.connector.PairAgain(ctx, window)
 }
 
 func (s *Service) PairBegin(id string) (string, error) {
@@ -135,6 +139,14 @@ func (s *Service) Connect(id string) error {
 }
 
 func (s *Service) KeyInvalidated() bool { return s.vault.Invalidated(s.lifetime) }
+
+func (s *Service) KeyWindow() (int, error) {
+	window, err := s.vault.Window(s.lifetime)
+	if err != nil {
+		return 0, err
+	}
+	return window.Seconds(), nil
+}
 
 func pairSentence(outcome domain.PairOutcome) string {
 	sentence := pairStatusSentences[outcome.Status]

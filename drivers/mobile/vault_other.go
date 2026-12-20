@@ -23,13 +23,14 @@ const (
 
 type FakeVault struct {
 	mu   sync.Mutex
-	key  *ecdsa.PrivateKey
-	mode FakeMode
+	key    *ecdsa.PrivateKey
+	mode   FakeMode
+	window domain.KeyWindow
 }
 
 var _ Vault = (*FakeVault)(nil)
 
-func NewFakeVault() *FakeVault { return &FakeVault{} }
+func NewFakeVault() *FakeVault { return &FakeVault{window: domain.DefaultKeyWindow} }
 
 func (v *FakeVault) SetMode(mode FakeMode) {
 	v.mu.Lock()
@@ -76,7 +77,16 @@ func (v *FakeVault) Invalidated(context.Context) bool {
 	return v.mode == FakeInvalidates
 }
 
-func (v *FakeVault) Reset(ctx context.Context) error {
+func (v *FakeVault) Window(ctx context.Context) (domain.KeyWindow, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.window, nil
+}
+
+func (v *FakeVault) Reset(ctx context.Context, window domain.KeyWindow) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -86,7 +96,7 @@ func (v *FakeVault) Reset(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	v.key, v.mode = key, FakeSigns
+	v.key, v.mode, v.window = key, FakeSigns, window
 	return nil
 }
 

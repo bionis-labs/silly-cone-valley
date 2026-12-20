@@ -30,7 +30,7 @@ type Link interface {
 
 type Vault interface {
 	PublicKey(ctx context.Context) (line string, err error)
-	Reset(ctx context.Context) error
+	Reset(ctx context.Context, window domain.KeyWindow) error
 }
 
 type Service struct {
@@ -144,10 +144,10 @@ func (s *Service) PairingKey(ctx context.Context) (string, error) {
 	return line, nil
 }
 
-func (s *Service) PairAgain(ctx context.Context) error {
+func (s *Service) PairAgain(ctx context.Context, window domain.KeyWindow) error {
 	s.PairCancel()
 	s.link.DownAll()
-	return s.vault.Reset(ctx)
+	return s.vault.Reset(ctx, window)
 }
 
 func (s *Service) find(ctx context.Context, id domain.HostID) (domain.SavedHost, error) {

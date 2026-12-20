@@ -107,8 +107,8 @@ type fakeVault struct {
 
 func (f *fakeVault) PublicKey(context.Context) (string, error) { return f.key, f.keyErr }
 
-func (f *fakeVault) Reset(context.Context) error {
-	*f.events = append(*f.events, "vault reset")
+func (f *fakeVault) Reset(_ context.Context, window domain.KeyWindow) error {
+	*f.events = append(*f.events, fmt.Sprintf("vault reset %ds", window.Seconds()))
 	return f.resetErr
 }
 
@@ -360,8 +360,8 @@ func TestPairAgain_BringsEveryLinkDownThenResetsTheVaultAndKeepsTheHosts(t *test
 	require.NoError(t, w.svc.Pin(t.Context(), first.ID(), pin))
 	*w.events = nil
 
-	require.NoError(t, w.svc.PairAgain(t.Context()))
-	require.Equal(t, []string{"down all", "vault reset"}, *w.events)
+	require.NoError(t, w.svc.PairAgain(t.Context(), domain.KeyWindowDay))
+	require.Equal(t, []string{"down all", "vault reset 86400s"}, *w.events)
 	require.Len(t, w.hosts.hosts, 2)
 	key, ok := w.svc.PinnedKey(t.Context(), first.ID())
 	require.True(t, ok)
@@ -372,7 +372,7 @@ func TestPairAgain_ReturnsTheVaultsErrorAndKeepsTheHosts(t *testing.T) {
 	w := newWorld()
 	w.add(t, "Home Mac", "home.example")
 	w.vault.resetErr = errors.New("keychain locked")
-	err := w.svc.PairAgain(t.Context())
+	err := w.svc.PairAgain(t.Context(), domain.DefaultKeyWindow)
 	require.ErrorContains(t, err, "keychain locked")
 	require.Len(t, w.hosts.hosts, 1)
 }

@@ -110,7 +110,7 @@ export function commandOf(key: string, mods: { ctrl: boolean; meta: boolean; alt
 }
 
 export const floorHelp =
-  "Arrow keys move between people. Page Up and Page Down move between rooms. Home and End go to the first and last person. Space selects a person and opens their details beside them, and Escape closes them. Enter opens the person's page, or the chat for the host. W opens their monitor, the changes in the folder they are working in. N shows what waits for you, O opens the office menu and the question mark lists every key and gesture. L shows the list and D describes the floor. Plus and minus zoom in and out, zero fits the floor and turns it to fill the window, and Q and E turn the floor a quarter to the left or the right.";
+  "Arrow keys move between people. Page Up and Page Down move between rooms. Home and End go to the first and last person. Space selects a person and opens their details beside them, and Escape closes them. Enter opens the person's page, or the chat for the host. W opens their monitor, the calls they are making. N shows what waits for you, O opens the office menu and the question mark lists every key and gesture. L shows the list and D describes the floor. Plus and minus zoom in and out, zero fits the floor and turns it to fill the window, and Q and E turn the floor a quarter to the left or the right.";
 
 export const floorHelpWithoutLetters =
   "Arrow keys move between people. Page Up and Page Down move between rooms. Home and End go to the first and last person. Space selects a person and opens their details beside them, and Escape closes them. Enter opens the person's page, or the chat for the host. Single-key shortcuts are off in Settings: the office menu, the button after Needs you, has the list and the help.";
@@ -124,7 +124,7 @@ export const floorKeys: readonly HelpLine[] = [
   { keys: "Space", does: "Select a person and open their details" },
   { keys: "Enter", does: "Open their page, or chat with the host" },
   { keys: "Escape", does: "Close what is open" },
-  { keys: "W", does: "Their monitor, the changes in the folder they are working in" },
+  { keys: "W", does: "Their monitor, the calls they are making" },
   { keys: "N", does: "What waits for you" },
   { keys: "O", does: "The office menu" },
   { keys: "L", does: "Show the list" },

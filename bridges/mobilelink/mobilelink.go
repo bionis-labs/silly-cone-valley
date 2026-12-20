@@ -221,4 +221,6 @@ func (v pairingVault) PublicKey(ctx context.Context) (string, error) {
 	return v.vault.PublicKeyLine(ctx)
 }
 
-func (v pairingVault) Reset(ctx context.Context) error { return v.vault.Reset(ctx) }
+func (v pairingVault) Reset(ctx context.Context, window domain.KeyWindow) error {
+	return v.vault.Reset(ctx, window)
+}
