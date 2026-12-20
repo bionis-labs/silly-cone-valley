@@ -2665,6 +2665,8 @@ html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0
 .mobile-talk, .mobile-run { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; min-height: 0; }
 .mobile-talk > *, .mobile-run > * { min-width: 0; margin: 0; }
 .mobile-talk-head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.mobile-talk-line { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+.mobile-profile { flex: none; min-height: var(--touch); }
 .mobile-talk h1, .mobile-run h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
 .mobile-back { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--text-2); font-weight: 600; text-decoration: none; }
 .mobile-talk .thread { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; max-width: none; }
@@ -2679,7 +2681,7 @@ html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0
 .mobile-talk .composer .hint, .mobile-run .composer .hint { min-width: 0; overflow-wrap: anywhere; }
 .mobile-talk .share-files { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
 .mobile-talk .share-files a { display: inline-flex; align-items: center; min-height: var(--touch); overflow-wrap: anywhere; }
-.mobile-talk .jump, .mobile-run .jump { position: static; align-self: center; margin: 0.25rem 0 0; box-shadow: none; }
+.mobile-talk .jump, .mobile-run .jump { position: relative; top: calc(-1 * (var(--touch) + 0.5rem)); width: var(--touch); height: var(--touch); margin: 0 auto calc(-1 * var(--touch)); box-shadow: none; }
 .mobile-run-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
 .mobile-run-body > .side-requests { flex: 0 0 auto; max-height: 35dvh; overflow-y: auto; }
 .mobile-run-body > .side-requests > h2 { margin-top: 0; }

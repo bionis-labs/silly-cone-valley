@@ -135,9 +135,23 @@ test("the bottom safe area is kept by the tab bar the composer sits above, its c
   assert.match(hint, /overflow-wrap: anywhere/);
 });
 
-test("Jump to latest is in the flow between the thread and the composer, so nothing covers it", () => {
+test("Jump to latest floats over the end of the conversation without taking a row, and is a square the size of a touch target", () => {
   const jump = rule(".mobile-talk .jump");
-  assert.match(jump, /position: static/);
+  assert.match(jump, /position: relative/);
+  assert.match(jump, /width: var\(--touch\)/);
+  assert.match(jump, /height: var\(--touch\)/);
+  assert.match(jump, /margin: 0 auto calc\(-1 \* var\(--touch\)\)/);
+});
+
+test("Profile is a button on the heading's row, at the right, not a link under the name", async () => {
+  const { node, screen } = await open();
+  const profile = node.find("a").find((link) => link.textContent === "Profile")!;
+  assert.ok(profile.className.includes("link-button"));
+  assert.ok(!profile.className.includes("mobile-back"));
+  assert.equal(profile.parent, node.find("h1")[0]!.parent);
+  assert.match(rule(".mobile-profile"), /min-height: var\(--touch\)/);
+  assert.match(rule(".mobile-talk-line"), /justify-content: space-between/);
+  screen.stop();
 });
 
 test("a long name does not widen the heading", () => {
