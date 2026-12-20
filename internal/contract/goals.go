@@ -151,6 +151,33 @@ func (w workFixture) autoApprovalGoals(t *testing.T) []domain.Goal {
 	return []domain.Goal{held, refused, stopped, approved}
 }
 
+func sampleAmendmentInput() domain.AmendmentInput {
+	return domain.AmendmentInput{
+		Reason: "The cache needs a warm-up. Résumé: \"quoted\" <tag>", Brief: "Add a /version endpoint and warm the cache.\nWith a test.",
+		Add: []domain.PlanItemInput{{
+			Key: "warm", Kind: "code", Role: "builder", Size: "S", DependsOn: []string{"api"},
+			Contract: domain.ContractInput{Title: "Warm the cache", Objective: "Warm it at start.", Criteria: []string{"The first call is fast."}, Scope: []string{"internal/cache/**"}},
+			Review:   domain.ReviewChoiceInput{Level: "light", Reason: "A small change."},
+		}},
+		Drop: []string{"docs"},
+	}
+}
+
+func (w workFixture) amendmentGoals(t *testing.T) []domain.Goal {
+	t.Helper()
+	running := w.goalIn(t, goalOne, domain.GoalStateRunning)
+	amendment, err := domain.ParseAmendment(running.Plan(), map[domain.PlanKey]domain.TaskState{"api": domain.TaskStateActive, "docs": domain.TaskStateReady}, sampleAmendmentInput())
+	require.NoError(t, err)
+	qualifies := domain.AmendmentApproval(amendment.Added(), domain.DefaultAutoApproval(), domain.Cast())
+	held, _, err := running.ProposeAmendment(amendment, qualifies, sampleAt)
+	require.NoError(t, err)
+	waiting, _, err := running.ProposeAmendment(amendment, domain.AmendmentApproval(amendment.Added(), domain.AutoApprovalSettings{}, domain.Cast()), sampleAt)
+	require.NoError(t, err)
+	amended, _, err := waiting.ApproveAmendment([]domain.TaskID{taskThree}, sampleAt)
+	require.NoError(t, err)
+	return []domain.Goal{held, waiting, amended}
+}
+
 func (w workFixture) goalTask(t *testing.T, id, goal string, deps ...domain.TaskID) domain.Task {
 	t.Helper()
 	taskID, err := domain.ParseTaskID(id)
@@ -194,6 +221,7 @@ func goalsRoundTrip(t *testing.T, newStore StoreFactory) {
 	seedProject(t, s, w)
 	shapes := append(w.leftoverGoals(t), w.autoApprovalGoals(t)...)
 	shapes = append(shapes, w.pullGoal(t))
+	shapes = append(shapes, w.amendmentGoals(t)...)
 	for _, state := range []domain.GoalState{domain.GoalStatePlanning, domain.GoalStateProposed, domain.GoalStateRunning, domain.GoalStateReadyToShip, domain.GoalStateShipped, domain.GoalStateCancelled} {
 		shapes = append(shapes, w.goalIn(t, goalOne, state))
 	}

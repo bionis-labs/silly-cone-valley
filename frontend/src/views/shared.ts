@@ -3,7 +3,7 @@ import { announce, h, sendsOnEnter, type Child } from "../dom.ts";
 import { pixelIcon } from "../pixelsvg.ts";
 import { conflictText, goalFailureText, isActive, noRemoteText, noteParts, visible } from "../format.ts";
 import { firstLine, kindLabel } from "../goalmodel.ts";
-import { countdownText, secondsLeft } from "../holdmodel.ts";
+import { countdownText, secondsLeft, type HoldVerb } from "../holdmodel.ts";
 import { changedFilesOf, headingOf, pushedLinesOf, type PushLine } from "../rootsmodel.ts";
 import { shellTokens } from "../shellsyntax.ts";
 import type { Store } from "../store.ts";
@@ -175,12 +175,12 @@ export function watchLive(store: Store) {
   };
 }
 
-export function createComposer(options: { id: string; placeholder?: string; label?: string; status?: boolean; deliver: (value: string, clear: () => void) => Promise<void>; changed: () => void; also?: () => boolean }) {
+export function createComposer(options: { id: string; placeholder?: string; label?: string; status?: boolean; deliver: (value: string, clear: () => void) => Promise<void>; changed: () => void; also?: () => boolean; attach?: readonly HTMLElement[] }) {
   const text = h("textarea", { id: options.id, rows: 2, "aria-label": options.label ?? "Message", autocomplete: "off" });
   if (options.placeholder !== undefined) text.setAttribute("placeholder", options.placeholder);
   const send = h("button", { type: "button", class: "primary send-button", "aria-label": "Send", title: "Send" }, pixelIcon("arrowUp"));
   const hint = h("p", { class: "hint", role: options.status ? "status" : undefined });
-  const form = h("form", { class: "composer" }, text, send, hint);
+  const form = h("form", { class: "composer" }, text, options.attach === undefined ? send : h("div", { class: "composer-actions" }, ...options.attach, send), hint);
   function fit() {
     text.style.height = "auto";
     const height = Number(text.scrollHeight) + (Number(text.offsetHeight) - Number(text.clientHeight) || 0);
@@ -263,8 +263,8 @@ export function createActions(options: { render: () => void; reload: () => Promi
   return { state, run, button };
 }
 
-export function holdCountdown(until: string): HTMLElement {
-  return h("span", { class: "countdown", role: "timer", "data-hold-until": until }, countdownText(secondsLeft(until, Date.now())));
+export function holdCountdown(until: string, verb: HoldVerb = "start"): HTMLElement {
+  return h("span", { class: "countdown", role: "timer", "data-hold-until": until, "data-hold-verb": verb }, countdownText(secondsLeft(until, Date.now()), verb));
 }
 
 export function startHoldTicker(root: HTMLElement): () => void {
@@ -272,7 +272,7 @@ export function startHoldTicker(root: HTMLElement): () => void {
     for (const node of root.querySelectorAll<HTMLElement>("[data-hold-until]")) {
       const until = node.dataset.holdUntil;
       if (until === undefined) continue;
-      const text = countdownText(secondsLeft(until, Date.now()));
+      const text = countdownText(secondsLeft(until, Date.now()), node.dataset.holdVerb === "apply" ? "apply" : "start");
       if (node.textContent !== text) node.textContent = text;
     }
   }, 1000);

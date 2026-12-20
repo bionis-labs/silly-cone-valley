@@ -5,6 +5,8 @@ import { createEngineSection } from "./enginesettings.ts";
 import { createGithubSection } from "./githubsettings.ts";
 import { createLaneSection } from "./lanesettings.ts";
 import { createNotifySection } from "./notifysettings.ts";
+import { createPairedPhones } from "./pairedphones.ts";
+import { settingsSection } from "./ui.ts";
 import { createWeatherSection } from "./weathersettings.ts";
 
 export type MobileSettings = { node: HTMLElement; render: () => void; stop: () => void };
@@ -17,11 +19,15 @@ export function createMobileSettings(store: Store): MobileSettings {
   const notifications = createNotifySection(null);
   const weather = createWeatherSection(store);
   const engine = createEngineSection(store, { editableOnly: true });
+  const paired = createPairedPhones(store);
+  const phones = settingsSection("settings-phones", "Phones", paired.node);
+  phones.hidden = true;
+  let phonesLoaded = false;
   const node = h(
     "section",
     { class: "mobile-screen mobile-settings", "aria-labelledby": "mobile-title" },
     h("div", { class: "mobile-talk-head" }, back, heading),
-    h("div", { class: "settings-sections" }, github.node, lane.node, notifications.node, weather.node, engine.node),
+    h("div", { class: "settings-sections" }, github.node, lane.node, notifications.node, weather.node, phones, engine.node),
   );
   void store.refreshGithub();
   void store.refreshWeather();
@@ -32,6 +38,12 @@ export function createMobileSettings(store: Store): MobileSettings {
       lane.render();
       weather.render();
       engine.render();
+      const listed = store.can("snapshot.phones");
+      phones.hidden = !listed;
+      if (listed && !phonesLoaded) {
+        phonesLoaded = true;
+        void paired.load();
+      }
     },
     stop() {
       notifications.stop();

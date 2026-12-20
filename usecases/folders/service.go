@@ -28,6 +28,12 @@ type Entry struct {
 	Within string
 }
 
+type FileEntry struct {
+	Name string
+	Path string
+	Size int64
+}
+
 type Crumb struct {
 	Name string
 	Path string
@@ -37,6 +43,7 @@ type Query struct {
 	Path   string
 	Text   string
 	Hidden bool
+	Files  bool
 }
 
 type View struct {
@@ -50,6 +57,8 @@ type View struct {
 	More      bool
 	Found     []Entry
 	FoundMore bool
+	Files     []FileEntry
+	FilesMore bool
 }
 
 type Service struct {
@@ -83,7 +92,32 @@ func (s *Service) List(ctx context.Context, q Query) (View, error) {
 	if text := strings.ToLower(strings.TrimSpace(q.Text)); text != "" {
 		view.Found, view.FoundMore = s.search(ctx, path, listed, text, q.Hidden)
 	}
+	if q.Files {
+		view.Files, view.FilesMore, err = s.filesIn(ctx, path, q)
+		if err != nil {
+			return View{}, err
+		}
+	}
 	return view, nil
+}
+
+func (s *Service) filesIn(ctx context.Context, path string, q Query) ([]FileEntry, bool, error) {
+	files, err := s.disk.Files(ctx, path)
+	if err != nil {
+		return nil, false, refusal(path, err)
+	}
+	text := strings.ToLower(strings.TrimSpace(q.Text))
+	files = slices.DeleteFunc(slices.Clone(files), func(file File) bool {
+		return !q.Hidden && strings.HasPrefix(file.Name, ".") || !strings.Contains(strings.ToLower(file.Name), text)
+	})
+	slices.SortFunc(files, func(a, b File) int {
+		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.Name, b.Name))
+	})
+	out := make([]FileEntry, 0, min(len(files), MaxEntries))
+	for _, file := range files[:min(len(files), MaxEntries)] {
+		out = append(out, FileEntry{Name: file.Name, Path: filepath.Join(path, file.Name), Size: file.Size})
+	}
+	return out, len(files) > MaxEntries, nil
 }
 
 func (s *Service) pathOf(raw string) (string, error) {

@@ -91,6 +91,12 @@ public class MainActivity extends AppCompatActivity {
     private ConnectivityManager.NetworkCallback networkCallback;
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        ShareTarget.accept(this, webView, intent);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
@@ -140,6 +146,10 @@ public class MainActivity extends AppCompatActivity {
             @Nullable
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse shared = ShareTarget.serve(request);
+                if (shared != null) {
+                    return shared;
+                }
                 // Handle wails.localhost requests
                 if (request.getUrl().getHost() != null &&
                         (request.getUrl().getHost().equals(WAILS_HOST) ||
@@ -226,6 +236,7 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 if (DEBUG) Log.d(TAG, "Page loaded");
                 bridge.onPageFinished(url);
+                ShareTarget.deliver(view);
                 // Now that JS listeners are mounted, push a snapshot of the
                 // current battery / network / theme so the UI starts populated.
                 emitSystemSnapshot();
@@ -235,6 +246,7 @@ public class MainActivity extends AppCompatActivity {
         // Add JavaScript interface for Go communication
         webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), "wails");
         KeyVault.install(this, webView, bridge);
+        ShareTarget.accept(this, webView, getIntent());
 
         // A WebChromeClient is required for HTML <input type="file"> elements to
         // work; without onShowFileChooser the WebView silently ignores clicks on

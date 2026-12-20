@@ -39,7 +39,7 @@ func TestCapabilities_AreTheKeysOfTheCommandTablesThenTheSnapshotNames(t *testin
 	listed := capabilityNames()
 
 	require.Equal(t, slices.Concat(commands, snapshotCapabilities), listed)
-	require.Len(t, commands, 98)
+	require.Len(t, commands, 101)
 	total := 0
 	for _, table := range commandTables {
 		total += len(table)

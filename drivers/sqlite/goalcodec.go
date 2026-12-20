@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"time"
 
@@ -53,6 +54,58 @@ type goalApprovedPayload struct {
 type goalAutoApprovalHeldPayload struct {
 	goalPayload
 	Until string `json:"until"`
+}
+
+type amendmentPayload struct {
+	Reason string            `json:"reason"`
+	Brief  string            `json:"brief,omitempty"`
+	Add    []planItemPayload `json:"add,omitempty"`
+	Drop   []string          `json:"drop,omitempty"`
+}
+
+type goalAmendmentProposedPayload struct {
+	goalPayload
+	Amendment amendmentPayload `json:"amendment"`
+}
+
+type goalAmendmentRejectedPayload struct {
+	goalPayload
+	Note string `json:"note,omitempty"`
+}
+
+type goalAmendedPayload struct {
+	goalPayload
+	Amendment  amendmentPayload `json:"amendment"`
+	TaskIDs    []string         `json:"task_ids"`
+	ApprovedBy string           `json:"approved_by"`
+	Note       string           `json:"note,omitempty"`
+}
+
+func amendmentPayloadOf(in domain.AmendmentInput) amendmentPayload {
+	return amendmentPayload{Reason: in.Reason, Brief: in.Brief, Add: planPayloadOf(domain.PlanInput{Items: in.Add}).Items, Drop: orNil(in.Drop)}
+}
+
+func (p amendmentPayload) input() domain.AmendmentInput {
+	return domain.AmendmentInput{Reason: p.Reason, Brief: p.Brief, Add: planPayload{Items: p.Add}.input().Items, Drop: orNil(p.Drop)}
+}
+
+func encodeAmendment(in domain.AmendmentInput) (string, error) {
+	if in.Reason == "" {
+		return "", nil
+	}
+	body, err := json.Marshal(amendmentPayloadOf(in))
+	return string(body), err
+}
+
+func decodeAmendment(text string) (domain.AmendmentInput, error) {
+	if text == "" {
+		return domain.AmendmentInput{}, nil
+	}
+	var payload amendmentPayload
+	if err := json.Unmarshal([]byte(text), &payload); err != nil {
+		return domain.AmendmentInput{}, err
+	}
+	return payload.input(), nil
 }
 
 type goalShippedPayload struct {
@@ -112,6 +165,12 @@ func encodeGoalEvent(e domain.Event) (any, bool) {
 			return goalApprovedPayload{goal, taskIDStrings(e.TaskIDs), string(e.By), e.Note}, true
 		case domain.GoalAutoApprovalHeld:
 			return goalAutoApprovalHeldPayload{goal, timeText(e.Until)}, true
+		case domain.GoalAmendmentProposed:
+			return goalAmendmentProposedPayload{goal, amendmentPayloadOf(e.Amendment)}, true
+		case domain.GoalAmendmentRejected:
+			return goalAmendmentRejectedPayload{goal, e.Note}, true
+		case domain.GoalAmended:
+			return goalAmendedPayload{goal, amendmentPayloadOf(e.Amendment), taskIDStrings(e.TaskIDs), string(e.By), e.Note}, true
 		case domain.GoalReady, domain.GoalCancelled, domain.GoalReplanning, domain.GoalPublished, domain.GoalAutoApprovalStopped:
 			return goal, true
 		case domain.GoalShipped:
@@ -163,6 +222,13 @@ var goalDecoders = map[string]decoder{
 		return domain.GoalCancelled{GoalScope: s, At: at}, nil
 	}),
 	"goal.auto_approval_held": decodeGoal(goalAutoApprovalHeld),
+	"goal.amendment_proposed": decodeGoal(func(p goalAmendmentProposedPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
+		return domain.GoalAmendmentProposed{GoalScope: s, Amendment: p.Amendment.input(), At: at}, nil
+	}),
+	"goal.amendment_rejected": decodeGoal(func(p goalAmendmentRejectedPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
+		return domain.GoalAmendmentRejected{GoalScope: s, Note: p.Note, At: at}, nil
+	}),
+	"goal.amended": decodeGoal(goalAmended),
 	"goal.auto_approval_stopped": decodeGoal(func(_ goalPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
 		return domain.GoalAutoApprovalStopped{GoalScope: s, At: at}, nil
 	}),
@@ -237,6 +303,18 @@ func goalApproved(p goalApprovedPayload, s domain.GoalScope, at time.Time) (doma
 		return nil, fmt.Errorf("goal.approved: approved_by %q is neither owner nor engine", p.ApprovedBy)
 	}
 	return domain.GoalApproved{GoalScope: s, TaskIDs: tasks, By: by, Note: p.Note, At: at}, nil
+}
+
+func goalAmended(p goalAmendedPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
+	tasks, err := parseTaskIDs(p.TaskIDs)
+	if err != nil {
+		return nil, err
+	}
+	by := domain.Approver(p.ApprovedBy)
+	if by != domain.ApprovedByOwner && by != domain.ApprovedByEngine {
+		return nil, fmt.Errorf("goal.amended: approved_by %q is neither owner nor engine", p.ApprovedBy)
+	}
+	return domain.GoalAmended{GoalScope: s, Amendment: p.Amendment.input(), TaskIDs: tasks, By: by, Note: p.Note, At: at}, nil
 }
 
 func goalAutoApprovalHeld(p goalAutoApprovalHeldPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {

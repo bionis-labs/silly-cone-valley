@@ -17,12 +17,20 @@ PRODUCTION_TAGS='-tags android,production '
 DEV_SERVER='public static String devServerURL(Activity activity) {'
 BRACE_DEPTH='function depth(line, opened) { opened = gsub(/[{]/, "", line); return opened - gsub(/[}]/, "", line) }'
 UNUSED_PERMISSION='<uses-permission android:name="android[.]permission[.](CAMERA|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|POST_NOTIFICATIONS)"'
+SHARE_FILTER='android.intent.action.SEND'
+SHARE_FIELD='    private ConnectivityManager.NetworkCallback networkCallback;'
+SHARE_INTERCEPT_ANCHOR='public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {'
+SHARE_INTERCEPT='WebResourceResponse shared = ShareTarget.serve(request);'
+SHARE_FINISHED_ANCHOR='bridge.onPageFinished(url);'
+SHARE_FINISHED='ShareTarget.deliver(view);'
+SHARE_CREATE='ShareTarget.accept(this, webView, getIntent());'
+SHARE_NEW_INTENT='ShareTarget.accept(this, webView, intent);'
 CONFIG_CHANGES='orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|keyboard|keyboardHidden|navigation|locale|layoutDirection|uiMode'
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_dir="$here/../cmd/scv-mobile/android"
 icons_dir="$source_dir/icons/res"
-classes=(KeyVault.java WailsRoutes.java)
+classes=(KeyVault.java WailsRoutes.java ShareTarget.java)
 theme_dir="$source_dir/theme"
 theme_files=(values/themes.xml values-night/themes.xml)
 check=0
@@ -49,7 +57,7 @@ strings_xml="$res_dir/values/strings.xml"
 manifest="$project/app/src/main/AndroidManifest.xml"
 activity="$java_dir/MainActivity.java"
 bridge="$java_dir/WailsBridge.java"
-for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/WailsRoutes.java" "$theme_dir/values/themes.xml" "$theme_dir/values-night/themes.xml" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
+for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/WailsRoutes.java" "$source_dir/ShareTarget.java" "$theme_dir/values/themes.xml" "$theme_dir/values-night/themes.xml" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
   if [ ! -f "$required" ]; then
     echo "missing $required" >&2
     exit 2
@@ -238,8 +246,59 @@ config_changes_done() { grep -qF "android:configChanges=\"$CONFIG_CHANGES\"" "$m
 config_changes_anchor() { grep -qF 'android:configChanges="' "$manifest"; }
 config_changes_apply() { rewrite "$manifest" sed -E "s#(android:configChanges=\")[^\"]*(\")#\1$CONFIG_CHANGES\2#"; }
 
+share_filter_done() { grep -qF "$SHARE_FILTER" "$manifest"; }
+share_filter_anchor() { grep -qF 'android.intent.category.LAUNCHER' "$manifest" && grep -qF '</intent-filter>' "$manifest"; }
+share_filter_apply() {
+  rewrite "$manifest" awk '
+    { print }
+    index($0, "android.intent.category.LAUNCHER") { launcher = 1 }
+    launcher && index($0, "</intent-filter>") && !placed {
+      print "            <intent-filter>"
+      print "                <action android:name=\"android.intent.action.SEND\" />"
+      print "                <action android:name=\"android.intent.action.SEND_MULTIPLE\" />"
+      print "                <category android:name=\"android.intent.category.DEFAULT\" />"
+      print "                <data android:mimeType=\"*/*\" />"
+      print "            </intent-filter>"
+      placed = 1
+    }
+  '
+}
+
+share_activity_done() {
+  grep -qF "$SHARE_CREATE" "$activity" && grep -qF "$SHARE_NEW_INTENT" "$activity" && grep -qF "$SHARE_INTERCEPT" "$activity" && grep -qF "$SHARE_FINISHED" "$activity"
+}
+share_activity_anchor() {
+  grep -qF "$SHARE_FIELD" "$activity" && grep -qF "$SHARE_INTERCEPT_ANCHOR" "$activity" && grep -qF "$SHARE_FINISHED_ANCHOR" "$activity" && grep -qF "$ANCHOR" "$activity"
+}
+share_activity_apply() {
+  rewrite "$activity" awk -v field="$SHARE_FIELD" -v icept_anchor="$SHARE_INTERCEPT_ANCHOR" -v icept="$SHARE_INTERCEPT" -v fin_anchor="$SHARE_FINISHED_ANCHOR" -v fin="$SHARE_FINISHED" -v install="$INSTALL" -v create="$SHARE_CREATE" -v fresh="$SHARE_NEW_INTENT" '
+    { print }
+    index($0, field) && !field_done {
+      print ""
+      print "    @Override"
+      print "    protected void onNewIntent(Intent intent) {"
+      print "        super.onNewIntent(intent);"
+      print "        " fresh
+      print "    }"
+      field_done = 1
+    }
+    index($0, icept_anchor) && !icept_done {
+      print "                " icept
+      print "                if (shared != null) {"
+      print "                    return shared;"
+      print "                }"
+      icept_done = 1
+    }
+    index($0, fin_anchor) && !fin_done { print "                " fin; fin_done = 1 }
+    index($0, install) && !install_done {
+      print "        " create
+      install_done = 1
+    }
+  '
+}
+
 steps=(
-  "KeyVault.java and WailsRoutes.java|keyvault"
+  "KeyVault.java, WailsRoutes.java and ShareTarget.java|keyvault"
   "applicationId|application_id"
   "APP_ID|app_id"
   "app_name|app_name"
@@ -255,6 +314,8 @@ steps=(
   "unused permissions out of the manifest|permissions"
   "backups off|backup"
   "configuration changes the activity keeps|config_changes"
+  "share target filter in the manifest|share_filter"
+  "share target in MainActivity|share_activity"
 )
 
 if [ "$check" = 0 ]; then

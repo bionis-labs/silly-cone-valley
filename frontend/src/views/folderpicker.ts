@@ -1,6 +1,8 @@
-import { fetchFolders, inputMessage, type FolderEntry, type FolderListing, type RootKind } from "../api.ts";
-import { countLine, folderWords, headingFor, kindNote, matching, type Search } from "../foldermodel.ts";
+import { fetchFolders, inputMessage, type FileEntry, type FolderEntry, type FolderListing, type RootKind } from "../api.ts";
+import type { DropItem } from "../dropmodel.ts";
+import { attachLabel, countLine, fileWords, filesLine, folderWords, headingFor, itemOfEntry, itemOfFolder, kindNote, matching, type Search } from "../foldermodel.ts";
 import { announce, bdi, h } from "../dom.ts";
+import { sizeText } from "../dropmodel.ts";
 import { visible } from "../format.ts";
 import { pixelIcon } from "../pixelsvg.ts";
 
@@ -26,7 +28,18 @@ function moveAmong(buttons: HTMLButtonElement[], key: string): boolean {
   return true;
 }
 
-export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElement): Promise<Picked | null> {
+type Chosen = { folder: Picked | null; items: DropItem[] };
+
+export async function openFolderPicker(start: string, kind: RootKind, opener: HTMLElement): Promise<Picked | null> {
+  return (await runPicker(start, kind, opener, false)).folder;
+}
+
+export async function openFilePicker(start: string, opener: HTMLElement): Promise<DropItem[] | null> {
+  const { items } = await runPicker(start, "folder", opener, true);
+  return items.length === 0 ? null : items;
+}
+
+function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: boolean): Promise<Chosen> {
   return new Promise((resolve) => {
     const key = `folders-${++made}`;
     let listing: FolderListing | null = null;
@@ -35,8 +48,10 @@ export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElem
     let asked = 0;
     let timer = 0;
     let picked: Picked | null = null;
+    let items: DropItem[] = [];
+    const selected = new Map<string, FileEntry>();
 
-    const heading = h("h2", { id: `${key}-h`, tabindex: "-1" }, headingFor(kind));
+    const heading = h("h2", { id: `${key}-h`, tabindex: "-1" }, files ? fileWords.heading : headingFor(kind));
     const crumbs = h("ol", {});
     const home = h("button", { type: "button" }, folderWords.home);
     const up = h("button", { type: "button" }, folderWords.up);
@@ -45,27 +60,30 @@ export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElem
     const note = h("p", { class: "hint", id: `${key}-note`, hidden: true });
     const hereHeading = h("h3", { id: `${key}-here`, hidden: true }, folderWords.here);
     const hereList = h("ul", { class: "folder-list", "aria-labelledby": hereHeading.id });
+    const filesHeading = h("h3", { id: `${key}-files`, hidden: true }, fileWords.files);
+    const fileList = h("ul", { class: "folder-list", "aria-labelledby": filesHeading.id });
     const belowHeading = h("h3", { id: `${key}-below` }, folderWords.below);
     const belowList = h("ul", { class: "folder-list", "aria-labelledby": belowHeading.id });
     const below = h("div", { hidden: true }, belowHeading, belowList);
-    const lists = h("div", { class: "folder-lists" }, hereHeading, hereList, below);
+    const lists = h("div", { class: "folder-lists" }, hereHeading, hereList, files ? filesHeading : null, files ? fileList : null, below);
     const status = h("p", { class: "hint folder-status", role: "status" });
     const problem = h("p", { class: "field-error", role: "alert", hidden: true });
     const cancel = h("button", { type: "button", class: "quiet" }, folderWords.cancel);
-    const choose = h("button", { type: "button", class: "primary", disabled: true }, folderWords.choose);
+    const choose = h("button", { type: "button", class: "primary", disabled: true }, files ? attachLabel(0) : folderWords.choose);
+    const attachFolder = files ? h("button", { type: "button" }, fileWords.attachFolder) : null;
     const dialog = h(
       "dialog",
       { class: "move-dialog folder-dialog", "aria-labelledby": heading.id },
       heading,
       h("nav", { class: "folder-crumbs", "aria-label": folderWords.path }, crumbs),
       h("div", { class: "folder-tools" }, home, up),
-      h("div", {}, h("label", { class: "field-label", for: find.id }, folderWords.find), find),
-      h("label", { class: "choice", for: showHidden.id }, showHidden, folderWords.hidden),
+      h("div", {}, h("label", { class: "field-label", for: find.id }, files ? fileWords.find : folderWords.find), find),
+      h("label", { class: "choice", for: showHidden.id }, showHidden, files ? fileWords.hidden : folderWords.hidden),
       note,
       lists,
       status,
       problem,
-      h("div", { class: "actions" }, choose, cancel),
+      h("div", { class: "actions" }, choose, attachFolder, cancel),
     );
 
     function say(text: string) {
@@ -89,6 +107,30 @@ export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElem
       return h("li", {}, button);
     }
 
+    function paintFile(button: HTMLButtonElement, file: FileEntry) {
+      const on = selected.has(file.path);
+      button.setAttribute("aria-pressed", String(on));
+      button.firstElementChild?.replaceWith(pixelIcon(on ? "check" : "kindDocument"));
+    }
+
+    function fileNode(file: FileEntry): HTMLLIElement {
+      const name = visible(file.name);
+      const button = h("button", { type: "button", class: "folder-entry file-entry", "aria-pressed": "false" }, pixelIcon("kindDocument"), h("span", { class: "folder-name", title: name }, bdi(name)), h("span", { class: "folder-within" }, h("span", { class: "visually-hidden" }, ", "), sizeText(file.size)));
+      button.addEventListener("click", () => {
+        if (selected.has(file.path)) selected.delete(file.path);
+        else selected.set(file.path, file);
+        paintFile(button, file);
+        paintChoose();
+      });
+      paintFile(button, file);
+      return h("li", {}, button);
+    }
+
+    function paintChoose() {
+      choose.textContent = attachLabel(selected.size);
+      choose.disabled = selected.size === 0;
+    }
+
     function crumbNode(crumb: FolderListing["crumbs"][number], last: boolean): HTMLLIElement {
       const label = bdi(visible(crumb.name));
       if (last) return h("li", {}, h("span", { "aria-current": "location" }, label));
@@ -108,6 +150,12 @@ export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElem
       hereList.replaceChildren(...here.map(entryNode));
       below.hidden = !searching;
       belowList.replaceChildren(...search.found.map(entryNode));
+      if (files) {
+        fileList.replaceChildren(...current.files.map(fileNode));
+        filesHeading.hidden = current.files.length === 0;
+        paintChoose();
+        return;
+      }
       const facts = kindNote(kind, current, "");
       note.textContent = facts.text;
       note.hidden = facts.text === "";
@@ -126,13 +174,13 @@ export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElem
       window.clearTimeout(timer);
       lists.setAttribute("aria-busy", "true");
       try {
-        const next = await fetchFolders(path, search.query.trim(), hidden);
+        const next = await fetchFolders(path, search.query.trim(), hidden, files);
         if (mine !== asked) return;
         listing = next;
         search = { ...search, searching: false, found: next.found, foundMore: next.found_more };
         if (!keepProblem) say("");
         render();
-        status.textContent = countLine(next, search);
+        status.textContent = files ? filesLine(next, search) : countLine(next, search);
         settleFocus();
       } catch (error) {
         if (mine !== asked) return;
@@ -157,7 +205,7 @@ export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElem
       window.clearTimeout(timer);
       if (listing === null) return;
       if (!search.searching) {
-        status.textContent = countLine(listing, search);
+        status.textContent = files ? filesLine(listing, search) : countLine(listing, search);
         return;
       }
       const at = listing.path;
@@ -183,20 +231,26 @@ export function openFolderPicker(start: string, kind: RootKind, opener: HTMLElem
     cancel.addEventListener("click", () => dialog.close());
     choose.addEventListener("click", () => {
       if (listing === null) return;
-      picked = { path: listing.path, git: listing.git, branch: listing.branch };
+      if (files) items = [...selected.values()].map(itemOfEntry);
+      else picked = { path: listing.path, git: listing.git, branch: listing.branch };
+      dialog.close();
+    });
+    attachFolder?.addEventListener("click", () => {
+      if (listing === null) return;
+      items = [...[...selected.values()].map(itemOfEntry), itemOfFolder(listing)];
       dialog.close();
     });
     dialog.addEventListener("close", () => {
       window.clearTimeout(timer);
       asked++;
       dialog.remove();
-      resolve(picked);
+      resolve({ folder: picked, items });
       window.setTimeout(() => opener.focus(), 0);
     });
 
     document.body.append(dialog);
     dialog.showModal();
-    find.focus();
+    (files ? heading : find).focus();
     void load(start);
   });
 }

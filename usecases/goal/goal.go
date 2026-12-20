@@ -39,35 +39,37 @@ type hosting struct {
 }
 
 type Service struct {
-	store         Store
-	runs          Runs
-	repos         Repositories
-	env           Environment
-	tasks         Tasks
-	kicker        Kicker
-	afterPlanning func()
-	reasons       Waiter
-	loads         Loads
-	changes       Changes
-	ships         Ships
-	opener        task.Opener
-	pulls         PullRequests
-	asks          Asks
-	afterApprove  func(ctx context.Context, a Approval) error
-	settings      Settings
-	ctx           context.Context
-	cancel        context.CancelFunc
-	wg            sync.WaitGroup
-	mu            sync.Mutex
-	live          map[domain.RunID]*session
-	hosts         map[domain.GoalID]*hosting
-	woken         chan struct{}
-	closed        bool
-	lifecycle     sync.Mutex
-	holdClock     Clock
-	holdsChanged  chan struct{}
-	holdsStarted  bool
-	holdLoop      sync.WaitGroup
+	store          Store
+	runs           Runs
+	repos          Repositories
+	env            Environment
+	tasks          Tasks
+	kicker         Kicker
+	afterPlanning  func()
+	reasons        Waiter
+	loads          Loads
+	changes        Changes
+	ships          Ships
+	opener         task.Opener
+	pulls          PullRequests
+	asks           Asks
+	afterApprove   func(ctx context.Context, a Approval) error
+	afterAmendment func(ctx context.Context, o AmendmentOutcome)
+	afterReadiness func(ctx context.Context, id domain.GoalID)
+	settings       Settings
+	ctx            context.Context
+	cancel         context.CancelFunc
+	wg             sync.WaitGroup
+	mu             sync.Mutex
+	live           map[domain.RunID]*session
+	hosts          map[domain.GoalID]*hosting
+	woken          chan struct{}
+	closed         bool
+	lifecycle      sync.Mutex
+	holdClock      Clock
+	holdsChanged   chan struct{}
+	holdsStarted   bool
+	holdLoop       sync.WaitGroup
 }
 
 func New(store Store, runs Runs, repos Repositories, env Environment) *Service {
@@ -574,7 +576,7 @@ func (s *Service) Recover(ctx context.Context) error {
 		case domain.GoalStateCancelled:
 			errs = append(errs, s.sweep(ctx, g))
 		case domain.GoalStateRunning, domain.GoalStateReadyToShip:
-			errs = append(errs, s.sweepOrphans(ctx, g))
+			errs = append(errs, s.sweepOrphans(ctx, g), s.sweepDropped(ctx, g))
 		}
 	}
 	return errors.Join(errs...)

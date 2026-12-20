@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -83,6 +84,20 @@ type GoalView struct {
 	PullRequest string
 	ShipFailure string
 	Auto        AutoApprovalView
+	Amendment   *AmendmentView
+}
+
+type DroppedTaskView struct {
+	Key   string
+	Title string
+	Task  string
+}
+
+type AmendmentView struct {
+	Reason  string
+	Brief   string
+	Added   []PlanItemView
+	Dropped []DroppedTaskView
 }
 
 type AutoApprovalView struct {
@@ -199,6 +214,7 @@ func viewOf(g domain.Goal, tasks map[domain.TaskID]domain.Task) GoalView {
 		}
 	}
 	view.Total = len(view.Tasks)
+	view.Amendment = amendmentView(g, titles)
 	if g.State() == domain.GoalStateCancelled && view.Problem == "" {
 		view.Problem = openAfterCancel(view.Tasks)
 	}
@@ -273,4 +289,29 @@ func teamNeedViews(plan domain.Plan) []TeamNeedView {
 		views = append(views, TeamNeedView{Role: need.Role().String(), Count: need.Count(), Reason: need.Reason()})
 	}
 	return views
+}
+
+func amendmentView(g domain.Goal, titles map[domain.PlanKey]string) *AmendmentView {
+	a, waiting := g.Amendment()
+	if !waiting {
+		return nil
+	}
+	view := &AmendmentView{Reason: a.Reason(), Added: []PlanItemView{}, Dropped: []DroppedTaskView{}}
+	if brief, changed := a.Brief(); changed {
+		view.Brief = brief.String()
+	}
+	added := a.Added()
+	known := make(map[domain.PlanKey]string, len(titles)+len(added))
+	maps.Copy(known, titles)
+	for _, item := range added {
+		known[item.Key()] = item.Contract().Title().String()
+	}
+	for _, item := range added {
+		view.Added = append(view.Added, planItemView(item, known))
+	}
+	for _, key := range a.Dropped() {
+		id, _ := g.TaskOf(key)
+		view.Dropped = append(view.Dropped, DroppedTaskView{Key: key.String(), Title: titles[key], Task: id.String()})
+	}
+	return view
 }

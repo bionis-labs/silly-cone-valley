@@ -11,8 +11,14 @@ var (
 	ErrNoAccess  = errors.New("the folder cannot be listed")
 )
 
+type File struct {
+	Name string
+	Size int64
+}
+
 type Disk interface {
 	Folders(ctx context.Context, path string) ([]string, error)
+	Files(ctx context.Context, path string) ([]File, error)
 	IsRepository(ctx context.Context, path string) bool
 }
 

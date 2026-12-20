@@ -1,4 +1,5 @@
-import type { FolderEntry, FolderListing, RootKind } from "./api.ts";
+import type { FileEntry, FolderEntry, FolderListing, RootKind } from "./api.ts";
+import { baseName, type DropItem } from "./dropmodel.ts";
 import { visible } from "./format.ts";
 
 export const folderWords = {
@@ -18,6 +19,20 @@ export const folderWords = {
   gitMark: "git",
   gitName: ", git repository",
 } as const;
+
+export const fileWords = {
+  heading: "Choose files",
+  find: "Find by name",
+  hidden: "Show hidden items",
+  files: "Files",
+  attachFolder: "Attach this folder",
+} as const;
+
+export const attachLabel = (count: number): string => (count === 0 ? "Attach" : `Attach ${plural(count, "file", "files")}`);
+
+export const itemOfEntry = (file: FileEntry): DropItem => ({ name: baseName(file.path), path: file.path, kind: "file", size: file.size });
+
+export const itemOfFolder = (listing: Pick<FolderListing, "path" | "crumbs">): DropItem => ({ name: baseName(listing.crumbs.at(-1)?.name ?? listing.path), path: listing.path, kind: "folder", size: null });
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -44,6 +59,14 @@ export function countLine(listing: FolderListing, search: Search): string {
   const here = matching(listing.entries, search.query).length;
   const shown = here === 0 ? "No folder here matches" : `${here} of ${plural(total, "folder", "folders")} here match`;
   return `${shown}, ${belowWords(search)}.`;
+}
+
+export function filesLine(listing: FolderListing, search: Search): string {
+  const files = listing.files.length;
+  if (search.query.trim() !== "") return `${countLine(listing, search)} ${files === 0 ? "No file here matches." : `${plural(files, "file here matches", "files here match")}.`}`;
+  if (listing.entries.length === 0 && files === 0) return "Nothing in this folder.";
+  const cut = listing.more || listing.files_more ? "Showing the first " : "";
+  return `${cut}${plural(listing.entries.length, "folder", "folders")} and ${plural(files, "file", "files")}.`;
 }
 
 export type KindNote = { text: string; branch: string | null };

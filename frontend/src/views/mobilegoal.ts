@@ -1,7 +1,9 @@
-import { approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, isGone, messageOf, replanGoal, sendBackGoal, shipGoal, stopAutoApproval, type Goal, type GoalDetail, type PullRequestInfo } from "../api.ts";
+import { amendGoal, approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, isGone, messageOf, replanGoal, sendBackGoal, shipGoal, stopAutoApproval, type Goal, type GoalDetail, type PullRequestInfo } from "../api.ts";
 import { chip, h, type Child } from "../dom.ts";
 import { cancelQuestion, countText, goalStateLabel, goalStateTone, goalTaskStateLabel, goalTitle, shipIntro } from "../goalmodel.ts";
 import { heldUntil } from "../holdmodel.ts";
+import { briefInput, briefProblem, canDropTask, canEditBrief, dropInput } from "../amendmentmodel.ts";
+import { amendmentPanel } from "./amendmentpanel.ts";
 import { markdownBody } from "../markdown.ts";
 import { routeHref } from "../mobilemodel.ts";
 import { planStartText, pushedLinesOf, pushLines, shipPushText } from "../rootsmodel.ts";
@@ -31,6 +33,8 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
   let note = "";
   let sending = false;
   let cancelling = false;
+  let editingBrief = false;
+  let briefDraft = "";
   let planPoll: number | undefined;
   let lastKey = "";
 
@@ -73,6 +77,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
     onSuccess: () => {
       sending = false;
       cancelling = false;
+      editingBrief = false;
       note = "";
       showProblem("");
     },
@@ -213,9 +218,50 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
       "ul",
       { class: "work-list" },
       ...d.tasks.map((task) =>
-        h("li", {}, h("a", { class: "work-row", "data-id": task.task_id, href: routeHref("task", task.task_id) }, h("span", { class: "work-title" }, task.title), chip(goalTaskStateLabel(task), task.state === "done" || task.state === "verified" ? "ok" : task.state === "active" || task.state === "verifying" ? "live" : "idle"), h("span", { class: "work-line" }, task.persona_id === "" ? "" : store.nameOf(task.persona_id)))),
+        h(
+          "li",
+          {},
+          h("a", { class: "work-row", "data-id": task.task_id, href: routeHref("task", task.task_id) }, h("span", { class: "work-title" }, task.title), chip(goalTaskStateLabel(task), task.state === "done" || task.state === "verified" ? "ok" : task.state === "active" || task.state === "verifying" ? "live" : "idle"), h("span", { class: "work-line" }, task.persona_id === "" ? "" : store.nameOf(task.persona_id))),
+          canDropTask(d.goal, task) ? h("div", { class: "actions" }, act("Drop task", () => amendGoal(d.goal.id, dropInput(task)), "The task was dropped.", "quiet-danger")) : null,
+        ),
       ),
     );
+
+  const briefForm = (goal: Goal): HTMLElement => {
+    const field = h("textarea", { rows: 5, required: true, "aria-label": "Brief" }, briefDraft);
+    field.addEventListener("input", () => {
+      briefDraft = field.value;
+    });
+    const form = h("form", { class: "panel" }, field, h("div", { class: "actions" }, h("button", { type: "submit", class: "primary", disabled: actions.state.busy }, "Save brief"), h("button", { type: "button", class: "quiet", id: "mobile-keep-brief" }, "Keep brief")));
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const problem = briefProblem(goal, briefDraft);
+      if (problem !== "") {
+        showProblem(problem);
+        field.setAttribute("aria-invalid", "true");
+        return;
+      }
+      void actions.run(() => amendGoal(goal.id, briefInput(briefDraft)), "The brief was updated.");
+    });
+    form.querySelector("#mobile-keep-brief")?.addEventListener("click", () => {
+      editingBrief = false;
+      render();
+    });
+    return form;
+  };
+
+  const editBrief = (goal: Goal): HTMLElement | null => {
+    if (!canEditBrief(goal)) return null;
+    if (editingBrief) return briefForm(goal);
+    const edit = h("button", { type: "button", class: "quiet" }, "Edit brief");
+    edit.disabled = actions.state.busy;
+    edit.addEventListener("click", () => {
+      editingBrief = true;
+      briefDraft = goal.brief;
+      render();
+    });
+    return edit;
+  };
 
   const panelsOf = (d: GoalDetail): Child[] => {
     const goal = d.goal;
@@ -228,8 +274,9 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
     } else if (goal.state === "proposed") parts.push(...planPanel(goal));
     else if (goal.state === "ready_to_ship") parts.push(...shipPanel(goal, d));
     else if (goal.state === "shipped" && !goal.published) parts.push(...shippedPanel(goal));
+    if (goal.state === "running" || goal.state === "ready_to_ship") parts.push(amendmentPanel(goal, { act: (label, work, done, classes) => act(label, work, done, classes), panelClass: "panel", noteClass: "mobile-note" }));
     if (goal.state === "running" || goal.state === "ready_to_ship" || goal.state === "shipped") parts.push(h("h2", {}, countText(d.tasks.length, "task", "tasks")), tasksList(d));
-    if (goal.state === "running") parts.push(cancelControl(goal));
+    if (goal.state === "running") parts.push(editBrief(goal), cancelControl(goal));
     return parts;
   };
 

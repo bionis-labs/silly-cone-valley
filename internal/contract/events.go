@@ -186,6 +186,12 @@ func sampleAutoApprovalEvents() []domain.Event {
 		domain.ProjectRootRemoved{ProjectID: sampleProjectID, Root: "docs", At: sampleAt},
 		domain.GoalAutoApprovalHeld{GoalScope: goal, Until: sampleAt.Add(domain.DefaultAutoApproval().Hold()), At: sampleAt},
 		domain.GoalAutoApprovalStopped{GoalScope: goal, At: sampleAt},
+		domain.GoalAmendmentProposed{GoalScope: goal, Amendment: sampleAmendmentInput(), At: sampleAt},
+		domain.GoalAmendmentRejected{GoalScope: goal, Note: "Not now. <tag>", At: sampleAt},
+		domain.GoalAmended{
+			GoalScope: goal, Amendment: sampleAmendmentInput(), TaskIDs: []domain.TaskID{sampleTaskID}, By: domain.ApprovedByEngine,
+			Note: "Approved automatically by Erlich <B.>: 1 added, 1 dropped, rule: project auto-approval", At: sampleAt,
+		},
 		domain.GoalApproved{
 			GoalScope: goal, TaskIDs: []domain.TaskID{sampleTaskID}, By: domain.ApprovedByEngine,
 			Note: "Approved automatically by Erlich <B.>: 1 item, size S, rule: project auto-approval", At: sampleAt,

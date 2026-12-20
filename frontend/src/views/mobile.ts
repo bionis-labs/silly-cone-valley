@@ -16,6 +16,8 @@ import { createMobileRecords } from "./mobilerecords.ts";
 import { createMobileRoom } from "./mobileroom.ts";
 import { createMobileRooms } from "./mobilerooms.ts";
 import { createMobileEntry } from "./mobileentry.ts";
+import { createMobileBrief } from "./mobilebrief.ts";
+import { createMobileIncoming } from "./mobileincoming.ts";
 import { createMobileFootprint } from "./mobilefootprint.ts";
 import { createMobileSkillNew } from "./mobileskillnew.ts";
 import { createMobileSkills } from "./mobileskills.ts";
@@ -91,6 +93,8 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
     return { element: view.node, stop: view.stop };
   },
   footprint: followed((store) => createMobileFootprint(store)),
+  brief: followed((store) => createMobileBrief(store)),
+  incoming: followed((store) => createMobileIncoming(store)),
   skills: followed((store) => createMobileSkills(store)),
   skillnew: followed((store) => createMobileSkillNew(store)),
   runs: followed((store) => createMobileRuns(store)),

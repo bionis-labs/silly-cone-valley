@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/bridges"
+	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/drivers/memory"
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
@@ -21,6 +22,7 @@ type keepWorld struct {
 	b     *bridges.Bridges
 	keeps map[string]string
 	asked map[string]int
+	runs  map[string][]domain.RunID
 }
 
 func (w *keepWorld) decideCards(t *testing.T, runID string) {
@@ -69,9 +71,10 @@ func (w *keepWorld) start(t *testing.T, persona, workspace string, forTask bool,
 	t.Helper()
 	view, err := w.b.Run.StartIn(t.Context(), run.StartInRequest{
 		RunID: w.b.Environment.NewID(), PersonaID: persona, Workspace: workspace, Prompt: prompt,
-		Task: run.TaskRun{Regular: true, ForTask: forTask, Model: "haiku", ModelPinned: true},
+		Task: run.TaskRun{Regular: true, ForTask: forTask, TaskRuns: slices.Clone(w.runs[workspace]), Model: "haiku", ModelPinned: true},
 	})
 	require.NoError(t, err)
+	w.runs[workspace] = append(w.runs[workspace], domain.RunID(view.ID))
 	return view.ID
 }
 
@@ -121,7 +124,7 @@ func TestRealClaude_AnAllowKeptForTheTaskIsNotAskedAgainInTheTasksRunsAndAnAlway
 		_, err := b.Roster.SetOwnSetup(t.Context(), id, true)
 		require.NoError(t, err)
 	}
-	w := &keepWorld{b: b, keeps: map[string]string{"touch a.txt": "task", "touch b.txt": "always", "touch c.txt": "task"}, asked: map[string]int{}}
+	w := &keepWorld{b: b, keeps: map[string]string{"touch a.txt": "task", "touch b.txt": "always", "touch c.txt": "task"}, asked: map[string]int{}, runs: map[string][]domain.RunID{}}
 
 	first := w.start(t, "dinesh", task, true, touch("a.txt"))
 	w.turn(t, first, 1)

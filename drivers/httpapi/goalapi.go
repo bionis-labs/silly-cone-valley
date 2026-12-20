@@ -71,6 +71,20 @@ type goalDTO struct {
 	PullRequest string        `json:"pull_request"`
 	ShipFailure string        `json:"ship_failure"`
 	Auto        goalAutoDTO   `json:"auto_approval"`
+	Amendment   *amendmentDTO `json:"amendment"`
+}
+
+type droppedTaskDTO struct {
+	Key    string `json:"key"`
+	Title  string `json:"title"`
+	TaskID string `json:"task_id"`
+}
+
+type amendmentDTO struct {
+	Reason  string           `json:"reason"`
+	Brief   string           `json:"brief"`
+	Added   []planItemDTO    `json:"added"`
+	Dropped []droppedTaskDTO `json:"dropped"`
 }
 
 type goalAutoDTO struct {
@@ -197,10 +211,10 @@ func toGoalDTO(v goal.GoalView) goalDTO {
 		dto.Plan.TeamNeeds = append(dto.Plan.TeamNeeds, teamNeedDTO{Role: need.Role, Count: need.Count, Reason: need.Reason})
 	}
 	for _, item := range v.Plan.Items {
-		dto.Plan.Items = append(dto.Plan.Items, planItemDTO{
-			Key: item.Key, Title: item.Title, Objective: item.Objective, Criteria: nonNil(item.Criteria), Constraints: nonNil(item.Constraints), Scope: nonNil(item.Scope),
-			Size: item.Size, Role: item.Role, Kind: item.Kind, DependsOn: nonNil(item.DependsOn), DependsOnKeys: nonNil(item.DependsOnKeys), TaskID: item.Task, Review: toReviewLevelDTO(item.Review),
-		})
+		dto.Plan.Items = append(dto.Plan.Items, toPlanItemDTO(item))
+	}
+	if v.Amendment != nil {
+		dto.Amendment = toAmendmentDTO(*v.Amendment)
 	}
 	for _, t := range v.Tasks {
 		dto.Tasks = append(dto.Tasks, toGoalTaskDTO(t))
@@ -354,4 +368,22 @@ func (s *Server) goalSnapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toGoalDetailDTO(detail))
+}
+
+func toPlanItemDTO(item goal.PlanItemView) planItemDTO {
+	return planItemDTO{
+		Key: item.Key, Title: item.Title, Objective: item.Objective, Criteria: nonNil(item.Criteria), Constraints: nonNil(item.Constraints), Scope: nonNil(item.Scope),
+		Size: item.Size, Role: item.Role, Kind: item.Kind, DependsOn: nonNil(item.DependsOn), DependsOnKeys: nonNil(item.DependsOnKeys), TaskID: item.Task, Review: toReviewLevelDTO(item.Review),
+	}
+}
+
+func toAmendmentDTO(v goal.AmendmentView) *amendmentDTO {
+	dto := &amendmentDTO{Reason: v.Reason, Brief: v.Brief, Added: []planItemDTO{}, Dropped: []droppedTaskDTO{}}
+	for _, item := range v.Added {
+		dto.Added = append(dto.Added, toPlanItemDTO(item))
+	}
+	for _, dropped := range v.Dropped {
+		dto.Dropped = append(dto.Dropped, droppedTaskDTO{Key: dropped.Key, Title: dropped.Title, TaskID: dropped.Task})
+	}
+	return dto
 }

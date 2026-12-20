@@ -151,29 +151,39 @@ func firstAutoApprovalRefusal(c AutoApprovalCase) string {
 	if missing := missingHires(plan.TeamNeeds(), c.Floor); len(missing) > 0 {
 		return teamNeedRefusal(missing[0], c.Floor)
 	}
-	items := plan.Items()
-	if len(items) > c.Settings.maxItems {
-		return fmt.Sprintf("The plan has %d items; this project allows up to %d", len(items), c.Settings.maxItems)
+	return itemsRefusal(planWords, plan.Items(), c.Settings, c.Floor)
+}
+
+type refusalWords struct{ subject, noun string }
+
+var (
+	planWords      = refusalWords{subject: "The plan", noun: "plan"}
+	amendmentWords = refusalWords{subject: "The change", noun: "change"}
+)
+
+func itemsRefusal(words refusalWords, items []PlanItem, settings AutoApprovalSettings, floor []Persona) string {
+	if len(items) > settings.maxItems {
+		return fmt.Sprintf("%s has %d items; this project allows up to %d", words.subject, len(items), settings.maxItems)
 	}
 	for _, item := range items {
-		if sizeRank[item.Size()] > sizeRank[c.Settings.maxSize] {
-			return fmt.Sprintf("%s is size %s; this project allows up to %s", echoTitle(item), item.Size(), c.Settings.maxSize)
+		if sizeRank[item.Size()] > sizeRank[settings.maxSize] {
+			return fmt.Sprintf("%s is size %s; this project allows up to %s", echoTitle(item), item.Size(), settings.maxSize)
 		}
 	}
 	for _, item := range items {
-		if !slices.Contains(c.Settings.kinds, item.Kind()) {
-			return fmt.Sprintf("%s is a %s task; this project allows only %s", echoTitle(item), item.Kind(), kindList(c.Settings.kinds))
+		if !slices.Contains(settings.kinds, item.Kind()) {
+			return fmt.Sprintf("%s is a %s task; this project allows only %s", echoTitle(item), item.Kind(), kindList(settings.kinds))
 		}
 	}
 	for _, item := range items {
-		if heldBy(c.Floor, item.Role()) == 0 {
-			return fmt.Sprintf("The plan has %s task and nobody on the floor is %s; hiring is your call, so the plan waits for you", item.Role().Indefinite(), item.Role().Indefinite())
+		if heldBy(floor, item.Role()) == 0 {
+			return fmt.Sprintf("%s has %s task and nobody on the floor is %s; hiring is your call, so the %s waits for you", words.subject, item.Role().Indefinite(), item.Role().Indefinite(), words.noun)
 		}
 	}
 	for _, item := range items {
 		for _, consult := range item.Review().Consults() {
-			if heldBy(c.Floor, consult.Role()) == 0 {
-				return fmt.Sprintf("%s asks %s for a consult and nobody on the floor is %s; hiring is your call, so the plan waits for you", echoTitle(item), consult.Role().Indefinite(), consult.Role().Indefinite())
+			if heldBy(floor, consult.Role()) == 0 {
+				return fmt.Sprintf("%s asks %s for a consult and nobody on the floor is %s; hiring is your call, so the %s waits for you", echoTitle(item), consult.Role().Indefinite(), consult.Role().Indefinite(), words.noun)
 			}
 		}
 	}
@@ -217,4 +227,12 @@ func AutoApprovalNote(plan Plan, host Name) string {
 		count, sized = "1 item", "size"
 	}
 	return fmt.Sprintf("%s%s: %s, %s %s, rule: %s", autoApprovalNotePart, host, count, sized, strings.Join(sizes, " "), AutoApprovalRule)
+}
+
+func AmendmentApproval(added []PlanItem, settings AutoApprovalSettings, floor []Persona) AutoApprovalVerdict {
+	reason := "Auto-approval is off for this project"
+	if settings.on {
+		reason = itemsRefusal(amendmentWords, added, settings, floor)
+	}
+	return AutoApprovalVerdict{checked: true, reason: reason, hold: settings.hold}
 }

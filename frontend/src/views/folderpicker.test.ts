@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { FolderEntry, FolderListing } from "../api.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
-import { folderField, openFolderPicker, type Picked } from "./folderpicker.ts";
+import { folderField, openFilePicker, openFolderPicker, type Picked } from "./folderpicker.ts";
 
 const page = installPage();
 
@@ -23,6 +23,8 @@ function listingAt(path: string, extra: Partial<FolderListing> = {}): FolderList
     more: false,
     found: [],
     found_more: false,
+    files: [],
+    files_more: false,
     ...extra,
   };
 }
@@ -31,7 +33,12 @@ const tree: Record<string, FolderListing> = {
   "/home/u": listingAt("/home/u", { entries: [entry("/home/u/code", true), entry("/home/u/notes"), entry("/home/u/codex")] }),
   "/home/u/code": listingAt("/home/u/code", { git: true, branch: "develop", entries: [entry("/home/u/code/src")] }),
   "/": listingAt("/", { entries: [entry("/home")] }),
-  "/home/u/notes": listingAt("/home/u/notes"),
+  "/home/u/notes": listingAt("/home/u/notes", {
+    files: [
+      { name: "brief.pdf", path: "/home/u/notes/brief.pdf", size: 340000 },
+      { name: "todo.md", path: "/home/u/notes/todo.md", size: 900 },
+    ],
+  }),
 };
 
 const asked = () => page.calls.filter((call) => call.path.startsWith("/api/v1/snapshot/folders")).map((call) => Object.fromEntries(new URL(call.path, "http://x").searchParams));
@@ -291,4 +298,81 @@ test("typing another path drops the note about the folder chosen before", async 
 
   assert.equal(noteOf(field).hidden, true);
   assert.equal(input.getAttribute("aria-describedby"), null);
+});
+
+const fileButtons = () => dialogNode().find("button").filter((button) => button.className.includes("file-entry"));
+
+async function openFiles(start = "/home/u/notes") {
+  reset();
+  const opener = new TestElement("button", page.fake);
+  const chosen = openFilePicker(start, opener as unknown as HTMLElement);
+  await page.settle();
+  return { opener, chosen };
+}
+
+test("the file picker asks the engine for files, lists them with their size and attaches nothing until one is chosen", async () => {
+  await openFiles();
+
+  assert.equal(asked()[0].files, "1");
+  assert.equal(dialogNode().find("h2")[0].textContent, "Choose files");
+  assert.deepEqual(fileButtons().map(spoken), ["brief.pdf, 340 KB", "todo.md, 900 B"]);
+  assert.equal(fileButtons()[0].getAttribute("aria-pressed"), "false");
+  assert.equal(statusText(), "0 folders and 2 files.");
+  assert.equal(buttonNamed("Attach").disabled, true);
+  assert.equal(page.fake.activeElement, dialogNode().find("h2")[0]);
+});
+
+test("a folder picker never asks for files", async () => {
+  await open();
+
+  assert.equal(asked()[0].files, undefined);
+  assert.equal(fileButtons().length, 0);
+});
+
+test("choosing files marks them, counts them on the button and hands back one item each with its path", async () => {
+  const { chosen } = await openFiles();
+
+  fileButtons()[1].fire("click");
+  assert.equal(fileButtons()[1].getAttribute("aria-pressed"), "true");
+  assert.equal(buttonNamed("Attach 1 file").disabled, false);
+  fileButtons()[0].fire("click");
+  assert.equal(buttonNamed("Attach 2 files").disabled, false);
+  fileButtons()[1].fire("click");
+  assert.equal(fileButtons()[1].getAttribute("aria-pressed"), "false");
+  buttonNamed("Attach 1 file").fire("click");
+
+  assert.deepEqual(await chosen, [{ name: "brief.pdf", path: "/home/u/notes/brief.pdf", kind: "file", size: 340000 }]);
+  assert.equal(page.body.find("dialog").length, 0);
+});
+
+test("attach this folder hands back the open folder along with the files already chosen", async () => {
+  const { chosen } = await openFiles();
+  fileButtons()[0].fire("click");
+
+  buttonNamed("Attach this folder").fire("click");
+
+  assert.deepEqual(await chosen, [
+    { name: "brief.pdf", path: "/home/u/notes/brief.pdf", kind: "file", size: 340000 },
+    { name: "notes", path: "/home/u/notes", kind: "folder", size: null },
+  ]);
+});
+
+test("a file stays chosen while the owner opens another folder and comes back", async () => {
+  const { chosen } = await openFiles();
+  fileButtons()[0].fire("click");
+
+  buttonNamed("Up one folder").fire("click");
+  await page.settle();
+  assert.equal(buttonNamed("Attach 1 file").disabled, false);
+  buttonNamed("Cancel").fire("click");
+
+  assert.equal(await chosen, null);
+});
+
+test("closing the file picker without attaching returns nothing", async () => {
+  const { chosen } = await openFiles();
+
+  dialogNode().close();
+
+  assert.equal(await chosen, null);
 });

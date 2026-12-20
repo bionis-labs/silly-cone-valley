@@ -19,9 +19,17 @@ export function secondsLeft(until: string, now: number): number {
   return Math.max(0, Math.ceil((Date.parse(until) - now) / 1000));
 }
 
-export function countdownText(seconds: number): string {
-  if (seconds <= 0) return "Starting now";
-  return `Starts in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+export type HoldVerb = "start" | "apply";
+
+const holdWords: Record<HoldVerb, { now: string; later: string }> = { start: { now: "Starting now", later: "Starts in" }, apply: { now: "Applying now", later: "Applies in" } };
+
+export function countdownText(seconds: number, verb: HoldVerb = "start"): string {
+  if (seconds <= 0) return holdWords[verb].now;
+  return `${holdWords[verb].later} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export function amendmentHeldUntil(goal: Goal): string | null {
+  return goal.amendment ? (goal.auto_approval?.held_until ?? null) : null;
 }
 
 const quoted = (goal: { brief: string }) => `“${goalTitle(goal.brief)}”`;
@@ -48,6 +56,11 @@ export function holdTransitions(before: Goal[] | null, after: Goal[]): string[] 
   const out: string[] = [];
   for (const goal of after) {
     const prev = earlier.get(goal.id);
+    const amendmentWasHeld = prev !== undefined && amendmentHeldUntil(prev) !== null;
+    const amendmentIsHeld = amendmentHeldUntil(goal) !== null;
+    if (amendmentIsHeld && !amendmentWasHeld) out.push(`A change to ${quoted(goal)} qualified for auto-approval. It applies when its hold ends unless you stop it.`);
+    else if (amendmentWasHeld && !amendmentIsHeld && !goal.amendment) out.push(`The change to ${quoted(goal)} was applied.`);
+    else if (amendmentWasHeld && !amendmentIsHeld && goal.amendment) out.push(`Auto-approval stopped for the change to ${quoted(goal)}. It waits for you.`);
     const wasHeld = prev !== undefined && heldUntil(prev) !== null;
     const isHeld = heldUntil(goal) !== null;
     if (isHeld && !wasHeld) out.push(`Plan for ${quoted(goal)} qualified for auto-approval. It starts when its hold ends unless you stop it.`);

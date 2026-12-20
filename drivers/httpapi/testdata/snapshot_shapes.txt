@@ -78,6 +78,7 @@ confirmations .recent[].reason string
 confirmations .recent[].requested_at string
 confirmations .recent[].state string
 confirmations .recent[].text string
+goal planning .goal.amendment null
 goal planning .goal.answer string
 goal planning .goal.answered bool
 goal planning .goal.auto_approval.approved_by string
@@ -107,6 +108,7 @@ goal planning .goal.tasks[] empty
 goal planning .goal.total number
 goal planning .ship null
 goal planning .tasks[] empty
+goal ready .goal.amendment null
 goal ready .goal.answer string
 goal ready .goal.answered bool
 goal ready .goal.auto_approval.approved_by string
@@ -218,6 +220,7 @@ goal ready .tasks[].task_id string
 goal ready .tasks[].title string
 goal ready .tasks[].waiting string
 goal ready .tasks[].waiting_needs_you bool
+goal shipped .goal.amendment null
 goal shipped .goal.answer string
 goal shipped .goal.answered bool
 goal shipped .goal.auto_approval.approved_by string
@@ -327,6 +330,7 @@ goal shipped .tasks[].title string
 goal shipped .tasks[].waiting string
 goal shipped .tasks[].waiting_needs_you bool
 goals .as_of_seq number
+goals .goals[].amendment null
 goals .goals[].answer string
 goals .goals[].answered bool
 goals .goals[].auto_approval.approved_by string

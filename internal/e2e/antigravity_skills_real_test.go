@@ -25,6 +25,7 @@ func TestRealAntigravity_AnAntigravityPersonaIsOfferedASkillByPathReadsItAndAnsw
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	cfg := realConfig(filepath.Join(base, "scv-e2e-real-antigravity-skills"), realHome, []string{"HOME=" + realHome, "PATH=" + os.Getenv("PATH"), "USER=" + os.Getenv("USER"), "LOGNAME=" + os.Getenv("LOGNAME")})
+	cfg.Claude.Login = cfg.Claude.Env
 	b, err := bridges.New(t.Context(), cfg, testLogger(), bridges.WithStore(memory.NewStore()))
 	require.NoError(t, err)
 	require.NoError(t, b.Recover(t.Context()))

@@ -7,4 +7,5 @@ build/android/app/build/
 build/android/app/src/main/jniLibs/
 build/android/app/src/main/java/com/wails/app/KeyVault.java
 build/android/app/src/main/java/com/wails/app/WailsRoutes.java
+build/android/app/src/main/java/com/wails/app/ShareTarget.java
 build/android/build/

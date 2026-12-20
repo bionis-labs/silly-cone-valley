@@ -184,6 +184,7 @@ type GoalSnapshot struct {
 	ApprovalNote string
 	Reply        string
 	PlanAsked    bool
+	Amendment    AmendmentInput
 }
 
 func (g Goal) Snapshot() GoalSnapshot {
@@ -191,7 +192,7 @@ func (g Goal) Snapshot() GoalSnapshot {
 		ID: g.id, Branch: g.branch.String(), ProjectID: g.project, Brief: g.brief.String(), RootBases: slices.Clone(g.rootBases), PullAddress: g.pull.address, PullBranch: g.pull.branch.String(), PullRoot: g.pull.root, State: g.state, Plan: g.plan.Input(),
 		Problem: g.problem, Note: g.note, Tasks: slices.Clone(g.tasks), Landings: slices.Clone(g.landings),
 		AutoChecked: g.check.checked, AutoReason: g.check.reason, AutoCheckAt: g.checkedAt, HeldUntil: g.heldUntil, ApprovedBy: g.approvedBy, ApprovalNote: g.approval,
-		Reply: g.reply, PlanAsked: g.planAsked,
+		Reply: g.reply, PlanAsked: g.planAsked, Amendment: g.pending.Input(),
 	}
 }
 
@@ -221,6 +222,11 @@ func RestoreGoal(s GoalSnapshot) (Goal, error) {
 	}
 	if s.Plan.Rationale != "" || len(s.Plan.Items) > 0 {
 		if g.plan, err = restorePlan(s.Plan); err != nil {
+			return Goal{}, err
+		}
+	}
+	if s.Amendment.Reason != "" {
+		if g.pending, err = restoreAmendment(g.plan, s.Amendment); err != nil {
 			return Goal{}, err
 		}
 	}
@@ -287,8 +293,10 @@ func (g Goal) checkAutoApproval() error {
 		return invalid("auto_checked_at", "only a checked plan has the time it was checked")
 	case g.check.checked && len(g.plan.items) == 0:
 		return invalid("auto_reason", "only a goal with a plan was checked for auto-approval")
-	case g.Held() && (g.state != GoalStateProposed || !g.check.Qualifies()):
-		return invalid("held_until", "only a proposed plan that qualified is held")
+	case !g.pending.Empty() && !g.Amendable():
+		return invalid("amendment", "only a running goal has an amendment waiting to be decided")
+	case g.Held() && (g.state != GoalStateProposed && g.pending.Empty() || !g.check.Qualifies()):
+		return invalid("held_until", "only a proposed plan or an amendment that qualified is held")
 	case g.approvedBy != "" && g.approvedBy != ApprovedByOwner && g.approvedBy != ApprovedByEngine:
 		return invalid("approved_by", "must be owner or engine")
 	case g.approvedBy != "" && len(g.tasks) == 0:

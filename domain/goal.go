@@ -77,6 +77,7 @@ type Goal struct {
 	approval   string
 	reply      string
 	planAsked  bool
+	pending    Amendment
 }
 
 func SubmitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time) (Goal, []Event) {
@@ -224,8 +225,10 @@ func (g Goal) CheckAutoApproval(verdict AutoApprovalVerdict, at time.Time) (Goal
 }
 
 func (g Goal) StopHold(at time.Time) (Goal, []Event, error) {
-	if err := g.require("stop an automatic approval", GoalStateProposed); err != nil {
-		return g, nil, err
+	if g.pending.Empty() {
+		if err := g.require("stop an automatic approval", GoalStateProposed); err != nil {
+			return g, nil, err
+		}
 	}
 	if !g.Held() {
 		return g, nil, nil
@@ -357,6 +360,9 @@ func (g Goal) Finish(tasks []GoalTaskOutcome, at time.Time) (Goal, []Event, erro
 	if err := g.require("be finished", GoalStateRunning); err != nil {
 		return g, nil, err
 	}
+	if !g.pending.Empty() {
+		return g, nil, conflict("an amendment of this goal waits to be decided, so the goal cannot finish yet")
+	}
 	onBranch, err := g.checkShippable(tasks)
 	if err != nil {
 		return g, nil, err
@@ -404,7 +410,7 @@ func (g Goal) Ship(landings []RootLanding, at time.Time) (Goal, []Event, error) 
 	if err := checkLandings(landings, g.LandingBranch, "goal"); err != nil {
 		return g, nil, err
 	}
-	g.state, g.landings = GoalStateShipped, slices.Clone(landings)
+	g.state, g.landings, g.pending, g.heldUntil = GoalStateShipped, slices.Clone(landings), Amendment{}, time.Time{}
 	return g, []Event{GoalShipped{GoalID: g.id, Landings: slices.Clone(landings), At: at}}, nil
 }
 
@@ -423,6 +429,6 @@ func (g Goal) Cancel(at time.Time) (Goal, []Event, error) {
 	if err := g.require("be cancelled", GoalStatePlanning, GoalStateProposed, GoalStateRunning, GoalStateReadyToShip); err != nil {
 		return g, nil, err
 	}
-	g.state, g.heldUntil = GoalStateCancelled, time.Time{}
+	g.state, g.heldUntil, g.pending = GoalStateCancelled, time.Time{}, Amendment{}
 	return g, []Event{GoalCancelled{GoalID: g.id, At: at}}, nil
 }

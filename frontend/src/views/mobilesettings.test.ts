@@ -51,7 +51,7 @@ test("the screen has one heading, a way back to More and the engine's sections i
   await page.settle();
   assert.deepEqual(node.find("h1").map((heading) => heading.textContent), ["Settings"]);
   assert.equal(node.find("a").find((link) => link.className === "mobile-back")!.getAttribute("href"), "#/more");
-  assert.deepEqual(node.find("h2").map((heading) => heading.textContent), ["GitHub", "Lane", "Notifications", "Weather", "Engine"]);
+  assert.deepEqual(node.find("h2").map((heading) => heading.textContent), ["GitHub", "Lane", "Notifications", "Weather", "Phones", "Engine"]);
   screen.stop();
 });
 
@@ -91,5 +91,39 @@ test("the Engine section keeps the settings that can be changed and leaves out t
   assert.ok(labels.includes("Fast model"));
   assert.equal(labels.includes("Host model"), false);
   assert.equal(node.find("code").some((code) => code.textContent === "SCV_MODEL_HOST"), false);
+  screen.stop();
+});
+
+test("the paired phones are listed on the phone under Phones when the engine offers them, and removed from there", async () => {
+  const store = storeWith();
+  store.setCapabilities(["snapshot.phones", "phone.remove"]);
+  const phones = { current: [{ fingerprint: "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG", comment: "alex-phone" }] };
+  page.reset({
+    "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: { removed: 1 } } }),
+    "/api/v1/snapshot/settings": () => ({ status: 200, body: engineSettings }),
+    "/api/v1/snapshot/notify": () => ({ status: 200, body: notifySnapshot() }),
+    "/api/v1/snapshot/github": () => ({ status: 200, body: wire() }),
+    "/api/v1/snapshot/weather": () => ({ status: 200, body: { set: false, place: "" } }),
+    "/api/v1/snapshot/phones": () => ({ status: 200, body: { phones: phones.current } }),
+    "/api/v1/snapshot/confirmations": () => ({ status: 200, body: { as_of_seq: 1, open: [], recent: [] } }),
+  });
+  const screen = createMobileSettings(store);
+  screen.render();
+  await page.settle();
+  const node = screen.node as unknown as TestElement;
+
+  assert.ok(node.find("h2").some((heading) => heading.textContent === "Phones"));
+  assert.ok(node.find("li").some((row) => row.textContent.includes("alex-phone")));
+  assert.ok(node.find("button").some((button) => button.getAttribute("aria-label") === "Remove alex-phone"));
+  screen.stop();
+});
+
+test("without the capability the Phones section stays hidden and nothing is asked", async () => {
+  const { screen, node } = open();
+  await page.settle();
+  const section = node.find("section").find((candidate) => candidate.getAttribute("aria-labelledby") === "settings-phones")!;
+
+  assert.equal(section.hidden, true);
+  assert.equal(page.calls.some((call) => call.path.includes("/snapshot/phones")), false);
   screen.stop();
 });

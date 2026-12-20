@@ -35,6 +35,7 @@ type Toolbox struct {
 	knowledge    KnowledgeKeeper
 	puller       PullWorker
 	pullReviewer PullReviewer
+	amender      GoalAmender
 }
 
 func NewToolbox(gateway *Gateway, port int) *Toolbox {

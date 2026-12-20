@@ -20,12 +20,14 @@ const (
 
 var goalReplySchema = `{"type":"object","properties":{"answer":{"type":"string","maxLength":` + strconv.Itoa(domain.MaxReplyRunes) + `}},"required":["answer"]}`
 
-var planProposeSchema = `{"type":"object","properties":{"rationale":{"type":"string"},"items":{"type":"array","maxItems":30,"items":{"type":"object","properties":{` +
+var planItemSchema = `{"type":"object","properties":{` +
 	`"key":{"type":"string"},"title":{"type":"string"},"objective":{"type":"string"},` +
 	`"criteria":{"type":"array","minItems":1,"items":{"type":"string"}},"constraints":{"type":"array","items":{"type":"string"}},"scope":{"type":"array","items":{"type":"string"}},` +
 	`"kind":{"type":"string","enum":["code","document","research"]},"role":{"type":"string","enum":` + planRoleEnum() + `},"size":{"type":"string","enum":["S","M","L"]},"depends_on":{"type":"array","items":{"type":"string"}},` + reviewProperty + `,` +
 	`"consults":{"type":"array","maxItems":` + strconv.Itoa(len(domain.ConsultRoles())) + `,"items":` + consultSchema + `}},` +
-	`"required":["key","title","objective","criteria","role","size","review"]}},` +
+	`"required":["key","title","objective","criteria","role","size","review"]}`
+
+var planProposeSchema = `{"type":"object","properties":{"rationale":{"type":"string"},"items":{"type":"array","maxItems":30,"items":` + planItemSchema + `},` +
 	`"team_needs":{"type":"array","maxItems":4,"items":{"type":"object","properties":{"role":{"type":"string"},"count":{"type":"integer","minimum":1,"maximum":16},"reason":{"type":"string","maxLength":200}},"required":["role","count","reason"]}}},"required":["items"]}`
 
 type planArgs struct {
@@ -55,13 +57,17 @@ type planItemArg struct {
 	Consults    []consultArg `json:"consults"`
 }
 
+func (a planItemArg) input() domain.PlanItemInput {
+	return domain.PlanItemInput{
+		Key: a.Key, Kind: a.Kind, Role: a.Role, Size: a.Size, DependsOn: a.DependsOn, Review: a.Review.input(), Consults: consultInputs(a.Consults),
+		Contract: domain.ContractInput{Title: a.Title, Objective: a.Objective, Criteria: a.Criteria, Constraints: a.Constraints, Scope: a.Scope},
+	}
+}
+
 func (a planArgs) input() domain.PlanInput {
 	in := domain.PlanInput{Rationale: a.Rationale}
 	for _, item := range a.Items {
-		in.Items = append(in.Items, domain.PlanItemInput{
-			Key: item.Key, Kind: item.Kind, Role: item.Role, Size: item.Size, DependsOn: item.DependsOn, Review: item.Review.input(), Consults: consultInputs(item.Consults),
-			Contract: domain.ContractInput{Title: item.Title, Objective: item.Objective, Criteria: item.Criteria, Constraints: item.Constraints, Scope: item.Scope},
-		})
+		in.Items = append(in.Items, item.input())
 	}
 	for _, need := range a.TeamNeeds {
 		in.TeamNeeds = append(in.TeamNeeds, domain.TeamNeedInput{Role: need.Role, Count: need.Count, Reason: need.Reason})

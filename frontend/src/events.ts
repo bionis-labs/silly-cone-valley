@@ -102,6 +102,9 @@ const shapes = {
   "goal.approved": { goal_id: "string", task_ids: "string[]", approved_by: "string", note: "string" },
   "goal.auto_approval_held": { goal_id: "string", until: "string" },
   "goal.auto_approval_stopped": { goal_id: "string" },
+  "goal.amendment_proposed": { goal_id: "string", amendment: "amendment" },
+  "goal.amendment_rejected": { goal_id: "string", note: "string" },
+  "goal.amended": { goal_id: "string", amendment: "amendment", task_ids: "string[]", approved_by: "string", note: "string" },
   "project.auto_approval_set": { project_id: "string", auto_approval: "auto_approval" },
   "goal.replanning": { goal_id: "string" },
   "goal.ready": { goal_id: "string" },
@@ -152,6 +155,7 @@ export type Consult = { role: string; ask: string };
 export type ReviewChoice = { level: string; by: string; reason: string; consults?: Consult[] };
 export type PlanItem = { key: string; contract: TaskContract; kind?: string; role: string; size: string; depends_on: string[]; review?: ReviewChoice };
 export type Plan = { rationale: string; items: PlanItem[] };
+export type AmendmentWire = { reason: string; brief: string; add: PlanItem[]; drop: string[] };
 export type AutoApproval = { on: boolean; max_items: number; max_size: string; kinds: string[]; hold_seconds: number };
 export type SkillRef = { id: string; hash: string };
 export type LandingRef = { root: string; branch: string; pushed: boolean; pull_request: string; compare: string };
@@ -171,6 +175,7 @@ type Kinds = {
   contract: TaskContract;
   checklist: ChecklistEntry[];
   plan: Plan;
+  amendment: AmendmentWire;
   auto_approval: AutoApproval;
   room_trigger: RoomTrigger;
   skill_refs: SkillRef[];
@@ -207,21 +212,9 @@ const checks: Record<keyof Kinds, (value: unknown) => boolean> = {
   checklist: (value) =>
     Array.isArray(value) &&
     value.every((entry) => isRecord(entry) && typeof entry.criterion === "string" && typeof entry.met === "boolean" && typeof entry.evidence === "string"),
-  plan: (value) =>
-    isRecord(value) &&
-    typeof value.rationale === "string" &&
-    Array.isArray(value.items) &&
-    value.items.every(
-      (item) =>
-        isRecord(item) &&
-        typeof item.key === "string" &&
-        isContract(item.contract) &&
-        typeof item.role === "string" &&
-        typeof item.size === "string" &&
-        isStrings(item.depends_on) &&
-        (item.kind === undefined || typeof item.kind === "string") &&
-        (item.review === undefined || isReview(item.review)),
-    ),
+  plan: (value) => isRecord(value) && typeof value.rationale === "string" && Array.isArray(value.items) && value.items.every(isPlanItem),
+  amendment: (value) =>
+    isRecord(value) && typeof value.reason === "string" && typeof value.brief === "string" && Array.isArray(value.add) && value.add.every(isPlanItem) && isStrings(value.drop),
   review: (value) => isReview(value),
   consults: (value) => isConsults(value),
   auto_approval: (value) =>
@@ -291,6 +284,19 @@ export function isLook(value: unknown): value is Look {
     ["skin", "hair", "style", "shirt"].every((field) => typeof value[field] === "string") &&
     lookOptionals.every((field) => value[field] === undefined || typeof value[field] === "string") &&
     isStrings(value.acc)
+  );
+}
+
+function isPlanItem(item: unknown): boolean {
+  return (
+    isRecord(item) &&
+    typeof item.key === "string" &&
+    isContract(item.contract) &&
+    typeof item.role === "string" &&
+    typeof item.size === "string" &&
+    isStrings(item.depends_on) &&
+    (item.kind === undefined || typeof item.kind === "string") &&
+    (item.review === undefined || isReview(item.review))
   );
 }
 

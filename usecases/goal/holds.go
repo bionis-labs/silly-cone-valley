@@ -74,7 +74,7 @@ func (s *Service) StopHold(ctx context.Context, id string) (GoalView, error) {
 	if err != nil {
 		return GoalView{}, err
 	}
-	if g.State() != domain.GoalStateProposed {
+	if _, waiting := g.Amendment(); g.State() != domain.GoalStateProposed && !waiting {
 		return GoalView{}, fmt.Errorf("%w: the plan was already decided, so there is no automatic approval to stop", domain.ErrConflict)
 	}
 	stopped, err := s.store.UpdateGoal(ctx, goalID, func(g domain.Goal) (domain.Goal, []domain.Event, error) {
@@ -220,9 +220,14 @@ func (s *Service) fireDueHolds(ctx context.Context) (time.Time, error) {
 		if next.IsZero() || g.HeldUntil().Before(next) {
 			next = g.HeldUntil()
 		}
-		if !now.Before(g.HeldUntil()) {
-			errs = append(errs, s.fireHold(ctx, g.ID()))
+		if now.Before(g.HeldUntil()) {
+			continue
 		}
+		if _, waiting := g.Amendment(); waiting {
+			errs = append(errs, s.fireAmendmentHold(ctx, g.ID()))
+			continue
+		}
+		errs = append(errs, s.fireHold(ctx, g.ID()))
 	}
 	return next, errors.Join(errs...)
 }
@@ -293,4 +298,18 @@ func (s *Service) freed() {
 	if s.afterPlanning != nil {
 		s.afterPlanning()
 	}
+}
+
+func (s *Service) fireAmendmentHold(ctx context.Context, id domain.GoalID) error {
+	s.lifecycle.Lock()
+	defer s.lifecycle.Unlock()
+	g, err := s.store.GetGoal(ctx, id)
+	if err != nil {
+		return err
+	}
+	now := s.holdClock.Now()
+	if _, waiting := g.Amendment(); !waiting || !g.Held() || now.Before(g.HeldUntil()) {
+		return nil
+	}
+	return s.approveHeldAmendment(ctx, g, now)
 }

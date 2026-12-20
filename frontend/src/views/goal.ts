@@ -1,5 +1,5 @@
 import {
-  approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, fetchTask, hirePersona, isGone, messageOf, openGoalLink, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
+  amendGoal, approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, fetchTask, hirePersona, isGone, messageOf, openGoalLink, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
   type Goal, type GoalDetail, type GoalTaskDetail, type Persona, type PlanItem, type PullRequestInfo, type Receipt,
 } from "../api.ts";
 import { reviewFacts } from "../board.ts";
@@ -18,6 +18,8 @@ import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { goalViewKey } from "../viewkeys.ts";
 import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.ts";
+import { briefInput, briefProblem, canDropTask, canEditBrief, dropInput } from "../amendmentmodel.ts";
+import { amendmentPanel } from "./amendmentpanel.ts";
 import { levelOf, noPicks, pickedLevel, reviewsToSend, stopsHold, withPick, type Picks, type ReviewLevel } from "../reviewmodel.ts";
 import { planningNote } from "../threadmodel.ts";
 import { guardNotesBlock, receiptChip } from "./review.ts";
@@ -78,6 +80,8 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
   let sending = false;
   let picks: Picks = noPicks;
   let confirming = false;
+  let editingBrief = false;
+  let briefDraft = "";
   let shipNote = "";
   let hiring = false;
   let planKey = "";
@@ -188,6 +192,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     focus: focusHeading,
     onSuccess() {
       confirming = false;
+      editingBrief = false;
       sending = false;
       note = "";
     },
@@ -420,7 +425,52 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     ].filter((node): node is HTMLElement => node !== null);
   }
 
-  function taskRow(task: GoalTaskDetail, all: GoalTaskDetail[]): HTMLElement {
+  function briefPanel(goal: Goal): HTMLElement | null {
+    if (!editingBrief || !canEditBrief(goal)) return null;
+    const field = h("textarea", { id: "goal-brief", rows: 5, required: true }, briefDraft);
+    field.addEventListener("input", () => {
+      briefDraft = field.value;
+    });
+    const form = h(
+      "form",
+      { class: "panel", "aria-label": "Edit the brief" },
+      h("label", { class: "field-label", for: "goal-brief" }, "Brief"),
+      field,
+      h("div", { class: "actions" }, h("button", { type: "submit", class: "primary", disabled: state.busy }, "Save brief"), h("button", { type: "button", class: "quiet", id: "goal-brief-keep" }, "Keep brief")),
+    );
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const problem = briefProblem(goal, briefDraft);
+      if (problem !== "") {
+        setAlert(problem);
+        field.setAttribute("aria-invalid", "true");
+        field.focus();
+        return;
+      }
+      await actions.run(() => amendGoal(goal.id, briefInput(briefDraft)), "The brief was updated.");
+    });
+    form.querySelector("#goal-brief-keep")?.addEventListener("click", () => {
+      editingBrief = false;
+      render();
+      root.querySelector<HTMLElement>("#goal-edit-brief")?.focus();
+    });
+    return form;
+  }
+
+  function editBriefControl(goal: Goal): HTMLElement | null {
+    if (!canEditBrief(goal) || editingBrief) return null;
+    const edit = h("button", { type: "button", id: "goal-edit-brief", class: "quiet" }, "Edit brief");
+    edit.disabled = state.busy;
+    edit.addEventListener("click", () => {
+      editingBrief = true;
+      briefDraft = goal.brief;
+      render();
+      root.querySelector<HTMLElement>("#goal-brief")?.focus();
+    });
+    return edit;
+  }
+
+  function taskRow(goal: Goal, task: GoalTaskDetail, all: GoalTaskDetail[]): HTMLElement {
     const titles = new Map(all.map((t) => [t.task_id, t.title]));
     const chips: (HTMLElement | null)[] = [kindChip(task.kind), chip(goalTaskStateLabel({ ...task, delivery: store.taskById(task.task_id)?.delivery }), task.state === "done" ? "ok" : task.state === "active" ? "live" : "idle")];
     if (task.attention !== "" && task.attention !== "approve") chips.push(chip(attentionLabel(task.attention), "interrupted"));
@@ -441,6 +491,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       waiting ? h("p", { class: task.waiting_needs_you ? "waiting need" : "waiting" }, sentence(waiting)) : null,
       task.merge ? h("p", { class: "row-meta" }, "Sent back because it did not merge cleanly. ", h("a", { href: hrefOf.task(task.task_id), "aria-label": `Read the merge report: ${task.title}` }, "Read the report")) : null,
       recheck,
+      canDropTask(goal, task) ? act("Drop task", () => amendGoal(goal.id, dropInput(task)), "The task was dropped.", { id: `goal-drop-${task.task_id}`, classes: "quiet-danger", aria: `Drop task: ${task.title}` }) : null,
     );
   }
 
@@ -472,8 +523,8 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       { class: "goal-tasks-section", "aria-label": "Tasks" },
       sectionHead("Tasks", { count: tasks.length, actions: [h("a", { class: "link-button", href: hrefOf.tasksOf(goal.id) }, "Open on the Tasks page")] }).head,
       h("p", { class: "progress-line" }, h("span", {}, progressText(progress)), " ", h("progress", { max: Math.max(progress.total, 1), value: progress.done, "aria-label": progressMeterLabel(progress) })),
-      h("ul", { class: "goal-tasks" }, ...tasks.map((task) => taskRow(task, tasks))),
-      goal.state === "running" ? h("div", { class: "actions" }, cancelControl(goal)) : null,
+      h("ul", { class: "goal-tasks" }, ...tasks.map((task) => taskRow(goal, task, tasks))),
+      goal.state === "running" ? h("div", { class: "actions" }, editBriefControl(goal), cancelControl(goal)) : null,
     );
   }
 
@@ -597,6 +648,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     if (goal.state === "ready_to_ship") panels.push(shipPanel(goal, detail));
     if (goal.state === "shipped" && goal.published) panels.push(publishedPanel(recordLinks(detail.tasks), publishedDoneText(goal.folder_roots, publishedTasks(detail.tasks).length > 0), goal.folder_roots.length > 0 ? "Done" : "Published"));
     if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), new Set(pulls.map((info) => info.root)), pullRequestActions(pulls, pullControls(goal.id)), shippedSteps(goal), pushedSummary(detail, summary !== null)));
+    if (goal.state === "running" || goal.state === "ready_to_ship") panels.push(amendmentPanel(goal, { act: (label, work, done, classes, buttonId) => act(label, work, done, { id: buttonId, classes }), panelClass: "request hold", noteClass: "objective" }), briefPanel(goal));
     if (goal.state === "running") panels.push(map, tasksPanel(goal, detail.tasks));
     if (goal.state === "cancelled" && goal.answered) panels.push(answerPanel(goal));
     if (goal.state === "ready_to_ship" || goal.state === "shipped" || goal.state === "cancelled") panels.push(map, tasksPanel(goal, detail.tasks));

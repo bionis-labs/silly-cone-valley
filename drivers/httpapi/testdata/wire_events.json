@@ -2217,6 +2217,107 @@
   },
   {
     "seq": 163,
+    "type": "goal.amendment_proposed",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "amendment": {
+        "reason": "The cache needs a warm-up. Résumé: \"quoted\" <tag>",
+        "brief": "Add a /version endpoint and warm the cache.\nWith a test.",
+        "add": [
+          {
+            "key": "warm",
+            "contract": {
+              "title": "Warm the cache",
+              "objective": "Warm it at start.",
+              "criteria": [
+                "The first call is fast."
+              ],
+              "constraints": [],
+              "scope": [
+                "internal/cache/**"
+              ]
+            },
+            "kind": "code",
+            "role": "builder",
+            "size": "S",
+            "depends_on": [
+              "api"
+            ],
+            "review": {
+              "level": "light",
+              "by": "",
+              "reason": "A small change."
+            }
+          }
+        ],
+        "drop": [
+          "docs"
+        ]
+      }
+    }
+  },
+  {
+    "seq": 164,
+    "type": "goal.amendment_rejected",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "note": "Not now. <tag>"
+    }
+  },
+  {
+    "seq": 165,
+    "type": "goal.amended",
+    "v": 1,
+    "at": "2026-11-25T12:30:15.123456Z",
+    "data": {
+      "goal_id": "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "amendment": {
+        "reason": "The cache needs a warm-up. Résumé: \"quoted\" <tag>",
+        "brief": "Add a /version endpoint and warm the cache.\nWith a test.",
+        "add": [
+          {
+            "key": "warm",
+            "contract": {
+              "title": "Warm the cache",
+              "objective": "Warm it at start.",
+              "criteria": [
+                "The first call is fast."
+              ],
+              "constraints": [],
+              "scope": [
+                "internal/cache/**"
+              ]
+            },
+            "kind": "code",
+            "role": "builder",
+            "size": "S",
+            "depends_on": [
+              "api"
+            ],
+            "review": {
+              "level": "light",
+              "by": "",
+              "reason": "A small change."
+            }
+          }
+        ],
+        "drop": [
+          "docs"
+        ]
+      },
+      "task_ids": [
+        "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      ],
+      "approved_by": "engine",
+      "note": "Approved automatically by Erlich <B.>: 1 added, 1 dropped, rule: project auto-approval"
+    }
+  },
+  {
+    "seq": 166,
     "type": "goal.approved",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",
@@ -2230,7 +2331,7 @@
     }
   },
   {
-    "seq": 164,
+    "seq": 167,
     "type": "room.opened",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",
@@ -2256,7 +2357,7 @@
     }
   },
   {
-    "seq": 165,
+    "seq": 168,
     "type": "room.said",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",
@@ -2276,7 +2377,7 @@
     }
   },
   {
-    "seq": 166,
+    "seq": 169,
     "type": "room.turn_failed",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",
@@ -2288,7 +2389,7 @@
     }
   },
   {
-    "seq": 167,
+    "seq": 170,
     "type": "room.decided",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",
@@ -2301,7 +2402,7 @@
     }
   },
   {
-    "seq": 168,
+    "seq": 171,
     "type": "room.escalated",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",
@@ -2311,7 +2412,7 @@
     }
   },
   {
-    "seq": 169,
+    "seq": 172,
     "type": "room.closed",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",
@@ -2322,7 +2423,7 @@
     }
   },
   {
-    "seq": 170,
+    "seq": 173,
     "type": "task.merge_failed",
     "v": 1,
     "at": "2026-11-25T12:30:15.123456Z",

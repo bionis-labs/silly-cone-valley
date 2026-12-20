@@ -86,6 +86,7 @@ export function needsOf(source: Source): Need[] {
     if (need.kind === "answered") needs.push({ key: `goal:${goal.id}:answered`, kind: "plan", detail: "The host answered a goal instead of planning it.", href });
     else if (need.kind === "plan_failed") needs.push({ key: `goal:${goal.id}:plan_failed`, kind: "plan", detail: "Planning a goal failed.", href });
     else if (need.kind === "plan") needs.push({ key: `goal:${goal.id}:plan`, kind: "plan", detail: "A plan is ready for you to read.", href });
+    else if (need.kind === "amendment") needs.push({ key: `goal:${goal.id}:amendment`, kind: "plan", detail: "A change to a running goal is ready for you to read.", href });
     else if (need.kind === "ship") needs.push({ key: `goal:${goal.id}:ship`, kind: "ship", detail: "A goal is ready to push.", href });
     else if (need.kind === "cancel_open") needs.push({ key: `goal:${goal.id}:cancel_open`, kind: "task", detail: "A cancelled goal still has open tasks.", href });
   }

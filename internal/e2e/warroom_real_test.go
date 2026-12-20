@@ -160,7 +160,7 @@ func (w *realRooms) factsOfRun(id domain.RunID) runFacts {
 		switch e := entry.Event.(type) {
 		case domain.ToolRequested:
 			switch {
-			case slices.Contains([]string{domain.ToolRead, domain.ToolGrep, domain.ToolGlob}, e.Tool) && e.Verdict == domain.VerdictAllow:
+			case slices.Contains([]string{domain.ToolRead, domain.ToolGrep, domain.ToolGlob}, e.Tool) && (e.Verdict == domain.VerdictAllow || e.Verdict == domain.VerdictLeftToRuntime):
 				facts.reads = append(facts.reads, e.Tool+" "+e.Input)
 			case strings.HasSuffix(e.Tool, "room_say") || strings.HasSuffix(e.Tool, "room_moderate"):
 				at[e.ToolUseID] = len(facts.calls)
@@ -496,7 +496,7 @@ func requireInsideTheCheckout(t *testing.T, read, room string) {
 				require.NotContains(t, where, "..", "%s reads %s, a relative path that leaves the turn's own checkout", tool, where)
 				continue
 			}
-			require.Contains(t, where, "/reviews/room-"+room+"-", "%s reads %s, outside the turn's own checkout", tool, where)
+			require.Contains(t, where, "/worktrees/room-"+room+"-", "%s reads %s, outside the turn's own checkout", tool, where)
 		}
 	}
 }

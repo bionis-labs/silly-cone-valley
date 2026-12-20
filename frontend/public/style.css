@@ -853,6 +853,12 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .composer .hint:empty { display: none; }
 .send-button { display: grid; place-items: center; min-width: 0; width: 2.75rem; height: 2.75rem; padding: 0; margin-bottom: max(0px, calc((var(--composer-min, 4.75rem) - 2.75rem) / 2)); }
 .send-button .px-icon { width: 18px; height: 18px; }
+.composer-actions { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.5rem; }
+.composer-actions :is(.send-button, .attach-button) { height: 2.5rem; margin-bottom: 0; }
+.attach-button { display: grid; place-items: center; min-width: 0; width: 2.75rem; padding: 0; }
+.attach-button .px-icon { width: 18px; height: 18px; }
+.attach-sources { display: grid; gap: 0.5rem; }
+.attach-sources button { min-height: 2.75rem; }
 .side-requests > * + * { margin-top: 0.75rem; }
 .side-requests > h2 { margin-bottom: 0.5rem; }
 .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.75rem; margin: 0; font-size: 0.8125rem; }
@@ -2219,6 +2225,7 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .dock .thread .jump { position: static; align-self: center; margin: 0.25rem 0 0; box-shadow: none; }
 .dock .composer { margin-top: 0.5rem; }
 .dock .composer { --composer-min: 3rem; }
+.dock .composer-actions { flex-direction: row; align-items: flex-end; }
 .dock .composer textarea { max-height: calc(6lh + 1rem + 2px); }
 .dock .suggestions { margin: 0; }
 .dock .empty { margin: 0.5rem 0; }
@@ -2253,6 +2260,8 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .folder-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-entry:focus-visible .folder-name, .folder-entry:focus-visible .folder-within { white-space: normal; overflow-wrap: anywhere; }
 .folder-git { flex: none; color: var(--primary); background: var(--selected); }
+.file-entry[aria-pressed="true"] { background: var(--selected); border-color: var(--border-strong); }
+.file-entry[aria-pressed="true"] .px-icon { color: var(--primary); }
 .folder-within { flex: 1 1 0; min-width: 4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.8125rem; font-weight: 400; text-align: end; }
 .folder-status { min-height: 1.25rem; margin: 0.375rem 0 0; }
 @media (forced-colors: active) {
@@ -2649,6 +2658,18 @@ html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0
 .mobile-facts { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.5rem; margin: 0; }
 .mobile-facts dt { color: var(--text-2); }
 .mobile-facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.mobile-lede { margin: 0; padding: 0.75rem 1rem; border-inline-start: 3px solid var(--accent); background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
+.mobile-needs { margin: 0; }
+.mobile-brief-standup { display: grid; gap: 1rem; min-width: 0; }
+.mobile-brief-row { display: grid; gap: 0.5rem; min-width: 0; }
+.mobile-brief-lines { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.mobile-brief-line { overflow-wrap: anywhere; }
+.mobile-incoming { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.mobile-incoming-preview { display: grid; gap: 0.5rem; min-width: 0; padding: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--border); }
+.mobile-incoming-title { margin: 0; font-weight: 600; }
+.mobile-incoming-text { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mobile-incoming-files { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+button.person-row { width: 100%; font: inherit; text-align: start; cursor: pointer; }
 .mobile-floor { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .mobile-floor > * { min-width: 0; margin: 0; }
 .person-list { display: grid; gap: 0.5rem; padding: 0; list-style: none; min-width: 0; }
@@ -2674,6 +2695,11 @@ html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0
 .mobile-talk .thread-card, .mobile-talk .msg { max-width: none; }
 .mobile-talk .suggestions { flex: 0 0 auto; max-height: 40dvh; overflow-y: auto; }
 .mobile-talk .composer-row { flex: 0 0 auto; max-width: none; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+.mobile-talk .composer-actions :is(.send-button, .attach-button) { height: var(--touch); }
+.mobile-talk .drop-chip-list { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; }
+.mobile-talk .drop-chip { flex: none; max-width: 80%; padding-block: 0; }
+.mobile-talk .drop-chip-remove { min-width: var(--touch); min-height: var(--touch); }
+.mobile-talk .composer:has(.composer-actions) { --composer-min: calc(6rem + 2px); }
 .mobile-talk .composer, .mobile-run .composer { --composer-min: calc(5.5rem + 2px); display: grid; gap: 0.5rem; max-width: none; margin-top: 0; padding: 0 0 0.25rem; }
 .mobile-talk .presence { width: 3.75rem; }
 .mobile-talk .presence .bust { width: 3rem; height: 3rem; }

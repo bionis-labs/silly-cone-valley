@@ -158,3 +158,13 @@ test("a long name does not widen the heading", () => {
   assert.match(rule(".mobile-talk"), /min-width: 0/);
   assert.match(rule(".mobile-talk h1"), /overflow-wrap: anywhere/);
 });
+
+test("the composer stacks Attach files above Send in one column beside the box", async () => {
+  const { node } = await open();
+
+  const actions = node.find("div").find((div) => div.className === "composer-actions")!;
+
+  assert.deepEqual(actions.find("button").map((button) => button.getAttribute("aria-label")), ["Attach files", "Send"]);
+  assert.equal(actions.find("input")[0].getAttribute("type"), "file");
+  assert.equal(actions.find("input")[0].hidden, true);
+});

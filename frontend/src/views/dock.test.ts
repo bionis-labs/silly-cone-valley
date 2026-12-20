@@ -871,7 +871,7 @@ test("a plain Enter sends from the composer, and Shift with Enter adds a line", 
   assert.equal(t.sent().at(-1)?.type, "thread.send");
 });
 
-test("the composer has no visible label, placeholder or key hint, and Send is an icon button after the box; the dock has no face beside it and the persona's page keeps one", async () => {
+test("the composer has no visible label, placeholder or key hint, and Attach files and Send are icon buttons after the box; the dock has no face beside it and the persona's page keeps one", async () => {
   const t = setup();
   await page.settle();
   t.toggle.fire("click");
@@ -886,9 +886,12 @@ test("the composer has no visible label, placeholder or key hint, and Send is an
     const form = root.find("form").find((node) => node.contains(box))!;
     const children = form.children as TestElement[];
     assert.equal(children[0], box);
-    assert.equal(children[1].getAttribute("aria-label"), "Send");
-    assert.equal(children[1].textContent, "");
-    assert.equal(children[1].find("svg").length, 1);
+    const [attach, send] = children[1].find("button");
+    assert.equal(children[1].className, "composer-actions");
+    assert.equal(attach.getAttribute("aria-label"), "Attach files");
+    assert.equal(send.getAttribute("aria-label"), "Send");
+    assert.equal(send.textContent, "");
+    assert.equal(send.find("svg").length, 1);
     assert.ok(!form.textContent.includes("Enter sends"));
   }
   assert.equal(t.aside.find("div").filter((node) => node.className === "presence").length, 0);

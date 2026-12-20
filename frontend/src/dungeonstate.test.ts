@@ -95,3 +95,14 @@ test("a room's spoken label names the task, its kind, its state and who works on
   const input = build(goalOf("running", [item("a", [], "document")]), { a: task("active") });
   assert.equal(roomLabel(input.views[0]), "Task a, Document task, Working, Person p1 is working on it");
 });
+
+test("after a change the map keeps the dropped task as a cancelled room and draws the added one behind its dependency", () => {
+  const input = build(goalOf("running", [item("a"), item("b", ["a"]), item("docs", ["b"]), item("faq", ["a"])]), {
+    a: task("done"), b: task("active"), docs: task("cancelled"), faq: task("ready"),
+  });
+
+  assert.deepEqual(["a", "b", "docs", "faq"].map((id) => stateOf(input, id)), ["cleared", "working", "cancelled", "ready"]);
+  assert.deepEqual(input.items.find((entry) => entry.id === "faq")?.deps, ["a"]);
+  assert.match(input.summary, /1 cancelled/);
+  assert.match(input.summary, /Map of 4 tasks/);
+});

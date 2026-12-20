@@ -153,3 +153,36 @@ type GoalAutoApprovalStopped struct {
 func (GoalAutoApprovalStopped) EventName() string { return "goal.auto_approval_stopped" }
 
 func (e GoalAutoApprovalStopped) OccurredAt() time.Time { return e.At }
+
+type GoalAmendmentProposed struct {
+	GoalScope
+	Amendment AmendmentInput
+	At        time.Time
+}
+
+func (GoalAmendmentProposed) EventName() string { return "goal.amendment_proposed" }
+
+func (e GoalAmendmentProposed) OccurredAt() time.Time { return e.At }
+
+type GoalAmendmentRejected struct {
+	GoalScope
+	Note string
+	At   time.Time
+}
+
+func (GoalAmendmentRejected) EventName() string { return "goal.amendment_rejected" }
+
+func (e GoalAmendmentRejected) OccurredAt() time.Time { return e.At }
+
+type GoalAmended struct {
+	GoalScope
+	Amendment AmendmentInput
+	TaskIDs   []TaskID
+	By        Approver
+	Note      string
+	At        time.Time
+}
+
+func (GoalAmended) EventName() string { return "goal.amended" }
+
+func (e GoalAmended) OccurredAt() time.Time { return e.At }

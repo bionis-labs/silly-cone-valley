@@ -4,7 +4,7 @@ import { attentionLabel, taskStateLabels } from "./format.ts";
 import type { PixelIcon } from "./pixelart.ts";
 import { changedRoots, inPlaceRoots, inPlaceText, isFolder } from "./rootsmodel.ts";
 
-export type Need = { kind: "plan" | "plan_failed" | "answered" | "ship" | "tasks" | "cancel_open"; text: string };
+export type Need = { kind: "plan" | "plan_failed" | "answered" | "ship" | "tasks" | "cancel_open" | "amendment"; text: string };
 
 export const sentence = (text: string) => (text === "" ? "" : text[0].toUpperCase() + text.slice(1));
 
@@ -136,8 +136,10 @@ export function needOf(goal: Goal, tasks: Task[]): Need | null {
     case "proposed":
       return goal.auto_approval?.held_until ? null : { kind: "plan", text: "Read the plan and approve it." };
     case "ready_to_ship":
+      if (goal.amendment && !goal.auto_approval?.held_until) return { kind: "amendment", text: "Read the change to the plan and approve it." };
       return { kind: "ship", text: "Approve the push." };
     case "running": {
+      if (goal.amendment && !goal.auto_approval?.held_until) return { kind: "amendment", text: "Read the change to the plan and approve it." };
       const count = ofThePlan(goal, tasks).filter(taskNeedsYou).length;
       if (count === 0) return null;
       return { kind: "tasks", text: count === 1 ? "1 task needs you." : `${count} tasks need you.` };
@@ -316,6 +318,30 @@ export function applyGoalEvent(goals: Goal[], event: AnyEvent): GoalChange {
     }
     case "goal.auto_approval_stopped":
       return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, auto_approval: { ...(goal.auto_approval ?? noAutoApproval), held_until: null } }));
+    case "goal.amendment_proposed": {
+      const a = event.data.amendment;
+      return withGoal(goals, event.data.goal_id, (goal) => ({
+        ...goal,
+        amendment: {
+          reason: a.reason, brief: a.brief,
+          added: a.add.map((item) => ({
+            key: item.key, title: item.contract.title, objective: item.contract.objective, criteria: item.contract.criteria, constraints: item.contract.constraints,
+            scope: item.contract.scope, size: item.size, role: item.role, kind: kindOf(item.kind), depends_on: item.depends_on, depends_on_keys: item.depends_on, task_id: "", review: item.review,
+          })),
+          dropped: a.drop.map((key) => {
+            const item = goal.plan.items.find((candidate) => candidate.key === key);
+            return { key, title: item?.title ?? key, task_id: item?.task_id ?? "" };
+          }),
+        },
+        auto_approval: { ...(goal.auto_approval ?? noAutoApproval), held_until: null },
+      }));
+    }
+    case "goal.amendment_rejected":
+      return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, amendment: null, auto_approval: { ...(goal.auto_approval ?? noAutoApproval), held_until: null } }));
+    case "goal.amended": {
+      const change = withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, amendment: null, auto_approval: { ...(goal.auto_approval ?? noAutoApproval), held_until: null } }));
+      return { goals: change.goals, refresh: true };
+    }
     case "goal.plan_failed":
       return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, problem: event.data.problem }));
     case "goal.replied":

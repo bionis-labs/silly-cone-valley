@@ -69,6 +69,35 @@ type goalAutoApprovalHeldData struct {
 	Until  string `json:"until"`
 }
 
+type amendmentData struct {
+	Reason string         `json:"reason"`
+	Brief  string         `json:"brief,omitempty"`
+	Add    []planItemData `json:"add"`
+	Drop   []string       `json:"drop"`
+}
+
+type goalAmendmentProposedData struct {
+	GoalID    string        `json:"goal_id"`
+	Amendment amendmentData `json:"amendment"`
+}
+
+type goalAmendmentRejectedData struct {
+	GoalID string `json:"goal_id"`
+	Note   string `json:"note"`
+}
+
+type goalAmendedData struct {
+	GoalID     string        `json:"goal_id"`
+	Amendment  amendmentData `json:"amendment"`
+	TaskIDs    []string      `json:"task_ids"`
+	ApprovedBy string        `json:"approved_by"`
+	Note       string        `json:"note"`
+}
+
+func amendmentWire(in domain.AmendmentInput) amendmentData {
+	return amendmentData{Reason: in.Reason, Brief: in.Brief, Add: planWire(domain.PlanInput{Items: in.Add}).Items, Drop: append([]string{}, in.Drop...)}
+}
+
 type goalShippedData struct {
 	GoalID   string       `json:"goal_id"`
 	Landings []landingDTO `json:"landings"`
@@ -157,6 +186,12 @@ func goalEventData(e domain.Event) (any, bool) {
 			return goalApprovedData{goal, taskIDsWire(e.TaskIDs), string(cmp.Or(e.By, domain.ApprovedByOwner)), e.Note}, true
 		case domain.GoalAutoApprovalHeld:
 			return goalAutoApprovalHeldData{goal, e.Until.UTC().Format(time.RFC3339Nano)}, true
+		case domain.GoalAmendmentProposed:
+			return goalAmendmentProposedData{goal, amendmentWire(e.Amendment)}, true
+		case domain.GoalAmendmentRejected:
+			return goalAmendmentRejectedData{goal, e.Note}, true
+		case domain.GoalAmended:
+			return goalAmendedData{goal, amendmentWire(e.Amendment), taskIDsWire(e.TaskIDs), string(cmp.Or(e.By, domain.ApprovedByOwner)), e.Note}, true
 		case domain.GoalReady, domain.GoalCancelled, domain.GoalReplanning, domain.GoalPublished, domain.GoalAutoApprovalStopped:
 			return goalOnlyData{goal}, true
 		case domain.GoalShipped:

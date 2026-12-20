@@ -85,6 +85,7 @@ type goalRow struct {
 	planAsked                                                        bool
 	branch                                                           string
 	pullAddress, pullBranch, pullRoot                                string
+	amendment                                                        string
 }
 
 func timeText(t time.Time) string {
@@ -143,6 +144,9 @@ func (r goalRow) restore() (domain.Goal, error) {
 		return domain.Goal{}, err
 	}
 	if s.Landings, err = restoreLandings(r.landings); err != nil {
+		return domain.Goal{}, err
+	}
+	if s.Amendment, err = decodeAmendment(r.amendment); err != nil {
 		return domain.Goal{}, err
 	}
 	return domain.RestoreGoal(s)

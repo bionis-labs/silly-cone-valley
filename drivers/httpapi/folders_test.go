@@ -31,6 +31,14 @@ type foldersShape struct {
 	More      bool          `json:"more"`
 	Found     []folderShape `json:"found"`
 	FoundMore bool          `json:"found_more"`
+	Files     []fileShape   `json:"files"`
+	FilesMore bool          `json:"files_more"`
+}
+
+type fileShape struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+	Size int64  `json:"size"`
 }
 
 func (h *harness) folders(t *testing.T, query url.Values) *http.Response {
@@ -122,4 +130,26 @@ func TestFoldersSnapshot_NeedsTheOwnersSession(t *testing.T) {
 	resp := h.folders(t, url.Values{})
 
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+func TestFoldersSnapshot_ListsTheFilesOfAFolderOnlyWhenAskedAndFollowsALinkedFileButNotAFolder(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	top := t.TempDir()
+	folderTree(t, top, "docs")
+	require.NoError(t, os.WriteFile(filepath.Join(top, "b.txt"), []byte("12345"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(top, "a.md"), []byte("12"), 0o600))
+	require.NoError(t, os.Symlink(filepath.Join(top, "b.txt"), filepath.Join(top, "link.txt")))
+	require.NoError(t, os.Symlink(filepath.Join(top, "docs"), filepath.Join(top, "docs-link")))
+
+	plain := decode[foldersShape](t, h.folders(t, url.Values{"path": {top}}))
+	asked := decode[foldersShape](t, h.folders(t, url.Values{"path": {top}, "files": {"1"}}))
+
+	require.Equal(t, []fileShape{}, plain.Files)
+	require.Equal(t, []fileShape{
+		{Name: "a.md", Path: filepath.Join(top, "a.md"), Size: 2},
+		{Name: "b.txt", Path: filepath.Join(top, "b.txt"), Size: 5},
+		{Name: "link.txt", Path: filepath.Join(top, "link.txt"), Size: 5},
+	}, asked.Files)
+	require.False(t, asked.FilesMore)
 }

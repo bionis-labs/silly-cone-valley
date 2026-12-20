@@ -185,7 +185,7 @@ func TestRealClaude_APersonaOnThePlainSetupGetsNoneOfTheOwnersSetupKeepsAutoMode
 	t.Logf("(c) skills in the CLI's init message: %d (built in: %d, offered by the engine's library: %d)", skills[detail.Run.Session], builtInSkills, offered)
 	require.Greater(t, skills[detail.Run.Session], builtInSkills+offered, "the owner's own skills still load on the plain setup")
 	firstLaunch := lastLaunchOf(launches, detail.Run.Session)
-	require.Contains(t, firstLaunch, `--settings {"disableAllHooks":true}`)
+	require.Contains(t, firstLaunch, `--settings {"disableAllHooks":true,`)
 	require.Contains(t, firstLaunch, "--append-system-prompt-file")
 	turns := 1
 

@@ -24,6 +24,7 @@ import { callsLine, noteLine, type DetailOf } from "./callsline.ts";
 import { placeCalls, recentRuns, skippedRuns, skippedText, type Anchor } from "../callsline.ts";
 import { pixelIcon } from "./ui.ts";
 import { createChips, heldFor, release, saved } from "./givefiles.ts";
+import { createAttach } from "./attach.ts";
 import { messageOf as withItems } from "../dropmodel.ts";
 import { createComposer, followScroll, holdCountdown, holdPosition, holdStopButton, liveReply, plainButton as button, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
 import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.ts";
@@ -195,7 +196,9 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const scroll = followScroll(scroller, jump, list);
   const empty = h("p", { class: "empty", hidden: true }, "Nothing here yet. Say hello below.");
   const messageKey = onceKey();
+  const attach = createAttach(personaId, { phone, nameOf: () => store.nameOf(personaId) });
   const composer = createComposer({
+    attach: attach.nodes,
     id: options.composerId,
     label: options.labels?.composer,
     status: true,

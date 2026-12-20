@@ -37,6 +37,7 @@ func TestRealAntigravity_AnAntigravityReviewerCatchesASeededBoundaryBugThroughTh
 	env := []string{"HOME=" + realHome, "PATH=" + os.Getenv("PATH"), "USER=" + os.Getenv("USER"), "LOGNAME=" + os.Getenv("LOGNAME")}
 	store := memory.NewStore()
 	cfg := realConfig(root, realHome, env)
+	cfg.Claude.Login = env
 	b, err := bridges.New(t.Context(), cfg, testLogger(), bridges.WithStore(store))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, b.Close()) })

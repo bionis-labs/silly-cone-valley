@@ -91,7 +91,7 @@ func TestHello_CapabilitiesListEveryCommandOfTheTablesAndNothingElseDispatchesOu
 	listed := commandsOfHello(t, h)
 	switched, compared := dispatchedCommands(t)
 
-	require.Len(t, listed, 98)
+	require.Len(t, listed, 101)
 	require.Empty(t, switched, "a command is added to a command table, never to a switch on the request type, or it would be missing from the capabilities")
 	for _, name := range compared {
 		require.Contains(t, listed, name, "a comparison with the request type names a command that is not in a table")

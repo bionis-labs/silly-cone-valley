@@ -79,6 +79,7 @@ func (b *Bridges) startPullWatch(cfg config.Config, team hostTeam, toolbox *mcpg
 	b.Land.WithDeliveryTargets(policy)
 	toolbox.WithPullWork(pullWorker{pullPolicy: policy, goals: b.Goal})
 	toolbox.WithPullReview(pullreview.New(policy, b.pullHost))
+	b.startAmendments(team, toolbox, logger)
 	b.closers = append(b.closers, func() error {
 		b.PullWatch.Close()
 		return nil

@@ -225,6 +225,18 @@ type goalShape struct {
 		State     string `json:"state"`
 		Attention string `json:"attention"`
 	} `json:"tasks"`
+	Amendment *struct {
+		Reason string `json:"reason"`
+		Brief  string `json:"brief"`
+		Added  []struct {
+			Key string `json:"key"`
+		} `json:"added"`
+		Dropped []struct {
+			Key    string `json:"key"`
+			Title  string `json:"title"`
+			TaskID string `json:"task_id"`
+		} `json:"dropped"`
+	} `json:"amendment"`
 	Total     int `json:"total"`
 	Merged    int `json:"merged"`
 	Cancelled int `json:"cancelled"`

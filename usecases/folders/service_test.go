@@ -15,6 +15,7 @@ import (
 
 type disk struct {
 	tree  map[string][]string
+	files map[string][]folders.File
 	repos map[string]bool
 	fail  map[string]error
 	reads []string
@@ -30,6 +31,13 @@ func (d *disk) Folders(_ context.Context, path string) ([]string, error) {
 		return nil, folders.ErrNoFolder
 	}
 	return names, nil
+}
+
+func (d *disk) Files(_ context.Context, path string) ([]folders.File, error) {
+	if err := d.fail[path]; err != nil {
+		return nil, err
+	}
+	return d.files[path], nil
 }
 
 func (d *disk) IsRepository(_ context.Context, path string) bool { return d.repos[path] }
@@ -267,4 +275,52 @@ func TestList_SearchThatEndsBeforeEveryCapSaysNothingIsLeft(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, view.Found)
 	require.False(t, view.FoundMore)
+}
+
+func fileNames(files []folders.FileEntry) []string {
+	out := []string{}
+	for _, f := range files {
+		out = append(out, f.Name)
+	}
+	return out
+}
+
+func TestList_FilesComeOnlyWhenAskedSortedWithTheirSizeAndFilteredByHiddenAndByTheSearchText(t *testing.T) {
+	t.Parallel()
+	d := &disk{
+		tree:  map[string][]string{"/r": {"src"}},
+		files: map[string][]folders.File{"/r": {{Name: "b.txt", Size: 20}, {Name: ".env", Size: 5}, {Name: "A.md", Size: 3}, {Name: "notes.md", Size: 9}}},
+	}
+	service := folders.New(d, nil, "/r")
+
+	without, err := service.List(t.Context(), folders.Query{Path: "/r"})
+	require.NoError(t, err)
+	plain, err := service.List(t.Context(), folders.Query{Path: "/r", Files: true})
+	require.NoError(t, err)
+	hidden, err := service.List(t.Context(), folders.Query{Path: "/r", Files: true, Hidden: true})
+	require.NoError(t, err)
+	found, err := service.List(t.Context(), folders.Query{Path: "/r", Files: true, Text: " MD"})
+	require.NoError(t, err)
+
+	require.Empty(t, without.Files)
+	require.Equal(t, []folders.FileEntry{{Name: "A.md", Path: "/r/A.md", Size: 3}, {Name: "b.txt", Path: "/r/b.txt", Size: 20}, {Name: "notes.md", Path: "/r/notes.md", Size: 9}}, plain.Files)
+	require.Equal(t, []string{".env", "A.md", "b.txt", "notes.md"}, fileNames(hidden.Files))
+	require.Equal(t, []string{"A.md", "notes.md"}, fileNames(found.Files))
+	require.False(t, plain.FilesMore)
+}
+
+func TestList_AFolderWithMoreFilesThanTheCapShowsTheFirstOnesAndSaysThereAreMore(t *testing.T) {
+	t.Parallel()
+	many := make([]folders.File, folders.MaxEntries+3)
+	for i := range many {
+		many[i] = folders.File{Name: fmt.Sprintf("f%04d", i)}
+	}
+	d := &disk{tree: map[string][]string{"/r": {}}, files: map[string][]folders.File{"/r": many}}
+
+	view, err := folders.New(d, nil, "/r").List(t.Context(), folders.Query{Path: "/r", Files: true})
+
+	require.NoError(t, err)
+	require.Len(t, view.Files, folders.MaxEntries)
+	require.True(t, view.FilesMore)
+	require.Equal(t, "f0000", view.Files[0].Name)
 }

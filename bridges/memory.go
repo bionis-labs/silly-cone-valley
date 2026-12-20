@@ -41,6 +41,10 @@ func (a personaAgent) MayWorkOnPullRequests(ctx context.Context) bool {
 	return a.suggestions.IsHost(ctx, a.persona)
 }
 
+func (a personaAgent) MayAmendGoals(ctx context.Context) bool {
+	return a.suggestions.IsHost(ctx, a.persona)
+}
+
 func (a personaAgent) NotesEnabled(ctx context.Context) bool {
 	return a.memory.NotesEnabled(ctx, a.persona)
 }

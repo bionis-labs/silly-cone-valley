@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +24,7 @@ func codewordSkill() string {
 	return "---\nname: review-codeword\ndescription: Use when you are asked for the review codeword. The codeword is written only in this skill's file, never in this description.\n---\n\n# The review codeword\n\nThe review codeword is " + skillCodeword + ".\nWhen asked for it, answer with the codeword and nothing else.\n"
 }
 
-func TestRealClaude_AReviewerIsOfferedASkillReadsItsBodyFromTheRunsFolderAndAnswersFromIt(t *testing.T) {
+func TestRealClaude_AReviewerIsOfferedASkillCallsItWithTheSkillToolAndAnswersFromIt(t *testing.T) {
 	t.Parallel()
 	requireRealCLI(t, "to run against the real claude CLI and your login; it makes one short conversation turn on the reviewer model")
 	realHome, err := os.UserHomeDir()
@@ -67,23 +68,23 @@ func TestRealClaude_AReviewerIsOfferedASkillReadsItsBodyFromTheRunsFolderAndAnsw
 	require.NoError(t, err)
 	t.Cleanup(func() { removeCliFolders(t, realHome, detail.Run.Workspace) })
 	var started domain.RunStarted
-	var reads []string
+	var calls []string
 	approvals := 0
 	for _, entry := range detail.Events {
 		switch e := entry.Event.(type) {
 		case domain.RunStarted:
 			started = e
 		case domain.ToolRequested:
-			if e.Tool == domain.ToolRead && strings.Contains(e.Input, "/skills/") {
-				reads = append(reads, e.Input)
-				require.NotEqual(t, domain.VerdictDeny, e.Verdict, "a skill the owner enabled is read with no card: %s", e.Input)
+			if e.Tool == "Skill" {
+				calls = append(calls, e.Input)
+				require.NotEqual(t, domain.VerdictDeny, e.Verdict, "a skill the owner enabled is called with no card: %s", e.Input)
 			}
 		case domain.ApprovalOpened:
 			approvals++
 		}
 	}
 	require.NoError(t, b.Run.Stop(t.Context(), sent.RunID))
-	t.Logf("offered: %v; reads: %v; answer: %q", started.Skills, reads, answer)
+	t.Logf("offered: %v; skill calls: %v; answer: %q", started.Skills, calls, answer)
 
 	var offered []string
 	for _, ref := range started.Skills {
@@ -91,12 +92,14 @@ func TestRealClaude_AReviewerIsOfferedASkillReadsItsBodyFromTheRunsFolderAndAnsw
 	}
 	require.Contains(t, offered, "review-codeword", "the run started with the skill offered")
 	require.Contains(t, offered, "review-with-the-verdict", "and with the shipped skills of the reviewer role")
-	require.NotEmpty(t, reads, "the reviewer read a skill's file from the run's folder")
-	require.True(t, slicesContainsSuffix(reads, "review-codeword/SKILL.md\"}"), "it read the one skill that applies: %v", reads)
-	require.Zero(t, approvals, "no card was needed to read a skill")
+	require.NotEmpty(t, calls, "the reviewer called a skill with the Skill tool")
+	require.True(t, slicesContainsSuffix(calls, "\"skill\":\"review-codeword\"}"), "it called the one skill that applies: %v", calls)
+	require.Zero(t, approvals, "no card was needed to call a skill")
 	require.Contains(t, answer, skillCodeword, "the answer is only in the skill's body")
-	_, err = os.Stat(filepath.Join(cfg.SkillRunsDir(), sent.RunID))
-	require.ErrorIs(t, err, os.ErrNotExist, "the copies are removed with the run")
+	eventually.Until(t, func() bool {
+		_, err := os.Stat(filepath.Join(cfg.SkillRunsDir(), sent.RunID, domain.RunSkillsFolderName))
+		return errors.Is(err, os.ErrNotExist)
+	}, 10*time.Second, 100*time.Millisecond, "the copies are not removed with the run")
 }
 
 func slicesContainsSuffix(values []string, suffix string) bool {

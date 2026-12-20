@@ -2,6 +2,7 @@ package com.wails.app;
 
 import android.content.ComponentCallbacks;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
@@ -44,6 +45,7 @@ public class KeyVault {
     private static final String CANCEL = "Cancel";
 
     private static volatile boolean engineShown;
+    private static volatile String engineHost = "";
 
     private final FragmentActivity activity;
     private final WebView webView;
@@ -86,6 +88,15 @@ public class KeyVault {
             public void onLowMemory() {
             }
         });
+    }
+
+    public static boolean engineShown() {
+        return engineShown;
+    }
+
+    public static boolean fromEngine(Uri uri) {
+        String host = uri.getHost();
+        return engineShown && host != null && host.equals(engineHost);
     }
 
     public static boolean refuses(String path) {
@@ -193,6 +204,7 @@ public class KeyVault {
                 webView.removeJavascriptInterface("wails");
             }
             engineShown = !bridges;
+            engineHost = bridges ? "" : String.valueOf(Uri.parse(url).getHost());
             backToApp.setEnabled(!bridges);
             webView.loadUrl(url);
         });

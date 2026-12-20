@@ -41,10 +41,10 @@ test("run rows put runs that need you first and say how an ended run finished", 
   assert.ok(rows[2]!.line.includes("1 turn"));
 });
 
-test("the More screen links to Projects, Runs, Records, Knowledge, Skills, War rooms, Footprint and Settings", () => {
+test("the More screen links to the Morning brief, Projects, Runs, Records, Knowledge, Skills, War rooms, Footprint and Settings", () => {
   const more = createMobileMore(storeWith());
   more.render();
-  assert.deepEqual(links(more.node as unknown as TestElement), ["#/projects", "#/runs", "#/records", "#/knowledge", "#/skills", "#/rooms", "#/footprint", "#/settings"]);
+  assert.deepEqual(links(more.node as unknown as TestElement), ["#/brief", "#/projects", "#/runs", "#/records", "#/knowledge", "#/skills", "#/rooms", "#/footprint", "#/settings"]);
 });
 
 test("the Projects screen lists each project and switching auto-approval sends project.set_auto_approval with the other settings kept", async () => {

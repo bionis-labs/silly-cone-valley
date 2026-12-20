@@ -45,7 +45,7 @@ func TestRealClaude_AReviewerSessionHandsAReadToTheEnginesFreshSubagentAndTheEng
 	_, err = b.Run.StartIn(t.Context(), run.StartInRequest{
 		RunID: id, PersonaID: "gilfoyle", Workspace: folder,
 		Prompt: "Use the Agent tool exactly once, with subagent_type fresh-reviewer, and ask it to read notes.txt in your working folder and report what the file says. Do not read the file yourself. Then answer with the name of the fruit and nothing else.",
-		Task:   run.TaskRun{Model: model, Regular: true, Agents: []run.AgentSpec{review.FreshReviewer(model)}},
+		Task:   run.TaskRun{Model: model, Regular: true, InPlace: true, Agents: []run.AgentSpec{review.FreshReviewer(model)}},
 	})
 	require.NoError(t, err)
 	eventually.Until(t, func() bool {

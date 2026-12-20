@@ -37,6 +37,24 @@ func (Disk) Folders(_ context.Context, path string) ([]string, error) {
 	return names, nil
 }
 
+func (Disk) Files(_ context.Context, path string) ([]folders.File, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, translate(path, err)
+	}
+	files := make([]folders.File, 0, len(entries))
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err == nil && entry.Type()&fs.ModeSymlink != 0 {
+			info, err = os.Stat(filepath.Join(path, entry.Name()))
+		}
+		if err == nil && info.Mode().IsRegular() {
+			files = append(files, folders.File{Name: entry.Name(), Size: info.Size()})
+		}
+	}
+	return files, nil
+}
+
 func (Disk) IsRepository(_ context.Context, path string) bool {
 	_, err := os.Lstat(filepath.Join(path, ".git"))
 	return err == nil

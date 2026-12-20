@@ -125,7 +125,9 @@ export type Goal = {
   landings: Landing[]; published: boolean; folder_roots: string[]; plan_wait: "" | "persona_busy" | "slots_full" | "lane_paused" | "runtime_unusable" | "answer";
   pull_request?: string; ship_failure?: string;
   auto_approval: GoalAutoApproval;
+  amendment?: GoalAmendment | null;
 };
+export type GoalAmendment = { reason: string; brief: string; added: PlanItem[]; dropped: { key: string; title: string; task_id: string }[] };
 export type GoalAutoApproval = { checked: boolean; reason: string; held_until: string | null; approved_by: "" | "owner" | "engine"; note: string };
 export type GoalList = { as_of_seq: number; goals: Goal[] };
 export type GoalTaskDetail = GoalTask & {
@@ -387,7 +389,7 @@ type CommandType =
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
   | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
-  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
+  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.amend" | "goal.approve_amendment" | "goal.reject_amendment" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
 
@@ -616,6 +618,17 @@ export const approveGoal = (goalId: string, reviews?: Record<string, ReviewLevel
 
 export const stopAutoApproval = (goalId: string) => command<Goal>("goal.stop_auto_approval", { goal_id: goalId });
 
+export type AmendedItem = {
+  key: string; title: string; objective: string; criteria: string[]; constraints?: string[]; scope?: string[]; kind: TaskKind; role: string; size: string; depends_on?: string[]; review?: ReviewLevel; review_reason?: string;
+};
+export type AmendInput = { reason: string; brief?: string; add?: AmendedItem[]; drop?: string[] };
+
+export const amendGoal = (goalId: string, amendment: AmendInput) => command<Goal>("goal.amend", { goal_id: goalId, ...amendment });
+
+export const approveAmendment = (goalId: string) => command<Goal>("goal.approve_amendment", { goal_id: goalId });
+
+export const rejectAmendment = (goalId: string, note: string) => command<Goal>("goal.reject_amendment", { goal_id: goalId, note });
+
 export const sendBackGoal = (goalId: string, note: string) => command<Goal>("goal.send_back", { goal_id: goalId, note });
 
 export const replanGoal = (goalId: string) => command<Goal>("goal.replan", { goal_id: goalId });
@@ -699,6 +712,8 @@ export async function fetchKnowledgeDiff(id: string, commit: string): Promise<Re
 
 export type FolderEntry = { name: string; path: string; git: boolean; within?: string };
 
+export type FileEntry = { name: string; path: string; size: number };
+
 export type FolderListing = {
   path: string;
   parent: string;
@@ -710,6 +725,8 @@ export type FolderListing = {
   more: boolean;
   found: FolderEntry[];
   found_more: boolean;
+  files: FileEntry[];
+  files_more: boolean;
 };
 
 export async function fetchWeather(): Promise<WeatherWire> {
@@ -773,6 +790,6 @@ export async function fetchWrap(week: string): Promise<unknown> {
   return (await send(`/api/v1/snapshot/wrap${week === "" ? "" : `?${new URLSearchParams({ week })}`}`)).json();
 }
 
-export async function fetchFolders(path: string, query: string, hidden: boolean): Promise<FolderListing> {
-  return (await send(`/api/v1/snapshot/folders?${new URLSearchParams({ path, query, hidden: hidden ? "1" : "0" })}`)).json();
+export async function fetchFolders(path: string, query: string, hidden: boolean, files = false): Promise<FolderListing> {
+  return (await send(`/api/v1/snapshot/folders?${new URLSearchParams({ path, query, hidden: hidden ? "1" : "0", ...(files ? { files: "1" } : {}) })}`)).json();
 }

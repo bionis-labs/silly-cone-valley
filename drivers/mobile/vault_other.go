@@ -22,7 +22,7 @@ const (
 )
 
 type FakeVault struct {
-	mu   sync.Mutex
+	mu     sync.Mutex
 	key    *ecdsa.PrivateKey
 	mode   FakeMode
 	window domain.KeyWindow
