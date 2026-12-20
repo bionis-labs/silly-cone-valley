@@ -13,15 +13,11 @@ import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.biometric.BiometricManager;
@@ -56,6 +52,7 @@ public class KeyVault {
     private static final String WINDOW = "window";
     private static final int DEFAULT_WINDOW = 28800;
     private static final String UNLOCK_TITLE = "Unlock Silly-Cone Valley";
+    private static final String NAME = "Silly-Cone Valley";
     private static final String UNLOCK = "Unlock";
     private static final String CANCEL = "Cancel";
     private static final String REMOTES_BRIDGE = "scvRemotes";
@@ -373,30 +370,13 @@ public class KeyVault {
     }
 
     private void showLockScreen() {
-        if (lockScreen == null) {
-            boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                    == Configuration.UI_MODE_NIGHT_YES;
-            int ink = night ? 0xFFE6EEFC : 0xFF0B1B2E;
-            LinearLayout column = new LinearLayout(activity);
-            column.setOrientation(LinearLayout.VERTICAL);
-            column.setGravity(Gravity.CENTER);
-            column.setBackgroundColor(night ? 0xFF060C14 : 0xFFF4F8FD);
-            column.setClickable(true);
-            column.setFocusable(true);
-            TextView name = new TextView(activity);
-            name.setText("Silly-Cone Valley");
-            name.setTextColor(ink);
-            name.setTextSize(24);
-            name.setPadding(0, 0, 0, 48);
-            Button unlock = new Button(activity);
-            unlock.setText(UNLOCK);
-            unlock.setOnClickListener(v -> askFingerprint());
-            column.addView(name);
-            column.addView(unlock);
-            activity.addContentView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            lockScreen = column;
+        if (lockScreen != null) {
+            ((ViewGroup) lockScreen.getParent()).removeView(lockScreen);
         }
-        lockScreen.setVisibility(View.VISIBLE);
+        boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        lockScreen = LockScreen.build(activity, night, NAME, UNLOCK, v -> askFingerprint());
+        activity.addContentView(lockScreen, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         backWhileLocked.setEnabled(true);
     }

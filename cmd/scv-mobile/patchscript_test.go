@@ -97,6 +97,7 @@ func TestPatchScript_PatchesAFreshProjectAndASecondRunChangesNothing(t *testing.
 	require.Equal(t, 1, strings.Count(activity, "KeyVault.install(this, webView, bridge);"))
 	require.Less(t, strings.Index(activity, `"wails");`), strings.Index(activity, "KeyVault.install"))
 	require.Contains(t, after[filepath.Join(dir, "app/src/main/java/com/wails/app/KeyVault.java")], "class KeyVault")
+	require.Contains(t, after[filepath.Join(dir, "app/src/main/java/com/wails/app/LockScreen.java")], "class LockScreen")
 	require.Contains(t, after[filepath.Join(dir, "app/src/main/java/com/wails/app/WailsRoutes.java")], "class WailsRoutes")
 	require.Equal(t, 1, strings.Count(activity, "if (KeyVault.refuses(path)) {\n                        return KeyVault.refusal();"))
 	require.Less(t, strings.Index(activity, "String path ="), strings.Index(activity, "KeyVault.refuses(path)"))

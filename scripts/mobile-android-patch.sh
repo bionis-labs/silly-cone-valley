@@ -30,7 +30,7 @@ CONFIG_CHANGES='orientation|screenSize|screenLayout|smallestScreenSize|density|f
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_dir="$here/../cmd/scv-mobile/android"
 icons_dir="$source_dir/icons/res"
-classes=(KeyVault.java WailsRoutes.java ShareTarget.java)
+classes=(KeyVault.java LockScreen.java WailsRoutes.java ShareTarget.java)
 theme_dir="$source_dir/theme"
 theme_files=(values/themes.xml values-night/themes.xml)
 check=0
@@ -57,7 +57,7 @@ strings_xml="$res_dir/values/strings.xml"
 manifest="$project/app/src/main/AndroidManifest.xml"
 activity="$java_dir/MainActivity.java"
 bridge="$java_dir/WailsBridge.java"
-for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/WailsRoutes.java" "$source_dir/ShareTarget.java" "$theme_dir/values/themes.xml" "$theme_dir/values-night/themes.xml" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
+for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/LockScreen.java" "$source_dir/WailsRoutes.java" "$source_dir/ShareTarget.java" "$theme_dir/values/themes.xml" "$theme_dir/values-night/themes.xml" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
   if [ ! -f "$required" ]; then
     echo "missing $required" >&2
     exit 2
@@ -298,7 +298,7 @@ share_activity_apply() {
 }
 
 steps=(
-  "KeyVault.java, WailsRoutes.java and ShareTarget.java|keyvault"
+  "KeyVault.java, LockScreen.java, WailsRoutes.java and ShareTarget.java|keyvault"
   "applicationId|application_id"
   "APP_ID|app_id"
   "app_name|app_name"
