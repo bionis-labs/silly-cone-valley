@@ -3,9 +3,8 @@ import { test } from "node:test";
 
 import { installDocument, TestElement } from "../testing/testdom.ts";
 import {
-  droppedId,
-  droppedText,
   switchId,
+  switchName,
   groupCode,
   mountConnections,
   NO_REMOTES,
@@ -86,12 +85,12 @@ test("the model reads ports, repairs, fragments and sentences the way the engine
   for (const bad of ["", "0", "65536", "22.5", "-1", "ssh", "2 2", "123456", "٢٢"]) assert.equal(parsePort(bad), null, bad);
   assert.equal(repairFor("The host did not accept this phone's key, so nothing connected."), "add-key");
   assert.equal(repairFor("You cancelled the sign-in, so nothing connected."), null);
-  assert.equal(droppedId("#dropped=ab%2Fcd"), "ab/cd");
-  assert.equal(droppedId("#dropped=%E0%A4%A"), null);
-  assert.equal(droppedId("#other=1"), null);
   assert.equal(switchId("#switch=bb22"), "bb22");
   assert.equal(switchId("#switch=%E0%A4%A"), null);
-  assert.equal(switchId("#dropped=bb22"), null);
+  assert.equal(switchId("#other=bb22"), null);
+  assert.equal(switchId("#switch=bb22&name=Work%20Remote"), "bb22");
+  assert.equal(switchName("#switch=bb22&name=Work%20Remote"), "Work Remote");
+  assert.equal(switchName("#switch=bb22"), null);
 });
 
 test("a code is shown as two groups of three digits and read digit by digit", () => {
@@ -359,14 +358,6 @@ test("a failed Make new key shows its sentence and puts focus back on the key bu
   assert.ok(page.visibleText().includes("The phone's key could not be made."));
 });
 
-test("a dropped connection shows its banner and focuses that remote's Connect", async () => {
-  const page = setup({ hosts: [home, work], fragment: "#dropped=bb22" });
-  await page.view.ready;
-  assert.ok(page.visibleText().includes(droppedText("Work Remote")));
-  assert.equal(page.fake.activeElement, page.rowButton("Work Remote", "Connect to Work Remote"));
-  assert.equal(page.spoken.at(-1), droppedText("Work Remote"));
-});
-
 test("arriving with a switch fragment connects that remote at once, as if its Connect were tapped", async () => {
   const page = setup({ hosts: [home, work], fragment: "#switch=bb22" });
   await page.view.ready;
@@ -383,11 +374,38 @@ test("a switch fragment that arrives later connects too, and one for a remote th
   assert.deepEqual(page.calls.filter(([name]) => name === "connect"), [["connect", "aa11"]]);
 });
 
-test("a drop for a remote that is gone still says so without moving focus", async () => {
-  const page = setup({ hosts: [home], fragment: "#dropped=zz99" });
+test("a switch covers the page with the remote's name from the first paint and keeps it while the connect runs", async () => {
+  let finish: () => void = () => undefined;
+  const page = setup({ hosts: [home, work], fragment: "#switch=bb22&name=Work%20Remote", overrides: { connect: () => new Promise<void>((resolve) => (finish = resolve)) } });
+  assert.ok(page.visibleText().includes("Connecting to Work Remote"));
   await page.view.ready;
-  assert.ok(page.visibleText().includes(droppedText("the remote")));
-  assert.equal(page.fake.activeElement, null);
+  await page.settle();
+  assert.ok(page.visibleText().includes("Connecting to Work Remote"));
+  finish();
+  await page.settle();
+  assert.ok(page.visibleText().includes("Connecting to Work Remote"));
+});
+
+test("a switch that fails lifts the cover and shows the error on the list", async () => {
+  const page = setup({ hosts: [home, work], fragment: "#switch=bb22&name=Work%20Remote", overrides: { connect: async () => Promise.reject(new Error("Could not connect to Work Remote: the host is down")) } });
+  await page.view.ready;
+  await page.settle();
+  assert.ok(!page.visibleText().includes("Connecting to Work Remote"));
+  assert.ok(page.spoken.at(-1)?.includes("the host is down"));
+});
+
+test("a switch for a remote that is gone lifts the cover", async () => {
+  const page = setup({ hosts: [home], fragment: "#switch=zz99&name=Gone" });
+  assert.ok(page.visibleText().includes("Connecting to Gone"));
+  await page.view.ready;
+  assert.ok(!page.visibleText().includes("Connecting to Gone"));
+});
+
+test("a switch without a name falls back to the saved name once the list is in", async () => {
+  const page = setup({ hosts: [home, work] });
+  await page.view.ready;
+  page.view.arrived("#switch=bb22");
+  assert.ok(page.visibleText().includes("Connecting to Work Remote"));
 });
 
 test("no web address with a session token ever shows, whatever the flow", async () => {
@@ -437,7 +455,7 @@ test("Pair again says it is connecting once, then shows the number in two groups
   await page.settle();
   assert.deepEqual(page.calls, [["pairBegin", "aa11"]]);
   assert.ok((pair as TestElement).disabled);
-  assert.ok(page.visibleText().includes(pairingText("Home Remote")));
+  assert.ok(!page.visibleText().includes(pairingText("Home Remote")));
   assert.deepEqual(page.spoken, [pairingText("Home Remote")]);
 
   reveal("482913");
@@ -464,14 +482,13 @@ test("Same number sends match true, says it is waiting once, then shows the remo
   page.rowButton("Home Remote", "Same number").fire("click");
   await page.settle();
   assert.deepEqual(page.calls, [["pairBegin", "aa11"], ["pairFinish", true]]);
-  assert.ok(page.visibleText().includes(PAIR_WAITING));
+  assert.ok(!page.visibleText().includes(PAIR_WAITING));
   assert.equal(page.spoken.filter((text) => text === PAIR_WAITING).length, 1);
   assert.ok((page.rowButton("Home Remote", "Same number") as TestElement).disabled);
 
   finish("Added. Tap Connect.");
   await page.settle();
-  assert.ok(page.visibleText().includes("Added. Tap Connect."));
-  assert.ok(!page.visibleText().includes(PAIR_WAITING));
+  assert.ok(!page.visibleText().includes("Added. Tap Connect."));
   assert.equal(page.spoken.filter((text) => text === "Added. Tap Connect.").length, 1);
   assert.ok(!page.status("Home Remote").checkVisibility());
   assert.equal(page.fake.activeElement, page.rowButton("Home Remote", "Connect to Home Remote"));

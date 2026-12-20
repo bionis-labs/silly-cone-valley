@@ -7,6 +7,8 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
@@ -53,11 +55,14 @@ public class KeyVault {
     private static final int DEFAULT_WINDOW = 28800;
     private static final String UNLOCK_TITLE = "Unlock Silly-Cone Valley";
     private static final String NAME = "Silly-Cone Valley";
+    private static final String RECONNECTING = "Reconnecting";
+    private static final long COVER_DELAY_MS = 600;
     private static final String UNLOCK = "Unlock";
     private static final String CANCEL = "Cancel";
     private static final String REMOTES_BRIDGE = "scvRemotes";
     private static final String SWITCH_TITLE = "Switch remote";
     private static final String SWITCH_FRAGMENT = "#switch=";
+    private static final String SWITCH_NAME = "&name=";
 
     private static volatile boolean engineShown;
     private static volatile String engineHost = "";
@@ -68,7 +73,10 @@ public class KeyVault {
     private final SharedPreferences prefs;
     private final OnBackPressedCallback backToApp;
     private final OnBackPressedCallback backWhileLocked;
+    private final Handler ui = new Handler(Looper.getMainLooper());
     private View lockScreen;
+    private View reconnectCover;
+    private Runnable coverPending;
     private volatile JSONArray remotes = new JSONArray();
     private volatile String openRemote = "";
     private boolean prompting;
@@ -148,6 +156,21 @@ public class KeyVault {
         return ok("");
     }
 
+    public String reconnecting(String nameBase64) {
+        String name = text(nameBase64);
+        activity.runOnUiThread(() -> {
+            hideReconnectCover();
+            coverPending = () -> showReconnectCover(name.isEmpty() ? RECONNECTING : RECONNECTING + " to " + name);
+            ui.postDelayed(coverPending, COVER_DELAY_MS);
+        });
+        return ok("");
+    }
+
+    public String reconnected() {
+        activity.runOnUiThread(this::hideReconnectCover);
+        return ok("");
+    }
+
     public String setRemotes(String listBase64, String currentBase64) {
         try {
             remotes = new JSONArray(text(listBase64));
@@ -207,8 +230,33 @@ public class KeyVault {
         }
     }
 
+    private void showReconnectCover(String text) {
+        coverPending = null;
+        if (lockScreen != null && lockScreen.getVisibility() == View.VISIBLE) {
+            return;
+        }
+        reconnectCover = LockScreen.connecting(activity, isNight(), text);
+        activity.addContentView(reconnectCover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void hideReconnectCover() {
+        if (coverPending != null) {
+            ui.removeCallbacks(coverPending);
+            coverPending = null;
+        }
+        if (reconnectCover != null) {
+            ((ViewGroup) reconnectCover.getParent()).removeView(reconnectCover);
+            reconnectCover = null;
+        }
+    }
+
+    private boolean isNight() {
+        return (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     private void load(String url, boolean bridges) {
         activity.runOnUiThread(() -> {
+            hideReconnectCover();
             if (bridges) {
                 webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), "wails");
                 webView.removeJavascriptInterface(REMOTES_BRIDGE);
@@ -238,7 +286,7 @@ public class KeyVault {
         try {
             int open = indexOfOpenRemote();
             if (remotes.length() == 2) {
-                switchTo(remotes.getJSONObject(open == 0 ? 1 : 0).getString("id"));
+                switchTo(remotes.getJSONObject(open == 0 ? 1 : 0));
                 return;
             }
             String[] names = new String[remotes.length()];
@@ -262,7 +310,7 @@ public class KeyVault {
 
     private void chooseRemoteAt(int index) {
         try {
-            switchTo(remotes.getJSONObject(index).getString("id"));
+            switchTo(remotes.getJSONObject(index));
         } catch (JSONException e) {
             Log.e(TAG, "the remotes list is unreadable", e);
         }
@@ -277,8 +325,8 @@ public class KeyVault {
         return -1;
     }
 
-    private void switchTo(String id) {
-        load(APP_URL + SWITCH_FRAGMENT + Uri.encode(id), true);
+    private void switchTo(JSONObject remote) throws JSONException {
+        load(APP_URL + SWITCH_FRAGMENT + Uri.encode(remote.getString("id")) + SWITCH_NAME + Uri.encode(remote.getString("name")), true);
     }
 
     private static byte[] sign(PrivateKey key, byte[] data) throws Exception {
@@ -373,9 +421,7 @@ public class KeyVault {
         if (lockScreen != null) {
             ((ViewGroup) lockScreen.getParent()).removeView(lockScreen);
         }
-        boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
-        lockScreen = LockScreen.build(activity, night, NAME, UNLOCK, v -> askFingerprint());
+        lockScreen = LockScreen.build(activity, isNight(), NAME, UNLOCK, v -> askFingerprint());
         activity.addContentView(lockScreen, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         backWhileLocked.setEnabled(true);

@@ -22,4 +22,6 @@ type RemoteChoice struct {
 type Navigator interface {
 	Navigate(url string, bridges bool) error
 	Remotes(choices []RemoteChoice, current string) error
+	Reconnecting(name string) error
+	Reconnected() error
 }

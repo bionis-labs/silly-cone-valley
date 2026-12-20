@@ -275,6 +275,16 @@ main > section > .crumb + .page-head { margin-top: 0.5rem; }
   border-radius: 2px;
 }
 .banner[hidden] { display: none; }
+.connecting-cover { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 1.5rem; color: var(--text); background: var(--bg); }
+.connecting-cover[hidden] { display: none; }
+.cover-mark { width: 5.5rem; height: 5.5rem; }
+.cover-mark .body { fill: #ff8a1f; }
+.cover-mark .rim { fill: #ff9d43; }
+.cover-mark .band { fill: #dbdbdb; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cover-mark .band { fill: #ffffff; } }
+:root[data-theme="dark"] .cover-mark .band { fill: #ffffff; }
+.cover-text { margin: 0; font-size: 1.0625rem; font-weight: 650; text-align: center; overflow-wrap: anywhere; }
+
 .banner button { margin-top: 0.5rem; }
 .banner .actions button { margin-top: 0; }
 
@@ -2393,6 +2403,7 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 @keyframes holo-pulse { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: no-preference) {
   .status[data-state="connecting"]::before, .status[data-state="reconnecting"]::before { animation: pulse var(--t-loop) ease-in-out infinite; }
+  .cover-mark { animation: pulse var(--t-loop) ease-in-out infinite; }
   .status[data-state="live"]::before { animation: breathe var(--t-breathe) ease-in-out infinite; }
   .count[data-tick="a"] { animation: tick-a var(--t-base) var(--pixel), ring var(--t-slow) var(--pixel) 2; }
   .count[data-tick="b"] { animation: tick-b var(--t-base) var(--pixel), ring var(--t-slow) var(--pixel) 2; }
@@ -2435,6 +2446,7 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 }
 :root[data-motion="full"] .status[data-state="connecting"]::before, :root[data-motion="full"] .status[data-state="reconnecting"]::before { animation: pulse var(--t-loop) ease-in-out infinite; }
 :root[data-motion="full"] .status[data-state="live"]::before { animation: breathe var(--t-breathe) ease-in-out infinite; }
+:root[data-motion="full"] .cover-mark { animation: pulse var(--t-loop) ease-in-out infinite; }
 :root[data-motion="full"] .count[data-tick="a"] { animation: tick-a var(--t-base) var(--pixel), ring var(--t-slow) var(--pixel) 2; }
 :root[data-motion="full"] .count[data-tick="b"] { animation: tick-b var(--t-base) var(--pixel), ring var(--t-slow) var(--pixel) 2; }
 :root[data-motion="full"] .page-number dd[data-tick] { animation: tick-a var(--t-base) var(--pixel); }

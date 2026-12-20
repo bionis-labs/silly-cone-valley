@@ -40,27 +40,8 @@ final class LockScreen {
     static View build(Context context, boolean night, String name, String unlock, View.OnClickListener onUnlock) {
         float dp = context.getResources().getDisplayMetrics().density;
 
-        View mark = new View(context) {
-            private final Paint paint = new Paint();
-
-            @Override
-            protected void onDraw(Canvas canvas) {
-                float unit = getWidth() / 256f;
-                for (int[] rect : MARK) {
-                    paint.setColor(rect[0] == BAND ? (night ? Color.WHITE : 0xFFDBDBDB) : rect[0]);
-                    canvas.drawRect(rect[1] * unit, rect[2] * unit, (rect[1] + rect[3]) * unit, (rect[2] + rect[4]) * unit, paint);
-                }
-            }
-        };
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-
-        TextView title = new TextView(context);
-        title.setText(name);
-        title.setTextColor(night ? 0xFFE4F0FF : 0xFF0D1F35);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        title.setLetterSpacing(-0.02f);
-        title.setGravity(Gravity.CENTER);
+        View mark = mark(context, night);
+        TextView title = title(context, night, name, 24);
 
         PixelButton button = new PixelButton(context, dp);
         button.setText(unlock);
@@ -90,6 +71,51 @@ final class LockScreen {
         screen.addView(top, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         screen.addView(new View(context), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         return screen;
+    }
+
+    static View connecting(Context context, boolean night, String text) {
+        float dp = context.getResources().getDisplayMetrics().density;
+        int markSize = Math.round(88 * dp);
+        TextView title = title(context, night, text, 17);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER);
+        column.setBackgroundColor(night ? 0xFF060C14 : 0xFFF4F8FD);
+        column.setClickable(true);
+        column.setFocusable(true);
+        column.addView(mark(context, night), new LinearLayout.LayoutParams(markSize, markSize));
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = Math.round(20 * dp);
+        column.addView(title, titleParams);
+        return column;
+    }
+
+    private static View mark(Context context, boolean night) {
+        View mark = new View(context) {
+            private final Paint paint = new Paint();
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                float unit = getWidth() / 256f;
+                for (int[] rect : MARK) {
+                    paint.setColor(rect[0] == BAND ? (night ? Color.WHITE : 0xFFDBDBDB) : rect[0]);
+                    canvas.drawRect(rect[1] * unit, rect[2] * unit, (rect[1] + rect[3]) * unit, (rect[2] + rect[4]) * unit, paint);
+                }
+            }
+        };
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return mark;
+    }
+
+    private static TextView title(Context context, boolean night, String text, int sp) {
+        TextView title = new TextView(context);
+        title.setText(text);
+        title.setTextColor(night ? 0xFFE4F0FF : 0xFF0D1F35);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title.setLetterSpacing(-0.02f);
+        title.setGravity(Gravity.CENTER);
+        return title;
     }
 
     private static final class PixelButton extends Button {

@@ -21,6 +21,10 @@ type recordedNavigator struct{ urls []string }
 
 func (n *recordedNavigator) Remotes([]mobile.RemoteChoice, string) error { return nil }
 
+func (n *recordedNavigator) Reconnecting(string) error { return nil }
+
+func (n *recordedNavigator) Reconnected() error { return nil }
+
 func (n *recordedNavigator) Navigate(url string, _ bool) error {
 	n.urls = append(n.urls, url)
 	return nil
@@ -59,10 +63,9 @@ func TestLatePins_RefuseUntilTheServiceIsSet(t *testing.T) {
 	require.ErrorIs(t, pins.Pin(context.Background(), "aa", "ssh-ed25519 SHA256:x"), errNotReady)
 }
 
-func TestDroppedURL_NamesTheHostInTheFragment(t *testing.T) {
+func TestStartURL_IsTheShellPageWithNoNoticeInIt(t *testing.T) {
 	t.Parallel()
-	require.Equal(t, "https://wails.localhost/#dropped=0a1b2c", droppedURL("0a1b2c"))
-	require.Equal(t, "https://wails.localhost/#dropped=a%2Fb%23c", droppedURL("a/b#c"))
+	require.Equal(t, "https://wails.localhost/", startURL)
 }
 
 func read(t *testing.T, path string) string {
@@ -113,7 +116,7 @@ func TestTheGoSideCallsOnlyMethodsTheJavaVaultHas(t *testing.T) {
 	t.Parallel()
 	java := read(t, "android/KeyVault.java")
 	goSide := read(t, "../../drivers/mobile/vault_android.go")
-	calls := regexp.MustCompile(`(?:callJava\(|askJava\(ctx, )"(\w+)"`).FindAllStringSubmatch(goSide, -1)
+	calls := regexp.MustCompile(`(?:callJava\(|callReady\(|askJava\(ctx, )"(\w+)"`).FindAllStringSubmatch(goSide, -1)
 	require.NotEmpty(t, calls)
 	for _, call := range calls {
 		require.Contains(t, java, "public String "+call[1]+"(", call[1])

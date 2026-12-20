@@ -24,6 +24,10 @@ func (n *windowNavigator) bind(window *application.WebviewWindow) { n.window.Sto
 
 func (n *windowNavigator) Remotes([]mobile.RemoteChoice, string) error { return nil }
 
+func (n *windowNavigator) Reconnecting(string) error { return nil }
+
+func (n *windowNavigator) Reconnected() error { return nil }
+
 func (n *windowNavigator) Navigate(target string, _ bool) error {
 	window := n.window.Load()
 	if window == nil {

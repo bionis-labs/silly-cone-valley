@@ -137,17 +137,13 @@ func (AndroidVault) Reset(ctx context.Context) error {
 
 type AndroidNavigator struct{}
 
-func (AndroidNavigator) Remotes(choices []RemoteChoice, current string) error {
+func callReady(name string, args ...string) error {
 	select {
 	case <-javaReady:
 	default:
 		return errNoActivity
 	}
-	list, err := json.Marshal(choices)
-	if err != nil {
-		return err
-	}
-	text, err := callJava("setRemotes", encoded(string(list)), encoded(current))
+	text, err := callJava(name, args...)
 	if err != nil {
 		return err
 	}
@@ -155,22 +151,28 @@ func (AndroidNavigator) Remotes(choices []RemoteChoice, current string) error {
 	return err
 }
 
+func (AndroidNavigator) Remotes(choices []RemoteChoice, current string) error {
+	list, err := json.Marshal(choices)
+	if err != nil {
+		return err
+	}
+	return callReady("setRemotes", encoded(string(list)), encoded(current))
+}
+
+func (AndroidNavigator) Reconnecting(name string) error {
+	return callReady("reconnecting", encoded(name))
+}
+
+func (AndroidNavigator) Reconnected() error {
+	return callReady("reconnected")
+}
+
 var _ Navigator = AndroidNavigator{}
 
 func (AndroidNavigator) Navigate(url string, bridges bool) error {
-	select {
-	case <-javaReady:
-	default:
-		return errNoActivity
-	}
 	flag := "0"
 	if bridges {
 		flag = "1"
 	}
-	text, err := callJava("navigate", encoded(url), flag)
-	if err != nil {
-		return err
-	}
-	_, err = decodeReply(text)
-	return err
+	return callReady("navigate", encoded(url), flag)
 }

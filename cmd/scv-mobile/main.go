@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"log"
-	"net/url"
 	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -48,9 +47,7 @@ func (p *latePins) Pin(ctx context.Context, id domain.HostID, pin string) error 
 	return service.Pin(ctx, id, pin)
 }
 
-func droppedURL(id domain.HostID) string {
-	return "https://" + appHost + "/#dropped=" + url.QueryEscape(id.String())
-}
+const startURL = "https://" + appHost + "/"
 
 func wire(p platform) *mobile.Service {
 	hosts := mobile.NewHostFile(p.dir)
@@ -60,7 +57,7 @@ func wire(p platform) *mobile.Service {
 	service := connect.New(hosts, link, mobilelink.NewPairingVault(p.vault), mobilelink.NewPairer())
 	pins.service.Store(service)
 	connector := mobilelink.NewMobileConnector(service, hosts)
-	keeper = mobile.NewKeeper(context.Background(), connector, p.nav, droppedURL)
+	keeper = mobile.NewKeeper(context.Background(), connector, p.nav, startURL)
 	return mobile.NewService(connector, p.nav, p.vault, keeper)
 }
 

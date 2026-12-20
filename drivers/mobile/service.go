@@ -127,27 +127,32 @@ func (s *Service) Connect(id string) error {
 	if err != nil {
 		return err
 	}
-	s.offerRemotes(id)
+	name := s.offerRemotes(id)
 	if s.nav.Navigate(pageURL, false) != nil {
 		return errNavigate
 	}
-	s.keeper.Opened(domain.HostID(id), pageURL)
+	s.keeper.Opened(domain.HostID(id), name, pageURL)
 	return nil
 }
 
-func (s *Service) offerRemotes(current string) {
+func (s *Service) offerRemotes(current string) string {
 	saved, err := s.connector.List(s.lifetime)
 	if err != nil {
 		slog.Warn("mobile: the remotes for the quick switch could not be listed", "error", err)
-		return
+		return ""
 	}
 	choices := make([]RemoteChoice, 0, len(saved))
+	name := ""
 	for _, h := range saved {
 		choices = append(choices, RemoteChoice{ID: h.ID().String(), Name: h.Name()})
+		if h.ID().String() == current {
+			name = h.Name()
+		}
 	}
 	if err := s.nav.Remotes(choices, current); err != nil {
 		slog.Warn("mobile: the remotes for the quick switch were not handed to the app", "error", err)
 	}
+	return name
 }
 
 func (s *Service) LockWindow() (int, error) {

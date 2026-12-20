@@ -88,6 +88,10 @@ func (n *fakeNavigator) Remotes(choices []RemoteChoice, current string) error {
 	return nil
 }
 
+func (n *fakeNavigator) Reconnecting(string) error { return nil }
+
+func (n *fakeNavigator) Reconnected() error { return nil }
+
 func (n *fakeNavigator) Navigate(url string, bridges bool) error {
 	*n.events = append(*n.events, "navigate")
 	n.calls = append(n.calls, url)
@@ -108,7 +112,7 @@ func newWorld() world {
 	vault := NewFakeVault()
 	connector := &fakeConnector{vault: vault, events: events}
 	nav := &fakeNavigator{events: events}
-	keeper := NewKeeper(context.Background(), connector, nav, func(id domain.HostID) string { return "dropped:" + id.String() })
+	keeper := NewKeeper(context.Background(), connector, nav, startPage)
 	return world{connector: connector, nav: nav, vault: vault, events: events, service: NewService(connector, nav, vault, keeper)}
 }
 

@@ -1,3 +1,4 @@
+import { createConnectingCover } from "../connectingcover.ts";
 import { h, iconButton } from "../dom.ts";
 import { pixelIcon } from "../pixelsvg.ts";
 
@@ -53,26 +54,26 @@ export const addressLine = (host: Host): string => `${host.user}@${host.address}
 
 export const removeAsk = (host: Host): string => `Remove ${host.name}?`;
 
-export const droppedText = (name: string): string => `The connection to ${name} dropped. Connect again to continue.`;
-
 export function repairFor(sentence: string): Repair {
   if (sentence.startsWith(KEY_NOT_ACCEPTED)) return "add-key";
   return null;
 }
 
-function idIn(fragment: string, key: string): string | null {
-  const id = new RegExp(`^#${key}=(.+)$`).exec(fragment)?.[1];
-  if (id === undefined) return null;
+function valueIn(fragment: string, pattern: RegExp): string | null {
+  const value = pattern.exec(fragment)?.[1];
+  if (value === undefined) return null;
   try {
-    return decodeURIComponent(id);
+    return decodeURIComponent(value);
   } catch {
     return null;
   }
 }
 
-export const droppedId = (fragment: string): string | null => idIn(fragment, "dropped");
+const idIn = (fragment: string, key: string): string | null => valueIn(fragment, new RegExp(`^#${key}=([^&]+)`));
 
 export const switchId = (fragment: string): string | null => idIn(fragment, "switch");
+
+export const switchName = (fragment: string): string | null => valueIn(fragment, /&name=([^&]+)/);
 
 const WAILS_WRAPPERS = ["Binding call failed: ", "Bound method returned an error: ", "failed to call binding: "];
 
@@ -90,11 +91,6 @@ function setNote(note: HTMLElement, text: string, tone: Tone = "hint") {
   note.textContent = text;
   note.className = tone === "error" ? "field-error" : "hint";
   note.hidden = text === "";
-}
-
-function setBanner(banner: HTMLElement, text: string) {
-  banner.textContent = text;
-  banner.hidden = text === "";
 }
 
 export type Deps = {
@@ -119,10 +115,11 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
   };
 
   const title = h("h1", { tabindex: "-1" }, "Silly-Cone Valley");
-  const banner = h("p", { class: "banner", hidden: true });
   const hostsError = h("p", { class: "field-error", hidden: true });
   const empty = h("p", { class: "hint", hidden: true }, NO_REMOTES);
   const list = h("ul", { class: "rows", "aria-labelledby": "hosts-heading" });
+  const cover = createConnectingCover();
+  if (switchId(fragment) !== null) cover.show(switchName(fragment));
 
   function lockPairs(active: boolean) {
     pairingActive = active;
@@ -186,7 +183,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       pairing.hidden = true;
       same.disabled = false;
       different.disabled = false;
-      say(sentence, tone);
+      say(tone === "error" ? sentence : "", tone);
       announce(sentence);
       setBusy(false);
       lockPairs(false);
@@ -214,7 +211,6 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       lockPairs(true);
       emphasizePair(false);
       closeEdit();
-      say(pairingText(host.name));
       announce(pairingText(host.name));
       let code: string;
       try {
@@ -231,7 +227,6 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       same.disabled = true;
       different.disabled = true;
       if (match) {
-        say(PAIR_WAITING);
         announce(PAIR_WAITING);
       }
       let sentence: string;
@@ -255,6 +250,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
         const sentence = sentenceOf(error);
         say(sentence, "error");
         announce(sentence);
+        cover.hide();
         setBusy(false);
         connect.focus();
         const repair = repairFor(sentence);
@@ -471,32 +467,23 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     makeKey.disabled = false;
   });
 
-  function dropped(next: string) {
-    const id = droppedId(next);
-    if (id === null) return;
-    const host = known.get(id);
-    const text = droppedText(host?.name ?? "the remote");
-    setBanner(banner, text);
-    announce(text);
-    remotes.get(id)?.connect.focus();
-  }
-
   function switchTo(next: string) {
     const id = switchId(next);
     if (id === null) return;
-    remotes.get(id)?.connect.click();
-  }
-
-  function arrived(next: string) {
-    dropped(next);
-    switchTo(next);
+    const row = remotes.get(id);
+    if (row === undefined) {
+      cover.hide();
+      return;
+    }
+    cover.show(switchName(next) ?? known.get(id)?.name ?? null);
+    row.connect.click();
   }
 
   root.append(
+    cover.node,
     h(
       "section",
       {},
-      banner,
       title,
       h("h2", { id: "hosts-heading", class: "section-title" }, "Remotes"),
       empty,
@@ -519,10 +506,10 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       setNote(hostsError, sentence, "error");
       announce(sentence);
     }
-    arrived(fragment);
+    switchTo(fragment);
     currentWindow = await api.lockWindow().catch(() => DEFAULT_LOCK_WINDOW);
     windowSelect.value = String(currentWindow);
   }
 
-  return { ready: load(), arrived };
+  return { ready: load(), arrived: switchTo };
 }

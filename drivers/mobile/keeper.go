@@ -15,30 +15,31 @@ type Keeper struct {
 	connector reconnector
 	nav       Navigator
 	lifetime  context.Context
-	dropPage  func(domain.HostID) string
+	startPage string
 
 	mu      sync.Mutex
 	active  domain.HostID
+	name    string
 	page    string
 	wanted  bool
 	busy    bool
 	running sync.WaitGroup
 }
 
-func NewKeeper(lifetime context.Context, connector reconnector, nav Navigator, dropPage func(domain.HostID) string) *Keeper {
-	return &Keeper{connector: connector, nav: nav, lifetime: lifetime, dropPage: dropPage}
+func NewKeeper(lifetime context.Context, connector reconnector, nav Navigator, startPage string) *Keeper {
+	return &Keeper{connector: connector, nav: nav, lifetime: lifetime, startPage: startPage}
 }
 
-func (k *Keeper) Opened(id domain.HostID, page string) {
+func (k *Keeper) Opened(id domain.HostID, name, page string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.active, k.page, k.wanted = id, page, false
+	k.active, k.name, k.page, k.wanted = id, name, page, false
 }
 
 func (k *Keeper) Closed() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.active, k.page, k.wanted = "", "", false
+	k.active, k.name, k.page, k.wanted = "", "", "", false
 }
 
 func (k *Keeper) Dropped(id domain.HostID) {
@@ -56,13 +57,14 @@ func (k *Keeper) settle() {
 		return
 	}
 	k.busy = true
-	id := k.active
+	id, name := k.active, k.name
 	k.running.Add(1)
-	go k.reconnect(id)
+	go k.reconnect(id, name)
 }
 
-func (k *Keeper) reconnect(id domain.HostID) {
+func (k *Keeper) reconnect(id domain.HostID, name string) {
 	defer k.running.Done()
+	_ = k.nav.Reconnecting(name)
 	ctx, cancel := context.WithTimeout(k.lifetime, connectLimit)
 	defer cancel()
 	page, err := k.connector.Connect(ctx, id)
@@ -71,6 +73,7 @@ func (k *Keeper) reconnect(id domain.HostID) {
 	k.busy = false
 	if k.active != id {
 		k.mu.Unlock()
+		_ = k.nav.Reconnected()
 		return
 	}
 	k.wanted = false
@@ -82,8 +85,10 @@ func (k *Keeper) reconnect(id domain.HostID) {
 
 	switch {
 	case err != nil:
-		_ = k.nav.Navigate(k.dropPage(id), true)
+		_ = k.nav.Navigate(k.startPage, true)
 	case reopen:
 		_ = k.nav.Navigate(page, false)
+	default:
+		_ = k.nav.Reconnected()
 	}
 }
