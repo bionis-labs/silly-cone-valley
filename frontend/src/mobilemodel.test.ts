@@ -79,6 +79,7 @@ test("an empty roster has no rows", () => {
 test("the tab bar has Inbox, Floor, the host in the middle, Work and More, and no host tab when nobody is host", () => {
   assert.deepEqual(tabsOf("erlich", 3, "Erlich").map((tab) => [tab.id, tab.label, tab.href, tab.count]), [["inbox", "Inbox", "#/inbox", 3], ["floor", "Floor", "#/floor", 0], ["host", "Erlich", "#/talk/erlich", 0], ["work", "Work", "#/work/goals", 0], ["more", "More", "#/more", 0]]);
   assert.deepEqual(tabsOf("", 0).map((tab) => tab.id), ["inbox", "floor", "work", "more"]);
+  assert.deepEqual(tabsOf("", 0, "Host", false).map((tab) => [tab.id, tab.href, tab.icon]), [["inbox", "#/inbox", "inbox"], ["floor", "#/floor", "floor"], ["host", "#/floor", null], ["work", "#/work/goals", "tasks"], ["more", "#/more", "more"]], "before the roster arrives the host's place is held, so the other tabs keep their size");
   assert.deepEqual(tabsOf("erlich", 0).map((tab) => tab.icon), ["inbox", "floor", null, "tasks", "more"]);
 });
 

@@ -9,7 +9,7 @@ import { browserMotion, type MotionEnv } from "./motion.ts";
 export function createPresenceBust(store: Store, personaId: string, motion: MotionEnv = browserMotion()) {
   const face = h("span", { class: "presence-face" });
   const word = h("span", { class: "presence-word" });
-  const node = h("div", { class: "presence", "aria-hidden": "true", hidden: true }, face, word);
+  const node = h("div", { class: "presence", "aria-hidden": "true" }, face, word);
   let presence: Presence | null = null;
   let shown = "";
   let tick = 0;
@@ -40,7 +40,7 @@ export function createPresenceBust(store: Store, personaId: string, motion: Moti
   function update() {
     if (closed) return;
     presence = presenceOf(floorViewOf(store, showPack, Date.now()), personaId, showPack);
-    node.hidden = presence === null;
+    node.hidden = presence === null && store.roster.length > 0;
     const key = JSON.stringify([presence?.kind, presence?.look, motion.allowed()]);
     if (key !== shown) {
       shown = key;

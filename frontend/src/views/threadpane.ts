@@ -258,6 +258,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const presence = options.presence === false ? null : createPresenceBust(store, personaId);
   const node = h("div", { class: "thread", "data-drop-persona": personaId }, frame, jump, empty, options.suggestionsOutside ? null : suggestions, chips.node, h("div", { class: "composer-row" }, presence?.node ?? null, composer.form));
 
+  presence?.update();
   let thread: Thread | null = null;
   let shown = "";
   let notFound = false;

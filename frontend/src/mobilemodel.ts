@@ -93,10 +93,10 @@ export const resolveRoute = (route: MobileRoute, known: ReadonlySet<string> | nu
 export const rowsOf = (view: FloorView): PersonRow[] =>
   tilesOf(view).map((tile) => ({ id: tile.id, name: tile.name, look: tile.look, state: tile.state, word: tile.word, line: tile.line, needsYou: tile.state === "needs_you", href: routeHref("talk", tile.id) }));
 
-export const tabsOf = (hostId: string, needs: number, hostName = "Host"): Tab[] => [
+export const tabsOf = (hostId: string, needs: number, hostName = "Host", loaded = true): Tab[] => [
   { id: "inbox", label: "Inbox", href: routeHref("inbox"), count: needs, icon: "inbox" },
   { id: "floor", label: "Floor", href: routeHref("floor"), count: 0, icon: "floor" },
-  ...(hostId === "" ? [] : [{ id: "host" as const, label: hostName, href: routeHref("talk", hostId), count: 0, icon: null }]),
+  ...(hostId === "" && loaded ? [] : [{ id: "host" as const, label: hostName, href: hostId === "" ? routeHref("floor") : routeHref("talk", hostId), count: 0, icon: null }]),
   { id: "work", label: "Work", href: routeHref("work"), count: 0, icon: "tasks" },
   { id: "more", label: "More", href: routeHref("more"), count: 0, icon: "more" },
 ];

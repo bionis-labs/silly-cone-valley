@@ -133,14 +133,15 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
 
   const showTabs = (route: MobileRoute) => {
     const hostId = store.hostId();
-    const list = tabsOf(hostId, tabCounts(store).inbox, store.hostName());
+    const loaded = store.desk !== null;
+    const list = tabsOf(hostId, tabCounts(store).inbox, store.hostName(), loaded);
     const key = list.map((tab) => `${tab.id}=${tab.href}`).join(" ");
     if (key !== tabKey) {
       tabKey = key;
       views = list.map(tabView);
       tabs.replaceChildren(...views.map((view) => view.link));
     }
-    const active = currentTab(route, hostId);
+    const active = !loaded && hostId === "" && (route.screen === "talk" || route.screen === "person") ? "" : currentTab(route, hostId);
     for (const [index, view] of views.entries()) {
       if (view.face !== null) {
         const host = store.personaOf(hostId);

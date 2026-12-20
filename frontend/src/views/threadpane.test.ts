@@ -141,6 +141,22 @@ test("with mobile on the thread has no minimap, and by default it has one; the p
   assert.deepEqual(await shown(), { minimap: 2, presence: 1 });
 });
 
+test("the presence column holds its place from the first frame, drawn before the thread has loaded, and a persona the roster does not know has none", async () => {
+  page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: threadOf([]) }) });
+  const column = (store: Store, personaId: string) => {
+    const pane = createThreadPane(store, personaId, { composerId: "c", render: () => pane.paint(), announceHolds: false, mobile: true });
+    const node = pane.node.find("div").filter((candidate) => candidate.className === "presence")[0]!;
+    const seen = { hidden: node.hidden, drawn: node.find("span").some((span) => span.className === "presence-word" && span.textContent !== "") };
+    pane.close();
+    return seen;
+  };
+  const known = new Store();
+  known.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  assert.deepEqual(column(known, "dinesh"), { hidden: false, drawn: true });
+  assert.deepEqual(column(known, "nobody"), { hidden: true, drawn: false });
+  assert.deepEqual(column(new Store(), "dinesh"), { hidden: false, drawn: false });
+});
+
 test("a goal a colleague asked the host for names who asked and starts on the project they were working in, and one with no project waits for the owner to pick one", async () => {
   const thread = { ...threadOf([]), persona_id: "erlich", role: "host", suggestions: [{ id: "s1", brief: "Redo the header", at: null, from: "dinesh", project_id: "p2" }, { id: "s2", brief: "Add a logo", at: null }] };
   page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: thread }) });
