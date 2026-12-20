@@ -343,7 +343,7 @@ func TestPair_AbandonedSessionsAreCancelledSoNoGoroutineOrSocketIsLeft(t *testin
 		"disconnect all": func(w world, _ domain.SavedHost) { w.svc.DisconnectAll() },
 		"pair cancel":    func(w world, _ domain.SavedHost) { w.svc.PairCancel() },
 		"pair again": func(w world, _ domain.SavedHost) {
-			require.NoError(t, w.svc.PairAgain(context.Background(), domain.DefaultKeyWindow))
+			require.NoError(t, w.svc.PairAgain(context.Background()))
 		},
 		"remove host": func(w world, home domain.SavedHost) {
 			require.NoError(t, w.svc.RemoveHost(context.Background(), home.ID()))

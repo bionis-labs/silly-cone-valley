@@ -54,8 +54,8 @@ func (f *fakeConnector) Connect(context.Context, domain.HostID) (string, error) 
 	return pageURL, nil
 }
 
-func (f *fakeConnector) PairAgain(ctx context.Context, window domain.KeyWindow) error {
-	return f.vault.Reset(ctx, window)
+func (f *fakeConnector) PairAgain(ctx context.Context) error {
+	return f.vault.Reset(ctx)
 }
 
 func (f *fakeConnector) PairBegin(_ context.Context, id domain.HostID) (string, error) {
@@ -73,10 +73,19 @@ func (f *fakeConnector) PairCancel() { *f.events = append(*f.events, "pair cance
 func (f *fakeConnector) DisconnectAll() { *f.events = append(*f.events, "down all") }
 
 type fakeNavigator struct {
-	err    error
-	calls  []string
-	bridge []bool
-	events *[]string
+	err     error
+	calls   []string
+	bridge  []bool
+	events  *[]string
+	offered [][]RemoteChoice
+	current []string
+}
+
+func (n *fakeNavigator) Remotes(choices []RemoteChoice, current string) error {
+	*n.events = append(*n.events, "remotes")
+	n.offered = append(n.offered, choices)
+	n.current = append(n.current, current)
+	return nil
 }
 
 func (n *fakeNavigator) Navigate(url string, bridges bool) error {
@@ -118,17 +127,38 @@ func TestService_ConnectNavigatesWithoutBridgesOnceAndOnlyAfterTheConnectorAnswe
 
 	require.Equal(t, []string{pageURL}, w.nav.calls)
 	require.Equal(t, []bool{false}, w.nav.bridge)
-	require.Equal(t, []string{"connect", "navigate"}, *w.events)
+	require.Equal(t, []string{"connect", "remotes", "navigate"}, *w.events)
+}
+
+func TestService_ConnectHandsTheAppEverySavedRemoteAndWhichOneIsOpen(t *testing.T) {
+	w := newWorld()
+	home := w.add(t, "Home Mac", "home.example")
+	work := w.add(t, "Work Mac", "work.example")
+
+	require.NoError(t, w.service.Connect(work.ID))
+
+	require.Equal(t, [][]RemoteChoice{{{ID: home.ID, Name: "Home Mac"}, {ID: work.ID, Name: "Work Mac"}}}, w.nav.offered)
+	require.Equal(t, []string{work.ID}, w.nav.current)
+}
+
+func TestService_AConnectorRefusalHandsTheAppNoRemotes(t *testing.T) {
+	w := newWorld()
+	home := w.add(t, "Home Mac", "home.example")
+	w.connector.connectErr = domain.ErrEngineNotRunning
+
+	require.Error(t, w.service.Connect(home.ID))
+
+	require.Empty(t, w.nav.offered)
 }
 
 func TestService_AConnectorRefusalNavigatesNowhereAndKeepsItsSentence(t *testing.T) {
 	w := newWorld()
 	home := w.add(t, "Home Mac", "home.example")
-	w.connector.connectErr = domain.ErrUserCancelled
+	w.connector.connectErr = domain.ErrEngineNotRunning
 
 	err := w.service.Connect(home.ID)
 
-	require.ErrorIs(t, err, domain.ErrUserCancelled)
+	require.ErrorIs(t, err, domain.ErrEngineNotRunning)
 	require.Empty(t, w.nav.calls)
 }
 
@@ -153,7 +183,7 @@ func TestService_NoResultOrErrorTheCallerSeesCarriesTheAddressTheTokenOrAKey(t *
 
 	w.nav.err = errors.New(pageURL)
 	var seen []string
-	seen = append(seen, fmt.Sprintf("%+v", home), fmt.Sprintf("%+v", w.service.Hosts()), fmt.Sprintf("%+v", w.service.KeyInvalidated()))
+	seen = append(seen, fmt.Sprintf("%+v", home), fmt.Sprintf("%+v", w.service.Hosts()))
 	seen = append(seen, w.service.Connect(home.ID).Error())
 	_, err = w.service.AddHost("Bad", "-oProxyCommand=x", 22, "alex")
 	seen = append(seen, err.Error())
@@ -186,48 +216,51 @@ func TestService_AListFailureShowsAnEmptyListNotAnError(t *testing.T) {
 	require.NotNil(t, w.service.Hosts())
 }
 
-func TestService_PairAgainAfterAnInvalidatedKeyMakesANewKeyAndKeepsTheHosts(t *testing.T) {
+func TestService_PairAgainMakesANewKeyWithoutAWindowAndKeepsTheHostsAndTheLockWindow(t *testing.T) {
 	w := newWorld()
 	w.add(t, "Home Mac", "home.example")
+	require.NoError(t, w.service.SetLockWindow(3600))
 	before, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
-	w.vault.SetMode(FakeInvalidates)
-	require.True(t, w.service.KeyInvalidated())
 
-	require.NoError(t, w.service.PairAgain(domain.DefaultKeyWindow.Seconds()))
+	require.NoError(t, w.service.PairAgain())
 
-	require.False(t, w.service.KeyInvalidated())
 	after, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.NotEqual(t, before, after)
 	require.Len(t, w.service.Hosts(), 1)
+	seconds, err := w.service.LockWindow()
+	require.NoError(t, err)
+	require.Equal(t, 3600, seconds)
 }
 
-func TestService_ANewKeyStartsAtTheEightHourWindowAndPairAgainSetsTheChosenOne(t *testing.T) {
+func TestService_TheLockWindowStartsAtEightHoursAndTheChosenOneIsKeptWithoutANewKey(t *testing.T) {
 	w := newWorld()
-	seconds, err := w.service.KeyWindow()
+	seconds, err := w.service.LockWindow()
 	require.NoError(t, err)
 	require.Equal(t, 8*3600, seconds)
-
-	require.NoError(t, w.service.PairAgain(7*24*3600))
-
-	seconds, err = w.service.KeyWindow()
-	require.NoError(t, err)
-	require.Equal(t, 7*24*3600, seconds)
-}
-
-func TestService_APairAgainWithAnUnknownWindowChangesNothing(t *testing.T) {
-	w := newWorld()
 	before, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 
-	err = w.service.PairAgain(90)
+	for _, chosen := range []int{0, 3600, 24 * 3600, 7 * 24 * 3600} {
+		require.NoError(t, w.service.SetLockWindow(chosen))
+		seconds, err = w.service.LockWindow()
+		require.NoError(t, err)
+		require.Equal(t, chosen, seconds)
+	}
 
-	require.ErrorIs(t, err, domain.ErrInvalid)
 	after, err := w.vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, before, after)
-	seconds, err := w.service.KeyWindow()
+}
+
+func TestService_AnUnknownLockWindowIsRefusedAndChangesNothing(t *testing.T) {
+	w := newWorld()
+
+	err := w.service.SetLockWindow(90)
+
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	seconds, err := w.service.LockWindow()
 	require.NoError(t, err)
 	require.Equal(t, 8*3600, seconds)
 }

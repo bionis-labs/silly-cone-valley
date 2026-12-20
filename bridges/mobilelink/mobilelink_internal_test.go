@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -60,7 +59,7 @@ func namedHost(t *testing.T, name, address string) domain.SavedHost {
 
 func TestMobileSigner_ADERSignatureBecomesOneTheSSHVerifierAccepts(t *testing.T) {
 	vault := mobile.NewFakeVault()
-	signer, err := newVaultSigner(t.Context(), vault, "Connect to Home Mac")
+	signer, err := newVaultSigner(t.Context(), vault)
 	require.NoError(t, err)
 
 	signature, err := signer.Sign(t.Context(), []byte("session data"))
@@ -71,77 +70,26 @@ func TestMobileSigner_ADERSignatureBecomesOneTheSSHVerifierAccepts(t *testing.T)
 	require.Equal(t, "ecdsa-sha2-nistp256", signer.Public().Type())
 }
 
-func TestMobileSigner_ACancelAndAnInvalidatedKeyComeBackUnchanged(t *testing.T) {
-	vault := mobile.NewFakeVault()
-	signer, err := newVaultSigner(t.Context(), vault, "Connect to Home Mac")
-	require.NoError(t, err)
-
-	vault.SetMode(mobile.FakeCancels)
-	_, err = signer.Sign(t.Context(), []byte("data"))
-	require.Equal(t, domain.ErrUserCancelled, err)
-
-	vault.SetMode(mobile.FakeInvalidates)
-	_, err = signer.Sign(t.Context(), []byte("data"))
-	require.Equal(t, domain.ErrKeyInvalidated, err)
-}
-
-type stuckVault struct {
+type failingSignVault struct {
 	mobile.Vault
-	release chan struct{}
+	err error
 }
 
-func (v stuckVault) Sign(context.Context, []byte, string) ([]byte, error) {
-	<-v.release
-	return nil, errors.New("released")
-}
+func (v failingSignVault) Sign(context.Context, []byte) ([]byte, error) { return nil, v.err }
 
-func signAgainst(t *testing.T, ctx context.Context, end func()) error {
-	t.Helper()
-	vault := mobile.NewFakeVault()
-	signer, err := newVaultSigner(t.Context(), vault, "Connect to Home Mac")
+func TestMobileSigner_AVaultFailureComesBackUnchanged(t *testing.T) {
+	failure := errors.New("The phone's key vault failed: key gone")
+	signer, err := newVaultSigner(t.Context(), mobile.NewFakeVault())
 	require.NoError(t, err)
-	stuck := stuckVault{Vault: vault, release: make(chan struct{})}
-	defer close(stuck.release)
-	signer.vault = stuck
-	finished := make(chan error, 1)
-	go func() {
-		_, err := signer.Sign(ctx, []byte("data"))
-		finished <- err
-	}()
-	end()
-	select {
-	case err := <-finished:
-		return err
-	case <-time.After(5 * time.Second):
-		t.Fatal("the sign did not return after its context ended")
-		return nil
-	}
-}
+	signer.vault = failingSignVault{Vault: signer.vault, err: failure}
 
-func TestMobileSigner_ACancelTheUserCausedEndsTheSignAsACancelEvenWhenTheVaultIgnoresTheContext(t *testing.T) {
-	ctx, cancel := context.WithCancelCause(t.Context())
-	err := signAgainst(t, ctx, func() { cancel(domain.ErrUserCancelled) })
-	require.Equal(t, domain.ErrUserCancelled, err)
-}
+	_, err = signer.Sign(t.Context(), []byte("data"))
 
-func TestMobileSigner_ATimedOutContextReadsAsATimeoutNotAsACancel(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
-	defer cancel()
-	err := signAgainst(t, ctx, func() {})
-	require.Equal(t, domain.ErrPromptTimedOut, err)
-	require.NotErrorIs(t, err, domain.ErrUserCancelled)
-}
-
-func TestMobileSigner_AShutdownCauseComesBackAsItIsAndIsNotACancel(t *testing.T) {
-	shutdown := errors.New("The app is closing.")
-	ctx, cancel := context.WithCancelCause(t.Context())
-	err := signAgainst(t, ctx, func() { cancel(shutdown) })
-	require.Equal(t, shutdown, err)
-	require.NotErrorIs(t, err, domain.ErrUserCancelled)
+	require.Equal(t, failure, err)
 }
 
 func TestMobileSigner_AVaultThatCannotGiveItsKeyFailsBeforeAnyDial(t *testing.T) {
-	_, err := newVaultSigner(t.Context(), brokenVault{}, "Connect to Home Mac")
+	_, err := newVaultSigner(t.Context(), brokenVault{})
 	require.ErrorContains(t, err, "no key")
 }
 
@@ -189,18 +137,16 @@ func TestMobileLink_TakingDownAnUnknownHostOrEveryHostOfAnEmptyLinkChangesNothin
 }
 
 func TestMobileLink_ConnectingToAnotherMacClosesTheFirstTunnelAndItsDropIsSilent(t *testing.T) {
-	vault := mobile.NewFakeVault()
-	vault.SetMode(mobile.FakeInvalidates)
 	var drops []domain.HostID
-	link := NewMobileLink(vault, &fakePins{}, func(id domain.HostID) { drops = append(drops, id) })
+	link := NewMobileLink(brokenVault{}, &fakePins{}, func(id domain.HostID) { drops = append(drops, id) })
 	home, office := mobileHost(t), namedHost(t, "Office Mac", "office.example")
 	_, err := link.Up(t.Context(), home)
-	require.ErrorIs(t, err, domain.ErrKeyInvalidated)
+	require.ErrorContains(t, err, "no key")
 	first := link.sessions[home.ID()]
 
 	_, err = link.Up(t.Context(), office)
 
-	require.ErrorIs(t, err, domain.ErrKeyInvalidated)
+	require.ErrorContains(t, err, "no key")
 	require.Equal(t, []domain.HostID{office.ID()}, slices.Collect(maps.Keys(link.sessions)))
 	_, err = first.Up(t.Context())
 	require.ErrorIs(t, err, sshtunnel.ErrSessionClosed)
@@ -212,12 +158,10 @@ func TestMobileLink_ConnectingToAnotherMacClosesTheFirstTunnelAndItsDropIsSilent
 }
 
 func TestMobileLink_DownAllClosesEveryTunnelAndFreesItsPort(t *testing.T) {
-	vault := mobile.NewFakeVault()
-	vault.SetMode(mobile.FakeInvalidates)
-	link := NewMobileLink(vault, &fakePins{}, nil)
+	link := NewMobileLink(brokenVault{}, &fakePins{}, nil)
 	home := mobileHost(t)
 	_, err := link.Up(t.Context(), home)
-	require.ErrorIs(t, err, domain.ErrKeyInvalidated)
+	require.ErrorContains(t, err, "no key")
 	session := link.sessions[home.ID()]
 
 	link.DownAll()
@@ -230,15 +174,13 @@ func TestMobileLink_DownAllClosesEveryTunnelAndFreesItsPort(t *testing.T) {
 	require.NoError(t, listener.Close())
 }
 
-func TestMobileLink_AnInvalidatedKeyStopsBeforeAnyDialAndDownForgetsTheSession(t *testing.T) {
-	vault := mobile.NewFakeVault()
-	vault.SetMode(mobile.FakeInvalidates)
-	link := NewMobileLink(vault, &fakePins{}, nil)
+func TestMobileLink_AKeyThatCannotBeReadStopsBeforeAnyDialAndDownForgetsTheSession(t *testing.T) {
+	link := NewMobileLink(brokenVault{}, &fakePins{}, nil)
 	host := mobileHost(t)
 
 	_, err := link.Up(t.Context(), host)
 
-	require.ErrorIs(t, err, domain.ErrKeyInvalidated)
+	require.ErrorContains(t, err, "no key")
 	require.Len(t, link.sessions, 1)
 	link.Down(host.ID())
 	require.Empty(t, link.sessions)
@@ -276,14 +218,12 @@ func TestMobileConnector_PairAgainOnTheRealServiceMakesANewKeyAndKeepsTheHosts(t
 	require.NoError(t, err)
 	before, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
-	vault.SetMode(mobile.FakeInvalidates)
 
-	require.NoError(t, connector.PairAgain(t.Context(), domain.KeyWindowHour))
+	require.NoError(t, connector.PairAgain(t.Context()))
 
 	after, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.NotEqual(t, before, after)
-	require.False(t, vault.Invalidated(t.Context()))
 	listed, err := connector.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, listed, 1)

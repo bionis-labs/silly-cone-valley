@@ -9,6 +9,6 @@ const connections = mountConnections({
 });
 history.replaceState(null, "", location.pathname);
 window.addEventListener("hashchange", () => {
-  connections.dropped(location.hash);
+  connections.arrived(location.hash);
   history.replaceState(null, "", location.pathname);
 });

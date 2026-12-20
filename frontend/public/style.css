@@ -2606,6 +2606,7 @@ html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not(
 .mobile > .mobile-state { position: fixed; top: max(0.25rem, env(safe-area-inset-top)); left: 50%; z-index: 20; max-width: calc(100% - 2rem); margin: 0; padding: 0.125rem 0.75rem; transform: translateX(-50%); border: 1px solid var(--border); background: var(--surface); pointer-events: none; white-space: nowrap; }
 .mobile-tabs { position: sticky; bottom: 0; display: flex; gap: 2px; margin-top: auto; padding: 0.25rem max(0.25rem, env(safe-area-inset-right)) max(0.25rem, env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left)); background: var(--surface); border-top: 1px solid var(--border); }
 .mobile-tab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1875rem; min-height: 3.5rem; padding: calc(0.25rem + var(--press)) 0.125rem calc(0.25rem + var(--face) - var(--press)); border: 1px solid transparent; color: var(--text-2); font-size: 0.6875rem; font-weight: 600; line-height: 1.15; text-align: center; text-decoration: none; }
+[data-tab="host"].mobile-tab { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .mobile-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-tab-face { display: grid; place-items: center; width: 44px; height: 44px; }
 .mobile-tab-face .bust { margin: 0; }

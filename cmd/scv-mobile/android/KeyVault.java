@@ -1,18 +1,27 @@
 package com.wails.app;
 
+import android.app.AlertDialog;
 import android.content.ComponentCallbacks;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
-import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
-import android.security.keystore.UserNotAuthenticatedException;
 import android.util.Base64;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.biometric.BiometricManager;
@@ -20,7 +29,11 @@ import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.fragment.app.FragmentActivity;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 
+import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -32,17 +45,22 @@ import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
 import java.util.HashMap;
-import java.util.Map;
 
 public class KeyVault {
     static native void nativeInit(KeyVault vault);
-    static native void nativeResult(String id, String json);
 
     private static final String TAG = "ScvKeyVault";
     private static final String ALIAS = "scv-phone";
     private static final String APP_URL = "https://wails.localhost/";
-    private static final String TITLE = "Sign in to your Mac";
+    private static final String PREFS = "scv-lock";
+    private static final String WINDOW = "window";
+    private static final int DEFAULT_WINDOW = 28800;
+    private static final String UNLOCK_TITLE = "Unlock Silly-Cone Valley";
+    private static final String UNLOCK = "Unlock";
     private static final String CANCEL = "Cancel";
+    private static final String REMOTES_BRIDGE = "scvRemotes";
+    private static final String SWITCH_TITLE = "Switch remote";
+    private static final String SWITCH_FRAGMENT = "#switch=";
 
     private static volatile boolean engineShown;
     private static volatile String engineHost = "";
@@ -50,17 +68,31 @@ public class KeyVault {
     private final FragmentActivity activity;
     private final WebView webView;
     private final WailsBridge bridge;
-    private final Map<String, BiometricPrompt> prompts = new HashMap<>();
+    private final SharedPreferences prefs;
     private final OnBackPressedCallback backToApp;
+    private final OnBackPressedCallback backWhileLocked;
+    private View lockScreen;
+    private volatile JSONArray remotes = new JSONArray();
+    private volatile String openRemote = "";
+    private boolean prompting;
+    private long unlockedAt = -1;
+    private long leftAt = -1;
 
     private KeyVault(FragmentActivity activity, WebView webView, WailsBridge bridge) {
         this.activity = activity;
         this.webView = webView;
         this.bridge = bridge;
+        this.prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         this.backToApp = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
                 load(APP_URL, true);
+            }
+        };
+        this.backWhileLocked = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                activity.moveTaskToBack(true);
             }
         };
     }
@@ -69,8 +101,10 @@ public class KeyVault {
         engineShown = false;
         KeyVault vault = new KeyVault(activity, webView, bridge);
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backToApp);
+        activity.getOnBackPressedDispatcher().addCallback(activity, vault.backWhileLocked);
         nativeInit(vault);
         followSystemBars(activity);
+        vault.guardTheApp();
     }
 
     private static void followSystemBars(FragmentActivity activity) {
@@ -117,13 +151,20 @@ public class KeyVault {
         return ok("");
     }
 
-    public String publicKey(String defaultWindow) {
+    public String setRemotes(String listBase64, String currentBase64) {
+        try {
+            remotes = new JSONArray(text(listBase64));
+            openRemote = text(currentBase64);
+            return ok("");
+        } catch (JSONException e) {
+            return failed(e);
+        }
+    }
+
+    public String publicKey() {
         try {
             synchronized (KeyVault.class) {
-                if (!keyStore().containsAlias(ALIAS) && !biometricEnrolled()) {
-                    return failure("not_enrolled", "No fingerprint or face unlock is set up.");
-                }
-                ensureKey(seconds(defaultWindow));
+                ensureKey();
                 byte[] spki = keyStore().getCertificate(ALIAS).getPublicKey().getEncoded();
                 return ok(Base64.encodeToString(spki, Base64.NO_WRAP));
             }
@@ -132,46 +173,36 @@ public class KeyVault {
         }
     }
 
-    public String isInvalidated() {
+    public String sign(String dataBase64) {
         try {
-            KeyStore store = keyStore();
-            if (!store.containsAlias(ALIAS)) {
-                return ok("false");
-            }
-            PrivateKey key = (PrivateKey) store.getKey(ALIAS, null);
+            byte[] data = Base64.decode(dataBase64, Base64.NO_WRAP);
+            PrivateKey key = (PrivateKey) keyStore().getKey(ALIAS, null);
             if (key == null) {
-                return ok("false");
+                return failure("failed", "no key");
             }
-            signature(key);
-            return ok("false");
-        } catch (KeyPermanentlyInvalidatedException e) {
-            return ok("true");
-        } catch (Throwable t) {
-            return ok("false");
-        }
-    }
-
-    public String keyWindow(String defaultWindow) {
-        try {
-            synchronized (KeyVault.class) {
-                if (!keyStore().containsAlias(ALIAS)) {
-                    return ok(String.valueOf(seconds(defaultWindow)));
-                }
-                return ok(String.valueOf(windowOf((PrivateKey) keyStore().getKey(ALIAS, null))));
-            }
+            return ok(Base64.encodeToString(sign(key, data), Base64.NO_WRAP));
         } catch (Throwable t) {
             return failed(t);
         }
     }
 
-    public String reset(String window) {
+    public String lockWindow(String defaultWindow) {
+        return ok(String.valueOf(prefs.getInt(WINDOW, seconds(defaultWindow))));
+    }
+
+    public String setLockWindow(String window) {
+        prefs.edit().putInt(WINDOW, seconds(window)).apply();
+        return ok("");
+    }
+
+    public String reset() {
         try {
             synchronized (KeyVault.class) {
                 KeyStore store = keyStore();
                 if (store.containsAlias(ALIAS)) {
                     store.deleteEntry(ALIAS);
                 }
-                ensureKey(seconds(window));
+                ensureKey();
             }
             return ok("");
         } catch (Throwable t) {
@@ -179,29 +210,14 @@ public class KeyVault {
         }
     }
 
-    public String signWithPrompt(String id, String dataBase64, String reasonBase64) {
-        byte[] data = Base64.decode(dataBase64, Base64.NO_WRAP);
-        String reason = text(reasonBase64);
-        activity.runOnUiThread(() -> prompt(id, data, reason));
-        return ok("");
-    }
-
-    public String cancelPrompt(String id) {
-        activity.runOnUiThread(() -> {
-            BiometricPrompt prompt = prompts.remove(id);
-            if (prompt != null) {
-                prompt.cancelAuthentication();
-            }
-        });
-        return ok("");
-    }
-
     private void load(String url, boolean bridges) {
         activity.runOnUiThread(() -> {
             if (bridges) {
                 webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), "wails");
+                webView.removeJavascriptInterface(REMOTES_BRIDGE);
             } else {
                 webView.removeJavascriptInterface("wails");
+                webView.addJavascriptInterface(new RemotePicker(), REMOTES_BRIDGE);
             }
             engineShown = !bridges;
             engineHost = bridges ? "" : String.valueOf(Uri.parse(url).getHost());
@@ -210,73 +226,62 @@ public class KeyVault {
         });
     }
 
-    private void prompt(String id, byte[] data, String reason) {
-        try {
-            PrivateKey key = (PrivateKey) keyStore().getKey(ALIAS, null);
-            if (key == null) {
-                deliver(id, failure("failed", "no key"));
-                return;
-            }
-            boolean windowed = windowOf(key) > 0;
-            if (windowed) {
-                try {
-                    deliver(id, ok(Base64.encodeToString(sign(key, data), Base64.NO_WRAP)));
-                    return;
-                } catch (UserNotAuthenticatedException e) {
-                    Log.i(TAG, "the unlock window is over");
-                }
-            }
-            Signature signature = windowed ? null : signature(key);
-            BiometricPrompt prompt = new BiometricPrompt(activity, ContextCompat.getMainExecutor(activity),
-                    new BiometricPrompt.AuthenticationCallback() {
-                        @Override
-                        public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                            prompts.remove(id);
-                            try {
-                                if (windowed) {
-                                    deliver(id, ok(Base64.encodeToString(sign(key, data), Base64.NO_WRAP)));
-                                    return;
-                                }
-                                Signature signed = result.getCryptoObject().getSignature();
-                                signed.update(data);
-                                deliver(id, ok(Base64.encodeToString(signed.sign(), Base64.NO_WRAP)));
-                            } catch (KeyPermanentlyInvalidatedException e) {
-                                deliver(id, failure("invalidated", "The key was invalidated."));
-                            } catch (Throwable t) {
-                                deliver(id, failed(t));
-                            }
-                        }
-
-                        @Override
-                        public void onAuthenticationError(int code, CharSequence message) {
-                            prompts.remove(id);
-                            deliver(id, failure(endOf(code), String.valueOf(message)));
-                        }
-                    });
-            BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
-                    .setTitle(TITLE)
-                    .setSubtitle(reason)
-                    .setNegativeButtonText(CANCEL)
-                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                    .build();
-            prompts.put(id, prompt);
-            if (windowed) {
-                prompt.authenticate(info);
-            } else {
-                prompt.authenticate(info, new BiometricPrompt.CryptoObject(signature));
-            }
-        } catch (KeyPermanentlyInvalidatedException e) {
-            deliver(id, failure("invalidated", "The key was invalidated."));
-        } catch (Throwable t) {
-            prompts.remove(id);
-            deliver(id, failed(t));
+    private final class RemotePicker {
+        @JavascriptInterface
+        public void pick() {
+            activity.runOnUiThread(KeyVault.this::chooseRemote);
         }
     }
 
-    private static String endOf(int code) {
-        if (code == BiometricPrompt.ERROR_USER_CANCELED || code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) return "cancelled";
-        if (code == BiometricPrompt.ERROR_CANCELED) return "interrupted";
-        return "failed";
+    private void chooseRemote() {
+        boolean locked = lockScreen != null && lockScreen.getVisibility() == View.VISIBLE;
+        if (!engineShown || locked || remotes.length() < 2) {
+            return;
+        }
+        try {
+            int open = indexOfOpenRemote();
+            if (remotes.length() == 2) {
+                switchTo(remotes.getJSONObject(open == 0 ? 1 : 0).getString("id"));
+                return;
+            }
+            String[] names = new String[remotes.length()];
+            for (int i = 0; i < names.length; i++) {
+                names[i] = remotes.getJSONObject(i).getString("name");
+            }
+            new AlertDialog.Builder(activity)
+                    .setTitle(SWITCH_TITLE)
+                    .setSingleChoiceItems(names, open, (dialog, which) -> {
+                        dialog.dismiss();
+                        if (which != open) {
+                            chooseRemoteAt(which);
+                        }
+                    })
+                    .setNegativeButton(CANCEL, null)
+                    .show();
+        } catch (JSONException e) {
+            Log.e(TAG, "the remotes list is unreadable", e);
+        }
+    }
+
+    private void chooseRemoteAt(int index) {
+        try {
+            switchTo(remotes.getJSONObject(index).getString("id"));
+        } catch (JSONException e) {
+            Log.e(TAG, "the remotes list is unreadable", e);
+        }
+    }
+
+    private int indexOfOpenRemote() throws JSONException {
+        for (int i = 0; i < remotes.length(); i++) {
+            if (remotes.getJSONObject(i).getString("id").equals(openRemote)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void switchTo(String id) {
+        load(APP_URL + SWITCH_FRAGMENT + Uri.encode(id), true);
     }
 
     private static byte[] sign(PrivateKey key, byte[] data) throws Exception {
@@ -285,10 +290,9 @@ public class KeyVault {
         return signature.sign();
     }
 
-    private static int windowOf(PrivateKey key) throws Exception {
+    private static boolean needsFingerprint(PrivateKey key) throws Exception {
         KeyFactory factory = KeyFactory.getInstance(key.getAlgorithm(), "AndroidKeyStore");
-        int seconds = factory.getKeySpec(key, KeyInfo.class).getUserAuthenticationValidityDurationSeconds();
-        return Math.max(seconds, 0);
+        return factory.getKeySpec(key, KeyInfo.class).isUserAuthenticationRequired();
     }
 
     private static int seconds(String text) {
@@ -307,33 +311,31 @@ public class KeyVault {
         return store;
     }
 
-    private boolean biometricEnrolled() {
+    private boolean canAskFingerprint() {
         return BiometricManager.from(activity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-                != BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED;
+                == BiometricManager.BIOMETRIC_SUCCESS;
     }
 
-    private static synchronized void ensureKey(int window) throws Exception {
-        if (keyStore().containsAlias(ALIAS)) {
-            return;
+    private static synchronized void ensureKey() throws Exception {
+        KeyStore store = keyStore();
+        if (store.containsAlias(ALIAS)) {
+            if (!needsFingerprint((PrivateKey) store.getKey(ALIAS, null))) {
+                return;
+            }
+            store.deleteEntry(ALIAS);
         }
         try {
-            generate(true, window);
+            generate(true);
         } catch (Exception e) {
-            generate(false, window);
+            generate(false);
         }
     }
 
-    private static void generate(boolean strongBox, int window) throws Exception {
+    private static void generate(boolean strongBox) throws Exception {
         KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
                 .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
                 .setDigests(KeyProperties.DIGEST_SHA256)
-                .setUserAuthenticationRequired(true)
-                .setInvalidatedByBiometricEnrollment(true);
-        if (Build.VERSION.SDK_INT >= 30) {
-            spec.setUserAuthenticationParameters(window, KeyProperties.AUTH_BIOMETRIC_STRONG);
-        } else if (window > 0) {
-            spec.setUserAuthenticationValidityDurationSeconds(window);
-        }
+                .setUserAuthenticationRequired(false);
         if (strongBox && Build.VERSION.SDK_INT >= 28) {
             spec.setIsStrongBoxBacked(true);
         }
@@ -342,8 +344,90 @@ public class KeyVault {
         generator.generateKeyPair();
     }
 
-    private static void deliver(String id, String json) {
-        nativeResult(id, json);
+    private void guardTheApp() {
+        activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
+            @Override
+            public void onStart(LifecycleOwner owner) {
+                lockIfDue();
+            }
+
+            @Override
+            public void onStop(LifecycleOwner owner) {
+                leftAt = SystemClock.elapsedRealtime();
+            }
+        });
+    }
+
+    private void lockIfDue() {
+        if (!canAskFingerprint()) {
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        long window = prefs.getInt(WINDOW, DEFAULT_WINDOW) * 1000L;
+        boolean due = unlockedAt < 0 || (leftAt >= 0 && now - unlockedAt >= window);
+        if (!due) {
+            return;
+        }
+        showLockScreen();
+        askFingerprint();
+    }
+
+    private void showLockScreen() {
+        if (lockScreen == null) {
+            boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                    == Configuration.UI_MODE_NIGHT_YES;
+            int ink = night ? 0xFFE6EEFC : 0xFF0B1B2E;
+            LinearLayout column = new LinearLayout(activity);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.CENTER);
+            column.setBackgroundColor(night ? 0xFF060C14 : 0xFFF4F8FD);
+            column.setClickable(true);
+            column.setFocusable(true);
+            TextView name = new TextView(activity);
+            name.setText("Silly-Cone Valley");
+            name.setTextColor(ink);
+            name.setTextSize(24);
+            name.setPadding(0, 0, 0, 48);
+            Button unlock = new Button(activity);
+            unlock.setText(UNLOCK);
+            unlock.setOnClickListener(v -> askFingerprint());
+            column.addView(name);
+            column.addView(unlock);
+            activity.addContentView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            lockScreen = column;
+        }
+        lockScreen.setVisibility(View.VISIBLE);
+        webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        backWhileLocked.setEnabled(true);
+    }
+
+    private void askFingerprint() {
+        if (prompting) {
+            return;
+        }
+        prompting = true;
+        BiometricPrompt prompt = new BiometricPrompt(activity, ContextCompat.getMainExecutor(activity),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        prompting = false;
+                        unlockedAt = SystemClock.elapsedRealtime();
+                        leftAt = -1;
+                        lockScreen.setVisibility(View.GONE);
+                        webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+                        backWhileLocked.setEnabled(false);
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int code, CharSequence message) {
+                        prompting = false;
+                    }
+                });
+        prompt.authenticate(new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(UNLOCK_TITLE)
+                .setNegativeButtonText(CANCEL)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .build());
     }
 
     private static String text(String base64) {

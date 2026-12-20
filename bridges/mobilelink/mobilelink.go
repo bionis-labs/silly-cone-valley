@@ -120,10 +120,7 @@ func (l *MobileLink) session(h domain.SavedHost) *sshtunnel.Session {
 }
 
 func (l *MobileLink) dial(ctx context.Context, h domain.SavedHost) (*sshtunnel.Client, error) {
-	if l.vault.Invalidated(ctx) {
-		return nil, domain.ErrKeyInvalidated
-	}
-	signer, err := newVaultSigner(ctx, l.vault, "Connect to "+h.Name())
+	signer, err := newVaultSigner(ctx, l.vault)
 	if err != nil {
 		return nil, err
 	}
@@ -141,11 +138,10 @@ func mobilePage(sessionURL string) (string, error) {
 
 type vaultSigner struct {
 	vault  mobile.Vault
-	reason string
 	public ssh.PublicKey
 }
 
-func newVaultSigner(ctx context.Context, vault mobile.Vault, reason string) (*vaultSigner, error) {
+func newVaultSigner(ctx context.Context, vault mobile.Vault) (*vaultSigner, error) {
 	line, err := vault.PublicKeyLine(ctx)
 	if err != nil {
 		return nil, err
@@ -154,41 +150,17 @@ func newVaultSigner(ctx context.Context, vault mobile.Vault, reason string) (*va
 	if err != nil {
 		return nil, fmt.Errorf("the phone's key could not be read: %w", err)
 	}
-	return &vaultSigner{vault: vault, reason: reason, public: public}, nil
+	return &vaultSigner{vault: vault, public: public}, nil
 }
 
 func (s *vaultSigner) Public() ssh.PublicKey { return s.public }
 
-type signed struct {
-	der []byte
-	err error
-}
-
 func (s *vaultSigner) Sign(ctx context.Context, data []byte) (*ssh.Signature, error) {
-	answer := make(chan signed, 1)
-	go func() {
-		der, err := s.vault.Sign(ctx, data, s.reason)
-		answer <- signed{der: der, err: err}
-	}()
-	select {
-	case result := <-answer:
-		if result.err != nil {
-			return nil, result.err
-		}
-		return sshtunnel.ECDSASignatureFromDER(s.public, result.der)
-	case <-ctx.Done():
-		return nil, promptEnd(context.Cause(ctx))
+	der, err := s.vault.Sign(ctx, data)
+	if err != nil {
+		return nil, err
 	}
-}
-
-func promptEnd(cause error) error {
-	switch {
-	case errors.Is(cause, domain.ErrUserCancelled):
-		return domain.ErrUserCancelled
-	case errors.Is(cause, context.DeadlineExceeded):
-		return domain.ErrPromptTimedOut
-	}
-	return cause
+	return sshtunnel.ECDSASignatureFromDER(s.public, der)
 }
 
 type hostPins struct {
@@ -221,6 +193,6 @@ func (v pairingVault) PublicKey(ctx context.Context) (string, error) {
 	return v.vault.PublicKeyLine(ctx)
 }
 
-func (v pairingVault) Reset(ctx context.Context, window domain.KeyWindow) error {
-	return v.vault.Reset(ctx, window)
+func (v pairingVault) Reset(ctx context.Context) error {
+	return v.vault.Reset(ctx)
 }

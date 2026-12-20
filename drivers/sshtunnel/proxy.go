@@ -27,7 +27,7 @@ const (
 	idleConnsPerHost  = 32
 	refusedText       = "This address answers only to the page this app opened, so the request was not sent to the Mac.\n"
 	engineSilentText  = "The engine on the Mac did not answer through the tunnel.\n"
-	droppedText       = "The connection to your Mac dropped. Reconnecting asks you to confirm it's you.\n"
+	droppedText       = "The connection to your Mac dropped. Reconnecting.\n"
 )
 
 type portInUseError struct{ port int }

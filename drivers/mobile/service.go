@@ -35,7 +35,7 @@ type Connector interface {
 	AddHost(ctx context.Context, name, host string, port int, user string) (domain.SavedHost, error)
 	RemoveHost(ctx context.Context, id domain.HostID) error
 	Connect(ctx context.Context, id domain.HostID) (string, error)
-	PairAgain(ctx context.Context, window domain.KeyWindow) error
+	PairAgain(ctx context.Context) error
 	PairBegin(ctx context.Context, id domain.HostID) (string, error)
 	PairFinish(ctx context.Context, match bool) (domain.PairOutcome, error)
 	PairCancel()
@@ -97,15 +97,11 @@ func (s *Service) RemoveHost(id string) error {
 	return s.connector.RemoveHost(s.lifetime, domain.HostID(id))
 }
 
-func (s *Service) PairAgain(windowSeconds int) error {
-	window, err := domain.ParseKeyWindow(windowSeconds)
-	if err != nil {
-		return err
-	}
+func (s *Service) PairAgain() error {
 	s.keeper.Closed()
 	ctx, cancel := context.WithTimeout(s.lifetime, connectLimit)
 	defer cancel()
-	return s.connector.PairAgain(ctx, window)
+	return s.connector.PairAgain(ctx)
 }
 
 func (s *Service) PairBegin(id string) (string, error) {
@@ -131,6 +127,7 @@ func (s *Service) Connect(id string) error {
 	if err != nil {
 		return err
 	}
+	s.offerRemotes(id)
 	if s.nav.Navigate(pageURL, false) != nil {
 		return errNavigate
 	}
@@ -138,14 +135,35 @@ func (s *Service) Connect(id string) error {
 	return nil
 }
 
-func (s *Service) KeyInvalidated() bool { return s.vault.Invalidated(s.lifetime) }
+func (s *Service) offerRemotes(current string) {
+	saved, err := s.connector.List(s.lifetime)
+	if err != nil {
+		slog.Warn("mobile: the remotes for the quick switch could not be listed", "error", err)
+		return
+	}
+	choices := make([]RemoteChoice, 0, len(saved))
+	for _, h := range saved {
+		choices = append(choices, RemoteChoice{ID: h.ID().String(), Name: h.Name()})
+	}
+	if err := s.nav.Remotes(choices, current); err != nil {
+		slog.Warn("mobile: the remotes for the quick switch were not handed to the app", "error", err)
+	}
+}
 
-func (s *Service) KeyWindow() (int, error) {
-	window, err := s.vault.Window(s.lifetime)
+func (s *Service) LockWindow() (int, error) {
+	window, err := s.vault.LockWindow(s.lifetime)
 	if err != nil {
 		return 0, err
 	}
 	return window.Seconds(), nil
+}
+
+func (s *Service) SetLockWindow(seconds int) error {
+	window, err := domain.ParseLockWindow(seconds)
+	if err != nil {
+		return err
+	}
+	return s.vault.SetLockWindow(s.lifetime, window)
 }
 
 func pairSentence(outcome domain.PairOutcome) string {

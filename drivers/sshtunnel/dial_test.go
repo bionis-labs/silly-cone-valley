@@ -129,36 +129,24 @@ func TestDial_RefusesAChangedHostKeyWithAPlainSentence(t *testing.T) {
 	require.Empty(t, hosts.remembers)
 }
 
-func TestDial_ASignerThatReturnsErrUserCancelledEndsTheAttemptAtOnce(t *testing.T) {
+func TestDial_ASignerFailureEndsTheAttemptAtOnceAndComesBackUnwrapped(t *testing.T) {
 	server := startServer(t, nil)
-	signer := newKeySigner(t, server.clientEC, func(context.Context) error { return domain.ErrUserCancelled })
+	failure := errors.New("The phone's key vault failed: key gone")
+	signer := newKeySigner(t, server.clientEC, func(context.Context) error { return failure })
 
 	started := time.Now()
 	client, err := sshtunnel.Dial(t.Context(), server.addr, "alex", signer, newMemoryHosts(nil))
+
 	require.Nil(t, client)
-	require.ErrorIs(t, err, domain.ErrUserCancelled)
+	require.Equal(t, failure, err)
 	require.Less(t, time.Since(started), 5*time.Second)
-}
-
-func TestDial_ASignerThatReturnsTheKeyOrPromptSentencesGetsThemBackUnwrapped(t *testing.T) {
-	for _, sentinel := range []error{domain.ErrKeyInvalidated, domain.ErrPromptTimedOut, domain.ErrPromptInterrupted} {
-		server := startServer(t, nil)
-		signer := newKeySigner(t, server.clientEC, func(context.Context) error { return sentinel })
-
-		client, err := sshtunnel.Dial(t.Context(), server.addr, "alex", signer, newMemoryHosts(nil))
-
-		require.Nil(t, client)
-		require.ErrorIs(t, err, sentinel)
-		require.NotContains(t, err.Error(), "handshake failed")
-		require.NotContains(t, err.Error(), "could not connect")
-	}
 }
 
 func TestDial_ASignerThatBlocksEndsWhenTheContextIsCancelled(t *testing.T) {
 	server := startServer(t, nil)
 	signer := newKeySigner(t, server.clientEC, func(ctx context.Context) error {
 		<-ctx.Done()
-		return domain.ErrUserCancelled
+		return context.Cause(ctx)
 	})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -173,7 +161,7 @@ func TestDial_ASignerThatBlocksEndsWhenTheContextIsCancelled(t *testing.T) {
 
 	select {
 	case err := <-result:
-		require.ErrorIs(t, err, domain.ErrUserCancelled)
+		require.ErrorIs(t, err, context.Canceled)
 	case <-time.After(5 * time.Second):
 		t.Fatal("Dial did not return after the context was cancelled")
 	}
@@ -192,14 +180,14 @@ func TestDial_TimesOutAfterTenSecondsWithoutAnAnswer(t *testing.T) {
 	require.Less(t, time.Since(started), 5*time.Second)
 }
 
-func TestDial_TheConnectTimeoutDoesNotCutTheFingerprintPrompt(t *testing.T) {
+func TestDial_TheConnectTimeoutDoesNotCutASlowSign(t *testing.T) {
 	server := startServer(t, nil)
 	signer := newKeySigner(t, server.clientEC, func(ctx context.Context) error {
 		select {
 		case <-time.After(500 * time.Millisecond):
 			return nil
 		case <-ctx.Done():
-			return domain.ErrUserCancelled
+			return context.Cause(ctx)
 		}
 	})
 
@@ -208,17 +196,16 @@ func TestDial_TheConnectTimeoutDoesNotCutTheFingerprintPrompt(t *testing.T) {
 	require.NoError(t, client.Close())
 }
 
-func TestDial_TheAuthTimeoutEndsAPromptThatNeverAnswers(t *testing.T) {
+func TestDial_TheAuthTimeoutEndsASignThatNeverAnswers(t *testing.T) {
 	server := startServer(t, nil)
 	signer := newKeySigner(t, server.clientEC, func(ctx context.Context) error {
 		<-ctx.Done()
-		return domain.ErrUserCancelled
+		return context.Cause(ctx)
 	})
 
 	client, err := sshtunnel.Dial(t.Context(), server.addr, "alex", signer, newMemoryHosts(nil), sshtunnel.WithAuthTimeout(300*time.Millisecond))
 	require.Nil(t, client)
 	require.Error(t, err)
-	require.NotErrorIs(t, err, domain.ErrUserCancelled)
 	require.Contains(t, err.Error(), "did not finish signing in within 1 second")
 }
 

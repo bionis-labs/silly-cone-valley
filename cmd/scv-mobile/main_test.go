@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -18,6 +19,8 @@ import (
 
 type recordedNavigator struct{ urls []string }
 
+func (n *recordedNavigator) Remotes([]mobile.RemoteChoice, string) error { return nil }
+
 func (n *recordedNavigator) Navigate(url string, _ bool) error {
 	n.urls = append(n.urls, url)
 	return nil
@@ -25,7 +28,7 @@ func (n *recordedNavigator) Navigate(url string, _ bool) error {
 
 func TestWire_TheServiceSavesHosts(t *testing.T) {
 	t.Parallel()
-	service, _ := wire(platform{dir: t.TempDir(), vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
+	service := wire(platform{dir: t.TempDir(), vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
 
 	require.Empty(t, service.Hosts())
 	added, err := service.AddHost("Home Mac", "home.test", 22, "alex")
@@ -33,7 +36,6 @@ func TestWire_TheServiceSavesHosts(t *testing.T) {
 	require.Equal(t, "home.test:22", added.Address)
 	require.Equal(t, []mobile.HostView{added}, service.Hosts())
 
-	require.False(t, service.KeyInvalidated())
 	require.NoError(t, service.RemoveHost(added.ID))
 	require.Empty(t, service.Hosts())
 }
@@ -41,11 +43,11 @@ func TestWire_TheServiceSavesHosts(t *testing.T) {
 func TestWire_AHostThePageNamesIsSavedForTheNextStart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	first, _ := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
+	first := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
 	_, err := first.AddHost("Home Mac", "home.test", 22, "alex")
 	require.NoError(t, err)
 
-	second, _ := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
+	second := wire(platform{dir: dir, vault: mobile.NewFakeVault(), nav: &recordedNavigator{}})
 	require.Len(t, second.Hosts(), 1)
 }
 
@@ -82,7 +84,7 @@ func TestThePageAgreesWithTheGoSideOnTheNamesItMatches(t *testing.T) {
 	api := read(t, "frontend/src/api.ts")
 	service := reflect.TypeFor[mobile.Service]()
 	require.Equal(t, service.PkgPath()+"."+service.Name(), constant(t, api, "SERVICE"))
-	for _, method := range []string{"Hosts", "AddHost", "RemoveHost", "Connect", "PairBegin", "PairFinish", "PairCancel", "PairAgain", "KeyWindow", "KeyInvalidated"} {
+	for _, method := range []string{"Hosts", "AddHost", "RemoveHost", "Connect", "PairBegin", "PairFinish", "PairCancel", "PairAgain", "LockWindow", "SetLockWindow"} {
 		_, bound := reflect.TypeFor[*mobile.Service]().MethodByName(method)
 		require.Truef(t, bound, "%s is not a method of the service", method)
 		require.Contains(t, api, `"`+method+`"`)
@@ -90,5 +92,38 @@ func TestThePageAgreesWithTheGoSideOnTheNamesItMatches(t *testing.T) {
 
 	page := read(t, "../../frontend/src/views/remoteconnections.ts")
 	require.True(t, strings.HasPrefix(domain.ErrKeyNotAuthorized.Error(), constant(t, page, "KEY_NOT_ACCEPTED")))
-	require.True(t, strings.HasPrefix(domain.ErrKeyInvalidated.Error(), constant(t, page, "KEY_INVALIDATED")))
+}
+
+func TestTheJavaVaultAsksForTheFingerprintAsOftenAsTheGoSideDefaults(t *testing.T) {
+	t.Parallel()
+	java := read(t, "android/KeyVault.java")
+	match := regexp.MustCompile(`DEFAULT_WINDOW = (\d+);`).FindStringSubmatch(java)
+	require.NotNil(t, match, "KeyVault.java has no DEFAULT_WINDOW")
+	require.Equal(t, strconv.Itoa(domain.DefaultLockWindow.Seconds()), match[1])
+}
+
+func TestTheJavaVaultNeverAsksForAFingerprintToSign(t *testing.T) {
+	t.Parallel()
+	java := read(t, "android/KeyVault.java")
+	require.Contains(t, java, "setUserAuthenticationRequired(false)")
+	require.NotContains(t, java, "CryptoObject")
+}
+
+func TestTheGoSideCallsOnlyMethodsTheJavaVaultHas(t *testing.T) {
+	t.Parallel()
+	java := read(t, "android/KeyVault.java")
+	goSide := read(t, "../../drivers/mobile/vault_android.go")
+	calls := regexp.MustCompile(`(?:callJava\(|askJava\(ctx, )"(\w+)"`).FindAllStringSubmatch(goSide, -1)
+	require.NotEmpty(t, calls)
+	for _, call := range calls {
+		require.Contains(t, java, "public String "+call[1]+"(", call[1])
+	}
+}
+
+func TestTheRemotePickerIsOnlyAskedToOpenAndNeverHandedPageText(t *testing.T) {
+	t.Parallel()
+	java := read(t, "android/KeyVault.java")
+	bridge := regexp.MustCompile(`@JavascriptInterface\s+public (\w+) (\w+)\(([^)]*)\)`).FindAllStringSubmatch(java, -1)
+	require.Len(t, bridge, 1)
+	require.Equal(t, []string{"void", "pick", ""}, bridge[0][1:])
 }

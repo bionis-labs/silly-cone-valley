@@ -30,7 +30,7 @@ type Link interface {
 
 type Vault interface {
 	PublicKey(ctx context.Context) (line string, err error)
-	Reset(ctx context.Context, window domain.KeyWindow) error
+	Reset(ctx context.Context) error
 }
 
 type Service struct {
@@ -144,10 +144,10 @@ func (s *Service) PairingKey(ctx context.Context) (string, error) {
 	return line, nil
 }
 
-func (s *Service) PairAgain(ctx context.Context, window domain.KeyWindow) error {
+func (s *Service) PairAgain(ctx context.Context) error {
 	s.PairCancel()
 	s.link.DownAll()
-	return s.vault.Reset(ctx, window)
+	return s.vault.Reset(ctx)
 }
 
 func (s *Service) find(ctx context.Context, id domain.HostID) (domain.SavedHost, error) {
@@ -177,7 +177,7 @@ func freeProxyPort(saved []domain.SavedHost) (int, bool) {
 }
 
 func connectFault(h domain.SavedHost, err error) error {
-	for _, sentinel := range []error{domain.ErrUserCancelled, domain.ErrHostKeyChanged, domain.ErrKeyNotAuthorized, domain.ErrEngineNotRunning, domain.ErrKeyInvalidated, domain.ErrPromptTimedOut, domain.ErrPromptInterrupted} {
+	for _, sentinel := range []error{domain.ErrHostKeyChanged, domain.ErrKeyNotAuthorized, domain.ErrEngineNotRunning} {
 		if errors.Is(err, sentinel) {
 			return err
 		}

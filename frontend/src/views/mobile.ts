@@ -1,6 +1,8 @@
 import type { ConnectionState } from "../connection.ts";
 import { h } from "../dom.ts";
 import { personaBust } from "../bust.ts";
+import { onLongPress } from "../longpress.ts";
+import { openRemotes } from "../remotepicker.ts";
 import { currentTab, parseRoute, resolveRoute, tabCounts, tabsOf, type MobileRoute, type MobileScreen, type Tab, type WorkPart } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { createMobileGoal } from "./mobilegoal.ts";
@@ -119,6 +121,7 @@ const tabView = (tab: Tab): TabView => {
   const count = tab.id === "inbox" ? h("span", { class: "count", "aria-hidden": "true" }) : null;
   const face = tab.icon === null ? h("span", { class: "mobile-tab-face" }) : null;
   const link = h("a", { class: "mobile-tab", href: tab.href, "data-tab": tab.id, ...(tab.icon === null ? { "aria-label": tab.label } : {}) }, tab.icon === null ? face : pixelIcon(tab.icon), tab.icon === null ? null : h("span", { class: "mobile-tab-label" }, tab.label), count);
+  if (tab.id === "host") onLongPress(link, () => void openRemotes());
   return { id: tab.id, link, count, face };
 };
 

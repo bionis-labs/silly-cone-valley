@@ -201,7 +201,7 @@ func explain(ctx context.Context, addr, user string, o options, err error, hostP
 	switch {
 	case hostPin.refusal() != nil:
 		return hostPin.refusal()
-	case isPromptEnd(signFail):
+	case signFail != nil && ctx.Err() == nil:
 		return signFail
 	case ctx.Err() != nil:
 		return fmt.Errorf("connecting to %s was stopped: %w", addr, context.Cause(ctx))
@@ -211,10 +211,6 @@ func explain(ctx context.Context, addr, user string, o options, err error, hostP
 		return fmt.Errorf("%s, user %s: %w", addr, user, domain.ErrKeyNotAuthorized)
 	}
 	return fmt.Errorf("could not connect to %s: %w", addr, err)
-}
-
-func isPromptEnd(err error) bool {
-	return errors.Is(err, domain.ErrUserCancelled) || errors.Is(err, domain.ErrKeyInvalidated) || errors.Is(err, domain.ErrPromptTimedOut) || errors.Is(err, domain.ErrPromptInterrupted)
 }
 
 func plainDuration(d time.Duration) string {

@@ -286,11 +286,11 @@ func TestSession_ASecondDropAfterTheRedialIsReportedToo(t *testing.T) {
 }
 
 func TestSession_UpKeepsTheSentinelsAndLeavesNoConnectionBehind(t *testing.T) {
-	t.Run("a cancelled sign-in", func(t *testing.T) {
-		session := sshtunnel.NewSession(func(context.Context) (*sshtunnel.Client, error) { return nil, domain.ErrUserCancelled }, 0)
+	t.Run("a host key that changed", func(t *testing.T) {
+		session := sshtunnel.NewSession(func(context.Context) (*sshtunnel.Client, error) { return nil, domain.ErrHostKeyChanged }, 0)
 		t.Cleanup(func() { _ = session.Close() })
 		_, err := session.Up(t.Context())
-		require.ErrorIs(t, err, domain.ErrUserCancelled)
+		require.ErrorIs(t, err, domain.ErrHostKeyChanged)
 	})
 	t.Run("an engine that is not running", func(t *testing.T) {
 		server := startServerWith(t, answering("no engine is running\n", 1))
@@ -395,7 +395,7 @@ func TestSession_WhileTheTunnelIsDownThePortStaysBoundAndAnswersUnavailable(t *t
 	require.Error(t, listenErr)
 	status, body = f.getStatus(t, first)
 	require.Equal(t, http.StatusServiceUnavailable, status)
-	require.Contains(t, body, "The connection to your Mac dropped. Reconnecting asks you to confirm it's you.")
+	require.Contains(t, body, "The connection to your Mac dropped. Reconnecting.")
 	require.NotContains(t, body, "engine")
 	require.NotContains(t, body, secretToken)
 
@@ -419,14 +419,14 @@ func TestSession_CloseReleasesThePort(t *testing.T) {
 	_ = listener.Close()
 }
 
-func TestSession_APortInUseIsReportedBeforeTheMacIsAskedForAFingerprint(t *testing.T) {
+func TestSession_APortInUseIsReportedBeforeAnyDial(t *testing.T) {
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = taken.Close() })
 	var opened atomic.Int64
 	session := sshtunnel.NewSession(func(context.Context) (*sshtunnel.Client, error) {
 		opened.Add(1)
-		return nil, domain.ErrUserCancelled
+		return nil, domain.ErrHostKeyChanged
 	}, taken.Addr().(*net.TCPAddr).Port)
 	t.Cleanup(func() { _ = session.Close() })
 

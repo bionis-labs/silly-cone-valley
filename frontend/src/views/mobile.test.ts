@@ -190,3 +190,20 @@ test("the People screen lists the roster as links to Talk and follows the store 
   assert.deepEqual(list.children, before);
   assert.equal(root.find("a").filter((link) => link.className === "person-row").length, 0);
 });
+
+test("holding the Host tab asks the phone to list the remotes, and the tap that ends the hold goes nowhere", async () => {
+  const asked: string[] = [];
+  Object.assign(fakeWindow, { scvRemotes: { pick: () => asked.push("pick") } });
+  const { tabs } = open("#/inbox");
+  const host = tabs()[2]!;
+  assert.equal(host.getAttribute("data-tab"), "host");
+  host.fire("pointerdown", { clientX: 4, clientY: 4 });
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  host.fire("pointerup");
+  assert.deepEqual(asked, ["pick"]);
+  assert.equal(host.fire("click").defaultPrevented, true);
+  tabs()[1]!.fire("pointerdown", { clientX: 4, clientY: 4 });
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  assert.deepEqual(asked, ["pick"]);
+  delete (fakeWindow as { scvRemotes?: unknown }).scvRemotes;
+});

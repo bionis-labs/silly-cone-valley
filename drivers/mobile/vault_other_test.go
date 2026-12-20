@@ -42,7 +42,7 @@ func TestFakeVault_ASignatureVerifiesWithThePublicKey(t *testing.T) {
 	line, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 
-	der, err := vault.Sign(t.Context(), []byte("data"), "Connect to Home Mac")
+	der, err := vault.Sign(t.Context(), []byte("data"))
 
 	require.NoError(t, err)
 	digest := sha256.Sum256([]byte("data"))
@@ -51,36 +51,38 @@ func TestFakeVault_ASignatureVerifiesWithThePublicKey(t *testing.T) {
 	require.False(t, ecdsa.VerifyASN1(publicKeyOf(t, line), other[:], der))
 }
 
-func TestFakeVault_ResetChangesTheKeyAndClearsAnInvalidatedMode(t *testing.T) {
+func TestFakeVault_ResetChangesTheKeyAndKeepsTheLockWindow(t *testing.T) {
 	vault := NewFakeVault()
 	before, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
-	vault.SetMode(FakeInvalidates)
-	require.True(t, vault.Invalidated(t.Context()))
+	require.NoError(t, vault.SetLockWindow(t.Context(), domain.LockWindowDay))
 
-	require.NoError(t, vault.Reset(t.Context(), domain.DefaultKeyWindow))
+	require.NoError(t, vault.Reset(t.Context()))
 
 	after, err := vault.PublicKeyLine(t.Context())
 	require.NoError(t, err)
 	require.NotEqual(t, before, after)
-	require.False(t, vault.Invalidated(t.Context()))
+	window, err := vault.LockWindow(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, domain.LockWindowDay, window)
 }
 
-func TestFakeVault_ACancelledPromptAndAnInvalidatedKeyReturnTheirSentences(t *testing.T) {
+func TestFakeVault_TheLockWindowStartsAtEightHoursAndTakesTheChosenOne(t *testing.T) {
 	vault := NewFakeVault()
-	vault.SetMode(FakeCancels)
-	_, err := vault.Sign(t.Context(), []byte("data"), "reason")
-	require.ErrorIs(t, err, domain.ErrUserCancelled)
-	require.False(t, vault.Invalidated(t.Context()))
+	window, err := vault.LockWindow(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, domain.DefaultLockWindow, window)
 
-	vault.SetMode(FakeInvalidates)
-	_, err = vault.Sign(t.Context(), []byte("data"), "reason")
-	require.ErrorIs(t, err, domain.ErrKeyInvalidated)
+	require.NoError(t, vault.SetLockWindow(t.Context(), domain.LockWindowEveryOpen))
+
+	window, err = vault.LockWindow(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, domain.LockWindowEveryOpen, window)
 }
 
 func TestFakeVault_ACancelledContextStopsASignBeforeItAsksAnything(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := NewFakeVault().Sign(ctx, []byte("data"), "reason")
+	_, err := NewFakeVault().Sign(ctx, []byte("data"))
 	require.Error(t, err)
 }

@@ -3,23 +3,21 @@ import { test } from "node:test";
 
 import { installDocument, TestElement } from "../testing/testdom.ts";
 import {
-  CONFIRM_IT_IS_YOU,
   droppedId,
   droppedText,
+  switchId,
   groupCode,
   mountConnections,
   NO_REMOTES,
   numberAnnouncement,
-  KEY_WINDOWS,
+  LOCK_WINDOWS,
   PAIR_AGAIN_ASK,
-  windowAsk,
   PAIR_HEADING,
   PAIR_WAITING,
   pairingText,
   parsePort,
   PORT_FAULT,
   repairFor,
-  UNLOCK_CHANGED,
   unwrapped,
   type Api,
   type Host,
@@ -30,7 +28,7 @@ const work: Host = { id: "bb22", name: "Work Remote", address: "work.example.com
 
 type Calls = [string, ...unknown[]][];
 
-function setup(options: { hosts?: Host[]; invalidated?: boolean; window?: number; fragment?: string; overrides?: Partial<Api> } = {}) {
+function setup(options: { hosts?: Host[]; window?: number; fragment?: string; overrides?: Partial<Api> } = {}) {
   const fake = installDocument();
   const root = new TestElement("main", fake);
   const region = new TestElement("p", fake);
@@ -58,9 +56,9 @@ function setup(options: { hosts?: Host[]; invalidated?: boolean; window?: number
       return match ? "Added. Tap Connect." : "Nothing was added. Pairing stopped.";
     },
     pairCancel: async () => void cancels.push("cancel"),
-    pairAgain: async (seconds) => void calls.push(["pairAgain", seconds]),
-    keyWindow: async () => options.window ?? 28800,
-    keyInvalidated: async () => options.invalidated ?? false,
+    pairAgain: async () => void calls.push(["pairAgain"]),
+    lockWindow: async () => options.window ?? 28800,
+    setLockWindow: async (seconds) => void calls.push(["setLockWindow", seconds]),
     ...options.overrides,
   };
   const view = mountConnections({
@@ -87,11 +85,13 @@ test("the model reads ports, repairs, fragments and sentences the way the engine
   assert.equal(parsePort(" 65535 "), 65535);
   for (const bad of ["", "0", "65536", "22.5", "-1", "ssh", "2 2", "123456", "٢٢"]) assert.equal(parsePort(bad), null, bad);
   assert.equal(repairFor("The host did not accept this phone's key, so nothing connected."), "add-key");
-  assert.equal(repairFor("The phone's fingerprints or face unlock changed, so the key no longer works."), "new-key");
   assert.equal(repairFor("You cancelled the sign-in, so nothing connected."), null);
   assert.equal(droppedId("#dropped=ab%2Fcd"), "ab/cd");
   assert.equal(droppedId("#dropped=%E0%A4%A"), null);
   assert.equal(droppedId("#other=1"), null);
+  assert.equal(switchId("#switch=bb22"), "bb22");
+  assert.equal(switchId("#switch=%E0%A4%A"), null);
+  assert.equal(switchId("#dropped=bb22"), null);
 });
 
 test("a code is shown as two groups of three digits and read digit by digit", () => {
@@ -284,8 +284,8 @@ test("a Remove the engine refuses shows its sentence and puts focus back on the 
   assert.ok(page.row("Home Remote"));
 });
 
-test("Connect asks the owner to confirm it is them while it waits, announces it once, and comes back ready after a cancelled prompt", async () => {
-  const cancelled = "You cancelled the sign-in, so nothing connected.";
+test("Connect disables its button while it waits, says nothing extra, and comes back ready after a failure", async () => {
+  const failed = "Could not connect to Home Remote: the host is down";
   let refuse: (error: Error) => void = () => {};
   const page = setup({ hosts: [home], overrides: { connect: () => new Promise<void>((_, reject) => void (refuse = reject)) } });
   await page.view.ready;
@@ -293,13 +293,11 @@ test("Connect asks the owner to confirm it is them while it waits, announces it 
   connect.fire("click");
   await page.settle();
   assert.ok((connect as TestElement).disabled);
-  assert.ok(page.visibleText().includes(CONFIRM_IT_IS_YOU));
-  assert.deepEqual(page.spoken, [CONFIRM_IT_IS_YOU]);
-  refuse(new Error(cancelled));
+  assert.deepEqual(page.spoken, []);
+  refuse(new Error(failed));
   await page.settle();
   assert.ok(!(connect as TestElement).disabled);
-  assert.ok(page.visibleText().includes(cancelled));
-  assert.ok(!page.visibleText().includes(CONFIRM_IT_IS_YOU));
+  assert.ok(page.visibleText().includes(failed));
   assert.equal(page.fake.activeElement, connect);
   assert.ok(!page.rowButton("Home Remote", "Pair again").checkVisibility());
 });
@@ -316,20 +314,6 @@ test("a key the host does not accept opens that remote's panel with Pair again a
   assert.equal(pairAgain.className, "has-icon primary");
   assert.equal(page.fake.activeElement, pairAgain);
   assert.deepEqual(page.keySection().scrolled, []);
-  assert.ok(!page.visibleText().includes(UNLOCK_CHANGED));
-});
-
-test("a key a change of fingerprints or face unlock invalidated shows its banner, marks the key button and scrolls to it after the sentence is announced", async () => {
-  const sentence = "The phone's fingerprints or face unlock changed, so the key no longer works.";
-  const page = setup({ hosts: [home], overrides: { connect: async () => Promise.reject(new Error(sentence)) } });
-  await page.view.ready;
-  page.rowButton("Home Remote", "Connect to Home Remote").fire("click");
-  await page.settle();
-  assert.ok(page.visibleText().includes(UNLOCK_CHANGED));
-  assert.equal(page.button("Make a new key").className, "icon primary");
-  assert.deepEqual(page.keySection().scrolled, [{ block: "nearest", behavior: "auto" }]);
-  assert.equal(page.spoken.at(-1), sentence);
-  assert.ok(!page.rowButton("Home Remote", "Pair again").checkVisibility());
 });
 
 test("an error that has nothing to do with the key neither opens the panel nor scrolls", async () => {
@@ -342,15 +326,8 @@ test("an error that has nothing to do with the key neither opens the panel nor s
   assert.deepEqual(page.keySection().scrolled, []);
 });
 
-test("a key invalidated before any connect is flagged when the page opens", async () => {
-  const page = setup({ invalidated: true });
-  await page.view.ready;
-  assert.ok(page.visibleText().includes(UNLOCK_CHANGED));
-  assert.equal(page.button("Make a new key").className, "icon primary");
-});
-
-test("the new-key button asks first, Keep changes nothing, and Make new key clears the banner and the highlight", async () => {
-  const page = setup({ invalidated: true });
+test("the new-key button asks first, Keep changes nothing, and Make new key makes the key and announces it", async () => {
+  const page = setup();
   await page.view.ready;
   const key = page.button("Make a new key");
   key.fire("click");
@@ -366,8 +343,7 @@ test("the new-key button asks first, Keep changes nothing, and Make new key clea
   key.fire("click");
   page.button("Make new key").fire("click");
   await page.settle();
-  assert.deepEqual(page.calls, [["pairAgain", 28800]]);
-  assert.ok(!page.visibleText().includes(UNLOCK_CHANGED));
+  assert.deepEqual(page.calls, [["pairAgain"]]);
   assert.equal(key.className, "icon");
   assert.equal(page.spoken.at(-1), "Made a new key. Pair it with each remote.");
   assert.equal(page.fake.activeElement, key);
@@ -389,6 +365,22 @@ test("a dropped connection shows its banner and focuses that remote's Connect", 
   assert.ok(page.visibleText().includes(droppedText("Work Remote")));
   assert.equal(page.fake.activeElement, page.rowButton("Work Remote", "Connect to Work Remote"));
   assert.equal(page.spoken.at(-1), droppedText("Work Remote"));
+});
+
+test("arriving with a switch fragment connects that remote at once, as if its Connect were tapped", async () => {
+  const page = setup({ hosts: [home, work], fragment: "#switch=bb22" });
+  await page.view.ready;
+  await page.settle();
+  assert.deepEqual(page.calls.filter(([name]) => name === "connect"), [["connect", "bb22"]]);
+});
+
+test("a switch fragment that arrives later connects too, and one for a remote that is gone connects nothing", async () => {
+  const page = setup({ hosts: [home, work] });
+  await page.view.ready;
+  page.view.arrived("#switch=aa11");
+  page.view.arrived("#switch=zz99");
+  await page.settle();
+  assert.deepEqual(page.calls.filter(([name]) => name === "connect"), [["connect", "aa11"]]);
 });
 
 test("a drop for a remote that is gone still says so without moving focus", async () => {
@@ -567,48 +559,36 @@ test("while one remote is pairing, no other Pair again button can be pressed, an
   assert.ok(!(page.button("Add and pair") as TestElement).disabled);
 });
 
-test("the key's unlock window is read from the phone and offered as five choices", async () => {
+test("the fingerprint window is read from the phone and offered as five choices", async () => {
   const page = setup({ window: 3600 });
   await page.view.ready;
-  const select = page.root.find("select").find((item) => item.id === "key-window")! as TestElement & { value: string };
-  assert.deepEqual(KEY_WINDOWS.map((choice) => choice.label), ["Every connect", "1 hour", "8 hours", "24 hours", "7 days"]);
+  const select = page.root.find("select").find((item) => item.id === "lock-window")! as TestElement & { value: string };
+  assert.deepEqual(LOCK_WINDOWS.map((choice) => choice.label), ["Every open", "Every hour", "Every 8 hours", "Every day", "Every week"]);
   assert.equal(select.value, "3600");
 });
 
-test("choosing another unlock window asks first, Keep puts the old one back and Make new key sends the chosen one", async () => {
+test("choosing another window sets it at once, with no question and no new key", async () => {
   const page = setup({ window: 28800 });
   await page.view.ready;
-  const select = page.root.find("select").find((item) => item.id === "key-window")! as TestElement & { value: string };
-
-  select.value = "604800";
-  select.fire("change");
-  assert.ok(page.visibleText().includes(windowAsk(604800)));
-  assert.ok((select as TestElement & { disabled: boolean }).disabled);
-  page.button("Keep").fire("click");
-  assert.deepEqual(page.calls, []);
-  assert.equal(select.value, "28800");
-  assert.ok(!(select as TestElement & { disabled: boolean }).disabled);
-
+  const select = page.root.find("select").find((item) => item.id === "lock-window")! as TestElement & { value: string; disabled: boolean };
   select.value = "0";
   select.fire("change");
-  assert.ok(page.visibleText().includes(windowAsk(0)));
-  page.button("Make new key").fire("click");
   await page.settle();
-  assert.deepEqual(page.calls, [["pairAgain", 0]]);
+  assert.deepEqual(page.calls, [["setLockWindow", 0]]);
   assert.equal(select.value, "0");
-  assert.equal(page.spoken.at(-1), "Made a new key. Pair it with each remote.");
+  assert.ok(!select.disabled);
+  assert.ok(!page.visibleText().includes(PAIR_AGAIN_ASK));
 });
 
-test("a new key made with the key button keeps the window the phone already has", async () => {
-  const page = setup({ window: 86400 });
+test("a window the phone could not store goes back to the old choice and shows why", async () => {
+  const page = setup({ window: 28800, overrides: { setLockWindow: async () => Promise.reject(new Error("The phone could not save that.")) } });
   await page.view.ready;
-  page.button("Make a new key").fire("click");
-  page.button("Make new key").fire("click");
+  const select = page.root.find("select").find((item) => item.id === "lock-window")! as TestElement & { value: string; disabled: boolean };
+  select.value = "604800";
+  select.fire("change");
   await page.settle();
-  assert.deepEqual(page.calls, [["pairAgain", 86400]]);
-});
-
-test("the window asks name their choice in words", () => {
-  assert.equal(windowAsk(28800), "Make a new key that stays unlocked for 8 hours? Each remote needs the new key before this phone can connect again.");
-  assert.equal(windowAsk(0), "Make a new key that asks for your fingerprint on every connect? Each remote needs the new key before this phone can connect again.");
+  assert.equal(select.value, "28800");
+  assert.ok(!select.disabled);
+  assert.ok(page.visibleText().includes("The phone could not save that."));
+  assert.equal(page.spoken.at(-1), "The phone could not save that.");
 });

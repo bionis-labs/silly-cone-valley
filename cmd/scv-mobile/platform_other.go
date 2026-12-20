@@ -22,6 +22,8 @@ type windowNavigator struct {
 
 func (n *windowNavigator) bind(window *application.WebviewWindow) { n.window.Store(window) }
 
+func (n *windowNavigator) Remotes([]mobile.RemoteChoice, string) error { return nil }
+
 func (n *windowNavigator) Navigate(target string, _ bool) error {
 	window := n.window.Load()
 	if window == nil {

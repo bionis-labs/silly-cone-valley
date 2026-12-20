@@ -15,7 +15,7 @@ void vaultSet(JNIEnv* env, jobject vault) {
     }
 }
 
-char* vaultText(JNIEnv* env, jstring text) {
+static char* vaultText(JNIEnv* env, jstring text) {
     if (text == NULL) {
         return NULL;
     }

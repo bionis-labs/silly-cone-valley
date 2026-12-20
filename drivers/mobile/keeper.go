@@ -2,7 +2,6 @@ package mobile
 
 import (
 	"context"
-	"errors"
 	"sync"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -18,17 +17,16 @@ type Keeper struct {
 	lifetime  context.Context
 	dropPage  func(domain.HostID) string
 
-	mu         sync.Mutex
-	foreground bool
-	active     domain.HostID
-	page       string
-	wanted     bool
-	busy       bool
-	running    sync.WaitGroup
+	mu      sync.Mutex
+	active  domain.HostID
+	page    string
+	wanted  bool
+	busy    bool
+	running sync.WaitGroup
 }
 
 func NewKeeper(lifetime context.Context, connector reconnector, nav Navigator, dropPage func(domain.HostID) string) *Keeper {
-	return &Keeper{connector: connector, nav: nav, lifetime: lifetime, dropPage: dropPage, foreground: true}
+	return &Keeper{connector: connector, nav: nav, lifetime: lifetime, dropPage: dropPage}
 }
 
 func (k *Keeper) Opened(id domain.HostID, page string) {
@@ -53,15 +51,8 @@ func (k *Keeper) Dropped(id domain.HostID) {
 	k.settle()
 }
 
-func (k *Keeper) Foreground(on bool) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.foreground = on
-	k.settle()
-}
-
 func (k *Keeper) settle() {
-	if !k.wanted || !k.foreground || k.busy {
+	if !k.wanted || k.busy {
 		return
 	}
 	k.busy = true
@@ -79,10 +70,6 @@ func (k *Keeper) reconnect(id domain.HostID) {
 	k.mu.Lock()
 	k.busy = false
 	if k.active != id {
-		k.mu.Unlock()
-		return
-	}
-	if errors.Is(err, domain.ErrPromptInterrupted) && !k.foreground {
 		k.mu.Unlock()
 		return
 	}

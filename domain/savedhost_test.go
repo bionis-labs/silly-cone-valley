@@ -2,7 +2,6 @@ package domain_test
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"testing"
 
@@ -99,23 +98,4 @@ func TestErrHostKeyChanged_SaysWhatToDo(t *testing.T) {
 
 func TestErrKeyNotAuthorized_NamesNoCause(t *testing.T) {
 	require.EqualError(t, domain.ErrKeyNotAuthorized, "The host did not accept this phone's key, so nothing connected. Check the user name in the saved host, and that this phone is paired with this Mac.")
-}
-
-func TestErrUserCancelled_SaysNothingConnected(t *testing.T) {
-	require.EqualError(t, domain.ErrUserCancelled, "You cancelled the sign-in, so nothing connected.")
-	require.True(t, errors.Is(domain.ErrUserCancelled, domain.ErrUserCancelled))
-}
-
-func TestErrKeyInvalidated_SaysToPairAgain(t *testing.T) {
-	require.EqualError(t, domain.ErrKeyInvalidated, "The phone's fingerprints or face unlock changed, so the key no longer works. Pair this phone again from the connections page.")
-}
-
-func TestErrPromptInterrupted_SaysNothingConnectedAndIsNotTheOwnersCancel(t *testing.T) {
-	require.EqualError(t, domain.ErrPromptInterrupted, "The sign-in closed before you confirmed it, so nothing connected.")
-	require.NotErrorIs(t, domain.ErrPromptInterrupted, domain.ErrUserCancelled)
-}
-
-func TestErrPromptTimedOut_SaysNothingConnected(t *testing.T) {
-	require.EqualError(t, domain.ErrPromptTimedOut, "The sign-in timed out before you confirmed it, so nothing connected.")
-	require.NotErrorIs(t, domain.ErrPromptTimedOut, domain.ErrUserCancelled)
 }

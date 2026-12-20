@@ -11,32 +11,24 @@ export interface Api {
   pairBegin(id: string): Promise<string>;
   pairFinish(match: boolean): Promise<string>;
   pairCancel(): Promise<void>;
-  pairAgain(windowSeconds: number): Promise<void>;
-  keyWindow(): Promise<number>;
-  keyInvalidated(): Promise<boolean>;
+  pairAgain(): Promise<void>;
+  lockWindow(): Promise<number>;
+  setLockWindow(seconds: number): Promise<void>;
 }
 
 export const PORT_FAULT = "SSH port must be a number from 1 to 65535.";
-export const CONFIRM_IT_IS_YOU = "Confirm it's you.";
 export const KEY_NOT_ACCEPTED = "The host did not accept this phone's key";
-export const KEY_INVALIDATED = "The phone's fingerprints or face unlock changed";
-export const UNLOCK_CHANGED = "Your fingerprints or face unlock changed, so the old key no longer works.";
 export const KEY_HEADING = "Key";
 export const PAIR_AGAIN_ASK = "Make a new key for this phone? Each remote needs the new key before this phone can connect again.";
-export const UNLOCK_HEADING = "Stay unlocked";
-export const KEY_WINDOWS: readonly { seconds: number; label: string }[] = [
-  { seconds: 0, label: "Every connect" },
-  { seconds: 3600, label: "1 hour" },
-  { seconds: 28800, label: "8 hours" },
-  { seconds: 86400, label: "24 hours" },
-  { seconds: 604800, label: "7 days" },
+export const LOCK_HEADING = "Ask for fingerprint";
+export const LOCK_WINDOWS: readonly { seconds: number; label: string }[] = [
+  { seconds: 0, label: "Every open" },
+  { seconds: 3600, label: "Every hour" },
+  { seconds: 28800, label: "Every 8 hours" },
+  { seconds: 86400, label: "Every day" },
+  { seconds: 604800, label: "Every week" },
 ];
-export const DEFAULT_KEY_WINDOW = 28800;
-export const windowAsk = (seconds: number): string => {
-  const label = KEY_WINDOWS.find((choice) => choice.seconds === seconds)?.label ?? "";
-  const stays = seconds === 0 ? "that asks for your fingerprint on every connect" : `that stays unlocked for ${label}`;
-  return `Make a new key ${stays}? Each remote needs the new key before this phone can connect again.`;
-};
+export const DEFAULT_LOCK_WINDOW = 28800;
 export const NO_REMOTES = "No remotes yet.";
 
 export const PAIR_HEADING = "Does the remote show the same number?";
@@ -48,7 +40,7 @@ export const groupCode = (code: string): string[] => (/^\d{6}$/.test(code) ? [co
 
 export const numberAnnouncement = (code: string): string => `The number is ${groupCode(code).map((group) => [...group].join(" ")).join(", ")}. ${PAIR_HEADING}`;
 
-export type Repair = "add-key" | "new-key" | null;
+export type Repair = "add-key" | null;
 
 export function parsePort(text: string): number | null {
   const trimmed = text.trim();
@@ -65,12 +57,11 @@ export const droppedText = (name: string): string => `The connection to ${name} 
 
 export function repairFor(sentence: string): Repair {
   if (sentence.startsWith(KEY_NOT_ACCEPTED)) return "add-key";
-  if (sentence.startsWith(KEY_INVALIDATED)) return "new-key";
   return null;
 }
 
-export function droppedId(fragment: string): string | null {
-  const id = /^#dropped=(.+)$/.exec(fragment)?.[1];
+function idIn(fragment: string, key: string): string | null {
+  const id = new RegExp(`^#${key}=(.+)$`).exec(fragment)?.[1];
   if (id === undefined) return null;
   try {
     return decodeURIComponent(id);
@@ -78,6 +69,10 @@ export function droppedId(fragment: string): string | null {
     return null;
   }
 }
+
+export const droppedId = (fragment: string): string | null => idIn(fragment, "dropped");
+
+export const switchId = (fragment: string): string | null => idIn(fragment, "switch");
 
 const WAILS_WRAPPERS = ["Binding call failed: ", "Bound method returned an error: ", "failed to call binding: "];
 
@@ -109,7 +104,7 @@ export type Deps = {
   fragment: string;
 };
 
-export type Connections = { ready: Promise<void>; dropped: (fragment: string) => void };
+export type Connections = { ready: Promise<void>; arrived: (fragment: string) => void };
 
 type RemoteRow = { node: HTMLElement; connect: HTMLButtonElement; pairAgain: HTMLButtonElement; pair: () => Promise<void>; remove: () => void };
 
@@ -254,8 +249,6 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     connect.addEventListener("click", async () => {
       setBusy(true);
       emphasizePair(false);
-      say(CONFIRM_IT_IS_YOU);
-      announce(CONFIRM_IT_IS_YOU);
       try {
         await api.connect(host.id);
       } catch (error) {
@@ -269,10 +262,6 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
           openEdit();
           emphasizePair(true);
           pairAgain.focus();
-        }
-        if (repair === "new-key") {
-          showNewKeyRepair();
-          keySection.scrollIntoView({ block: "nearest", behavior: "auto" });
         }
       }
     });
@@ -415,7 +404,6 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     addButton.disabled = pairingActive;
   });
 
-  const attention = h("p", { class: "banner", hidden: true });
   const keyNote = h("p", { class: "hint", hidden: true });
   const keyButton = iconButton("key", "Make a new key");
   const makeKey = h("button", { type: "button", class: "danger" }, "Make new key");
@@ -423,44 +411,44 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
   const keyActions = h("div", { class: "row-buttons" }, keyButton);
   const keyAsk = h("p", {}, PAIR_AGAIN_ASK);
   const keyConfirm = h("div", { class: "confirm", hidden: true }, keyAsk, h("div", { class: "actions" }, makeKey, keepKey));
-  const windowSelect = h("select", { id: "key-window", name: "key window", "aria-labelledby": "key-window-title" }, ...KEY_WINDOWS.map((choice) => h("option", { value: String(choice.seconds) }, choice.label)));
-  let currentWindow = DEFAULT_KEY_WINDOW;
-  let chosenWindow = DEFAULT_KEY_WINDOW;
+  const windowSelect = h("select", { id: "lock-window", name: "lock window", "aria-labelledby": "lock-window-title" }, ...LOCK_WINDOWS.map((choice) => h("option", { value: String(choice.seconds) }, choice.label)));
+  let currentWindow = DEFAULT_LOCK_WINDOW;
   windowSelect.value = String(currentWindow);
   const keySection = h(
     "ul",
     { class: "rows", id: "pair", "aria-labelledby": "phone-heading" },
     h("li", { class: "row row-end" }, h("div", { class: "row-name" }, h("span", { class: "row-title" }, KEY_HEADING)), keyActions, keyConfirm, keyNote),
-    h("li", { class: "row row-end" }, h("div", { class: "row-name" }, h("span", { class: "row-title", id: "key-window-title" }, UNLOCK_HEADING)), windowSelect),
+    h("li", { class: "row row-end" }, h("div", { class: "row-name" }, h("span", { class: "row-title", id: "lock-window-title" }, LOCK_HEADING)), windowSelect),
   );
 
-  function showNewKeyRepair() {
-    setBanner(attention, UNLOCK_CHANGED);
-    keyButton.className = "icon primary";
-  }
-
-  function askForKey(seconds: number, text: string) {
-    chosenWindow = seconds;
-    keyAsk.textContent = text;
+  function askForKey() {
+    keyAsk.textContent = PAIR_AGAIN_ASK;
     setNote(keyNote, "");
     keyActions.hidden = true;
     keyConfirm.hidden = false;
-    windowSelect.disabled = true;
     makeKey.focus();
   }
 
   function closeKeyAsk() {
     keyConfirm.hidden = true;
     keyActions.hidden = false;
-    windowSelect.disabled = false;
-    windowSelect.value = String(currentWindow);
   }
 
-  keyButton.addEventListener("click", () => askForKey(currentWindow, PAIR_AGAIN_ASK));
-  windowSelect.addEventListener("change", () => {
+  keyButton.addEventListener("click", askForKey);
+  windowSelect.addEventListener("change", async () => {
     const seconds = Number(windowSelect.value);
-    if (seconds === currentWindow) return;
-    askForKey(seconds, windowAsk(seconds));
+    windowSelect.disabled = true;
+    try {
+      await api.setLockWindow(seconds);
+      currentWindow = seconds;
+      setNote(keyNote, "");
+    } catch (error) {
+      windowSelect.value = String(currentWindow);
+      const sentence = sentenceOf(error);
+      setNote(keyNote, sentence, "error");
+      announce(sentence);
+    }
+    windowSelect.disabled = false;
   });
   keepKey.addEventListener("click", () => {
     closeKeyAsk();
@@ -469,10 +457,7 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
   makeKey.addEventListener("click", async () => {
     makeKey.disabled = true;
     try {
-      await api.pairAgain(chosenWindow);
-      currentWindow = chosenWindow;
-      setBanner(attention, "");
-      keyButton.className = "icon";
+      await api.pairAgain();
       closeKeyAsk();
       announce("Made a new key. Pair it with each remote.");
       keyButton.focus();
@@ -496,6 +481,17 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     remotes.get(id)?.connect.focus();
   }
 
+  function switchTo(next: string) {
+    const id = switchId(next);
+    if (id === null) return;
+    remotes.get(id)?.connect.click();
+  }
+
+  function arrived(next: string) {
+    dropped(next);
+    switchTo(next);
+  }
+
   root.append(
     h(
       "section",
@@ -509,7 +505,6 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       h("div", { class: "actions" }, openAdd),
       formPanel,
       h("h2", { id: "phone-heading", class: "section-title" }, "This phone"),
-      attention,
       keySection,
     ),
   );
@@ -524,11 +519,10 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       setNote(hostsError, sentence, "error");
       announce(sentence);
     }
-    dropped(fragment);
-    if (await api.keyInvalidated().catch(() => false)) showNewKeyRepair();
-    currentWindow = await api.keyWindow().catch(() => DEFAULT_KEY_WINDOW);
+    arrived(fragment);
+    currentWindow = await api.lockWindow().catch(() => DEFAULT_LOCK_WINDOW);
     windowSelect.value = String(currentWindow);
   }
 
-  return { ready: load(), dropped };
+  return { ready: load(), arrived };
 }
