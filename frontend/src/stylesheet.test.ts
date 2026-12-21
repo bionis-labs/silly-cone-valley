@@ -90,7 +90,8 @@ test("with no side pane the capped chat frame and composer are centred, and the 
   assert.doesNotMatch(sheet, /\.jump \{[^}]*bottom: \d/);
   assert.doesNotMatch(sheet, /\.jump \{[^}]*inset-inline-end/);
   assert.match(sheet, /^\.jump \{ position: relative; top: -3\.25rem;[^}]*margin-block: 0 -2\.25rem;/m);
-  assert.match(sheet, /^\.dock \.thread \.jump \{ position: static;[^}]*margin: 0\.25rem 0 0;/m);
+  assert.match(sheet, /^\.dock \.thread \.jump \{ top: -2\.75rem; margin: 0 auto -2\.25rem;/m);
+  assert.doesNotMatch(sheet, /^\.dock \.thread \.jump \{[^}]*position: static/m);
   assert.match(sheet, /^\.mobile-talk \.jump, \.mobile-run \.jump \{ position: relative;[^}]*margin: 0 auto calc\(-1 \* var\(--touch\)\);/m);
 });
 
@@ -105,6 +106,18 @@ test("a Floor monitor row keeps its state column width, so a call finishing does
   const sheet = sheetText();
   assert.match(sheet, /^\.floor-monitor-lines li \{[^}]*grid-template-columns: auto minmax\(0, 1fr\) minmax\(7ch, auto\);/m);
   assert.match(sheet, /^\.floor-monitor-state \{[^}]*text-align: end;/m);
+});
+
+test("the side-pane composer stacks attach above send like the full chat and the phone, with a textarea as tall as the two buttons", () => {
+  const sheet = sheetText();
+  assert.match(sheet, /^\.dock \.composer \{ --composer-min: calc\(5\.5rem \+ 2px\); \}$/m);
+  assert.doesNotMatch(sheet, /^\.dock \.composer-actions/m);
+});
+
+test("the Floor monitor's jump button floats over the bottom of the screen and adds no row, so the panel never changes height", () => {
+  const sheet = sheetText();
+  assert.match(sheet, /^\.floor-monitor \.jump \{ top: -2\.75rem; margin: 0 auto -2\.25rem;/m);
+  assert.doesNotMatch(sheet, /^\.floor-monitor \.jump \{[^}]*position: static/m);
 });
 
 test("code blocks in chat messages wrap instead of scrolling the thread sideways", () => {
