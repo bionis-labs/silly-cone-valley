@@ -25,6 +25,8 @@ export const roleNoun = (role: string, count: number): string => {
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+export const hireTitle = (role: string): string => `Needed: ${roleNoun(role, 1)}`;
+
 export function roleLine(role: string): string {
   switch (role) {
     case "host":
@@ -119,7 +121,7 @@ export function hireCardsOf(needs: HireNeed[], hirable: Hirable[], floorCount: n
     const line = full ? officeFullLine : candidates.length === 0 ? "Nobody of this role is left to hire. Add a persona of your own on the Team page." : "";
     return {
       role: need.role,
-      title: `Needed: ${roleNoun(need.role, 1)}`,
+      title: hireTitle(need.role),
       reason: need.reason,
       waiting: need.tasks.slice(0, waitingShown),
       moreWaiting: Math.max(0, need.tasks.length - waitingShown),

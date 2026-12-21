@@ -4,6 +4,7 @@ import { attentionLabel } from "../format.ts";
 import { goalStateLabel, goalStateTone, goalTitle, taskNeedText } from "../goalmodel.ts";
 import { phoneHrefOf, routeHref } from "../mobilemodel.ts";
 import { unconfirmedCards } from "../confirmmodel.ts";
+import { goalLabel, roomLabel, taskLabel } from "../needlabel.ts";
 import { needKeyOf, taskNeedKey } from "../notifymodel.ts";
 import type { Store } from "../store.ts";
 import { createAskList } from "./asklist.ts";
@@ -42,7 +43,7 @@ export function createMobileInbox(store: Store): MobileInbox {
   const shownCards = new Map<string, HTMLElement>();
   const snoozed = snoozedFold(store, { away: () => heading });
   const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
-  const snooze = (key: string, about: string) => snoozeRow(key, { now: () => store.now(), snoozed: () => heading.focus({ preventScroll: true }), about });
+  const snooze = (place: string, key: string, about: () => string) => snoozeRow(key, { now: () => store.now(), place, about, snoozed: () => heading.focus({ preventScroll: true }) });
 
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
     section.head.hidden = section.heading.hidden = count === 0;
@@ -99,7 +100,7 @@ export function createMobileInbox(store: Store): MobileInbox {
     const waitingGoals = store.goalsWaiting;
     paint(goalsList, waitingGoals.map(({ goal, need }) => [goal.id, goalTitle(goal.brief), goalStateLabel(goal), goalStateTone(goal), need.kind, need.text]), () =>
       waitingGoals.map(({ goal, need }) =>
-        h("li", {}, h("a", { class: "work-row", href: routeHref("goal", goal.id) }, h("span", { class: "work-title" }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, need.text)), snooze(needKeyOf.goal(goal.id, need.kind), goalTitle(goal.brief))),
+        h("li", {}, h("a", { class: "work-row", href: routeHref("goal", goal.id) }, h("span", { class: "work-title" }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, need.text)), snooze("goals", needKeyOf.goal(goal.id, need.kind), () => goalLabel(goal))),
       ),
     );
     goalsList.hidden = waitingGoals.length === 0;
@@ -108,14 +109,14 @@ export function createMobileInbox(store: Store): MobileInbox {
     const taskLine = (task: Task) => [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". ");
     paint(tasksList, waitingTasks.map((task) => [task.id, task.title, task.attention, task.goal_id, taskLine(task), taskNeedKey(task, store.rooms ?? [])]), () =>
       waitingTasks.map((task) =>
-        h("li", {}, h("a", { class: "work-row", href: routeHref("task", task.id) }, h("span", { class: "work-title" }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "work-line" }, taskLine(task))), snooze(taskNeedKey(task, store.rooms ?? []), task.title)),
+        h("li", {}, h("a", { class: "work-row", href: routeHref("task", task.id) }, h("span", { class: "work-title" }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "work-line" }, taskLine(task))), snooze("tasks", taskNeedKey(task, store.rooms ?? []), () => taskLabel(task, store.rooms ?? []))),
       ),
     );
     tasksList.hidden = waitingTasks.length === 0;
     show(tasksHead, "Tasks that need you", waitingTasks.length);
     const waitingRooms = store.roomsWaiting;
     paint(roomsList, waitingRooms.map((room) => [room.id, room.topic, partiesLine(room)]), () =>
-      waitingRooms.map((room) => h("li", {}, h("a", { class: "work-row", href: routeHref("room", room.id) }, h("span", { class: "work-title" }, room.topic), chip("Needs you", "signal"), h("span", { class: "work-line" }, partiesLine(room))), snooze(needKeyOf.room(room.id), room.topic))),
+      waitingRooms.map((room) => h("li", {}, h("a", { class: "work-row", href: routeHref("room", room.id) }, h("span", { class: "work-title" }, room.topic), chip("Needs you", "signal"), h("span", { class: "work-line" }, partiesLine(room))), snooze("rooms", needKeyOf.room(room.id), () => roomLabel(room)))),
     );
     roomsList.hidden = waitingRooms.length === 0;
     show(roomsHead, "War rooms that need you", waitingRooms.length);

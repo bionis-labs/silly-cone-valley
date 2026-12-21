@@ -19,7 +19,8 @@ import { Latest } from "./snapshot.ts";
 import { goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestions, withTitle } from "./teammodel.ts";
 import type { Look } from "./voxel.js";
 import type { SetupFacts } from "./firstrunmodel.ts";
-import { needKeyOf, needsOf, taskNeedKey, type Need as NotifyNeed } from "./notifymodel.ts";
+import { confirmationNeedKey, needKeyOf, needsOf, taskNeedKey, type Need as NotifyNeed } from "./notifymodel.ts";
+import { labelOfKey } from "./needlabel.ts";
 import { hides, nextWakeMs } from "./snoozemodel.ts";
 import { orderConfirmations, unconfirmedCards, type Confirmation, type ConfirmationList } from "./confirmmodel.ts";
 
@@ -35,6 +36,8 @@ const rerouting = new Set(["persona.created", "persona.rehired", "persona.dismis
 type Listener = () => void;
 
 const inNameOrder = (board: Board): Board => ({ ...board, projects: [...board.projects].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })) });
+
+export type SnoozedNeed = { need: NotifyNeed; until: string; label: string };
 
 export class Store {
   connection: ConnectionState = "connecting";
@@ -456,7 +459,7 @@ export class Store {
     return hides(this.snoozes, key, this.now());
   }
 
-  get snoozedNeeds(): { need: NotifyNeed; until: string }[] {
+  get snoozedNeeds(): SnoozedNeed[] {
     const now = this.now();
     const needs = needsOf({
       openCards: this.rawOpenCards,
@@ -470,7 +473,18 @@ export class Store {
       rooms: this.rooms,
       desk: null,
     });
-    return needs.flatMap((need) => (hides(this.snoozes, need.key, now) ? [{ need, until: this.snoozes.get(need.key) ?? "" }] : []));
+    const lists = {
+      cards: this.rawOpenCards,
+      confirmations: this.rawOpenConfirmations,
+      asks: this.rawAsksWaiting,
+      goals: this.rawGoalsWaiting,
+      tasks: this.rawTasksWaiting,
+      rooms: this.rooms ?? [],
+      hires: this.rawHiresWaiting,
+      nameOf: (id: string) => this.nameOf(id),
+      taskById: (id: string) => this.taskById(id),
+    };
+    return needs.flatMap((need) => (hides(this.snoozes, need.key, now) ? [{ need, until: this.snoozes.get(need.key) ?? "", label: labelOfKey(need.key, lists) ?? need.detail }] : []));
   }
 
   private snoozeEvent(event: { seq: number; type: "need.snoozed" | "need.woken"; data: { key: string; until?: string } }) {
@@ -543,8 +557,12 @@ export class Store {
     return orderConfirmations((this.confirmations?.open ?? []).filter((confirmation) => confirmation.state === "open"));
   }
 
+  private needKeyOfConfirmation(confirmation: Confirmation): string {
+    return confirmationNeedKey(confirmation, this.tasks, this.rooms ?? []);
+  }
+
   get openConfirmations(): Confirmation[] {
-    return this.rawOpenConfirmations.filter((confirmation) => !this.isSnoozed(needKeyOf.confirmation(confirmation.id)));
+    return this.rawOpenConfirmations.filter((confirmation) => !this.isSnoozed(this.needKeyOfConfirmation(confirmation)));
   }
 
   confirmationsOf(personaId: string): Confirmation[] {
@@ -714,7 +732,7 @@ export class Store {
   }
 
   get openCards() {
-    const hiddenBehindConfirmation = new Set(this.rawOpenConfirmations.filter((confirmation) => this.isSnoozed(needKeyOf.confirmation(confirmation.id))).map((confirmation) => confirmation.approvalId));
+    const hiddenBehindConfirmation = new Set(this.rawOpenConfirmations.filter((confirmation) => this.isSnoozed(this.needKeyOfConfirmation(confirmation))).map((confirmation) => confirmation.approvalId));
     return this.rawOpenCards.filter(({ approval }) => !this.isSnoozed(needKeyOf.approval(approval.id)) && !hiddenBehindConfirmation.has(approval.id));
   }
 

@@ -287,6 +287,11 @@ export function tagLine(ask: Ask): string {
   return `${lead}: ${shownName(titleOf(ask), LINE_LIMIT)}`;
 }
 
+export const askLabel = (ask: Ask, name: string, taskTitle: string): string =>
+  `${headingParts(ask, name, taskTitle)
+    .map((part) => part.text)
+    .join("")}: ${shownName(titleOf(ask), LINE_LIMIT)}`;
+
 export function tagDescription(ask: Ask): string {
   if (ask.colleague !== null) return `Asks ${colleagueWord(ask.colleague.role)} a question that waits for you to hire one`;
   const what = ask.body.kind === "plan" ? "Proposes a plan" : ask.body.questions.length === 1 ? "Asks you a question" : `Asks you ${ask.body.questions.length} questions`;

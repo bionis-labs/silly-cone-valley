@@ -9,7 +9,7 @@ import { Store } from "../store.ts";
 import { confirmationWire, longRequest } from "../testing/confirmkit.ts";
 import { approval, boardOf, deskOf, run, task } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
-import { needyStore, noon, snoozableKeys, snoozedEvent } from "../testing/snoozekit.ts";
+import { needyStore, noon, snoozableKeys, snoozedEvent, wokenEvent } from "../testing/snoozekit.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { createMobileInbox } from "./mobileinbox.ts";
 
@@ -311,6 +311,8 @@ test("a snoozed need leaves the phone's lists and sits in the Snoozed fold after
   assert.equal(fold.hidden, false);
   assert.equal(fold.find("summary")[0].textContent, `Snoozed (${keys.length})`);
   assert.deepEqual(fold.find("li").map((row) => row.getAttribute("data-need")).sort(), [...keys].sort());
+  const names = fold.find("li").map((row) => row.find("button")[0].getAttribute("aria-label"));
+  assert.equal(new Set(names).size, names.length, "no two Wake now buttons share a name");
   assert.deepEqual(snoozeTriggers(root).map((trigger) => trigger.getAttribute("aria-label")), []);
   assert.equal(root.find("article").length, 0);
   const shown = root.children.filter((child): child is TestElement => child instanceof TestElement);
@@ -355,4 +357,62 @@ test("a draw that changes nothing keeps an open menu on the phone's rows open", 
 
   assert.equal(trigger.isConnected, true);
   assert.equal(trigger.getAttribute("aria-expanded"), "true");
+});
+
+test("snoozing a goal's push takes its push confirmation card with it on the phone, and waking brings it back", () => {
+  const { root, store } = openNeedy();
+  const cards = () => root.find("section").filter((part) => part.getAttribute("data-confirmation") !== null).map((part) => part.getAttribute("data-confirmation")).sort();
+  assert.deepEqual(cards(), ["c1", "c2"]);
+
+  store.ingest(snoozedEvent("goal:g1:ship"));
+  assert.deepEqual(cards(), ["c1"]);
+
+  store.ingest(wokenEvent("goal:g1:ship"));
+  assert.deepEqual(cards(), ["c1", "c2"]);
+});
+
+const phoneRedrawCases: [string, string, (store: Store) => void][] = [
+  ["goals", "snooze-goals-goal:g1:ship-button", (store) => (store.goals = store.goals!.map((goal) => (goal.id === "g1" ? { ...goal, brief: "Brief g1 reworded" } : goal)))],
+  ["tasks", "snooze-tasks-task:t1-button", (store) => (store.board = { ...store.board!, tasks: store.board!.tasks.map((item) => (item.id === "t1" ? { ...item, title: "Add a better limiter" } : item)) })],
+  ["war rooms", "snooze-rooms-room:rm1-button", (store) => (store.rooms = store.rooms!.map((item) => (item.id === "rm1" ? { ...item, topic: "Who owns the cache now" } : item)))],
+  ["people to hire", "snooze-hire-hire:builder-button", (store) => (store.board = { ...store.board!, hires: store.board!.hires.map((item) => ({ ...item, reason: "2 tasks are waiting for a builder." })) })],
+];
+
+for (const [list, id, change] of phoneRedrawCases)
+  test(`focus on a Snooze button in the phone's ${list} list stays on it when the list is drawn again`, () => {
+    const { root, store } = openNeedy();
+    const before = snoozeTriggers(root).find((button) => button.id === id)!;
+    before.focus();
+
+    change(store);
+    store.setConnection(store.connection);
+
+    const after = snoozeTriggers(root).find((button) => button.id === id)!;
+    assert.notEqual(after, before, "the list was drawn again");
+    assert.equal(page.fake.activeElement, after);
+  });
+
+test("every phone Snooze button has an id of its own", () => {
+  const { root } = openNeedy();
+  const ids = snoozeTriggers(root).map((button) => button.id);
+
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("a paused lane and a blocked runtime show on the phone with no Snooze button on them", () => {
+  page.reset({});
+  const store = new Store();
+  store.now = () => noon;
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder", runtime: "claude" }] as never);
+  const lane = { paused: true, reason: "usage_limit" as const, resumes_at: null, detail: "" };
+  const missing = { state: "missing" as const, blocked: true, found: "", minimum: "2.1.332", tested: "2.1.332", path: "", printed: "" };
+  store.load(deskOf([], lane, missing), null, { board: boardOf([]), usage: {} as never, goals: [] });
+  const screen = createMobileInbox(store);
+  screen.render();
+  phoneStops.push(() => screen.stop());
+  const root = node(screen);
+
+  assert.equal(store.attentionCount > 0, true, "the hold and the runtime wait for the owner");
+  assert.equal(elsewhereOf(root).hidden, false, "the phone names them in its line about the rest");
+  assert.equal(snoozeTriggers(root).length, 0);
 });

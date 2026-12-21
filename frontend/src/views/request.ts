@@ -8,6 +8,7 @@ import type { Store } from "../store.ts";
 import { settle } from "./confirmdialog.ts";
 import { heldBy, holdsLine } from "./holdsup.ts";
 import { shellNodes } from "./shared.ts";
+import { approvalLabel } from "../needlabel.ts";
 import { snoozeButton } from "./snooze.ts";
 import { toast } from "./ui.ts";
 
@@ -56,7 +57,7 @@ export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecid
   const always = approval.keeps.includes("always") ? h("button", { type: "button", class: "quiet-warning" }, "Always allow") : null;
   const deny = h("button", { type: "button", class: "quiet-danger" }, "Deny");
   const buttons = [allow, forTask, always, deny].filter((button) => button !== null);
-  const snooze = snoozing && store !== undefined && unconfirmedCards([{ approval }], store.openConfirmations).length === 1 ? snoozeButton(needKeyOf.approval(approval.id), { now: () => store.now(), snoozed: onDecided }) : null;
+  const snooze = snoozing && store !== undefined && unconfirmedCards([{ approval }], store.openConfirmations).length === 1 ? snoozeButton(needKeyOf.approval(approval.id), { now: () => store.now(), place: "request", about: () => approvalLabel(name, approval), snoozed: onDecided }) : null;
   const send = sender(approval, buttons, problem, onDecided, store);
   const decide = (from: HTMLButtonElement, decision: "allow" | "deny", keep?: ApprovalKeep) =>
     send({ from, decision, keep, note: note.value.trim(), said: decision === "deny" ? `Denied for ${name}.` : allowedText(keep, name) });

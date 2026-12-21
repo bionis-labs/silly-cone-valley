@@ -4,9 +4,9 @@ import { afterEach, test } from "node:test";
 
 import { parseAskList, type AskList } from "../askmodel.ts";
 import { Store } from "../store.ts";
-import { approval, boardOf, deskOf, run, team } from "../testing/floorkit.ts";
+import { approval, boardOf, deskOf, room, run, task, team } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
-import { needyStore, noon, snoozableKeys, snoozedEvent } from "../testing/snoozekit.ts";
+import { needyStore, noon, snoozableKeys, snoozedEvent, wokenEvent } from "../testing/snoozekit.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { mountInbox } from "./inbox.ts";
 
@@ -89,7 +89,7 @@ test("every card the engine can snooze carries a Snooze button, and no other car
   assert.deepEqual(await keysOffered(host), snoozableKeys(store).sort());
 });
 
-test("a snoozed need leaves its list and sits in the Snoozed fold, and the fold is the last thing on the page", () => {
+test("a snoozed need leaves its list and sits in the Snoozed fold, the last of the Inbox sections", () => {
   const { host, store, fold } = openNeedy();
   const keys = snoozableKeys(store);
   assert.equal(fold.hidden, true);
@@ -107,6 +107,8 @@ test("a snoozed need leaves its list and sits in the Snoozed fold, and the fold 
   const figures = shown.findLast((child) => child.tag === "dl");
   assert.ok(figures);
   assert.ok(shown.indexOf(fold) > shown.indexOf(figures), "after the last section");
+  const names = fold.find("li").map((row) => row.find("button")[0].getAttribute("aria-label"));
+  assert.equal(new Set(names).size, names.length, "no two Wake now buttons share a name");
 });
 
 test("each snoozed need is gone from its own list, one kind at a time", () => {
@@ -162,4 +164,89 @@ test("snoozing a question hands focus to another question's heading, not to the 
   const focused = page.fake.activeElement as TestElement;
   assert.equal(focused.className, "ask-heading");
   assert.equal(first.contains(focused), false);
+});
+
+const confirmationCards = (root: TestElement) => root.find("section").filter((part) => part.getAttribute("data-confirmation") !== null).map((part) => part.getAttribute("data-confirmation"));
+
+test("snoozing a goal's push takes its push confirmation card with it and out of the count, and waking brings both back", () => {
+  const { host, store } = openNeedy();
+  assert.deepEqual(confirmationCards(host).sort(), ["c1", "c2"]);
+  const before = store.attentionCount;
+
+  store.ingest(snoozedEvent("goal:g1:ship"));
+
+  assert.deepEqual(confirmationCards(host), ["c1"]);
+  assert.equal(store.attentionCount, before - 2);
+
+  store.ingest(wokenEvent("goal:g1:ship"));
+  assert.deepEqual(confirmationCards(host).sort(), ["c1", "c2"]);
+});
+
+const triggerNamed = (root: TestElement, id: string) => snoozeTriggers(root).find((button) => button.id === id);
+
+const redrawCases: [string, string, (store: Store) => void][] = [
+  ["goals", "snooze-goals-goal:g1:ship-button", (store) => (store.goals = store.goals!.map((goal) => (goal.id === "g1" ? { ...goal, brief: "Brief g1 reworded" } : goal)))],
+  ["tasks", "snooze-tasks-task:t1-button", (store) => (store.board = { ...store.board!, tasks: store.board!.tasks.map((item) => (item.id === "t1" ? { ...item, title: "Add a better limiter" } : item)) })],
+  ["war rooms", "snooze-rooms-room:rm1-button", (store) => (store.rooms = store.rooms!.map((item) => (item.id === "rm1" ? { ...item, topic: "Who owns the cache now" } : item)))],
+  ["people to hire", "snooze-hire-hire:builder-button", (store) => (store.board = { ...store.board!, hires: store.board!.hires.map((item) => ({ ...item, reason: "2 tasks are waiting for a builder." })) })],
+];
+
+for (const [list, id, change] of redrawCases)
+  test(`focus on a Snooze button in the ${list} list stays on it when the list is drawn again`, () => {
+    const { host, store } = openNeedy();
+    const before = triggerNamed(host, id)!;
+    before.focus();
+
+    change(store);
+    store.setConnection(store.connection);
+
+    const after = triggerNamed(host, id)!;
+    assert.notEqual(after, before, "the list was drawn again");
+    assert.equal(page.fake.activeElement, after);
+  });
+
+test("an open Snooze menu in the people to hire list, drawn again, hands focus to the card's Snooze button and never to a Hire button", () => {
+  const { host, store } = openNeedy();
+  const id = "snooze-hire-hire:builder-button";
+  const trigger = triggerNamed(host, id)!;
+  trigger.fire("click");
+  assert.equal((page.fake.activeElement as TestElement).getAttribute("role"), "menuitem");
+
+  store.board = { ...store.board!, hires: store.board!.hires.map((item) => ({ ...item, reason: "2 tasks are waiting for a builder." })) };
+  store.setConnection(store.connection);
+
+  const focused = page.fake.activeElement as TestElement;
+  assert.equal(focused.id, id);
+  assert.equal(focused.id.startsWith("hire-need-"), false);
+});
+
+test("the same war room, offered on its task row and on its room row, gets a button with its own id on each", () => {
+  const { host, store } = openNeedy();
+  store.board = { ...store.board!, tasks: [...store.board!.tasks, task("t3", { title: "Pick a cache", attempts: 1, attention: "", waiting_needs_you: true })] };
+  store.rooms = [...store.rooms!, room("rm3", { task_id: "t3", attempt: 1, state: "escalated", topic: "Pick a cache together" })];
+  store.setConnection(store.connection);
+
+  const ids = snoozeTriggers(host).map((button) => button.id);
+
+  assert.ok(ids.includes("snooze-tasks-room:rm3-button"));
+  assert.ok(ids.includes("snooze-rooms-room:rm3-button"));
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("a paused lane and a blocked runtime show their banner with no Snooze button, and nothing else on the page offers one", () => {
+  page.reset({});
+  const store = new Store();
+  store.now = () => noon;
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder", runtime: "claude" }] as never);
+  const lane = { paused: true, reason: "usage_limit" as const, resumes_at: null, detail: "" };
+  const missing = { state: "missing" as const, blocked: true, found: "", minimum: "2.1.332", tested: "2.1.332", path: "", printed: "" };
+  store.load(deskOf([], lane, missing), null, { board: boardOf([]), usage: {} as never, goals: [] });
+  const host = new TestElement("section", page.fake);
+  stops.push(mountInbox(host as unknown as HTMLElement, store));
+
+  const banners = host.find("div").filter((node) => node.className === "banner");
+
+  assert.equal(banners.length > 0, true, "the blocked runtime shows its banner");
+  assert.equal(snoozeTriggers(host).length, 0);
+  assert.equal(store.blockedRuntimes.length > 0, true);
 });

@@ -23,7 +23,7 @@ type Answer = () => { status: number; body: unknown };
 function mount(key: string, answer: Answer = () => ({ status: 200, body: { accepted: true, result: { key, until: untilIso } } })) {
   page.reset({ "/api/v1/commands": answer });
   let snoozed = 0;
-  const node = snoozeButton(key, { now: () => noon, snoozed: () => (snoozed += 1) }) as unknown as TestElement;
+  const node = snoozeButton(key, { now: () => noon, place: "test", about: () => "Task t1", snoozed: () => (snoozed += 1) }) as unknown as TestElement;
   page.body.append(node);
   const trigger = node.find("button")[0];
   const items = () => node.find("button").slice(1);
@@ -37,13 +37,36 @@ const sent = () => page.commands().map((call) => JSON.parse(call.body) as { type
 
 test("a need the engine cannot snooze gets no button, and one it can gets a button named Snooze", () => {
   page.reset({});
-  assert.equal(snoozeButton("goal:g1:amendment", { now: () => noon }), null);
-  assert.equal(snoozeButton("lane:usage_limit", { now: () => noon }), null);
+  assert.equal(snoozeButton("goal:g1:amendment", { now: () => noon, place: "test", about: () => "" }), null);
+  assert.equal(snoozeButton("lane:usage_limit", { now: () => noon, place: "test", about: () => "" }), null);
 
   const { trigger } = mount("approval:a1");
 
   assert.equal(trigger.textContent, "Snooze");
   assert.equal(trigger.getAttribute("type"), "button");
+});
+
+test("the button's id comes from the card's key and place, so a redraw gives the same id", () => {
+  page.reset({});
+  const build = (place: string, key = "task:t1") => (snoozeButton(key, { now: () => noon, place, about: () => "Task t1" }) as unknown as TestElement).find("button")[0].id;
+
+  assert.equal(build("tasks"), build("tasks"));
+  assert.notEqual(build("tasks"), build("rooms"));
+  assert.notEqual(build("tasks"), build("tasks", "task:t2"));
+});
+
+test("the button's name is read when it is used, and is never just Snooze", () => {
+  page.reset({});
+  let about = "First name";
+  const node = snoozeButton("ask:q1", { now: () => noon, place: "ask", about: () => about }) as unknown as TestElement;
+  page.body.append(node);
+  const trigger = node.find("button")[0];
+  assert.equal(trigger.getAttribute("aria-label"), "Snooze First name");
+
+  about = "";
+  trigger.fire("focus");
+
+  assert.equal(trigger.getAttribute("aria-label"), "Snooze question");
 });
 
 test("the button is a menu button, closed at first, and its menu offers 1 hour, 4 hours and Tomorrow", () => {
@@ -160,14 +183,14 @@ test("each of the three choices sends its own length", async () => {
   assert.deepEqual(lengths, ["hour", "four_hours", "tomorrow"]);
 });
 
-test("a refusal from the engine shows beside the button, says nothing is snoozed, and leaves the button usable", async () => {
+test("a refusal from the engine shows beside the button as Not snoozed, then the reason as a sentence, and leaves the button usable", async () => {
   const { trigger, items, problem, snoozedCount } = mount("task:t1", () => ({ status: 409, body: { error: { code: "conflict", message: "that is not waiting for you now" } } }));
   press(trigger, "Enter");
 
   items()[0].fire("click");
   await page.settle();
 
-  assert.equal(problem.textContent, "that is not waiting for you now");
+  assert.equal(problem.textContent, "Not snoozed. That is not waiting for you now.");
   assert.equal(problem.hidden, false);
   assert.equal(problem.getAttribute("role"), "alert");
   assert.equal(page.region.textContent, "");
@@ -229,10 +252,43 @@ test("the fold is a details named Snoozed with the count, with a row for each sn
   assert.equal(element.find("summary")[0].textContent, "Snoozed (2)");
   const rows = element.find("li");
   assert.equal(rows.length, 2);
-  assert.deepEqual(rows.map((row) => row.find("a")[0].textContent), ["Dinesh is waiting for your approval.", "Waiting tasks need someone to be hired."]);
-  assert.deepEqual(rows.map((row) => row.find("a")[0].getAttribute("href")), ["#/inbox", "#/inbox"]);
-  assert.deepEqual(rows.map((row) => row.find("span")[0].textContent), ["Wakes at 13:00", "Wakes at 16:00"]);
+  assert.deepEqual(rows.map((row) => row.find("span")[0].textContent), ["Dinesh asks to run a command", "Needed: QA person"]);
+  assert.deepEqual(rows.map((row) => row.find("span")[1].textContent), ["Wakes at 13:00", "Wakes at 16:00"]);
   assert.deepEqual(rows.map((row) => row.find("button")[0].textContent), ["Wake now", "Wake now"]);
+});
+
+test("rows whose page is the Inbox show their name as plain text, and rows with a page of their own link to it", () => {
+  const store = smallStore();
+  store.snoozes = new Map([
+    ["approval:a1", later(1)],
+    ["hire:qa", later(1)],
+    ["goal:g1:ship", later(1)],
+    ["task:t1", later(1)],
+  ]);
+  const fold = snoozedFold(store, { away: () => null });
+
+  fold.render();
+
+  const rows = (fold.element as unknown as TestElement).find("li");
+  const linked = rows.map((row) => row.find("a").map((link) => [link.textContent, link.getAttribute("href")]));
+  assert.deepEqual(linked, [[], [["Brief g1", "#/goals/g1"]], [["Task t1", "#/tasks/t1"]], []]);
+});
+
+test("every Wake now carries the name of its row, so no two buttons read alike", () => {
+  const store = smallStore();
+  store.snoozes = new Map([
+    ["approval:a1", later(1)],
+    ["hire:qa", later(1)],
+    ["goal:g1:ship", later(1)],
+    ["task:t1", later(1)],
+  ]);
+  const fold = snoozedFold(store, { away: () => null });
+
+  fold.render();
+
+  const names = (fold.element as unknown as TestElement).find("li").map((row) => row.find("button")[0].getAttribute("aria-label"));
+  assert.deepEqual(names, ["Wake Dinesh asks to run a command", "Wake Brief g1", "Wake Task t1", "Wake Needed: QA person"]);
+  assert.equal(new Set(names).size, names.length);
 });
 
 test("Wake now sends need.wake with the row's key and says the need is back", async () => {
@@ -263,7 +319,7 @@ test("a refusal to wake shows in the row and stays through the next draw", async
   fold.render();
 
   const problem = (fold.element as unknown as TestElement).find("p")[0];
-  assert.equal(problem.textContent, "that is not snoozed");
+  assert.equal(problem.textContent, "Not woken. That is not snoozed.");
   assert.equal(problem.getAttribute("role"), "alert");
   assert.equal(page.region.textContent, "");
 });
@@ -309,7 +365,8 @@ test("a request card carries the button only where the view asks for it, and nev
   const triggersOf = (node: HTMLElement) => (node as unknown as TestElement).find("button").filter((candidate) => candidate.className === "snooze-button");
 
   assert.equal(triggersOf(requestCard(card.run, card.approval, (id) => store.nameOf(id), undefined, store)).length, 0);
-  assert.equal(triggersOf(requestCard(card.run, card.approval, (id) => store.nameOf(id), undefined, store, true)).length, 1);
+  const [trigger] = triggersOf(requestCard(card.run, card.approval, (id) => store.nameOf(id), undefined, store, true));
+  assert.equal(trigger.getAttribute("aria-label"), "Snooze Dinesh asks to run a command");
 
   store.confirmations = parseConfirmationList({ as_of_seq: 5, open: [confirmationWire({ id: "c9", command: "approval.decide", text: "Dinesh asks to push.", persona_id: "dinesh", approval_id: card.approval.id })], recent: [] });
   assert.equal(triggersOf(requestCard(card.run, card.approval, (id) => store.nameOf(id), undefined, store, true)).length, 0);

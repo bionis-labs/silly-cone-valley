@@ -1,7 +1,7 @@
 import type { Lane, Room, Task } from "./api.ts";
 import { blockedRuntimeNeed } from "./runtimemodel.ts";
 import { needText } from "./askmodel.ts";
-import { standalone, unconfirmedCards } from "./confirmmodel.ts";
+import { standalone, unconfirmedCards, type Confirmation } from "./confirmmodel.ts";
 import type { Store } from "./store.ts";
 import { hrefOf } from "./router.ts";
 
@@ -84,6 +84,16 @@ export const taskNeedKey = (task: Pick<Task, "id" | "attempts" | "attention" | "
   const room = escalatedRoomOf(task, rooms);
   return room === undefined ? needKeyOf.task(task.id) : needKeyOf.room(room.id);
 };
+
+export function confirmationNeedKey(confirmation: Confirmation, tasks: readonly Task[], rooms: readonly Room[]): string {
+  if (standalone([confirmation]).length === 1) return needKeyOf.confirmation(confirmation.id);
+  if (confirmation.command === "goal.ship" && confirmation.goalId !== "") return needKeyOf.goal(confirmation.goalId, "ship");
+  if (confirmation.command === "task.approve" && confirmation.taskId !== "") {
+    const task = tasks.find((candidate) => candidate.id === confirmation.taskId);
+    return task === undefined ? needKeyOf.task(confirmation.taskId) : taskNeedKey(task, rooms);
+  }
+  return needKeyOf.confirmation(confirmation.id);
+}
 
 function taskDetail(task: { attention: string; waiting_needs_you: boolean }): string {
   if (task.attention === "blocked") return "A task is blocked.";

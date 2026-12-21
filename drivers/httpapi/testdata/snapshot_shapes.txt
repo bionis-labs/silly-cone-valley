@@ -71,6 +71,7 @@ confirmations .recent[].approval_id string
 confirmations .recent[].command string
 confirmations .recent[].decided_at string
 confirmations .recent[].finished_at string
+confirmations .recent[].goal_id string
 confirmations .recent[].id string
 confirmations .recent[].outcome string
 confirmations .recent[].persona_id string

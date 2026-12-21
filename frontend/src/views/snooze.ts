@@ -1,21 +1,23 @@
 import { messageOf, snoozeNeed, wakeNeed, type SnoozeChoice } from "../api.ts";
 import { h, keepFocus } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
-import { snoozable, snoozeChoices, snoozedLine, wakeLine } from "../snoozemodel.ts";
-import type { Store } from "../store.ts";
+import { hrefOf } from "../router.ts";
+import { refusalLine, snoozable, snoozeAriaLabel, snoozeChoices, snoozedLine, wakeAriaLabel, wakeLine } from "../snoozemodel.ts";
+import type { SnoozedNeed, Store } from "../store.ts";
 import { toast } from "./ui.ts";
 
-export type SnoozeControls = { now: () => number; snoozed?: () => void; about?: string };
-
-let made = 0;
+export type SnoozeControls = { now: () => number; place: string; about: () => string; snoozed?: () => void };
 
 const stepKeys: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
 export function snoozeButton(key: string, controls: SnoozeControls): HTMLElement | null {
   if (!snoozable(key)) return null;
-  const id = `snooze-${++made}`;
+  const id = `snooze-${controls.place}-${key}`;
   const attempt = onceKey();
-  const trigger = h("button", { type: "button", id: `${id}-button`, class: "snooze-button", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": `${id}-menu`, "aria-label": controls.about === undefined ? undefined : `Snooze ${controls.about}` }, "Snooze");
+  const trigger = h("button", { type: "button", id: `${id}-button`, class: "snooze-button", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": `${id}-menu` }, "Snooze");
+  const nameTrigger = () => trigger.setAttribute("aria-label", snoozeAriaLabel(key, controls.about()));
+  nameTrigger();
+  trigger.addEventListener("focus", nameTrigger);
   const items = snoozeChoices.map(({ choice, label }) => {
     const item = h("button", { type: "button", role: "menuitem", tabindex: "-1" }, label);
     item.addEventListener("click", () => void choose(choice));
@@ -66,7 +68,7 @@ export function snoozeButton(key: string, controls: SnoozeControls): HTMLElement
       toast(snoozedLine(until, new Date(controls.now())));
       controls.snoozed?.();
     } catch (error) {
-      problem.textContent = messageOf(error);
+      problem.textContent = refusalLine("Not snoozed", messageOf(error));
       problem.hidden = false;
     } finally {
       busy = false;
@@ -102,6 +104,12 @@ export function snoozeButton(key: string, controls: SnoozeControls): HTMLElement
   return wrap;
 }
 
+export function snoozeTriggerId(node: HTMLElement | null): string | null {
+  if (node === null) return null;
+  if (node.className === "snooze-button") return node.id;
+  return node.getAttribute("role") === "menuitem" ? (node.parentElement?.getAttribute("aria-labelledby") ?? null) : null;
+}
+
 export function snoozeRow(key: string, controls: SnoozeControls): HTMLElement | null {
   const button = snoozeButton(key, controls);
   return button === null ? null : h("div", { class: "actions snooze-row" }, button);
@@ -129,19 +137,19 @@ export function snoozedFold(store: Store, controls: { away: () => HTMLElement | 
       toast("Back in your Inbox.");
     } catch (error) {
       waking.delete(key);
-      failures.set(key, messageOf(error));
+      failures.set(key, refusalLine("Not woken", messageOf(error)));
     }
     render();
   }
 
-  function row({ need, until }: { need: { key: string; detail: string; href: string }; until: string }, now: Date): HTMLElement {
-    const button = h("button", { type: "button", id: `wake-${need.key}`, "aria-disabled": waking.has(need.key) ? "true" : undefined }, "Wake now");
+  function row({ need, until, label }: SnoozedNeed, now: Date): HTMLElement {
+    const button = h("button", { type: "button", id: `wake-${need.key}`, "aria-label": wakeAriaLabel(label), "aria-disabled": waking.has(need.key) ? "true" : undefined }, "Wake now");
     button.addEventListener("click", () => void wake(need.key));
     const failure = failures.get(need.key);
     return h(
       "li",
       { class: "row snoozed-row", "data-need": need.key },
-      h("a", { class: "row-title", href: need.href }, need.detail),
+      need.href === hrefOf.inbox ? h("span", { class: "row-title" }, label) : h("a", { class: "row-title", href: need.href }, label),
       h("span", { class: "row-meta" }, wakeLine(until, now)),
       button,
       failure === undefined ? null : h("p", { class: "field-error", role: "alert" }, failure),
@@ -155,7 +163,7 @@ export function snoozedFold(store: Store, controls: { away: () => HTMLElement | 
       waking.delete(key);
       failures.delete(key);
     }
-    const signature = JSON.stringify([snoozed.map(({ need, until }) => [need.key, need.detail, need.href, until]), [...waking], [...failures]]);
+    const signature = JSON.stringify([snoozed.map(({ need, until, label }) => [need.key, label, need.href, until]), [...waking], [...failures]]);
     const hadFocus = element.contains(document.activeElement as HTMLElement | null);
     element.hidden = snoozed.length === 0;
     summary.textContent = `Snoozed (${snoozed.length})`;

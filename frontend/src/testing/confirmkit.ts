@@ -1,4 +1,4 @@
-export type ConfirmationWire = { id: string; command: string; text: string; persona_id: string; approval_id: string; requested_at: string; state: string; decided_at: string; outcome: string; reason: string; finished_at: string };
+export type ConfirmationWire = { id: string; command: string; text: string; persona_id: string; approval_id: string; requested_at: string; state: string; decided_at: string; outcome: string; reason: string; finished_at: string; goal_id?: string; task_id?: string };
 
 export const confirmationWire = (extra: Partial<ConfirmationWire> = {}): ConfirmationWire => ({
   id: "c1",

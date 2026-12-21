@@ -5,6 +5,7 @@ import { needKeyOf } from "../notifymodel.ts";
 import type { Store } from "../store.ts";
 import { createAskDialog, type AskDialog, type HeadingLevel } from "./askdialog.ts";
 import { fold, type Fold } from "./fold.ts";
+import { askLabel } from "../askmodel.ts";
 import { snoozeRow } from "./snooze.ts";
 
 export type AskListOptions = {
@@ -47,6 +48,8 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
     (nextOpenAfter(askId)?.heading ?? options.away?.())?.focus({ preventScroll: false });
   }
 
+  const labelOfAsk = (ask: Ask) => askLabel(ask, store.nameOf(ask.personaId), store.taskById(ask.taskId)?.title ?? "");
+
   function dialogOf(ask: Ask): AskDialog {
     const known = dialogs.get(ask.id);
     if (known !== undefined) {
@@ -55,7 +58,7 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
     }
     const made = createAskDialog(store, ask, { level: options.level, escape: options.escape, sent: () => focusAfter(ask.id) });
     dialogs.set(ask.id, made);
-    const footer = options.snoozing ? snoozeRow(needKeyOf.ask(ask.id), { now: () => store.now(), snoozed: () => focusAfterSnooze(ask.id), about: made.heading.textContent ?? "" }) : null;
+    const footer = options.snoozing ? snoozeRow(needKeyOf.ask(ask.id), { now: () => store.now(), snoozed: () => focusAfterSnooze(ask.id), place: "ask", about: () => labelOfAsk(dialogs.get(ask.id)?.ask() ?? ask) }) : null;
     if (footer !== null) footers.set(ask.id, footer);
     folds.set(ask.id, fold(ask.id, made.element, () => made.heading.textContent ?? "", "div", footer));
     return made;

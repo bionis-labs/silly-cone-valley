@@ -18,6 +18,12 @@ export function snoozedEvent(key: string, seq = 2, until = new Date(noon + 3_600
   return decoded;
 }
 
+export function wokenEvent(key: string, seq = 90) {
+  const decoded = decodeEvent({ seq, type: "need.woken", v: 1, at: "2026-12-21T12:00:00Z", data: { key } });
+  if (decoded === undefined) throw new Error(`the event for ${key} did not decode`);
+  return decoded;
+}
+
 export const askKeys = (store: Store): string[] => store.asksWaiting.map((ask) => `ask:${ask.id}`);
 
 export const snoozableKeys = (store: Store): string[] => [
@@ -60,7 +66,7 @@ export function needyStore(asks: AskList): Store {
   store.asks = asks;
   store.confirmations = parseConfirmationList({
     as_of_seq: 3,
-    open: [confirmationWire({ id: "c1", command: "git.push", text: "Push main.", persona_id: "dinesh" }), confirmationWire({ id: "c2", command: "goal.ship", text: "Push the goal \"Brief g1\"." })],
+    open: [confirmationWire({ id: "c1", command: "git.push", text: "Push main.", persona_id: "dinesh" }), confirmationWire({ id: "c2", command: "goal.ship", goal_id: "g1", text: "Push the goal \"Brief g1\"." })],
     recent: [],
   });
   return store;

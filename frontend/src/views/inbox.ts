@@ -4,6 +4,7 @@ import { holdNotices, holdTransitions, noticeText, type Notice } from "../holdmo
 import { askedLine, attentionLabel, duration, perHour, wrapsInList } from "../format.ts";
 import { goalStateLabel, goalTitle, goalTitleFull, goalStateTone, taskNeedText } from "../goalmodel.ts";
 import { inboxRooms, partiesLine, roomNeedingYouFor, roomStateLabel, roomStateTone } from "../roommodel.ts";
+import { goalLabel, roomLabel, taskLabel } from "../needlabel.ts";
 import { needKeyOf, taskNeedKey } from "../notifymodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
@@ -140,7 +141,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     show(noticesHead, "Plans approved automatically", notices.length);
   }
 
-  const snooze = (key: string, about: string) => snoozeButton(key, { now: () => store.now(), snoozed: () => heading.focus(), about });
+  const snooze = (place: string, key: string, about: () => string) => snoozeButton(key, { now: () => store.now(), place, about, snoozed: () => heading.focus({ preventScroll: true }) });
 
   function renderRooms() {
     const waitingKeys = new Set([...store.roomsWaiting.map((room) => needKeyOf.room(room.id)), ...store.tasksWaiting.map((task) => taskNeedKey(task, store.rooms ?? []))]);
@@ -151,7 +152,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
       keepFocus(roomsList, () =>
         roomsList.replaceChildren(
           ...rooms.map((room) =>
-            h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.room(room.id) }, bdi(room.topic)), chip(roomStateLabel(room.state), roomStateTone(room.state)), h("span", { class: "row-meta" }, bdi(partiesLine(room))), waitingKeys.has(needKeyOf.room(room.id)) ? snooze(needKeyOf.room(room.id), room.topic) : null),
+            h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.room(room.id) }, bdi(room.topic)), chip(roomStateLabel(room.state), roomStateTone(room.state)), h("span", { class: "row-meta" }, bdi(partiesLine(room))), waitingKeys.has(needKeyOf.room(room.id)) ? snooze("rooms", needKeyOf.room(room.id), () => roomLabel(room)) : null),
           ),
         ),
       );
@@ -229,7 +230,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
       goalsList.dataset.shown = goalSignature;
       keepFocus(goalsList, () => goalsList.replaceChildren(
         ...waitingGoals.map(({ goal, need }) =>
-          h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.goal(goal.id), title: goalTitleFull(goal.brief) === goalTitle(goal.brief) ? undefined : goalTitleFull(goal.brief) }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "row-meta" }, need.text), snooze(needKeyOf.goal(goal.id, need.kind), goalTitle(goal.brief))),
+          h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.goal(goal.id), title: goalTitleFull(goal.brief) === goalTitle(goal.brief) ? undefined : goalTitleFull(goal.brief) }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "row-meta" }, need.text), snooze("goals", needKeyOf.goal(goal.id, need.kind), () => goalLabel(goal))),
         ),
       ));
     }
@@ -243,12 +244,12 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     show(notesHead, sectionTitle, notes);
     notesList.setAttribute("aria-label", toAcceptText(notes));
     const waitingTasks = store.tasksWaiting;
-    const taskSignature = JSON.stringify(waitingTasks.map((t) => [t.id, t.title, t.state, t.attention, t.waiting, t.waiting_needs_you, roomNeedingYouFor(store.rooms ?? [], t)?.id ?? ""]));
+    const taskSignature = JSON.stringify(waitingTasks.map((t) => [t.id, t.title, t.state, t.attention, t.waiting, t.waiting_needs_you, roomNeedingYouFor(store.rooms ?? [], t)?.id ?? "", taskNeedKey(t, store.rooms ?? [])]));
     if (tasksList.dataset.shown !== taskSignature) {
       tasksList.dataset.shown = taskSignature;
       keepFocus(tasksList, () => tasksList.replaceChildren(
         ...waitingTasks.map((task) =>
-          h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.task(task.id) }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "row-meta" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". "), ...warRoomLink(task)), snooze(taskNeedKey(task, store.rooms ?? []), task.title)),
+          h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.task(task.id) }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "row-meta" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". "), ...warRoomLink(task)), snooze("tasks", taskNeedKey(task, store.rooms ?? []), () => taskLabel(task, store.rooms ?? []))),
         ),
       ));
     }

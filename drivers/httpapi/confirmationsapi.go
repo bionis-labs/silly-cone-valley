@@ -23,6 +23,8 @@ type confirmationDTO struct {
 	Outcome     string `json:"outcome"`
 	Reason      string `json:"reason"`
 	FinishedAt  string `json:"finished_at"`
+	GoalID      string `json:"goal_id,omitempty"`
+	TaskID      string `json:"task_id,omitempty"`
 }
 
 type confirmationRequiredDTO struct {
@@ -53,10 +55,27 @@ func stamp(t time.Time) string {
 	return t.UTC().Format(time.RFC3339Nano)
 }
 
+func confirmationTarget(c domain.Confirmation) (goalID, taskID string) {
+	req := commandRequest{Type: c.Command, Payload: jsontext.Value(c.Payload)}
+	switch c.Command {
+	case "goal.ship":
+		if p, err := payloadOf[shipPayload](req); err == nil {
+			return p.GoalID, ""
+		}
+	case "task.approve":
+		if p, err := payloadOf[approvePayloadTask](req); err == nil {
+			return "", p.TaskID
+		}
+	}
+	return "", ""
+}
+
 func toConfirmationDTO(c domain.Confirmation) confirmationDTO {
+	goalID, taskID := confirmationTarget(c)
 	return confirmationDTO{
 		ID: c.ID.String(), Command: c.Command, Text: c.Text, PersonaID: c.Persona.String(), ApprovalID: string(c.Approval), RequestedAt: stamp(c.RequestedAt),
 		State: string(c.State), DecidedAt: stamp(c.DecidedAt), Outcome: string(c.Outcome), Reason: c.Reason, FinishedAt: stamp(c.FinishedAt),
+		GoalID: goalID, TaskID: taskID,
 	}
 }
 

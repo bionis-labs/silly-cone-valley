@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { Board, Desk, Goal, Persona, Room } from "./api.ts";
 import { parseAskList } from "./askmodel.ts";
 import { parseConfirmationList } from "./confirmmodel.ts";
-import { inQuiet, minutesOfDay, needKeyOf, needKinds, needsOf, Notifier, noticeOf, parseQuiet, taskNeedKey, type Need, type NeedKind } from "./notifymodel.ts";
+import { confirmationNeedKey, inQuiet, minutesOfDay, needKeyOf, needKinds, needsOf, Notifier, noticeOf, parseQuiet, taskNeedKey, type Need, type NeedKind } from "./notifymodel.ts";
 import { parse } from "./router.ts";
 import { Store } from "./store.ts";
 
@@ -160,4 +160,17 @@ test("every key needsOf yields for the Inbox's own kinds is one needKeyOf builds
   const inbox = needsOf(store).filter((need) => ["approval", "confirmation", "ask", "goal", "task", "room", "hire"].includes(need.key.split(":")[0]));
   assert.ok(inbox.length > 5);
   for (const need of inbox) assert.ok(built.has(need.key), need.key);
+});
+
+test("a confirmation is keyed by its own id when it stands alone, and by its goal's ship or its task's need when it only confirms that", () => {
+  const confirmation = (extra: object) => parseConfirmationList({ as_of_seq: 1, open: [{ id: "c1", command: "x", text: "", persona_id: "", approval_id: "", requested_at: "", state: "open", ...extra }], recent: [] })!.open[0];
+  const waiting = { id: "t2", attempts: 2, attention: "", waiting_needs_you: true };
+  const rooms = [{ id: "rm1", task_id: "t2", attempt: 2, state: "escalated" }] as Room[];
+
+  assert.equal(confirmationNeedKey(confirmation({ command: "project.set_auto_approval" }), [], []), "confirmation:c1");
+  assert.equal(confirmationNeedKey(confirmation({ command: "goal.ship", approval_id: "a1", goal_id: "g1" }), [], []), "confirmation:c1");
+  assert.equal(confirmationNeedKey(confirmation({ command: "goal.ship", goal_id: "g1" }), [], []), "goal:g1:ship");
+  assert.equal(confirmationNeedKey(confirmation({ command: "task.approve", task_id: "t9" }), [], []), "task:t9");
+  assert.equal(confirmationNeedKey(confirmation({ command: "task.approve", task_id: "t2" }), [waiting as never], rooms), "room:rm1");
+  assert.equal(confirmationNeedKey(confirmation({ command: "goal.ship" }), [], []), "confirmation:c1", "an engine that names no goal leaves the key as it was");
 });

@@ -55,7 +55,9 @@ test("a long run of right-to-left text with spaces is read in linear time", () =
 
 test("a confirmation is read from the engine's object, and a malformed one is refused", () => {
   const parsed = parseConfirmation(confirmationWire({ persona_id: "dinesh", approval_id: "a1", state: "allowed", outcome: "ok" }));
-  assert.deepEqual(parsed, { id: "c1", command: "goal.ship", text: "Push the goal.", personaId: "dinesh", approvalId: "a1", requestedAt: "2026-12-08T14:05:00Z", state: "allowed", decidedAt: "", outcome: "ok", reason: "", finishedAt: "" });
+  assert.deepEqual(parsed, { id: "c1", command: "goal.ship", text: "Push the goal.", personaId: "dinesh", approvalId: "a1", requestedAt: "2026-12-08T14:05:00Z", state: "allowed", decidedAt: "", outcome: "ok", reason: "", finishedAt: "", goalId: "", taskId: "" });
+  assert.equal(parseConfirmation(confirmationWire({ goal_id: "g1" }))?.goalId, "g1");
+  assert.equal(parseConfirmation(confirmationWire({ command: "task.approve", task_id: "t1" }))?.taskId, "t1");
   assert.equal(parseConfirmation({ ...confirmationWire(), state: "weird" }), null);
   assert.equal(parseConfirmation({ ...confirmationWire(), id: "" }), null);
   assert.equal(parseConfirmation(null), null);

@@ -5,6 +5,7 @@ import { needKeyOf } from "../notifymodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { hireOne, redraw } from "./hirecommon.ts";
+import { hireLabel } from "../needlabel.ts";
 import { snoozeRow } from "./snooze.ts";
 
 export type HireCards = { list: HTMLElement; render: () => number };
@@ -57,7 +58,7 @@ export function createHireCards(store: Store, fallback: () => HTMLElement | null
       card.candidates.length === 0 ? null : h("ul", { class: "hire-candidates", "aria-label": candidatesLabel(card.role) }, ...card.candidates.map((entry, index) => candidate(card.role, entry, index === 0))),
       card.line === "" ? null : h("p", { class: "hint" }, card.line, card.full ? null : " ", card.full ? null : h("a", { href: hrefOf.team }, "Open the team")),
       failure === "" ? null : h("p", { class: "field-error" }, failure),
-      snoozing ? snoozeRow(needKeyOf.hire(card.role), { now: () => store.now(), snoozed: () => fallback()?.focus(), about: card.title }) : null,
+      snoozing ? snoozeRow(needKeyOf.hire(card.role), { now: () => store.now(), snoozed: () => fallback()?.focus(), place: "hire", about: () => hireLabel(card.role) }) : null,
     );
   }
 

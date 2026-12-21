@@ -42,6 +42,8 @@ type confirmationShape struct {
 	State      string `json:"state"`
 	Outcome    string `json:"outcome"`
 	Reason     string `json:"reason"`
+	GoalID     string `json:"goal_id"`
+	TaskID     string `json:"task_id"`
 }
 
 type parkedBody struct {
@@ -171,6 +173,8 @@ func TestConfirm_AGuardedCommandWaitsForTheOwnersClickAndRunsOnlyOnAllow(t *test
 
 	require.Equal(t, "goal.ship", parked.Command)
 	require.Equal(t, "open", parked.State)
+	require.Equal(t, ready.ID, parked.GoalID, "the page needs the goal to hide the push with it")
+	require.Empty(t, parked.TaskID)
 	require.Contains(t, parked.Text, "draft pull request")
 	require.NotEmpty(t, ready.Branch)
 	require.Contains(t, parked.Text, ready.Branch)

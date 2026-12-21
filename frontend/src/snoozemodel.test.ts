@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hides, nextWakeMs, snoozable, snoozeChoices, snoozedLine, wakeLine } from "./snoozemodel.ts";
+import { hides, nextWakeMs, refusalLine, snoozable, snoozeAriaLabel, snoozeChoices, snoozedLine, wakeAriaLabel, wakeLine } from "./snoozemodel.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -56,4 +56,21 @@ test("the toast names the clock time, and the day when it is not today", () => {
 test("every need the engine can snooze is snoozable, and an amendment, a lane, a runtime, GitHub and news are not", () => {
   for (const key of ["approval:a1", "confirmation:c1", "ask:q1", "goal:g1:plan", "goal:g1:plan_failed", "goal:g1:answered", "goal:g1:ship", "goal:g1:cancel_open", "task:t1", "room:rm1", "hire:qa"]) assert.equal(snoozable(key), true, key);
   for (const key of ["goal:g1:amendment", "goal:g1", "goal:g1:tasks", "lane:usage_limit", "lane:login", "runtime:claude", "github:pr:1", "done:g1", "brief:2026-12-21", ""]) assert.equal(snoozable(key), false, key);
+});
+
+test("a refusal reads as the prefix, then the reason with a capital and one final period", () => {
+  assert.equal(refusalLine("Not snoozed", "that is not waiting for you now"), "Not snoozed. That is not waiting for you now.");
+  assert.equal(refusalLine("Not snoozed", "Already done."), "Not snoozed. Already done.");
+  assert.equal(refusalLine("Not woken", "Can't reach the engine. Try again."), "Not woken. Can't reach the engine. Try again.");
+  assert.equal(refusalLine("Not woken", "  "), "Not woken.");
+});
+
+test("a snooze button is named for its card, and for the kind of card when the card has no words", () => {
+  assert.equal(snoozeAriaLabel("goal:g1:ship", "Ship the thing"), "Snooze Ship the thing");
+  assert.equal(snoozeAriaLabel("ask:q1", ""), "Snooze question");
+  assert.equal(snoozeAriaLabel("confirmation:c1", "  "), "Snooze confirmation");
+  assert.equal(snoozeAriaLabel("approval:a1", ""), "Snooze request");
+  assert.equal(snoozeAriaLabel("hire:qa", ""), "Snooze hire");
+  assert.equal(wakeAriaLabel("Ship the thing"), "Wake Ship the thing");
+  assert.equal(wakeAriaLabel(""), "Wake item");
 });

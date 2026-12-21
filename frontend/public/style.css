@@ -525,6 +525,7 @@ a.row-title { color: var(--primary); text-decoration: underline; text-decoration
 .row-meta { overflow-wrap: anywhere; }
 .row-snoozable { grid-template-columns: minmax(min(12rem, 100%), 1.6fr) auto minmax(0, 1fr) auto; }
 .row-snoozable > .snooze { justify-self: end; }
+.row-snoozable > .snooze > .snooze-menu { inset-inline: auto 0; }
 .snooze { position: relative; display: inline-block; }
 .snooze-menu { inset-inline: 0 auto; min-width: max(100%, 9rem); }
 .snooze > .field-error { max-width: 20rem; margin: 0.25rem 0 0; }
@@ -724,7 +725,7 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .step.is-ask[data-state="open"] { padding-inline-start: 0.5rem; border-inline-start: 3px solid var(--signal); }
 .ask-open { min-height: 1.75rem; padding: 0 0.625rem; font-size: 0.8125rem; }
 .md-table { max-width: 100%; overflow: auto; border: 1px solid var(--border); border-radius: 2px; }
-.md table, .share-text table { border-collapse: collapse; font-size: 0.875rem; min-width: max(100%, 9rem); }
+.md table, .share-text table { border-collapse: collapse; font-size: 0.875rem; min-width: 100%; }
 .md th, .md td, .share-text th, .share-text td { padding: 0.25rem 0.625rem; border-bottom: 1px solid var(--border); vertical-align: top; text-align: start; overflow-wrap: anywhere; min-width: 4rem; }
 .md th, .share-text th { background: var(--sunken); color: var(--text-2); font-weight: 600; white-space: nowrap; }
 .md tbody tr:last-child td, .share-text tbody tr:last-child td { border-bottom: 0; }

@@ -6,8 +6,9 @@ import { floorOf } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
 import { decodeEvent } from "./events.ts";
 import { parseAsk } from "./askmodel.ts";
-import { unconfirmedCards } from "./confirmmodel.ts";
+import { parseConfirmationList, unconfirmedCards } from "./confirmmodel.ts";
 import { Store } from "./store.ts";
+import { confirmationWire } from "./testing/confirmkit.ts";
 import { approval, goal as goalOf, projectAt, room, rootAt, run as runOf, task as taskOf } from "./testing/floorkit.ts";
 
 const at = "2026-11-26T12:00:00Z";
@@ -753,7 +754,7 @@ test("a task whose war room needs the owner is snoozed under the room, not under
 
 test("a confirmation snoozed with its card keeps the card hidden", () => {
   const { store } = needy();
-  store.confirmations = { asOfSeq: 1, open: [{ id: "c1", approvalId: "a1", personaId: "erlich", command: "", state: "open" } as never], recent: [] };
+  store.confirmations = { asOfSeq: 1, open: [{ id: "c1", approvalId: "a1", personaId: "erlich", command: "", text: "Push main.", state: "open" } as never], recent: [] };
   const shown = () => unconfirmedCards(store.openCards, store.openConfirmations).length;
   assert.equal(shown(), 0, "the confirmation stands for the card");
 
@@ -762,6 +763,57 @@ test("a confirmation snoozed with its card keeps the card hidden", () => {
   assert.equal(store.openConfirmations.length, 0);
   assert.equal(shown(), 0);
   assert.deepEqual(store.snoozedNeeds.map(({ need }) => need.key), ["confirmation:c1"]);
+});
+
+const confirming = (store: Store, ...open: Parameters<typeof confirmationWire>[0][]) => {
+  store.confirmations = parseConfirmationList({ as_of_seq: 3, open: open.map((extra) => confirmationWire(extra)), recent: [] });
+};
+
+test("a push confirmation goes with its goal's ship need, counts one fewer, comes back on waking, and the goal is listed once", () => {
+  const { store } = needy();
+  confirming(store, { id: "c2", command: "goal.ship", goal_id: "g1" });
+  const before = store.attentionCount;
+  assert.deepEqual(store.openConfirmations.map((c) => c.id), ["c2"]);
+
+  store.ingest(snoozed("goal:g1:ship"));
+
+  assert.deepEqual(store.openConfirmations, []);
+  assert.equal(store.attentionCount, before - 2, "the goal and its push");
+  assert.deepEqual(store.snoozedNeeds.map(({ need }) => need.key), ["goal:g1:ship"]);
+
+  store.ingest(event("need.woken", { key: "goal:g1:ship" }, 3));
+  assert.deepEqual(store.openConfirmations.map((c) => c.id), ["c2"]);
+  assert.equal(store.attentionCount, before);
+});
+
+test("a task approval confirmation goes with its task, or with the room that stands for the task", () => {
+  const { store } = needy();
+  confirming(store, { id: "c3", command: "task.approve", task_id: "t1" });
+  assert.deepEqual(store.openConfirmations.map((c) => c.id), ["c3"]);
+
+  store.ingest(snoozed("task:t1"));
+  assert.deepEqual(store.openConfirmations, []);
+  store.ingest(event("need.woken", { key: "task:t1" }, 3));
+  assert.deepEqual(store.openConfirmations.map((c) => c.id), ["c3"]);
+
+  const waiting = taskOf("t2", { state: "changes_requested", attempts: 2, waiting: "needs you", waiting_needs_you: true });
+  store.board = { ...board([waiting]), hires: [] };
+  store.rooms = [room("rm1", { state: "escalated", task_id: "t2", attempt: 2 })];
+  confirming(store, { id: "c4", command: "task.approve", task_id: "t2" });
+  store.ingest(snoozed("task:t2", hourLater));
+  assert.deepEqual(store.openConfirmations.map((c) => c.id), ["c4"], "the task key does not hide what its room stands for");
+  store.ingest(snoozed("room:rm1"));
+  assert.deepEqual(store.openConfirmations, []);
+});
+
+test("a confirmation that stands alone is hidden only by its own key, whatever goal or task it names", () => {
+  const { store } = needy();
+  confirming(store, { id: "c5", command: "goal.ship", goal_id: "g1", approval_id: "a1", persona_id: "erlich" });
+
+  store.ingest(snoozed("goal:g1:ship"));
+  assert.deepEqual(store.openConfirmations.map((c) => c.id), ["c5"]);
+  store.ingest(snoozed("confirmation:c5", hourLater));
+  assert.deepEqual(store.openConfirmations, []);
 });
 
 test("a snapshot of the snoozes replaces the held ones, but an event newer than the snapshot wins", async () => {

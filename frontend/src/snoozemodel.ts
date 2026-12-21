@@ -35,3 +35,18 @@ export function snoozedLine(untilIso: string, now: Date): string {
 const snoozableKey = /^(?:(?:approval|confirmation|ask|task|room|hire):.+|goal:.+:(?:plan|plan_failed|answered|ship|cancel_open))$/;
 
 export const snoozable = (key: string): boolean => snoozableKey.test(key);
+
+export function refusalLine(prefix: string, reason: string): string {
+  const trimmed = reason.trim().replace(/[.\s]+$/, "");
+  const sentence = trimmed === "" ? "" : ` ${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}.`;
+  return `${prefix}.${sentence}`;
+}
+
+const kindWords: Record<string, string> = { approval: "request", confirmation: "confirmation", ask: "question", goal: "goal", task: "task", room: "war room", hire: "hire" };
+
+export function snoozeAriaLabel(key: string, about: string): string {
+  const named = about.trim();
+  return `Snooze ${named === "" ? (kindWords[key.slice(0, key.indexOf(":"))] ?? "item") : named}`;
+}
+
+export const wakeAriaLabel = (label: string): string => `Wake ${label.trim() === "" ? "item" : label.trim()}`;

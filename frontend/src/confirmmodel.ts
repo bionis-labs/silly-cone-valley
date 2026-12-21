@@ -14,6 +14,8 @@ export type Confirmation = {
   outcome: ConfirmationOutcome;
   reason: string;
   finishedAt: string;
+  goalId: string;
+  taskId: string;
 };
 export type ConfirmationList = { asOfSeq: number; open: Confirmation[]; recent: Confirmation[] };
 export type Split = { sentence: string; request: string | null };
@@ -47,6 +49,8 @@ export function parseConfirmation(raw: unknown): Confirmation | null {
     outcome: outcomes.find((candidate) => candidate === raw.outcome) ?? "",
     reason: text(raw.reason),
     finishedAt: text(raw.finished_at),
+    goalId: text(raw.goal_id),
+    taskId: text(raw.task_id),
   };
 }
 
