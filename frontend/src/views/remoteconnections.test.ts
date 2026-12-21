@@ -374,6 +374,31 @@ test("a switch fragment that arrives later connects too, and one for a remote th
   assert.deepEqual(page.calls.filter(([name]) => name === "connect"), [["connect", "aa11"]]);
 });
 
+test("a switch that arrives before the remotes have loaded waits for them and then connects", async () => {
+  let release: () => void = () => undefined;
+  const page = setup({ hosts: [home, work], overrides: { hosts: () => new Promise((resolve) => (release = () => resolve([home, work]))) } });
+  page.view.arrived("#switch=bb22&name=Work%20Remote");
+  await page.settle();
+  assert.deepEqual(page.calls.filter(([name]) => name === "connect"), []);
+  assert.ok(page.visibleText().includes("Connecting to Work Remote"));
+  release();
+  await page.view.ready;
+  await page.settle();
+  assert.deepEqual(page.calls.filter(([name]) => name === "connect"), [["connect", "bb22"]]);
+});
+
+test("the last switch that arrived before the remotes loaded is the one that connects", async () => {
+  let release: () => void = () => undefined;
+  const page = setup({ hosts: [home, work], overrides: { hosts: () => new Promise((resolve) => (release = () => resolve([home, work]))) } });
+  page.view.arrived("#switch=aa11");
+  page.view.arrived("#switch=bb22");
+  await page.settle();
+  release();
+  await page.view.ready;
+  await page.settle();
+  assert.deepEqual(page.calls.filter(([name]) => name === "connect"), [["connect", "bb22"]]);
+});
+
 test("a switch covers the page with the remote's name from the first paint and keeps it while the connect runs", async () => {
   let finish: () => void = () => undefined;
   const page = setup({ hosts: [home, work], fragment: "#switch=bb22&name=Work%20Remote", overrides: { connect: () => new Promise<void>((resolve) => (finish = resolve)) } });

@@ -467,6 +467,18 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
     makeKey.disabled = false;
   });
 
+  let loaded = false;
+  let early: string | null = null;
+
+  function arrive(next: string) {
+    if (loaded || switchId(next) === null) {
+      switchTo(next);
+      return;
+    }
+    early = next;
+    cover.show(switchName(next));
+  }
+
   function switchTo(next: string) {
     const id = switchId(next);
     if (id === null) return;
@@ -506,10 +518,11 @@ export function mountConnections({ root, region, api, fragment }: Deps): Connect
       setNote(hostsError, sentence, "error");
       announce(sentence);
     }
-    switchTo(fragment);
+    loaded = true;
+    switchTo(early ?? fragment);
     currentWindow = await api.lockWindow().catch(() => DEFAULT_LOCK_WINDOW);
     windowSelect.value = String(currentWindow);
   }
 
-  return { ready: load(), arrived: switchTo };
+  return { ready: load(), arrived: arrive };
 }
