@@ -32,6 +32,7 @@ type Listener = () => void;
 
 export class Store {
   connection: ConnectionState = "connecting";
+  connectionFailures = 0;
   epoch = 0;
   capabilities: string[] = [];
   desk: Desk | null = null;
@@ -116,8 +117,9 @@ export class Store {
     }
   }
 
-  setConnection(state: ConnectionState) {
+  setConnection(state: ConnectionState, failures = 0) {
     this.connection = state;
+    this.connectionFailures = failures;
     this.changed();
   }
 

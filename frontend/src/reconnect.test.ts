@@ -154,6 +154,7 @@ test("coming back to the front retries a failed connection at once instead of wa
       startConnection(roster, store);
       await wait(50);
       assert.equal(store.connection, "reconnecting");
+      assert.equal(store.connectionFailures, 1, "one failed attempt is counted");
       assert.equal(FakeSource.last, null);
 
       up = true;
@@ -162,6 +163,7 @@ test("coming back to the front retries a failed connection at once instead of wa
       await wait(100);
 
       assert.ok(FakeSource.last, "the stream opened without waiting for the pause");
+      assert.equal(store.connectionFailures, 0, "the return starts the count again");
     });
   } finally {
     g.document = realDocument;

@@ -49,7 +49,7 @@ test("importing the entry mounts into main.mobile, loads no hand and says the se
   await page.settle();
   const section = main.find("section")[0];
   assert.ok(section, "a screen section is mounted");
-  assert.match(main.textContent, /Your session ended\. Reopen the app to continue\./);
+  assert.match(main.textContent, /Session ended\./);
   assert.equal(page.calls.filter((call) => call.path.includes("/hands/")).length, 0);
 });
 
@@ -81,6 +81,13 @@ test("the notice is a row of its own that takes no room while closed and pushes 
   assert.match(css, /\.mobile-notice \{[^}]*grid-template-rows: 0fr[^}]*margin-block-end: -1rem/);
   assert.match(css, /\.mobile-notice\[data-open="true"\] \{[^}]*grid-template-rows: 1fr[^}]*margin-block-end: 0/);
   assert.doesNotMatch(css, /\.mobile-notice[^{]*\{[^}]*position: (fixed|absolute)/);
+});
+
+test("every screen's title sits in a row as tall as a corner button and has one size, so it never moves with or without a button", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  assert.match(css, /\.mobile-screen > h1, \.mobile-head-row > h1, \.mobile-talk-head > h1, \.mobile-talk-line > h1 \{[^}]*min-height: var\(--touch\)/);
+  assert.match(css, /\.mobile-corner \{[^}]*width: var\(--touch\)[^}]*height: var\(--touch\)/);
+  assert.doesNotMatch(css, /\.mobile-(talk|run) h1[^{]*\{[^}]*font-size/);
 });
 
 test("navigation tabs keep their box when selected, so nothing shifts", () => {

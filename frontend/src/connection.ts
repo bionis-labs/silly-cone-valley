@@ -29,9 +29,9 @@ export function startConnection(roster: RosterSink, store: Store) {
 
   function retryLater() {
     closeStream();
-    store.setConnection("reconnecting");
     const delay = Math.min(1000 * 2 ** failures, MAX_DELAY_MS);
     failures += 1;
+    store.setConnection("reconnecting", failures);
     timer = window.setTimeout(run, delay);
   }
 
@@ -67,7 +67,10 @@ export function startConnection(roster: RosterSink, store: Store) {
     };
     stream.onerror = () => {
       if (stream.readyState === EventSource.CLOSED) retryLater();
-      else store.setConnection("reconnecting");
+      else {
+        failures += 1;
+        store.setConnection("reconnecting", failures);
+      }
     };
     stream.addEventListener("resync", () => {
       closeStream();
@@ -115,6 +118,7 @@ export function startConnection(roster: RosterSink, store: Store) {
     closeStream();
     clearTimeout(timer);
     failures = 0;
+    store.setConnection("reconnecting");
     void run();
   }
 

@@ -12,6 +12,7 @@ import { floorViewOf } from "./floorview.ts";
 import { createHireList } from "./hirelist.ts";
 import { createPendingList } from "./pending.ts";
 import { stateTones } from "./floorchip.ts";
+import { cornerButton } from "./mobilecorner.ts";
 import { emptyState, sectionHead, skeleton } from "./ui.ts";
 
 export type MobileFloor = { node: HTMLElement; render: () => void; stop: () => void };
@@ -32,7 +33,7 @@ const rowOf = (row: PersonRow): HTMLLIElement =>
 
 export function createMobileFloor(store: Store): MobileFloor {
   const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Floor");
-  const add = h("button", { type: "button", id: "mobile-person-new" }, "Add a persona");
+  const add = cornerButton("plus", "Add a persona", "mobile-person-new");
   add.addEventListener("click", () => {
     window.location.hash = routeHref("personnew");
   });

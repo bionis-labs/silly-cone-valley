@@ -116,7 +116,7 @@ test("the Needs tab count follows the store and is hidden at zero", () => {
 test("the session-ended state still shows and a stop removes the listeners and the page", () => {
   const { store, root, stop } = open("#/inbox");
   store.setConnection("ended");
-  assert.match(root.textContent, /Your session ended\. Reopen the app to continue\./);
+  assert.match(root.textContent, /Session ended\./);
   const before = page.listeners(page.windowListeners, "hashchange");
   assert.equal(before, 1);
   stop();

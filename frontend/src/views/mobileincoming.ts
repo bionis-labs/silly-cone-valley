@@ -9,6 +9,7 @@ import type { Store } from "../store.ts";
 import { floorViewOf } from "./floorview.ts";
 import { give } from "./givefiles.ts";
 import { drafts } from "./threaddrafts.ts";
+import { cornerButton } from "./mobilecorner.ts";
 import { alertBox, emptyState, sectionHead } from "./ui.ts";
 
 export type IncomingDeps = {
@@ -31,7 +32,7 @@ export const realIncomingDeps: IncomingDeps = {
 
 export function createMobileIncoming(store: Store, deps: IncomingDeps = realIncomingDeps): MobileIncoming {
   const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Send to");
-  const cancel = h("button", { type: "button", class: "quiet", id: "incoming-cancel" }, "Cancel");
+  const cancel = cornerButton("close", "Cancel", "incoming-cancel", true);
   const head = h("div", { class: "mobile-head-row" }, heading, cancel);
   const preview = h("div", { class: "mobile-incoming-preview", hidden: true });
   const problem = h("div", { hidden: true });

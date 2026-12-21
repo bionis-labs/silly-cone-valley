@@ -2655,6 +2655,9 @@ html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not(
 .mobile-work > *, .mobile-more > * { min-width: 0; margin: 0; }
 .mobile-head-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .mobile-head-row > h1 { margin: 0; min-width: 0; }
+.mobile-screen > h1, .mobile-head-row > h1, .mobile-talk-head > h1, .mobile-talk-line > h1 { display: flex; align-items: center; min-height: var(--touch); }
+.mobile-corner { flex: none; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: var(--touch); padding: 0; }
+.mobile-corner .px-icon { width: 18px; height: 18px; }
 .mobile-seg { display: flex; gap: 0.5rem; }
 .mobile-seg .choice { flex: 1; display: flex; align-items: center; justify-content: center; min-height: var(--touch); text-decoration: none; color: var(--text); font-weight: 600; text-align: center; }
 .mobile-seg .choice[aria-current="page"] { --fill: var(--primary-fill); --edge: var(--primary-fill); --lo: var(--primary-lo); color: var(--on-primary); }
@@ -2714,8 +2717,7 @@ button.person-row { width: 100%; font: inherit; text-align: start; cursor: point
 .mobile-talk > *, .mobile-run > * { min-width: 0; margin: 0; }
 .mobile-talk-head { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 .mobile-talk-line { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
-.mobile-profile { flex: none; min-height: var(--touch); }
-.mobile-talk h1, .mobile-run h1 { margin: 0; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.mobile-talk h1, .mobile-run h1 { margin: 0; overflow-wrap: anywhere; }
 .mobile-back { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--text-2); font-weight: 600; text-decoration: none; }
 .mobile-talk .thread { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; max-width: none; }
 .mobile-talk .scroller, .mobile-run .scroller { flex: 1 1 auto; max-height: none; min-height: 0; }

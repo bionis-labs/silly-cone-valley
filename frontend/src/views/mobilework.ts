@@ -1,6 +1,7 @@
 import { h } from "../dom.ts";
 import { goalRowsOf, routeHref, taskRowsOf, type WorkPart, type WorkRow } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
+import { cornerButton } from "./mobilecorner.ts";
 import { emptyState, skeleton } from "./ui.ts";
 
 export type MobileWork = { node: HTMLElement; render: () => void; stop: () => void };
@@ -30,7 +31,7 @@ export function createMobileWork(store: Store, part: WorkPart): MobileWork {
     { class: "seg mobile-seg", "aria-label": "Work" },
     ...parts.map((item) => h("a", { class: "choice", href: routeHref("work", "", item.id), ...(item.id === part ? { "aria-current": "page" } : {}) }, item.label)),
   );
-  const create = h("button", { type: "button", id: "mobile-work-new" }, part === "goals" ? "New goal" : "New task");
+  const create = cornerButton("plus", part === "goals" ? "New goal" : "New task", "mobile-work-new");
   create.addEventListener("click", () => {
     window.location.hash = routeHref(part === "goals" ? "goalnew" : "tasknew");
   });

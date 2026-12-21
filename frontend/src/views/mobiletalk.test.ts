@@ -143,13 +143,14 @@ test("Jump to latest floats over the end of the conversation without taking a ro
   assert.match(jump, /margin: 0 auto calc\(-1 \* var\(--touch\)\)/);
 });
 
-test("Profile is a button on the heading's row, at the right, not a link under the name", async () => {
+test("Profile is an icon button on the heading's row, at the right, not a link under the name", async () => {
   const { node, screen } = await open();
-  const profile = node.find("a").find((link) => link.textContent === "Profile")!;
+  const profile = node.find("a").find((link) => link.getAttribute("aria-label") === "Profile")!;
+  assert.equal(profile.textContent, "");
   assert.ok(profile.className.includes("link-button"));
   assert.ok(!profile.className.includes("mobile-back"));
   assert.equal(profile.parent, node.find("h1")[0]!.parent);
-  assert.match(rule(".mobile-profile"), /min-height: var\(--touch\)/);
+  assert.match(rule(".mobile-corner"), /width: var\(--touch\)[^}]*height: var\(--touch\)/);
   assert.match(rule(".mobile-talk-line"), /justify-content: space-between/);
   screen.stop();
 });

@@ -1,6 +1,7 @@
 import { h } from "../dom.ts";
 import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
+import { cornerLink } from "./mobilecorner.ts";
 import { createThreadPane } from "./threadpane.ts";
 
 export type MobileTalk = { node: HTMLElement; render: () => void; stop: () => void };
@@ -16,7 +17,7 @@ export function createMobileTalk(store: Store, personaId: string): MobileTalk {
     mobile: true,
     askHref: routeHref("inbox"),
   });
-  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, ...(store.hostId() === personaId ? [] : [back]), h("div", { class: "mobile-talk-line" }, heading, h("a", { class: "link-button quiet mobile-profile", href: routeHref("person", personaId) }, "Profile"))), pane.problem, gone, pane.node);
+  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, ...(store.hostId() === personaId ? [] : [back]), h("div", { class: "mobile-talk-line" }, heading, cornerLink("profile", "Profile", routeHref("person", personaId)))), pane.problem, gone, pane.node);
 
   function render() {
     heading.textContent = store.nameOf(personaId);

@@ -41,7 +41,8 @@ test("Work offers a button to start a goal or a task, which goes to the form and
     const work = createMobileWork(store, part);
     work.render();
     const button = control(work, "mobile-work-new");
-    assert.equal(button.textContent, label);
+    assert.equal(button.getAttribute("aria-label"), label);
+    assert.equal(button.textContent, "");
     assert.equal(button.disabled, false);
     button.fire("click");
     assert.equal(hash(), target);
