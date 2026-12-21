@@ -121,6 +121,11 @@ final class PushTarget {
             return out.toString();
         }
 
+        @JavascriptInterface
+        public String takeLink() {
+            return PushTarget.takeLink();
+        }
+
         private void askForNotifications() {
             if (Build.VERSION.SDK_INT >= 33
                     && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -225,12 +230,6 @@ final class PushTarget {
             return;
         }
         if (KeyVault.engineShown() && tap.remote.equals(open)) {
-            synchronized (LOCK) {
-                pending = null;
-            }
-            if (!tap.href.isEmpty()) {
-                webView.evaluateJavascript("location.hash = " + JSONObject.quote(tap.href), null);
-            }
             return;
         }
         if (tap.switching) {
@@ -245,6 +244,24 @@ final class PushTarget {
         }
         tap.switching = true;
         KeyVault.openRemote(tap.remote, label);
+    }
+
+    static String takeLink() {
+        synchronized (LOCK) {
+            Tap tap = pending;
+            if (tap == null) {
+                return "";
+            }
+            if (SystemClock.elapsedRealtime() - tap.at > TAP_LIFETIME_MS) {
+                pending = null;
+                return "";
+            }
+            if (!tap.remote.equals(open)) {
+                return "";
+            }
+            pending = null;
+            return tap.href;
+        }
     }
 
     private static SharedPreferences prefs(Context context) {

@@ -162,6 +162,9 @@ func TestPatchScript_AddsThePushClassesTheLibraryAndTheManifestEntries(t *testin
 	java := "app/src/main/java/com/wails/app/"
 	require.Contains(t, read(java+"PushTarget.java"), "class PushTarget")
 	require.Contains(t, read(java+"PushService.java"), "class PushService extends FirebaseMessagingService")
+	require.Contains(t, read(java+"PushTarget.java"), "public String takeLink()")
+	require.NotContains(t, read(java+"PushTarget.java"), "location.hash")
+	require.NotContains(t, read(java+"PushTarget.java"), "evaluateJavascript")
 	require.Equal(t, 1, strings.Count(read("app/build.gradle"), "implementation 'com.google.firebase:firebase-messaging:24.1.2'"))
 	require.NotContains(t, read("app/build.gradle"), "google-services")
 	manifest := read("app/src/main/AndroidManifest.xml")
