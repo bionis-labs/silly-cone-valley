@@ -25,7 +25,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const head = pageHead({ title: "City", purpose: "", actions: [toggle, rescan] });
   const heading = head.querySelector<HTMLElement>("h1")!;
   const purpose = head.querySelector<HTMLElement>("p")!;
-  const crumb = h("p", { class: "crumb" }, h("a", { href: hrefOf.projects }, "Projects"), " / ", h("a", { href: hrefOf.project(projectId) }, "Project"));
+  const projectLink = h("a", { href: hrefOf.project(projectId) }, store.projectNameOf(projectId));
+  const crumb = h("p", { class: "crumb" }, h("a", { href: hrefOf.projects }, "Projects"), " / ", projectLink);
   const loading = skeleton(4, "Scanning the project");
   const problem = h("div", { hidden: true });
   const notes = h("div", { class: "city-notes" });
@@ -364,6 +365,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     selected = null;
     hover = null;
     heading.textContent = `City of ${visible(city.name)}`;
+    projectLink.textContent = visible(city.name);
     document.title = tabTitle(heading.textContent);
     purpose.textContent = `Scanned ${dateTime(scannedAt)}`;
     const files = city.buildings.length;
