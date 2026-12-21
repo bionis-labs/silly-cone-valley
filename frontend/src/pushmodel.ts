@@ -2,6 +2,17 @@ export type PushView = { enabled: boolean; projectId: string; hasKey: boolean; p
 
 const record = (raw: unknown): Record<string, unknown> => (typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
 
+export type PushSettings = { project_id: string; app_id: string; api_key: string; sender_id: string };
+
+const text = (raw: unknown): string => (typeof raw === "string" ? raw : "");
+
+export function pushSettingsOf(raw: unknown): PushSettings | null {
+  const wire = record(raw);
+  const settings = record(wire.settings);
+  const found = { project_id: text(settings.project_id), app_id: text(settings.app_id), api_key: text(settings.api_key), sender_id: text(settings.sender_id) };
+  return wire.enabled === true && Object.values(found).every((value) => value !== "") ? found : null;
+}
+
 export function parsePush(raw: unknown): PushView {
   const wire = record(raw);
   const enabled = wire.enabled === true;

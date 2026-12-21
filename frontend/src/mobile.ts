@@ -1,10 +1,11 @@
-import { fetchAppearance } from "./api.ts";
+import { fetchAppearance, fetchPushWire, sendPush } from "./api.ts";
 import { announce } from "./dom.ts";
 import { startConnection } from "./connection.ts";
 import { installShareReceiver } from "./incoming.ts";
 import { startRemoteLook } from "./mobilelook.ts";
 import { routeHref } from "./mobilemodel.ts";
 import { sitePrefs, startPrefs } from "./prefs.ts";
+import { startPushSync, type PushWindow } from "./pushsync.ts";
 import { Store } from "./store.ts";
 import { browserMotion, startMotion } from "./views/motion.ts";
 import { mountMobile } from "./views/mobile.ts";
@@ -19,5 +20,27 @@ const store = new Store();
 store.say = announce;
 startRemoteLook(store, sitePrefs, fetchAppearance);
 startConnection({ replace: () => {}, apply: () => {} }, store);
+
+startPushSync({
+  win: window as PushWindow,
+  read: fetchPushWire,
+  send: sendPush,
+  live: (run) => {
+    const looking = () => store.connection === "live" && document.visibilityState === "visible";
+    let was = false;
+    const check = () => {
+      const now = looking();
+      if (now && !was) run();
+      was = now;
+    };
+    document.addEventListener("visibilitychange", check);
+    const unsubscribe = store.subscribe(check);
+    check();
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      unsubscribe();
+    };
+  },
+});
 
 mountMobile(document.getElementById("mobile")!, store);

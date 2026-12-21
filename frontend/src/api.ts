@@ -319,9 +319,15 @@ export async function fetchNotify(): Promise<NotifySnapshot> {
   return (await send("/api/v1/snapshot/notify")).json();
 }
 
-export async function fetchPush(): Promise<PushView> {
-  return parsePush(await (await send("/api/v1/snapshot/push")).json());
+export async function fetchPushWire(): Promise<unknown> {
+  return (await send("/api/v1/snapshot/push")).json();
 }
+
+export async function fetchPush(): Promise<PushView> {
+  return parsePush(await fetchPushWire());
+}
+
+export const sendPush = (type: "push.register", body: object): Promise<void> => command(type, body).then(() => undefined);
 
 export const setPush = (enabled: boolean) => command("push.set", { enabled });
 
