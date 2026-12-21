@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	stepCount   = 23
 	patchScript = "../../scripts/mobile-android-patch.sh"
 	iconScript  = "../../scripts/mobile-android-icons.sh"
 	iconsSource = "android/icons"
@@ -23,7 +24,7 @@ var generatedProject = map[string]string{
 	"Taskfile.yml":                                      "vars:\n  APP_ID: '{{.APP_ID | default \"dev.wails.app\"}}'\ntasks:\n  build:\n    cmds:\n      - go build -buildmode=c-shared -tags android,debug -buildvcs=false -o libwails.so .\n",
 	"app/build.gradle":                                  "android {\n    defaultConfig {\n        applicationId = \"com.wails.app\"\n    }\n}\n\ndependencies {\n    implementation 'androidx.appcompat:appcompat:1.6.1'\n}\n",
 	"app/src/main/res/values/strings.xml":               "<resources>\n    <string name=\"app_name\">Wails App</string>\n</resources>\n",
-	"app/src/main/AndroidManifest.xml":                  "<manifest>\n    <uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.USE_BIOMETRIC\" />\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n    <application\n        android:allowBackup=\"true\"\n        android:label=\"@string/app_name\"\n        android:theme=\"@style/Theme.WailsApp\">\n        <activity\n            android:name=\".MainActivity\"\n            android:configChanges=\"orientation|screenSize|keyboardHidden|uiMode\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n    </application>\n</manifest>\n",
+	"app/src/main/AndroidManifest.xml":                  "<manifest>\n    <uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.USE_BIOMETRIC\" />\n    <uses-permission android:name=\"android.permission.ACCESS_FINE_LOCATION\" />\n    <uses-permission android:name=\"android.permission.ACCESS_COARSE_LOCATION\" />\n    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\" />\n    <application\n        android:allowBackup=\"true\"\n        android:label=\"@string/app_name\"\n        android:theme=\"@style/Theme.WailsApp\">\n        <activity\n            android:name=\".MainActivity\"\n            android:configChanges=\"orientation|screenSize|keyboardHidden|uiMode\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n    </application>\n</manifest>\n",
 	"app/src/main/java/com/wails/app/WailsBridge.java":  "class WailsBridge {\n    public static String devServerURL(Activity activity) {\n        if (debuggable(activity)) return null;\n        String server = activity.getIntent().getStringExtra(\"FRONTEND_DEVSERVER_URL\");\n        return isDevLoopbackURL(server) ? server : null;\n    }\n\n    private static boolean isDevLoopbackURL(String value) {\n        return value != null;\n    }\n}\n",
 	"app/src/main/res/mipmap-mdpi/ic_launcher.png":      "template icon",
 	"app/src/main/java/com/wails/app/MainActivity.java": "class MainActivity {\n    private ConnectivityManager.NetworkCallback networkCallback;\n\n    public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {\n        return null;\n    }\n\n    void setupWebView() {\n        String path = request.getUrl().getPath();\n        if (path.startsWith(\"/wails/\")) {\n            bridge.serveAsset(path);\n        }\n        webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), \"wails\");\n        webView.setWebChromeClient(null);\n    }\n\n    void onPageFinished(String url) {\n        if (DEBUG) Log.d(TAG, \"Page loaded: \" + url);\n        bridge.onPageFinished(url);\n    }\n\n    public void onBackPressed() {\n        if (webView.canGoBack()) {\n            webView.goBack();\n        } else {\n            super.onBackPressed();\n        }\n    }\n}\n",
@@ -73,17 +74,17 @@ func TestPatchScript_PatchesAFreshProjectAndASecondRunChangesNothing(t *testing.
 
 	out, code := runPatch(t, "--check", dir)
 	require.Equal(t, 1, code)
-	require.Equal(t, 18, strings.Count(out, "unpatched:"), out)
+	require.Equal(t, stepCount, strings.Count(out, "unpatched:"), out)
 
 	out, code = runPatch(t, dir)
 	require.Zero(t, code, out)
-	require.Equal(t, 18, strings.Count(out, "patched:"), out)
+	require.Equal(t, stepCount, strings.Count(out, "patched:"), out)
 	require.NotContains(t, out, "unpatched:")
 	after := snapshot(t, dir)
 
 	out, code = runPatch(t, dir)
 	require.Zero(t, code, out)
-	require.Equal(t, 18, strings.Count(out, "already:"), out)
+	require.Equal(t, stepCount, strings.Count(out, "already:"), out)
 	require.Equal(t, after, snapshot(t, dir))
 	_, code = runPatch(t, "--check", dir)
 	require.Zero(t, code)
@@ -124,10 +125,10 @@ func TestPatchScript_PatchesAFreshProjectAndASecondRunChangesNothing(t *testing.
 	manifest := read("app/src/main/AndroidManifest.xml")
 	require.Equal(t, 1, strings.Count(manifest, `android:icon="@mipmap/ic_launcher"`))
 	require.Equal(t, 1, strings.Count(manifest, `android:roundIcon="@mipmap/ic_launcher_round"`))
-	for _, gone := range []string{"CAMERA", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"} {
+	for _, gone := range []string{"CAMERA", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"} {
 		require.NotContains(t, manifest, gone)
 	}
-	for _, kept := range []string{"INTERNET", "USE_BIOMETRIC", "FOREGROUND_SERVICE"} {
+	for _, kept := range []string{"INTERNET", "USE_BIOMETRIC", "FOREGROUND_SERVICE", "POST_NOTIFICATIONS"} {
 		require.Contains(t, manifest, `"android.permission.`+kept+`"`)
 	}
 	require.Equal(t, 1, strings.Count(manifest, `<action android:name="android.intent.action.SEND" />`))
@@ -142,6 +143,39 @@ func TestPatchScript_PatchesAFreshProjectAndASecondRunChangesNothing(t *testing.
 	bridge := read("app/src/main/java/com/wails/app/WailsBridge.java")
 	require.Contains(t, bridge, "public static String devServerURL(Activity activity) {\n        return null;\n    }\n\n    private static boolean isDevLoopbackURL(String value) {\n        return value != null;\n    }\n")
 	require.NotContains(t, bridge, "getStringExtra")
+}
+
+func TestPatchScript_AddsThePushClassesTheLibraryAndTheManifestEntries(t *testing.T) {
+	dir := writeProject(t)
+
+	out, code := runPatch(t, dir)
+	require.Zero(t, code, out)
+	after := snapshot(t, dir)
+	out, code = runPatch(t, dir)
+	require.Zero(t, code, out)
+	require.NotContains(t, out, "patched:")
+	require.Equal(t, after, snapshot(t, dir))
+	out, code = runPatch(t, "--check", dir)
+	require.Zero(t, code, out)
+
+	read := func(name string) string { return after[filepath.Join(dir, filepath.FromSlash(name))] }
+	java := "app/src/main/java/com/wails/app/"
+	require.Contains(t, read(java+"PushTarget.java"), "class PushTarget")
+	require.Contains(t, read(java+"PushService.java"), "class PushService extends FirebaseMessagingService")
+	require.Equal(t, 1, strings.Count(read("app/build.gradle"), "implementation 'com.google.firebase:firebase-messaging:24.1.2'"))
+	require.NotContains(t, read("app/build.gradle"), "google-services")
+	manifest := read("app/src/main/AndroidManifest.xml")
+	require.Equal(t, 1, strings.Count(manifest, `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`))
+	require.Equal(t, 1, strings.Count(manifest, `<service android:name=".PushService" android:exported="false">`))
+	require.Equal(t, 1, strings.Count(manifest, `<action android:name="com.google.firebase.MESSAGING_EVENT" />`))
+	require.Less(t, strings.Index(manifest, `.PushService`), strings.Index(manifest, "</application>"))
+	require.Contains(t, read("app/src/main/res/drawable/ic_stat_notice.xml"), "<vector")
+	activity := read(java + "MainActivity.java")
+	require.Equal(t, 1, strings.Count(activity, "PushTarget.accept(this, getIntent());"))
+	require.Equal(t, 1, strings.Count(activity, "PushTarget.accept(this, intent);"))
+	require.Equal(t, 1, strings.Count(activity, "PushTarget.deliver(webView);"))
+	require.Equal(t, 1, strings.Count(activity, "PushTarget.deliver(view);"))
+	require.Greater(t, strings.Index(activity, "PushTarget.accept(this, getIntent());"), strings.Index(activity, "ShareTarget.accept(this, webView, getIntent());"))
 }
 
 func TestPatchScript_AManifestThatPointsAtAnotherIconIsRewritten(t *testing.T) {

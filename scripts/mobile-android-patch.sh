@@ -16,7 +16,7 @@ DEBUG_TAGS='-tags android,debug '
 PRODUCTION_TAGS='-tags android,production '
 DEV_SERVER='public static String devServerURL(Activity activity) {'
 BRACE_DEPTH='function depth(line, opened) { opened = gsub(/[{]/, "", line); return opened - gsub(/[}]/, "", line) }'
-UNUSED_PERMISSION='<uses-permission android:name="android[.]permission[.](CAMERA|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|POST_NOTIFICATIONS)"'
+UNUSED_PERMISSION='<uses-permission android:name="android[.]permission[.](CAMERA|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION)"'
 SHARE_FILTER='android.intent.action.SEND'
 SHARE_FIELD='    private ConnectivityManager.NetworkCallback networkCallback;'
 SHARE_INTERCEPT_ANCHOR='public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {'
@@ -25,14 +25,23 @@ SHARE_FINISHED_ANCHOR='bridge.onPageFinished(url);'
 SHARE_FINISHED='ShareTarget.deliver(view);'
 SHARE_CREATE='ShareTarget.accept(this, webView, getIntent());'
 SHARE_NEW_INTENT='ShareTarget.accept(this, webView, intent);'
+FIREBASE='implementation '\''com.google.firebase:firebase-messaging:24.1.2'\'''
+NOTIFICATION_PERMISSION='android.permission.POST_NOTIFICATIONS'
+PUSH_SERVICE='android:name=".PushService"'
+PUSH_CREATE='PushTarget.accept(this, getIntent());'
+PUSH_NEW_INTENT='PushTarget.accept(this, intent);'
+PUSH_NEW_INTENT_DELIVER='PushTarget.deliver(webView);'
+PUSH_FINISHED='PushTarget.deliver(view);'
 CONFIG_CHANGES='orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|keyboard|keyboardHidden|navigation|locale|layoutDirection|uiMode'
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_dir="$here/../cmd/scv-mobile/android"
 icons_dir="$source_dir/icons/res"
-classes=(KeyVault.java LockScreen.java WailsRoutes.java ShareTarget.java)
+classes=(KeyVault.java LockScreen.java WailsRoutes.java ShareTarget.java PushTarget.java PushService.java)
 theme_dir="$source_dir/theme"
 theme_files=(values/themes.xml values-night/themes.xml)
+push_dir="$source_dir/push"
+push_files=(drawable/ic_stat_notice.xml)
 check=0
 project=""
 for arg in "$@"; do
@@ -57,7 +66,7 @@ strings_xml="$res_dir/values/strings.xml"
 manifest="$project/app/src/main/AndroidManifest.xml"
 activity="$java_dir/MainActivity.java"
 bridge="$java_dir/WailsBridge.java"
-for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/LockScreen.java" "$source_dir/WailsRoutes.java" "$source_dir/ShareTarget.java" "$theme_dir/values/themes.xml" "$theme_dir/values-night/themes.xml" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
+for required in "$gradle" "$taskfile" "$strings_xml" "$activity" "$bridge" "$manifest" "$source_dir/KeyVault.java" "$source_dir/LockScreen.java" "$source_dir/WailsRoutes.java" "$source_dir/ShareTarget.java" "$source_dir/PushTarget.java" "$source_dir/PushService.java" "$push_dir/drawable/ic_stat_notice.xml" "$theme_dir/values/themes.xml" "$theme_dir/values-night/themes.xml" "$icons_dir/mipmap-anydpi-v26/ic_launcher.xml"; do
   if [ ! -f "$required" ]; then
     echo "missing $required" >&2
     exit 2
@@ -297,8 +306,70 @@ share_activity_apply() {
   '
 }
 
+firebase_done() { grep -qF "$FIREBASE" "$gradle"; }
+firebase_anchor() { grep -qE '^dependencies \{' "$gradle"; }
+firebase_apply() {
+  rewrite "$gradle" awk -v line="    $FIREBASE" '
+    { print }
+    /^dependencies \{/ && !placed { print line; placed = 1 }
+  '
+}
+
+notification_permission_done() { grep -qF "$NOTIFICATION_PERMISSION" "$manifest"; }
+notification_permission_anchor() { grep -qF '<application' "$manifest"; }
+notification_permission_apply() {
+  rewrite "$manifest" awk -v line="    <uses-permission android:name=\"$NOTIFICATION_PERMISSION\" />" '
+    index($0, "<application") && !placed { print line; placed = 1 }
+    { print }
+  '
+}
+
+push_service_done() { grep -qF "$PUSH_SERVICE" "$manifest"; }
+push_service_anchor() { grep -qF '</application>' "$manifest"; }
+push_service_apply() {
+  rewrite "$manifest" awk '
+    index($0, "</application>") && !placed {
+      print "        <service android:name=\".PushService\" android:exported=\"false\">"
+      print "            <intent-filter>"
+      print "                <action android:name=\"com.google.firebase.MESSAGING_EVENT\" />"
+      print "            </intent-filter>"
+      print "        </service>"
+      placed = 1
+    }
+    { print }
+  '
+}
+
+notification_icon_done() {
+  local file
+  for file in "${push_files[@]}"; do
+    [ -f "$res_dir/$file" ] && cmp -s "$push_dir/$file" "$res_dir/$file" || return 1
+  done
+}
+notification_icon_anchor() { [ -d "$res_dir" ]; }
+notification_icon_apply() {
+  local file
+  for file in "${push_files[@]}"; do
+    mkdir -p "$(dirname "$res_dir/$file")"
+    cp "$push_dir/$file" "$res_dir/$file"
+  done
+}
+
+push_activity_done() {
+  grep -qF "$PUSH_CREATE" "$activity" && grep -qF "$PUSH_NEW_INTENT" "$activity" && grep -qF "$PUSH_NEW_INTENT_DELIVER" "$activity" && grep -qF "$PUSH_FINISHED" "$activity"
+}
+push_activity_anchor() { share_activity_done || share_activity_anchor; }
+push_activity_apply() {
+  rewrite "$activity" awk -v create_anchor="$SHARE_CREATE" -v create="$PUSH_CREATE" -v fresh_anchor="$SHARE_NEW_INTENT" -v fresh="$PUSH_NEW_INTENT" -v deliver_fresh="$PUSH_NEW_INTENT_DELIVER" -v fin_anchor="$SHARE_FINISHED" -v fin="$PUSH_FINISHED" '
+    { print }
+    index($0, create_anchor) && !create_done { print "        " create; create_done = 1 }
+    index($0, fresh_anchor) && !fresh_done { print "        " fresh; print "        " deliver_fresh; fresh_done = 1 }
+    index($0, fin_anchor) && !fin_done { print "                " fin; fin_done = 1 }
+  '
+}
+
 steps=(
-  "KeyVault.java, LockScreen.java, WailsRoutes.java and ShareTarget.java|keyvault"
+  "KeyVault.java, LockScreen.java, WailsRoutes.java, ShareTarget.java, PushTarget.java and PushService.java|keyvault"
   "applicationId|application_id"
   "APP_ID|app_id"
   "app_name|app_name"
@@ -316,6 +387,11 @@ steps=(
   "configuration changes the activity keeps|config_changes"
   "share target filter in the manifest|share_filter"
   "share target in MainActivity|share_activity"
+  "firebase messaging dependency|firebase"
+  "notification permission in the manifest|notification_permission"
+  "push service in the manifest|push_service"
+  "notification icon|notification_icon"
+  "push target in MainActivity|push_activity"
 )
 
 if [ "$check" = 0 ]; then

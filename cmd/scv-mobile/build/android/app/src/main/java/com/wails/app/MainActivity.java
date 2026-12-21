@@ -94,6 +94,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         ShareTarget.accept(this, webView, intent);
+        PushTarget.accept(this, intent);
+        PushTarget.deliver(webView);
     }
 
     @Override
@@ -237,6 +239,7 @@ public class MainActivity extends AppCompatActivity {
                 if (DEBUG) Log.d(TAG, "Page loaded");
                 bridge.onPageFinished(url);
                 ShareTarget.deliver(view);
+                PushTarget.deliver(view);
                 // Now that JS listeners are mounted, push a snapshot of the
                 // current battery / network / theme so the UI starts populated.
                 emitSystemSnapshot();
@@ -247,6 +250,7 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), "wails");
         KeyVault.install(this, webView, bridge);
         ShareTarget.accept(this, webView, getIntent());
+        PushTarget.accept(this, getIntent());
 
         // A WebChromeClient is required for HTML <input type="file"> elements to
         // work; without onShowFileChooser the WebView silently ignores clicks on

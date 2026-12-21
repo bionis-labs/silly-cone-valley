@@ -9,4 +9,6 @@ build/android/app/src/main/java/com/wails/app/KeyVault.java
 build/android/app/src/main/java/com/wails/app/LockScreen.java
 build/android/app/src/main/java/com/wails/app/WailsRoutes.java
 build/android/app/src/main/java/com/wails/app/ShareTarget.java
+build/android/app/src/main/java/com/wails/app/PushTarget.java
+build/android/app/src/main/java/com/wails/app/PushService.java
 build/android/build/

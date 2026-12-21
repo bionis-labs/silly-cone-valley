@@ -63,9 +63,11 @@ public class KeyVault {
     private static final String SWITCH_TITLE = "Switch remote";
     private static final String SWITCH_FRAGMENT = "#switch=";
     private static final String SWITCH_NAME = "&name=";
+    private static final String PUSH_BRIDGE = "ScvPush";
 
     private static volatile boolean engineShown;
     private static volatile String engineHost = "";
+    private static volatile KeyVault installed;
 
     private final FragmentActivity activity;
     private final WebView webView;
@@ -105,6 +107,7 @@ public class KeyVault {
     public static void install(FragmentActivity activity, WebView webView, WailsBridge bridge) {
         engineShown = false;
         KeyVault vault = new KeyVault(activity, webView, bridge);
+        installed = vault;
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backToApp);
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backWhileLocked);
         nativeInit(vault);
@@ -136,6 +139,20 @@ public class KeyVault {
     public static boolean fromEngine(Uri uri) {
         String host = uri.getHost();
         return engineShown && host != null && host.equals(engineHost);
+    }
+
+    static void openRemote(String id, String name) {
+        KeyVault vault = installed;
+        if (vault != null) {
+            vault.switchTo(id, name);
+        }
+    }
+
+    static byte[] publicKeyBytes() throws Exception {
+        synchronized (KeyVault.class) {
+            ensureKey();
+            return keyStore().getCertificate(ALIAS).getPublicKey().getEncoded();
+        }
     }
 
     public static boolean refuses(String path) {
@@ -175,6 +192,7 @@ public class KeyVault {
         try {
             remotes = new JSONArray(text(listBase64));
             openRemote = text(currentBase64);
+            PushTarget.remember(activity, remotes, openRemote);
             return ok("");
         } catch (JSONException e) {
             return failed(e);
@@ -183,11 +201,7 @@ public class KeyVault {
 
     public String publicKey() {
         try {
-            synchronized (KeyVault.class) {
-                ensureKey();
-                byte[] spki = keyStore().getCertificate(ALIAS).getPublicKey().getEncoded();
-                return ok(Base64.encodeToString(spki, Base64.NO_WRAP));
-            }
+            return ok(Base64.encodeToString(publicKeyBytes(), Base64.NO_WRAP));
         } catch (Throwable t) {
             return failed(t);
         }
@@ -260,9 +274,11 @@ public class KeyVault {
             if (bridges) {
                 webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), "wails");
                 webView.removeJavascriptInterface(REMOTES_BRIDGE);
+                webView.removeJavascriptInterface(PUSH_BRIDGE);
             } else {
                 webView.removeJavascriptInterface("wails");
                 webView.addJavascriptInterface(new RemotePicker(), REMOTES_BRIDGE);
+                webView.addJavascriptInterface(new PushTarget.Bridge(activity), PUSH_BRIDGE);
             }
             engineShown = !bridges;
             engineHost = bridges ? "" : String.valueOf(Uri.parse(url).getHost());
@@ -326,7 +342,11 @@ public class KeyVault {
     }
 
     private void switchTo(JSONObject remote) throws JSONException {
-        load(APP_URL + SWITCH_FRAGMENT + Uri.encode(remote.getString("id")) + SWITCH_NAME + Uri.encode(remote.getString("name")), true);
+        switchTo(remote.getString("id"), remote.getString("name"));
+    }
+
+    private void switchTo(String id, String name) {
+        load(APP_URL + SWITCH_FRAGMENT + Uri.encode(id) + SWITCH_NAME + Uri.encode(name), true);
     }
 
     private static byte[] sign(PrivateKey key, byte[] data) throws Exception {
