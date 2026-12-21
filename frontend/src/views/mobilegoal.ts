@@ -4,6 +4,7 @@ import { cancelQuestion, countText, goalStateLabel, goalStateTone, goalTaskState
 import { heldUntil } from "../holdmodel.ts";
 import { briefInput, briefProblem, canDropTask, canEditBrief, dropInput } from "../amendmentmodel.ts";
 import { amendmentPanel } from "./amendmentpanel.ts";
+import { addTaskPanel } from "./addtask.ts";
 import { markdownBody } from "../markdown.ts";
 import { routeHref } from "../mobilemodel.ts";
 import { planStartText, pushedLinesOf, pushLines, shipPushText } from "../rootsmodel.ts";
@@ -276,6 +277,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
     else if (goal.state === "shipped" && !goal.published) parts.push(...shippedPanel(goal));
     if (goal.state === "running" || goal.state === "ready_to_ship") parts.push(amendmentPanel(goal, { act: (label, work, done, classes) => act(label, work, done, classes), panelClass: "panel", noteClass: "mobile-note" }));
     if (goal.state === "running" || goal.state === "ready_to_ship" || goal.state === "shipped") parts.push(h("h2", {}, countText(d.tasks.length, "task", "tasks")), tasksList(d));
+    parts.push(addTaskPanel(goal, store.roster.map((persona) => persona.role), { act: (label, work, done, classes) => act(label, work, done, classes), panelClass: "panel" }));
     if (goal.state === "running") parts.push(editBrief(goal), cancelControl(goal));
     return parts;
   };

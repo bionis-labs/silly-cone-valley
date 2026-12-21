@@ -92,12 +92,12 @@ test("a proposed goal shows its plan with Approve plan, Send back and Cancel, an
   screen.stop();
 });
 
-test("a goal that is ready to ship has the five delivery steps and a running goal only Edit brief and Cancel goal", async () => {
+test("a goal that is ready to ship has the five delivery steps and a running goal only Add task, Edit brief and Cancel goal", async () => {
   const ship = await goalScreen("ready_to_ship");
   assert.deepEqual(ship.buttons().filter((label) => ["Commit", "Push", "Draft PR", "Open PR", "Merge"].includes(label)), ["Commit", "Push", "Draft PR", "Open PR", "Merge"]);
   ship.screen.stop();
   const running = await goalScreen("running");
-  assert.deepEqual(running.buttons(), ["Edit brief", "Cancel goal"]);
+  assert.deepEqual(running.buttons(), ["Add task", "Edit brief", "Cancel goal"]);
   running.screen.stop();
 });
 

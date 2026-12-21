@@ -20,6 +20,7 @@ import { goalViewKey } from "../viewkeys.ts";
 import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.ts";
 import { briefInput, briefProblem, canDropTask, canEditBrief, dropInput } from "../amendmentmodel.ts";
 import { amendmentPanel } from "./amendmentpanel.ts";
+import { addTaskPanel } from "./addtask.ts";
 import { levelOf, noPicks, pickedLevel, reviewsToSend, stopsHold, withPick, type Picks, type ReviewLevel } from "../reviewmodel.ts";
 import { planningNote } from "../threadmodel.ts";
 import { guardNotesBlock, receiptChip } from "./review.ts";
@@ -652,6 +653,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     if (goal.state === "running") panels.push(map, tasksPanel(goal, detail.tasks));
     if (goal.state === "cancelled" && goal.answered) panels.push(answerPanel(goal));
     if (goal.state === "ready_to_ship" || goal.state === "shipped" || goal.state === "cancelled") panels.push(map, tasksPanel(goal, detail.tasks));
+    panels.push(addTaskPanel(goal, store.roster.map((persona) => persona.role), { act: (label, work, done, classes, buttonId) => act(label, work, done, { id: buttonId, classes }), panelClass: "panel" }));
     keepFocus(root, () => root.replaceChildren(
       ...[
         h("p", { class: "crumb" }, h("a", { href: hrefOf.goals }, "Goals"), ` / ${store.projectNameOf(goal.project_id)}`),
