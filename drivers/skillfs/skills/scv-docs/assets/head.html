@@ -144,9 +144,8 @@ h3 { font-size: 0.9375rem; line-height: 1.4; font-weight: 700; }
 h4 { font-size: 0.875rem; line-height: 1.4; font-weight: 700; }
 p { text-wrap: pretty; }
 h1:focus, :is(h2, h3)[tabindex="-1"]:focus { outline: none; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: none; }
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea, select):focus-visible { outline: none; border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
-:root[data-input="pointer"] :is(button, a, select, summary, input[type="checkbox"], input[type="radio"], [role="button"], [role="tab"], [role="switch"]):not(.floor-thing, .floor-hire, .floor-tag):focus-visible { outline: none; }
 .skip { position: absolute; inset-inline-start: 0.5rem; top: -4rem; padding: 0.5rem 0.75rem; background: var(--raised); border-radius: 2px; z-index: 10; }
 .skip:focus { top: 0.5rem; }
 :root {
@@ -202,6 +201,7 @@ h1:focus, :is(h2, h3)[tabindex="-1"]:focus { outline: none; }
   gap: 0.1875rem;
   min-height: 3.125rem;
   padding: calc(0.25rem + var(--press)) 0.125rem calc(0.25rem + var(--face) - var(--press));
+  border: 1px solid transparent;
   color: var(--text-2);
   font-size: 0.6875rem;
   font-weight: 600;
@@ -278,27 +278,6 @@ select {
 }
 input:disabled, select:disabled, textarea:disabled { opacity: 0.55; }
 select:disabled { cursor: not-allowed; }
-:where(button, .link-button, .nav a[aria-current="page"], .seg .choice, .preview-button, .more-toggle) {
-  --fill: var(--raised);
-  --edge: var(--border-strong);
-  --lo: var(--surface-lo);
-  --e: 1px;
-  --hf: calc(100% - var(--face));
-  background:
-    linear-gradient(var(--fill), var(--fill)) calc(var(--step) * 2 + var(--e)) calc(var(--press) + var(--e)) / calc(100% - var(--step) * 4 - var(--e) * 2) calc(var(--hf) - var(--e) * 2),
-    linear-gradient(var(--fill), var(--fill)) calc(var(--step) + var(--e)) calc(var(--press) + var(--step) + var(--e)) / calc(100% - var(--step) * 2 - var(--e) * 2) calc(var(--hf) - var(--step) * 2 - var(--e) * 2),
-    linear-gradient(var(--fill), var(--fill)) var(--e) calc(var(--press) + var(--step) * 2 + var(--e)) / calc(100% - var(--e) * 2) calc(var(--hf) - var(--step) * 4 - var(--e) * 2),
-    linear-gradient(var(--edge), var(--edge)) calc(var(--step) * 2) var(--press) / calc(100% - var(--step) * 4) var(--hf),
-    linear-gradient(var(--edge), var(--edge)) var(--step) calc(var(--press) + var(--step)) / calc(100% - var(--step) * 2) calc(var(--hf) - var(--step) * 2),
-    linear-gradient(var(--edge), var(--edge)) 0 calc(var(--press) + var(--step) * 2) / 100% calc(var(--hf) - var(--step) * 4),
-    linear-gradient(var(--lo), var(--lo)) calc(var(--step) * 2) var(--face) / calc(100% - var(--step) * 4) var(--hf),
-    linear-gradient(var(--lo), var(--lo)) var(--step) calc(var(--face) + var(--step)) / calc(100% - var(--step) * 2) calc(var(--hf) - var(--step) * 2),
-    linear-gradient(var(--lo), var(--lo)) 0 calc(var(--face) + var(--step) * 2) / 100% calc(var(--hf) - var(--step) * 4);
-  background-repeat: no-repeat;
-  background-origin: border-box;
-  border: 1px solid transparent;
-  border-radius: 0;
-}
 button {
   min-height: 2.25rem;
   padding: calc(0.25rem + var(--press)) 0.875rem calc(0.25rem + var(--face) - var(--press));
@@ -342,7 +321,6 @@ input[type="checkbox"][role="switch"]:checked {
   background: linear-gradient(var(--on-primary), var(--on-primary)) calc(100% - 3px) 50% / 0.875rem 0.875rem no-repeat, var(--primary-fill);
   border-color: var(--primary-fill);
 }
-input[type="checkbox"][role="switch"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 input[type="checkbox"][role="switch"]:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (forced-colors: active) {
 :where(button, .link-button, .seg .choice, .more-toggle) { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
@@ -359,7 +337,6 @@ select { appearance: auto; background-image: none; }
 .more-toggle { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.25rem; padding: calc(0.25rem + var(--press)) 0.75rem calc(0.25rem + var(--face) - var(--press)); color: var(--text); font-size: 0.875rem; font-weight: 600; list-style: none; cursor: pointer; user-select: none; }
 .more-toggle::-webkit-details-marker { display: none; }
 .more-toggle .px-icon { width: 14px; height: 14px; }
-.more-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .more-actions[open] > .more-toggle { --press: var(--face); --fill: var(--hover); }
 @media (hover: hover) {
 .more-toggle:hover { --fill: var(--hover); }
@@ -463,9 +440,6 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .row { grid-template-columns: minmax(0, 1fr) auto; }
 .row .row-meta { grid-column: 1 / -1; }
 }
-@media (prefers-contrast: more) {
-:focus-visible { outline-width: 3px; }
-}
 [data-board-dragging], [data-board-dragging] * { cursor: grabbing !important; }
 progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: var(--accent); }
 .table-box { overflow-x: auto; }
@@ -528,7 +502,7 @@ html { font-size: calc(100% * var(--text-scale, 1)); }
 :root { --dock-sheet: min(40rem, 85dvh); }
 :root:has(.app[data-dock="open"][data-dock-layout="sheet"]) { scroll-padding-bottom: calc(var(--dock-sheet) + 1rem); }
 .app[data-dock="open"][data-dock-layout="sheet"] .content { padding-bottom: calc(var(--dock-sheet) + 1.5rem); }
-.app[data-dock="open"][data-dock-layout="side"] { grid-template-columns: var(--rail-w) minmax(0, 1fr) clamp(20rem, 26vw, 26rem); }
+.app:is([data-dock="open"], [data-dock="closing"])[data-dock-layout="side"] { grid-template-columns: var(--rail-w) minmax(0, 1fr) clamp(20rem, 26vw, 26rem); }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem 1.5rem; }
 .page-head-text { flex: 1 1 20rem; min-width: 0; }
 .page-head-text > * + * { margin-top: 0.25rem; }
@@ -553,7 +527,6 @@ html { font-size: calc(100% * var(--text-scale, 1)); }
 .seg .choice { position: relative; gap: 0.5rem; min-height: 2.25rem; padding: calc(0.25rem + var(--press)) 0.875rem calc(0.25rem + var(--face) - var(--press)); color: var(--text); font-size: 0.875rem; font-weight: 600; }
 .seg .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .seg .choice:has(input:checked) { --fill: var(--primary-fill); --edge: var(--primary-fill); --lo: var(--primary-lo); color: var(--on-primary); }
-.seg .choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .seg .choice:active { --press: var(--face); }
 @media (hover: hover) {
 .seg .choice:not(:has(input:checked)):hover { --fill: var(--hover); }
@@ -589,6 +562,7 @@ dialog[open]::backdrop { animation: fade-in var(--t-base) var(--ease-out); }
 .more-actions[open] > .more-list { animation: drop-in var(--t-quick) var(--ease-out); }
 .rail[data-menu="open"] .nav { animation: drop-in var(--t-quick) var(--ease-out); }
 .app[data-dock="open"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room var(--t-slow) var(--ease-out); }
+.app[data-dock="closing"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room-out var(--t-slow) var(--ease-out) forwards; }
 [data-arrived] { animation: arrive var(--t-linger) var(--pixel); }
 input[type="checkbox"][role="switch"][data-moved="on"] { animation: knob-on var(--t-micro) var(--pixel-3); }
 input[type="checkbox"][role="switch"][data-moved="off"] { animation: knob-off var(--t-micro) var(--pixel-3); }
@@ -606,6 +580,7 @@ input[type="checkbox"][role="switch"][data-moved="off"] { animation: knob-off va
 :root[data-motion="full"] .more-actions[open] > .more-list { animation: drop-in var(--t-quick) var(--ease-out); }
 :root[data-motion="full"] .rail[data-menu="open"] .nav { animation: drop-in var(--t-quick) var(--ease-out); }
 :root[data-motion="full"] .app[data-dock="open"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room var(--t-slow) var(--ease-out); }
+:root[data-motion="full"] .app[data-dock="closing"][data-dock-layout="side"] { overflow-x: clip; animation: dock-room-out var(--t-slow) var(--ease-out) forwards; }
 :root[data-motion="full"] [data-arrived] { animation: arrive var(--t-linger) var(--pixel); }
 :root[data-motion="full"] input[type="checkbox"][role="switch"][data-moved="on"] { animation: knob-on var(--t-micro) var(--pixel-3); }
 :root[data-motion="full"] input[type="checkbox"][role="switch"][data-moved="off"] { animation: knob-off var(--t-micro) var(--pixel-3); }
@@ -627,6 +602,7 @@ html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not(
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes drop-in { from { opacity: 0; translate: 0 -4px; } }
 @keyframes dock-room { from { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0px; } }
+@keyframes dock-room-out { to { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0px; } }
 @keyframes arrive { from { background-color: var(--arrive-wash); border-color: var(--accent); } }
 @keyframes knob-on { from { background-position: 3px 50%; } }
 @keyframes knob-off { from { background-position: calc(100% - 3px) 50%; } }
