@@ -29,8 +29,9 @@ type scriptedConnector struct {
 }
 
 type connectAnswer struct {
-	page string
-	err  error
+	page   string
+	err    error
+	during func()
 }
 
 func (c *scriptedConnector) Connect(context.Context, domain.HostID) (string, error) {
@@ -38,6 +39,9 @@ func (c *scriptedConnector) Connect(context.Context, domain.HostID) (string, err
 	defer c.mu.Unlock()
 	answer := c.answers[min(c.calls, len(c.answers)-1)]
 	c.calls++
+	if answer.during != nil {
+		answer.during()
+	}
 	return answer.page, answer.err
 }
 
@@ -180,13 +184,15 @@ func TestKeeper_ADropInFrontGivesUpOnlyAfterThePatienceIsSpent(t *testing.T) {
 }
 
 func TestKeeper_ComingToTheFrontRetriesAtOnceAndRestartsThePatience(t *testing.T) {
-	keeper, connector, nav := keeperWith(connectAnswer{err: errors.New("no network")}, connectAnswer{page: pageURL})
+	var keeper *Keeper
+	var connector *scriptedConnector
+	var nav *navLog
+	keeper, connector, nav = keeperWith(connectAnswer{err: errors.New("no network"), during: func() { keeper.Foreground(true) }}, connectAnswer{page: pageURL})
+	keeper.patience = time.Hour
 	keeper.backoff = []time.Duration{time.Hour}
 	keeper.Foreground(false)
 
 	keeper.Dropped(macID)
-	eventually.Until(t, func() bool { return connector.count() == 1 }, time.Second, time.Millisecond)
-	keeper.Foreground(true)
 	keeper.running.Wait()
 
 	require.Equal(t, 2, connector.count())
