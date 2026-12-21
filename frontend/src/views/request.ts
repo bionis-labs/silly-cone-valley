@@ -1,11 +1,14 @@
 import { ApiError, decideApproval, messageOf, type Approval, type ApprovalDecision, type ApprovalKeep, type Run } from "../api.ts";
 import { h } from "../dom.ts";
+import { unconfirmedCards } from "../confirmmodel.ts";
 import { askTitle, everyField, expiresIn, visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
+import { needKeyOf } from "../notifymodel.ts";
 import type { Store } from "../store.ts";
 import { settle } from "./confirmdialog.ts";
 import { heldBy, holdsLine } from "./holdsup.ts";
 import { shellNodes } from "./shared.ts";
+import { snoozeButton } from "./snooze.ts";
 import { toast } from "./ui.ts";
 
 type Names = (personaId: string) => string;
@@ -42,7 +45,7 @@ function commandNodes(approval: Approval): (Node | string)[] {
 
 let made = 0;
 
-export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecided: () => void = () => {}, store?: Store): HTMLElement {
+export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecided: () => void = () => {}, store?: Store, snoozing = false): HTMLElement {
   const name = nameOf(run.persona_id);
   const key = `${approval.id}-${++made}`;
   const noteId = `note-${key}`;
@@ -53,6 +56,7 @@ export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecid
   const always = approval.keeps.includes("always") ? h("button", { type: "button", class: "quiet-warning" }, "Always allow") : null;
   const deny = h("button", { type: "button", class: "quiet-danger" }, "Deny");
   const buttons = [allow, forTask, always, deny].filter((button) => button !== null);
+  const snooze = snoozing && store !== undefined && unconfirmedCards([{ approval }], store.openConfirmations).length === 1 ? snoozeButton(needKeyOf.approval(approval.id), { now: () => store.now(), snoozed: onDecided }) : null;
   const send = sender(approval, buttons, problem, onDecided, store);
   const decide = (from: HTMLButtonElement, decision: "allow" | "deny", keep?: ApprovalKeep) =>
     send({ from, decision, keep, note: note.value.trim(), said: decision === "deny" ? `Denied for ${name}.` : allowedText(keep, name) });
@@ -89,7 +93,7 @@ export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecid
     h("label", { class: "field-label", for: noteId }, `Note for ${name} (optional)`),
     note,
     problem,
-    h("div", { class: "actions" }, ...buttons),
+    h("div", { class: "actions" }, allow, forTask, always, snooze, deny),
     keepHint(approval),
   );
 }

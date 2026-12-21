@@ -1,13 +1,16 @@
-import { bdi, chip, h } from "../dom.ts";
+import type { Task } from "../api.ts";
+import { bdi, chip, h, keepFocus } from "../dom.ts";
 import { attentionLabel } from "../format.ts";
 import { goalStateLabel, goalStateTone, goalTitle, taskNeedText } from "../goalmodel.ts";
 import { phoneHrefOf, routeHref } from "../mobilemodel.ts";
 import { unconfirmedCards } from "../confirmmodel.ts";
+import { needKeyOf, taskNeedKey } from "../notifymodel.ts";
 import type { Store } from "../store.ts";
 import { createAskList } from "./asklist.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createHireCards } from "./hirecards.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
+import { snoozeRow, snoozedFold } from "./snooze.ts";
 import { partiesLine } from "../roommodel.ts";
 import { emptyState, sectionHead, skeleton, titleWithCount } from "./ui.ts";
 
@@ -22,13 +25,13 @@ export function createMobileInbox(store: Store): MobileInbox {
   const loading = skeleton(3, "Loading what needs you");
   const empty = emptyState({ icon: "inbox", title: "Nothing needs you.", body: "Requests, questions, plans and people to hire show up here while they wait for you." });
   const confirmHead = sectionHead("Confirm before it runs");
-  const confirms = createConfirmList(store, { level: 3, away: () => heading });
+  const confirms = createConfirmList(store, { level: 3, away: () => heading, snoozing: true });
   const requestsHead = sectionHead("Requests from Claude Code");
   const requests = h("div", { class: "mobile-requests" });
   const asksHead = sectionHead("Questions and plans");
-  const asks = createAskList(store, { level: 3, group: false, away: () => heading });
+  const asks = createAskList(store, { level: 3, group: false, away: () => heading, snoozing: true });
   const hiresHead = sectionHead("People to hire");
-  const hires = createHireCards(store, () => heading);
+  const hires = createHireCards(store, () => heading, true);
   const goalsHead = sectionHead("Goals that need you");
   const goalsList = h("ul", { class: "work-list" });
   const roomsHead = sectionHead("War rooms that need you");
@@ -37,7 +40,9 @@ export function createMobileInbox(store: Store): MobileInbox {
   const tasksList = h("ul", { class: "work-list" });
   const elsewhere = h("p", { class: "mobile-elsewhere", hidden: true });
   const shownCards = new Map<string, HTMLElement>();
-  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere);
+  const snoozed = snoozedFold(store, { away: () => heading });
+  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
+  const snooze = (key: string, about: string) => snoozeRow(key, { now: () => store.now(), snoozed: () => heading.focus({ preventScroll: true }), about });
 
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
     section.head.hidden = section.heading.hidden = count === 0;
@@ -54,7 +59,7 @@ export function createMobileInbox(store: Store): MobileInbox {
       }
     for (const { run, approval } of cards) {
       if (shownCards.has(approval.id)) continue;
-      const card = requestCard(run, approval, (id) => store.nameOf(id), () => heading.focus({ preventScroll: true }), store);
+      const card = requestCard(run, approval, (id) => store.nameOf(id), () => heading.focus({ preventScroll: true }), store, true);
       shownCards.set(approval.id, card);
       requests.append(card);
     }
@@ -73,6 +78,13 @@ export function createMobileInbox(store: Store): MobileInbox {
     }
   };
 
+  const paint = (list: HTMLElement, signature: unknown, build: () => HTMLElement[]) => {
+    const shown = JSON.stringify(signature);
+    if (list.dataset.shown === shown) return;
+    list.dataset.shown = shown;
+    keepFocus(list, () => list.replaceChildren(...build()));
+  };
+
   const render = () => {
     const confirming = confirms.render(store.openConfirmations);
     show(confirmHead, "Confirm before it runs", confirming);
@@ -85,24 +97,25 @@ export function createMobileInbox(store: Store): MobileInbox {
     show(hiresHead, "People to hire", hiring);
     loading.hidden = store.desk !== null;
     const waitingGoals = store.goalsWaiting;
-    goalsList.replaceChildren(
-      ...waitingGoals.map(({ goal, need }) =>
-        h("li", {}, h("a", { class: "work-row", href: routeHref("goal", goal.id) }, h("span", { class: "work-title" }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, need.text))),
+    paint(goalsList, waitingGoals.map(({ goal, need }) => [goal.id, goalTitle(goal.brief), goalStateLabel(goal), goalStateTone(goal), need.kind, need.text]), () =>
+      waitingGoals.map(({ goal, need }) =>
+        h("li", {}, h("a", { class: "work-row", href: routeHref("goal", goal.id) }, h("span", { class: "work-title" }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, need.text)), snooze(needKeyOf.goal(goal.id, need.kind), goalTitle(goal.brief))),
       ),
     );
     goalsList.hidden = waitingGoals.length === 0;
     show(goalsHead, "Goals that need you", waitingGoals.length);
     const waitingTasks = store.tasksWaiting;
-    tasksList.replaceChildren(
-      ...waitingTasks.map((task) =>
-        h("li", {}, h("a", { class: "work-row", href: routeHref("task", task.id) }, h("span", { class: "work-title" }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "work-line" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". ")))),
+    const taskLine = (task: Task) => [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". ");
+    paint(tasksList, waitingTasks.map((task) => [task.id, task.title, task.attention, task.goal_id, taskLine(task), taskNeedKey(task, store.rooms ?? [])]), () =>
+      waitingTasks.map((task) =>
+        h("li", {}, h("a", { class: "work-row", href: routeHref("task", task.id) }, h("span", { class: "work-title" }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "work-line" }, taskLine(task))), snooze(taskNeedKey(task, store.rooms ?? []), task.title)),
       ),
     );
     tasksList.hidden = waitingTasks.length === 0;
     show(tasksHead, "Tasks that need you", waitingTasks.length);
     const waitingRooms = store.roomsWaiting;
-    roomsList.replaceChildren(
-      ...waitingRooms.map((room) => h("li", {}, h("a", { class: "work-row", href: routeHref("room", room.id) }, h("span", { class: "work-title" }, room.topic), chip("Needs you", "signal"), h("span", { class: "work-line" }, partiesLine(room))))),
+    paint(roomsList, waitingRooms.map((room) => [room.id, room.topic, partiesLine(room)]), () =>
+      waitingRooms.map((room) => h("li", {}, h("a", { class: "work-row", href: routeHref("room", room.id) }, h("span", { class: "work-title" }, room.topic), chip("Needs you", "signal"), h("span", { class: "work-line" }, partiesLine(room))), snooze(needKeyOf.room(room.id), room.topic))),
     );
     roomsList.hidden = waitingRooms.length === 0;
     show(roomsHead, "War rooms that need you", waitingRooms.length);
@@ -111,6 +124,7 @@ export function createMobileInbox(store: Store): MobileInbox {
     elsewhere.hidden = others === 0;
     elsewhere.textContent = elsewhereText(others);
     empty.hidden = store.desk === null || confirming + cards + questions + hiring + waitingRooms.length + waitingGoals.length + waitingTasks.length + others > 0;
+    snoozed.render();
     plainLinks();
   };
 

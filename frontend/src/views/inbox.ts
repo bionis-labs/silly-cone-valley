@@ -4,6 +4,7 @@ import { holdNotices, holdTransitions, noticeText, type Notice } from "../holdmo
 import { askedLine, attentionLabel, duration, perHour, wrapsInList } from "../format.ts";
 import { goalStateLabel, goalTitle, goalTitleFull, goalStateTone, taskNeedText } from "../goalmodel.ts";
 import { inboxRooms, partiesLine, roomNeedingYouFor, roomStateLabel, roomStateTone } from "../roommodel.ts";
+import { needKeyOf, taskNeedKey } from "../notifymodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { renderRuntimeBanner } from "./runtime.ts";
@@ -15,6 +16,7 @@ import { createNoteCards } from "./notecards.ts";
 import { sectionTitle, toAcceptText } from "../proposalsmodel.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { holdCountdown, holdStopButton, startHoldTicker } from "./shared.ts";
+import { snoozeButton, snoozedFold } from "./snooze.ts";
 import { createTriage } from "./triage.ts";
 import { clearedNow } from "../triagemodel.ts";
 import { sitePrefs } from "../prefs.ts";
@@ -41,16 +43,16 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
   const loading = skeleton(3, "Loading the inbox");
   const empty = emptyState({ icon: "inbox", title: "Nothing needs you", body: "Pushes to confirm, requests from Claude Code, questions and plans wait here until you decide.", action: h("a", { class: "link-button", href: hrefOf.floor }, "Open the Floor") });
   const confirmHead = sectionHead("Confirm before it runs", { id: "inbox-confirmations" });
-  const confirms = createConfirmList(store, { level: 3, away: () => heading });
+  const confirms = createConfirmList(store, { level: 3, away: () => heading, snoozing: true });
   const requestsHead = sectionHead("Requests from Claude Code", { id: "inbox-requests-title" });
   const asksHead = sectionHead("Questions and plans", { id: "inbox-asks-title" });
-  const asks = createAskList(store, { level: 4, group: true, away: () => heading });
+  const asks = createAskList(store, { level: 4, group: true, away: () => heading, snoozing: true });
   const lateHead = sectionHead("Past their deadline", { id: "inbox-late-title" });
   const lateAsks = createAskList(store, { level: 3, group: false, away: () => heading });
   const goalsHead = sectionHead("Goals that need you");
   const goalsList = h("ul", { class: "rows", "aria-label": "Goals that need you", "data-arrivals": "goals" });
   const hiresHead = sectionHead("People to hire");
-  const hireCards = createHireCards(store, () => heading);
+  const hireCards = createHireCards(store, () => heading, true);
   const hiresList = hireCards.list;
   const notesHead = sectionHead(sectionTitle, { id: "inbox-notes-title" });
   const noteCards = createNoteCards(store, () => heading, "inbox-note");
@@ -65,6 +67,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
   const noticeProblem = h("p", { class: "field-error", id: "inbox-stop-problem", role: "alert", hidden: true });
   const askedHead = sectionHead("How often you are asked", { id: "inbox-asked-title" });
   const welcome = away === null ? null : createAwayStrip(away, store);
+  const snoozed = snoozedFold(store, { away: () => heading });
   host.append(
     head,
     ...(welcome === null ? [] : [welcome.element]),
@@ -95,6 +98,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     noticeProblem,
     askedHead.head,
     figures,
+    snoozed.element,
     claudeFoot,
   );
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
@@ -136,15 +140,18 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     show(noticesHead, "Plans approved automatically", notices.length);
   }
 
+  const snooze = (key: string, about: string) => snoozeButton(key, { now: () => store.now(), snoozed: () => heading.focus(), about });
+
   function renderRooms() {
-    const rooms = inboxRooms(store.rooms ?? [], Date.now());
-    const signature = JSON.stringify(rooms.map((room) => [room.id, room.topic, room.state, room.parties]));
+    const waitingKeys = new Set([...store.roomsWaiting.map((room) => needKeyOf.room(room.id)), ...store.tasksWaiting.map((task) => taskNeedKey(task, store.rooms ?? []))]);
+    const rooms = inboxRooms(store.rooms ?? [], Date.now()).filter((room) => !store.isSnoozed(needKeyOf.room(room.id)));
+    const signature = JSON.stringify(rooms.map((room) => [room.id, room.topic, room.state, room.parties, waitingKeys.has(needKeyOf.room(room.id))]));
     if (roomsList.dataset.shown !== signature) {
       roomsList.dataset.shown = signature;
       keepFocus(roomsList, () =>
         roomsList.replaceChildren(
           ...rooms.map((room) =>
-            h("li", { class: "row" }, h("a", { class: "row-title", href: hrefOf.room(room.id) }, bdi(room.topic)), chip(roomStateLabel(room.state), roomStateTone(room.state)), h("span", { class: "row-meta" }, bdi(partiesLine(room)))),
+            h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.room(room.id) }, bdi(room.topic)), chip(roomStateLabel(room.state), roomStateTone(room.state)), h("span", { class: "row-meta" }, bdi(partiesLine(room))), waitingKeys.has(needKeyOf.room(room.id)) ? snooze(needKeyOf.room(room.id), room.topic) : null),
           ),
         ),
       );
@@ -217,12 +224,12 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     show(lateHead, "Past their deadline", lateAsks.element.hidden ? 0 : late);
     const cards = store.openCards;
     const waitingGoals = store.goalsWaiting;
-    const goalSignature = JSON.stringify(waitingGoals.map(({ goal, need }) => [goal.id, goal.brief, goal.state, need.text]));
+    const goalSignature = JSON.stringify(waitingGoals.map(({ goal, need }) => [goal.id, goal.brief, goal.state, need.kind, need.text]));
     if (goalsList.dataset.shown !== goalSignature) {
       goalsList.dataset.shown = goalSignature;
       keepFocus(goalsList, () => goalsList.replaceChildren(
         ...waitingGoals.map(({ goal, need }) =>
-          h("li", { class: "row" }, h("a", { class: "row-title", href: hrefOf.goal(goal.id), title: goalTitleFull(goal.brief) === goalTitle(goal.brief) ? undefined : goalTitleFull(goal.brief) }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "row-meta" }, need.text)),
+          h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.goal(goal.id), title: goalTitleFull(goal.brief) === goalTitle(goal.brief) ? undefined : goalTitleFull(goal.brief) }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "row-meta" }, need.text), snooze(needKeyOf.goal(goal.id, need.kind), goalTitle(goal.brief))),
         ),
       ));
     }
@@ -241,13 +248,13 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
       tasksList.dataset.shown = taskSignature;
       keepFocus(tasksList, () => tasksList.replaceChildren(
         ...waitingTasks.map((task) =>
-          h("li", { class: "row" }, h("a", { class: "row-title", href: hrefOf.task(task.id) }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "row-meta" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". "), ...warRoomLink(task))),
+          h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.task(task.id) }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "row-meta" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". "), ...warRoomLink(task)), snooze(taskNeedKey(task, store.rooms ?? []), task.title)),
         ),
       ));
     }
     tasksList.hidden = waitingTasks.length === 0;
     show(tasksHead, "Tasks that need you", waitingTasks.length);
-    empty.hidden = cards.length > 0 || store.ownerAsks.length > 0 || waitingTasks.length > 0 || waitingGoals.length > 0 || hires > 0 || notes > 0 || confirming > 0 || store.roomsWaiting.length > 0 || store.desk === null || store.blockedRuntimes.length > 0;
+    empty.hidden = cards.length > 0 || store.ownerAsks.some((ask) => !store.isSnoozed(needKeyOf.ask(ask.id))) || waitingTasks.length > 0 || waitingGoals.length > 0 || hires > 0 || notes > 0 || confirming > 0 || store.roomsWaiting.length > 0 || store.desk === null || store.blockedRuntimes.length > 0;
     loading.hidden = store.desk !== null;
     panes.hidden = cards.length === 0;
     show(requestsHead, "Requests from Claude Code", cards.length);
@@ -271,7 +278,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
       const card = requestCard(current.run, current.approval, (id) => store.nameOf(id), () => {
         if (card.isConnected) focusAfterDecision = true;
         else focusNext();
-      }, store);
+      }, store, true);
       detail.replaceChildren(card, h("p", { class: "row-meta" }, h("a", { href: hrefOf.run(current.run.id) }, "Open the run")));
       detail.scrollTop = 0;
     }
@@ -280,6 +287,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
       focusAfterDecision = false;
       focusNext();
     }
+    snoozed.render();
     markCleared();
     triage.render();
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hides, nextWakeMs, snoozeChoices, wakeLine } from "./snoozemodel.ts";
+import { hides, nextWakeMs, snoozable, snoozeChoices, snoozedLine, wakeLine } from "./snoozemodel.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -44,4 +44,16 @@ test("the choices are one hour, four hours and tomorrow", () => {
     { choice: "four_hours", label: "4 hours" },
     { choice: "tomorrow", label: "Tomorrow" },
   ]);
+});
+
+test("the toast names the clock time, and the day when it is not today", () => {
+  const now = new Date(2026, 11, 21, 12, 0);
+
+  assert.equal(snoozedLine(new Date(2026, 11, 21, 14, 30).toISOString(), now), "Snoozed until 14:30.");
+  assert.equal(snoozedLine(new Date(2026, 11, 22, 9, 0).toISOString(), now), "Snoozed until tomorrow at 09:00.");
+});
+
+test("every need the engine can snooze is snoozable, and an amendment, a lane, a runtime, GitHub and news are not", () => {
+  for (const key of ["approval:a1", "confirmation:c1", "ask:q1", "goal:g1:plan", "goal:g1:plan_failed", "goal:g1:answered", "goal:g1:ship", "goal:g1:cancel_open", "task:t1", "room:rm1", "hire:qa"]) assert.equal(snoozable(key), true, key);
+  for (const key of ["goal:g1:amendment", "goal:g1", "goal:g1:tasks", "lane:usage_limit", "lane:login", "runtime:claude", "github:pr:1", "done:g1", "brief:2026-12-21", ""]) assert.equal(snoozable(key), false, key);
 });

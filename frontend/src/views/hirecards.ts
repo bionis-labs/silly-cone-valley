@@ -1,13 +1,15 @@
 import { personaBust } from "../bust.ts";
 import { bdi, h } from "../dom.ts";
 import { candidatesLabel, hireCardsOf, type HireCard, type HireEntry } from "../hiremodel.ts";
+import { needKeyOf } from "../notifymodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { hireOne, redraw } from "./hirecommon.ts";
+import { snoozeRow } from "./snooze.ts";
 
 export type HireCards = { list: HTMLElement; render: () => number };
 
-export function createHireCards(store: Store, fallback: () => HTMLElement | null): HireCards {
+export function createHireCards(store: Store, fallback: () => HTMLElement | null, snoozing = false): HireCards {
   const list = h("ul", { class: "rows hire-needs", "aria-label": "People to hire" });
   const busy = new Set<string>();
   const errors = new Map<string, string>();
@@ -55,6 +57,7 @@ export function createHireCards(store: Store, fallback: () => HTMLElement | null
       card.candidates.length === 0 ? null : h("ul", { class: "hire-candidates", "aria-label": candidatesLabel(card.role) }, ...card.candidates.map((entry, index) => candidate(card.role, entry, index === 0))),
       card.line === "" ? null : h("p", { class: "hint" }, card.line, card.full ? null : " ", card.full ? null : h("a", { href: hrefOf.team }, "Open the team")),
       failure === "" ? null : h("p", { class: "field-error" }, failure),
+      snoozing ? snoozeRow(needKeyOf.hire(card.role), { now: () => store.now(), snoozed: () => fallback()?.focus(), about: card.title }) : null,
     );
   }
 

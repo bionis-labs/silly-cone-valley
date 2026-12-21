@@ -1,15 +1,18 @@
 import { groupByPersona, groupLabel, orderAsks, type Ask } from "../askmodel.ts";
 import { personaBust } from "../bust.ts";
 import { bdi, h, keepFocus } from "../dom.ts";
+import { needKeyOf } from "../notifymodel.ts";
 import type { Store } from "../store.ts";
 import { createAskDialog, type AskDialog, type HeadingLevel } from "./askdialog.ts";
 import { fold, type Fold } from "./fold.ts";
+import { snoozeRow } from "./snooze.ts";
 
 export type AskListOptions = {
   level: HeadingLevel;
   group: boolean;
   escape?: () => void;
   away?: () => HTMLElement | null;
+  snoozing?: boolean;
 };
 
 export type AskListView = {
@@ -26,13 +29,22 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
   const dialogs = new Map<string, AskDialog>();
   const folds = new Map<string, Fold>();
   const kept = new Set<string>();
+  const footers = new Map<string, HTMLElement>();
+  let waiting = new Set<string>();
   let order: string[] = [];
   let shown = "";
 
-  function focusAfter(askId: string) {
+  function nextOpenAfter(askId: string): AskDialog | undefined {
     const at = order.indexOf(askId);
-    const next = [...order.slice(at + 1), ...order.slice(0, at)].map((id) => dialogs.get(id)).find((dialog) => dialog?.ask().state === "open");
-    (next?.heading ?? dialogs.get(askId)?.heading ?? options.away?.())?.focus({ preventScroll: false });
+    return [...order.slice(at + 1), ...order.slice(0, at)].map((id) => dialogs.get(id)).find((dialog) => dialog?.ask().state === "open");
+  }
+
+  function focusAfter(askId: string) {
+    (nextOpenAfter(askId)?.heading ?? dialogs.get(askId)?.heading ?? options.away?.())?.focus({ preventScroll: false });
+  }
+
+  function focusAfterSnooze(askId: string) {
+    (nextOpenAfter(askId)?.heading ?? options.away?.())?.focus({ preventScroll: false });
   }
 
   function dialogOf(ask: Ask): AskDialog {
@@ -43,7 +55,9 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
     }
     const made = createAskDialog(store, ask, { level: options.level, escape: options.escape, sent: () => focusAfter(ask.id) });
     dialogs.set(ask.id, made);
-    folds.set(ask.id, fold(ask.id, made.element, () => made.heading.textContent ?? ""));
+    const footer = options.snoozing ? snoozeRow(needKeyOf.ask(ask.id), { now: () => store.now(), snoozed: () => focusAfterSnooze(ask.id), about: made.heading.textContent ?? "" }) : null;
+    if (footer !== null) footers.set(ask.id, footer);
+    folds.set(ask.id, fold(ask.id, made.element, () => made.heading.textContent ?? "", "div", footer));
     return made;
   }
 
@@ -51,6 +65,10 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
     dialogOf(ask);
     const folded = folds.get(ask.id)!;
     folded.sync();
+    const footer = footers.get(ask.id);
+    if (footer !== undefined) {
+      footer.hidden = !waiting.has(ask.id);
+    }
     return folded.node;
   }
 
@@ -65,6 +83,8 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
 
   function render(asks: readonly Ask[]): number {
     for (const ask of asks) kept.add(ask.id);
+    for (const id of kept) if (store.isSnoozed(needKeyOf.ask(id))) kept.delete(id);
+    waiting = new Set(asks.map((ask) => ask.id));
     const fresh = new Map(asks.map((ask) => [ask.id, ask]));
     const listed: Ask[] = [];
     for (const id of kept) {
@@ -104,6 +124,7 @@ export function createAskList(store: Store, options: AskListOptions): AskListVie
       for (const dialog of dialogs.values()) dialog.stop();
       dialogs.clear();
       folds.clear();
+      footers.clear();
     },
   };
 }

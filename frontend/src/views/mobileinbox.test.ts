@@ -9,6 +9,7 @@ import { Store } from "../store.ts";
 import { confirmationWire, longRequest } from "../testing/confirmkit.ts";
 import { approval, boardOf, deskOf, run, task } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
+import { needyStore, noon, snoozableKeys, snoozedEvent } from "../testing/snoozekit.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { createMobileInbox } from "./mobileinbox.ts";
 
@@ -262,4 +263,96 @@ test("with everything listed on the screen there is no line about the rest, and 
   assert.equal(elsewhereOf(node(screen)).hidden, true);
   assert.ok(store.attentionCount > 0);
   stop();
+});
+
+const phoneStops: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of phoneStops.splice(0)) stop();
+});
+
+function openNeedy() {
+  page.reset({ "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: { key: "x", until: new Date(noon + 3_600_000).toISOString() } } }) });
+  const store = needyStore(parseAskList({ ...asksWire, past_deadline: [] }) as AskList);
+  const screen = createMobileInbox(store);
+  screen.render();
+  const unsubscribe = store.subscribe(screen.render);
+  phoneStops.push(() => (unsubscribe(), screen.stop(), store.stopSnoozeTimer()));
+  const root = node(screen);
+  return { store, screen, root, fold: root.find("details")[0] };
+}
+
+const snoozeTriggers = (root: TestElement) => root.find("button").filter((candidate) => candidate.className === "snooze-button");
+
+async function keysOffered(root: TestElement): Promise<string[]> {
+  const keys: string[] = [];
+  for (const trigger of snoozeTriggers(root)) {
+    page.calls = [];
+    trigger.fire("click");
+    trigger.parent!.find("button")[1].fire("click");
+    await page.settle();
+    keys.push(String((JSON.parse(page.commands()[0].body) as { payload: { key: string } }).payload.key));
+  }
+  return keys.sort();
+}
+
+test("every card the engine can snooze carries a Snooze button on the phone, and no other row or banner does", async () => {
+  const { store, root } = openNeedy();
+
+  assert.deepEqual(await keysOffered(root), snoozableKeys(store).sort());
+});
+
+test("a snoozed need leaves the phone's lists and sits in the Snoozed fold after the last card", () => {
+  const { store, root, fold } = openNeedy();
+  const keys = snoozableKeys(store);
+  assert.equal(fold.hidden, true);
+
+  for (const [at, key] of keys.entries()) store.ingest(snoozedEvent(key, at + 2));
+
+  assert.equal(fold.hidden, false);
+  assert.equal(fold.find("summary")[0].textContent, `Snoozed (${keys.length})`);
+  assert.deepEqual(fold.find("li").map((row) => row.getAttribute("data-need")).sort(), [...keys].sort());
+  assert.deepEqual(snoozeTriggers(root).map((trigger) => trigger.getAttribute("aria-label")), []);
+  assert.equal(root.find("article").length, 0);
+  const shown = root.children.filter((child): child is TestElement => child instanceof TestElement);
+  assert.equal(shown.at(-1), fold, "the fold is the last thing on the screen");
+});
+
+test("a snoozed goal row links to its phone screen, and Wake now sends need.wake with the row's key", async () => {
+  const { store, fold } = openNeedy();
+  store.ingest(snoozedEvent("goal:g3:plan"));
+  page.calls = [];
+  const row = fold.find("li").find((candidate) => candidate.getAttribute("data-need") === "goal:g3:plan")!;
+
+  assert.equal(row.find("a")[0].getAttribute("href"), "#/goal/g3");
+  row.find("button")[0].fire("click");
+  await page.settle();
+
+  assert.deepEqual(page.commands().map((call) => JSON.parse(call.body)), [{ type: "need.wake", payload: { key: "goal:g3:plan" } }]);
+});
+
+test("snoozing the only request leaves the empty screen and the fold that holds it", () => {
+  const { store, screen, stop } = open({ asks: false, confirmations: false, hires: false });
+  const root = node(screen);
+  const fold = root.find("details")[0];
+  assert.equal(fold.hidden, true);
+
+  store.ingest(snoozedEvent("approval:a1"));
+
+  assert.equal(root.find("article").length, 0);
+  assert.equal(emptyOf(root).hidden, false);
+  assert.equal(fold.hidden, false);
+  assert.equal(fold.find("summary")[0].textContent, "Snoozed (1)");
+  store.stopSnoozeTimer();
+  stop();
+});
+
+test("a draw that changes nothing keeps an open menu on the phone's rows open", () => {
+  const { screen, root } = openNeedy();
+  const trigger = snoozeTriggers(root).find((candidate) => candidate.parent!.parent!.parent!.find("a").some((link) => link.getAttribute("href") === "#/goal/g3"))!;
+  trigger.fire("click");
+
+  screen.render();
+
+  assert.equal(trigger.isConnected, true);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
 });

@@ -7,8 +7,8 @@ let made = 0;
 
 export type Fold = { node: HTMLElement; sync(): void; open(): void };
 
-export function fold(id: string, body: HTMLElement, summary: () => string, tag: "div" | "li" = "div"): Fold {
-  const region = h("div", { class: "fold-body", id: `fold-${++made}` }, body);
+export function fold(id: string, body: HTMLElement, summary: () => string, tag: "div" | "li" = "div", footer: HTMLElement | null = null): Fold {
+  const region = h("div", { class: "fold-body", id: `fold-${++made}` }, body, footer);
   const title = h("span", { class: "fold-title" });
   const verb = h("span", { class: "fold-verb" });
   const bar = h("button", { type: "button", class: "fold-bar", "aria-expanded": "true", "aria-controls": region.id }, title, verb);

@@ -19,7 +19,7 @@ import { Latest } from "./snapshot.ts";
 import { goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestions, withTitle } from "./teammodel.ts";
 import type { Look } from "./voxel.js";
 import type { SetupFacts } from "./firstrunmodel.ts";
-import { needsOf, taskNeedKey, type Need as NotifyNeed } from "./notifymodel.ts";
+import { needKeyOf, needsOf, taskNeedKey, type Need as NotifyNeed } from "./notifymodel.ts";
 import { hides, nextWakeMs } from "./snoozemodel.ts";
 import { orderConfirmations, unconfirmedCards, type Confirmation, type ConfirmationList } from "./confirmmodel.ts";
 
@@ -311,7 +311,7 @@ export class Store {
   }
 
   get roomsWaiting(): Room[] {
-    return this.rawRoomsWaiting.filter((room) => !this.isSnoozed(`room:${room.id}`));
+    return this.rawRoomsWaiting.filter((room) => !this.isSnoozed(needKeyOf.room(room.id)));
   }
 
   private get rawHiresWaiting(): HireNeed[] {
@@ -319,7 +319,7 @@ export class Store {
   }
 
   get hiresWaiting(): HireNeed[] {
-    return this.rawHiresWaiting.filter((hire) => !this.isSnoozed(`hire:${hire.role}`));
+    return this.rawHiresWaiting.filter((hire) => !this.isSnoozed(needKeyOf.hire(hire.role)));
   }
 
   get waitingCount(): number {
@@ -344,7 +344,7 @@ export class Store {
   }
 
   get asksWaiting(): Ask[] {
-    return this.rawAsksWaiting.filter((ask) => !this.isSnoozed(`ask:${ask.id}`));
+    return this.rawAsksWaiting.filter((ask) => !this.isSnoozed(needKeyOf.ask(ask.id)));
   }
 
   get pastDeadlineAsks(): Ask[] {
@@ -544,7 +544,7 @@ export class Store {
   }
 
   get openConfirmations(): Confirmation[] {
-    return this.rawOpenConfirmations.filter((confirmation) => !this.isSnoozed(`confirmation:${confirmation.id}`));
+    return this.rawOpenConfirmations.filter((confirmation) => !this.isSnoozed(needKeyOf.confirmation(confirmation.id)));
   }
 
   confirmationsOf(personaId: string): Confirmation[] {
@@ -605,7 +605,7 @@ export class Store {
   }
 
   get goalsWaiting(): { goal: Goal; need: Need }[] {
-    return this.rawGoalsWaiting.filter(({ goal, need }) => !this.isSnoozed(`goal:${goal.id}:${need.kind}`));
+    return this.rawGoalsWaiting.filter(({ goal, need }) => !this.isSnoozed(needKeyOf.goal(goal.id, need.kind)));
   }
 
   onGoalActivity(listener: (goalId: string) => void): () => void {
@@ -714,8 +714,8 @@ export class Store {
   }
 
   get openCards() {
-    const hiddenBehindConfirmation = new Set(this.rawOpenConfirmations.filter((confirmation) => this.isSnoozed(`confirmation:${confirmation.id}`)).map((confirmation) => confirmation.approvalId));
-    return this.rawOpenCards.filter(({ approval }) => !this.isSnoozed(`approval:${approval.id}`) && !hiddenBehindConfirmation.has(approval.id));
+    const hiddenBehindConfirmation = new Set(this.rawOpenConfirmations.filter((confirmation) => this.isSnoozed(needKeyOf.confirmation(confirmation.id))).map((confirmation) => confirmation.approvalId));
+    return this.rawOpenCards.filter(({ approval }) => !this.isSnoozed(needKeyOf.approval(approval.id)) && !hiddenBehindConfirmation.has(approval.id));
   }
 
   liveTextOf(runId: string): string {

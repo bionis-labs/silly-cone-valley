@@ -128,7 +128,7 @@ test("the engine's refusal is shown on the card it belongs to and announced, and
 
   const [builder, reviewer] = needs(root);
   assert.ok(builder.find("p").some((node) => node.className === "field-error" && node.textContent === "Dinesh was not hired. Dinesh is already on the floor."));
-  assert.equal(reviewer.find("p").filter((node) => node.className === "field-error").length, 0);
+  assert.equal(reviewer.find("p").filter((node) => node.className === "field-error" && !node.hidden).length, 0);
   assert.equal(region.textContent, "Dinesh is already on the floor.");
   assert.equal(needs(root).length, 2);
   stop();
@@ -155,7 +155,7 @@ test("when the office is full the need says so and offers nobody to hire", () =>
 
   assert.equal(needs(root).length, 2);
   for (const card of needs(root)) {
-    assert.equal(card.find("button").length, 0);
+    assert.equal(card.find("button").filter((button) => button.className !== "snooze-button" && button.getAttribute("role") !== "menuitem").length, 0);
     assert.ok(card.textContent.includes("The office is full: all 16 desks are taken."));
   }
   stop();

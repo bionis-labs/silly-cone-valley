@@ -1,13 +1,17 @@
 import type { Confirmation } from "../confirmmodel.ts";
-import { orderConfirmations } from "../confirmmodel.ts";
+import { orderConfirmations, standalone } from "../confirmmodel.ts";
 import { h, keepFocus } from "../dom.ts";
+import { visible } from "../format.ts";
+import { needKeyOf } from "../notifymodel.ts";
 import type { Store } from "../store.ts";
 import { createConfirmCard, type ConfirmCard, type HeadingLevel } from "./confirmdialog.ts";
 import { fold, type Fold } from "./fold.ts";
+import { snoozeRow } from "./snooze.ts";
 
 export type ConfirmListOptions = {
   level: HeadingLevel;
   away?: () => HTMLElement | null;
+  snoozing?: boolean;
 };
 
 export type ConfirmListView = {
@@ -33,7 +37,8 @@ export function createConfirmList(store: Store, options: ConfirmListOptions): Co
       decided: () => (options.away?.() ?? null)?.focus({ preventScroll: false }),
     });
     cards.set(confirmation.id, made);
-    folds.set(confirmation.id, fold(confirmation.id, made.element, () => made.heading.textContent ?? ""));
+    const footer = options.snoozing && standalone([confirmation]).length === 1 ? snoozeRow(needKeyOf.confirmation(confirmation.id), { now: () => store.now(), snoozed: () => (options.away?.() ?? null)?.focus({ preventScroll: false }), about: visible(confirmation.text).split("\n")[0] }) : null;
+    folds.set(confirmation.id, fold(confirmation.id, made.element, () => made.heading.textContent ?? "", "div", footer));
     return made;
   }
 

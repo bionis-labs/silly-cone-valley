@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { Board, Desk, Goal, Persona, Room } from "./api.ts";
 import { parseAskList } from "./askmodel.ts";
 import { parseConfirmationList } from "./confirmmodel.ts";
-import { inQuiet, minutesOfDay, needKinds, needsOf, Notifier, noticeOf, parseQuiet, type Need, type NeedKind } from "./notifymodel.ts";
+import { inQuiet, minutesOfDay, needKeyOf, needKinds, needsOf, Notifier, noticeOf, parseQuiet, taskNeedKey, type Need, type NeedKind } from "./notifymodel.ts";
 import { parse } from "./router.ts";
 import { Store } from "./store.ts";
 
@@ -135,3 +135,29 @@ function load(store: Store, fixture: WireCase) {
   store.asks = parseAskList(fixture.asks);
   store.confirmations = parseConfirmationList(fixture.confirmations);
 }
+
+test("the key of each kind of need is the engine's, built in one place for the notifier, the store and the views", () => {
+  assert.equal(needKeyOf.approval("a1"), "approval:a1");
+  assert.equal(needKeyOf.confirmation("c1"), "confirmation:c1");
+  assert.equal(needKeyOf.ask("q1"), "ask:q1");
+  assert.equal(needKeyOf.goal("g1", "ship"), "goal:g1:ship");
+  assert.equal(needKeyOf.task("t1"), "task:t1");
+  assert.equal(needKeyOf.room("rm1"), "room:rm1");
+  assert.equal(needKeyOf.hire("qa"), "hire:qa");
+});
+
+test("every key needsOf yields for the Inbox's own kinds is one needKeyOf builds", () => {
+  const store = new Store();
+  load(store, wire[0]);
+  const built = new Set<string>();
+  for (const { approval } of store.openCards) built.add(needKeyOf.approval(approval.id));
+  for (const confirmation of store.openConfirmations) built.add(needKeyOf.confirmation(confirmation.id));
+  for (const ask of store.asksWaiting) built.add(needKeyOf.ask(ask.id));
+  for (const { goal, need } of store.goalsWaiting) built.add(needKeyOf.goal(goal.id, need.kind));
+  for (const task of store.tasksWaiting) built.add(taskNeedKey(task, store.rooms ?? []));
+  for (const room of store.roomsWaiting) built.add(needKeyOf.room(room.id));
+  for (const hire of store.hiresWaiting) built.add(needKeyOf.hire(hire.role));
+  const inbox = needsOf(store).filter((need) => ["approval", "confirmation", "ask", "goal", "task", "room", "hire"].includes(need.key.split(":")[0]));
+  assert.ok(inbox.length > 5);
+  for (const need of inbox) assert.ok(built.has(need.key), need.key);
+});

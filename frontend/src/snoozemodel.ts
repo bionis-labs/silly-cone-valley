@@ -17,8 +17,21 @@ export function nextWakeMs(snoozes: ReadonlyMap<string, string>, nowMs: number):
   return ahead.length === 0 ? null : Math.min(...ahead);
 }
 
-export function wakeLine(untilIso: string, now: Date): string {
+function wakeMoment(untilIso: string, now: Date): { tomorrow: boolean; time: string } {
   const until = new Date(untilIso);
-  const today = until.toDateString() === now.toDateString();
-  return `Wakes ${today ? "" : "tomorrow "}at ${timeText(minutesOfDay(until))}`;
+  return { tomorrow: until.toDateString() !== now.toDateString(), time: timeText(minutesOfDay(until)) };
 }
+
+export function wakeLine(untilIso: string, now: Date): string {
+  const { tomorrow, time } = wakeMoment(untilIso, now);
+  return `Wakes ${tomorrow ? "tomorrow " : ""}at ${time}`;
+}
+
+export function snoozedLine(untilIso: string, now: Date): string {
+  const { tomorrow, time } = wakeMoment(untilIso, now);
+  return `Snoozed until ${tomorrow ? "tomorrow at " : ""}${time}.`;
+}
+
+const snoozableKey = /^(?:(?:approval|confirmation|ask|task|room|hire):.+|goal:.+:(?:plan|plan_failed|answered|ship|cancel_open))$/;
+
+export const snoozable = (key: string): boolean => snoozableKey.test(key);

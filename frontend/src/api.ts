@@ -505,7 +505,7 @@ export type SnoozeList = { as_of_seq: number; snoozes: { key: string; until: str
 
 export const fetchSnoozes = async (): Promise<SnoozeList> => (await send("/api/v1/snapshot/snoozes")).json();
 
-export const snoozeNeed = (key: string, choice: SnoozeChoice, asked?: string) => command<unknown>("need.snooze", { key, for: choice }, asked);
+export const snoozeNeed = (key: string, choice: SnoozeChoice, asked?: string) => command<{ key: string; until: string }>("need.snooze", { key, for: choice }, asked);
 
 export const wakeNeed = (key: string, asked?: string) => command<unknown>("need.wake", { key }, asked);
 

@@ -70,9 +70,19 @@ const warRoom = "A war room could not settle and is waiting for you.";
 const escalatedRoomOf = (task: Pick<Task, "id" | "attempts" | "attention" | "waiting_needs_you">, rooms: readonly Room[]): Room | undefined =>
   task.attention === "" && task.waiting_needs_you ? rooms.find((candidate) => candidate.task_id === task.id && candidate.attempt === task.attempts && candidate.state === "escalated") : undefined;
 
+export const needKeyOf = {
+  approval: (approvalId: string): string => `approval:${approvalId}`,
+  confirmation: (confirmationId: string): string => `confirmation:${confirmationId}`,
+  ask: (askId: string): string => `ask:${askId}`,
+  goal: (goalId: string, kind: string): string => `goal:${goalId}:${kind}`,
+  task: (taskId: string): string => `task:${taskId}`,
+  room: (roomId: string): string => `room:${roomId}`,
+  hire: (role: string): string => `hire:${role}`,
+};
+
 export const taskNeedKey = (task: Pick<Task, "id" | "attempts" | "attention" | "waiting_needs_you">, rooms: readonly Room[]): string => {
   const room = escalatedRoomOf(task, rooms);
-  return room === undefined ? `task:${task.id}` : `room:${room.id}`;
+  return room === undefined ? needKeyOf.task(task.id) : needKeyOf.room(room.id);
 };
 
 function taskDetail(task: { attention: string; waiting_needs_you: boolean }): string {
@@ -87,29 +97,29 @@ export function needsOf(source: Source): Need[] {
   const nameOf = (id: string) => [...(source.personaOf(id)?.name ?? "").replace(directionControls, "").trim()].slice(0, 40).join("");
   for (const { run, approval } of unconfirmedCards(source.openCards, source.openConfirmations)) {
     const name = nameOf(run.persona_id);
-    needs.push({ key: `approval:${approval.id}`, kind: "approval", detail: name === "" ? "A request is waiting for your approval." : `${name} is waiting for your approval.`, href: hrefOf.inbox });
+    needs.push({ key: needKeyOf.approval(approval.id), kind: "approval", detail: name === "" ? "A request is waiting for your approval." : `${name} is waiting for your approval.`, href: hrefOf.inbox });
   }
   for (const confirmation of standalone(source.openConfirmations)) {
     const name = nameOf(confirmation.personaId);
-    needs.push({ key: `confirmation:${confirmation.id}`, kind: "approval", detail: name === "" ? "A request waits for your confirmation." : `${name}'s push waits for your confirmation.`, href: hrefOf.inbox });
+    needs.push({ key: needKeyOf.confirmation(confirmation.id), kind: "approval", detail: name === "" ? "A request waits for your confirmation." : `${name}'s push waits for your confirmation.`, href: hrefOf.inbox });
   }
-  for (const ask of source.asksWaiting) needs.push({ key: `ask:${ask.id}`, kind: "ask", detail: needText(ask, nameOf(ask.personaId) || "Someone"), href: `#/questions/${encodeURIComponent(ask.id)}` });
+  for (const ask of source.asksWaiting) needs.push({ key: needKeyOf.ask(ask.id), kind: "ask", detail: needText(ask, nameOf(ask.personaId) || "Someone"), href: `#/questions/${encodeURIComponent(ask.id)}` });
   for (const { goal, need } of source.goalsWaiting) {
     const href = hrefOf.goal(goal.id);
-    if (need.kind === "answered") needs.push({ key: `goal:${goal.id}:answered`, kind: "plan", detail: "The host answered a goal instead of planning it.", href });
-    else if (need.kind === "plan_failed") needs.push({ key: `goal:${goal.id}:plan_failed`, kind: "plan", detail: "Planning a goal failed.", href });
-    else if (need.kind === "plan") needs.push({ key: `goal:${goal.id}:plan`, kind: "plan", detail: "A plan is ready for you to read.", href });
-    else if (need.kind === "amendment") needs.push({ key: `goal:${goal.id}:amendment`, kind: "plan", detail: "A change to a running goal is ready for you to read.", href });
-    else if (need.kind === "ship") needs.push({ key: `goal:${goal.id}:ship`, kind: "ship", detail: "A goal is ready to push.", href });
-    else if (need.kind === "cancel_open") needs.push({ key: `goal:${goal.id}:cancel_open`, kind: "task", detail: "A cancelled goal still has open tasks.", href });
+    if (need.kind === "answered") needs.push({ key: needKeyOf.goal(goal.id, need.kind), kind: "plan", detail: "The host answered a goal instead of planning it.", href });
+    else if (need.kind === "plan_failed") needs.push({ key: needKeyOf.goal(goal.id, need.kind), kind: "plan", detail: "Planning a goal failed.", href });
+    else if (need.kind === "plan") needs.push({ key: needKeyOf.goal(goal.id, need.kind), kind: "plan", detail: "A plan is ready for you to read.", href });
+    else if (need.kind === "amendment") needs.push({ key: needKeyOf.goal(goal.id, need.kind), kind: "plan", detail: "A change to a running goal is ready for you to read.", href });
+    else if (need.kind === "ship") needs.push({ key: needKeyOf.goal(goal.id, need.kind), kind: "ship", detail: "A goal is ready to push.", href });
+    else if (need.kind === "cancel_open") needs.push({ key: needKeyOf.goal(goal.id, need.kind), kind: "task", detail: "A cancelled goal still has open tasks.", href });
   }
   for (const task of source.tasksWaiting) {
     const room = escalatedRoomOf(task, source.rooms ?? []);
-    if (room !== undefined) needs.push({ key: `room:${room.id}`, kind: "room", detail: warRoom, href: hrefOf.room(room.id) });
-    else needs.push({ key: `task:${task.id}`, kind: "task", detail: taskDetail(task), href: hrefOf.task(task.id) });
+    if (room !== undefined) needs.push({ key: needKeyOf.room(room.id), kind: "room", detail: warRoom, href: hrefOf.room(room.id) });
+    else needs.push({ key: needKeyOf.task(task.id), kind: "task", detail: taskDetail(task), href: hrefOf.task(task.id) });
   }
-  for (const room of source.roomsWaiting) needs.push({ key: `room:${room.id}`, kind: "room", detail: warRoom, href: hrefOf.room(room.id) });
-  for (const hire of source.hiresWaiting) needs.push({ key: `hire:${hire.role}`, kind: "hire", detail: "Waiting tasks need someone to be hired.", href: hrefOf.inbox });
+  for (const room of source.roomsWaiting) needs.push({ key: needKeyOf.room(room.id), kind: "room", detail: warRoom, href: hrefOf.room(room.id) });
+  for (const hire of source.hiresWaiting) needs.push({ key: needKeyOf.hire(hire.role), kind: "hire", detail: "Waiting tasks need someone to be hired.", href: hrefOf.inbox });
   for (const kind of source.blockedRuntimes ?? []) needs.push({ key: `runtime:${kind}`, kind: "lane", detail: blockedRuntimeNeed(kind), href: hrefOf.settings });
   const lane = source.desk?.lane;
   if (lane?.paused && lane.reason === "usage_limit") needs.push({ key: "lane:usage_limit", kind: "lane", detail: "Work is paused at the usage limit.", href: hrefOf.usage });
