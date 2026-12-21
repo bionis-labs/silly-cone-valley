@@ -101,6 +101,12 @@ test("a key chord and the Floor monitor text use the shared mono token", () => {
   assert.doesNotMatch(sheet, /font-family: ui-monospace, SFMono-Regular, Menlo, monospace/);
 });
 
+test("a Floor monitor row keeps its state column width, so a call finishing does not rewrap its text", () => {
+  const sheet = sheetText();
+  assert.match(sheet, /^\.floor-monitor-lines li \{[^}]*grid-template-columns: auto minmax\(0, 1fr\) minmax\(7ch, auto\);/m);
+  assert.match(sheet, /^\.floor-monitor-state \{[^}]*text-align: end;/m);
+});
+
 test("code blocks in chat messages wrap instead of scrolling the thread sideways", () => {
   assert.match(sheetText(), /^\.msg \.md pre \{ white-space: pre-wrap; overflow-wrap: anywhere; \}$/m);
 });

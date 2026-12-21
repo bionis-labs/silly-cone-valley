@@ -1720,12 +1720,12 @@ button.floor-details-link[data-danger] { color: var(--danger); }
 .floor-monitor-screen { height: 20rem; margin-top: 0.75rem; padding-block: 0.375rem; overflow-y: auto; overscroll-behavior: contain; font-family: var(--mono); font-size: 0.75rem; line-height: 1.5; background: var(--surface-lo); border: 1px solid var(--border); border-radius: 2px; }
 .floor-monitor-idle { margin: 0; padding: 0.375rem 0.75rem; color: var(--muted); }
 .floor-monitor-lines { margin: 0; padding: 0; list-style: none; }
-.floor-monitor-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 0.75rem; align-items: baseline; padding: 0.125rem 0.75rem 0.125rem 0.625rem; border-inline-start: 2px solid var(--bar, var(--idle)); }
+.floor-monitor-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(7ch, auto); gap: 0 0.75rem; align-items: baseline; padding: 0.125rem 0.75rem 0.125rem 0.625rem; border-inline-start: 2px solid var(--bar, var(--idle)); }
 .floor-monitor-time { color: var(--muted); white-space: nowrap; }
 .floor-monitor-call { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
 .floor-monitor-tool { color: var(--text); font-weight: 600; }
 .floor-monitor-target { padding: 0; font: inherit; color: var(--text-2); background: none; }
-.floor-monitor-state { color: var(--muted); white-space: nowrap; }
+.floor-monitor-state { color: var(--muted); white-space: nowrap; text-align: end; }
 .floor-monitor-lines li[data-outcome="failed"] .floor-monitor-state, .floor-monitor-lines li[data-verb="denied"] .floor-monitor-state { color: var(--danger); }
 .floor-monitor-lines li[data-outcome="running"] .floor-monitor-state { color: var(--signal); }
 .floor-monitor .jump { position: static; align-self: center; margin: 0.375rem 0 0; box-shadow: none; }
