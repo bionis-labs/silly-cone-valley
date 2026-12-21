@@ -289,3 +289,206 @@ test("a section link scrolls its heading to the top, smoothly unless motion is o
     stop();
   }
 });
+
+const pushWire = (edit: Record<string, unknown> = {}) => ({ enabled: false, project_id: "", has_key: false, phones: 0, settings: null, ...edit });
+const readyWire = (edit: Record<string, unknown> = {}) => pushWire({ enabled: true, project_id: "demo-project", has_key: true, phones: 2, settings: { project_id: "demo-project", app_id: "1:1:android:a", api_key: "k", sender_id: "1" }, ...edit });
+const refusal = (status: number, message: string) => ({ status, body: { error: { code: "conflict", message } } });
+const fakeFile = (text: string, size = text.length) => {
+  const reads = { count: 0 };
+  return { file: { size, text: async () => (reads.count++, text) }, reads };
+};
+
+function openPush(wire: unknown, command: () => { status: number; body: unknown } = () => ({ status: 200, body: { accepted: true, result: wire } })) {
+  page.reset({
+    "/api/v1/snapshot/settings": () => ({ status: 200, body: engineSettings }),
+    "/api/v1/snapshot/notify": () => ({ status: 200, body: notifySnapshot() }),
+    "/api/v1/snapshot/push": () => ({ status: 200, body: wire }),
+    "/api/v1/commands": command,
+  });
+  const { prefs } = memoryPrefs({});
+  const host = new TestElement("section", fake);
+  const store = loadedStore();
+  store.setCapabilities(["snapshot.push"]);
+  const stop = mountSettings(host as unknown as HTMLElement, store, prefs);
+  return { host, stop };
+}
+
+const pushSwitch = (host: TestElement) => box(host, "settings-push-enabled");
+const picker = (host: TestElement, id: string) => host.find("input").find((input) => input.id === id)!;
+const choosing = async (host: TestElement, id: string, file: unknown) => {
+  const input = picker(host, id);
+  (input as unknown as { files: unknown[] }).files = [file];
+  input.fire("change");
+  await page.settle();
+};
+const pushCommands = () => page.commands().map((call) => JSON.parse(call.body) as { type: string; payload: Record<string, unknown> });
+const alertTexts = (host: TestElement) => host.find("p").filter((node) => node.getAttribute("role") === "alert" && !node.hidden).map((node) => node.textContent);
+
+test("settings shows the Push to phone switch off by default", async () => {
+  const { host, stop } = openPush(pushWire());
+  await page.settle();
+  const input = pushSwitch(host);
+  assert.equal(input.getAttribute("type"), "checkbox");
+  assert.equal(input.getAttribute("role"), "switch");
+  assert.equal(checkedOf(input), false);
+  assert.equal(host.find("label").find((node) => node.getAttribute("for") === "settings-push-enabled")!.textContent, "Push to phone");
+  assert.deepEqual(pushCommands(), []);
+  stop();
+});
+
+test("the Push to phone switch sits in the Notifications section and is absent from an engine that cannot push", async () => {
+  const { host, stop } = openPush(pushWire());
+  const notifications = host.find("section").find((node) => node.getAttribute("aria-labelledby") === "settings-notifications")!;
+  assert.ok(notifications.contains(pushSwitch(host)));
+  stop();
+  page.reset({ "/api/v1/snapshot/settings": () => ({ status: 200, body: engineSettings }), "/api/v1/snapshot/notify": () => ({ status: 200, body: notifySnapshot() }) });
+  const bare = new TestElement("section", fake);
+  const stopBare = mountSettings(bare as unknown as HTMLElement, loadedStore(), memoryPrefs({}).prefs);
+  await page.settle();
+  assert.equal(bare.find("input").some((node) => node.id === "settings-push-enabled"), false);
+  assert.deepEqual(pushCommands(), []);
+  stopBare();
+});
+
+test("turning the switch on sends push.set and follows the engine's answer", async () => {
+  const { host, stop } = openPush(readyWire());
+  await page.settle();
+  (pushSwitch(host) as unknown as { checked: boolean }).checked = true;
+  pushSwitch(host).fire("change");
+  await page.settle();
+  assert.deepEqual(pushCommands(), [{ type: "push.set", payload: { enabled: true } }]);
+  assert.equal(checkedOf(pushSwitch(host)), true);
+  stop();
+});
+
+test("a refused switch goes back off and shows the engine's sentence beside it", async () => {
+  const sentence = "Add the service account key and the app settings first.";
+  const { host, stop } = openPush(pushWire(), () => refusal(409, sentence));
+  await page.settle();
+  (pushSwitch(host) as unknown as { checked: boolean }).checked = true;
+  pushSwitch(host).fire("change");
+  await page.settle();
+  assert.equal(checkedOf(pushSwitch(host)), false);
+  assert.deepEqual(alertTexts(host), [sentence]);
+  stop();
+});
+
+test("choosing the service-account file sends push.set_service_account with its text", async () => {
+  const text = '{"type":"service_account","project_id":"demo-project"}';
+  const { host, stop } = openPush(pushWire({ project_id: "demo-project", has_key: true }));
+  await page.settle();
+  await choosing(host, "settings-push-key", fakeFile(text).file);
+  assert.deepEqual(pushCommands(), [{ type: "push.set_service_account", payload: { json: text } }]);
+  assert.equal(button(host, "Choose service account").getAttribute("type"), "button");
+  stop();
+});
+
+test("choosing google-services.json sends push.set_settings with its text", async () => {
+  const text = '{"project_info":{"project_id":"demo-project"}}';
+  const { host, stop } = openPush(pushWire());
+  await page.settle();
+  await choosing(host, "settings-push-settings", fakeFile(text).file);
+  assert.deepEqual(pushCommands(), [{ type: "push.set_settings", payload: { json: text } }]);
+  assert.ok(button(host, "Choose google-services.json"));
+  stop();
+});
+
+test("a refused file shows the engine's sentence beside its picker and nowhere else", async () => {
+  const sentence = "That file is not a Firebase service account key.";
+  const { host, stop } = openPush(pushWire(), () => refusal(409, sentence));
+  await page.settle();
+  await choosing(host, "settings-push-key", fakeFile("not json").file);
+  const problem = host.find("p").find((node) => node.id === "settings-push-key-problem")!;
+  assert.equal(problem.textContent, sentence);
+  assert.equal(problem.hidden, false);
+  assert.equal(problem.getAttribute("role"), "alert");
+  assert.equal(button(host, "Choose service account").getAttribute("aria-describedby"), "settings-push-key-problem");
+  assert.equal(host.find("p").find((node) => node.id === "settings-push-settings-problem")!.hidden, true);
+  stop();
+});
+
+test("the key file's text goes only into the command: not the page, not an attribute, not an error", async () => {
+  const secret = "-----BEGIN PRIVATE KEY-----SECRETBODY-----END PRIVATE KEY-----";
+  const text = JSON.stringify({ type: "service_account", private_key: secret });
+  const { host, stop } = openPush(pushWire(), () => refusal(409, "That file is not a Firebase service account key."));
+  await page.settle();
+  await choosing(host, "settings-push-key", fakeFile(text).file);
+  const everything = JSON.stringify(host, (key, value) => (key === "parent" ? undefined : value));
+  assert.equal(everything.includes("SECRETBODY"), false);
+  assert.equal(picker(host, "settings-push-key").value, "");
+  stop();
+});
+
+test("files over 64 KiB are not read", async () => {
+  const { host, stop } = openPush(pushWire());
+  await page.settle();
+  const big = fakeFile("{}", 64 * 1024 + 1);
+  await choosing(host, "settings-push-key", big.file);
+  assert.equal(big.reads.count, 0);
+  assert.deepEqual(pushCommands(), []);
+  const problem = host.find("p").find((node) => node.id === "settings-push-key-problem")!;
+  assert.equal(problem.textContent, "That file is over 64 KiB.");
+  assert.equal(problem.hidden, false);
+  const exact = fakeFile("{}", 64 * 1024);
+  await choosing(host, "settings-push-settings", exact.file);
+  assert.equal(exact.reads.count, 1);
+  stop();
+});
+
+test("a file the page cannot read says so without the system's wording", async () => {
+  const { host, stop } = openPush(pushWire());
+  await page.settle();
+  await choosing(host, "settings-push-key", { size: 10, text: async () => Promise.reject(new Error("/Users/someone/secret.json is gone")) });
+  const problem = host.find("p").find((node) => node.id === "settings-push-key-problem")!;
+  assert.equal(problem.textContent, "That file could not be read.");
+  assert.deepEqual(pushCommands(), []);
+  stop();
+});
+
+test("the rows are label and number only", async () => {
+  const { host, stop } = openPush(readyWire());
+  await page.settle();
+  const facts = host.find("dl").find((node) => node.getAttribute("aria-label") === "Push to phone")!;
+  assert.deepEqual(facts.find("dt").map((node) => node.textContent), ["Project", "Key", "Phones"]);
+  assert.deepEqual(facts.find("dd").map((node) => node.textContent), ["demo-project", "Saved", "2"]);
+  for (const node of facts.find("dd")) assert.ok(node.textContent.split(" ").length === 1);
+  stop();
+});
+
+test("Send a test push sends push.test and shows how many phones got it", async () => {
+  const { host, stop } = openPush(readyWire(), () => ({ status: 200, body: { accepted: true, result: { sent: 2 } } }));
+  await page.settle();
+  button(host, "Send a test push").fire("click");
+  await page.settle();
+  assert.deepEqual(pushCommands(), [{ type: "push.test", payload: {} }]);
+  const result = host.find("p").find((node) => node.id === "settings-push-test-result")!;
+  assert.equal(result.textContent, "Sent to 2 phones.");
+  assert.equal(result.getAttribute("role"), "status");
+  stop();
+});
+
+test("a test push says one phone in the singular and shows the engine's sentence when it is refused", async () => {
+  const one = openPush(readyWire(), () => ({ status: 200, body: { accepted: true, result: { sent: 1 } } }));
+  await page.settle();
+  button(one.host, "Send a test push").fire("click");
+  await page.settle();
+  assert.equal(one.host.find("p").find((node) => node.id === "settings-push-test-result")!.textContent, "Sent to 1 phone.");
+  one.stop();
+  const refused = openPush(readyWire(), () => refusal(409, "Firebase did not accept the push."));
+  await page.settle();
+  button(refused.host, "Send a test push").fire("click");
+  await page.settle();
+  assert.deepEqual(alertTexts(refused.host), ["Firebase did not accept the push."]);
+  refused.stop();
+});
+
+test("the test button waits until push is on with a key and settings", async () => {
+  const off = openPush(pushWire());
+  await page.settle();
+  assert.equal(isDisabled(button(off.host, "Send a test push")), true);
+  off.stop();
+  const ready = openPush(readyWire());
+  await page.settle();
+  assert.equal(isDisabled(button(ready.host, "Send a test push")), false);
+  ready.stop();
+});

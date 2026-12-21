@@ -21,6 +21,7 @@ import { createLaneSection } from "./lanesettings.ts";
 import { createNotifySection } from "./notifysettings.ts";
 import { createPetSettings } from "./petsettings.ts";
 import { createPhoneSection } from "./phonesettings.ts";
+import { createPushSection } from "./pushsettings.ts";
 import { createWeatherSection } from "./weathersettings.ts";
 import { pageHead, settingsSection, switchSetting } from "./ui.ts";
 
@@ -164,7 +165,8 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   const pet = createPetSettings(prefs);
   const controls: Control[] = [colours, view, theme, motion, hands, pet, shortcuts, list];
   const lane = createLaneSection(store);
-  const notifications = createNotifySection(browser);
+  const push = createPushSection(store);
+  const notifications = createNotifySection(browser, push.node);
   const engine = createEngineSection(store);
   const weather = createWeatherSection(store);
   const github = createGithubSection(store);
@@ -209,6 +211,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
     lane.render();
     weather.render();
     github.render();
+    push.render();
     engine.render();
     projects.render();
   };
@@ -216,6 +219,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   void store.refreshWeather();
   void phone.load();
   void store.refreshGithub();
+  void store.refreshPush();
   const stopPrefs = prefs.subscribe(render);
   const stopStore = store.subscribe(renderEngineSide);
   return () => {

@@ -1,5 +1,6 @@
-import { fetchShares, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, type GithubWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type Task, type Usage } from "./api.ts";
+import { fetchShares, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type Task, type Usage } from "./api.ts";
 import type { WeatherWire } from "./floorweather.ts";
+import type { PushView } from "./pushmodel.ts";
 import { sharedOfTask, type Share } from "./sharemodel.ts";
 import { AskDrafts, forOwner, isPastDeadline, isWaiting, orderAsks, type Ask, type AskList } from "./askmodel.ts";
 import { bannerRuntime, blockedRuntimes } from "./runtimemodel.ts";
@@ -42,6 +43,7 @@ export class Store {
   usage: Usage | null = null;
   weather: WeatherWire | null = null;
   github: GithubWire | null = null;
+  push: PushView | null = null;
   goals: Goal[] | null = null;
   rooms: Room[] | null = null;
   proposals: NoteProposal[] | null = null;
@@ -874,6 +876,16 @@ export class Store {
     if (!this.can("snapshot.github")) return;
     try {
       this.github = await fetchGithub();
+      this.changed();
+    } catch {
+      return;
+    }
+  }
+
+  async refreshPush() {
+    if (!this.can("snapshot.push")) return;
+    try {
+      this.push = await fetchPush();
       this.changed();
     } catch {
       return;

@@ -7,6 +7,7 @@ import { parseShare, parseShareList, type Share, type ShareList } from "./sharem
 import { parseAsk, parseAskList, type Ask, type AskCard, type AnswerPayload, type AskList } from "./askmodel.ts";
 import { parseConfirmationList, parseRequired, type Confirmation, type ConfirmationList, type Decision } from "./confirmmodel.ts";
 import type { NotifyPrefs, NotifySnapshot } from "./notifymodel.ts";
+import { parsePush, type PushView } from "./pushmodel.ts";
 import type { PairingWire } from "./pairingmodel.ts";
 import { bulkPayload, payloadOf, type BulkProgress, type BulkResult, type BulkReview, type BulkScope, type GlobalSkills, type SkillDetail, type SkillInfo, type SkillPersona, type SkillRequest, type SkillReview, type SkillsSnapshot } from "./skillsmodel.ts";
 import type { Look } from "./voxel.js";
@@ -318,6 +319,18 @@ export async function fetchNotify(): Promise<NotifySnapshot> {
   return (await send("/api/v1/snapshot/notify")).json();
 }
 
+export async function fetchPush(): Promise<PushView> {
+  return parsePush(await (await send("/api/v1/snapshot/push")).json());
+}
+
+export const setPush = (enabled: boolean) => command("push.set", { enabled });
+
+export const setPushServiceAccount = (json: string) => command("push.set_service_account", { json });
+
+export const setPushSettings = (json: string) => command("push.set_settings", { json });
+
+export const testPush = async (): Promise<number> => (await command<{ sent: number }>("push.test")).sent;
+
 export const setNotify = (prefs: NotifyPrefs) => command<NotifySnapshot>("notify.set", { disabled: prefs.disabled, quiet: prefs.quiet });
 
 export const setAppearance = (primary: string, accent: string, theme: string) => command("appearance.set", { primary, accent, theme });
@@ -388,7 +401,7 @@ type CommandType =
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
-  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
+  | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "push.set" | "push.set_service_account" | "push.set_settings" | "push.register" | "push.test" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.amend" | "goal.approve_amendment" | "goal.reject_amendment" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
