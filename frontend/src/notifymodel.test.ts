@@ -14,7 +14,7 @@ type Scenario = {
   name: string;
   disabled: NeedKind[];
   quiet: string;
-  steps: { at: string; focused: boolean; needs: ScenarioNeed[]; expect: { title: string; body: string; href: string; keys: string[] } | null; disabled?: NeedKind[]; quiet?: string }[];
+  steps: { at: string; needs: ScenarioNeed[]; expect: { title: string; body: string; href: string; keys: string[] } | null; disabled?: NeedKind[]; quiet?: string }[];
 };
 
 const scenarios = (JSON.parse(readFileSync(new URL("../../domain/testdata/notify_scenarios.json", import.meta.url), "utf8")) as { scenarios: Scenario[] }).scenarios;
@@ -35,7 +35,7 @@ for (const scenario of scenarios) {
       disabled = step.disabled ?? disabled;
       quiet = step.quiet ?? quiet;
       const { at, minutes } = localTime(step.at);
-      const got = notifier.step(at, minutes, step.needs as Need[], { disabled, quiet }, step.focused);
+      const got = notifier.step(at, minutes, step.needs as Need[], { disabled, quiet });
       assert.deepEqual(got, step.expect, `step ${index} at ${step.at}`);
     });
   });

@@ -182,10 +182,9 @@ func (e *engine) breakNeeds(on bool) {
 func (e *engine) address() string { return e.server.URL + "/#t=launch-token" }
 
 type shell struct {
-	mu      sync.Mutex
-	focused bool
-	posted  []domain.Notice
-	decide  func(card string, action domain.NoticeAction)
+	mu     sync.Mutex
+	posted []domain.Notice
+	decide func(card string, action domain.NoticeAction)
 }
 
 func (s *shell) OnDecision(decide func(card string, action domain.NoticeAction)) {
@@ -205,18 +204,6 @@ func (s *shell) wired() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.decide != nil
-}
-
-func (s *shell) Focused() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.focused
-}
-
-func (s *shell) focus(on bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.focused = on
 }
 
 func (s *shell) Post(notice domain.Notice) error {
@@ -305,7 +292,7 @@ func start() (*shell, *clock) {
 	return &shell{}, &clock{at: time.Date(2026, 12, 3, 12, 0, 0, 0, time.Local)}
 }
 
-func TestWatcher_ANeedThatArisesWhileTheWindowIsAwayIsPostedOnceInPlainWordsWithItsDeepLink(t *testing.T) {
+func TestWatcher_ANeedThatArisesIsPostedOnceInPlainWordsWithItsDeepLink(t *testing.T) {
 	e := newEngine(t)
 	s, c := start()
 	run(t, e, s, c)
@@ -332,23 +319,6 @@ func TestWatcher_ANeedThatAlreadyWaitedWhenTheShellStartedDoesNotNotify(t *testi
 	run(t, e, s, c)
 
 	e.passed(t, 8)
-
-	require.Empty(t, s.notices())
-}
-
-func TestWatcher_NothingIsPostedWhileTheWindowIsFocused(t *testing.T) {
-	e := newEngine(t)
-	s, c := start()
-	s.focus(true)
-	run(t, e, s, c)
-	e.settle(t)
-	c.advance(time.Minute)
-
-	e.set(goalsWith("proposed", "x"), "")
-	e.passed(t, 5)
-	s.focus(false)
-	c.advance(time.Minute)
-	e.passed(t, 5)
 
 	require.Empty(t, s.notices())
 }

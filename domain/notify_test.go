@@ -27,7 +27,6 @@ type scenarioNotice struct {
 
 type scenarioStep struct {
 	At       string          `json:"at"`
-	Focused  bool            `json:"focused"`
 	Needs    []scenarioNeed  `json:"needs"`
 	Expect   *scenarioNotice `json:"expect"`
 	Disabled *[]string       `json:"disabled"`
@@ -68,7 +67,7 @@ func TestNotifier_RunsTheSharedScenarios(t *testing.T) {
 				for _, n := range step.Needs {
 					needs = append(needs, domain.Need{Key: n.Key, Kind: domain.NeedKind(n.Kind), Detail: n.Detail, Href: n.Href})
 				}
-				got, posted := notifier.Step(at, needs, prefs, step.Focused)
+				got, posted := notifier.Step(at, needs, prefs)
 				if step.Expect == nil {
 					require.Falsef(t, posted, "step %d at %s posted %+v", i, step.At, got)
 					continue
@@ -187,17 +186,17 @@ func TestNotifier_ACardNeedKeepsItsButtonsThroughHoldingAndQuietHoursAndAKindThe
 	require.NoError(t, err)
 
 	notifier := domain.NewNotifier()
-	_, posted := notifier.Step(at, nil, quiet, false)
+	_, posted := notifier.Step(at, nil, quiet)
 	require.False(t, posted)
-	_, posted = notifier.Step(at.Add(time.Minute), []domain.Need{plain}, quiet, false)
+	_, posted = notifier.Step(at.Add(time.Minute), []domain.Need{plain}, quiet)
 	require.False(t, posted, "quiet hours hold it")
-	got, posted := notifier.Step(at.Add(9*time.Hour), []domain.Need{plain}, open, false)
+	got, posted := notifier.Step(at.Add(9*time.Hour), []domain.Need{plain}, open)
 	require.True(t, posted)
 	require.Equal(t, "a1", got.Card, "and it comes out with its buttons after the quiet")
 
 	silenced := domain.NewNotifier()
-	_, _ = silenced.Step(at, nil, off, false)
-	_, posted = silenced.Step(at.Add(time.Minute), []domain.Need{plain}, off, false)
+	_, _ = silenced.Step(at, nil, off)
+	_, posted = silenced.Step(at.Add(time.Minute), []domain.Need{plain}, off)
 	require.False(t, posted, "a kind the owner turned off posts nothing, buttons or not")
 }
 
@@ -211,4 +210,71 @@ func TestNoticeAction_AreTheTwoButtonsAndTheDecisionsTheInboxSends(t *testing.T)
 		_, err := domain.ParseNoticeAction(raw)
 		require.ErrorIs(t, err, domain.ErrInvalid, raw)
 	}
+}
+
+func notifierNeed(key string, kind domain.NeedKind) domain.Need {
+	return domain.Need{Key: key, Kind: kind, Detail: "A plan is ready for you to read.", Href: "#/goals/g1"}
+}
+
+func openPrefs(t *testing.T, quiet string) domain.NotifyPrefs {
+	t.Helper()
+	prefs, err := domain.NewNotifyPrefs(nil, quiet)
+	require.NoError(t, err)
+	return prefs
+}
+
+func TestNotifier_PostsANewNeedWhateverTheWindowDoes(t *testing.T) {
+	at := time.Date(2026, 12, 3, 10, 0, 0, 0, time.Local)
+	notifier := domain.NewNotifier()
+	_, posted := notifier.Step(at, nil, openPrefs(t, ""))
+	require.False(t, posted)
+
+	got, posted := notifier.Step(at.Add(time.Second), []domain.Need{notifierNeed("goal:g1:plan", domain.NeedPlan)}, openPrefs(t, ""))
+	require.True(t, posted, "nothing is held back a moment, the owner may be looking at the window or not")
+	require.Equal(t, []string{"goal:g1:plan"}, got.Keys)
+}
+
+func TestNotifier_FirstLookOnlyPrimes(t *testing.T) {
+	at := time.Date(2026, 12, 3, 10, 0, 0, 0, time.Local)
+	waiting := []domain.Need{notifierNeed("goal:g1:plan", domain.NeedPlan)}
+	notifier := domain.NewNotifier()
+	_, posted := notifier.Step(at, waiting, openPrefs(t, ""))
+	require.False(t, posted, "what already waits when the first look is taken is not news")
+	_, posted = notifier.Step(at.Add(time.Minute), waiting, openPrefs(t, ""))
+	require.False(t, posted, "and it stays quiet while it keeps waiting")
+}
+
+func TestNotifier_QuietHoursHoldAndThenPost(t *testing.T) {
+	at := time.Date(2026, 12, 3, 23, 0, 0, 0, time.Local)
+	quiet := openPrefs(t, "22:00-07:00")
+	waiting := []domain.Need{notifierNeed("goal:g1:plan", domain.NeedPlan)}
+	notifier := domain.NewNotifier()
+	_, _ = notifier.Step(at, nil, quiet)
+	_, posted := notifier.Step(at.Add(time.Minute), waiting, quiet)
+	require.False(t, posted)
+
+	got, posted := notifier.Step(time.Date(2026, 12, 4, 7, 0, 0, 0, time.Local), waiting, quiet)
+	require.True(t, posted)
+	require.Equal(t, []string{"goal:g1:plan"}, got.Keys)
+}
+
+func TestNotifier_GapBatchesABurstIntoOneSummary(t *testing.T) {
+	at := time.Date(2026, 12, 3, 10, 0, 0, 0, time.Local)
+	prefs := openPrefs(t, "")
+	first := notifierNeed("goal:g1:plan", domain.NeedPlan)
+	second := notifierNeed("goal:g2:ship", domain.NeedShip)
+	third := notifierNeed("hire:tester", domain.NeedHire)
+	notifier := domain.NewNotifier()
+	_, _ = notifier.Step(at, nil, prefs)
+	_, posted := notifier.Step(at.Add(time.Second), []domain.Need{first}, prefs)
+	require.True(t, posted)
+
+	_, posted = notifier.Step(at.Add(3*time.Second), []domain.Need{first, second}, prefs)
+	require.False(t, posted)
+	_, posted = notifier.Step(at.Add(6*time.Second), []domain.Need{first, second, third}, prefs)
+	require.False(t, posted)
+	got, posted := notifier.Step(at.Add(time.Second+domain.NotifyGap), []domain.Need{first, second, third}, prefs)
+	require.True(t, posted)
+	require.Equal(t, []string{"goal:g2:ship", "hire:tester"}, got.Keys)
+	require.Equal(t, "2 things need you", got.Title)
 }

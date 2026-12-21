@@ -7,7 +7,6 @@ export type BrowserNotifications = {
   permission: () => Permission;
   request: () => Promise<Permission>;
   post: (notice: Notice, open: (href: string) => void) => void;
-  focused: () => boolean;
 };
 
 type NotificationLike = {
@@ -16,7 +15,7 @@ type NotificationLike = {
   new (title: string, options?: { body?: string; tag?: string }): { onclick: (() => void) | null; close: () => void };
 };
 
-type Env = { Notification?: NotificationLike; location?: { search: string }; document?: { hasFocus: () => boolean; visibilityState: string } };
+type Env = { Notification?: NotificationLike; location?: { search: string } };
 
 const shellMark = "shell";
 
@@ -38,7 +37,6 @@ export function browserNotifications(env: Env = globalThis as unknown as Env): B
         shown.close();
       };
     },
-    focused: () => env.document !== undefined && env.document.hasFocus() && env.document.visibilityState === "visible",
   };
 }
 
@@ -78,7 +76,7 @@ export function startNotifications(store: Store, browser: BrowserNotifications, 
   function step() {
     if (!prefsReady || browser.permission() !== "granted" || store.desk === null || store.board === null || store.goals === null || store.rooms === null) return;
     const now = clock.now();
-    const notice = notifier.step(now, minutesOfDay(new Date(now)), needsOf(store), prefs, browser.focused());
+    const notice = notifier.step(now, minutesOfDay(new Date(now)), needsOf(store), prefs);
     if (notice !== null) browser.post(notice, open);
   }
 

@@ -14,7 +14,6 @@ export type Permission = "default" | "granted" | "denied" | "unsupported";
 export type NotifySnapshot = NotifyPrefs & { kinds: string[] };
 
 export const NOTIFY_GAP_MS = 10_000;
-export const NOTIFY_GRACE_MS = 5_000;
 
 export const kindChoices: { kind: NeedKind; label: string }[] = [
   { kind: "approval", label: "Requests to approve" },
@@ -138,27 +137,20 @@ export class Notifier {
   private primed = false;
   private known = new Set<string>();
   private held: Need[] = [];
-  private lastFocused: number | null = null;
   private lastPost: number | null = null;
 
-  step(now: number, minutes: number, needs: Need[], prefs: NotifyPrefs, focused: boolean): Notice | null {
+  step(now: number, minutes: number, needs: Need[], prefs: NotifyPrefs): Notice | null {
     const wants = (kind: NeedKind) => !prefs.disabled.includes(kind);
     const present = new Set(needs.map((need) => need.key));
     for (const key of this.known) if (!present.has(key)) this.known.delete(key);
     this.held = this.held.filter((need) => present.has(need.key) && wants(need.kind));
-    if (focused) this.lastFocused = now;
-    const seen = focused || !this.primed;
     for (const need of needs) {
       if (this.known.has(need.key)) continue;
       this.known.add(need.key);
-      if (!seen && wants(need.kind)) this.held.push(need);
+      if (this.primed && wants(need.kind)) this.held.push(need);
     }
     this.primed = true;
-    if (focused) {
-      this.held = [];
-      return null;
-    }
-    if (this.held.length === 0 || (this.lastFocused !== null && now - this.lastFocused < NOTIFY_GRACE_MS) || inQuiet(prefs.quiet, minutes) || (this.lastPost !== null && now - this.lastPost < NOTIFY_GAP_MS)) return null;
+    if (this.held.length === 0 || inQuiet(prefs.quiet, minutes) || (this.lastPost !== null && now - this.lastPost < NOTIFY_GAP_MS)) return null;
     const notice = { ...noticeOf(this.held), keys: this.held.map((need) => need.key).sort() };
     this.held = [];
     this.lastPost = now;

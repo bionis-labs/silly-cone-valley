@@ -7,10 +7,7 @@ import (
 	"time"
 )
 
-const (
-	NotifyGap   = 10 * time.Second
-	NotifyGrace = 5 * time.Second
-)
+const NotifyGap = 10 * time.Second
 
 func ParseQuietHours(raw string) (QuietHours, error) {
 	if raw == "" {
@@ -173,16 +170,15 @@ func NoticeOf(needs []Need) Notice {
 }
 
 type Notifier struct {
-	primed      bool
-	known       map[string]bool
-	held        []Need
-	lastFocused time.Time
-	lastPost    time.Time
+	primed   bool
+	known    map[string]bool
+	held     []Need
+	lastPost time.Time
 }
 
 func NewNotifier() *Notifier { return &Notifier{known: map[string]bool{}} }
 
-func (n *Notifier) Step(now time.Time, needs []Need, prefs NotifyPrefs, focused bool) (Notice, bool) {
+func (n *Notifier) Step(now time.Time, needs []Need, prefs NotifyPrefs) (Notice, bool) {
 	present := map[string]bool{}
 	for _, need := range needs {
 		present[need.Key] = true
@@ -193,25 +189,17 @@ func (n *Notifier) Step(now time.Time, needs []Need, prefs NotifyPrefs, focused 
 		}
 	}
 	n.held = slices.DeleteFunc(n.held, func(need Need) bool { return !present[need.Key] || !prefs.Wants(need.Kind) })
-	if focused {
-		n.lastFocused = now
-	}
-	seen := focused || !n.primed
 	for _, need := range needs {
 		if n.known[need.Key] {
 			continue
 		}
 		n.known[need.Key] = true
-		if !seen && prefs.Wants(need.Kind) {
+		if n.primed && prefs.Wants(need.Kind) {
 			n.held = append(n.held, need)
 		}
 	}
 	n.primed = true
-	if focused {
-		n.held = nil
-		return Notice{}, false
-	}
-	if len(n.held) == 0 || (!n.lastFocused.IsZero() && now.Sub(n.lastFocused) < NotifyGrace) || prefs.Quiet().ContainsTime(now) || (!n.lastPost.IsZero() && now.Sub(n.lastPost) < NotifyGap) {
+	if len(n.held) == 0 || prefs.Quiet().ContainsTime(now) || (!n.lastPost.IsZero() && now.Sub(n.lastPost) < NotifyGap) {
 		return Notice{}, false
 	}
 	notice := NoticeOf(n.held)

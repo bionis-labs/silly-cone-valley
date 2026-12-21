@@ -24,7 +24,6 @@ function fakeBrowser(inShell: boolean, start: Permission) {
       return state.permission;
     },
     post: () => void (state.posted += 1),
-    focused: () => false,
   };
   return { browser, state };
 }

@@ -161,11 +161,10 @@ func quietPoster(service service) *poster {
 	clockShift = 0
 	clockMu.Unlock()
 	p := newPoster(service, fakeNow, slog.New(slog.DiscardHandler))
-	p.setFocused(false)
 	return p
 }
 
-func TestPoster_APermissionPromptThatIsNeverAnsweredDoesNotBlockPostingFocusOrTheWatcher(t *testing.T) {
+func TestPoster_APermissionPromptThatIsNeverAnsweredDoesNotBlockPostingOrTheWatcher(t *testing.T) {
 	service := &fakeService{prompt: make(chan bool)}
 	p := quietPoster(service)
 	t.Cleanup(func() {
@@ -181,13 +180,6 @@ func TestPoster_APermissionPromptThatIsNeverAnsweredDoesNotBlockPostingFocusOrTh
 		require.ErrorIs(t, err, errAwaitingOS)
 	case <-time.After(5 * time.Second):
 		t.Fatal("Post waited for the permission prompt")
-	}
-	focused := make(chan bool)
-	go func() { focused <- p.Focused() }()
-	select {
-	case <-focused:
-	case <-time.After(5 * time.Second):
-		t.Fatal("Focused waited for the permission prompt")
 	}
 	eventually.Until(t, func() bool {
 		_, requested, _ := service.counts()
@@ -244,20 +236,6 @@ func TestPoster_AnAppOutsideABundlePostsNothingAndSaysWhy(t *testing.T) {
 	require.ErrorIs(t, p.Post(plan), errNotBundle)
 }
 
-func TestPoster_FocusIsAFlagTheWatcherReadsWithoutTheMainThread(t *testing.T) {
-	p := newPoster(&fakeService{}, fakeNow, slog.New(slog.DiscardHandler))
-	require.True(t, p.Focused(), "a window that was just opened is in front until the system says otherwise")
-
-	p.setFocused(false)
-	p.mu.Lock()
-	read := make(chan bool)
-	go func() { read <- p.Focused() }()
-	got := <-read
-	p.mu.Unlock()
-
-	require.False(t, got, "reading focus takes no lock the permission code could hold")
-}
-
 func TestFollowTo_EveryNewAddressTheWindowIsGivenCarriesTheShellMark(t *testing.T) {
 	var current atomic.Value
 	var shown []string
@@ -303,7 +281,6 @@ func (f *timeoutService) CheckNotificationAuthorization() (bool, error) {
 func TestPoster_ATimeoutIsNotReportedAsTheOwnerTurningNotificationsOff(t *testing.T) {
 	logged := &lockedLog{}
 	p := newPoster(&timeoutService{}, fakeNow, slog.New(slog.NewTextHandler(logged, nil)))
-	p.setFocused(false)
 
 	require.ErrorIs(t, p.Post(plan), errAwaitingOS)
 	p.asked.Wait()
@@ -315,7 +292,6 @@ func TestPoster_ATimeoutIsNotReportedAsTheOwnerTurningNotificationsOff(t *testin
 func TestPoster_AnAnswerOfNoIsReportedAsNotAllowed(t *testing.T) {
 	logged := &lockedLog{}
 	p := newPoster(&fakeService{}, fakeNow, slog.New(slog.NewTextHandler(logged, nil)))
-	p.setFocused(false)
 
 	require.ErrorIs(t, p.Post(plan), errAwaitingOS)
 	p.asked.Wait()
@@ -323,15 +299,14 @@ func TestPoster_AnAnswerOfNoIsReportedAsNotAllowed(t *testing.T) {
 	require.Contains(t, logged.String(), "turned off for this app in System Settings")
 }
 
-func TestPoster_TheWaitingNoticeIsDroppedWhenTheWindowIsInFrontOrItIsOlderThanAMinute(t *testing.T) {
-	front := &fakeService{prompt: make(chan bool)}
-	p := quietPoster(front)
+func TestPoster_TheWaitingNoticeIsPostedWhenTheOwnerAllowsAndDroppedWhenItIsOlderThanAMinute(t *testing.T) {
+	fresh := &fakeService{prompt: make(chan bool)}
+	p := quietPoster(fresh)
 	require.ErrorIs(t, p.Post(plan), errAwaitingOS)
-	p.setFocused(true)
-	front.prompt <- true
+	fresh.prompt <- true
 	p.asked.Wait()
-	_, _, sent := front.counts()
-	require.Zero(t, sent, "the owner is looking at the window, nothing to announce")
+	_, _, sent := fresh.counts()
+	require.Equal(t, 1, sent, "the notice that was waiting goes out once the owner allows")
 
 	old := &fakeService{prompt: make(chan bool)}
 	q := quietPoster(old)
@@ -369,25 +344,6 @@ func TestTolerantService_AServiceThatFailsToStartLeavesNoNotificationsAndDoesNot
 	err := p.Post(plan)
 	require.ErrorContains(t, err, "notifications are not available here")
 	require.ErrorContains(t, err, "no D-Bus session")
-}
-
-func TestPoster_FocusIsReadAgainFromTheWindowOnEveryAskWithoutWaitingForTheAnswer(t *testing.T) {
-	p := quietPoster(&fakeService{})
-	probes := 0
-	release := make(chan struct{})
-	p.probe = func() {
-		probes++
-		go func() {
-			<-release
-			p.setFocused(true)
-		}()
-	}
-
-	require.False(t, p.Focused())
-	require.False(t, p.Focused())
-	require.Equal(t, 2, probes)
-	close(release)
-	eventually.Until(t, p.Focused, 5*time.Second, 5*time.Millisecond)
 }
 
 const approvalCard = "6f1c2f0e-3a55-4d0b-9f0e-0c1f2a3b4c5d"

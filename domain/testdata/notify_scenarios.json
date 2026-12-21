@@ -7,7 +7,6 @@
    "steps": [
     {
      "at": "2026-12-03T10:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -20,7 +19,6 @@
     },
     {
      "at": "2026-12-03T10:00:30",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -46,7 +44,6 @@
     },
     {
      "at": "2026-12-03T10:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -65,7 +62,6 @@
     },
     {
      "at": "2026-12-03T10:02:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -78,7 +74,6 @@
     },
     {
      "at": "2026-12-03T10:03:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -105,130 +100,97 @@
    ]
   },
   {
-   "name": "a need that arises while the window is focused is seen and never notifies, even after the window loses focus",
+   "name": "a need that arises after the first look is posted at once, with no moment held back",
    "disabled": [],
    "quiet": "",
    "steps": [
     {
      "at": "2026-12-03T10:00:00",
-     "focused": true,
      "needs": [],
      "expect": null
     },
     {
-     "at": "2026-12-03T10:00:10",
-     "focused": true,
+     "at": "2026-12-03T10:00:01",
      "needs": [
       {
        "key": "goal:g1:plan",
        "kind": "plan",
        "detail": "A plan is ready for you to read.",
        "href": "#/goals/g1"
-      }
-     ],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T10:01:00",
-     "focused": false,
-     "needs": [
-      {
-       "key": "goal:g1:plan",
-       "kind": "plan",
-       "detail": "A plan is ready for you to read.",
-       "href": "#/goals/g1"
-      }
-     ],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T10:02:00",
-     "focused": false,
-     "needs": [
-      {
-       "key": "goal:g1:plan",
-       "kind": "plan",
-       "detail": "A plan is ready for you to read.",
-       "href": "#/goals/g1"
-      }
-     ],
-     "expect": null
-    }
-   ]
-  },
-  {
-   "name": "a need that arises within five seconds of leaving the window may be the owner's own doing, so it is held and posted when the five seconds are over if it still waits",
-   "disabled": [],
-   "quiet": "",
-   "steps": [
-    {
-     "at": "2026-12-03T10:00:00",
-     "focused": true,
-     "needs": [],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T10:00:03",
-     "focused": false,
-     "needs": [
-      {
-       "key": "task:t1",
-       "kind": "task",
-       "detail": "A task is blocked.",
-       "href": "#/tasks/t1"
-      }
-     ],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T10:00:04",
-     "focused": false,
-     "needs": [
-      {
-       "key": "task:t1",
-       "kind": "task",
-       "detail": "A task is blocked.",
-       "href": "#/tasks/t1"
-      }
-     ],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T10:00:06",
-     "focused": false,
-     "needs": [
-      {
-       "key": "task:t1",
-       "kind": "task",
-       "detail": "A task is blocked.",
-       "href": "#/tasks/t1"
       }
      ],
      "expect": {
-      "title": "A task needs you",
-      "body": "A task is blocked.",
-      "href": "#/tasks/t1",
+      "title": "A plan needs you",
+      "body": "A plan is ready for you to read.",
+      "href": "#/goals/g1",
       "keys": [
-       "task:t1"
+       "goal:g1:plan"
       ]
      }
+    },
+    {
+     "at": "2026-12-03T10:00:02",
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": null
     }
    ]
   },
   {
-   "name": "a need that is resolved inside the five seconds after leaving the window is never posted",
+   "name": "a need that is resolved inside the gap before it is posted never is",
    "disabled": [],
    "quiet": "",
    "steps": [
     {
      "at": "2026-12-03T10:00:00",
-     "focused": true,
      "needs": [],
      "expect": null
     },
     {
-     "at": "2026-12-03T10:00:02",
-     "focused": false,
+     "at": "2026-12-03T10:00:01",
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
+     "expect": {
+      "title": "A plan needs you",
+      "body": "A plan is ready for you to read.",
+      "href": "#/goals/g1",
+      "keys": [
+       "goal:g1:plan"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-03T10:00:03",
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "goal:g2:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g2"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:05",
      "needs": [
       {
        "key": "goal:g1:plan",
@@ -240,20 +202,19 @@
      "expect": null
     },
     {
-     "at": "2026-12-03T10:00:04",
-     "focused": false,
-     "needs": [],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T10:00:06",
-     "focused": false,
-     "needs": [],
+     "at": "2026-12-03T10:00:12",
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      }
+     ],
      "expect": null
     },
     {
      "at": "2026-12-03T10:01:00",
-     "focused": false,
      "needs": [],
      "expect": null
     }
@@ -268,13 +229,11 @@
    "steps": [
     {
      "at": "2026-12-03T10:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-03T10:00:30",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:plan",
@@ -287,7 +246,6 @@
     },
     {
      "at": "2026-12-03T10:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:plan",
@@ -301,7 +259,6 @@
     },
     {
      "at": "2026-12-03T10:02:00",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:plan",
@@ -334,13 +291,11 @@
    "steps": [
     {
      "at": "2026-12-03T21:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-03T23:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -353,7 +308,6 @@
     },
     {
      "at": "2026-12-04T01:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -378,7 +332,6 @@
     },
     {
      "at": "2026-12-04T03:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -397,7 +350,6 @@
     },
     {
      "at": "2026-12-04T06:59:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -416,7 +368,6 @@
     },
     {
      "at": "2026-12-04T07:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -443,7 +394,6 @@
     },
     {
      "at": "2026-12-04T07:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -469,13 +419,11 @@
    "steps": [
     {
      "at": "2026-12-03T21:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-03T23:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:plan",
@@ -488,7 +436,6 @@
     },
     {
      "at": "2026-12-04T07:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:plan",
@@ -515,13 +462,11 @@
    "steps": [
     {
      "at": "2026-12-03T21:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-03T23:00:00",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:plan",
@@ -534,13 +479,11 @@
     },
     {
      "at": "2026-12-04T07:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-04T07:01:00",
-     "focused": false,
      "needs": [],
      "expect": null
     }
@@ -553,13 +496,11 @@
    "steps": [
     {
      "at": "2026-12-03T10:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-03T10:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -600,7 +541,6 @@
     },
     {
      "at": "2026-12-03T10:01:04",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -637,7 +577,6 @@
     },
     {
      "at": "2026-12-03T10:01:09",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -674,7 +613,6 @@
     },
     {
      "at": "2026-12-03T10:01:11",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -725,13 +663,11 @@
    "steps": [
     {
      "at": "2026-12-03T10:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-03T10:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -751,7 +687,6 @@
     },
     {
      "at": "2026-12-03T10:01:03",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -770,7 +705,6 @@
     },
     {
      "at": "2026-12-03T10:01:06",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -795,7 +729,6 @@
     },
     {
      "at": "2026-12-03T10:01:10",
-     "focused": false,
      "needs": [
       {
        "key": "approval:a1",
@@ -829,71 +762,17 @@
    ]
   },
   {
-   "name": "looking at the window clears what was held, so nothing is posted for what the owner has seen",
-   "disabled": [],
-   "quiet": "22:00-07:00",
-   "steps": [
-    {
-     "at": "2026-12-03T21:00:00",
-     "focused": false,
-     "needs": [],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T23:00:00",
-     "focused": false,
-     "needs": [
-      {
-       "key": "goal:g1:plan",
-       "kind": "plan",
-       "detail": "A plan is ready for you to read.",
-       "href": "#/goals/g1"
-      }
-     ],
-     "expect": null
-    },
-    {
-     "at": "2026-12-03T23:30:00",
-     "focused": true,
-     "needs": [
-      {
-       "key": "goal:g1:plan",
-       "kind": "plan",
-       "detail": "A plan is ready for you to read.",
-       "href": "#/goals/g1"
-      }
-     ],
-     "expect": null
-    },
-    {
-     "at": "2026-12-04T07:00:00",
-     "focused": false,
-     "needs": [
-      {
-       "key": "goal:g1:plan",
-       "kind": "plan",
-       "detail": "A plan is ready for you to read.",
-       "href": "#/goals/g1"
-      }
-     ],
-     "expect": null
-    }
-   ]
-  },
-  {
    "name": "a question or a plan from a persona notifies with its own title, switching questions off silences them, and a summary counts them as questions",
    "disabled": [],
    "quiet": "",
    "steps": [
     {
      "at": "2026-12-03T10:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-03T10:00:30",
-     "focused": false,
      "needs": [
       {
        "key": "ask:q1",
@@ -913,7 +792,6 @@
     },
     {
      "at": "2026-12-03T10:05:00",
-     "focused": false,
      "disabled": [
       "ask"
      ],
@@ -935,7 +813,6 @@
     },
     {
      "at": "2026-12-03T10:10:00",
-     "focused": false,
      "disabled": [],
      "needs": [
       {
@@ -982,13 +859,11 @@
    "steps": [
     {
      "at": "2026-12-10T10:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-10T10:00:30",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:answered",
@@ -1008,7 +883,6 @@
     },
     {
      "at": "2026-12-10T10:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "goal:g1:answered",
@@ -1021,7 +895,6 @@
     },
     {
      "at": "2026-12-10T10:05:00",
-     "focused": false,
      "needs": [],
      "expect": null
     }
@@ -1034,13 +907,11 @@
    "steps": [
     {
      "at": "2026-12-18T10:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-18T10:00:30",
-     "focused": false,
      "needs": [
       {
        "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
@@ -1060,7 +931,6 @@
     },
     {
      "at": "2026-12-18T10:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
@@ -1073,7 +943,6 @@
     },
     {
      "at": "2026-12-18T10:01:30",
-     "focused": false,
      "needs": [
       {
        "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
@@ -1099,7 +968,6 @@
     },
     {
      "at": "2026-12-18T10:02:00",
-     "focused": false,
      "needs": [
       {
        "key": "github:approved:https://github.com/o/r/pull/7:1796000100",
@@ -1112,13 +980,11 @@
     },
     {
      "at": "2026-12-18T10:03:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-18T10:03:30",
-     "focused": false,
      "needs": [
       {
        "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
@@ -1154,13 +1020,11 @@
    "steps": [
     {
      "at": "2026-12-18T11:00:00",
-     "focused": false,
      "needs": [],
      "expect": null
     },
     {
      "at": "2026-12-18T11:00:30",
-     "focused": false,
      "needs": [
       {
        "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",
@@ -1173,7 +1037,6 @@
     },
     {
      "at": "2026-12-18T11:01:00",
-     "focused": false,
      "needs": [
       {
        "key": "github:checks_failed:https://github.com/o/r/pull/7:1796000000",

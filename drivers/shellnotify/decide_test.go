@@ -50,9 +50,8 @@ func TestWatcher_APlainApprovalIsPostedWithItsCardSoTheNoticeCarriesTheButtons(t
 	require.Equal(t, []domain.NoticeAction{domain.NoticeApprove, domain.NoticeDeny}, got.Actions())
 }
 
-func TestWatcher_ApproveSendsTheAllowOnceTheInboxSendsThroughTheKeptSessionWhileTheWindowIsAway(t *testing.T) {
+func TestWatcher_ApproveSendsTheAllowOnceTheInboxSendsThroughTheKeptSession(t *testing.T) {
 	e, s, _ := started(t)
-	s.focus(false)
 	sessions := e.sessionCount()
 
 	s.press(card, domain.NoticeApprove)

@@ -34,7 +34,6 @@ var (
 )
 
 type Shell interface {
-	Focused() bool
 	Post(notice domain.Notice) error
 	OnDecision(decide func(card string, action domain.NoticeAction))
 }
@@ -82,8 +81,6 @@ type poster struct {
 	service service
 	log     *slog.Logger
 	now     func() time.Time
-	probe   func()
-	focused atomic.Bool
 	asked   sync.WaitGroup
 
 	sequence   atomic.Int64
@@ -102,18 +99,8 @@ func newPoster(service service, now func() time.Time, log *slog.Logger) *poster 
 	if service == nil {
 		p.broken = errNotBundle
 	}
-	p.focused.Store(true)
 	return p
 }
-
-func (p *poster) Focused() bool {
-	if p.probe != nil {
-		p.probe()
-	}
-	return p.focused.Load()
-}
-
-func (p *poster) setFocused(on bool) { p.focused.Store(on) }
 
 func (p *poster) disable(err error) {
 	p.mu.Lock()
@@ -159,7 +146,7 @@ func (p *poster) authorize() {
 		p.log.Warn("desktop: could not get an answer about permission to notify", "error", err)
 	case !allowed:
 		p.log.Warn("desktop: " + errNotAllowed.Error())
-	case pending == nil || p.focused.Load() || p.now().Sub(pendedAt) > pendingFor:
+	case pending == nil || p.now().Sub(pendedAt) > pendingFor:
 	default:
 		if err := p.send(*pending); err != nil {
 			p.log.Warn("desktop: a notification was not posted", "error", err)

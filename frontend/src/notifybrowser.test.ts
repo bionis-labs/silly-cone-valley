@@ -35,7 +35,7 @@ const reset = (permission: Permission) => {
   FakeNotification.shown = [];
 };
 
-const env = (search: string, hasFocus = false, visibilityState = "visible") => ({ Notification: FakeNotification as never, location: { search }, document: { hasFocus: () => hasFocus, visibilityState } });
+const env = (search: string) => ({ Notification: FakeNotification as never, location: { search } });
 
 test("the page knows it is inside the app by the mark the app adds to its address, and nothing else", () => {
   assert.equal(browserNotifications(env("?shell=1")).inShell, true);
@@ -50,7 +50,6 @@ test("a browser without the API is unsupported and never throws", async () => {
   assert.equal(browser.permission(), "unsupported");
   assert.equal(await browser.request(), "unsupported");
   assert.doesNotThrow(() => browser.post({ title: "t", body: "b", href: "#/inbox" }, () => {}));
-  assert.equal(browser.focused(), false);
 });
 
 test("a browser notification carries a title, one line and a tag so several tabs show it once, and nothing else, and a click opens the link and closes it", () => {
@@ -76,12 +75,6 @@ test("two needs that share a link get different tags, so one never replaces the 
   assert.equal(new Set(tags).size, 3);
 });
 
-test("focus means the document has it and is visible", () => {
-  assert.equal(browserNotifications(env("", true)).focused(), true);
-  assert.equal(browserNotifications(env("", true, "hidden")).focused(), false);
-  assert.equal(browserNotifications(env("", false)).focused(), false);
-});
-
 type Fixture = { desk: unknown; board: unknown; goals: { goals: unknown[] }; rooms: { rooms: unknown[] } };
 
 const quietFloor = (): Fixture => ({
@@ -97,13 +90,13 @@ function load(store: Store, fixture: Fixture) {
 
 const withApproval = (id: string): Fixture => ({ ...quietFloor(), desk: { runtimes: { claude: { blocked: false } }, lane: { paused: false, reason: "" }, runs: [{ persona_id: "richard", approvals: [{ id }] }] } });
 
-function rig(options: { permission?: Permission; inShell?: boolean; focused?: boolean; prefs?: NotifyPrefs | Error } = {}) {
+function rig(options: { permission?: Permission; inShell?: boolean; prefs?: NotifyPrefs | Error } = {}) {
   reset(options.permission ?? "granted");
   const store = new Store();
   store.setPersonas([{ id: "richard", name: "Richard" }] as Persona[]);
   load(store, quietFloor());
   const timers: { run: () => void; ms: number; cleared: boolean }[] = [];
-  const clock = { at: new Date(2026, 11, 3, 12, 0, 0).getTime(), focused: options.focused ?? false };
+  const clock = { at: new Date(2026, 11, 3, 12, 0, 0).getTime() };
   const posted: Notice[] = [];
   const opened: string[] = [];
   let prefsReads = 0;
@@ -116,7 +109,6 @@ function rig(options: { permission?: Permission; inShell?: boolean; focused?: bo
       return "granted";
     },
     post: (notice) => void posted.push(notice),
-    focused: () => clock.focused,
   };
   const stop = startNotifications(
     store,
@@ -170,17 +162,14 @@ test("a need that arises while the tab is away is posted once, in plain words, a
   assert.deepEqual(posted, [{ title: "Needs your approval", body: "Richard is waiting for your approval.", href: "#/inbox", keys: ["approval:a1"] }]);
 });
 
-test("while the tab is in front nothing is posted, and the need it saw never comes later", async () => {
-  const { store, timers, clock, settle, posted } = rig({ focused: true });
+test("a need that appears after the first look is posted at once, whether or not the tab is in front", async () => {
+  const { store, timers, clock, settle, posted } = rig();
   await settle();
   timers[0].run();
-  clock.at += 60_000;
+  clock.at += 1_000;
   load(store, withApproval("a1"));
   timers[0].run();
-  clock.focused = false;
-  clock.at += 60_000;
-  timers[0].run();
-  assert.deepEqual(posted, []);
+  assert.deepEqual(posted, [{ title: "Needs your approval", body: "Richard is waiting for your approval.", href: "#/inbox", keys: ["approval:a1"] }]);
 });
 
 test("a kind the owner switched off is not posted", async () => {

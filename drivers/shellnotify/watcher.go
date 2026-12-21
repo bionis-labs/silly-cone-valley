@@ -24,7 +24,6 @@ const (
 )
 
 type Shell interface {
-	Focused() bool
 	Post(notice domain.Notice) error
 	OnDecision(decide func(card string, action domain.NoticeAction))
 }
@@ -221,7 +220,7 @@ func (w *Watcher) session(ctx context.Context, model *domain.Notifier) (err erro
 }
 
 func (w *Watcher) step(model *domain.Notifier, needs []domain.Need, prefs domain.NotifyPrefs) {
-	notice, post := model.Step(w.Now(), needs, prefs, w.Shell.Focused())
+	notice, post := model.Step(w.Now(), needs, prefs)
 	if !post {
 		return
 	}
