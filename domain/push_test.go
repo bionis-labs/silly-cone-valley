@@ -6,8 +6,11 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	stdjson "encoding/json"
 	"encoding/json/v2"
 	"encoding/pem"
+	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -171,4 +174,38 @@ func TestPushMessage_DataCutsOnWholeCharacters(t *testing.T) {
 
 	require.True(t, utf8.ValidString(data["body"]))
 	require.NotEmpty(t, data["body"])
+}
+
+func TestServiceAccount_NeverPrintsItsPrivateKey(t *testing.T) {
+	data := serviceAccountFile(t, nil)
+	account, err := domain.ParseServiceAccount(data)
+	require.NoError(t, err)
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(data, &raw))
+	key := raw["private_key"].(string)
+	body := strings.Trim(strings.Split(key, "-----")[2], "\n")
+	var logged strings.Builder
+	slog.New(slog.NewTextHandler(&logged, nil)).Info("account", "account", account)
+	var logJSON strings.Builder
+	slog.New(slog.NewJSONHandler(&logJSON, nil)).Info("account", slog.Any("account", account))
+	encoded, err := json.Marshal(account)
+	require.NoError(t, err)
+	legacy, err := stdjson.Marshal(account)
+	require.NoError(t, err)
+
+	for name, shown := range map[string]string{
+		"%v":       fmt.Sprintf("%v", account),
+		"%+v":      fmt.Sprintf("%+v", account),
+		"%#v":      fmt.Sprintf("%#v", account),
+		"%s":       fmt.Sprintf("%s", account),
+		"slog":     logged.String(),
+		"slogjson": logJSON.String(),
+		"json v2":  string(encoded),
+		"json v1":  string(legacy),
+	} {
+		require.NotContains(t, shown, body, name)
+		require.NotContains(t, shown, "BEGIN", name)
+	}
+	_, err = account.SigningKey()
+	require.NoError(t, err)
 }

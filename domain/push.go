@@ -74,9 +74,9 @@ func ParseGoogleServices(data []byte, packageName string) (FirebaseSettings, err
 }
 
 type ServiceAccount struct {
-	ProjectID     string
-	ClientEmail   string
-	PrivateKeyPEM string
+	ProjectID   string
+	ClientEmail string
+	PrivateKey  Secret
 }
 
 func ParseServiceAccount(data []byte) (ServiceAccount, error) {
@@ -84,8 +84,8 @@ func ParseServiceAccount(data []byte) (ServiceAccount, error) {
 	if err := json.Unmarshal(data, &file); err != nil || file == nil {
 		return ServiceAccount{}, invalid("service_account", "is not a service account key file")
 	}
-	account := ServiceAccount{ProjectID: file.text("project_id"), ClientEmail: file.text("client_email"), PrivateKeyPEM: file.text("private_key")}
-	if file.text("type") != "service_account" || account.ProjectID == "" || account.ClientEmail == "" || account.PrivateKeyPEM == "" {
+	account := ServiceAccount{ProjectID: file.text("project_id"), ClientEmail: file.text("client_email"), PrivateKey: NewSecret(file.text("private_key"))}
+	if file.text("type") != "service_account" || account.ProjectID == "" || account.ClientEmail == "" || account.PrivateKey.Empty() {
 		return ServiceAccount{}, invalid("service_account", "is not a service account key file")
 	}
 	if _, err := account.SigningKey(); err != nil {
@@ -95,7 +95,7 @@ func ParseServiceAccount(data []byte) (ServiceAccount, error) {
 }
 
 func (a ServiceAccount) SigningKey() (*rsa.PrivateKey, error) {
-	block, _ := pem.Decode([]byte(a.PrivateKeyPEM))
+	block, _ := pem.Decode([]byte(a.PrivateKey.Reveal()))
 	if block == nil {
 		return nil, invalid("service_account", "has a private key that is not PEM")
 	}

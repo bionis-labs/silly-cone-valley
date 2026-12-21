@@ -27,12 +27,13 @@ const (
 	scope       = "https://www.googleapis.com/auth/firebase.messaging"
 	grantType   = "urn:ietf:params:oauth:grant-type:jwt-bearer"
 	grantLife   = time.Hour
+	grantSkew   = 10 * time.Second
 	renewBefore = time.Minute
 	maxReply    = 64 << 10
 	callTimeout = 20 * time.Second
 )
 
-var ErrTokenGone = errors.New("fcm: the token is no longer registered")
+var ErrTokenGone = domain.ErrPushTokenGone
 
 var statusWord = regexp.MustCompile(`^[A-Za-z_]{1,40}$`)
 
@@ -210,9 +211,10 @@ func (s *Sender) assertion(now time.Time) (string, error) {
 	if err != nil {
 		return "", errors.New("fcm: the service account key cannot sign")
 	}
+	issued := now.Add(-grantSkew)
 	claims, err := json.Marshal(grantClaims{
 		Issuer: s.account.ClientEmail, Scope: scope, Audience: s.endpoints.Token,
-		IssuedAt: now.Unix(), Expires: now.Add(grantLife).Unix(),
+		IssuedAt: issued.Unix(), Expires: issued.Add(grantLife).Unix(),
 	})
 	if err != nil {
 		return "", fmt.Errorf("fcm: encode grant: %w", err)

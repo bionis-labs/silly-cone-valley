@@ -10,6 +10,8 @@ var (
 	ErrInvalid  = errors.New("invalid")
 	ErrConflict = errors.New("conflict")
 	ErrTooLarge = errors.New("too large")
+
+	ErrPushTokenGone = errors.New("the push token is no longer registered")
 )
 
 type ValidationError struct {

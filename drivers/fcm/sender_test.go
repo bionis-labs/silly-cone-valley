@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -97,7 +98,7 @@ func (g *fakeGoogle) serveSend(w http.ResponseWriter, r *http.Request) {
 }
 
 func (g *fakeGoogle) sender() *fcm.Sender {
-	account := domain.ServiceAccount{ProjectID: "demo-project", ClientEmail: "pusher@demo-project.iam.example.test", PrivateKeyPEM: g.privateKeyPEM}
+	account := domain.ServiceAccount{ProjectID: "demo-project", ClientEmail: "pusher@demo-project.iam.example.test", PrivateKey: domain.NewSecret(g.privateKeyPEM)}
 	return fcm.New(account, g.send.Client(), fcm.Endpoints{Token: g.token.URL, Send: g.send.URL})
 }
 
@@ -120,6 +121,7 @@ func TestSender_SendsADataOnlyHighPriorityMessageWithABearerToken(t *testing.T) 
 
 func TestSender_SignsTheGrantWithTheServiceAccountKey(t *testing.T) {
 	g := newFakeGoogle(t)
+	before := time.Now().Unix()
 
 	require.NoError(t, g.sender().Send(context.Background(), demoMessage))
 
@@ -139,6 +141,7 @@ func TestSender_SignsTheGrantWithTheServiceAccountKey(t *testing.T) {
 	require.Equal(t, "https://www.googleapis.com/auth/firebase.messaging", claims.Scope)
 	require.Equal(t, g.token.URL, claims.Aud)
 	require.Equal(t, int64(3600), claims.Exp-claims.Iat)
+	require.InDelta(t, before-10, claims.Iat, 2, "the grant is dated 10 seconds back so a fast clock cannot make it start in the future")
 	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
 	require.NoError(t, err)
 	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
@@ -236,7 +239,7 @@ func TestSender_ErrorsNameNeitherTheKeyNorTheTokenNorTheMessage(t *testing.T) {
 	})
 	t.Run("the key is not usable", func(t *testing.T) {
 		g := newFakeGoogle(t)
-		account := domain.ServiceAccount{ProjectID: "demo-project", ClientEmail: "a@b.test", PrivateKeyPEM: "not a pem"}
+		account := domain.ServiceAccount{ProjectID: "demo-project", ClientEmail: "a@b.test", PrivateKey: domain.NewSecret("not a pem")}
 
 		err := fcm.New(account, g.send.Client(), fcm.Endpoints{Token: g.token.URL, Send: g.send.URL}).Send(context.Background(), demoMessage)
 
