@@ -36,6 +36,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/progress"
 	"github.com/bionis-labs/silly-cone-valley/usecases/proposals"
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
+	"github.com/bionis-labs/silly-cone-valley/usecases/push"
 	"github.com/bionis-labs/silly-cone-valley/usecases/records"
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
@@ -99,6 +100,7 @@ type Options struct {
 	Update        *update.Service
 	PullWatch     *pullwatch.Service
 	Finished      *finished.Tracker
+	Push          *push.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       Rechecker
@@ -184,6 +186,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/skills/global", s.authenticated(http.HandlerFunc(s.globalSkillsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/skill/{id}", s.authenticated(http.HandlerFunc(s.skillSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/phone-host", s.authenticated(http.HandlerFunc(s.phoneHostSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/push", s.authenticated(http.HandlerFunc(s.pushSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/phones", s.authenticated(http.HandlerFunc(s.pairedPhonesSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/phone-pairing", s.authenticated(http.HandlerFunc(s.pairingSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/confirmations", s.authenticated(http.HandlerFunc(s.confirmationsSnapshot)))

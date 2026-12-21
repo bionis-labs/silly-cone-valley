@@ -72,6 +72,11 @@ func (w pullWorker) SubmitOnPullRequest(ctx context.Context, address, brief stri
 	return w.goals.SubmitOnPullRequest(ctx, address, brief)
 }
 
+func (b *Bridges) startWatches(cfg config.Config, store Store, toolbox *mcpgateway.Toolbox, wiring pushWiring, logger *slog.Logger) {
+	b.startPullWatch(cfg, store, toolbox, logger)
+	b.wirePush(cfg, wiring, logger)
+}
+
 func (b *Bridges) startPullWatch(cfg config.Config, team hostTeam, toolbox *mcpgateway.Toolbox, logger *slog.Logger) {
 	b.PullWatch = newPullWatch(cfg, b.Environment.Now, logger, b.Environment, hostTeller{team: team, offer: b.Thread.Offer}).Start()
 	policy := pullPolicy{watch: b.PullWatch}

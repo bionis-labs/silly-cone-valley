@@ -23,16 +23,33 @@ type needsResponse struct {
 }
 
 func (s *Server) needsSnapshot(w http.ResponseWriter, r *http.Request) {
-	facts, asOf, err := s.needFacts(r.Context())
+	needs, asOf, err := s.needsAsOf(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	out := needsResponse{AsOfSeq: asOf, Needs: []needDTO{}}
-	for _, need := range domain.NeedsOf(facts) {
+	for _, need := range needs {
 		out.Needs = append(out.Needs, needDTO{Key: need.Key, Kind: string(need.Kind), Detail: need.Detail, Href: need.Href, Card: need.Card})
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) Needs(ctx context.Context) ([]domain.Need, error) {
+	needs, _, err := s.needsAsOf(ctx)
+	return needs, err
+}
+
+func NeedsOf(opts Options) func(ctx context.Context) ([]domain.Need, error) {
+	return (&Server{opts: opts}).Needs
+}
+
+func (s *Server) needsAsOf(ctx context.Context) ([]domain.Need, uint64, error) {
+	facts, asOf, err := s.needFacts(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	return domain.NeedsOf(facts), asOf, nil
 }
 
 func (s *Server) needFacts(ctx context.Context) (domain.NeedFacts, uint64, error) {

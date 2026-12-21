@@ -95,6 +95,7 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 			require.NotContains(t, name, "set_review", kind)
 			require.NotContains(t, name, "task.", kind)
 			require.NotContains(t, name, "phone", kind)
+			require.NotContains(t, name, "push", kind)
 		}
 	}
 	slices.Sort(seen)
