@@ -96,7 +96,7 @@ func TestNeedSnooze_RefusesWhatIsNotWaitingAndWhatCannotBeSnoozed(t *testing.T) 
 	require.Contains(t, decode[failure](t, gone).Error.Message, "that is not waiting for you now")
 
 	cannot := r.command(t, "snooze-done", `{"type":"need.snooze","payload":{"key":"`+doneKey+`","for":"hour"}}`)
-	require.Equal(t, http.StatusBadRequest, cannot.StatusCode)
+	require.Equal(t, http.StatusConflict, cannot.StatusCode)
 	require.Contains(t, decode[failure](t, cannot).Error.Message, "that cannot be snoozed")
 
 	odd := r.command(t, "snooze-odd", `{"type":"need.snooze","payload":{"key":"approval:nope","for":"next week"}}`)
@@ -127,4 +127,22 @@ func TestSnoozes_TheHelloNamesTheSnapshotAndTheTwoCommands(t *testing.T) {
 	for _, name := range []string{"snapshot.snoozes", "need.snooze", "need.wake"} {
 		require.Contains(t, hello.Capabilities, name)
 	}
+}
+
+func TestSnoozes_TheSnapshotIsAsOfAtLeastTheSnoozeItShows(t *testing.T) {
+	r := startConfirming(t)
+	card := r.seedCard(t, 1, "dinesh", domain.CauseRuntimeAsk, "Read", `{"file_path":"/srv/outside"}`)
+	require.Equal(t, http.StatusOK, r.command(t, "snooze-seq", `{"type":"need.snooze","payload":{"key":"approval:`+card+`","for":"hour"}}`).StatusCode)
+
+	entries, err := r.store.After(t.Context(), 0, 1000)
+	require.NoError(t, err)
+	var snoozedAt uint64
+	for _, entry := range entries {
+		if _, ok := entry.Event.(domain.NeedSnoozed); ok {
+			snoozedAt = entry.Seq
+		}
+	}
+	require.NotZero(t, snoozedAt)
+
+	require.GreaterOrEqual(t, r.snoozes(t).AsOfSeq, snoozedAt)
 }

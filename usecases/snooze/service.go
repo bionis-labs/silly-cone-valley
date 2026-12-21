@@ -40,7 +40,7 @@ func (s *Service) Snooze(ctx context.Context, key, choice string) (time.Time, er
 		return time.Time{}, &domain.ConflictError{Reason: "that is not waiting for you now"}
 	}
 	if !domain.Snoozable(current[at].Kind) {
-		return time.Time{}, &domain.ValidationError{Field: "key", Reason: "that cannot be snoozed"}
+		return time.Time{}, &domain.ConflictError{Reason: "that cannot be snoozed"}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -87,7 +87,7 @@ func TestSnooze_RefusesLaneGitHubDoneAndBrief(t *testing.T) {
 
 		_, err := svc.Snooze(t.Context(), "k:"+string(kind), "hour")
 
-		require.ErrorIs(t, err, domain.ErrInvalid, kind)
+		require.ErrorIs(t, err, domain.ErrConflict, kind)
 		require.ErrorContains(t, err, "that cannot be snoozed", kind)
 		saved, err := store.Snoozes(t.Context())
 		require.NoError(t, err)
@@ -110,9 +110,33 @@ func TestSnooze_PrunesRowsPastTheirTime(t *testing.T) {
 	require.Equal(t, map[string]time.Time{"ask:b2": later}, saved.Rows())
 }
 
+type meetingStore struct {
+	*memory.Store
+	mu      sync.Mutex
+	arrived int
+	met     chan struct{}
+}
+
+func (m *meetingStore) Snoozes(ctx context.Context) (domain.Snoozes, error) {
+	held, err := m.Store.Snoozes(ctx)
+	m.mu.Lock()
+	m.arrived++
+	if m.arrived == 2 {
+		close(m.met)
+	}
+	m.mu.Unlock()
+	select {
+	case <-m.met:
+	case <-time.After(300 * time.Millisecond):
+	}
+	return held, err
+}
+
 func TestSnooze_TwoAtOnceBothSurvive(t *testing.T) {
 	ask := domain.Need{Key: "ask:b2", Kind: domain.NeedAsk}
-	svc, store, _ := newService(t, approval(), ask)
+	store := &meetingStore{Store: memory.NewStore(), met: make(chan struct{})}
+	c := &clock{now: start}
+	svc := snooze.New(store, func(context.Context) ([]domain.Need, error) { return []domain.Need{approval(), ask}, nil }, domain.StandupOff, c.Now)
 	var wg sync.WaitGroup
 	for _, key := range []string{"approval:a1", "ask:b2"} {
 		wg.Go(func() {
@@ -122,10 +146,10 @@ func TestSnooze_TwoAtOnceBothSurvive(t *testing.T) {
 	}
 	wg.Wait()
 
-	saved, err := store.Snoozes(t.Context())
+	saved, err := store.Store.Snoozes(t.Context())
 
 	require.NoError(t, err)
-	require.Len(t, saved.Rows(), 2)
+	require.Len(t, saved.Rows(), 2, "the second snooze waited for the first to be saved")
 }
 
 func TestSnooze_TomorrowComesFromTheStandupTimeInTheClocksZone(t *testing.T) {

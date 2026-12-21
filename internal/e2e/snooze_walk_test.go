@@ -108,7 +108,7 @@ func TestSnoozeWalk_ASnoozedCardIsHiddenAndQuietAndStillWaitingThenAnnouncedOnce
 	s.stillWaiting(t, card)
 }
 
-func TestSnoozeWalk_ASnoozeThatEndsInQuietHoursPostsWhenQuietEnds(t *testing.T) {
+func TestSnoozeWalk_ASnoozeSetInQuietHoursStaysQuietWhenQuietEndsAndPostsWhenTheHourIsOver(t *testing.T) {
 	t.Parallel()
 	s := newSnoozeWorld(t)
 	s.a.ok("notify.set", fmt.Sprintf(`{"disabled":[],"quiet":%q}`, quietAround(time.Now())))
@@ -117,11 +117,13 @@ func TestSnoozeWalk_ASnoozeThatEndsInQuietHoursPostsWhenQuietEnds(t *testing.T) 
 	s.firebase.stillPushes(t, 0)
 
 	s.snooze(t, key, "hour")
+	require.NotContains(t, s.a.needs(), key)
+	s.a.ok("notify.set", `{"disabled":[],"quiet":""}`)
+	s.firebase.stillPushes(t, 0)
+	s.stillWaiting(t, card)
+
 	s.clock.Advance(time.Hour)
 	require.Contains(t, s.a.needs(), key)
-	s.firebase.stillPushes(t, 0)
-
-	s.a.ok("notify.set", `{"disabled":[],"quiet":""}`)
 	s.firebase.awaitPushes(t, 1)
 	s.firebase.stillPushes(t, 1)
 }

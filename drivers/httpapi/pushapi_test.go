@@ -343,9 +343,11 @@ func TestPush_TheHelloNamesTheSnapshotAndTheFiveCommands(t *testing.T) {
 }
 
 func TestPush_TheNeedsTheServiceReadsAreTheOnesTheNeedsSnapshotAnswers(t *testing.T) {
-	h := start(t)
-	h.login(t)
+	h := startConfirming(t)
 	h.finished.Record("done:g1", "Ship it was pushed.", "#/goals/g1")
+	snoozed := "approval:" + h.seedCard(t, 1, "dinesh", domain.CauseRuntimeAsk, "Read", `{"file_path":"/srv/outside"}`)
+	h.seedCard(t, 2, "jared", domain.CauseRuntimeAsk, "Read", `{"file_path":"/srv/other"}`)
+	require.Equal(t, http.StatusOK, h.command(t, "snooze-push", `{"type":"need.snooze","payload":{"key":"`+snoozed+`","for":"hour"}}`).StatusCode)
 
 	served := h.needs(t).keys()
 	needs, err := httpapi.NeedsOf(h.push.options())(t.Context())
@@ -357,4 +359,5 @@ func TestPush_TheNeedsTheServiceReadsAreTheOnesTheNeedsSnapshotAnswers(t *testin
 	}
 	require.Equal(t, served, read)
 	require.Equal(t, "done", read["done:g1"])
+	require.NotContains(t, read, snoozed, "a snoozed need is not read by the push service")
 }

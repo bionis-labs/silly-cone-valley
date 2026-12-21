@@ -47,3 +47,17 @@ func TestDesign_OnlyTheOwnersAPINamesTheSnoozeCommands(t *testing.T) {
 	}
 	require.NotEmpty(t, named)
 }
+
+func TestDesign_OnlyThePushWiringCallsTheUnfilteredNeeds(t *testing.T) {
+	t.Parallel()
+	var callers []string
+	for _, f := range production(loadSources(t)) {
+		ast.Inspect(f.File, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "UnfilteredNeedsOf" {
+				callers = append(callers, f.Path)
+			}
+			return true
+		})
+	}
+	require.Equal(t, []string{"bridges/push.go"}, callers, "the needs a snooze hides are for the snooze service alone to read")
+}
