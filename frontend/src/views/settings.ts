@@ -219,7 +219,6 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   void store.refreshWeather();
   void phone.load();
   void store.refreshGithub();
-  void store.refreshPush();
   const stopPrefs = prefs.subscribe(render);
   const stopStore = store.subscribe(renderEngineSide);
   return () => {

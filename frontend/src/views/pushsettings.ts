@@ -117,7 +117,10 @@ export function createPushSection(store: Store): { node: HTMLElement; render: ()
   }
 
   function render() {
-    if (!built && store.can("snapshot.push")) build();
+    if (!built && store.can("snapshot.push")) {
+      build();
+      void store.refreshPush();
+    }
     const view = store.push;
     enabled.checked = view?.enabled ?? false;
     enabled.disabled = busy || view === null;

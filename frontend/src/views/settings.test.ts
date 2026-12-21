@@ -318,6 +318,7 @@ const picker = (host: TestElement, id: string) => host.find("input").find((input
 const choosing = async (host: TestElement, id: string, file: unknown) => {
   const input = picker(host, id);
   (input as unknown as { files: unknown[] }).files = [file];
+  input.value = "C:\\fakepath\\chosen.json";
   input.fire("change");
   await page.settle();
 };
@@ -413,7 +414,7 @@ test("the key file's text goes only into the command: not the page, not an attri
   const { host, stop } = openPush(pushWire(), () => refusal(409, "That file is not a Firebase service account key."));
   await page.settle();
   await choosing(host, "settings-push-key", fakeFile(text).file);
-  const everything = JSON.stringify(host, (key, value) => (key === "parent" ? undefined : value));
+  const everything = JSON.stringify(host, (key, value) => (key === "parent" ? undefined : value instanceof Map ? Object.fromEntries(value) : value));
   assert.equal(everything.includes("SECRETBODY"), false);
   assert.equal(picker(host, "settings-push-key").value, "");
   stop();
@@ -491,4 +492,24 @@ test("the test button waits until push is on with a key and settings", async () 
   await page.settle();
   assert.equal(isDisabled(button(ready.host, "Send a test push")), false);
   ready.stop();
+});
+
+test("the switch comes alive when the engine's capabilities arrive after the page was mounted", async () => {
+  page.reset({
+    "/api/v1/snapshot/settings": () => ({ status: 200, body: engineSettings }),
+    "/api/v1/snapshot/notify": () => ({ status: 200, body: notifySnapshot() }),
+    "/api/v1/snapshot/push": () => ({ status: 200, body: readyWire() }),
+  });
+  const host = new TestElement("section", fake);
+  const store = loadedStore();
+  const stop = mountSettings(host as unknown as HTMLElement, store, memoryPrefs({}).prefs);
+  await page.settle();
+  assert.equal(host.find("input").some((node) => node.id === "settings-push-enabled"), false);
+  store.setCapabilities(["snapshot.push"]);
+  await page.settle();
+  assert.equal(isDisabled(pushSwitch(host)), false);
+  assert.equal(checkedOf(pushSwitch(host)), true);
+  assert.deepEqual(host.find("dl").find((node) => node.getAttribute("aria-label") === "Push to phone")!.find("dd").map((node) => node.textContent), ["demo-project", "Saved", "2"]);
+  assert.equal(isDisabled(button(host, "Send a test push")), false);
+  stop();
 });
