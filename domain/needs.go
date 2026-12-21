@@ -134,14 +134,18 @@ func shortName(name string) string {
 const maxDetailRunes = 100
 
 func PlainDetail(text string) string {
+	runes := []rune(dropInvisible(text))
+	return string(runes[:min(len(runes), maxDetailRunes)])
+}
+
+func dropInvisible(text string) string {
 	cleaned := strings.Map(func(r rune) rune {
 		if r == '\u2028' || r == '\u2029' || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return -1
 		}
 		return r
 	}, text)
-	runes := []rune(strings.TrimSpace(cleaned))
-	return string(runes[:min(len(runes), maxDetailRunes)])
+	return strings.TrimSpace(cleaned)
 }
 
 func dropDirectionControls(r rune) rune {
