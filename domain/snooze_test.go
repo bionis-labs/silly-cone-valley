@@ -1,0 +1,167 @@
+package domain_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+)
+
+func TestSnoozeUntil_HourAndFourHours(t *testing.T) {
+	loc := santiago(t)
+	now := time.Date(2026, 12, 21, 10, 15, 0, 0, loc)
+
+	require.Equal(t, now.Add(time.Hour), domain.SnoozeUntil(now, domain.SnoozeHour, domain.StandupOff, loc))
+	require.Equal(t, now.Add(4*time.Hour), domain.SnoozeUntil(now, domain.SnoozeFourHours, domain.StandupOff, loc))
+}
+
+func TestSnoozeUntil_TomorrowUsesTheStandupTime(t *testing.T) {
+	loc := santiago(t)
+	now := time.Date(2026, 12, 21, 23, 30, 0, 0, loc)
+
+	got := domain.SnoozeUntil(now, domain.SnoozeTomorrow, domain.StandupAt(tod(t, 8, 30)), loc)
+
+	require.Equal(t, time.Date(2026, 12, 22, 8, 30, 0, 0, loc), got)
+}
+
+func TestSnoozeUntil_TomorrowWithStandupOffIsNine(t *testing.T) {
+	loc := santiago(t)
+	now := time.Date(2026, 12, 21, 14, 0, 0, 0, loc)
+
+	got := domain.SnoozeUntil(now, domain.SnoozeTomorrow, domain.StandupOff, loc)
+
+	require.Equal(t, time.Date(2026, 12, 22, 9, 0, 0, 0, loc), got)
+}
+
+func TestSnoozeUntil_TomorrowAcrossDST(t *testing.T) {
+	loc := santiago(t)
+	now := time.Date(2026, 9, 5, 12, 0, 0, 0, loc)
+
+	got := domain.SnoozeUntil(now, domain.SnoozeTomorrow, domain.StandupAt(tod(t, 8, 30)), loc)
+
+	require.Equal(t, time.Date(2026, 9, 6, 8, 30, 0, 0, loc), got)
+	require.Equal(t, 8, got.In(loc).Hour())
+	require.Equal(t, 30, got.In(loc).Minute())
+	require.Equal(t, 19*time.Hour+30*time.Minute, got.Sub(now), "the clocks moved forward an hour in between")
+}
+
+func TestSnoozeUntil_TomorrowIsNeverWithinTheHour(t *testing.T) {
+	loc := santiago(t)
+	now := time.Date(2026, 12, 21, 23, 30, 0, 0, loc)
+
+	got := domain.SnoozeUntil(now, domain.SnoozeTomorrow, domain.StandupAt(tod(t, 0, 15)), loc)
+
+	require.Equal(t, now.Add(time.Hour), got)
+}
+
+func TestParseSnoozeChoice_KnowsTheThreeChoicesAndRefusesTheRest(t *testing.T) {
+	for _, choice := range []domain.SnoozeChoice{domain.SnoozeHour, domain.SnoozeFourHours, domain.SnoozeTomorrow} {
+		got, err := domain.ParseSnoozeChoice(string(choice))
+		require.NoError(t, err)
+		require.Equal(t, choice, got)
+	}
+
+	_, err := domain.ParseSnoozeChoice("week")
+	require.ErrorIs(t, err, domain.ErrInvalid)
+}
+
+func TestSnoozes_HidesUntilTheTimePasses(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	until := now.Add(time.Hour)
+
+	snoozed, events := domain.Snoozes{}.Snooze("approval:a1", until, now)
+
+	require.Equal(t, []domain.Event{domain.NeedSnoozed{Key: "approval:a1", Until: until, At: now}}, events)
+	require.Equal(t, "need.snoozed", events[0].EventName())
+	require.True(t, snoozed.Hides("approval:a1", now))
+	require.True(t, snoozed.Hides("approval:a1", until.Add(-time.Nanosecond)))
+	require.False(t, snoozed.Hides("approval:a1", until))
+	require.False(t, snoozed.Hides("ask:b2", now))
+	require.Equal(t, map[string]time.Time{"approval:a1": until}, snoozed.Active(now))
+	require.Empty(t, snoozed.Active(until))
+}
+
+func TestSnoozes_SnoozingAgainReplacesTheTime(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	first, _ := domain.Snoozes{}.Snooze("ask:b2", now.Add(time.Hour), now)
+
+	second, events := first.Snooze("ask:b2", now.Add(4*time.Hour), now)
+
+	require.Equal(t, map[string]time.Time{"ask:b2": now.Add(4 * time.Hour)}, second.Active(now))
+	require.Equal(t, []domain.Event{domain.NeedSnoozed{Key: "ask:b2", Until: now.Add(4 * time.Hour), At: now}}, events)
+	require.Equal(t, map[string]time.Time{"ask:b2": now.Add(time.Hour)}, first.Active(now), "the earlier value is not changed")
+
+	same, none := second.Snooze("ask:b2", now.Add(4*time.Hour), now)
+	require.Empty(t, none, "the same time again records nothing")
+	require.Equal(t, second.Active(now), same.Active(now))
+}
+
+func TestSnoozes_SnoozingDropsRowsThatAlreadyEndedWithoutAnEvent(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	old := domain.RestoreSnoozes(map[string]time.Time{"ask:old": now.Add(-time.Minute), "ask:kept": now.Add(time.Hour)})
+
+	next, events := old.Snooze("plan:p1", now.Add(time.Hour), now)
+
+	require.Len(t, events, 1)
+	require.Equal(t, map[string]time.Time{"ask:kept": now.Add(time.Hour), "plan:p1": now.Add(time.Hour)}, next.Rows())
+}
+
+func TestSnoozes_ATimeAlreadyPastSnoozesNothing(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+
+	next, events := domain.Snoozes{}.Snooze("ask:b2", now, now)
+
+	require.Empty(t, events)
+	require.Empty(t, next.Rows())
+}
+
+func TestSnoozes_WakeShowsAgainAndRecordsOnlyWhenSnoozed(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	snoozed, _ := domain.Snoozes{}.Snooze("ask:b2", now.Add(time.Hour), now)
+
+	woken, events := snoozed.Wake("ask:b2", now.Add(time.Minute))
+
+	require.False(t, woken.Hides("ask:b2", now.Add(time.Minute)))
+	require.Equal(t, []domain.Event{domain.NeedWoken{Key: "ask:b2", At: now.Add(time.Minute)}}, events)
+	require.Equal(t, "need.woken", events[0].EventName())
+	require.True(t, snoozed.Hides("ask:b2", now), "the earlier value is not changed")
+
+	again, none := woken.Wake("ask:b2", now.Add(2*time.Minute))
+	require.Empty(t, none)
+	require.Empty(t, again.Rows())
+
+	_, unknown := snoozed.Wake("ask:other", now)
+	require.Empty(t, unknown)
+}
+
+func TestSnoozes_WakingARowThatEndedRecordsNothing(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	ended := domain.RestoreSnoozes(map[string]time.Time{"ask:b2": now.Add(-time.Minute)})
+
+	next, events := ended.Wake("ask:b2", now)
+
+	require.Empty(t, events)
+	require.Empty(t, next.Rows())
+}
+
+func TestSnoozes_WithoutKeepsOrderAndDropsOnlySnoozedKeys(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	snoozed := domain.RestoreSnoozes(map[string]time.Time{"b": now.Add(time.Hour), "d": now.Add(-time.Hour)})
+	needs := []domain.Need{{Key: "a"}, {Key: "b"}, {Key: "c"}, {Key: "d"}}
+
+	got := snoozed.Without(needs, now)
+
+	require.Equal(t, []domain.Need{{Key: "a"}, {Key: "c"}, {Key: "d"}}, got)
+	require.Len(t, needs, 4, "the list given is not changed")
+}
+
+func TestSnoozable_ExcludesLaneGitHubDoneAndBrief(t *testing.T) {
+	for _, kind := range []domain.NeedKind{domain.NeedLane, domain.NeedGitHub, domain.NeedDone, domain.NeedBrief} {
+		require.False(t, domain.Snoozable(kind), kind)
+	}
+	for _, kind := range []domain.NeedKind{domain.NeedApproval, domain.NeedAsk, domain.NeedPlan, domain.NeedShip, domain.NeedTask, domain.NeedRoom, domain.NeedHire} {
+		require.True(t, domain.Snoozable(kind), kind)
+	}
+}

@@ -62,6 +62,8 @@ func SampleEvents(t testing.TB) []domain.Event {
 		domain.PersonaLookSet{PersonaID: "celeste", At: sampleAt},
 		domain.OwnerLookSet{Look: sampleLook(t), At: sampleAt},
 		domain.OwnerLookSet{At: sampleAt},
+		domain.NeedSnoozed{Key: "approval:a1", Until: sampleAt.Add(4 * time.Hour), At: sampleAt},
+		domain.NeedWoken{Key: "approval:a1", At: sampleAt},
 		domain.PersonaTitleSet{PersonaID: "celeste", JobTitle: sampleTitle(t), At: sampleAt},
 		domain.PersonaTitleSet{PersonaID: "celeste", At: sampleAt},
 		domain.PersonaPropsSet{PersonaID: "celeste", DeskProps: sampleProps(t), At: sampleAt},

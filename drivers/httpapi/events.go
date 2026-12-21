@@ -225,7 +225,7 @@ func personaEventData(event domain.Event) (any, bool) {
 	return nil, false
 }
 
-var eventDataFamilies = []func(domain.Event) (any, bool){personaEventData, runEventData, workEventData, goalEventData, roomEventData, proposalEventData, askEventData, shareEventData, progressEventData, confirmationEventData, settingsEventData, ownerEventData}
+var eventDataFamilies = []func(domain.Event) (any, bool){personaEventData, runEventData, workEventData, goalEventData, roomEventData, proposalEventData, askEventData, shareEventData, progressEventData, confirmationEventData, settingsEventData, ownerEventData, snoozeEventData}
 
 func envelopeOf(e feed.Entry) (eventEnvelope, error) {
 	env := eventEnvelope{Seq: e.Seq, Type: e.Event.EventName(), V: 1, At: e.Event.OccurredAt().UTC().Format(time.RFC3339Nano)}

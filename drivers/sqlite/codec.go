@@ -205,7 +205,7 @@ func encodeEvent(e domain.Event) (record, error) {
 	}, nil
 }
 
-var familyEncoders = []func(domain.Event) (any, bool){encodePersonaEvent, encodeRunEvent, encodeWorkEvent, encodeGoalEvent, encodeRoomEvent, encodeProposalEvent, encodeAskEvent, encodeShareEvent, encodeProgressEvent, encodeConfirmationEvent, encodeSettingsEvent, encodeOwnerEvent}
+var familyEncoders = []func(domain.Event) (any, bool){encodePersonaEvent, encodeRunEvent, encodeWorkEvent, encodeGoalEvent, encodeRoomEvent, encodeProposalEvent, encodeAskEvent, encodeShareEvent, encodeProgressEvent, encodeConfirmationEvent, encodeSettingsEvent, encodeOwnerEvent, encodeSnoozeEvent}
 
 func encodeFamilyEvent(e domain.Event) (any, bool) {
 	for _, encode := range familyEncoders {
@@ -217,7 +217,7 @@ func encodeFamilyEvent(e domain.Event) (any, bool) {
 }
 
 var familyDecoders = []func(eventType, payload string, at time.Time) (domain.Event, bool, error){
-	decodePersonaEvent, decodeRunEvent, decodeWorkEvent, decodeGoalEvent, decodeRoomEvent, decodeProposalEvent, decodeAskEvent, decodeShareEvent, decodeProgressEvent, decodeConfirmationEvent, decodeSettingsEvent, decodeOwnerEvent,
+	decodePersonaEvent, decodeRunEvent, decodeWorkEvent, decodeGoalEvent, decodeRoomEvent, decodeProposalEvent, decodeAskEvent, decodeShareEvent, decodeProgressEvent, decodeConfirmationEvent, decodeSettingsEvent, decodeOwnerEvent, decodeSnoozeEvent,
 }
 
 func decodeEvent(r record) (domain.Event, error) {

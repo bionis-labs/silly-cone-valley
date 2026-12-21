@@ -27,6 +27,7 @@ type Store struct {
 	ledger       map[string]idempotency.Entry
 	firstRun     domain.FirstRun
 	owner        domain.Owner
+	snoozes      domain.Snoozes
 	rooms        map[domain.RoomID]domain.Room
 	roomList     []domain.RoomID
 	proposals    map[domain.ProposalID]domain.NoteProposal
