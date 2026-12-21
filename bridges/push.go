@@ -69,7 +69,8 @@ func (b *Bridges) wirePush(cfg config.Config, wiring pushWiring, logger *slog.Lo
 		Log:    logger,
 		Every:  wiring.every,
 	})
-	needs = httpapi.NeedsOf(b.HTTPOptions(nil, "", logger))
+	options := b.HTTPOptions(nil, "", logger)
+	needs, b.allNeeds = httpapi.NeedsOf(options), httpapi.UnfilteredNeedsOf(options)
 }
 
 func (b *Bridges) startPush() {

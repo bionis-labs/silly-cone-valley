@@ -21,6 +21,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
+	"github.com/bionis-labs/silly-cone-valley/usecases/snooze"
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
@@ -39,8 +40,7 @@ type Store interface {
 	shares.Repository
 	progress.Repository
 	confirmations.Repository
-	Snoozes(ctx context.Context) (domain.Snoozes, error)
-	SaveSnoozes(ctx context.Context, s domain.Snoozes, events ...domain.Event) error
+	snooze.Store
 	AppendSettingsChanged(ctx context.Context, change domain.SettingsChanged) error
 	Save(ctx context.Context, persona domain.Persona, events ...domain.Event) error
 }

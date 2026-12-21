@@ -50,6 +50,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/runtimecheck"
 	"github.com/bionis-labs/silly-cone-valley/usecases/settings"
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
+	"github.com/bionis-labs/silly-cone-valley/usecases/snooze"
 	"github.com/bionis-labs/silly-cone-valley/usecases/standup"
 	"github.com/bionis-labs/silly-cone-valley/usecases/suggestion"
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
@@ -94,6 +95,7 @@ type harness struct {
 	phoneHost *phoneHostStub
 	pair      *pairRig
 	push      *pushRig
+	clock     *snoozeClock
 }
 
 type approvalCards struct{ run *run.Service }
@@ -218,6 +220,10 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	}
 	pushRig := newPushRig(phoneKeys, &opts)
 	opts.Push = pushRig.service
+	clock := &snoozeClock{now: time.Now()}
+	var unfiltered func(context.Context) ([]domain.Need, error)
+	opts.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return unfiltered(ctx) }, domain.StandupOff, clock.Now)
+	unfiltered = httpapi.UnfilteredNeedsOf(opts)
 	go func() { done <- httpapi.Serve(ctx, ln, opts) }()
 	t.Cleanup(func() {
 		cancel()
@@ -227,7 +233,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
 	base := "http://" + ln.Addr().String()
-	return &harness{pulls: pulls, watch: watch, finished: finishedGoals, reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, saveDir: saveDir, uploadDir: uploadDir, phoneHome: phoneHome, phoneHost: phoneHost, pair: pair, push: pushRig}
+	return &harness{pulls: pulls, watch: watch, finished: finishedGoals, reads: reads, home: foldersHome, base: base, origin: base, client: &http.Client{Jar: jar}, store: store, rt: rt, source: source, floor: stubs, ideas: ideas, vault: vault, standup: standups, claude: claudeSvc, probe: probe, chain: chain, held: held, skills: skillRig, notes: proposalVault, memory: memorySvc, asks: asksSvc, shares: sharesSvc, shared: sharedHome, saveDir: saveDir, uploadDir: uploadDir, phoneHome: phoneHome, phoneHost: phoneHost, pair: pair, push: pushRig, clock: clock}
 }
 
 func (h *harness) login(t *testing.T) {

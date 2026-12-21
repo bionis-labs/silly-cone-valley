@@ -167,6 +167,12 @@ func (e *engine) set(needs, prefs string) {
 	e.events <- struct{}{}
 }
 
+func (e *engine) setWithoutAnEvent(needs string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.needs = needs
+}
+
 func (e *engine) revoke() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -236,7 +242,9 @@ func (c *clock) advance(d time.Duration) {
 	c.at = c.at.Add(d)
 }
 
-func run(t *testing.T, e *engine, s *shell, c *clock) {
+func run(t *testing.T, e *engine, s *shell, c *clock) { runStale(t, e, s, c, time.Hour) }
+
+func runStale(t *testing.T, e *engine, s *shell, c *clock, stale time.Duration) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	w := &shellnotify.Watcher{
@@ -245,7 +253,7 @@ func run(t *testing.T, e *engine, s *shell, c *clock) {
 		Now:        c.now,
 		Tick:       10 * time.Millisecond,
 		RefreshGap: time.Millisecond,
-		Stale:      time.Hour,
+		Stale:      stale,
 	}
 	go func() {
 		defer close(done)
@@ -612,4 +620,27 @@ func TestWatcher_AnEngineFromAnotherBuildThatDoesNotKnowTheNeedsSnapshotIsSaidOn
 	require.NotContains(t, logged.String(), "lost the engine")
 	require.NotContains(t, logged.String(), "launch-token")
 	require.Equal(t, 1, e.sessionCount(), "and the session is kept")
+}
+
+func TestWatcher_ANeedThatComesBackWithoutAnyEventIsPostedOnceTheStaleGapHasPassed(t *testing.T) {
+	e := newEngine(t)
+	s, c := start()
+	e.needs = goalsWith("proposed", "x")
+	runStale(t, e, s, c, time.Minute)
+	e.settle(t)
+	c.advance(time.Second)
+	e.set(`{"as_of_seq":7,"needs":[]}`, "")
+	e.passed(t, 3)
+
+	e.setWithoutAnEvent(goalsWith("proposed", "x"))
+	c.advance(30 * time.Second)
+	e.passed(t, 5)
+	require.Empty(t, s.notices(), "no event came, so a gap shorter than the stale one reads nothing")
+
+	c.advance(31 * time.Second)
+
+	eventually.Until(t, func() bool { return len(s.notices()) == 1 }, 5*time.Second, 5*time.Millisecond)
+	e.passed(t, 5)
+	require.Len(t, s.notices(), 1)
+	require.Equal(t, []string{"goal:g1:plan"}, s.notices()[0].Keys)
 }

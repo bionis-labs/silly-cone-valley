@@ -1,0 +1,159 @@
+package snooze_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/drivers/memory"
+	"github.com/bionis-labs/silly-cone-valley/usecases/snooze"
+)
+
+type clock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *clock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *clock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+var start = time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+
+func newService(t *testing.T, needs ...domain.Need) (*snooze.Service, *memory.Store, *clock) {
+	t.Helper()
+	store, c := memory.NewStore(), &clock{now: start}
+	read := func(context.Context) ([]domain.Need, error) { return needs, nil }
+	return snooze.New(store, read, domain.StandupOff, c.Now), store, c
+}
+
+func approval() domain.Need { return domain.Need{Key: "approval:a1", Kind: domain.NeedApproval} }
+
+func TestSnooze_HidesTheNeedFromActive(t *testing.T) {
+	svc, _, c := newService(t, approval())
+
+	until, err := svc.Snooze(t.Context(), "approval:a1", "hour")
+
+	require.NoError(t, err)
+	require.Equal(t, start.Add(time.Hour), until)
+	active, err := svc.Active(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, map[string]time.Time{"approval:a1": until}, active.Rows())
+	shown, err := svc.Visible(t.Context(), []domain.Need{approval()})
+	require.NoError(t, err)
+	require.Empty(t, shown)
+	c.Advance(time.Hour)
+	shown, err = svc.Visible(t.Context(), []domain.Need{approval()})
+	require.NoError(t, err)
+	require.Equal(t, []domain.Need{approval()}, shown, "the need is back when the hour is over")
+}
+
+func TestSnooze_RefusesAKeyThatIsNotANeed(t *testing.T) {
+	svc, store, _ := newService(t, approval())
+
+	_, err := svc.Snooze(t.Context(), "approval:gone", "hour")
+
+	require.ErrorIs(t, err, domain.ErrConflict)
+	require.ErrorContains(t, err, "that is not waiting for you now")
+	saved, err := store.Snoozes(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, saved.Rows())
+}
+
+func TestSnooze_RefusesAnUnknownChoice(t *testing.T) {
+	svc, _, _ := newService(t, approval())
+
+	_, err := svc.Snooze(t.Context(), "approval:a1", "next week")
+
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	require.ErrorContains(t, err, "is not hour, four_hours or tomorrow")
+}
+
+func TestSnooze_RefusesLaneGitHubDoneAndBrief(t *testing.T) {
+	for _, kind := range []domain.NeedKind{domain.NeedLane, domain.NeedGitHub, domain.NeedDone, domain.NeedBrief} {
+		svc, store, _ := newService(t, domain.Need{Key: "k:" + string(kind), Kind: kind})
+
+		_, err := svc.Snooze(t.Context(), "k:"+string(kind), "hour")
+
+		require.ErrorIs(t, err, domain.ErrInvalid, kind)
+		require.ErrorContains(t, err, "that cannot be snoozed", kind)
+		saved, err := store.Snoozes(t.Context())
+		require.NoError(t, err)
+		require.Empty(t, saved.Rows(), kind)
+	}
+}
+
+func TestSnooze_PrunesRowsPastTheirTime(t *testing.T) {
+	ask := domain.Need{Key: "ask:b2", Kind: domain.NeedAsk}
+	svc, store, c := newService(t, approval(), ask)
+	_, err := svc.Snooze(t.Context(), "approval:a1", "hour")
+	require.NoError(t, err)
+	c.Advance(2 * time.Hour)
+
+	later, err := svc.Snooze(t.Context(), "ask:b2", "hour")
+
+	require.NoError(t, err)
+	saved, err := store.Snoozes(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, map[string]time.Time{"ask:b2": later}, saved.Rows())
+}
+
+func TestSnooze_TwoAtOnceBothSurvive(t *testing.T) {
+	ask := domain.Need{Key: "ask:b2", Kind: domain.NeedAsk}
+	svc, store, _ := newService(t, approval(), ask)
+	var wg sync.WaitGroup
+	for _, key := range []string{"approval:a1", "ask:b2"} {
+		wg.Go(func() {
+			_, err := svc.Snooze(t.Context(), key, "hour")
+			require.NoError(t, err)
+		})
+	}
+	wg.Wait()
+
+	saved, err := store.Snoozes(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, saved.Rows(), 2)
+}
+
+func TestSnooze_TomorrowComesFromTheStandupTimeInTheClocksZone(t *testing.T) {
+	zone := time.FixedZone("CLT", -3*60*60)
+	store, c := memory.NewStore(), &clock{now: time.Date(2026, 12, 21, 23, 30, 0, 0, zone)}
+	at, err := domain.NewTimeOfDay(8*60 + 30)
+	require.NoError(t, err)
+	svc := snooze.New(store, func(context.Context) ([]domain.Need, error) { return []domain.Need{approval()}, nil }, domain.StandupAt(at), c.Now)
+
+	until, err := svc.Snooze(t.Context(), "approval:a1", "tomorrow")
+
+	require.NoError(t, err)
+	require.True(t, time.Date(2026, 12, 22, 8, 30, 0, 0, zone).Equal(until))
+}
+
+func TestWake_ShowsItAgainAndASecondWakeIsANoOp(t *testing.T) {
+	svc, store, _ := newService(t, approval())
+	_, err := svc.Snooze(t.Context(), "approval:a1", "four_hours")
+	require.NoError(t, err)
+
+	require.NoError(t, svc.Wake(t.Context(), "approval:a1"))
+	require.NoError(t, svc.Wake(t.Context(), "approval:a1"))
+	require.NoError(t, svc.Wake(t.Context(), "approval:never"))
+
+	shown, err := svc.Visible(t.Context(), []domain.Need{approval()})
+	require.NoError(t, err)
+	require.Equal(t, []domain.Need{approval()}, shown)
+	entries, err := store.After(t.Context(), 0, 10)
+	require.NoError(t, err)
+	require.Len(t, entries, 2, "one snoozed and one woken")
+}

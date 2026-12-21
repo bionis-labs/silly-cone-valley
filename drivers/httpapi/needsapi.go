@@ -44,7 +44,24 @@ func NeedsOf(opts Options) func(ctx context.Context) ([]domain.Need, error) {
 	return (&Server{opts: opts}).Needs
 }
 
+func UnfilteredNeedsOf(opts Options) func(ctx context.Context) ([]domain.Need, error) {
+	server := &Server{opts: opts}
+	return func(ctx context.Context) ([]domain.Need, error) {
+		needs, _, err := server.allNeeds(ctx)
+		return needs, err
+	}
+}
+
 func (s *Server) needsAsOf(ctx context.Context) ([]domain.Need, uint64, error) {
+	needs, asOf, err := s.allNeeds(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	visible, err := s.opts.Snoozes.Visible(ctx, needs)
+	return visible, asOf, err
+}
+
+func (s *Server) allNeeds(ctx context.Context) ([]domain.Need, uint64, error) {
 	facts, asOf, err := s.needFacts(ctx)
 	if err != nil {
 		return nil, 0, err

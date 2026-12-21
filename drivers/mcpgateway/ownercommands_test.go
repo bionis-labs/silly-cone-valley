@@ -96,6 +96,8 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 			require.NotContains(t, name, "task.", kind)
 			require.NotContains(t, name, "phone", kind)
 			require.NotContains(t, name, "push", kind)
+			require.NotContains(t, name, "snooze", kind)
+			require.NotContains(t, name, "wake", kind)
 		}
 	}
 	slices.Sort(seen)
@@ -105,4 +107,26 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 		require.Contains(t, known, name, "a new gateway tool must be added to this list on purpose, and must never change a persona, its role, its brief, its look, its title, its desk props, its access, its model tier, its notes switch, a pending note proposal, a remembered allow, a skill, the checks or roots a project keeps, who is on the floor or decide a confirmation that guards a push or a change of the checks")
 	}
 	require.NotEmpty(t, seen)
+}
+
+func TestSnoozeCommands_AreNotGatewayTools(t *testing.T) {
+	box, client, builder := toolboxRig(t)
+	box.WithAsks(&stubAsker{})
+	box.WithKnowledge(&stubKnowledge{})
+	box.WithShares(&stubSharer{})
+	builder.inputs = true
+	build, err := box.Open(t.Context(), "run-build", builder)
+	require.NoError(t, err)
+	host, err := box.OpenHost(t.Context(), "run-host", &stubHost{})
+	require.NoError(t, err)
+	persona, err := box.OpenPersona(t.Context(), "run-persona", &stubPersona{})
+	require.NoError(t, err)
+
+	for kind, access := range map[string]run.GatewayAccess{"build": build, "host": host, "persona": persona} {
+		for _, name := range toolNames(t, client, tokenOf(t, access)) {
+			require.NotContains(t, name, "snooze", kind)
+			require.NotContains(t, name, "wake", kind)
+			require.NotContains(t, name, "need", kind)
+		}
+	}
 }

@@ -71,6 +71,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/settings"
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
 	"github.com/bionis-labs/silly-cone-valley/usecases/skills"
+	"github.com/bionis-labs/silly-cone-valley/usecases/snooze"
 	"github.com/bionis-labs/silly-cone-valley/usecases/standup"
 	"github.com/bionis-labs/silly-cone-valley/usecases/suggestion"
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
@@ -97,6 +98,7 @@ type Store interface {
 	shares.Repository
 	progress.Repository
 	confirmations.Repository
+	snooze.Store
 	settings.Log
 }
 
@@ -177,6 +179,7 @@ type Bridges struct {
 	PullWatch     *pullwatch.Service
 	Finished      *finished.Tracker
 	Push          *push.Service
+	Snoozes       *snooze.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       *recheck.Service
@@ -190,6 +193,7 @@ type Bridges struct {
 	roomRecords *roomRecords
 	lede        *hostLede
 	pullHost    *githost.Host
+	allNeeds    func(context.Context) ([]domain.Need, error)
 }
 
 type options struct {
@@ -483,6 +487,13 @@ func (w *wiring) rooms() error {
 	return nil
 }
 
+func (w *wiring) standupClock() standup.Clock {
+	if w.o.clock != nil {
+		return w.o.clock
+	}
+	return w.b.Environment
+}
+
 func (w *wiring) thread() error {
 	b, cfg, store := w.b, w.cfg, w.store
 	slot, quiet, err := standupPlan(cfg.Standup)
@@ -499,10 +510,8 @@ func (w *wiring) thread() error {
 	b.Knowledge = knowledge.New(vault, vault, knowledgePlaces{tasks: store, roster: b.Roster}, b.Environment).WithCopies(offerfs.New(domain.KnowledgeCopiesFolder), cfg.SkillRunsDir())
 	b.Integrate.WithPublisher(researchPublisher{git: b.Git, projects: store, records: b.Records, histories: store, now: b.Environment.Now})
 	b.Work.WithInputs(researchInputs{records: b.Records, histories: store, runs: b.Run})
-	var clock standup.Clock = b.Environment
-	if w.o.clock != nil {
-		clock = w.o.clock
-	}
+	clock := w.standupClock()
+	b.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return b.allNeeds(ctx) }, slot, clock.Now)
 	b.lede = newHostLede(b.Run, store, b.Workspaces, b.Environment, b.Settings.Live, w.logger)
 	b.Standup = standup.New(standup.Sources{Goals: b.Goal, Tasks: b.Task, Runs: b.Run, Roster: b.Roster, Personas: store, Reasons: b.Schedule, Histories: store}, b.Records, clock).WithLogger(w.logger).WithKnowledge(knowledgeTally{b.Knowledge})
 	if !cfg.Standup.NoLede {
@@ -586,7 +595,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}
