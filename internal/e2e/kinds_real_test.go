@@ -161,7 +161,7 @@ func TestRealClaude_TheKindsDemoGoalIsPlannedResearchedWrittenAndBuiltOnTheRealC
 		b: b, store: store, goalID: submitted.ID, invocations: recordedNulInvocations(t, argsDir),
 		prBody: string(body), branchFiles: files,
 	}.check(t)
-	require.Empty(t, shell(t, source, "git", "for-each-ref", "--format=%(refname)", "refs/heads/scv"), "nothing reached the owner's repository")
+	require.Equal(t, []string{branch}, strings.Fields(shell(t, source, "git", "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/scv/")), "only the goal branch stays in the owner's repository, it is the pull request")
 }
 
 func TestRecordingClaudeWrapper_RecordsEveryArgumentOfEachProcessAndRunsTheProgramEvenWhenItsPathsHoldQuotesAndDollars(t *testing.T) {

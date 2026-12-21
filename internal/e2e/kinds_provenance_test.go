@@ -295,9 +295,17 @@ func (k kindsProof) check(t *testing.T) {
 	t.Run("Gilfoyle reviewed the report in a fresh detached regular session with the review tools and the engine's web_fetch", func(t *testing.T) {
 		desk, err := everyRun(t, k.b.Run)
 		require.NoError(t, err)
+		researchVerified := k.seqOf(t, func(e domain.Event) bool {
+			verified, ok := e.(domain.TaskVerified)
+			return ok && verified.TaskID == research.ID()
+		})
 		seen := 0
 		for _, r := range desk.Runs {
 			if r.PersonaID != "gilfoyle" || !r.Detached {
+				continue
+			}
+			entries := runEntries(t, k.b, r.ID)
+			if entries[0].Seq > researchVerified {
 				continue
 			}
 			seen++
@@ -306,7 +314,6 @@ func (k kindsProof) check(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEmpty(t, reviewer.Conversation(), "the reviewer has a conversation from the document and code reviews")
 			require.NotEqual(t, reviewer.Conversation().String(), r.Session, "not the reviewer's conversation")
-			entries := runEntries(t, k.b, r.ID)
 			requireNoCard(t, entries)
 			require.False(t, r.Confined, "a reviewer is the regular session")
 			require.Contains(t, gatewayTools(announcedTools(entries)), webFetchTool, "the research review opens sources through the engine")
