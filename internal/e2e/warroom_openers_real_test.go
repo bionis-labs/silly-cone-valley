@@ -80,7 +80,7 @@ func (w *realRooms) seedBuildersOfOneFile(alphaContract, gammaContract domain.Co
 	require.NoError(t, w.store.SaveGoal(ctx, submitted, events...))
 	plan, err := domain.ParsePlan(domain.PlanInput{Rationale: "Two small tasks that both add a function to limit.go.", Items: []domain.PlanItemInput{
 		{Key: "alpha", Kind: "code", Role: "builder", Size: "S", Contract: alphaContract, Review: domain.ReviewChoiceInput{Level: "full", Reason: "The test plan asks for the whole review."}},
-		{Key: "gamma", Kind: "code", Role: "builder", Size: "S", Contract: gammaContract, Review: domain.ReviewChoiceInput{Level: "full", Reason: "The test plan asks for the whole review."}},
+		{Key: "gamma", Kind: "code", Role: "builder", Size: "S", Contract: gammaContract, Review: domain.ReviewChoiceInput{Level: "none", Reason: "The war room is under test, not the real reviewer."}},
 	}})
 	require.NoError(t, err)
 	_, err = w.store.UpdateGoal(ctx, goalID, func(g domain.Goal) (domain.Goal, []domain.Event, error) { return g.Propose(plan, time.Now()) })
