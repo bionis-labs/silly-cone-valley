@@ -62,6 +62,7 @@ func (b *Bridges) wirePush(cfg config.Config, wiring pushWiring, logger *slog.Lo
 		Prefs:  b.NotifyPrefs,
 		Paired: b.Phones,
 		Store:  store,
+		Files:  store,
 		Sender: &keySender{store: store, endpoints: wiring.endpoints},
 		Now:    b.Environment.Now,
 		After:  b.Environment.After,

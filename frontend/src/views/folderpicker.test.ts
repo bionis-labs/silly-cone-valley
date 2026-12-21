@@ -376,3 +376,21 @@ test("closing the file picker without attaching returns nothing", async () => {
 
   assert.equal(await chosen, null);
 });
+
+test("the single-file picker keeps one choice, a second click replaces the first, and Choose hands back just that file", async () => {
+  reset();
+  const opener = new TestElement("button", page.fake);
+  const chosen = openFilePicker("/home/u/notes", opener as unknown as HTMLElement, true);
+  await page.settle();
+
+  assert.equal(dialogNode().find("h2")[0].textContent, "Choose a file");
+  assert.equal(buttonNamed("Choose").disabled, true);
+  assert.equal(buttonsOf(dialogNode()).some((button) => button.textContent === "Attach this folder"), false);
+  fileButtons()[0].fire("click");
+  fileButtons()[1].fire("click");
+  assert.deepEqual(fileButtons().map((button) => button.getAttribute("aria-pressed")), ["false", "true"]);
+  assert.equal(buttonNamed("Choose").disabled, false);
+  buttonNamed("Choose").fire("click");
+
+  assert.deepEqual((await chosen)?.map((item) => item.path), ["/home/u/notes/todo.md"]);
+});

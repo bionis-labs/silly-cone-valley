@@ -208,3 +208,36 @@ func TestStore_AFileThatCannotBeOpenedForNowIsAnErrorAndStaysWhereItIs(t *testin
 	require.NoError(t, err)
 	require.True(t, state.Enabled)
 }
+
+func TestReadPicked_ReadsAPlainFileAtAFullPathUpToTheLimit(t *testing.T) {
+	s, _ := open(t)
+	path := filepath.Join(t.TempDir(), "picked.json")
+	require.NoError(t, os.WriteFile(path, []byte("0123456789"), 0o600))
+
+	whole, err := s.ReadPicked(t.Context(), path, 100)
+	require.NoError(t, err)
+	require.Equal(t, "0123456789", string(whole))
+
+	cut, err := s.ReadPicked(t.Context(), path, 4)
+	require.NoError(t, err)
+	require.Equal(t, "0123", string(cut))
+}
+
+func TestReadPicked_RefusesWhatIsNotAPlainFileAtAFullPath(t *testing.T) {
+	s, _ := open(t)
+	folder := t.TempDir()
+	file := filepath.Join(folder, "picked.json")
+	require.NoError(t, os.WriteFile(file, []byte("{}"), 0o600))
+
+	for name, path := range map[string]string{
+		"relative": "picked.json",
+		"missing":  filepath.Join(folder, "gone.json"),
+		"folder":   folder,
+		"empty":    "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := s.ReadPicked(t.Context(), path, 100)
+			require.ErrorIs(t, err, push.ErrFileUnreadable)
+		})
+	}
+}

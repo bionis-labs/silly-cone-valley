@@ -293,9 +293,22 @@ test("a section link scrolls its heading to the top, smoothly unless motion is o
 const pushWire = (edit: Record<string, unknown> = {}) => ({ enabled: false, project_id: "", has_key: false, phones: 0, settings: null, ...edit });
 const readyWire = (edit: Record<string, unknown> = {}) => pushWire({ enabled: true, project_id: "demo-project", has_key: true, phones: 2, settings: { project_id: "demo-project", app_id: "1:1:android:a", api_key: "k", sender_id: "1" }, ...edit });
 const refusal = (status: number, message: string) => ({ status, body: { error: { code: "conflict", message } } });
-const fakeFile = (text: string, size = text.length) => {
-  const reads = { count: 0 };
-  return { file: { size, text: async () => (reads.count++, text) }, reads };
+const downloads = {
+  path: "/home/u/Downloads",
+  parent: "/home/u",
+  home: "/home/u",
+  crumbs: [{ name: "/", path: "/" }, { name: "home", path: "/home" }, { name: "u", path: "/home/u" }, { name: "Downloads", path: "/home/u/Downloads" }],
+  git: false,
+  branch: "",
+  entries: [],
+  more: false,
+  found: [],
+  found_more: false,
+  files: [
+    { name: "silly-cone-valley-firebase-adminsdk.json", path: "/home/u/Downloads/silly-cone-valley-firebase-adminsdk.json", size: 2391 },
+    { name: "google-services.json", path: "/home/u/Downloads/google-services.json", size: 688 },
+  ],
+  files_more: false,
 };
 
 function openPush(wire: unknown, command: () => { status: number; body: unknown } = () => ({ status: 200, body: { accepted: true, result: wire } })) {
@@ -303,6 +316,7 @@ function openPush(wire: unknown, command: () => { status: number; body: unknown 
     "/api/v1/snapshot/settings": () => ({ status: 200, body: engineSettings }),
     "/api/v1/snapshot/notify": () => ({ status: 200, body: notifySnapshot() }),
     "/api/v1/snapshot/push": () => ({ status: 200, body: wire }),
+    "/api/v1/snapshot/folders": () => ({ status: 200, body: downloads }),
     "/api/v1/commands": command,
   });
   const { prefs } = memoryPrefs({});
@@ -314,12 +328,13 @@ function openPush(wire: unknown, command: () => { status: number; body: unknown 
 }
 
 const pushSwitch = (host: TestElement) => box(host, "settings-push-enabled");
-const picker = (host: TestElement, id: string) => host.find("input").find((input) => input.id === id)!;
-const choosing = async (host: TestElement, id: string, file: unknown) => {
-  const input = picker(host, id);
-  (input as unknown as { files: unknown[] }).files = [file];
-  input.value = "C:\\fakepath\\chosen.json";
-  input.fire("change");
+const dialogOf = () => page.body.find("dialog")[0];
+const dialogButton = (name: string) => dialogOf().find("button").find((node) => node.textContent.includes(name))!;
+const choosing = async (host: TestElement, label: string, fileName: string) => {
+  button(host, label).fire("click");
+  await page.settle();
+  dialogButton(fileName).fire("click");
+  dialogButton("Choose").fire("click");
   await page.settle();
 };
 const pushCommands = () => page.commands().map((call) => JSON.parse(call.body) as { type: string; payload: Record<string, unknown> });
@@ -374,75 +389,49 @@ test("a refused switch goes back off and shows the engine's sentence beside it",
   stop();
 });
 
-test("choosing the service-account file sends push.set_service_account with its text", async () => {
-  const text = '{"type":"service_account","project_id":"demo-project"}';
+test("choosing the service-account file in the app's own picker sends push.set_service_account with its path", async () => {
   const { host, stop } = openPush(pushWire({ project_id: "demo-project", has_key: true }));
   await page.settle();
-  await choosing(host, "settings-push-key", fakeFile(text).file);
-  assert.deepEqual(pushCommands(), [{ type: "push.set_service_account", payload: { json: text } }]);
-  assert.equal(button(host, "Choose service account").getAttribute("type"), "button");
+  await choosing(host, "Choose service account", "silly-cone-valley-firebase-adminsdk.json");
+  assert.deepEqual(pushCommands(), [{ type: "push.set_service_account", payload: { path: "/home/u/Downloads/silly-cone-valley-firebase-adminsdk.json" } }]);
+  assert.equal(host.find("input").some((node) => node.getAttribute("type") === "file"), false);
+  assert.equal(page.body.find("dialog").length, 0);
   stop();
 });
 
-test("choosing google-services.json sends push.set_settings with its text", async () => {
-  const text = '{"project_info":{"project_id":"demo-project"}}';
+test("choosing google-services.json sends push.set_settings with its path", async () => {
   const { host, stop } = openPush(pushWire());
   await page.settle();
-  await choosing(host, "settings-push-settings", fakeFile(text).file);
-  assert.deepEqual(pushCommands(), [{ type: "push.set_settings", payload: { json: text } }]);
-  assert.ok(button(host, "Choose google-services.json"));
+  await choosing(host, "Choose google-services.json", "google-services.json");
+  assert.deepEqual(pushCommands(), [{ type: "push.set_settings", payload: { path: "/home/u/Downloads/google-services.json" } }]);
+  stop();
+});
+
+test("the picker opens as a single-file choice and Choose stays off until a file is picked", async () => {
+  const { host, stop } = openPush(pushWire());
+  await page.settle();
+  button(host, "Choose service account").fire("click");
+  await page.settle();
+  assert.equal(dialogOf().find("h2")[0].textContent, "Choose a file");
+  assert.equal((dialogButton("Choose") as unknown as { disabled: boolean }).disabled, true);
+  assert.equal(dialogOf().find("button").some((node) => node.textContent === "Attach this folder"), false);
+  dialogButton("Cancel").fire("click");
+  await page.settle();
+  assert.deepEqual(pushCommands(), []);
   stop();
 });
 
 test("a refused file shows the engine's sentence beside its picker and nowhere else", async () => {
-  const sentence = "That file is not a Firebase service account key.";
+  const sentence = "That file could not be read.";
   const { host, stop } = openPush(pushWire(), () => refusal(409, sentence));
   await page.settle();
-  await choosing(host, "settings-push-key", fakeFile("not json").file);
+  await choosing(host, "Choose service account", "silly-cone-valley-firebase-adminsdk.json");
   const problem = host.find("p").find((node) => node.id === "settings-push-key-problem")!;
   assert.equal(problem.textContent, sentence);
   assert.equal(problem.hidden, false);
   assert.equal(problem.getAttribute("role"), "alert");
   assert.equal(button(host, "Choose service account").getAttribute("aria-describedby"), "settings-push-key-problem");
   assert.equal(host.find("p").find((node) => node.id === "settings-push-settings-problem")!.hidden, true);
-  stop();
-});
-
-test("the key file's text goes only into the command: not the page, not an attribute, not an error", async () => {
-  const secret = "-----BEGIN PRIVATE KEY-----SECRETBODY-----END PRIVATE KEY-----";
-  const text = JSON.stringify({ type: "service_account", private_key: secret });
-  const { host, stop } = openPush(pushWire(), () => refusal(409, "That file is not a Firebase service account key."));
-  await page.settle();
-  await choosing(host, "settings-push-key", fakeFile(text).file);
-  const everything = JSON.stringify(host, (key, value) => (key === "parent" ? undefined : value instanceof Map ? Object.fromEntries(value) : value));
-  assert.equal(everything.includes("SECRETBODY"), false);
-  assert.equal(picker(host, "settings-push-key").value, "");
-  stop();
-});
-
-test("files over 64 KiB are not read", async () => {
-  const { host, stop } = openPush(pushWire());
-  await page.settle();
-  const big = fakeFile("{}", 64 * 1024 + 1);
-  await choosing(host, "settings-push-key", big.file);
-  assert.equal(big.reads.count, 0);
-  assert.deepEqual(pushCommands(), []);
-  const problem = host.find("p").find((node) => node.id === "settings-push-key-problem")!;
-  assert.equal(problem.textContent, "That file is over 64 KiB.");
-  assert.equal(problem.hidden, false);
-  const exact = fakeFile("{}", 64 * 1024);
-  await choosing(host, "settings-push-settings", exact.file);
-  assert.equal(exact.reads.count, 1);
-  stop();
-});
-
-test("a file the page cannot read says so without the system's wording", async () => {
-  const { host, stop } = openPush(pushWire());
-  await page.settle();
-  await choosing(host, "settings-push-key", { size: 10, text: async () => Promise.reject(new Error("/Users/someone/secret.json is gone")) });
-  const problem = host.find("p").find((node) => node.id === "settings-push-key-problem")!;
-  assert.equal(problem.textContent, "That file could not be read.");
-  assert.deepEqual(pushCommands(), []);
   stop();
 });
 

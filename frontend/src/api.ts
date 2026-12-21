@@ -331,9 +331,9 @@ export const sendPush = (type: "push.register", body: object): Promise<void> => 
 
 export const setPush = (enabled: boolean) => command("push.set", { enabled });
 
-export const setPushServiceAccount = (json: string) => command("push.set_service_account", { json });
+export const setPushServiceAccount = (path: string) => command("push.set_service_account", { path });
 
-export const setPushSettings = (json: string) => command("push.set_settings", { json });
+export const setPushSettings = (path: string) => command("push.set_settings", { path });
 
 export const testPush = async (): Promise<number> => (await command<{ sent: number }>("push.test")).sent;
 

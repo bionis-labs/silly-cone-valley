@@ -34,12 +34,12 @@ export async function openFolderPicker(start: string, kind: RootKind, opener: HT
   return (await runPicker(start, kind, opener, false)).folder;
 }
 
-export async function openFilePicker(start: string, opener: HTMLElement): Promise<DropItem[] | null> {
-  const { items } = await runPicker(start, "folder", opener, true);
+export async function openFilePicker(start: string, opener: HTMLElement, one = false): Promise<DropItem[] | null> {
+  const { items } = await runPicker(start, "folder", opener, true, one);
   return items.length === 0 ? null : items;
 }
 
-function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: boolean): Promise<Chosen> {
+function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: boolean, one = false): Promise<Chosen> {
   return new Promise((resolve) => {
     const key = `folders-${++made}`;
     let listing: FolderListing | null = null;
@@ -50,8 +50,9 @@ function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: bo
     let picked: Picked | null = null;
     let items: DropItem[] = [];
     const selected = new Map<string, FileEntry>();
+    let fileRows: Array<[HTMLButtonElement, FileEntry]> = [];
 
-    const heading = h("h2", { id: `${key}-h`, tabindex: "-1" }, files ? fileWords.heading : headingFor(kind));
+    const heading = h("h2", { id: `${key}-h`, tabindex: "-1" }, files ? (one ? fileWords.headingOne : fileWords.heading) : headingFor(kind));
     const crumbs = h("ol", {});
     const home = h("button", { type: "button" }, folderWords.home);
     const up = h("button", { type: "button" }, folderWords.up);
@@ -69,8 +70,8 @@ function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: bo
     const status = h("p", { class: "hint folder-status", role: "status" });
     const problem = h("p", { class: "field-error", role: "alert", hidden: true });
     const cancel = h("button", { type: "button", class: "quiet" }, folderWords.cancel);
-    const choose = h("button", { type: "button", class: "primary", disabled: true }, files ? attachLabel(0) : folderWords.choose);
-    const attachFolder = files ? h("button", { type: "button" }, fileWords.attachFolder) : null;
+    const choose = h("button", { type: "button", class: "primary", disabled: true }, files ? (one ? fileWords.chooseOne : attachLabel(0)) : folderWords.choose);
+    const attachFolder = files && !one ? h("button", { type: "button" }, fileWords.attachFolder) : null;
     const dialog = h(
       "dialog",
       { class: "move-dialog folder-dialog", "aria-labelledby": heading.id },
@@ -117,17 +118,24 @@ function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: bo
       const name = visible(file.name);
       const button = h("button", { type: "button", class: "folder-entry file-entry", "aria-pressed": "false" }, pixelIcon("kindDocument"), h("span", { class: "folder-name", title: name }, bdi(name)), h("span", { class: "folder-within" }, h("span", { class: "visually-hidden" }, ", "), sizeText(file.size)));
       button.addEventListener("click", () => {
-        if (selected.has(file.path)) selected.delete(file.path);
-        else selected.set(file.path, file);
-        paintFile(button, file);
+        if (one) {
+          selected.clear();
+          selected.set(file.path, file);
+          for (const [row, entry] of fileRows) paintFile(row, entry);
+        } else {
+          if (selected.has(file.path)) selected.delete(file.path);
+          else selected.set(file.path, file);
+          paintFile(button, file);
+        }
         paintChoose();
       });
+      fileRows.push([button, file]);
       paintFile(button, file);
       return h("li", {}, button);
     }
 
     function paintChoose() {
-      choose.textContent = attachLabel(selected.size);
+      choose.textContent = one ? fileWords.chooseOne : attachLabel(selected.size);
       choose.disabled = selected.size === 0;
     }
 
@@ -151,6 +159,7 @@ function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: bo
       below.hidden = !searching;
       belowList.replaceChildren(...search.found.map(entryNode));
       if (files) {
+        fileRows = [];
         fileList.replaceChildren(...current.files.map(fileNode));
         filesHeading.hidden = current.files.length === 0;
         paintChoose();

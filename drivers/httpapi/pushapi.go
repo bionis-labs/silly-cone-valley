@@ -13,7 +13,7 @@ type pushSetPayload struct {
 }
 
 type pushFilePayload struct {
-	JSON string `json:"json"`
+	Path string `json:"path"`
 }
 
 type pushRegisterPayload struct {
@@ -43,8 +43,8 @@ type pushTestedDTO struct {
 
 var pushCommands = map[string]commandSpec{
 	"push.set":                 spec(`{"enabled": true|false}`, bound((*Server).setPush)),
-	"push.set_service_account": spec(`{"json": "the text of the Firebase service account key file"}`, bound((*Server).setPushServiceAccount)),
-	"push.set_settings":        spec(`{"json": "the text of the app's google-services.json"}`, bound((*Server).setPushSettings)),
+	"push.set_service_account": spec(`{"path": "the full path of the Firebase service account key file"}`, bound((*Server).setPushServiceAccount)),
+	"push.set_settings":        spec(`{"path": "the full path of the app's google-services.json"}`, bound((*Server).setPushSettings)),
 	"push.register":            spec(`{"token": "...", "remote": "the saved remote's id", "phone": "SHA256:..."}`, bound((*Server).registerPush)),
 	"push.test":                spec(`{}`, bound((*Server).testPush)),
 }
@@ -57,11 +57,11 @@ func (s *Server) setPush(ctx context.Context, p pushSetPayload) (any, error) {
 }
 
 func (s *Server) setPushServiceAccount(ctx context.Context, p pushFilePayload) (any, error) {
-	return s.pushAnswer(ctx, s.opts.Push.SetServiceAccount(ctx, []byte(p.JSON)))
+	return s.pushAnswer(ctx, s.opts.Push.SetServiceAccountFile(ctx, p.Path))
 }
 
 func (s *Server) setPushSettings(ctx context.Context, p pushFilePayload) (any, error) {
-	return s.pushAnswer(ctx, s.opts.Push.SetSettings(ctx, []byte(p.JSON)))
+	return s.pushAnswer(ctx, s.opts.Push.SetSettingsFile(ctx, p.Path))
 }
 
 func (s *Server) registerPush(ctx context.Context, p pushRegisterPayload) (any, error) {

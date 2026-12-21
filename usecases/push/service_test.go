@@ -107,6 +107,28 @@ func (m *memoryStore) WriteServiceAccount(_ context.Context, data []byte) error 
 	return nil
 }
 
+type fakeFiles struct {
+	contents map[string][]byte
+	limit    int
+}
+
+func (f *fakeFiles) ReadPicked(_ context.Context, path string, limit int) ([]byte, error) {
+	f.limit = limit
+	data, found := f.contents[path]
+	if !found {
+		return nil, push.ErrFileUnreadable
+	}
+	return data, nil
+}
+
+func (r *rig) pick(path string, data []byte) string {
+	if r.files.contents == nil {
+		r.files.contents = map[string][]byte{}
+	}
+	r.files.contents[path] = data
+	return path
+}
+
 type fakeSender struct {
 	mu   sync.Mutex
 	sent []domain.PushMessage
@@ -138,6 +160,7 @@ func (f *fakeSender) messages() []domain.PushMessage {
 type rig struct {
 	t       *testing.T
 	store   *memoryStore
+	files   *fakeFiles
 	sender  *fakeSender
 	logs    *bytes.Buffer
 	needs   []domain.Need
@@ -151,13 +174,14 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	r := &rig{t: t, store: &memoryStore{}, sender: &fakeSender{fail: map[string]error{}}, logs: &bytes.Buffer{}, now: time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)}
+	r := &rig{t: t, store: &memoryStore{}, files: &fakeFiles{}, sender: &fakeSender{fail: map[string]error{}}, logs: &bytes.Buffer{}, now: time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)}
 	r.paired = []domain.PairedPhone{{Fingerprint: "SHA256:phone-a"}, {Fingerprint: "SHA256:phone-b"}}
 	r.service = push.New(push.Deps{
 		Needs:  func(context.Context) ([]domain.Need, error) { r.looks++; return slices.Clone(r.needs), nil },
 		Prefs:  prefsFunc(func() domain.NotifyPrefs { return r.prefs }),
 		Paired: pairedFunc(func() ([]domain.PairedPhone, error) { return r.paired, r.pairErr }),
 		Store:  r.store,
+		Files:  r.files,
 		Sender: r.sender,
 		Now:    func() time.Time { return r.now },
 		After:  time.After,
@@ -823,4 +847,60 @@ func tokensOf(registrations []push.Registration) []string {
 		tokens = append(tokens, registration.Token)
 	}
 	return tokens
+}
+
+func TestSetServiceAccountFile_ReadsTheChosenFileAndSavesItLikeTheTextWould(t *testing.T) {
+	r := newRig(t)
+	ctx := t.Context()
+
+	require.NoError(t, r.service.SetServiceAccountFile(ctx, r.pick("/picked/key.json", serviceAccountJSON(t, "demo-project"))))
+
+	snapshot, err := r.service.Snapshot(ctx)
+	require.NoError(t, err)
+	require.True(t, snapshot.HasKey)
+	require.Equal(t, "demo-project", snapshot.ProjectID)
+	require.Equal(t, push.MaxServiceAccountBytes+1, r.files.limit)
+}
+
+func TestSetSettingsFile_ReadsTheChosenFileAndSavesItLikeTheTextWould(t *testing.T) {
+	r := newRig(t)
+	ctx := t.Context()
+
+	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	require.NoError(t, r.service.SetSettingsFile(ctx, r.pick("/picked/google-services.json", googleServicesJSON(t, "demo-project", demoPackage))))
+	require.NoError(t, r.service.SetEnabled(ctx, true))
+
+	snapshot, err := r.service.Snapshot(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, snapshot.Settings)
+	require.Equal(t, "demo-project", snapshot.Settings.ProjectID)
+}
+
+func TestFileSetters_AFileThatCannotBeReadIsOneSentenceAndChangesNothing(t *testing.T) {
+	r := newRig(t)
+	ctx := t.Context()
+
+	for name, set := range map[string]func(string) error{
+		"key":      func(path string) error { return r.service.SetServiceAccountFile(ctx, path) },
+		"settings": func(path string) error { return r.service.SetSettingsFile(ctx, path) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var refused *domain.ConflictError
+			require.ErrorAs(t, set("/picked/gone.json"), &refused)
+			require.Equal(t, "That file could not be read.", refused.Reason)
+		})
+	}
+	snapshot, err := r.service.Snapshot(ctx)
+	require.NoError(t, err)
+	require.False(t, snapshot.HasKey)
+	require.Nil(t, snapshot.Settings)
+}
+
+func TestFileSetters_AFileOverTheLimitIsRefusedAsTooBig(t *testing.T) {
+	r := newRig(t)
+	big := bytes.Repeat([]byte("x"), push.MaxServiceAccountBytes+1)
+
+	var refused *domain.ConflictError
+	require.ErrorAs(t, r.service.SetServiceAccountFile(t.Context(), r.pick("/picked/big.json", big)), &refused)
+	require.Equal(t, "That file is too big to be a Firebase service account key.", refused.Reason)
 }

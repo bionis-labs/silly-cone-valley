@@ -2,17 +2,13 @@ import { messageOf, setPush, setPushServiceAccount, setPushSettings, testPush } 
 import { announce, h } from "../dom.ts";
 import { pushRows } from "../pushmodel.ts";
 import type { Store } from "../store.ts";
+import { openFilePicker } from "./folderpicker.ts";
 import { fact } from "./settingsfact.ts";
 import { switchSetting } from "./ui.ts";
 
-const MAX_FILE_BYTES = 64 * 1024;
-
-const TOO_BIG = "That file is over 64 KiB.";
-const UNREADABLE = "That file could not be read.";
-
 const sentText = (sent: number) => `Sent to ${sent} ${sent === 1 ? "phone" : "phones"}.`;
 
-type FileSend = (text: string) => Promise<unknown>;
+type FileSend = (path: string) => Promise<unknown>;
 
 function showProblem(node: HTMLElement, text: string) {
   node.textContent = text;
@@ -67,29 +63,17 @@ export function createPushSection(store: Store): { node: HTMLElement; render: ()
 
   function filePicker(id: string, label: string, send: FileSend): HTMLElement {
     const problem = h("p", { class: "field-error", id: `${id}-problem`, role: "alert", hidden: true });
-    const input = h("input", { type: "file", id, accept: ".json,application/json", hidden: true, onchange: () => void chosen() }) as HTMLInputElement;
-    const open = h("button", { type: "button", id: `${id}-open`, "aria-describedby": problem.id, onclick: () => input.click() }, label);
+    const open = h("button", { type: "button", id: `${id}-open`, "aria-describedby": problem.id, "aria-haspopup": "dialog", onclick: () => void chosen() }, label);
 
     async function chosen() {
-      const file = input.files?.[0];
-      input.value = "";
+      if (busy) return;
       showProblem(problem, "");
-      if (file === undefined || busy) return;
-      if (file.size > MAX_FILE_BYTES) {
-        showProblem(problem, TOO_BIG);
-        return;
-      }
-      let text: string;
-      try {
-        text = await file.text();
-      } catch {
-        showProblem(problem, UNREADABLE);
-        return;
-      }
+      const picked = (await openFilePicker("", open, true))?.[0]?.path;
+      if (picked === undefined || picked === null || busy) return;
       busy = true;
       render();
       try {
-        await send(text);
+        await send(picked);
         await store.refreshPush();
       } catch (error) {
         showProblem(problem, messageOf(error));
@@ -99,7 +83,7 @@ export function createPushSection(store: Store): { node: HTMLElement; render: ()
       }
     }
 
-    return h("div", { class: "actions" }, open, input, problem);
+    return h("div", { class: "actions" }, open, problem);
   }
 
   function build() {

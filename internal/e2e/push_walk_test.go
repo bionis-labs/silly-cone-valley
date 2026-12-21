@@ -130,7 +130,9 @@ func pushGoogleServicesText(t *testing.T) string {
 
 func fileCommand(t *testing.T, text string) string {
 	t.Helper()
-	data, err := json.Marshal(map[string]string{"json": text})
+	path := filepath.Join(t.TempDir(), "picked.json")
+	require.NoError(t, os.WriteFile(path, []byte(text), 0o600))
+	data, err := json.Marshal(map[string]string{"path": path})
 	require.NoError(t, err)
 	return string(data)
 }

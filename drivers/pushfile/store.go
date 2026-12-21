@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -122,6 +123,29 @@ func (s *Store) WriteServiceAccount(ctx context.Context, data []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.write(ctx, accountName, data)
+}
+
+func (s *Store) ReadPicked(ctx context.Context, path string, limit int) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !filepath.IsAbs(path) {
+		return nil, push.ErrFileUnreadable
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, push.ErrFileUnreadable
+	}
+	opened, err := os.Open(path)
+	if err != nil {
+		return nil, push.ErrFileUnreadable
+	}
+	defer opened.Close()
+	data, err := io.ReadAll(io.LimitReader(opened, int64(limit)))
+	if err != nil {
+		return nil, push.ErrFileUnreadable
+	}
+	return data, nil
 }
 
 func (s *Store) read(ctx context.Context, name string, limit int64) ([]byte, bool, error) {

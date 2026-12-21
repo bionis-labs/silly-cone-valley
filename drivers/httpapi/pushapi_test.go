@@ -10,6 +10,8 @@ import (
 	"encoding/pem"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -90,6 +92,7 @@ func newPushRig(keys *phones.Service, opts *httpapi.Options) *pushRig {
 		Prefs:  opts.NotifyPrefs,
 		Paired: keys,
 		Store:  rig.memory,
+		Files:  pushDisk{},
 		Sender: rig.sends,
 		Now:    time.Now,
 		After:  time.After,
@@ -161,8 +164,22 @@ func (h *harness) pushCommand(t *testing.T, kind, payload string) *http.Response
 	return h.command(t, fmt.Sprintf("push-%d", h.keys), fmt.Sprintf(`{"type":%q,"payload":%s}`, kind, payload))
 }
 
-func fileBody(text string) string {
-	encoded, _ := json.Marshal(map[string]string{"json": text})
+type pushDisk struct{}
+
+func (pushDisk) ReadPicked(_ context.Context, path string, limit int) ([]byte, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, push.ErrFileUnreadable
+	}
+	return data[:min(len(data), limit)], nil
+}
+
+func fileBody(t *testing.T, text string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "picked.json")
+	require.NoError(t, os.WriteFile(path, []byte(text), 0o600))
+	encoded, err := json.Marshal(map[string]string{"path": path})
+	require.NoError(t, err)
 	return string(encoded)
 }
 
@@ -195,8 +212,8 @@ func TestPush_TheOwnerSetsItUpWithTwoFilesAndTheKeyNeverComesBack(t *testing.T) 
 		body.Write(raw.Bytes())
 	}
 
-	collect(h.pushCommand(t, "push.set_service_account", fileBody(keyText)))
-	collect(h.pushCommand(t, "push.set_settings", fileBody(pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))))
+	collect(h.pushCommand(t, "push.set_service_account", fileBody(t, keyText)))
+	collect(h.pushCommand(t, "push.set_settings", fileBody(t, pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))))
 	collect(h.pushCommand(t, "push.set", `{"enabled":true}`))
 	shape, raw := h.pushSnapshot(t)
 	body.WriteString(raw)
@@ -217,8 +234,8 @@ func TestPush_TheSettingsAreHandedOutOnlyWhileTheSwitchIsOn(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	keyText, _ := pushKeyFile(t, "demo-project")
-	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_service_account", fileBody(keyText)).StatusCode)
-	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_service_account", fileBody(t, keyText)).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(t, pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
 
 	off, _ := h.pushSnapshot(t)
 	require.Nil(t, off.Settings)
@@ -232,16 +249,18 @@ func TestPush_ABadFileOrAnotherProjectIsRefusedInOneSentenceAndChangesNothing(t 
 	h := start(t)
 	h.login(t)
 	keyText, _ := pushKeyFile(t, "demo-project")
-	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_service_account", fileBody(keyText)).StatusCode)
-	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_service_account", fileBody(t, keyText)).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(t, pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
 	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set", `{"enabled":true}`).StatusCode)
 	otherKey, _ := pushKeyFile(t, "other-project")
 
 	for name, c := range map[string]struct{ kind, payload, message string }{
-		"not a key":        {"push.set_service_account", fileBody("hello"), "That is not a Firebase service account key file."},
-		"another project":  {"push.set_service_account", fileBody(otherKey), "The key is for the project other-project, the app settings are for"},
-		"another app":      {"push.set_settings", fileBody(pushGoogleServices(t, "demo-project", "com.example.other")), "That is not a google-services.json file for the app com.bionislabs.scvmobile."},
-		"settings project": {"push.set_settings", fileBody(pushGoogleServices(t, "other-project", "com.bionislabs.scvmobile")), "The app settings are for the project other-project, the key is for demo-project."},
+		"missing file":     {"push.set_service_account", `{"path":"/nonexistent/folder/key.json"}`, "That file could not be read."},
+		"missing settings": {"push.set_settings", `{"path":"/nonexistent/folder/google-services.json"}`, "That file could not be read."},
+		"not a key":        {"push.set_service_account", fileBody(t, "hello"), "That is not a Firebase service account key file."},
+		"another project":  {"push.set_service_account", fileBody(t, otherKey), "The key is for the project other-project, the app settings are for"},
+		"another app":      {"push.set_settings", fileBody(t, pushGoogleServices(t, "demo-project", "com.example.other")), "That is not a google-services.json file for the app com.bionislabs.scvmobile."},
+		"settings project": {"push.set_settings", fileBody(t, pushGoogleServices(t, "other-project", "com.bionislabs.scvmobile")), "The app settings are for the project other-project, the key is for demo-project."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			failed := h.errorOf(t, h.pushCommand(t, c.kind, c.payload), http.StatusConflict)
@@ -292,8 +311,8 @@ func TestPush_TheTestButtonAnswersHowManyPhonesGotIt(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	keyText, _ := pushKeyFile(t, "demo-project")
-	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_service_account", fileBody(keyText)).StatusCode)
-	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_service_account", fileBody(t, keyText)).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(t, pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
 	h.seedKeys(t, h.authorizedLine(t))
 	fingerprint := h.pairedPhones(t).Phones[0].Fingerprint
 	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.register", fmt.Sprintf(`{"token":"device-token","remote":"remote-1","phone":%q}`, fingerprint)).StatusCode)

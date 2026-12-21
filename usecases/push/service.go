@@ -51,6 +51,12 @@ type Store interface {
 	WriteServiceAccount(ctx context.Context, data []byte) error
 }
 
+type Files interface {
+	ReadPicked(ctx context.Context, path string, limit int) ([]byte, error)
+}
+
+var ErrFileUnreadable = errors.New("push: the chosen file cannot be read")
+
 type Sender interface {
 	Send(ctx context.Context, message domain.PushMessage) error
 }
@@ -68,6 +74,7 @@ type Deps struct {
 	Prefs  Prefs
 	Paired Paired
 	Store  Store
+	Files  Files
 	Sender Sender
 	Now    func() time.Time
 	After  func(time.Duration) <-chan time.Time
@@ -369,6 +376,33 @@ func (s *Service) SetServiceAccount(ctx context.Context, data []byte) error {
 		return fmt.Errorf("push: save the key: %w", err)
 	}
 	return nil
+}
+
+func (s *Service) SetServiceAccountFile(ctx context.Context, path string) error {
+	data, err := s.readPicked(ctx, path)
+	if err != nil {
+		return err
+	}
+	return s.SetServiceAccount(ctx, data)
+}
+
+func (s *Service) SetSettingsFile(ctx context.Context, path string) error {
+	data, err := s.readPicked(ctx, path)
+	if err != nil {
+		return err
+	}
+	return s.SetSettings(ctx, data)
+}
+
+func (s *Service) readPicked(ctx context.Context, path string) ([]byte, error) {
+	data, err := s.deps.Files.ReadPicked(ctx, path, MaxServiceAccountBytes+1)
+	if errors.Is(err, ErrFileUnreadable) {
+		return nil, refusal("That file could not be read.")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("push: read the chosen file: %w", err)
+	}
+	return data, nil
 }
 
 func parseAccount(data []byte) (domain.ServiceAccount, error) {

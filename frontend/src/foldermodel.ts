@@ -26,6 +26,8 @@ export const fileWords = {
   hidden: "Show hidden items",
   files: "Files",
   attachFolder: "Attach this folder",
+  headingOne: "Choose a file",
+  chooseOne: "Choose",
 } as const;
 
 export const attachLabel = (count: number): string => (count === 0 ? "Attach" : `Attach ${plural(count, "file", "files")}`);
