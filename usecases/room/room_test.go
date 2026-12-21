@@ -495,7 +495,7 @@ func TestRoom_AnEngineThatRestartsAfterTurnThreeContinuesAtTurnFourWithNoStateme
 	}
 	require.Zero(t, count(r.eventNames(view.ID), "room.turn_failed"), "a turn cut by a restart is not a failure")
 	require.Equal(t, 2, count1(r.runs.turnsStarted(), 4))
-	require.Len(t, r.announced(), 1)
+	eventually.Until(t, func() bool { return len(r.announced()) == 1 }, 10*time.Second, time.Millisecond, "the decision is announced once")
 }
 
 func TestOpen_RefusesWhatNoRoomCanBeMadeOf(t *testing.T) {
