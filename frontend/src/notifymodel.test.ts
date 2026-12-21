@@ -124,14 +124,14 @@ test("a link to something with an odd id decodes back to that id", () => {
   const odd = "id with space/and slash+plus:é";
   const store = new Store();
   const wireCase = wire[2];
-  store.load(wireCase.desk as Desk, null, { board: { tasks: [{ id: odd, attention: "blocked", state: "active", goal_id: "", waiting_needs_you: false, attempts: 0 }], hires: [] } as unknown as Board, usage: {} as never, goals: [], rooms: { as_of_seq: 0, rooms: [] } });
+  store.load(wireCase.desk as Desk, null, { board: { projects: [], tasks: [{ id: odd, attention: "blocked", state: "active", goal_id: "", waiting_needs_you: false, attempts: 0 }], hires: [] } as unknown as Board, usage: {} as never, goals: [], rooms: { as_of_seq: 0, rooms: [] } });
   const [need] = needsOf(store);
   assert.deepEqual(parse(need.href), { name: "task", id: odd });
 });
 
 function load(store: Store, fixture: WireCase) {
   store.setPersonas(fixture.roster.personas as Persona[]);
-  store.load(fixture.desk as Desk, null, { board: fixture.board as Board, usage: {} as never, goals: fixture.goals.goals as Goal[], rooms: { as_of_seq: 0, rooms: fixture.rooms.rooms as Room[] } });
+  store.load(fixture.desk as Desk, null, { board: { projects: [], ...(fixture.board as object) } as Board, usage: {} as never, goals: fixture.goals.goals as Goal[], rooms: { as_of_seq: 0, rooms: fixture.rooms.rooms as Room[] } });
   store.asks = parseAskList(fixture.asks);
   store.confirmations = parseConfirmationList(fixture.confirmations);
 }

@@ -575,3 +575,18 @@ test("a project's root changing reads the board again, the way every project eve
   await pause(250);
   assert.ok(fetches.some((path) => path.endsWith("/snapshot/board")));
 });
+
+test("projects are kept in alphabetical order, whether the board is loaded or refreshed", async () => {
+  const names = (store: Store) => store.board?.projects.map((project) => project.name);
+  const root = rootAt("/r", "main");
+  const projects = ["solaz", "properfee", "_ops", "Centinela", "portfolio"].map((name) => projectAt(name, name, root));
+  const store = new Store();
+  store.load(desk(false), null, { board: { as_of_seq: 1, projects, tasks: [] }, usage: {} as never, goals: [] });
+  assert.deepEqual(names(store), ["_ops", "Centinela", "portfolio", "properfee", "solaz"]);
+
+  const waiting = slowFetch();
+  const refreshed = store.refreshBoard();
+  waiting[0].resolve({ as_of_seq: 2, projects: [projectAt("b", "beta", root), projectAt("a", "Alpha", root)], tasks: [] });
+  await refreshed;
+  assert.deepEqual(names(store), ["Alpha", "beta"]);
+});
