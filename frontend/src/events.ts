@@ -32,6 +32,8 @@ const shapes = {
   "ask.delivered": { ask_id: "string", run_id: "string", route: "string", persona_id: "string" },
   "share.added": { share_id: "string", persona_id: "string", run_id: "string", task_id: "string", title: "string", note: "string", files: "share_files" },
   "share.removed": { share_id: "string" },
+  "need.snoozed": { key: "string", until: "string" },
+  "need.woken": { key: "string" },
   "progress.set": { persona_id: "string", run_id: "string", task_id: "string", items: "progress_items" },
   "confirmation.requested": { confirmation_id: "string", command: "string", persona_id: "string", approval_id: "string" },
   "confirmation.decided": { confirmation_id: "string", decision: "string" },

@@ -409,7 +409,7 @@ type CommandType =
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
   | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "push.set" | "push.set_service_account" | "push.set_settings" | "push.register" | "push.test" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.amend" | "goal.approve_amendment" | "goal.reject_amendment" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
-  | "ask.answer" | "ask.dismiss" | "confirmation.decide"
+  | "ask.answer" | "ask.dismiss" | "confirmation.decide" | "need.snooze" | "need.wake"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
 
 export type Guarded<T> = { kind: "done"; result: T } | { kind: "confirm"; confirmation: Confirmation };
@@ -499,6 +499,15 @@ export async function fetchSharedText(url: string): Promise<string> {
 export const removeShare = async (shareId: string, key?: string): Promise<Share | null> => parseShare(await command<unknown>("share.remove", { share_id: shareId }, key));
 
 export const saveShareFile = async (shareId: string, n: number): Promise<string> => (await command<{ name: string }>("share.save", { share_id: shareId, n })).name;
+
+export type SnoozeChoice = "hour" | "four_hours" | "tomorrow";
+export type SnoozeList = { as_of_seq: number; snoozes: { key: string; until: string }[] };
+
+export const fetchSnoozes = async (): Promise<SnoozeList> => (await send("/api/v1/snapshot/snoozes")).json();
+
+export const snoozeNeed = (key: string, choice: SnoozeChoice, asked?: string) => command<unknown>("need.snooze", { key, for: choice }, asked);
+
+export const wakeNeed = (key: string, asked?: string) => command<unknown>("need.wake", { key }, asked);
 
 export const answerAsk = async (payload: AnswerPayload, key?: string): Promise<Ask | null> => parseAsk(await command<unknown>("ask.answer", payload, key));
 

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import type { Board, Desk, Goal, Room, Task } from "./api.ts";
 import { floorOf } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
 import { projectAt, room, rootAt } from "./testing/floorkit.ts";
 import { decodeEvent } from "./events.ts";
+import { parseAsk } from "./askmodel.ts";
+import { unconfirmedCards } from "./confirmmodel.ts";
 import { Store } from "./store.ts";
+import { approval, goal as goalOf, run as runOf, task as taskOf } from "./testing/floorkit.ts";
 
 const at = "2026-11-26T12:00:00Z";
 const event = (type: string, data: object, seq = 1) => {
@@ -58,7 +62,10 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 
+const opened: Store[] = [];
+
 afterEach(() => {
+  for (const store of opened.splice(0)) store.close();
   (globalThis as { window?: unknown }).window = realWindow;
   globalThis.fetch = realFetch;
 });
@@ -589,4 +596,152 @@ test("projects are kept in alphabetical order, whether the board is loaded or re
   waiting[0].resolve({ as_of_seq: 2, projects: [projectAt("b", "beta", root), projectAt("a", "Alpha", root)], tasks: [] });
   await refreshed;
   assert.deepEqual(names(store), ["Alpha", "beta"]);
+});
+
+const askWire = JSON.parse(readFileSync(new URL("./testdata/asks_wire.json", import.meta.url), "utf8")) as { open: Record<string, unknown>[] };
+const noon = Date.parse("2026-12-21T12:00:00Z");
+const hourLater = "2026-12-21T13:00:00Z";
+
+function needy(): { store: Store; clock: { now: number } } {
+  const clock = { now: noon };
+  const ask = parseAsk(askWire.open[0]);
+  assert.ok(ask);
+  const store = new Store();
+  opened.push(store);
+  store.now = () => clock.now;
+  store.setPersonas([{ id: "erlich", name: "Erlich", role: "host" }]);
+  store.load(
+    { ...desk(false), runs: [runOf("r1", "erlich", { approvals: [approval("a1")] })] },
+    null,
+    {
+      board: { ...board([taskOf("t1", { attention: "blocked" })]), hires: [{ role: "qa", reason: "x", tasks: [{ id: "t1", title: "Task t1" }], candidates: [] }] },
+      usage: {} as never,
+      goals: [goalOf("g1", { state: "ready_to_ship" })],
+    },
+  );
+  store.asks = { asOfSeq: 1, open: [ask], recent: [] };
+  return { store, clock };
+}
+
+const snoozed = (key: string, until = hourLater) => event("need.snoozed", { key, until });
+
+test("every kind of need the owner can snooze is counted before, and one fewer once it is snoozed", () => {
+  const keys = ["approval:a1", `ask:${parseAsk(askWire.open[0])?.id}`, "goal:g1:ship", "task:t1", "hire:qa"];
+  const { store } = needy();
+  assert.equal(store.attentionCount, 5);
+
+  for (const key of keys) {
+    const { store } = needy();
+    store.ingest(snoozed(key));
+    assert.equal(store.attentionCount, 4, key);
+    assert.equal(store.isSnoozed(key), true, key);
+  }
+  const { store: all } = needy();
+  for (const key of keys) all.ingest(snoozed(key));
+  assert.deepEqual([all.openCards, all.asksWaiting, all.goalsWaiting, all.tasksWaiting, all.hiresWaiting].map((list) => list.length), [0, 0, 0, 0, 0]);
+  assert.equal(all.waitingCount, 0);
+});
+
+test("a need.woken event brings the need back", () => {
+  const { store } = needy();
+  store.ingest(snoozed("approval:a1"));
+  assert.equal(store.openCards.length, 0);
+
+  store.ingest(event("need.woken", { key: "approval:a1" }, 2));
+
+  assert.deepEqual(store.openCards.map(({ approval: card }) => card.id), ["a1"]);
+  assert.equal(store.attentionCount, 5);
+});
+
+test("a snoozed need returns by itself when the clock passes its time, and the page is told", async () => {
+  const { store, clock } = needy();
+  let changes = 0;
+  store.subscribe(() => (changes += 1));
+  store.ingest(event("need.snoozed", { key: "task:t1", until: new Date(noon + 40).toISOString() }));
+  assert.equal(store.tasksWaiting.length, 0);
+  const before = changes;
+
+  clock.now = noon + 80;
+  await pause(120);
+
+  assert.ok(changes > before, "the timer asked the page to draw again");
+  assert.deepEqual(store.tasksWaiting.map((t) => t.id), ["t1"]);
+});
+
+test("closing the store cancels the wake timer", async () => {
+  const { store, clock } = needy();
+  store.ingest(event("need.snoozed", { key: "task:t1", until: new Date(noon + 40).toISOString() }));
+  let changes = 0;
+  store.subscribe(() => (changes += 1));
+
+  store.close();
+  clock.now = noon + 80;
+  await pause(120);
+
+  assert.equal(changes, 0);
+});
+
+test("the snoozed list holds the needs that are still there, with their wake time, and drops one whose need ended", () => {
+  const { store } = needy();
+  store.ingest(snoozed("approval:a1"));
+  store.ingest(snoozed("hire:qa", "2026-12-21T16:00:00Z"));
+  store.ingest(snoozed("task:gone"));
+
+  assert.deepEqual(store.snoozedNeeds.map(({ need, until }) => [need.key, until]), [["approval:a1", hourLater], ["hire:qa", "2026-12-21T16:00:00Z"]]);
+
+  store.load({ ...desk(false), runs: [] }, null, { board: { ...board([taskOf("t1", { attention: "blocked" })]), hires: [] }, usage: {} as never, goals: [] });
+  assert.deepEqual(store.snoozedNeeds, []);
+});
+
+test("an expired snooze is not listed", () => {
+  const { store, clock } = needy();
+  store.ingest(snoozed("approval:a1"));
+
+  clock.now = Date.parse(hourLater);
+
+  assert.deepEqual(store.snoozedNeeds, []);
+  assert.equal(store.openCards.length, 1);
+});
+
+test("a task whose war room needs the owner is snoozed under the room, not under the task", () => {
+  const { store } = needy();
+  const waiting = taskOf("t2", { state: "changes_requested", attempts: 2, waiting: "needs you", waiting_needs_you: true });
+  store.board = { ...board([waiting]), hires: [] };
+  store.rooms = [room("rm1", { state: "escalated", task_id: "t2", attempt: 2 })];
+  assert.deepEqual(store.tasksWaiting.map((t) => t.id), ["t2"]);
+
+  store.ingest(snoozed("task:t2"));
+  assert.deepEqual(store.tasksWaiting.map((t) => t.id), ["t2"], "the task key does not hide a task that needs its room");
+
+  store.ingest(snoozed("room:rm1"));
+  assert.deepEqual(store.tasksWaiting, []);
+  assert.deepEqual(store.snoozedNeeds.map(({ need }) => need.key), ["room:rm1"]);
+});
+
+test("a confirmation snoozed with its card keeps the card hidden", () => {
+  const { store } = needy();
+  store.confirmations = { asOfSeq: 1, open: [{ id: "c1", approvalId: "a1", personaId: "erlich", command: "", state: "open" } as never], recent: [] };
+  const shown = () => unconfirmedCards(store.openCards, store.openConfirmations).length;
+  assert.equal(shown(), 0, "the confirmation stands for the card");
+
+  store.ingest(snoozed("confirmation:c1"));
+
+  assert.equal(store.openConfirmations.length, 0);
+  assert.equal(shown(), 0);
+  assert.deepEqual(store.snoozedNeeds.map(({ need }) => need.key), ["confirmation:c1"]);
+});
+
+test("a snapshot of the snoozes replaces the held ones, but an event newer than the snapshot wins", async () => {
+  const { store } = needy();
+  store.ingest(snoozed("approval:a1"));
+  let answer: { as_of_seq: number; snoozes: { key: string; until: string }[] } = { as_of_seq: 10, snoozes: [{ key: "hire:qa", until: hourLater }] };
+  globalThis.fetch = (async () => new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+
+  await store.refreshSnoozes();
+  assert.deepEqual([...store.snoozes.keys()], ["hire:qa"]);
+
+  store.ingest(event("need.snoozed", { key: "task:t1", until: hourLater }, 12));
+  answer = { as_of_seq: 11, snoozes: [{ key: "hire:qa", until: hourLater }] };
+  await store.refreshSnoozes();
+  assert.deepEqual([...store.snoozes.keys()].sort(), ["hire:qa", "task:t1"]);
 });

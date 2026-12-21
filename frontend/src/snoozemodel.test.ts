@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { hides, nextWakeMs, snoozeChoices, wakeLine } from "./snoozemodel.ts";
+
+const at = (iso: string) => Date.parse(iso);
+
+test("a snoozed need is hidden until the instant it wakes and not at it", () => {
+  const snoozes = new Map([["approval:a1", "2026-12-21T16:00:00Z"]]);
+
+  assert.equal(hides(snoozes, "approval:a1", at("2026-12-21T15:59:59.999Z")), true);
+  assert.equal(hides(snoozes, "approval:a1", at("2026-12-21T16:00:00Z")), false);
+  assert.equal(hides(snoozes, "approval:a1", at("2026-12-21T16:00:01Z")), false);
+  assert.equal(hides(snoozes, "ask:other", at("2026-12-21T15:00:00Z")), false);
+});
+
+test("a snooze row with a time that cannot be read hides nothing", () => {
+  assert.equal(hides(new Map([["ask:a", "soon"]]), "ask:a", 0), false);
+});
+
+test("the next wake is the nearest instant still ahead, and nothing when every row is over", () => {
+  const snoozes = new Map([
+    ["approval:old", "2026-12-21T10:00:00Z"],
+    ["ask:later", "2026-12-21T18:00:00Z"],
+    ["task:soon", "2026-12-21T16:30:00Z"],
+  ]);
+
+  assert.equal(nextWakeMs(snoozes, at("2026-12-21T16:00:00Z")), at("2026-12-21T16:30:00Z"));
+  assert.equal(nextWakeMs(snoozes, at("2026-12-21T16:30:00Z")), at("2026-12-21T18:00:00Z"));
+  assert.equal(nextWakeMs(snoozes, at("2026-12-21T18:00:00Z")), null);
+  assert.equal(nextWakeMs(new Map(), 0), null);
+});
+
+test("the wake line names the clock time, and the day when it is not today", () => {
+  const now = new Date(2026, 11, 21, 12, 0);
+
+  assert.equal(wakeLine(new Date(2026, 11, 21, 14, 30).toISOString(), now), "Wakes at 14:30");
+  assert.equal(wakeLine(new Date(2026, 11, 22, 9, 0).toISOString(), now), "Wakes tomorrow at 09:00");
+});
+
+test("the choices are one hour, four hours and tomorrow", () => {
+  assert.deepEqual(snoozeChoices, [
+    { choice: "hour", label: "1 hour" },
+    { choice: "four_hours", label: "4 hours" },
+    { choice: "tomorrow", label: "Tomorrow" },
+  ]);
+});

@@ -1,4 +1,4 @@
-import type { Lane, Room } from "./api.ts";
+import type { Lane, Room, Task } from "./api.ts";
 import { blockedRuntimeNeed } from "./runtimemodel.ts";
 import { needText } from "./askmodel.ts";
 import { standalone, unconfirmedCards } from "./confirmmodel.ts";
@@ -67,6 +67,14 @@ const directionControls = /[\u200e\u200f\u061c\u2028\u2029\u202a-\u202e\u2066-\u
 
 const warRoom = "A war room could not settle and is waiting for you.";
 
+const escalatedRoomOf = (task: Pick<Task, "id" | "attempts" | "attention" | "waiting_needs_you">, rooms: readonly Room[]): Room | undefined =>
+  task.attention === "" && task.waiting_needs_you ? rooms.find((candidate) => candidate.task_id === task.id && candidate.attempt === task.attempts && candidate.state === "escalated") : undefined;
+
+export const taskNeedKey = (task: Pick<Task, "id" | "attempts" | "attention" | "waiting_needs_you">, rooms: readonly Room[]): string => {
+  const room = escalatedRoomOf(task, rooms);
+  return room === undefined ? `task:${task.id}` : `room:${room.id}`;
+};
+
 function taskDetail(task: { attention: string; waiting_needs_you: boolean }): string {
   if (task.attention === "blocked") return "A task is blocked.";
   if (task.attention === "frozen") return "A task was stopped and frozen.";
@@ -96,7 +104,7 @@ export function needsOf(source: Source): Need[] {
     else if (need.kind === "cancel_open") needs.push({ key: `goal:${goal.id}:cancel_open`, kind: "task", detail: "A cancelled goal still has open tasks.", href });
   }
   for (const task of source.tasksWaiting) {
-    const room = task.attention === "" && task.waiting_needs_you ? (source.rooms ?? []).find((candidate) => candidate.task_id === task.id && candidate.attempt === task.attempts && candidate.state === "escalated") : undefined;
+    const room = escalatedRoomOf(task, source.rooms ?? []);
     if (room !== undefined) needs.push({ key: `room:${room.id}`, kind: "room", detail: warRoom, href: hrefOf.room(room.id) });
     else needs.push({ key: `task:${task.id}`, kind: "task", detail: taskDetail(task), href: hrefOf.task(task.id) });
   }

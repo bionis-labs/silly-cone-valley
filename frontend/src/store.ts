@@ -1,4 +1,4 @@
-import { fetchShares, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type Task, type Usage } from "./api.ts";
+import { fetchShares, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type Task, type Usage } from "./api.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { PushView } from "./pushmodel.ts";
 import { sharedOfTask, type Share } from "./sharemodel.ts";
@@ -19,6 +19,8 @@ import { Latest } from "./snapshot.ts";
 import { goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestions, withTitle } from "./teammodel.ts";
 import type { Look } from "./voxel.js";
 import type { SetupFacts } from "./firstrunmodel.ts";
+import { needsOf, taskNeedKey, type Need as NotifyNeed } from "./notifymodel.ts";
+import { hides, nextWakeMs } from "./snoozemodel.ts";
 import { orderConfirmations, unconfirmedCards, type Confirmation, type ConfirmationList } from "./confirmmodel.ts";
 
 const REFRESH_MS = 120;
@@ -84,6 +86,10 @@ export class Store {
   private asksTimer: number | undefined;
   private sharesTimer: number | undefined;
   shares: Share[] = [];
+  snoozes = new Map<string, string>();
+  private snoozeTimer: number | undefined;
+  private snoozeRequests = new Latest();
+  private snoozeEvents = new Map<string, { seq: number; until: string | null }>();
   private lookedUpAsks = new Map<string, Ask>();
   private askLookups = new Map<string, "loading" | "failed">();
   private boardTimer: number | undefined;
@@ -291,16 +297,28 @@ export class Store {
     return this.tasks.find((task) => task.run_id === runId && task.state === "active");
   }
 
-  get tasksWaiting(): Task[] {
+  private get rawTasksWaiting(): Task[] {
     return tasksNeedingYou(this.tasks);
   }
 
-  get roomsWaiting(): Room[] {
+  get tasksWaiting(): Task[] {
+    return this.rawTasksWaiting.filter((task) => !this.isSnoozed(taskNeedKey(task, this.rooms ?? [])));
+  }
+
+  private get rawRoomsWaiting(): Room[] {
     return roomsNeedingYou(this.rooms ?? []);
   }
 
-  get hiresWaiting(): HireNeed[] {
+  get roomsWaiting(): Room[] {
+    return this.rawRoomsWaiting.filter((room) => !this.isSnoozed(`room:${room.id}`));
+  }
+
+  private get rawHiresWaiting(): HireNeed[] {
     return this.board?.hires ?? [];
+  }
+
+  get hiresWaiting(): HireNeed[] {
+    return this.rawHiresWaiting.filter((hire) => !this.isSnoozed(`hire:${hire.role}`));
   }
 
   get waitingCount(): number {
@@ -319,9 +337,13 @@ export class Store {
     return this.openAsks.filter((ask) => !forOwner(ask));
   }
 
-  get asksWaiting(): Ask[] {
+  private get rawAsksWaiting(): Ask[] {
     const now = this.now();
     return this.ownerAsks.filter((ask) => isWaiting(ask, now));
+  }
+
+  get asksWaiting(): Ask[] {
+    return this.rawAsksWaiting.filter((ask) => !this.isSnoozed(`ask:${ask.id}`));
   }
 
   get pastDeadlineAsks(): Ask[] {
@@ -429,6 +451,72 @@ export class Store {
     }
   }
 
+  isSnoozed(key: string): boolean {
+    return hides(this.snoozes, key, this.now());
+  }
+
+  get snoozedNeeds(): { need: NotifyNeed; until: string }[] {
+    const now = this.now();
+    const needs = needsOf({
+      openCards: this.rawOpenCards,
+      openConfirmations: this.rawOpenConfirmations,
+      asksWaiting: this.rawAsksWaiting,
+      goalsWaiting: this.rawGoalsWaiting,
+      tasksWaiting: this.rawTasksWaiting,
+      roomsWaiting: this.rawRoomsWaiting,
+      hiresWaiting: this.rawHiresWaiting,
+      personaOf: (id) => this.personaOf(id),
+      rooms: this.rooms,
+      desk: null,
+    });
+    return needs.flatMap((need) => (hides(this.snoozes, need.key, now) ? [{ need, until: this.snoozes.get(need.key) ?? "" }] : []));
+  }
+
+  private snoozeEvent(event: { seq: number; type: "need.snoozed" | "need.woken"; data: { key: string; until?: string } }) {
+    const until = event.type === "need.snoozed" ? (event.data.until ?? null) : null;
+    this.snoozeEvents.set(event.data.key, { seq: event.seq, until });
+    this.holdSnooze(event.data.key, until);
+    this.armSnoozeTimer();
+    this.changed();
+  }
+
+  private holdSnooze(key: string, until: string | null) {
+    const held = new Map(this.snoozes);
+    if (until === null) held.delete(key);
+    else held.set(key, until);
+    this.snoozes = held;
+  }
+
+  async refreshSnoozes() {
+    const ticket = this.snoozeRequests.begin();
+    try {
+      const list = await fetchSnoozes();
+      if (!this.snoozeRequests.accept(ticket, list.as_of_seq)) return;
+      this.snoozes = new Map(list.snoozes.map(({ key, until }) => [key, until]));
+      for (const [key, heard] of this.snoozeEvents) if (heard.seq > list.as_of_seq) this.holdSnooze(key, heard.until);
+      this.armSnoozeTimer();
+      this.changed();
+    } catch {
+      return;
+    }
+  }
+
+  private armSnoozeTimer() {
+    window.clearTimeout(this.snoozeTimer);
+    this.snoozeTimer = undefined;
+    const wake = nextWakeMs(this.snoozes, this.now());
+    if (wake === null) return;
+    this.snoozeTimer = window.setTimeout(() => {
+      this.armSnoozeTimer();
+      this.changed();
+    }, wake - this.now());
+  }
+
+  close() {
+    window.clearTimeout(this.snoozeTimer);
+    this.snoozeTimer = undefined;
+  }
+
   roomById(id: string): Room | undefined {
     return this.rooms?.find((room) => room.id === id);
   }
@@ -450,8 +538,12 @@ export class Store {
     return this.waitingCount + this.blockedRuntimes.length;
   }
 
-  get openConfirmations(): Confirmation[] {
+  private get rawOpenConfirmations(): Confirmation[] {
     return orderConfirmations((this.confirmations?.open ?? []).filter((confirmation) => confirmation.state === "open"));
+  }
+
+  get openConfirmations(): Confirmation[] {
+    return this.rawOpenConfirmations.filter((confirmation) => !this.isSnoozed(`confirmation:${confirmation.id}`));
   }
 
   confirmationsOf(personaId: string): Confirmation[] {
@@ -507,8 +599,12 @@ export class Store {
     return this.roster.find((persona) => persona.role === "host")?.name ?? "The host";
   }
 
-  get goalsWaiting(): { goal: Goal; need: Need }[] {
+  private get rawGoalsWaiting(): { goal: Goal; need: Need }[] {
     return goalsNeedingYou(this.goals ?? [], this.tasks);
+  }
+
+  get goalsWaiting(): { goal: Goal; need: Need }[] {
+    return this.rawGoalsWaiting.filter(({ goal, need }) => !this.isSnoozed(`goal:${goal.id}:${need.kind}`));
   }
 
   onGoalActivity(listener: (goalId: string) => void): () => void {
@@ -610,10 +706,15 @@ export class Store {
     for (const run of this.history?.runs ?? []) if (run.state === "ended") this.pastRuns.set(run.id, run);
   }
 
-  get openCards() {
+  private get rawOpenCards() {
     return this.runs
       .flatMap((run) => run.approvals.map((approval) => ({ run, approval })))
       .sort((a, b) => Date.parse(a.approval.expires_at) - Date.parse(b.approval.expires_at));
+  }
+
+  get openCards() {
+    const hiddenBehindConfirmation = new Set(this.rawOpenConfirmations.filter((confirmation) => this.isSnoozed(`confirmation:${confirmation.id}`)).map((confirmation) => confirmation.approvalId));
+    return this.rawOpenCards.filter(({ approval }) => !this.isSnoozed(`approval:${approval.id}`) && !hiddenBehindConfirmation.has(approval.id));
   }
 
   liveTextOf(runId: string): string {
@@ -1021,6 +1122,7 @@ export class Store {
     if (event.type.startsWith("memory.")) return this.refreshProposalsSoon();
     if (event.type.startsWith("ask.")) return this.askEvent(event);
     if (event.type.startsWith("share.")) return this.shareEvent(event);
+    if (event.type === "need.snoozed" || event.type === "need.woken") return this.snoozeEvent(event);
     if (event.type.startsWith("confirmation.")) return this.refreshConfirmationsSoon();
     if (event.type === "progress.set") return this.ingestProgress(event);
     if (event.type === "owner.look_set") return this.setOwnerLook(event.data.look);
