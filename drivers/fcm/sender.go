@@ -33,7 +33,10 @@ const (
 	callTimeout = 20 * time.Second
 )
 
-var ErrTokenGone = domain.ErrPushTokenGone
+var (
+	ErrTokenGone         = domain.ErrPushTokenGone
+	ErrTokenUnregistered = domain.ErrPushTokenUnregistered
+)
 
 type classed struct {
 	message string
@@ -101,12 +104,12 @@ type fcmFailure struct {
 	} `json:"error"`
 }
 
-func (f fcmFailure) tokenGone() bool {
-	if f.Error.Status == "NOT_FOUND" {
+func (f fcmFailure) names(code string) bool {
+	if f.Error.Status == code {
 		return true
 	}
 	for _, detail := range f.Error.Details {
-		if detail.ErrorCode == "UNREGISTERED" {
+		if detail.ErrorCode == code {
 			return true
 		}
 	}
@@ -147,14 +150,21 @@ func (s *Sender) post(ctx context.Context, payload []byte) (int, error) {
 		return response.StatusCode, nil
 	}
 	var failure fcmFailure
-	if json.Unmarshal(reply, &failure) == nil && failure.tokenGone() {
-		return response.StatusCode, ErrTokenGone
+	if json.Unmarshal(reply, &failure) == nil {
+		switch {
+		case failure.names("UNREGISTERED"):
+			return response.StatusCode, ErrTokenUnregistered
+		case failure.names("SENDER_ID_MISMATCH"):
+			return response.StatusCode, classify(domain.ErrPushSenderMismatch, "fcm: send failed with status %d (SENDER_ID_MISMATCH)", response.StatusCode)
+		case failure.names("NOT_FOUND"):
+			return response.StatusCode, ErrTokenGone
+		}
 	}
-	failed := classify(nil, "fcm: send failed with status %d%s", response.StatusCode, wordAfter(failure.Error.Status))
+	class := error(nil)
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
-		failed = classify(domain.ErrPushKeyRejected, "fcm: send failed with status %d%s", response.StatusCode, wordAfter(failure.Error.Status))
+		class = domain.ErrPushKeyRejected
 	}
-	return response.StatusCode, failed
+	return response.StatusCode, classify(class, "fcm: send failed with status %d%s", response.StatusCode, wordAfter(failure.Error.Status))
 }
 
 func wordAfter(word string) string {

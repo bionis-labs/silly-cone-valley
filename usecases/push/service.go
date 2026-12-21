@@ -185,7 +185,7 @@ func (s *Service) retry(ctx context.Context, targets []Registration) {
 		if len(targets) == 0 || now.Sub(held.at) > retryFor {
 			continue
 		}
-		if out := s.deliver(ctx, targets, noticeMessage(held.notice)); out.sent == 0 && out.failed > 0 {
+		if out := s.deliverLogging(ctx, targets, noticeMessage(held.notice), false); out.sent == 0 && out.failed > 0 {
 			kept = append(kept, held)
 		}
 	}
@@ -238,10 +238,17 @@ type delivery struct {
 	failed      int
 	rejected    int
 	unreachable int
+	mismatched  int
+	expired     int
 	gone        []string
+	dropped     []string
 }
 
 func (s *Service) deliver(ctx context.Context, targets []Registration, build func(Registration) domain.PushMessage) delivery {
+	return s.deliverLogging(ctx, targets, build, true)
+}
+
+func (s *Service) deliverLogging(ctx context.Context, targets []Registration, build func(Registration) domain.PushMessage, logFailures bool) delivery {
 	var out delivery
 	for _, target := range targets {
 		attempt, cancel := context.WithTimeout(ctx, sendLimit)
@@ -250,29 +257,41 @@ func (s *Service) deliver(ctx context.Context, targets []Registration, build fun
 		switch {
 		case err == nil:
 			out.sent++
+		case errors.Is(err, domain.ErrPushTokenUnregistered):
+			out.dropped = append(out.dropped, target.Token)
+			out.expired++
 		case errors.Is(err, domain.ErrPushTokenGone):
 			out.gone = append(out.gone, target.Token)
 		default:
 			out.failed++
-			if errors.Is(err, domain.ErrPushKeyRejected) {
-				out.rejected++
+			out.count(err)
+			if logFailures {
+				s.deps.Log.WarnContext(ctx, "push: a message could not be sent", "error", err)
 			}
-			if errors.Is(err, domain.ErrPushUnreachable) {
-				out.unreachable++
-			}
-			s.deps.Log.WarnContext(ctx, "push: a message could not be sent", "error", err)
 		}
 	}
 	s.forget(ctx, out)
 	return out
 }
 
-func (s *Service) forget(ctx context.Context, out delivery) {
-	if len(out.gone) == 0 {
-		return
+func (d *delivery) count(err error) {
+	switch {
+	case errors.Is(err, domain.ErrPushKeyRejected):
+		d.rejected++
+	case errors.Is(err, domain.ErrPushUnreachable):
+		d.unreachable++
+	case errors.Is(err, domain.ErrPushSenderMismatch):
+		d.mismatched++
 	}
-	if out.sent == 0 {
-		s.deps.Log.WarnContext(ctx, "push: no message could be delivered and some tokens were reported gone, which points at the Firebase project, so every registration is kept")
+}
+
+func (s *Service) forget(ctx context.Context, out delivery) {
+	if len(out.gone) > 0 && out.sent == 0 {
+		s.deps.Log.WarnContext(ctx, "push: no message could be delivered and some tokens were reported gone, which points at the Firebase project, so those registrations are kept")
+		out.gone = nil
+	}
+	out.gone = append(out.gone, out.dropped...)
+	if len(out.gone) == 0 {
 		return
 	}
 	s.write.Lock()
@@ -461,12 +480,16 @@ func (s *Service) Test(ctx context.Context) (int, error) {
 
 func (d delivery) sentence() string {
 	switch {
+	case d.mismatched > 0:
+		return "Restart the phone app so it uses the new project."
 	case d.rejected > 0:
 		return "Firebase rejected the service account key."
 	case d.unreachable > 0:
 		return "Firebase could not be reached."
 	case d.failed > 0:
 		return "Firebase did not accept the push, the engine log says why."
+	case d.expired > 0 && len(d.gone) == 0:
+		return "The phone's push token expired, open the phone app so it registers again."
 	}
 	return "Firebase does not know this phone, check that the app settings and the key are from the same project."
 }

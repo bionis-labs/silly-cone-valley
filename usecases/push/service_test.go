@@ -326,6 +326,33 @@ func TestRun_DropsATokenTheSenderReportsGone(t *testing.T) {
 	require.Len(t, r.sender.messages(), 1)
 }
 
+func TestRun_ASingleRegisteredPhoneWhoseTokenIsUnregisteredIsDroppedAndNotTriedAgain(t *testing.T) {
+	r := newRig(t)
+	r.sender.fail["token-a"] = fmt.Errorf("send: %w", domain.ErrPushTokenUnregistered)
+	r.ready(phoneA)
+	r.look()
+
+	r.needs = []domain.Need{aNeed}
+	r.look()
+	r.look()
+
+	require.Empty(t, r.registrations())
+	require.Empty(t, r.sender.messages())
+	require.NotContains(t, r.logs.String(), "level=WARN")
+}
+
+func TestRun_ASingleRegisteredPhoneWhoseTokenIsABareNotFoundIsKept(t *testing.T) {
+	r := newRig(t)
+	r.sender.fail["token-a"] = domain.ErrPushTokenGone
+	r.ready(phoneA)
+	r.look()
+
+	r.needs = []domain.Need{aNeed}
+	r.look()
+
+	require.Equal(t, []string{"token-a"}, tokensOf(r.registrations()))
+}
+
 func TestRun_KeepsEveryTokenWhenEverySendOfAPassReportsGone(t *testing.T) {
 	r := newRig(t)
 	r.sender.fail["token-a"] = domain.ErrPushTokenGone
@@ -402,6 +429,21 @@ func TestRun_ANoticeEveryPhoneRefusedIsTriedAgainOnTheNextPass(t *testing.T) {
 	r.look()
 
 	require.Len(t, r.sender.messages(), 1, "delivered once it can be, and not again")
+}
+
+func TestRun_AFailingRetryLoopLogsTheFailureOnce(t *testing.T) {
+	r := newRig(t)
+	r.sender.fail["token-a"] = errors.New("fcm: send failed with status 500 (INTERNAL)")
+	r.ready(phoneA)
+	r.look()
+	r.needs = []domain.Need{aNeed}
+	r.look()
+	for range 20 {
+		r.now = r.now.Add(3 * time.Second)
+		r.look()
+	}
+
+	require.Equal(t, 1, strings.Count(r.logs.String(), "push: a message could not be sent"))
 }
 
 func TestRun_ANoticeSomePhonesGotIsNotSentAgain(t *testing.T) {
@@ -725,11 +767,14 @@ func TestTest_NamesTheClassOfTheFailureWhenNothingWasSent(t *testing.T) {
 	for name, c := range map[string]struct {
 		fail error
 		want string
+		kept int
 	}{
-		"key rejected": {fmt.Errorf("fcm: token request failed: %w", domain.ErrPushKeyRejected), "Firebase rejected the service account key."},
-		"unreachable":  {fmt.Errorf("fcm: send request: %w", domain.ErrPushUnreachable), "Firebase could not be reached."},
-		"other":        {errors.New("fcm: send failed with status 500 (INTERNAL)"), "Firebase did not accept the push, the engine log says why."},
-		"gone":         {domain.ErrPushTokenGone, "Firebase does not know this phone, check that the app settings and the key are from the same project."},
+		"key rejected": {fmt.Errorf("fcm: token request failed: %w", domain.ErrPushKeyRejected), "Firebase rejected the service account key.", 1},
+		"unreachable":  {fmt.Errorf("fcm: send request: %w", domain.ErrPushUnreachable), "Firebase could not be reached.", 1},
+		"other":        {errors.New("fcm: send failed with status 500 (INTERNAL)"), "Firebase did not accept the push, the engine log says why.", 1},
+		"gone":         {domain.ErrPushTokenGone, "Firebase does not know this phone, check that the app settings and the key are from the same project.", 1},
+		"mismatch":     {fmt.Errorf("fcm: send failed with status 403: %w", domain.ErrPushSenderMismatch), "Restart the phone app so it uses the new project.", 1},
+		"unregistered": {domain.ErrPushTokenUnregistered, "The phone's push token expired, open the phone app so it registers again.", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRig(t)
@@ -742,7 +787,7 @@ func TestTest_NamesTheClassOfTheFailureWhenNothingWasSent(t *testing.T) {
 			require.ErrorAs(t, err, &refused)
 			require.Equal(t, c.want, refused.Reason)
 			require.Zero(t, sent)
-			require.Len(t, r.registrations(), 1, "a refused test drops nothing")
+			require.Len(t, r.registrations(), c.kept)
 		})
 	}
 }

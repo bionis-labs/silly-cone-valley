@@ -163,10 +163,9 @@ func TestSender_ReusesTheAccessTokenUntilItExpires(t *testing.T) {
 	require.Equal(t, 3, g.tokenCalls)
 }
 
-func TestSender_MapsUnregisteredAndNotFoundToErrTokenGone(t *testing.T) {
+func TestSender_MapsUnregisteredToErrTokenUnregistered(t *testing.T) {
 	for name, body := range map[string]string{
 		"unregistered detail": `{"error":{"code":404,"status":"NOT_FOUND","details":[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError","errorCode":"UNREGISTERED"}]}}`,
-		"not found status":    `{"error":{"code":404,"message":"Requested entity was not found.","status":"NOT_FOUND"}}`,
 		"unregistered only":   `{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"errorCode":"UNREGISTERED"}]}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -176,7 +175,40 @@ func TestSender_MapsUnregisteredAndNotFoundToErrTokenGone(t *testing.T) {
 
 			err := g.sender().Send(context.Background(), demoMessage)
 
-			require.ErrorIs(t, err, fcm.ErrTokenGone)
+			require.ErrorIs(t, err, fcm.ErrTokenUnregistered)
+			require.NotErrorIs(t, err, fcm.ErrTokenGone)
+			require.Equal(t, 1, g.sendCalls)
+		})
+	}
+}
+
+func TestSender_MapsABareNotFoundToTheAmbiguousErrTokenGone(t *testing.T) {
+	g := newFakeGoogle(t)
+	g.sendStatus = []int{http.StatusNotFound}
+	g.sendBody = `{"error":{"code":404,"message":"Requested entity was not found.","status":"NOT_FOUND"}}`
+
+	err := g.sender().Send(context.Background(), demoMessage)
+
+	require.ErrorIs(t, err, fcm.ErrTokenGone)
+	require.NotErrorIs(t, err, fcm.ErrTokenUnregistered)
+	require.Equal(t, 1, g.sendCalls)
+}
+
+func TestSender_ASenderIdMismatchIsNotAKeyRejection(t *testing.T) {
+	for name, body := range map[string]string{
+		"error code in a detail": `{"error":{"code":403,"message":"SenderId mismatch","status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.firebase.fcm.v1.FcmError","errorCode":"SENDER_ID_MISMATCH"}]}}`,
+		"status string":          `{"error":{"code":403,"status":"SENDER_ID_MISMATCH"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newFakeGoogle(t)
+			g.sendStatus = []int{http.StatusForbidden}
+			g.sendBody = body
+
+			err := g.sender().Send(context.Background(), demoMessage)
+
+			require.ErrorIs(t, err, domain.ErrPushSenderMismatch)
+			require.NotErrorIs(t, err, domain.ErrPushKeyRejected)
+			require.NotErrorIs(t, err, fcm.ErrTokenGone)
 			require.Equal(t, 1, g.sendCalls)
 		})
 	}
