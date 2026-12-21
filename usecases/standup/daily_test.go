@@ -217,6 +217,35 @@ func TestDaily_NoStandupIsWrittenInsideQuietHoursAndTheDayWaitsForThemToEnd(t *t
 	require.Equal(t, []time.Time{at(27, 10, 0)}, h.writer.written())
 }
 
+func TestDaily_ReportsTheWriteOnceAndNotOnAFailedWrite(t *testing.T) {
+	h := newDaily(t, at(27, 7, 0), nineAM(), domain.QuietHours{})
+	var mu sync.Mutex
+	var reported []time.Time
+	h.daily.WithOnWritten(func(at time.Time) {
+		mu.Lock()
+		defer mu.Unlock()
+		reported = append(reported, at)
+	})
+	snapshot := func() []time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]time.Time(nil), reported...)
+	}
+	h.writer.set(func(w *dailyWriter) { w.writeErr = errors.New("busy") })
+	h.start()
+
+	h.wakeUntil(at(27, 9, 0))
+	require.NotEmpty(t, h.writer.written(), "the slot was tried")
+	require.Empty(t, snapshot(), "a failed write reports nothing")
+
+	h.writer.set(func(w *dailyWriter) { w.writeErr = nil })
+	h.wake()
+	require.Equal(t, []time.Time{h.clock.Now()}, snapshot(), "the write that worked is reported at its time")
+
+	h.wakeUntil(at(28, 8, 55))
+	require.Len(t, snapshot(), 1, "once for the day")
+}
+
 func TestDaily_QuietHoursAcrossMidnightNeverLetAStandupThroughAndAMissedDayIsNotMadeUp(t *testing.T) {
 	h := newDaily(t, at(27, 23, 30), nineAM(), hours(t, 22, 7))
 	h.start()

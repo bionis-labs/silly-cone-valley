@@ -113,6 +113,7 @@ func (s *Server) needFacts(ctx context.Context) (domain.NeedFacts, uint64, error
 		facts.GitHub = append(facts.GitHub, domain.NeedGitHubFact{Key: event.Key(), Line: event.Line, Address: event.Address})
 	}
 	facts.Done = s.opts.Finished.Fresh()
+	facts.Brief = s.opts.Finished.FreshBriefs()
 	return facts, desk.AsOf, nil
 }
 

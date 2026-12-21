@@ -26,18 +26,19 @@ type Writer interface {
 }
 
 type Daily struct {
-	writer Writer
-	clock  Clock
-	slot   domain.StandupSlot
-	quiet  domain.QuietHours
-	log    *slog.Logger
-	ctx    context.Context
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
-	mu     sync.Mutex
-	spent  bool
-	wrote  time.Time
-	misses int
+	writer  Writer
+	clock   Clock
+	slot    domain.StandupSlot
+	quiet   domain.QuietHours
+	log     *slog.Logger
+	onWrote func(time.Time)
+	ctx     context.Context
+	cancel  context.CancelFunc
+	wg      sync.WaitGroup
+	mu      sync.Mutex
+	spent   bool
+	wrote   time.Time
+	misses  int
 }
 
 func NewDaily(writer Writer, clock Clock, slot domain.StandupSlot, quiet domain.QuietHours) *Daily {
@@ -47,6 +48,11 @@ func NewDaily(writer Writer, clock Clock, slot domain.StandupSlot, quiet domain.
 
 func (d *Daily) WithLogger(log *slog.Logger) *Daily {
 	d.log = log
+	return d
+}
+
+func (d *Daily) WithOnWritten(report func(at time.Time)) *Daily {
+	d.onWrote = report
 	return d
 }
 
@@ -115,6 +121,9 @@ func (d *Daily) step() time.Duration {
 	}
 	d.wrote = now
 	d.misses = 0
+	if d.onWrote != nil {
+		d.onWrote(now)
+	}
 	return wakeEvery
 }
 

@@ -20,9 +20,10 @@ const (
 	NeedLane     NeedKind = "lane"
 	NeedGitHub   NeedKind = "github"
 	NeedDone     NeedKind = "done"
+	NeedBrief    NeedKind = "brief"
 )
 
-var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane, NeedGitHub, NeedDone}
+var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane, NeedGitHub, NeedDone, NeedBrief}
 
 func ParseNeedKind(raw string) (NeedKind, error) {
 	kind := NeedKind(raw)
@@ -122,6 +123,7 @@ type NeedFacts struct {
 	Lane            NeedLaneFact
 	GitHub          []NeedGitHubFact
 	Done            []NeedDoneFact
+	Brief           []NeedDoneFact
 }
 
 const maxNameRunes = 40
@@ -262,6 +264,9 @@ func NeedsOf(facts NeedFacts) []Need {
 	}
 	for _, done := range facts.Done {
 		needs = append(needs, Need{Key: done.Key, Kind: NeedDone, Detail: PlainDetail(done.Line), Href: done.Href})
+	}
+	for _, brief := range facts.Brief {
+		needs = append(needs, Need{Key: brief.Key, Kind: NeedBrief, Detail: PlainDetail(brief.Line), Href: brief.Href})
 	}
 	return needs
 }

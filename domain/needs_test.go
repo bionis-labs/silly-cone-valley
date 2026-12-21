@@ -3,6 +3,7 @@ package domain_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -158,4 +159,43 @@ func TestNoticeOf_OneDoneNeedTitlesGoalUpdate(t *testing.T) {
 	prefs, err := domain.NewNotifyPrefs(nil, "")
 	require.NoError(t, err)
 	require.True(t, prefs.Wants(domain.NeedDone), "a new kind is on until the owner switches it off")
+}
+
+func TestNeedsOf_BriefFactIsABriefNeed(t *testing.T) {
+	needs := domain.NeedsOf(domain.NeedFacts{Brief: []domain.NeedDoneFact{
+		{Key: "brief:2026-12-22", Line: "Your morning brief is ready.", Href: "#/brief"},
+	}})
+
+	require.Equal(t, []domain.Need{
+		{Key: "brief:2026-12-22", Kind: domain.NeedBrief, Detail: "Your morning brief is ready.", Href: "#/brief"},
+	}, needs)
+}
+
+func TestNoticeOf_BriefTitle(t *testing.T) {
+	one := domain.Need{Key: "brief:2026-12-22", Kind: domain.NeedBrief, Detail: "Your morning brief is ready.", Href: "#/brief"}
+	two := domain.Need{Key: "brief:2026-12-23", Kind: domain.NeedBrief, Detail: "Your morning brief is ready.", Href: "#/brief"}
+
+	single := domain.NoticeOf([]domain.Need{one})
+	require.Equal(t, "Morning brief", single.Title)
+	require.Equal(t, "Your morning brief is ready.", single.Body)
+	require.Equal(t, "#/brief", single.Href)
+	require.Equal(t, "2 morning briefs waiting.", domain.NoticeOf([]domain.Need{one, two}).Body)
+	require.Equal(t, "1 task, 1 morning brief waiting.", domain.NoticeOf([]domain.Need{one, {Key: "task:t", Kind: domain.NeedTask}}).Body)
+}
+
+func TestNotifier_BriefKindCanBeSwitchedOff(t *testing.T) {
+	on, err := domain.NewNotifyPrefs(nil, "")
+	require.NoError(t, err)
+	require.True(t, on.Wants(domain.NeedBrief), "a new kind is on until the owner switches it off")
+
+	off, err := domain.NewNotifyPrefs([]string{"brief"}, "")
+	require.NoError(t, err)
+	notifier := domain.NewNotifier()
+	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	_, posted := notifier.Step(now, nil, off)
+	require.False(t, posted)
+
+	brief := domain.Need{Key: "brief:2026-12-22", Kind: domain.NeedBrief, Detail: "Your morning brief is ready.", Href: "#/brief"}
+	_, posted = notifier.Step(now.Add(time.Minute), []domain.Need{brief}, off)
+	require.False(t, posted, "the switch holds a brief back")
 }

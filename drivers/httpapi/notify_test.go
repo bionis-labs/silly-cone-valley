@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -56,7 +57,7 @@ func TestNotify_TheDefaultsAreAllKindsOnAndTheQuietHoursOfTheStandup(t *testing.
 
 	got := h.notifySnapshot(t)
 
-	require.Equal(t, []string{"approval", "ask", "plan", "ship", "task", "room", "hire", "lane", "github", "done"}, got.Kinds)
+	require.Equal(t, []string{"approval", "ask", "plan", "ship", "task", "room", "hire", "lane", "github", "done", "brief"}, got.Kinds)
 	require.Empty(t, got.Disabled)
 	require.Equal(t, "23:00-06:30", got.Quiet)
 }
@@ -106,4 +107,21 @@ func TestNotify_TheHelloNamesTheCommandAndTheSnapshot(t *testing.T) {
 	}](t, h.do(t, http.MethodGet, "/api/v1/hello", "", nil)).Capabilities
 
 	require.Subset(t, got, []string{"notify.set", "snapshot.notify"})
+}
+
+func TestNotify_ARecordedBriefIsABriefNeedAndTheKindListHasASwitchForIt(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	require.Empty(t, h.needs(t).Needs)
+
+	h.finished.Briefed(time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC))
+
+	got := h.needs(t).Needs
+	require.Len(t, got, 1)
+	require.Equal(t, "brief", got[0].Kind)
+	require.Equal(t, "brief:2026-12-22", got[0].Key)
+	require.Equal(t, "Your morning brief is ready.", got[0].Detail)
+	require.Equal(t, "#/brief", got[0].Href)
+	require.Contains(t, h.notifySnapshot(t).Kinds, "brief")
+	require.Empty(t, h.notifySnapshot(t).Disabled, "a brief is on until the owner switches it off")
 }

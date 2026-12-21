@@ -133,6 +133,7 @@ var kindTitles = map[NeedKind]string{
 	NeedLane:     "Work is on hold",
 	NeedGitHub:   "GitHub activity",
 	NeedDone:     "Goal update",
+	NeedBrief:    "Morning brief",
 }
 
 var kindCounts = map[NeedKind][2]string{
@@ -146,6 +147,7 @@ var kindCounts = map[NeedKind][2]string{
 	NeedLane:     {"hold", "holds"},
 	NeedGitHub:   {"update", "updates"},
 	NeedDone:     {"goal update", "goal updates"},
+	NeedBrief:    {"morning brief", "morning briefs"},
 }
 
 func NoticeOf(needs []Need) Notice {

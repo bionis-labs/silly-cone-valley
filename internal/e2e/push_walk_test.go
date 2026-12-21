@@ -24,9 +24,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/bridges"
+	"github.com/bionis-labs/silly-cone-valley/config"
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/drivers/fcm"
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
+	"github.com/bionis-labs/silly-cone-valley/internal/fakeclock"
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
 )
 
@@ -168,14 +170,8 @@ func quietAround(now time.Time) string {
 	return now.Add(-time.Hour).Format("15:04") + "-" + now.Add(time.Hour).Format("15:04")
 }
 
-func TestPushWalk_ANeedBuzzesAFakeFirebaseOnceAndAGoalUpdateOnceAfterQuietHours(t *testing.T) {
-	t.Parallel()
-	firebase := newFakeFirebase(t)
-	logs := &lockedBuffer{}
-	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	w := newTaskWorldLogged(t, true, nil, []bridges.Option{bridges.WithPushEndpoints(firebase.endpoints()), bridges.WithPushInterval(pushLook)}, logger)
-	a := serveAPI(t, w)
-
+func enablePush(t *testing.T, w *taskWorld, a *api) (privateKey string) {
+	t.Helper()
 	address, err := url.Parse(a.base)
 	require.NoError(t, err)
 	port, err := strconv.Atoi(address.Port())
@@ -198,6 +194,18 @@ func TestPushWalk_ANeedBuzzesAFakeFirebaseOnceAndAGoalUpdateOnceAfterQuietHours(
 	a.ok("push.set", `{"enabled":true}`)
 	a.ok("push.register", fmt.Sprintf(`{"token":"device-token","remote":"remote-lan","phone":%q}`, phoneKey.Fingerprint()))
 	a.ok("push.register", fmt.Sprintf(`{"token":"device-token","remote":"remote-tailscale","phone":%q}`, phoneKey.Fingerprint()))
+	return privateKey
+}
+
+func TestPushWalk_ANeedBuzzesAFakeFirebaseOnceAndAGoalUpdateOnceAfterQuietHours(t *testing.T) {
+	t.Parallel()
+	firebase := newFakeFirebase(t)
+	logs := &lockedBuffer{}
+	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	w := newTaskWorldLogged(t, true, nil, []bridges.Option{bridges.WithPushEndpoints(firebase.endpoints()), bridges.WithPushInterval(pushLook)}, logger)
+	a := serveAPI(t, w)
+
+	privateKey := enablePush(t, w, a)
 
 	var snapshot struct {
 		Enabled  bool           `json:"enabled"`
@@ -255,6 +263,28 @@ func TestPushWalk_ANeedBuzzesAFakeFirebaseOnceAndAGoalUpdateOnceAfterQuietHours(
 		require.NotContains(t, logs.String(), secret, "no logged line carries a secret or message text")
 	}
 	require.Contains(t, logs.String(), "push: a message could not be sent", "the failure is logged, so the check above looked at something")
+}
+
+func TestPushWalk_AScheduledStandupBuzzesAMorningBriefOnceAndStandupNowBuzzesNone(t *testing.T) {
+	t.Parallel()
+	firebase := newFakeFirebase(t)
+	today := time.Now()
+	clock := fakeclock.New(time.Date(today.Year(), today.Month(), today.Day(), 8, 0, 0, 0, today.Location()))
+	options := []bridges.Option{bridges.WithPushEndpoints(firebase.endpoints()), bridges.WithPushInterval(pushLook), bridges.WithStandupClock(clock)}
+	w := newTaskWorldLogged(t, true, func(cfg *config.Config) { cfg.Standup = config.Standup{At: 9 * 60, NoLede: true} }, options, nil)
+	<-w.b.Records.Ready()
+	a := serveAPI(t, w)
+	enablePush(t, w, a)
+	a.ok("notify.set", `{"disabled":[],"quiet":""}`)
+	time.Sleep(10 * pushLook)
+
+	a.writeStandup()
+	firebase.stillPushes(t, 0)
+
+	clock.Pump(t, func() bool { return len(a.standups().Records) == 2 }, 5*time.Minute, nil)
+	brief := firebase.awaitPushes(t, 1)[0]
+	require.Equal(t, map[string]string{"title": "Morning brief", "body": "Your morning brief is ready.", "href": "#/brief", "remote": "remote-tailscale"}, brief.Message.Data)
+	firebase.stillPushes(t, 1)
 }
 
 func (l *lockedBuffer) String() string {

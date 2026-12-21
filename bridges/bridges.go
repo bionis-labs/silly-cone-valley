@@ -508,7 +508,7 @@ func (w *wiring) thread() error {
 	if !cfg.Standup.NoLede {
 		b.Standup.WithLede(b.lede)
 	}
-	b.Daily = standup.NewDaily(b.Standup, clock, slot, quiet).WithLogger(w.logger)
+	b.Daily = standup.NewDaily(b.Standup, clock, slot, quiet).WithLogger(w.logger).WithOnWritten(b.Finished.Briefed)
 	b.closers = append(b.closers, func() error {
 		b.Daily.Close()
 		b.Standup.Close()

@@ -1168,6 +1168,118 @@
      "expect": null
     }
    ]
+  },
+  {
+   "name": "a morning brief that lands in quiet hours is told alone when they end, the next day's is told alone again, and a brief that arrives while its kind is off says nothing",
+   "disabled": [],
+   "quiet": "23:00-06:30",
+   "steps": [
+    {
+     "at": "2026-12-22T06:00:00",
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-22T06:00:30",
+     "needs": [
+      {
+       "key": "brief:2026-12-22",
+       "kind": "brief",
+       "detail": "Your morning brief is ready.",
+       "href": "#/brief"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-22T06:31:00",
+     "needs": [
+      {
+       "key": "brief:2026-12-22",
+       "kind": "brief",
+       "detail": "Your morning brief is ready.",
+       "href": "#/brief"
+      }
+     ],
+     "expect": {
+      "title": "Morning brief",
+      "body": "Your morning brief is ready.",
+      "href": "#/brief",
+      "keys": [
+       "brief:2026-12-22"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-22T06:32:00",
+     "needs": [
+      {
+       "key": "brief:2026-12-22",
+       "kind": "brief",
+       "detail": "Your morning brief is ready.",
+       "href": "#/brief"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-22T18:32:00",
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-23T07:00:00",
+     "needs": [
+      {
+       "key": "brief:2026-12-23",
+       "kind": "brief",
+       "detail": "Your morning brief is ready.",
+       "href": "#/brief"
+      }
+     ],
+     "expect": {
+      "title": "Morning brief",
+      "body": "Your morning brief is ready.",
+      "href": "#/brief",
+      "keys": [
+       "brief:2026-12-23"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-23T19:00:00",
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-24T07:00:00",
+     "needs": [
+      {
+       "key": "brief:2026-12-24",
+       "kind": "brief",
+       "detail": "Your morning brief is ready.",
+       "href": "#/brief"
+      }
+     ],
+     "disabled": [
+      "brief"
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-24T07:01:00",
+     "needs": [
+      {
+       "key": "brief:2026-12-24",
+       "kind": "brief",
+       "detail": "Your morning brief is ready.",
+       "href": "#/brief"
+      }
+     ],
+     "disabled": [],
+     "expect": null
+    }
+   ]
   }
  ]
 }

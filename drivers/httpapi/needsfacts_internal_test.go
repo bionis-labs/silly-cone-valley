@@ -65,3 +65,38 @@ func TestNeedFacts_TheWireSnapshotsOfTheSharedFixtureGiveTheSameNeedsAndTheSameW
 		})
 	}
 }
+
+func TestNeedFacts_TheBriefFactsOfTheSharedFixtureGiveABriefNeedAndTheWordsTheNotifierSays(t *testing.T) {
+	raw, err := os.ReadFile("../../domain/testdata/needs_wire.json")
+	require.NoError(t, err)
+	var file struct {
+		Briefs []struct {
+			Name  string `json:"name"`
+			Facts []struct {
+				Key  string `json:"key"`
+				Line string `json:"line"`
+				Href string `json:"href"`
+			} `json:"facts"`
+			Needs   []string                 `json:"needs"`
+			Notices map[string]fixtureNotice `json:"notices"`
+		} `json:"briefs"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &file))
+	require.NotEmpty(t, file.Briefs)
+	for _, c := range file.Briefs {
+		t.Run(c.Name, func(t *testing.T) {
+			var facts domain.NeedFacts
+			for _, fact := range c.Facts {
+				facts.Brief = append(facts.Brief, domain.NeedDoneFact{Key: fact.Key, Line: fact.Line, Href: fact.Href})
+			}
+			needs := domain.NeedsOf(facts)
+			var keys []string
+			for _, need := range needs {
+				keys = append(keys, need.Key)
+				require.Equal(t, domain.NeedBrief, need.Kind)
+				require.Equal(t, c.Notices[need.Key].notice(), domain.NoticeOf([]domain.Need{need}), need.Key)
+			}
+			require.ElementsMatch(t, c.Needs, keys)
+		})
+	}
+}

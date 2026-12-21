@@ -100,3 +100,31 @@ func TestGoalShipped_ACleanedAndShortenedBriefIsTheTitle(t *testing.T) {
 	require.LessOrEqual(t, len([]rune(got[0].Line)), 100)
 	require.Contains(t, got[0].Line, " was pushed.")
 }
+
+func TestTracker_BriefedAppearsOnceAndExpiresAfterTwelveHours(t *testing.T) {
+	tracker, c := newTracker()
+	day := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	tracker.Briefed(day)
+	tracker.Briefed(day)
+	want := []domain.NeedDoneFact{{Key: "brief:2026-12-22", Line: "Your morning brief is ready.", Href: "#/brief"}}
+
+	require.Equal(t, want, tracker.FreshBriefs())
+
+	c.at = c.at.Add(12*time.Hour - time.Second)
+	require.Equal(t, want, tracker.FreshBriefs())
+
+	c.at = c.at.Add(time.Second)
+	require.Empty(t, tracker.FreshBriefs())
+
+	tracker.Briefed(day.AddDate(0, 0, 1))
+	require.Equal(t, "brief:2026-12-23", tracker.FreshBriefs()[0].Key)
+}
+
+func TestTracker_FreshOmitsBriefs(t *testing.T) {
+	tracker, _ := newTracker()
+	tracker.Briefed(time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC))
+	tracker.Record("done:a", "A was pushed.", "#/goals/a")
+
+	require.Equal(t, []domain.NeedDoneFact{{Key: "done:a", Line: "A was pushed.", Href: "#/goals/a"}}, tracker.Fresh())
+	require.Len(t, tracker.FreshBriefs(), 1)
+}

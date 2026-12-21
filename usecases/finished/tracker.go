@@ -13,11 +13,14 @@ const (
 	freshFor     = 12 * time.Hour
 	maxTitleRune = 72
 	untitled     = "A goal"
+	briefLine    = "Your morning brief is ready."
+	briefHref    = "#/brief"
 )
 
 type entry struct {
-	fact domain.NeedDoneFact
-	at   time.Time
+	fact  domain.NeedDoneFact
+	brief bool
+	at    time.Time
 }
 
 type Tracker struct {
@@ -28,7 +31,13 @@ type Tracker struct {
 
 func New(now func() time.Time) *Tracker { return &Tracker{now: now} }
 
-func (t *Tracker) Record(key, line, href string) {
+func (t *Tracker) Record(key, line, href string) { t.record(false, key, line, href) }
+
+func (t *Tracker) Briefed(day time.Time) {
+	t.record(true, "brief:"+day.Format(time.DateOnly), briefLine, briefHref)
+}
+
+func (t *Tracker) record(brief bool, key, line, href string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.now()
@@ -36,16 +45,22 @@ func (t *Tracker) Record(key, line, href string) {
 	if slices.ContainsFunc(t.entries, func(e entry) bool { return e.fact.Key == key }) {
 		return
 	}
-	t.entries = append(t.entries, entry{fact: domain.NeedDoneFact{Key: key, Line: line, Href: href}, at: now})
+	t.entries = append(t.entries, entry{fact: domain.NeedDoneFact{Key: key, Line: line, Href: href}, brief: brief, at: now})
 }
 
-func (t *Tracker) Fresh() []domain.NeedDoneFact {
+func (t *Tracker) Fresh() []domain.NeedDoneFact { return t.fresh(false) }
+
+func (t *Tracker) FreshBriefs() []domain.NeedDoneFact { return t.fresh(true) }
+
+func (t *Tracker) fresh(brief bool) []domain.NeedDoneFact {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.dropStale(t.now())
 	facts := make([]domain.NeedDoneFact, 0, len(t.entries))
 	for _, e := range t.entries {
-		facts = append(facts, e.fact)
+		if e.brief == brief {
+			facts = append(facts, e.fact)
+		}
 	}
 	return facts
 }
