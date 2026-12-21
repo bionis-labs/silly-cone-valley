@@ -110,6 +110,21 @@ export function startConnection(roster: RosterSink, store: Store) {
     }
   }
 
+  function retryNow() {
+    if (store.connection !== "reconnecting") return;
+    closeStream();
+    clearTimeout(timer);
+    failures = 0;
+    void run();
+  }
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") retryNow();
+    });
+    document.defaultView?.addEventListener("online", retryNow);
+  }
+
   store.setConnection("connecting");
   void run();
   return { end, reconnect };

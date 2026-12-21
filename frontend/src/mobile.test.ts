@@ -76,9 +76,11 @@ test("the phone styles keep touch targets, the safe area and one spacing mechani
   assert.doesNotMatch(phone, /style=/);
 });
 
-test("the connection line floats over the page, so it never pushes the screen down while the phone connects", () => {
+test("the notice is a row of its own that takes no room while closed and pushes the screen down while open", () => {
   const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
-  assert.match(css, /\.mobile > \.mobile-state \{[^}]*position: fixed[^}]*pointer-events: none/);
+  assert.match(css, /\.mobile-notice \{[^}]*grid-template-rows: 0fr[^}]*margin-block-end: -1rem/);
+  assert.match(css, /\.mobile-notice\[data-open="true"\] \{[^}]*grid-template-rows: 1fr[^}]*margin-block-end: 0/);
+  assert.doesNotMatch(css, /\.mobile-notice[^{]*\{[^}]*position: (fixed|absolute)/);
 });
 
 test("navigation tabs keep their box when selected, so nothing shifts", () => {

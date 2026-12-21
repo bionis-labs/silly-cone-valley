@@ -1,4 +1,3 @@
-import type { ConnectionState } from "../connection.ts";
 import { h } from "../dom.ts";
 import { personaBust } from "../bust.ts";
 import { onLongPress } from "../longpress.ts";
@@ -31,14 +30,8 @@ import { createMobileSettings } from "./mobilesettings.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
 import { createMobileTask } from "./mobiletask.ts";
 import { createMobileWork } from "./mobilework.ts";
+import { createMobileNotice } from "./mobilenotice.ts";
 import { pixelIcon, showCount } from "./ui.ts";
-
-const stateText: Record<ConnectionState, string> = {
-  connecting: "Connecting…",
-  live: "Connected.",
-  reconnecting: "The engine isn't responding. It keeps trying.",
-  ended: "Your session ended. Reopen the app to continue.",
-};
 
 type Screen = { element: HTMLElement; stop: () => void };
 type ScreenBuilder = (store: Store, persona: string | null, part: WorkPart | null, item: string | null) => Screen;
@@ -126,7 +119,7 @@ const tabView = (tab: Tab): TabView => {
 };
 
 export function mountMobile(root: HTMLElement, store: Store): () => void {
-  const state = h("p", { class: "mobile-state" });
+  const notice = createMobileNotice(store, document);
   const tabs = h("nav", { class: "mobile-tabs", "aria-label": "Screens" });
   let tabKey = "";
   let views: TabView[] = [];
@@ -164,8 +157,6 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
 
   const render = (moved: boolean) => {
     const route = routeNow();
-    state.textContent = stateText[store.connection];
-    state.hidden = store.connection === "live";
     const key = `${route.screen}/${route.persona ?? ""}/${route.part ?? ""}/${route.item ?? ""}`;
     root.setAttribute("data-screen", route.screen);
     if (shown === null || shown.key !== key) {
@@ -173,7 +164,7 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
       const keepsFocus = shown !== null && active !== null && active !== document.body && !shown.screen.element.contains(active);
       shown?.screen.stop();
       const screen = screens[route.screen](store, route.persona, route.part, route.item);
-      if (shown === null) root.replaceChildren(state, screen.element, tabs);
+      if (shown === null) root.replaceChildren(notice.node, screen.element, tabs);
       else {
         shown.screen.element.replaceWith(screen.element);
         window.scrollTo(0, 0);
@@ -192,6 +183,7 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
   return () => {
     stop();
     window.removeEventListener("hashchange", onHash);
+    notice.stop();
     shown?.screen.stop();
     root.replaceChildren();
   };

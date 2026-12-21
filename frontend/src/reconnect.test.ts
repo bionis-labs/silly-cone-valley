@@ -137,6 +137,37 @@ test("an old run whose snapshots arrive after a reconnect does not open a second
   });
 });
 
+test("coming back to the front retries a failed connection at once instead of waiting out the pause", async () => {
+  const where = { hash: "", pathname: "/", search: "" };
+  const listeners = new Map<string, () => void>();
+  const g = globalThis as { document?: unknown };
+  const realDocument = g.document;
+  g.document = { visibilityState: "hidden", addEventListener: (name: string, listener: () => void) => listeners.set(name, listener) };
+  let up = false;
+  try {
+    await inPage(where, async (url, token) => {
+      if (!up) throw new TypeError("network down");
+      return token !== null ? new Response(null, { status: 204 }) : snapshots();
+    }, async () => {
+      const store = new Store();
+      const roster = { replace: () => {}, apply: () => {} } as unknown as Roster;
+      startConnection(roster, store);
+      await wait(50);
+      assert.equal(store.connection, "reconnecting");
+      assert.equal(FakeSource.last, null);
+
+      up = true;
+      (g.document as { visibilityState: string }).visibilityState = "visible";
+      listeners.get("visibilitychange")!();
+      await wait(100);
+
+      assert.ok(FakeSource.last, "the stream opened without waiting for the pause");
+    });
+  } finally {
+    g.document = realDocument;
+  }
+});
+
 test("only a fragment with a non-empty launch token counts as one", () => {
   assert.equal(carriesLaunchToken("#t=abc"), true);
   assert.equal(carriesLaunchToken("#t="), false);

@@ -117,12 +117,12 @@ test("nothing loops fast enough to flash: a loop cycles at least a second, a rep
     }
 });
 
-test("keyframes move only what the compositor or a repaint handles, never the layout, except the dock making room for the Floor and giving it back", () => {
+test("keyframes move only what the compositor or a repaint handles, never the layout, except the dock making room for the Floor and giving it back, and the notice row opening and closing", () => {
   const allowed = new Set(["opacity", "translate", "scale", "transform", "box-shadow", "background-position", "background-color", "border-color", "--press"]);
-  const layout = new Map([["dock-room", "grid-template-columns"], ["dock-room-out", "grid-template-columns"]]);
+  const layout = new Map([["dock-room", "grid-template-columns"], ["dock-room-out", "grid-template-columns"], ["notice-in", "grid-template-rows margin-block-end"], ["notice-out", "grid-template-rows margin-block-end"]]);
   assert.ok(keyframes.size >= 20);
   for (const [name, body] of keyframes)
-    for (const [, property] of body.matchAll(/([\w-]+):/g)) assert.ok(allowed.has(property) || layout.get(name) === property, `@keyframes ${name} animates ${property}`);
+    for (const [, property] of body.matchAll(/([\w-]+):/g)) assert.ok(allowed.has(property) || (layout.get(name) ?? "").split(" ").includes(property), `@keyframes ${name} animates ${property}`);
 });
 
 test("an owner's Reduced also quiets the dialog backdrop, and the press offset animates as a length", () => {
