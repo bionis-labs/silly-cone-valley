@@ -28,6 +28,7 @@ const USAGE_REFRESH_MS = 300;
 const WEATHER_REFRESH_MS = 30 * 60_000;
 const WEATHER_RETRY_MS = 5 * 60_000;
 const METRICS_MIN_MS = 5000;
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const endsLiveText = new Set(["run.message", "run.turn.completed", "run.turn.interrupted", "run.ended", "run.interrupted"]);
 const rerouting = new Set(["persona.created", "persona.rehired", "persona.dismissed", "persona.role_changed"]);
 
@@ -509,10 +510,10 @@ export class Store {
     this.snoozeTimer = window.setTimeout(() => {
       this.armSnoozeTimer();
       this.changed();
-    }, wake - this.now());
+    }, Math.min(wake - this.now(), MAX_TIMER_MS));
   }
 
-  close() {
+  stopSnoozeTimer() {
     window.clearTimeout(this.snoozeTimer);
     this.snoozeTimer = undefined;
   }

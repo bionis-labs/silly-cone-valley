@@ -4,12 +4,11 @@ import { afterEach, beforeEach, test } from "node:test";
 import type { Board, Desk, Goal, Room, Task } from "./api.ts";
 import { floorOf } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
-import { projectAt, room, rootAt } from "./testing/floorkit.ts";
 import { decodeEvent } from "./events.ts";
 import { parseAsk } from "./askmodel.ts";
 import { unconfirmedCards } from "./confirmmodel.ts";
 import { Store } from "./store.ts";
-import { approval, goal as goalOf, run as runOf, task as taskOf } from "./testing/floorkit.ts";
+import { approval, goal as goalOf, projectAt, room, rootAt, run as runOf, task as taskOf } from "./testing/floorkit.ts";
 
 const at = "2026-11-26T12:00:00Z";
 const event = (type: string, data: object, seq = 1) => {
@@ -65,7 +64,7 @@ beforeEach(() => {
 const opened: Store[] = [];
 
 afterEach(() => {
-  for (const store of opened.splice(0)) store.close();
+  for (const store of opened.splice(0)) store.stopSnoozeTimer();
   (globalThis as { window?: unknown }).window = realWindow;
   globalThis.fetch = realFetch;
 });
@@ -668,13 +667,47 @@ test("a snoozed need returns by itself when the clock passes its time, and the p
   assert.deepEqual(store.tasksWaiting.map((t) => t.id), ["t1"]);
 });
 
-test("closing the store cancels the wake timer", async () => {
+test("each snooze wakes at its own time, with no other event in between", async () => {
+  const { store, clock } = needy();
+  store.ingest(event("need.snoozed", { key: "task:t1", until: new Date(noon + 40).toISOString() }));
+  store.ingest(event("need.snoozed", { key: "hire:qa", until: new Date(noon + 120).toISOString() }, 2));
+  let changes = 0;
+  store.subscribe(() => (changes += 1));
+  assert.equal(store.attentionCount, 3);
+
+  clock.now = noon + 80;
+  await pause(70);
+  assert.ok(changes > 0, "the first wake asked the page to draw again");
+  assert.deepEqual(store.tasksWaiting.map((t) => t.id), ["t1"]);
+  assert.equal(store.hiresWaiting.length, 0);
+  const afterFirst = changes;
+
+  clock.now = noon + 160;
+  await pause(90);
+  assert.ok(changes > afterFirst, "the second wake asked the page to draw again");
+  assert.deepEqual(store.hiresWaiting.map((h) => h.role), ["qa"]);
+});
+
+test("a snooze more than 25 days away does not fire at once", async () => {
+  const { store } = needy();
+  let changes = 0;
+  store.subscribe(() => (changes += 1));
+
+  store.ingest(event("need.snoozed", { key: "task:t1", until: new Date(noon + 30 * 24 * 3_600_000).toISOString() }));
+  const afterEvent = changes;
+  await pause(50);
+
+  assert.equal(changes, afterEvent);
+  assert.equal(store.tasksWaiting.length, 0);
+});
+
+test("stopping the snooze timer cancels the wake", async () => {
   const { store, clock } = needy();
   store.ingest(event("need.snoozed", { key: "task:t1", until: new Date(noon + 40).toISOString() }));
   let changes = 0;
   store.subscribe(() => (changes += 1));
 
-  store.close();
+  store.stopSnoozeTimer();
   clock.now = noon + 80;
   await pause(120);
 
