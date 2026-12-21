@@ -63,11 +63,16 @@ type memoryStore struct {
 	state   push.State
 	account []byte
 	saves   int
+	loadErr error
+	readErr error
 }
 
 func (m *memoryStore) Load(context.Context) (push.State, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.loadErr != nil {
+		return push.State{}, m.loadErr
+	}
 	state := m.state
 	state.Registrations = slices.Clone(m.state.Registrations)
 	return state, nil
@@ -85,6 +90,9 @@ func (m *memoryStore) Save(_ context.Context, state push.State) error {
 func (m *memoryStore) ReadServiceAccount(context.Context) (domain.ServiceAccount, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.readErr != nil {
+		return domain.ServiceAccount{}, false, m.readErr
+	}
 	if m.account == nil {
 		return domain.ServiceAccount{}, false, nil
 	}
@@ -115,6 +123,12 @@ func (f *fakeSender) Send(_ context.Context, m domain.PushMessage) error {
 	return nil
 }
 
+func (f *fakeSender) mend() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail = map[string]error{}
+}
+
 func (f *fakeSender) messages() []domain.PushMessage {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -130,6 +144,7 @@ type rig struct {
 	looks   int
 	prefs   domain.NotifyPrefs
 	paired  []domain.PairedPhone
+	pairErr error
 	now     time.Time
 	service *push.Service
 }
@@ -141,7 +156,7 @@ func newRig(t *testing.T) *rig {
 	r.service = push.New(push.Deps{
 		Needs:  func(context.Context) ([]domain.Need, error) { r.looks++; return slices.Clone(r.needs), nil },
 		Prefs:  prefsFunc(func() domain.NotifyPrefs { return r.prefs }),
-		Paired: pairedFunc(func() []domain.PairedPhone { return r.paired }),
+		Paired: pairedFunc(func() ([]domain.PairedPhone, error) { return r.paired, r.pairErr }),
 		Store:  r.store,
 		Sender: r.sender,
 		Now:    func() time.Time { return r.now },
@@ -155,9 +170,9 @@ type prefsFunc func() domain.NotifyPrefs
 
 func (f prefsFunc) Get(context.Context) (domain.NotifyPrefs, error) { return f(), nil }
 
-type pairedFunc func() []domain.PairedPhone
+type pairedFunc func() ([]domain.PairedPhone, error)
 
-func (f pairedFunc) Paired(context.Context) ([]domain.PairedPhone, error) { return f(), nil }
+func (f pairedFunc) Paired(context.Context) ([]domain.PairedPhone, error) { return f() }
 
 func (r *rig) ready(registrations ...push.Registration) {
 	r.t.Helper()
@@ -205,18 +220,21 @@ func TestRun_DoesNothingWhileDisabledOrWithoutAKey(t *testing.T) {
 	r := newRig(t)
 	ctx := t.Context()
 	require.NoError(t, r.service.Register(ctx, phoneA))
-	require.NoError(t, r.service.SetSettings(ctx, googleServicesJSON(t, "demo-project", demoPackage)))
-
 	r.needs = []domain.Need{aNeed}
 	r.look()
-	require.NoError(t, r.service.SetEnabled(ctx, true))
-	r.look()
-	require.Zero(t, r.looks, "the needs are not even read while the push is off or has no key")
+	require.Zero(t, r.looks, "the needs are not even read while the push is off")
 
-	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	r.ready()
 	r.look()
 	require.Equal(t, 1, r.looks)
-	require.Empty(t, r.sender.messages(), "the need that waited while the push could not send is not announced when it can")
+	r.store.account = nil
+	r.look()
+	require.Equal(t, 1, r.looks, "nor while the key file is gone")
+
+	require.NoError(t, r.store.WriteServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	r.look()
+	require.Equal(t, 2, r.looks)
+	require.Empty(t, r.sender.messages(), "what waited while the push could not send is not announced when it can")
 
 	require.NoError(t, r.service.SetEnabled(ctx, false))
 	r.needs = append(r.needs, domain.Need{Key: "ask:2", Kind: domain.NeedAsk, Detail: "Another.", Href: "#/questions/2"})
@@ -341,6 +359,82 @@ func TestRun_AFailedSendIsLoggedWithoutTheTokenOrTheTextAndDoesNotStopTheOthers(
 	require.NotContains(t, logged, "Dinesh")
 }
 
+func TestRun_AnUnreadablePushFileForOnePassDoesNotMakeTheNextPassForgetWhatItSaw(t *testing.T) {
+	r := newRig(t)
+	r.ready(phoneA)
+	r.look()
+	r.needs = []domain.Need{aNeed}
+	r.store.loadErr = errors.New("too many open files")
+
+	r.look()
+	r.store.loadErr = nil
+	r.look()
+
+	require.Len(t, r.sender.messages(), 1, "the need is announced, not taken for one that was already there")
+}
+
+func TestRun_APairedPhoneListThatCannotBeReadKeepsTheNeedForTheNextPass(t *testing.T) {
+	r := newRig(t)
+	r.ready(phoneA)
+	r.look()
+	r.needs = []domain.Need{aNeed}
+	r.pairErr = errors.New("permission denied")
+
+	r.look()
+	require.Empty(t, r.sender.messages())
+	r.pairErr = nil
+	r.look()
+
+	require.Len(t, r.sender.messages(), 1)
+}
+
+func TestRun_ANoticeEveryPhoneRefusedIsTriedAgainOnTheNextPass(t *testing.T) {
+	r := newRig(t)
+	r.sender.fail["token-a"] = errors.New("fcm: send failed with status 500 (INTERNAL)")
+	r.ready(phoneA)
+	r.look()
+	r.needs = []domain.Need{aNeed}
+	r.look()
+	require.Empty(t, r.sender.messages())
+
+	r.sender.mend()
+	r.look()
+	r.look()
+
+	require.Len(t, r.sender.messages(), 1, "delivered once it can be, and not again")
+}
+
+func TestRun_ANoticeSomePhonesGotIsNotSentAgain(t *testing.T) {
+	r := newRig(t)
+	r.sender.fail["token-a"] = errors.New("fcm: send failed with status 500 (INTERNAL)")
+	r.ready(phoneA, phoneB)
+	r.look()
+	r.needs = []domain.Need{aNeed}
+	r.look()
+
+	r.sender.mend()
+	r.look()
+
+	messages := r.sender.messages()
+	require.Len(t, messages, 1)
+	require.Equal(t, "token-b", messages[0].Token)
+}
+
+func TestRun_ANoticeNoPhoneTookForTenMinutesIsGivenUp(t *testing.T) {
+	r := newRig(t)
+	r.sender.fail["token-a"] = errors.New("fcm: send failed with status 500 (INTERNAL)")
+	r.ready(phoneA)
+	r.look()
+	r.needs = []domain.Need{aNeed}
+	r.look()
+
+	r.sender.mend()
+	r.now = r.now.Add(11 * time.Minute)
+	r.look()
+
+	require.Empty(t, r.sender.messages())
+}
+
 func TestRegister_TheNewestRemoteForATokenWins(t *testing.T) {
 	r := newRig(t)
 	r.ready(phoneA)
@@ -365,7 +459,7 @@ func TestRegister_KeepsTheSixteenNewest(t *testing.T) {
 	r := newRig(t)
 	for i := range 18 {
 		r.now = r.now.Add(time.Second)
-		require.NoError(t, r.service.Register(t.Context(), push.Registration{Token: fmt.Sprintf("token-%02d", i), Remote: "r", Phone: "SHA256:phone-a"}))
+		require.NoError(t, r.service.Register(t.Context(), push.Registration{Token: fmt.Sprintf("token-%02d", i), Remote: "r", Phone: fmt.Sprintf("SHA256:phone-%02d", i)}))
 	}
 
 	registrations := r.registrations()
@@ -375,11 +469,25 @@ func TestRegister_KeepsTheSixteenNewest(t *testing.T) {
 	require.Equal(t, "token-17", registrations[15].Token)
 }
 
+func TestRegister_ANewTokenOfThePhoneReplacesItsOldOne(t *testing.T) {
+	r := newRig(t)
+	r.ready(phoneA, phoneB)
+	r.look()
+	require.NoError(t, r.service.Register(t.Context(), push.Registration{Token: "token-a2", Remote: "remote-1", Phone: "SHA256:phone-a"}))
+
+	r.needs = []domain.Need{aNeed}
+	r.look()
+
+	require.Equal(t, []string{"token-b", "token-a2"}, tokensOf(r.registrations()))
+	require.Len(t, r.sender.messages(), 2, "a phone has one token at a time, so it buzzes once")
+}
+
 func TestRegister_RefusesWhatCannotBeATokenOrAPhone(t *testing.T) {
 	r := newRig(t)
 	for name, registration := range map[string]push.Registration{
 		"no token":     {Remote: "r", Phone: "SHA256:phone-a"},
 		"no phone":     {Token: "t", Remote: "r"},
+		"no remote":    {Token: "t", Phone: "SHA256:phone-a"},
 		"huge token":   {Token: strings.Repeat("t", 5000), Remote: "r", Phone: "SHA256:phone-a"},
 		"huge remote":  {Token: "t", Remote: strings.Repeat("r", 500), Phone: "SHA256:phone-a"},
 		"control char": {Token: "t\x00", Remote: "r", Phone: "SHA256:phone-a"},
@@ -406,32 +514,94 @@ func TestRun_IgnoresATokenWhosePhoneIsNoLongerPaired(t *testing.T) {
 	require.Len(t, r.registrations(), 2, "the stored token stays, it is only not used")
 }
 
-func TestSetServiceAccount_RefusesAKeyOfAnotherProjectThanTheSettings(t *testing.T) {
+func TestSetServiceAccount_WhilePushIsOnRefusesAKeyOfAnotherProjectThanTheSettings(t *testing.T) {
 	r := newRig(t)
-	ctx := t.Context()
-	require.NoError(t, r.service.SetSettings(ctx, googleServicesJSON(t, "demo-project", demoPackage)))
+	r.ready()
+	before := bytes.Clone(r.store.account)
 
-	err := r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "another-project"))
+	err := r.service.SetServiceAccount(t.Context(), serviceAccountJSON(t, "another-project"))
 
 	var refused *domain.ConflictError
 	require.ErrorAs(t, err, &refused)
 	require.Equal(t, "The key is for the project another-project, the app settings are for demo-project.", refused.Reason)
-	require.Nil(t, r.store.account)
+	require.Equal(t, before, r.store.account)
 }
 
-func TestSetSettings_RefusesSettingsOfAnotherProjectThanTheKey(t *testing.T) {
+func TestSetSettings_WhilePushIsOnRefusesSettingsOfAnotherProjectThanTheKey(t *testing.T) {
 	r := newRig(t)
-	ctx := t.Context()
-	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	r.ready()
 
-	err := r.service.SetSettings(ctx, googleServicesJSON(t, "another-project", demoPackage))
+	err := r.service.SetSettings(t.Context(), googleServicesJSON(t, "another-project", demoPackage))
 
 	var refused *domain.ConflictError
 	require.ErrorAs(t, err, &refused)
 	require.Equal(t, "The app settings are for the project another-project, the key is for demo-project.", refused.Reason)
-	state, err := r.store.Load(ctx)
+	state, err := r.store.Load(t.Context())
 	require.NoError(t, err)
-	require.Nil(t, state.Settings)
+	require.Equal(t, "demo-project", state.Settings.ProjectID)
+}
+
+func TestSetFiles_WhilePushIsOffEitherFileMayMoveToAnotherProjectAndTheSwitchIsCheckedAtTurningOn(t *testing.T) {
+	r := newRig(t)
+	ctx := t.Context()
+	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	require.NoError(t, r.service.SetSettings(ctx, googleServicesJSON(t, "demo-project", demoPackage)))
+
+	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "another-project")))
+	var refused *domain.ConflictError
+	require.ErrorAs(t, r.service.SetEnabled(ctx, true), &refused)
+	require.Equal(t, "The key is for the project another-project, the app settings are for demo-project.", refused.Reason)
+
+	require.NoError(t, r.service.SetSettings(ctx, googleServicesJSON(t, "another-project", demoPackage)))
+	require.NoError(t, r.service.SetEnabled(ctx, true))
+	snapshot, err := r.service.Snapshot(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "another-project", snapshot.ProjectID)
+}
+
+func TestSetEnabled_IsRefusedUntilBothFilesAreThere(t *testing.T) {
+	r := newRig(t)
+	ctx := t.Context()
+	var refused *domain.ConflictError
+
+	require.ErrorAs(t, r.service.SetEnabled(ctx, true), &refused)
+	require.Equal(t, "Add the service account key and the app settings first.", refused.Reason)
+	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	require.ErrorAs(t, r.service.SetEnabled(ctx, true), &refused)
+	require.Equal(t, "Add the service account key and the app settings first.", refused.Reason)
+	require.NoError(t, r.service.SetSettings(ctx, googleServicesJSON(t, "demo-project", demoPackage)))
+	require.NoError(t, r.service.SetEnabled(ctx, true))
+	require.NoError(t, r.service.SetEnabled(ctx, false), "turning it off never needs anything")
+}
+
+func TestSetEnabled_AKeyThatCannotBeReadIsAnErrorNotAMissingKey(t *testing.T) {
+	r := newRig(t)
+	ctx := t.Context()
+	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	require.NoError(t, r.service.SetSettings(ctx, googleServicesJSON(t, "demo-project", demoPackage)))
+	r.store.readErr = errors.New("too many open files")
+
+	err := r.service.SetEnabled(ctx, true)
+
+	require.Error(t, err)
+	var refused *domain.ConflictError
+	require.NotErrorAs(t, err, &refused)
+}
+
+func TestSetSettings_AKeyThatCannotBeReadIsAnErrorAndTheMatchIsNotSkipped(t *testing.T) {
+	r := newRig(t)
+	r.ready()
+	r.store.readErr = errors.New("too many open files")
+
+	err := r.service.SetSettings(t.Context(), googleServicesJSON(t, "another-project", demoPackage))
+
+	require.Error(t, err)
+	var refused *domain.ConflictError
+	require.NotErrorAs(t, err, &refused)
+	r.store.readErr = nil
+	state, loadErr := r.store.Load(t.Context())
+	require.NoError(t, loadErr)
+	require.Equal(t, "demo-project", state.Settings.ProjectID)
 }
 
 func TestSetSettings_RefusesAFileOfAnotherAppAndSaysSoInOneSentence(t *testing.T) {
@@ -486,11 +656,22 @@ func TestSnapshot_NeverCarriesThePrivateKey(t *testing.T) {
 	require.NotContains(t, r.logs.String(), "BEGIN")
 }
 
+func TestSnapshot_CountsEachPairedPhoneOnce(t *testing.T) {
+	r := newRig(t)
+	r.ready(phoneA)
+	require.NoError(t, r.store.Save(t.Context(), push.State{Enabled: true, Registrations: []push.Registration{phoneA, {Token: "token-a2", Remote: "r", Phone: "SHA256:phone-a"}, phoneB}}))
+
+	snapshot, err := r.service.Snapshot(t.Context())
+
+	require.NoError(t, err)
+	require.Equal(t, 2, snapshot.Phones)
+}
+
 func TestSnapshot_HandsTheSettingsOutOnlyWhileEnabledAndConfigured(t *testing.T) {
 	r := newRig(t)
 	ctx := t.Context()
-	require.NoError(t, r.service.SetSettings(ctx, googleServicesJSON(t, "demo-project", demoPackage)))
-	require.NoError(t, r.service.SetEnabled(ctx, true))
+	r.ready()
+	r.store.account = nil
 
 	noKey, err := r.service.Snapshot(ctx)
 	require.NoError(t, err)
@@ -498,7 +679,7 @@ func TestSnapshot_HandsTheSettingsOutOnlyWhileEnabledAndConfigured(t *testing.T)
 	require.False(t, noKey.HasKey)
 	require.Equal(t, "demo-project", noKey.ProjectID)
 
-	require.NoError(t, r.service.SetServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
+	require.NoError(t, r.store.WriteServiceAccount(ctx, serviceAccountJSON(t, "demo-project")))
 	require.NoError(t, r.service.SetEnabled(ctx, false))
 	off, err := r.service.Snapshot(ctx)
 	require.NoError(t, err)
@@ -532,11 +713,48 @@ func TestTest_AnswersInASentenceWhenTheCallCannotWork(t *testing.T) {
 	require.ErrorAs(t, err, &refused)
 	require.Equal(t, "Push to phone is off.", refused.Reason)
 
-	require.NoError(t, r.service.SetEnabled(ctx, true))
+	r.ready()
+	r.store.account = nil
 	_, err = r.service.Test(ctx)
 	require.ErrorAs(t, err, &refused)
 	require.Equal(t, "Add the service account key and the app settings first.", refused.Reason)
 	require.Empty(t, r.sender.messages())
+}
+
+func TestTest_NamesTheClassOfTheFailureWhenNothingWasSent(t *testing.T) {
+	for name, c := range map[string]struct {
+		fail error
+		want string
+	}{
+		"key rejected": {fmt.Errorf("fcm: token request failed: %w", domain.ErrPushKeyRejected), "Firebase rejected the service account key."},
+		"unreachable":  {fmt.Errorf("fcm: send request: %w", domain.ErrPushUnreachable), "Firebase could not be reached."},
+		"other":        {errors.New("fcm: send failed with status 500 (INTERNAL)"), "Firebase did not accept the push, the engine log says why."},
+		"gone":         {domain.ErrPushTokenGone, "Firebase does not know this phone, check that the app settings and the key are from the same project."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.sender.fail["token-a"] = c.fail
+			r.ready(phoneA)
+
+			sent, err := r.service.Test(t.Context())
+
+			var refused *domain.ConflictError
+			require.ErrorAs(t, err, &refused)
+			require.Equal(t, c.want, refused.Reason)
+			require.Zero(t, sent)
+			require.Len(t, r.registrations(), 1, "a refused test drops nothing")
+		})
+	}
+}
+
+func TestTest_WithNoPairedPhoneAnswersNothingSentWithoutAnError(t *testing.T) {
+	r := newRig(t)
+	r.ready(push.Registration{Token: "token-x", Remote: "r", Phone: "SHA256:nobody"})
+
+	sent, err := r.service.Test(t.Context())
+
+	require.NoError(t, err)
+	require.Zero(t, sent)
 }
 
 func TestRun_StopsWhenItsContextEnds(t *testing.T) {

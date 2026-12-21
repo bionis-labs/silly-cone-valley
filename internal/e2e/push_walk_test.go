@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"encoding/pem"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,10 +33,11 @@ import (
 const pushLook = 50 * time.Millisecond
 
 type fakeFirebase struct {
-	server *httptest.Server
-	mu     sync.Mutex
-	sent   []sentPush
-	grants int
+	server  *httptest.Server
+	mu      sync.Mutex
+	sent    []sentPush
+	grants  int
+	failing atomic.Bool
 }
 
 type sentPush struct {
@@ -63,6 +66,11 @@ func newFakeFirebase(t *testing.T) *fakeFirebase {
 			return
 		}
 		push.Bearer = r.Header.Get("Authorization")
+		if f.failing.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = fmt.Fprintf(w, `{"error":{"status":"INTERNAL","message":"%s %s %s"}}`, push.Message.Token, push.Bearer, push.Message.Data["body"])
+			return
+		}
 		f.mu.Lock()
 		f.sent = append(f.sent, push)
 		f.mu.Unlock()
@@ -161,7 +169,9 @@ func quietAround(now time.Time) string {
 func TestPushWalk_ANeedBuzzesAFakeFirebaseOnceAndAGoalUpdateOnceAfterQuietHours(t *testing.T) {
 	t.Parallel()
 	firebase := newFakeFirebase(t)
-	w := newTaskWorldOpts(t, true, nil, []bridges.Option{bridges.WithPushEndpoints(firebase.endpoints()), bridges.WithPushInterval(pushLook)})
+	logs := &lockedBuffer{}
+	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	w := newTaskWorldLogged(t, true, nil, []bridges.Option{bridges.WithPushEndpoints(firebase.endpoints()), bridges.WithPushInterval(pushLook)}, logger)
 	a := serveAPI(t, w)
 
 	address, err := url.Parse(a.base)
@@ -234,12 +244,19 @@ func TestPushWalk_ANeedBuzzesAFakeFirebaseOnceAndAGoalUpdateOnceAfterQuietHours(
 	require.Equal(t, map[string]string{"title": "Goal update", "body": "Tidy the board was pushed.", "href": "#/goals/later", "remote": "remote-tailscale"}, update.Message.Data)
 	firebase.stillPushes(t, 3)
 
-	logs, err := os.ReadDir(w.cfg.LogsDir())
-	if err == nil {
-		for _, entry := range logs {
-			content, err := os.ReadFile(filepath.Join(w.cfg.LogsDir(), entry.Name()))
-			require.NoError(t, err)
-			require.False(t, strings.Contains(string(content), privateKey), "the key is in no log")
-		}
+	firebase.failing.Store(true)
+	status, refusal := a.command("push.test", `{}`)
+	require.Equal(t, http.StatusConflict, status)
+	require.Contains(t, string(refusal), "Firebase did not accept the push, the engine log says why.")
+	for _, secret := range []string{privateKey, strings.TrimSpace(strings.Split(privateKey, "-----")[2]), "fake-access", "device-token", "Push to phone works.", "Tidy the board", "Write the report"} {
+		require.NotContains(t, string(refusal), secret)
+		require.NotContains(t, logs.String(), secret, "no logged line carries a secret or message text")
 	}
+	require.Contains(t, logs.String(), "push: a message could not be sent", "the failure is logged, so the check above looked at something")
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
 }

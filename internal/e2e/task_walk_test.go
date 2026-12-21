@@ -41,6 +41,7 @@ type taskWorld struct {
 	dbPath  string
 	project string
 	opts    []bridges.Option
+	logger  *slog.Logger
 }
 
 func newTaskWorld(t *testing.T) *taskWorld {
@@ -64,6 +65,11 @@ func newTaskWorldTuned(t *testing.T, ownStore bool, tune func(*config.Config), e
 }
 
 func newTaskWorldOpts(t *testing.T, ownStore bool, tune func(*config.Config), opts []bridges.Option, env ...string) *taskWorld {
+	t.Helper()
+	return newTaskWorldLogged(t, ownStore, tune, opts, nil, env...)
+}
+
+func newTaskWorldLogged(t *testing.T, ownStore bool, tune func(*config.Config), opts []bridges.Option, logger *slog.Logger, env ...string) *taskWorld {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
@@ -99,7 +105,7 @@ func newTaskWorldOpts(t *testing.T, ownStore bool, tune func(*config.Config), op
 	if tune != nil {
 		tune(&cfg)
 	}
-	w := &taskWorld{cfg: cfg, source: source, origin: origin, opts: opts}
+	w := &taskWorld{cfg: cfg, source: source, origin: origin, opts: opts, logger: logger}
 	if ownStore {
 		w.dbPath = filepath.Join(base, "scv.db")
 		store, err := sqlite.Open(t.Context(), w.dbPath)
@@ -130,7 +136,11 @@ func (w *taskWorld) open(t *testing.T, extra ...bridges.Option) {
 	if w.store != nil {
 		opts = append(opts, bridges.WithStore(w.store), bridges.WithScheduleTick(time.Hour))
 	}
-	b, err := bridges.New(t.Context(), w.cfg, testLogger(), opts...)
+	logger := w.logger
+	if logger == nil {
+		logger = testLogger()
+	}
+	b, err := bridges.New(t.Context(), w.cfg, logger, opts...)
 	require.NoError(t, err)
 	w.b = b
 	require.NoError(t, b.Recover(t.Context()))

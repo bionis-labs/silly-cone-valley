@@ -233,6 +233,8 @@ func TestPush_ABadFileOrAnotherProjectIsRefusedInOneSentenceAndChangesNothing(t 
 	h.login(t)
 	keyText, _ := pushKeyFile(t, "demo-project")
 	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_service_account", fileBody(keyText)).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
+	require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set", `{"enabled":true}`).StatusCode)
 	otherKey, _ := pushKeyFile(t, "other-project")
 
 	for name, c := range map[string]struct{ kind, payload, message string }{
@@ -242,9 +244,6 @@ func TestPush_ABadFileOrAnotherProjectIsRefusedInOneSentenceAndChangesNothing(t 
 		"settings project": {"push.set_settings", fileBody(pushGoogleServices(t, "other-project", "com.bionislabs.scvmobile")), "The app settings are for the project other-project, the key is for demo-project."},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if name == "another project" {
-				require.Equal(t, http.StatusOK, h.pushCommand(t, "push.set_settings", fileBody(pushGoogleServices(t, "demo-project", "com.bionislabs.scvmobile"))).StatusCode)
-			}
 			failed := h.errorOf(t, h.pushCommand(t, c.kind, c.payload), http.StatusConflict)
 			require.Equal(t, "conflict", failed.Error.Code)
 			require.Contains(t, failed.Error.Message, c.message)
@@ -253,6 +252,17 @@ func TestPush_ABadFileOrAnotherProjectIsRefusedInOneSentenceAndChangesNothing(t 
 	shape, _ := h.pushSnapshot(t)
 	require.Equal(t, "demo-project", shape.ProjectID)
 	require.True(t, shape.HasKey)
+}
+
+func TestPush_TurningItOnIsRefusedInOneSentenceUntilBothFilesAreThere(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	failed := h.errorOf(t, h.pushCommand(t, "push.set", `{"enabled":true}`), http.StatusConflict)
+
+	require.Equal(t, "Add the service account key and the app settings first.", failed.Error.Message)
+	shape, _ := h.pushSnapshot(t)
+	require.False(t, shape.Enabled)
 }
 
 func TestPush_APairedPhoneRegistersItsTokenAndTheSnapshotCountsIt(t *testing.T) {

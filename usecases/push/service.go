@@ -22,6 +22,9 @@ const (
 	MaxRegistrations       = 16
 	MaxServiceAccountBytes = 64 << 10
 	sendLimit              = 15 * time.Second
+	testLimit              = 30 * time.Second
+	retryFor               = 10 * time.Minute
+	maxRetained            = 8
 	maxTokenBytes          = 4096
 	maxLabelBytes          = 256
 	testTitle              = "Test push"
@@ -80,11 +83,25 @@ type Snapshot struct {
 	Settings  *domain.FirebaseSettings
 }
 
+type heldNotice struct {
+	notice domain.Notice
+	at     time.Time
+}
+
+type readiness int
+
+const (
+	unreadable readiness = iota
+	idle
+	ready
+)
+
 type Service struct {
 	deps     Deps
 	write    sync.Mutex
 	look     sync.Mutex
 	notifier *domain.Notifier
+	retained []heldNotice
 	failure  string
 }
 
@@ -110,13 +127,12 @@ func (s *Service) Run(ctx context.Context) {
 func (s *Service) Look(ctx context.Context) {
 	s.look.Lock()
 	defer s.look.Unlock()
-	state, ready := s.ready(ctx)
-	if !ready {
-		s.notifier = nil
+	state, status := s.readiness(ctx)
+	switch status {
+	case unreadable:
 		return
-	}
-	notice, announced := s.step(ctx)
-	if !announced {
+	case idle:
+		s.notifier, s.retained = nil, nil
 		return
 	}
 	targets, err := s.targets(ctx, state)
@@ -124,24 +140,62 @@ func (s *Service) Look(ctx context.Context) {
 		s.complain(ctx, "push: the paired phones could not be read", err)
 		return
 	}
-	s.deliver(ctx, targets, func(r Registration) domain.PushMessage {
-		return domain.PushMessage{Token: r.Token, Title: notice.Title, Body: notice.Body, Href: notice.Href, Remote: r.Remote}
-	})
+	s.retry(ctx, targets)
+	if notice, announced := s.step(ctx); announced {
+		s.announce(ctx, targets, notice)
+	}
 }
 
-func (s *Service) ready(ctx context.Context) (State, bool) {
+func (s *Service) readiness(ctx context.Context) (State, readiness) {
 	state, err := s.deps.Store.Load(ctx)
 	if err != nil {
 		s.complain(ctx, "push: the push file could not be read", err)
-		return State{}, false
+		return State{}, unreadable
 	}
 	if !state.Enabled || len(state.Registrations) == 0 {
-		return State{}, false
+		return State{}, idle
 	}
-	if _, found, err := s.deps.Store.ReadServiceAccount(ctx); err != nil || !found {
-		return State{}, false
+	_, found, err := s.deps.Store.ReadServiceAccount(ctx)
+	if err != nil {
+		s.complain(ctx, "push: the key file could not be read", err)
+		return State{}, unreadable
 	}
-	return state, true
+	if !found {
+		return State{}, idle
+	}
+	return state, ready
+}
+
+func (s *Service) announce(ctx context.Context, targets []Registration, notice domain.Notice) {
+	if len(targets) == 0 {
+		return
+	}
+	if out := s.deliver(ctx, targets, noticeMessage(notice)); out.sent == 0 && out.failed > 0 {
+		s.retained = append(s.retained, heldNotice{notice: notice, at: s.deps.Now()})
+		if over := len(s.retained) - maxRetained; over > 0 {
+			s.retained = slices.Clone(s.retained[over:])
+		}
+	}
+}
+
+func (s *Service) retry(ctx context.Context, targets []Registration) {
+	now := s.deps.Now()
+	var kept []heldNotice
+	for _, held := range s.retained {
+		if len(targets) == 0 || now.Sub(held.at) > retryFor {
+			continue
+		}
+		if out := s.deliver(ctx, targets, noticeMessage(held.notice)); out.sent == 0 && out.failed > 0 {
+			kept = append(kept, held)
+		}
+	}
+	s.retained = kept
+}
+
+func noticeMessage(notice domain.Notice) func(Registration) domain.PushMessage {
+	return func(r Registration) domain.PushMessage {
+		return domain.PushMessage{Token: r.Token, Title: notice.Title, Body: notice.Body, Href: notice.Href, Remote: r.Remote}
+	}
 }
 
 func (s *Service) step(ctx context.Context) (domain.Notice, bool) {
@@ -180,9 +234,11 @@ func (s *Service) targets(ctx context.Context, state State) ([]Registration, err
 }
 
 type delivery struct {
-	sent   int
-	failed int
-	gone   []string
+	sent        int
+	failed      int
+	rejected    int
+	unreachable int
+	gone        []string
 }
 
 func (s *Service) deliver(ctx context.Context, targets []Registration, build func(Registration) domain.PushMessage) delivery {
@@ -198,6 +254,12 @@ func (s *Service) deliver(ctx context.Context, targets []Registration, build fun
 			out.gone = append(out.gone, target.Token)
 		default:
 			out.failed++
+			if errors.Is(err, domain.ErrPushKeyRejected) {
+				out.rejected++
+			}
+			if errors.Is(err, domain.ErrPushUnreachable) {
+				out.unreachable++
+			}
 			s.deps.Log.WarnContext(ctx, "push: a message could not be sent", "error", err)
 		}
 	}
@@ -244,9 +306,28 @@ func (s *Service) update(ctx context.Context, change func(*State) error) error {
 
 func (s *Service) SetEnabled(ctx context.Context, enabled bool) error {
 	return s.update(ctx, func(state *State) error {
+		if enabled {
+			if err := s.mayEnable(ctx, *state); err != nil {
+				return err
+			}
+		}
 		state.Enabled = enabled
 		return nil
 	})
+}
+
+func (s *Service) mayEnable(ctx context.Context, state State) error {
+	account, found, err := s.deps.Store.ReadServiceAccount(ctx)
+	if err != nil {
+		return fmt.Errorf("push: read the key: %w", err)
+	}
+	if !found || state.Settings == nil {
+		return refusal("Add the service account key and the app settings first.")
+	}
+	if account.ProjectID != state.Settings.ProjectID {
+		return refusal(fmt.Sprintf("The key is for the project %s, the app settings are for %s.", account.ProjectID, state.Settings.ProjectID))
+	}
+	return nil
 }
 
 func refusal(reason string) error { return &domain.ConflictError{Reason: reason} }
@@ -262,7 +343,7 @@ func (s *Service) SetServiceAccount(ctx context.Context, data []byte) error {
 	if err != nil {
 		return fmt.Errorf("push: read: %w", err)
 	}
-	if state.Settings != nil && state.Settings.ProjectID != account.ProjectID {
+	if state.Enabled && state.Settings != nil && state.Settings.ProjectID != account.ProjectID {
 		return refusal(fmt.Sprintf("The key is for the project %s, the app settings are for %s.", account.ProjectID, state.Settings.ProjectID))
 	}
 	if err := s.deps.Store.WriteServiceAccount(ctx, data); err != nil {
@@ -296,8 +377,14 @@ func (s *Service) SetSettings(ctx context.Context, data []byte) error {
 	if err != nil {
 		return fmt.Errorf("push: read: %w", err)
 	}
-	if account, found, err := s.deps.Store.ReadServiceAccount(ctx); err == nil && found && account.ProjectID != settings.ProjectID {
-		return refusal(fmt.Sprintf("The app settings are for the project %s, the key is for %s.", settings.ProjectID, account.ProjectID))
+	if state.Enabled {
+		account, found, err := s.deps.Store.ReadServiceAccount(ctx)
+		if err != nil {
+			return fmt.Errorf("push: read the key: %w", err)
+		}
+		if found && account.ProjectID != settings.ProjectID {
+			return refusal(fmt.Sprintf("The app settings are for the project %s, the key is for %s.", settings.ProjectID, account.ProjectID))
+		}
 	}
 	state.Settings = &settings
 	if err := s.deps.Store.Save(ctx, state); err != nil {
@@ -312,7 +399,9 @@ func (s *Service) Register(ctx context.Context, registration Registration) error
 	}
 	registration.At = s.deps.Now()
 	return s.update(ctx, func(state *State) error {
-		state.Registrations = slices.DeleteFunc(state.Registrations, func(r Registration) bool { return r.Token == registration.Token })
+		state.Registrations = slices.DeleteFunc(state.Registrations, func(r Registration) bool {
+			return r.Token == registration.Token || r.Phone == registration.Phone
+		})
 		state.Registrations = append(state.Registrations, registration)
 		if over := len(state.Registrations) - MaxRegistrations; over > 0 {
 			state.Registrations = slices.Clone(state.Registrations[over:])
@@ -329,7 +418,7 @@ type registrationField struct {
 }
 
 func checkRegistration(r Registration) error {
-	for _, field := range []registrationField{{"token", r.Token, maxTokenBytes, true}, {"remote", r.Remote, maxLabelBytes, false}, {"phone", r.Phone, maxLabelBytes, true}} {
+	for _, field := range []registrationField{{"token", r.Token, maxTokenBytes, true}, {"remote", r.Remote, maxLabelBytes, true}, {"phone", r.Phone, maxLabelBytes, true}} {
 		if field.required && field.text == "" {
 			return &domain.ValidationError{Field: field.name, Reason: "Send the " + field.name + "."}
 		}
@@ -341,6 +430,8 @@ func checkRegistration(r Registration) error {
 }
 
 func (s *Service) Test(ctx context.Context) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, testLimit)
+	defer cancel()
 	state, err := s.deps.Store.Load(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("push: read: %w", err)
@@ -348,7 +439,11 @@ func (s *Service) Test(ctx context.Context) (int, error) {
 	if !state.Enabled {
 		return 0, refusal("Push to phone is off.")
 	}
-	if _, found, err := s.deps.Store.ReadServiceAccount(ctx); err != nil || !found || state.Settings == nil {
+	_, found, err := s.deps.Store.ReadServiceAccount(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("push: read the key: %w", err)
+	}
+	if !found || state.Settings == nil {
 		return 0, refusal("Add the service account key and the app settings first.")
 	}
 	targets, err := s.targets(ctx, state)
@@ -358,7 +453,22 @@ func (s *Service) Test(ctx context.Context) (int, error) {
 	out := s.deliver(ctx, targets, func(r Registration) domain.PushMessage {
 		return domain.PushMessage{Token: r.Token, Title: testTitle, Body: testBody, Remote: r.Remote}
 	})
+	if len(targets) > 0 && out.sent == 0 {
+		return 0, refusal(out.sentence())
+	}
 	return out.sent, nil
+}
+
+func (d delivery) sentence() string {
+	switch {
+	case d.rejected > 0:
+		return "Firebase rejected the service account key."
+	case d.unreachable > 0:
+		return "Firebase could not be reached."
+	case d.failed > 0:
+		return "Firebase did not accept the push, the engine log says why."
+	}
+	return "Firebase does not know this phone, check that the app settings and the key are from the same project."
 }
 
 func (s *Service) Snapshot(ctx context.Context) (Snapshot, error) {
@@ -374,7 +484,7 @@ func (s *Service) Snapshot(ctx context.Context) (Snapshot, error) {
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("push: read the paired phones: %w", err)
 	}
-	out := Snapshot{Enabled: state.Enabled, HasKey: hasKey, Phones: len(targets), ProjectID: account.ProjectID}
+	out := Snapshot{Enabled: state.Enabled, HasKey: hasKey, Phones: distinctPhones(targets), ProjectID: account.ProjectID}
 	if state.Settings != nil {
 		out.ProjectID = state.Settings.ProjectID
 		if state.Enabled && hasKey {
@@ -383,4 +493,12 @@ func (s *Service) Snapshot(ctx context.Context) (Snapshot, error) {
 		}
 	}
 	return out, nil
+}
+
+func distinctPhones(registrations []Registration) int {
+	seen := map[string]bool{}
+	for _, r := range registrations {
+		seen[r.Phone] = true
+	}
+	return len(seen)
 }

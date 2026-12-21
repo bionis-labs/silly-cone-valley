@@ -178,3 +178,33 @@ func TestStore_ALoopReadingWhileTheOwnerSavesNeverBreaksASave(t *testing.T) {
 	close(stop)
 	<-reads
 }
+
+func TestStore_AFileThatCannotBeOpenedForNowIsAnErrorAndStaysWhereItIs(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("a file cannot be made unreadable for root")
+	}
+	s, dir := open(t)
+	require.NoError(t, s.Save(t.Context(), push.State{Enabled: true}))
+	require.NoError(t, s.WriteServiceAccount(t.Context(), keyFile(t)))
+	for _, name := range []string{"state.json", "service-account.json"} {
+		require.NoError(t, os.Chmod(filepath.Join(dir, name), 0o000))
+	}
+
+	_, loadErr := s.Load(t.Context())
+	_, _, readErr := s.ReadServiceAccount(t.Context())
+
+	require.Error(t, loadErr)
+	require.Error(t, readErr)
+	for _, name := range []string{"state.json", "service-account.json"} {
+		require.FileExists(t, filepath.Join(dir, name))
+	}
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	require.Len(t, entries, 2, "nothing was moved aside")
+	for _, name := range []string{"state.json", "service-account.json"} {
+		require.NoError(t, os.Chmod(filepath.Join(dir, name), 0o600))
+	}
+	state, err := s.Load(t.Context())
+	require.NoError(t, err)
+	require.True(t, state.Enabled)
+}

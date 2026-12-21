@@ -149,13 +149,15 @@ func (s *Store) read(ctx context.Context, name string, limit int64) ([]byte, boo
 	}
 	opened, err := root.Open(name)
 	if err != nil {
-		s.moveAside(ctx, name, "it cannot be opened")
-		return nil, false, nil
+		return nil, false, fmt.Errorf("pushfile: open %s: %w", name, err)
 	}
 	defer opened.Close()
 	data, err := io.ReadAll(io.LimitReader(opened, limit+1))
-	if err != nil || int64(len(data)) > limit {
-		s.moveAside(ctx, name, "it cannot be read")
+	if err != nil {
+		return nil, false, fmt.Errorf("pushfile: read %s: %w", name, err)
+	}
+	if int64(len(data)) > limit {
+		s.moveAside(ctx, name, "it is too large")
 		return nil, false, nil
 	}
 	return data, true, nil

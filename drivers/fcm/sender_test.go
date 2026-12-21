@@ -255,3 +255,53 @@ func requireClean(t *testing.T, err error, g *fakeGoogle) {
 		require.NotContains(t, text, secret)
 	}
 }
+
+func TestSender_NamesTheClassOfAFailureForTheCaller(t *testing.T) {
+	t.Run("the grant is refused", func(t *testing.T) {
+		g := newFakeGoogle(t)
+		g.tokenStatus = http.StatusBadRequest
+		g.tokenBody = `{"error":"invalid_grant"}`
+
+		err := g.sender().Send(context.Background(), demoMessage)
+
+		require.ErrorIs(t, err, domain.ErrPushKeyRejected)
+		require.NotErrorIs(t, err, domain.ErrPushUnreachable)
+	})
+	t.Run("the key cannot sign", func(t *testing.T) {
+		g := newFakeGoogle(t)
+		account := domain.ServiceAccount{ProjectID: "demo-project", ClientEmail: "a@b.test", PrivateKey: domain.NewSecret("not a pem")}
+
+		err := fcm.New(account, g.send.Client(), fcm.Endpoints{Token: g.token.URL, Send: g.send.URL}).Send(context.Background(), demoMessage)
+
+		require.ErrorIs(t, err, domain.ErrPushKeyRejected)
+	})
+	t.Run("the send is refused as unauthorised twice", func(t *testing.T) {
+		g := newFakeGoogle(t)
+		g.sendStatus = []int{http.StatusForbidden}
+		g.sendBody = `{"error":{"code":403,"status":"PERMISSION_DENIED"}}`
+
+		err := g.sender().Send(context.Background(), demoMessage)
+
+		require.ErrorIs(t, err, domain.ErrPushKeyRejected)
+	})
+	t.Run("the server cannot be reached", func(t *testing.T) {
+		g := newFakeGoogle(t)
+		sender := g.sender()
+		g.token.Close()
+
+		err := sender.Send(context.Background(), demoMessage)
+
+		require.ErrorIs(t, err, domain.ErrPushUnreachable)
+		require.NotErrorIs(t, err, domain.ErrPushKeyRejected)
+	})
+	t.Run("a server error is neither", func(t *testing.T) {
+		g := newFakeGoogle(t)
+		g.sendStatus = []int{http.StatusInternalServerError}
+
+		err := g.sender().Send(context.Background(), demoMessage)
+
+		require.Error(t, err)
+		require.NotErrorIs(t, err, domain.ErrPushKeyRejected)
+		require.NotErrorIs(t, err, domain.ErrPushUnreachable)
+	})
+}

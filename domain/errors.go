@@ -11,7 +11,9 @@ var (
 	ErrConflict = errors.New("conflict")
 	ErrTooLarge = errors.New("too large")
 
-	ErrPushTokenGone = errors.New("the push token is no longer registered")
+	ErrPushTokenGone   = errors.New("the push token is no longer registered")
+	ErrPushKeyRejected = errors.New("the push service rejected the key")
+	ErrPushUnreachable = errors.New("the push service could not be reached")
 )
 
 type ValidationError struct {

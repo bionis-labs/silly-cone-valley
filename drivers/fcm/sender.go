@@ -35,6 +35,19 @@ const (
 
 var ErrTokenGone = domain.ErrPushTokenGone
 
+type classed struct {
+	message string
+	class   error
+}
+
+func (c classed) Error() string { return c.message }
+
+func (c classed) Is(target error) bool { return target == c.class }
+
+func classify(class error, format string, args ...any) error {
+	return classed{message: fmt.Sprintf(format, args...), class: class}
+}
+
 var statusWord = regexp.MustCompile(`^[A-Za-z_]{1,40}$`)
 
 type Endpoints struct {
@@ -126,7 +139,7 @@ func (s *Sender) post(ctx context.Context, payload []byte) (int, error) {
 	request.Header.Set("Content-Type", "application/json")
 	response, err := s.client.Do(request)
 	if err != nil {
-		return 0, fmt.Errorf("fcm: send request: %w", unwrapURL(err))
+		return 0, classify(domain.ErrPushUnreachable, "fcm: send request: %v", unwrapURL(err))
 	}
 	defer response.Body.Close()
 	reply, _ := io.ReadAll(io.LimitReader(response.Body, maxReply))
@@ -137,7 +150,11 @@ func (s *Sender) post(ctx context.Context, payload []byte) (int, error) {
 	if json.Unmarshal(reply, &failure) == nil && failure.tokenGone() {
 		return response.StatusCode, ErrTokenGone
 	}
-	return response.StatusCode, fmt.Errorf("fcm: send failed with status %d%s", response.StatusCode, wordAfter(failure.Error.Status))
+	failed := classify(nil, "fcm: send failed with status %d%s", response.StatusCode, wordAfter(failure.Error.Status))
+	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
+		failed = classify(domain.ErrPushKeyRejected, "fcm: send failed with status %d%s", response.StatusCode, wordAfter(failure.Error.Status))
+	}
+	return response.StatusCode, failed
 }
 
 func wordAfter(word string) string {
@@ -192,14 +209,14 @@ func (s *Sender) accessToken(ctx context.Context) (string, error) {
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response, err := s.client.Do(request)
 	if err != nil {
-		return "", fmt.Errorf("fcm: token request: %w", unwrapURL(err))
+		return "", classify(domain.ErrPushUnreachable, "fcm: token request: %v", unwrapURL(err))
 	}
 	defer response.Body.Close()
 	reply, _ := io.ReadAll(io.LimitReader(response.Body, maxReply))
 	var granted grantReply
 	_ = json.Unmarshal(reply, &granted)
 	if response.StatusCode != http.StatusOK || granted.AccessToken == "" {
-		return "", fmt.Errorf("fcm: token request failed with status %d%s", response.StatusCode, wordAfter(granted.Error))
+		return "", classify(domain.ErrPushKeyRejected, "fcm: token request failed with status %d%s", response.StatusCode, wordAfter(granted.Error))
 	}
 	s.access = granted.AccessToken
 	s.expires = time.Now().Add(time.Duration(granted.ExpiresIn) * time.Second)
@@ -209,7 +226,7 @@ func (s *Sender) accessToken(ctx context.Context) (string, error) {
 func (s *Sender) assertion(now time.Time) (string, error) {
 	key, err := s.account.SigningKey()
 	if err != nil {
-		return "", errors.New("fcm: the service account key cannot sign")
+		return "", classify(domain.ErrPushKeyRejected, "fcm: the service account key cannot sign")
 	}
 	issued := now.Add(-grantSkew)
 	claims, err := json.Marshal(grantClaims{
@@ -224,7 +241,7 @@ func (s *Sender) assertion(now time.Time) (string, error) {
 	digest := sha256.Sum256([]byte(signed))
 	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
 	if err != nil {
-		return "", errors.New("fcm: the service account key cannot sign")
+		return "", classify(domain.ErrPushKeyRejected, "fcm: the service account key cannot sign")
 	}
 	return signed + "." + encode(signature), nil
 }
