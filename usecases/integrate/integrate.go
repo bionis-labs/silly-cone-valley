@@ -29,6 +29,8 @@ const (
 	maxStoredPathRunes = 500
 )
 
+var errShipClaimed = fmt.Errorf("%w: this goal is already being shipped", domain.ErrConflict)
+
 type Service struct {
 	repo       task.Repository
 	personas   task.Personas
@@ -435,16 +437,16 @@ func (s *Service) shipByEngine(id domain.GoalID) {
 		if _, err := s.Ship(s.ctx, id, domain.StagePushed); err != nil && !errors.Is(err, context.Canceled) {
 			s.log.ErrorContext(s.ctx, "integrate: the engine could not push the work to the pull request", "goal", id.String(), "error", err)
 			s.setShipFailure(id, err.Error())
-			s.tellShipFailure(id)
+			s.tellShipFailure(id, err)
 		}
 	})
 }
 
-func (s *Service) tellShipFailure(id domain.GoalID) {
-	if s.afterFail == nil {
+func (s *Service) tellShipFailure(id domain.GoalID, cause error) {
+	if s.afterFail == nil || errors.Is(cause, errShipClaimed) {
 		return
 	}
-	if goal, err := s.repo.GetGoal(s.ctx, id); err == nil {
+	if goal, err := s.repo.GetGoal(s.ctx, id); err == nil && goal.State() == domain.GoalStateReadyToShip {
 		s.afterFail(s.ctx, goal)
 	}
 }
@@ -537,7 +539,7 @@ func (s *Service) deliveryTarget(ctx context.Context) domain.DeliveryStage {
 
 func (s *Service) Ship(ctx context.Context, id domain.GoalID, target domain.DeliveryStage) (ShipResult, error) {
 	if !s.claimShip(id) {
-		return ShipResult{}, fmt.Errorf("%w: this goal is already being shipped", domain.ErrConflict)
+		return ShipResult{}, errShipClaimed
 	}
 	defer s.releaseShip(id)
 	goal, err := s.repo.GetGoal(ctx, id)

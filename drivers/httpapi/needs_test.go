@@ -202,7 +202,7 @@ func TestNeeds_AGitHubEventTheWatchSawIsANeedAndTheFirstLookIsNot(t *testing.T) 
 	require.Equal(t, "#/settings", got[0].Href)
 }
 
-func TestNeeds_AGoalThatFinishedIsADoneNeedUntilTwelveHoursPass(t *testing.T) {
+func TestNeeds_AFinishedGoalTheTrackerKeepsIsADoneNeedWithItsLineAndLink(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	require.Empty(t, h.needs(t).Needs)

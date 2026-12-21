@@ -222,8 +222,26 @@ func TestGoalAPI_AGoalIsSubmittedPlannedApprovedBuiltReviewedMergedAndShippedThr
 	require.Len(t, shipped.Result.Goal.Landings, 1)
 	require.Equal(t, "https://github.com/acme/demo/compare/main..."+submitted.Branch, shipped.Result.Goal.Landings[0].Compare)
 	require.Contains(t, shell(t, w.origin, "git", "for-each-ref", "--format=%(refname)"), "refs/heads/"+submitted.Branch)
+	wantDone := []need{{Key: "done:" + submitted.ID, Kind: "done", Detail: "Build alpha, beta and gamma, wire alpha and beta together, and document… was pushed.", Href: "#/goals/" + submitted.ID}}
+	require.Equal(t, wantDone, a.doneNeeds(), "the first push is one goal update")
 	a.ok("goal.ship", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID))
 	require.Equal(t, "shipped", a.goalPage(submitted.ID).Goal.State)
+	require.Equal(t, wantDone, a.doneNeeds(), "the second ship delivers again and still leaves one goal update")
+}
+
+func (a *api) doneNeeds() []need {
+	a.t.Helper()
+	var list struct {
+		Needs []need `json:"needs"`
+	}
+	a.get("/api/v1/snapshot/needs", &list)
+	var done []need
+	for _, n := range list.Needs {
+		if n.Kind == "done" {
+			done = append(done, n)
+		}
+	}
+	return done
 }
 
 type apiTaskPage struct {

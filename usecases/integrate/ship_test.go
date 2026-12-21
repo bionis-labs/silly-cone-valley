@@ -397,3 +397,52 @@ func TestShip_AFailedPushTheOwnerStartedDoesNotTellTheAfterShipFailureHook(t *te
 	require.Error(t, err)
 	require.False(t, called)
 }
+
+func TestReady_AnEnginePushRefusedBecauseTheOwnerHoldsTheShipDoesNotTellTheAfterShipFailureHook(t *testing.T) {
+	r := newRig(t)
+	r.svc.WithPushPolicy(fakePolicy{on: true})
+	r.onPullRequest(t)
+	called := make(chan domain.GoalID, 1)
+	r.svc.AfterShipFailure(func(_ context.Context, g domain.Goal) { called <- g.ID() })
+	release, held := r.svc.HoldShip(goalID(goalUID))
+	require.True(t, held)
+	defer release()
+
+	r.readyGoalHoldingItsWork(t)
+	r.svc.Wait()
+
+	require.Contains(t, r.svc.ShipFailure(goalID(goalUID)), "already being shipped")
+	require.Empty(t, called)
+}
+
+type cancellingPolicy struct {
+	r *rig
+	t *testing.T
+}
+
+func (p cancellingPolicy) ShipPullRequestWork(ctx context.Context) bool {
+	_, err := p.r.store.UpdateGoal(ctx, goalID(goalUID), func(g domain.Goal) (domain.Goal, []domain.Event, error) {
+		return g.Cancel(time.Now())
+	})
+	require.NoError(p.t, err)
+	return true
+}
+
+func (p cancellingPolicy) DeliveryTarget(context.Context) domain.DeliveryStage {
+	return domain.StageDraftPR
+}
+
+func TestReady_AnEnginePushOfAGoalTheOwnerJustCancelledDoesNotTellTheAfterShipFailureHook(t *testing.T) {
+	r := newRig(t)
+	r.svc.WithPushPolicy(cancellingPolicy{r: r, t: t})
+	r.onPullRequest(t)
+	called := make(chan domain.GoalID, 1)
+	r.svc.AfterShipFailure(func(_ context.Context, g domain.Goal) { called <- g.ID() })
+
+	r.readyGoalHoldingItsWork(t)
+	r.svc.Wait()
+
+	require.Equal(t, domain.GoalStateCancelled, r.goal(t, goalUID).State())
+	require.Contains(t, r.svc.ShipFailure(goalID(goalUID)), "nothing to ship")
+	require.Empty(t, called)
+}
