@@ -134,8 +134,15 @@ export function followScroll(scroller: HTMLElement, jump: HTMLElement, content?:
   const stick = () => {
     if (following) scroller.scrollTop = scroller.scrollHeight;
   };
+  let height = scroller.clientHeight;
+  const anchorBottom = () => {
+    const next = scroller.clientHeight;
+    if (!following) scroller.scrollTop += height - next;
+    height = next;
+    stick();
+  };
   if (typeof ResizeObserver === "function") {
-    const watcher = new ResizeObserver(stick);
+    const watcher = new ResizeObserver(anchorBottom);
     watcher.observe(scroller);
     if (content !== undefined) watcher.observe(content);
   }
