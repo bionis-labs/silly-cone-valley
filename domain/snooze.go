@@ -53,7 +53,13 @@ type Snoozes struct{ until map[string]time.Time }
 
 func RestoreSnoozes(rows map[string]time.Time) Snoozes { return Snoozes{until: maps.Clone(rows)} }
 
-func (s Snoozes) Rows() map[string]time.Time { return maps.Clone(s.until) }
+func (s Snoozes) Rows() map[string]time.Time {
+	rows := maps.Clone(s.until)
+	if rows == nil {
+		return map[string]time.Time{}
+	}
+	return rows
+}
 
 func (s Snoozes) Active(now time.Time) map[string]time.Time {
 	active := map[string]time.Time{}
@@ -81,6 +87,7 @@ func (s Snoozes) Without(needs []Need, now time.Time) []Need {
 }
 
 func (s Snoozes) Snooze(key string, until, now time.Time) (Snoozes, []Event) {
+	until = until.UTC()
 	previous, was := s.until[key]
 	next := Snoozes{until: s.Active(now)}
 	if !until.After(now) {

@@ -18,7 +18,24 @@ func Snoozes(t *testing.T, newStore StoreFactory) {
 		got, err := newStore(t).Snoozes(t.Context())
 
 		require.NoError(t, err)
-		require.Empty(t, got.Rows())
+		require.Equal(t, map[string]time.Time{}, got.Rows())
+	})
+
+	t.Run("a snooze made in another zone reads back equal on every store", func(t *testing.T) {
+		s := newStore(t)
+		zone := time.FixedZone("CLT", -3*60*60)
+		local := at.In(zone)
+		snoozed, events := domain.Snoozes{}.Snooze("ask:b2", local.Add(time.Hour), local)
+		require.NoError(t, s.SaveSnoozes(t.Context(), snoozed, events...))
+
+		got, err := s.Snoozes(t.Context())
+
+		require.NoError(t, err)
+		require.Equal(t, map[string]time.Time{"ask:b2": at.Add(time.Hour)}, got.Rows())
+		entries, err := s.After(t.Context(), 0, 10)
+		require.NoError(t, err)
+		require.Len(t, entries, 1)
+		require.Equal(t, at.Add(time.Hour), entries[0].Event.(domain.NeedSnoozed).Until)
 	})
 
 	t.Run("saved snoozes come back with their time, and the event is in the feed", func(t *testing.T) {

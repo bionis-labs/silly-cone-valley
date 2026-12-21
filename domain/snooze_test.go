@@ -26,6 +26,26 @@ func TestSnoozeUntil_TomorrowUsesTheStandupTime(t *testing.T) {
 	require.Equal(t, time.Date(2026, 12, 22, 8, 30, 0, 0, loc), got)
 }
 
+func TestSnoozeUntil_TomorrowIsCountedInTheLocationEvenWhenNowIsInUTC(t *testing.T) {
+	loc := santiago(t)
+	now := time.Date(2026, 12, 22, 2, 30, 0, 0, time.UTC)
+
+	got := domain.SnoozeUntil(now, domain.SnoozeTomorrow, domain.StandupAt(tod(t, 8, 30)), loc)
+
+	require.Equal(t, time.Date(2026, 12, 22, 8, 30, 0, 0, loc), got)
+}
+
+func TestSnoozes_SnoozeStoresTheTimeInUTC(t *testing.T) {
+	loc := santiago(t)
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, loc)
+	until := now.Add(time.Hour)
+
+	snoozed, events := domain.Snoozes{}.Snooze("ask:b2", until, now)
+
+	require.Equal(t, map[string]time.Time{"ask:b2": until.UTC()}, snoozed.Rows())
+	require.Equal(t, []domain.Event{domain.NeedSnoozed{Key: "ask:b2", Until: until.UTC(), At: now}}, events)
+}
+
 func TestSnoozeUntil_TomorrowWithStandupOffIsNine(t *testing.T) {
 	loc := santiago(t)
 	now := time.Date(2026, 12, 21, 14, 0, 0, 0, loc)
@@ -154,7 +174,7 @@ func TestSnoozes_WithoutKeepsOrderAndDropsOnlySnoozedKeys(t *testing.T) {
 	got := snoozed.Without(needs, now)
 
 	require.Equal(t, []domain.Need{{Key: "a"}, {Key: "c"}, {Key: "d"}}, got)
-	require.Len(t, needs, 4, "the list given is not changed")
+	require.Equal(t, []domain.Need{{Key: "a"}, {Key: "b"}, {Key: "c"}, {Key: "d"}}, needs, "the list given is not changed")
 }
 
 func TestSnoozable_ExcludesLaneGitHubDoneAndBrief(t *testing.T) {
