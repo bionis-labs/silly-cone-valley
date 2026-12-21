@@ -244,3 +244,17 @@ test("Goal updates is a kind of its own and turning it off is sent like any othe
   await page.settle();
   assert.deepEqual(sent(), [{ type: "notify.set", payload: { disabled: ["done"], quiet: "" } }]);
 });
+
+test("Morning brief is a kind of its own, on by default, and turning it off is sent like any other", async () => {
+  const { host } = open();
+  await page.settle();
+  const label = host.find("label").find((node) => node.getAttribute("for") === "notify-kind-brief")!;
+  assert.equal(label.textContent, "Morning brief");
+  assert.equal(checked(input(host, "notify-kind-brief")), true);
+  tick(input(host, "notify-kind-github"), false);
+  await page.settle();
+  assert.deepEqual(sent(), [{ type: "notify.set", payload: { disabled: ["github"], quiet: "" } }]);
+  tick(input(host, "notify-kind-brief"), false);
+  await page.settle();
+  assert.deepEqual(sent().at(-1), { type: "notify.set", payload: { disabled: ["github", "brief"], quiet: "" } });
+});
