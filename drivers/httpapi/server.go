@@ -19,6 +19,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
+	"github.com/bionis-labs/silly-cone-valley/usecases/finished"
 	"github.com/bionis-labs/silly-cone-valley/usecases/firstrun"
 	"github.com/bionis-labs/silly-cone-valley/usecases/folders"
 	"github.com/bionis-labs/silly-cone-valley/usecases/footprint"
@@ -97,6 +98,7 @@ type Options struct {
 	Weather       *weather.Service
 	Update        *update.Service
 	PullWatch     *pullwatch.Service
+	Finished      *finished.Tracker
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       Rechecker

@@ -19,9 +19,10 @@ const (
 	NeedHire     NeedKind = "hire"
 	NeedLane     NeedKind = "lane"
 	NeedGitHub   NeedKind = "github"
+	NeedDone     NeedKind = "done"
 )
 
-var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane, NeedGitHub}
+var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane, NeedGitHub, NeedDone}
 
 func ParseNeedKind(raw string) (NeedKind, error) {
 	kind := NeedKind(raw)
@@ -103,6 +104,12 @@ type NeedGitHubFact struct {
 	Address string
 }
 
+type NeedDoneFact struct {
+	Key  string
+	Line string
+	Href string
+}
+
 type NeedFacts struct {
 	Approvals       []NeedApprovalFact
 	Confirmations   []NeedConfirmationFact
@@ -114,6 +121,7 @@ type NeedFacts struct {
 	BlockedRuntimes []RuntimeKind
 	Lane            NeedLaneFact
 	GitHub          []NeedGitHubFact
+	Done            []NeedDoneFact
 }
 
 const maxNameRunes = 40
@@ -142,6 +150,8 @@ func dropDirectionControls(r rune) rune {
 	}
 	return r
 }
+
+func GoalHref(id GoalID) string { return segment("#/goals/", id.String()) }
 
 func segment(prefix, id string) string {
 	var out strings.Builder
@@ -245,6 +255,9 @@ func NeedsOf(facts NeedFacts) []Need {
 	}
 	for _, event := range facts.GitHub {
 		needs = append(needs, Need{Key: event.Key, Kind: NeedGitHub, Detail: PlainDetail(strings.TrimSuffix(event.Line, " ("+event.Address+")")), Href: "#/settings"})
+	}
+	for _, done := range facts.Done {
+		needs = append(needs, Need{Key: done.Key, Kind: NeedDone, Detail: PlainDetail(done.Line), Href: done.Href})
 	}
 	return needs
 }

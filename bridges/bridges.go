@@ -40,6 +40,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
+	"github.com/bionis-labs/silly-cone-valley/usecases/finished"
 	"github.com/bionis-labs/silly-cone-valley/usecases/firstrun"
 	folderlisting "github.com/bionis-labs/silly-cone-valley/usecases/folders"
 	"github.com/bionis-labs/silly-cone-valley/usecases/footprint"
@@ -173,6 +174,7 @@ type Bridges struct {
 	Weather       *weather.Service
 	Update        *update.Service
 	PullWatch     *pullwatch.Service
+	Finished      *finished.Tracker
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       *recheck.Service
@@ -415,11 +417,18 @@ func (w *wiring) builders() error {
 	}
 	b.Work.AfterRunEnded(b.Schedule.Kick)
 	b.Verify.WithObserver(settledObservers{b.Work, b.Integrate, b.Schedule})
-	b.Integrate.WithObserver(integratedObservers{b.Schedule, tidyAfterMerge{b.Work}}).AfterShip(func(ctx context.Context, g domain.Goal) { b.Work.TidyProject(ctx, g.ProjectID()) }).AfterReady(func(ctx context.Context, g domain.Goal) {
+	b.Finished = finished.New(b.Environment.Now)
+	b.Integrate.WithObserver(integratedObservers{b.Schedule, tidyAfterMerge{b.Work}}).AfterShip(func(ctx context.Context, g domain.Goal) {
+		b.Work.TidyProject(ctx, g.ProjectID())
+		b.Finished.Pushed(g)
+	}).AfterReady(func(ctx context.Context, g domain.Goal) {
 		if b.Handoff != nil {
 			b.Handoff.Finished(ctx, g.ID())
 		}
-	})
+		if g.Published() {
+			b.Finished.Published(g)
+		}
+	}).AfterShipFailure(func(_ context.Context, g domain.Goal) { b.Finished.PushFailed(g) })
 	b.Land.AfterLand(func(ctx context.Context, t domain.Task) { b.Work.TidyProject(ctx, t.ProjectID()) })
 	b.Work.WithTidier(worktreeTidier{git: b.Git, lists: lists, host: w.host})
 	return nil
@@ -574,7 +583,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}

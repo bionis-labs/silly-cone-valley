@@ -49,6 +49,7 @@ type Service struct {
 	shipping   map[domain.GoalID]struct{}
 	afterShip  func(ctx context.Context, g domain.Goal)
 	afterReady func(ctx context.Context, g domain.Goal)
+	afterFail  func(ctx context.Context, g domain.Goal)
 	policy     PushPolicy
 	failures   map[domain.GoalID]string
 }
@@ -93,6 +94,11 @@ func (s *Service) AfterShip(after func(ctx context.Context, g domain.Goal)) *Ser
 
 func (s *Service) AfterReady(after func(ctx context.Context, g domain.Goal)) *Service {
 	s.afterReady = after
+	return s
+}
+
+func (s *Service) AfterShipFailure(after func(ctx context.Context, g domain.Goal)) *Service {
+	s.afterFail = after
 	return s
 }
 
@@ -429,8 +435,18 @@ func (s *Service) shipByEngine(id domain.GoalID) {
 		if _, err := s.Ship(s.ctx, id, domain.StagePushed); err != nil && !errors.Is(err, context.Canceled) {
 			s.log.ErrorContext(s.ctx, "integrate: the engine could not push the work to the pull request", "goal", id.String(), "error", err)
 			s.setShipFailure(id, err.Error())
+			s.tellShipFailure(id)
 		}
 	})
+}
+
+func (s *Service) tellShipFailure(id domain.GoalID) {
+	if s.afterFail == nil {
+		return
+	}
+	if goal, err := s.repo.GetGoal(s.ctx, id); err == nil {
+		s.afterFail(s.ctx, goal)
+	}
 }
 
 func (s *Service) ShipFailure(id domain.GoalID) string {

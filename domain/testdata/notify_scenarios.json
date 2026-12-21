@@ -1049,6 +1049,125 @@
      "expect": null
     }
    ]
+  },
+  {
+   "name": "a finished goal notifies once as a goal update, a second one is told alone, and a done need that returns while its kind is off says nothing",
+   "disabled": [],
+   "quiet": "",
+   "steps": [
+    {
+     "at": "2026-12-20T10:00:00",
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-20T10:00:30",
+     "needs": [
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+       "kind": "done",
+       "detail": "Fix the login was pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      }
+     ],
+     "expect": {
+      "title": "Goal update",
+      "body": "Fix the login was pushed.",
+      "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "keys": [
+       "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-20T10:01:00",
+     "needs": [
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+       "kind": "done",
+       "detail": "Fix the login was pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-20T10:02:00",
+     "needs": [
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+       "kind": "done",
+       "detail": "Fix the login was pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      },
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b:push-failed",
+       "kind": "done",
+       "detail": "Add search could not be pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      }
+     ],
+     "expect": {
+      "title": "Goal update",
+      "body": "Add search could not be pushed.",
+      "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+      "keys": [
+       "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b:push-failed"
+      ]
+     }
+    },
+    {
+     "at": "2026-12-20T10:03:00",
+     "needs": [
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+       "kind": "done",
+       "detail": "Fix the login was pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      },
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b:push-failed",
+       "kind": "done",
+       "detail": "Add search could not be pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      }
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-20T22:03:00",
+     "needs": [],
+     "expect": null
+    },
+    {
+     "at": "2026-12-20T22:04:00",
+     "needs": [
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+       "kind": "done",
+       "detail": "Fix the login was pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      }
+     ],
+     "disabled": [
+      "done"
+     ],
+     "expect": null
+    },
+    {
+     "at": "2026-12-20T22:05:00",
+     "needs": [
+      {
+       "key": "done:9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b",
+       "kind": "done",
+       "detail": "Fix the login was pushed.",
+       "href": "#/goals/9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b"
+      }
+     ],
+     "disabled": [],
+     "expect": null
+    }
+   ]
   }
  ]
 }

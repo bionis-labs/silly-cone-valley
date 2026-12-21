@@ -363,3 +363,37 @@ func TestReady_APushThatFailsLeavesTheGoalReadyWithTheErrorAndTheOwnersClickStil
 	require.NoError(t, err)
 	require.Empty(t, r.svc.ShipFailure(goal.ID()))
 }
+
+func TestReady_TellsTheAfterShipFailureHookWithTheGoalWhenTheEnginePushFails(t *testing.T) {
+	r := newRig(t)
+	r.svc.WithPushPolicy(fakePolicy{on: true})
+	r.onPullRequest(t)
+	r.lander.err = errors.New("the branch moved on")
+	var mu sync.Mutex
+	var seen []domain.GoalID
+	r.svc.AfterShipFailure(func(_ context.Context, g domain.Goal) {
+		mu.Lock()
+		defer mu.Unlock()
+		seen = append(seen, g.ID())
+	})
+
+	goal := r.readyGoalHoldingItsWork(t)
+	r.svc.Wait()
+
+	mu.Lock()
+	defer mu.Unlock()
+	require.Equal(t, []domain.GoalID{goal.ID()}, seen)
+}
+
+func TestShip_AFailedPushTheOwnerStartedDoesNotTellTheAfterShipFailureHook(t *testing.T) {
+	r := newRig(t)
+	goal := r.readyGoal(t)
+	r.lander.err = errors.New("the branch moved on")
+	called := false
+	r.svc.AfterShipFailure(func(context.Context, domain.Goal) { called = true })
+
+	_, err := r.svc.Ship(t.Context(), goal.ID(), domain.StageDraftPR)
+
+	require.Error(t, err)
+	require.False(t, called)
+}

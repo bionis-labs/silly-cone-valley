@@ -234,3 +234,13 @@ test("the copy is plain: no exclamation marks, headings in sentence case, button
   for (const heading of [...host.find("h2"), ...host.find("h3")]) assert.match(heading.textContent, /^[A-Z][^A-Z]*$/);
   for (const label of host.find("button").map((node) => node.textContent)) assert.ok(["Allow", "Read"].includes(label.split(" ")[0]), label);
 });
+
+test("Goal updates is a kind of its own and turning it off is sent like any other", async () => {
+  const { host } = open();
+  await page.settle();
+  const label = host.find("label").find((node) => node.getAttribute("for") === "notify-kind-done")!;
+  assert.equal(label.textContent, "Goal updates");
+  tick(input(host, "notify-kind-done"), false);
+  await page.settle();
+  assert.deepEqual(sent(), [{ type: "notify.set", payload: { disabled: ["done"], quiet: "" } }]);
+});

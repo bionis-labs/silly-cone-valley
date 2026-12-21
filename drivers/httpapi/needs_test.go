@@ -201,3 +201,18 @@ func TestNeeds_AGitHubEventTheWatchSawIsANeedAndTheFirstLookIsNot(t *testing.T) 
 	require.Equal(t, `the checks failed on: o/r#7 "Add it"`, got[0].Detail)
 	require.Equal(t, "#/settings", got[0].Href)
 }
+
+func TestNeeds_AGoalThatFinishedIsADoneNeedUntilTwelveHoursPass(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	require.Empty(t, h.needs(t).Needs)
+
+	h.finished.Record("done:g1", "Fix the login was pushed.", "#/goals/g1")
+
+	got := h.needs(t).Needs
+	require.Len(t, got, 1)
+	require.Equal(t, "done", got[0].Kind)
+	require.Equal(t, "done:g1", got[0].Key)
+	require.Equal(t, "Fix the login was pushed.", got[0].Detail)
+	require.Equal(t, "#/goals/g1", got[0].Href)
+}

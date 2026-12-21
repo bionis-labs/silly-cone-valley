@@ -131,3 +131,31 @@ func TestNeedsOf_TheNoticeOfGitHubEventsSaysUpdatesAndTheOwnerCanSwitchTheKindOf
 	require.False(t, off.Wants(domain.NeedGitHub))
 	require.True(t, off.Wants(domain.NeedTask))
 }
+
+func TestNeedsOf_DoneFactsBecomeDoneNeeds(t *testing.T) {
+	needs := domain.NeedsOf(domain.NeedFacts{Done: []domain.NeedDoneFact{
+		{Key: "done:g1", Line: "Fix\u202e the login\n was pushed.", Href: "#/goals/g1"},
+		{Key: "done:g2:push-failed", Line: "Add search could not be pushed.", Href: "#/goals/g2"},
+	}})
+
+	require.Equal(t, []domain.Need{
+		{Key: "done:g1", Kind: domain.NeedDone, Detail: "Fix the login was pushed.", Href: "#/goals/g1"},
+		{Key: "done:g2:push-failed", Kind: domain.NeedDone, Detail: "Add search could not be pushed.", Href: "#/goals/g2"},
+	}, needs)
+}
+
+func TestNoticeOf_OneDoneNeedTitlesGoalUpdate(t *testing.T) {
+	one := domain.Need{Key: "done:g1", Kind: domain.NeedDone, Detail: "Fix the login was pushed.", Href: "#/goals/g1"}
+	two := domain.Need{Key: "done:g2", Kind: domain.NeedDone, Detail: "Add search was pushed.", Href: "#/goals/g2"}
+
+	single := domain.NoticeOf([]domain.Need{one})
+	require.Equal(t, "Goal update", single.Title)
+	require.Equal(t, "Fix the login was pushed.", single.Body)
+	require.Equal(t, "#/goals/g1", single.Href)
+	require.Equal(t, "2 goal updates waiting.", domain.NoticeOf([]domain.Need{one, two}).Body)
+	require.Equal(t, "1 task, 1 goal update waiting.", domain.NoticeOf([]domain.Need{one, {Key: "task:t", Kind: domain.NeedTask}}).Body)
+
+	prefs, err := domain.NewNotifyPrefs(nil, "")
+	require.NoError(t, err)
+	require.True(t, prefs.Wants(domain.NeedDone), "a new kind is on until the owner switches it off")
+}
