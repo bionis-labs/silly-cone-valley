@@ -92,7 +92,7 @@ const quietFloor = (): Fixture => ({
 });
 
 function load(store: Store, fixture: Fixture) {
-  store.load(fixture.desk as Desk, null, { board: fixture.board as Board, usage: {} as never, goals: fixture.goals.goals as Goal[], rooms: { as_of_seq: 0, rooms: fixture.rooms.rooms as never } });
+  store.load(fixture.desk as Desk, null, { board: { projects: [], ...(fixture.board as object) } as Board, usage: {} as never, goals: fixture.goals.goals as Goal[], rooms: { as_of_seq: 0, rooms: fixture.rooms.rooms as never } });
 }
 
 const withApproval = (id: string): Fixture => ({ ...quietFloor(), desk: { runtimes: { claude: { blocked: false } }, lane: { paused: false, reason: "" }, runs: [{ persona_id: "richard", approvals: [{ id }] }] } });

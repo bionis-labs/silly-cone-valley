@@ -30,6 +30,8 @@ const rerouting = new Set(["persona.created", "persona.rehired", "persona.dismis
 
 type Listener = () => void;
 
+const inNameOrder = (board: Board): Board => ({ ...board, projects: [...board.projects].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })) });
+
 export class Store {
   connection: ConnectionState = "connecting";
   connectionFailures = 0;
@@ -230,7 +232,7 @@ export class Store {
     if (this.metricsFollowers > 0) void this.refreshMetrics();
     this.liveAfter = Math.max(desk.as_of_seq, work?.board.as_of_seq ?? 0, work?.goalsAsOf ?? 0, work?.rooms?.as_of_seq ?? 0);
     if (work) {
-      this.board = work.board;
+      this.board = inNameOrder(work.board);
       this.boardRequests.adopt(work.board.as_of_seq);
       this.usage = work.usage;
       this.goals = work.goals;
@@ -778,7 +780,7 @@ export class Store {
     try {
       const board = await fetchBoard();
       if (!this.boardRequests.accept(ticket, board.as_of_seq)) return;
-      this.board = board;
+      this.board = inNameOrder(board);
       this.changed();
     } catch {
       return;

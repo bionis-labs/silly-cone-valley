@@ -115,7 +115,7 @@ test("with several projects and no current one it asks which, and Escape goes ba
   const t = open({ projects: [{ id: "p1", name: "Pied Piper" }, { id: "p2", name: "Hooli" }] });
   t.type("goal: write the docs");
   t.press("Enter");
-  assert.deepEqual(t.labels(), ["Pied Piper", "Hooli"]);
+  assert.deepEqual(t.labels(), ["Hooli", "Pied Piper"]);
   t.press("Escape");
   assert.equal(t.input.getAttribute("placeholder"), "Search or jump to anything");
   t.type("goal: write the docs");
