@@ -416,3 +416,18 @@ test("a paused lane and a blocked runtime show on the phone with no Snooze butto
   assert.equal(elsewhereOf(root).hidden, false, "the phone names them in its line about the rest");
   assert.equal(snoozeTriggers(root).length, 0);
 });
+
+for (const [list, id, change] of phoneRedrawCases.slice(0, 3))
+  test(`an open Snooze menu in the phone's ${list} list, drawn again, leaves focus on that row's Snooze button`, () => {
+    const { root, store } = openNeedy();
+    snoozeTriggers(root).find((button) => button.id === id)!.fire("click");
+    assert.equal((page.fake.activeElement as TestElement).getAttribute("role"), "menuitem");
+
+    change(store);
+    store.setConnection(store.connection);
+
+    const focused = page.fake.activeElement as TestElement;
+    assert.equal(focused.id, id);
+    assert.equal(focused.className, "snooze-button");
+    assert.equal(root.contains(focused), true);
+  });

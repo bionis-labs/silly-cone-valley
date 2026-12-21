@@ -110,6 +110,14 @@ export function snoozeTriggerId(node: HTMLElement | null): string | null {
   return node.getAttribute("role") === "menuitem" ? (node.parentElement?.getAttribute("aria-labelledby") ?? null) : null;
 }
 
+export function keepSnoozeFocus(root: HTMLElement, update: () => void) {
+  const active = document.activeElement as HTMLElement | null;
+  const trigger = root.contains(active) ? snoozeTriggerId(active) : null;
+  keepFocus(root, update);
+  if (trigger === null || root.contains(document.activeElement as HTMLElement | null)) return;
+  [...root.querySelectorAll<HTMLElement>("button")].find((button) => button.id === trigger)?.focus({ preventScroll: true });
+}
+
 export function snoozeRow(key: string, controls: SnoozeControls): HTMLElement | null {
   const button = snoozeButton(key, controls);
   return button === null ? null : h("div", { class: "actions snooze-row" }, button);

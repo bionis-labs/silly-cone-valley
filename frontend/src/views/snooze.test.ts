@@ -274,7 +274,7 @@ test("rows whose page is the Inbox show their name as plain text, and rows with 
   assert.deepEqual(linked, [[], [["Brief g1", "#/goals/g1"]], [["Task t1", "#/tasks/t1"]], []]);
 });
 
-test("every Wake now carries the name of its row, so no two buttons read alike", () => {
+test("every Wake now carries its own words first and then the name of its row, so no two buttons read alike", () => {
   const store = smallStore();
   store.snoozes = new Map([
     ["approval:a1", later(1)],
@@ -287,7 +287,7 @@ test("every Wake now carries the name of its row, so no two buttons read alike",
   fold.render();
 
   const names = (fold.element as unknown as TestElement).find("li").map((row) => row.find("button")[0].getAttribute("aria-label"));
-  assert.deepEqual(names, ["Wake Dinesh asks to run a command", "Wake Brief g1", "Wake Task t1", "Wake Needed: QA person"]);
+  assert.deepEqual(names, ["Wake now: Dinesh asks to run a command", "Wake now: Brief g1", "Wake now: Task t1", "Wake now: Needed: QA person"]);
   assert.equal(new Set(names).size, names.length);
 });
 

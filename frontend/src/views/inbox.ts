@@ -17,7 +17,7 @@ import { createNoteCards } from "./notecards.ts";
 import { sectionTitle, toAcceptText } from "../proposalsmodel.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { holdCountdown, holdStopButton, startHoldTicker } from "./shared.ts";
-import { snoozeButton, snoozedFold } from "./snooze.ts";
+import { keepSnoozeFocus, snoozeButton, snoozedFold } from "./snooze.ts";
 import { createTriage } from "./triage.ts";
 import { clearedNow } from "../triagemodel.ts";
 import { sitePrefs } from "../prefs.ts";
@@ -149,7 +149,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     const signature = JSON.stringify(rooms.map((room) => [room.id, room.topic, room.state, room.parties, waitingKeys.has(needKeyOf.room(room.id))]));
     if (roomsList.dataset.shown !== signature) {
       roomsList.dataset.shown = signature;
-      keepFocus(roomsList, () =>
+      keepSnoozeFocus(roomsList, () =>
         roomsList.replaceChildren(
           ...rooms.map((room) =>
             h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.room(room.id) }, bdi(room.topic)), chip(roomStateLabel(room.state), roomStateTone(room.state)), h("span", { class: "row-meta" }, bdi(partiesLine(room))), waitingKeys.has(needKeyOf.room(room.id)) ? snooze("rooms", needKeyOf.room(room.id), () => roomLabel(room)) : null),
@@ -228,7 +228,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     const goalSignature = JSON.stringify(waitingGoals.map(({ goal, need }) => [goal.id, goal.brief, goal.state, need.kind, need.text]));
     if (goalsList.dataset.shown !== goalSignature) {
       goalsList.dataset.shown = goalSignature;
-      keepFocus(goalsList, () => goalsList.replaceChildren(
+      keepSnoozeFocus(goalsList, () => goalsList.replaceChildren(
         ...waitingGoals.map(({ goal, need }) =>
           h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.goal(goal.id), title: goalTitleFull(goal.brief) === goalTitle(goal.brief) ? undefined : goalTitleFull(goal.brief) }, goalTitle(goal.brief)), chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "row-meta" }, need.text), snooze("goals", needKeyOf.goal(goal.id, need.kind), () => goalLabel(goal))),
         ),
@@ -247,7 +247,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     const taskSignature = JSON.stringify(waitingTasks.map((t) => [t.id, t.title, t.state, t.attention, t.waiting, t.waiting_needs_you, roomNeedingYouFor(store.rooms ?? [], t)?.id ?? "", taskNeedKey(t, store.rooms ?? [])]));
     if (tasksList.dataset.shown !== taskSignature) {
       tasksList.dataset.shown = taskSignature;
-      keepFocus(tasksList, () => tasksList.replaceChildren(
+      keepSnoozeFocus(tasksList, () => tasksList.replaceChildren(
         ...waitingTasks.map((task) =>
           h("li", { class: "row row-snoozable" }, h("a", { class: "row-title", href: hrefOf.task(task.id) }, task.title), chip(task.attention !== "" || task.goal_id === "" ? attentionLabel(task.attention || "approve") : "Needs you", task.attention === "approve" ? "signal" : "interrupted"), h("span", { class: "row-meta" }, [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". "), ...warRoomLink(task)), snooze("tasks", taskNeedKey(task, store.rooms ?? []), () => taskLabel(task, store.rooms ?? []))),
         ),

@@ -830,3 +830,14 @@ test("a snapshot of the snoozes replaces the held ones, but an event newer than 
   await store.refreshSnoozes();
   assert.deepEqual([...store.snoozes.keys()].sort(), ["hire:qa", "task:t1"]);
 });
+
+test("a snoozed need whose words are blank is listed under the notification's sentence", () => {
+  const { store } = needy();
+  confirming(store, { id: "c9", command: "git.push", text: "", persona_id: "erlich" });
+
+  store.ingest(snoozed("confirmation:c9"));
+
+  const [entry] = store.snoozedNeeds.filter(({ need }) => need.key === "confirmation:c9");
+  assert.equal(entry.label, entry.need.detail);
+  assert.notEqual(entry.label, "");
+});

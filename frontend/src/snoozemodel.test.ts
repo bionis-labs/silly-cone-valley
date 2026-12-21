@@ -71,6 +71,6 @@ test("a snooze button is named for its card, and for the kind of card when the c
   assert.equal(snoozeAriaLabel("confirmation:c1", "  "), "Snooze confirmation");
   assert.equal(snoozeAriaLabel("approval:a1", ""), "Snooze request");
   assert.equal(snoozeAriaLabel("hire:qa", ""), "Snooze hire");
-  assert.equal(wakeAriaLabel("Ship the thing"), "Wake Ship the thing");
-  assert.equal(wakeAriaLabel(""), "Wake item");
+  assert.equal(wakeAriaLabel("Ship the thing"), "Wake now: Ship the thing");
+  assert.equal(wakeAriaLabel(""), "Wake now: item");
 });

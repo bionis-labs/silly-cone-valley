@@ -56,10 +56,28 @@ test("a key nothing in the lists answers to has no name", () => {
   store.stopSnoozeTimer();
 });
 
-test("a task whose war room is escalated is named for the room, the thing its snooze is kept under", () => {
+test("a task whose war room is escalated is named for the task and then the room, since the room is what its snooze is kept under", () => {
   const waiting = task("t1", { title: "Add a limiter", attempts: 1, attention: "", waiting_needs_you: true });
   const escalated = room("rm1", { task_id: "t1", attempt: 1, state: "escalated", topic: "Who owns the cache" });
 
-  assert.equal(taskLabel(waiting, [escalated]), "Who owns the cache");
+  assert.equal(taskLabel(waiting, [escalated]), "Add a limiter, war room: Who owns the cache");
   assert.equal(taskLabel(waiting, []), "Add a limiter");
+});
+
+test("the fold names a war room by its task when the task stands for it, and by its topic when no task does", () => {
+  const waiting = task("t1", { title: "Add a limiter", attempts: 1, attention: "", waiting_needs_you: true });
+  const lists = {
+    cards: [],
+    confirmations: [],
+    asks: [],
+    goals: [],
+    tasks: [waiting],
+    rooms: [room("rm1", { task_id: "t1", attempt: 1, state: "escalated", topic: "Who owns the cache" }), room("rm2", { task_id: "", state: "escalated", topic: "Loose room" })],
+    hires: [],
+    nameOf: () => "",
+    taskById: (id: string) => (id === "t1" ? waiting : undefined),
+  };
+
+  assert.equal(labelOfKey("room:rm1", lists), "Add a limiter, war room: Who owns the cache");
+  assert.equal(labelOfKey("room:rm2", lists), "Loose room");
 });

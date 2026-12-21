@@ -228,6 +228,8 @@ test("the same war room, offered on its task row and on its room row, gets a but
 
   const ids = snoozeTriggers(host).map((button) => button.id);
 
+  assert.equal(triggerNamed(host, "snooze-tasks-room:rm3-button")!.getAttribute("aria-label"), "Snooze Pick a cache, war room: Pick a cache together");
+  assert.equal(triggerNamed(host, "snooze-rooms-room:rm3-button")!.getAttribute("aria-label"), "Snooze Pick a cache together");
   assert.ok(ids.includes("snooze-tasks-room:rm3-button"));
   assert.ok(ids.includes("snooze-rooms-room:rm3-button"));
   assert.equal(new Set(ids).size, ids.length);
@@ -250,3 +252,18 @@ test("a paused lane and a blocked runtime show their banner with no Snooze butto
   assert.equal(snoozeTriggers(host).length, 0);
   assert.equal(store.blockedRuntimes.length > 0, true);
 });
+
+for (const [list, id, change] of redrawCases.slice(0, 3))
+  test(`an open Snooze menu in the ${list} list, drawn again, leaves focus on that row's Snooze button`, () => {
+    const { host, store } = openNeedy();
+    triggerNamed(host, id)!.fire("click");
+    assert.equal((page.fake.activeElement as TestElement).getAttribute("role"), "menuitem");
+
+    change(store);
+    store.setConnection(store.connection);
+
+    const focused = page.fake.activeElement as TestElement;
+    assert.equal(focused.id, id);
+    assert.equal(focused.className, "snooze-button");
+    assert.equal(host.contains(focused), true);
+  });

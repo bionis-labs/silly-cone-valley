@@ -1,5 +1,5 @@
 import type { Task } from "../api.ts";
-import { bdi, chip, h, keepFocus } from "../dom.ts";
+import { bdi, chip, h } from "../dom.ts";
 import { attentionLabel } from "../format.ts";
 import { goalStateLabel, goalStateTone, goalTitle, taskNeedText } from "../goalmodel.ts";
 import { phoneHrefOf, routeHref } from "../mobilemodel.ts";
@@ -11,7 +11,7 @@ import { createAskList } from "./asklist.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createHireCards } from "./hirecards.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
-import { snoozeRow, snoozedFold } from "./snooze.ts";
+import { keepSnoozeFocus, snoozeRow, snoozedFold } from "./snooze.ts";
 import { partiesLine } from "../roommodel.ts";
 import { emptyState, sectionHead, skeleton, titleWithCount } from "./ui.ts";
 
@@ -83,7 +83,7 @@ export function createMobileInbox(store: Store): MobileInbox {
     const shown = JSON.stringify(signature);
     if (list.dataset.shown === shown) return;
     list.dataset.shown = shown;
-    keepFocus(list, () => list.replaceChildren(...build()));
+    keepSnoozeFocus(list, () => list.replaceChildren(...build()));
   };
 
   const render = () => {

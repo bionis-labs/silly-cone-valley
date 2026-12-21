@@ -12,7 +12,8 @@ export const roomLabel = (room: Pick<Room, "topic">): string => room.topic;
 
 export function taskLabel(task: Pick<Task, "id" | "title" | "attempts" | "attention" | "waiting_needs_you">, rooms: readonly Room[]): string {
   const key = taskNeedKey(task, rooms);
-  return rooms.find((room) => needKeyOf.room(room.id) === key)?.topic ?? task.title;
+  const room = rooms.find((candidate) => needKeyOf.room(candidate.id) === key);
+  return room === undefined ? task.title : `${task.title}, war room: ${room.topic}`;
 }
 
 export const hireLabel = hireTitle;
@@ -60,7 +61,9 @@ export function labelOfKey(key: string, lists: LabelLists): string | undefined {
   }
   if (kind === "room") {
     const room = lists.rooms.find((candidate) => candidate.id === id);
-    return room === undefined ? undefined : roomLabel(room);
+    if (room === undefined) return undefined;
+    const task = lists.taskById(room.task_id);
+    return task !== undefined && taskNeedKey(task, lists.rooms) === key ? taskLabel(task, lists.rooms) : roomLabel(room);
   }
   if (kind === "hire") return hireLabel(id);
   return undefined;

@@ -49,4 +49,4 @@ export function snoozeAriaLabel(key: string, about: string): string {
   return `Snooze ${named === "" ? (kindWords[key.slice(0, key.indexOf(":"))] ?? "item") : named}`;
 }
 
-export const wakeAriaLabel = (label: string): string => `Wake ${label.trim() === "" ? "item" : label.trim()}`;
+export const wakeAriaLabel = (label: string): string => `Wake now: ${label.trim() === "" ? "item" : label.trim()}`;

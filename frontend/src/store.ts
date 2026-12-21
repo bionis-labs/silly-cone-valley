@@ -484,7 +484,7 @@ export class Store {
       nameOf: (id: string) => this.nameOf(id),
       taskById: (id: string) => this.taskById(id),
     };
-    return needs.flatMap((need) => (hides(this.snoozes, need.key, now) ? [{ need, until: this.snoozes.get(need.key) ?? "", label: labelOfKey(need.key, lists) ?? need.detail }] : []));
+    return needs.flatMap((need) => (hides(this.snoozes, need.key, now) ? [{ need, until: this.snoozes.get(need.key) ?? "", label: labelOfKey(need.key, lists) || need.detail }] : []));
   }
 
   private snoozeEvent(event: { seq: number; type: "need.snoozed" | "need.woken"; data: { key: string; until?: string } }) {
