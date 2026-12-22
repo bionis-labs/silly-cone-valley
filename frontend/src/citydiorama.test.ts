@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { behind, boundsOf, itemsOf, orderOf } from "./citydepth.ts";
 import { carsAt, lanesOf, MAX_CARS } from "./citylife.ts";
 import { GROUND, layoutCity, type Building, type CityWire } from "./citymodel.ts";
-import { lighten } from "./colour.ts";
+import { darken, lighten } from "./colour.ts";
 import { codeHeight, kindOf, propsOf, shapeOf, type Part } from "./cityshape.ts";
 
 const files = (): [string, number, number][] => {
@@ -391,4 +391,31 @@ test("the highlight stays on the water of a narrow pond", async () => {
     return sides.every((side) => side >= -20) || sides.every((side) => side <= 20);
   };
   assert.ok(quads.get(lighten(water, 0.25))!.every(inside), JSON.stringify([sheet, quads.get(lighten(water, 0.25))]));
+});
+
+test("by night a one-box tree is as dark as the shaded side of a full one", async () => {
+  const { city } = wooded();
+  const { layoutOf, fitCamera } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const palette = readPalette({ getPropertyValue: () => "" }, true);
+  const layout = layoutOf(city, 26, 52, fitCamera(city));
+  const fills = (rough: boolean) => {
+    const styles: string[] = [];
+    let style = "";
+    const context = new Proxy(fakeContext().context, {
+      get: (target, name) => (name === "fill" ? () => void styles.push(style) : Reflect.get(target, name)),
+      set: (target, name, value) => (name === "fillStyle" && (style = String(value)), Reflect.set(target, name, value)),
+    });
+    renderCity(context, { city, layout, palette, ratio: 2, lit: [], hover: null, selected: null, cars: [], rough });
+    return styles;
+  };
+  const without = fills(true);
+  const green = (colour: string) => {
+    const [r, g, b] = (colour.match(/[0-9a-f]{2}/gi) ?? []).map((part) => parseInt(part, 16));
+    return g > r && g > b;
+  };
+  const trees = fills(false).filter((style) => !without.includes(style) && green(style));
+  const brightness = (colour: string) => (colour.match(/[0-9a-f]{2}/gi) ?? []).slice(0, 3).reduce((sum, part) => sum + parseInt(part, 16), 0);
+  assert.ok(trees.length > 0);
+  assert.ok(trees.every((style) => brightness(style) <= brightness(lighten(darken(palette.leaf, 0.4), 0.26))), trees.join(" "));
 });

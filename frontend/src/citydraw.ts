@@ -309,7 +309,7 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
     drawBox(ctx, g, x + 1.2, y + 1.2, x + 1.8, y + 1.8, GROUND + 0.7, GROUND + 3, { ...plain, tri: triOf("#cfeaf8", palette.night) });
   } else if (prop.kind === "tall" || prop.kind === "tree") {
     const shade = prop.kind === "tall" ? mix(palette.leaf, "#1f6b55", 0.35) : (prop.seed >>> 6) % 2 === 0 ? palette.leaf : lighten(palette.leaf, 0.14);
-    const leaf = triOf(shade, palette.night);
+    const leaf = triOf(level < 2 && palette.night ? darken(shade, 0.4) : shade, palette.night);
     if (level < 2) return drawBox(ctx, g, x + 0.1, y + 0.1, x + 0.9, y + 0.9, GROUND, GROUND + PROP_HEIGHT[prop.kind], { ...plain, stroke: false, tri: leaf });
     if (prop.kind === "tree") quad(ctx, palette.grass, stroke, g.px(x + 0.1, y + 0.1, GROUND), g.px(x + 0.9, y + 0.1, GROUND), g.px(x + 0.9, y + 0.9, GROUND), g.px(x + 0.1, y + 0.9, GROUND));
     const trunk = prop.kind === "tall" ? [0.4, 0.6] : [0.38, 0.62];

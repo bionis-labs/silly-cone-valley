@@ -287,7 +287,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (gesture.kind === "turn") {
       turning = true;
       setCamera({ ...camera, r: dragTurn(gesture.from.r, dx) });
-    } else if (gesture.from.k > 1) move(panBy(city, layoutOf(city, size.w, size.h, gesture.from), dx, dy));
+    } else if (gesture.from.k > 1) move(panBy(city, layoutOf(city, size.w, size.h, { ...gesture.from, r: camera.r }), dx, dy));
   });
   canvas.addEventListener("pointerup", (event) => {
     const was = gesture;
@@ -296,10 +296,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (was.kind === "turn" && (was.moved || turning)) turnTo(snapTurn(camera.r));
     if (!was.moved && was.kind === "pan") {
-      if (moving !== 0) {
-        settle();
-        paint();
-      }
+      settle();
+      paint();
       const [x, y] = point(event);
       const picked = pickAt(picks, x, y);
       select(picked);
@@ -410,6 +408,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function render(wire: Awaited<ReturnType<typeof fetchCity>>) {
     city = layoutCity(wire);
+    built = null;
     scannedAt = wire.scanned_at;
     camera = fitCamera(city);
     selected = null;

@@ -13,6 +13,7 @@ let ids = 0;
 const timers = new Map<number, { due: number; run: () => void }>();
 let frames = new Map<number, (now: number) => void>();
 let reduced = false;
+let dark = false;
 
 const create = page.fake.createElement;
 page.fake.createElement = (tag: string) => {
@@ -24,7 +25,7 @@ page.fake.createElement = (tag: string) => {
 Object.assign(page.fake, { documentElement: new TestElement("html", page.fake), hidden: true });
 Object.assign((globalThis as any).window, {
   devicePixelRatio: 1,
-  matchMedia: (query: string) => ({ matches: query.includes("reduced-motion") && reduced }),
+  matchMedia: (query: string) => ({ matches: query.includes("reduced-motion") ? reduced : dark }),
   setTimeout: (run: () => void, delay: number) => (timers.set(++ids, { due: clock + delay, run }), ids),
   clearTimeout: (id: number) => void timers.delete(id),
 });
@@ -33,7 +34,10 @@ Object.assign(globalThis, {
   requestAnimationFrame: (run: (now: number) => void) => (frames.set(++ids, run), ids),
   cancelAnimationFrame: (id: number) => void frames.delete(id),
   Path2D: class {
-    moveTo() {}
+    points: number[] = [];
+    moveTo(x: number, y: number) {
+      this.points.push(x, y);
+    }
     lineTo() {}
     closePath() {}
   },
@@ -66,8 +70,11 @@ const wire = {
   roots: [{ id: "repo", kind: "folder", path: "repo", branch: "", truncated: false, files: Array.from({ length: 90 }, (_, i) => [`d${i % 3}/f${i}.go`, 900 + ((i * 977) % 30000), i % 40]) }],
 };
 
-async function city() {
-  page.reset({ "/api/v1/snapshot/city": () => ({ status: 200, body: wire }) });
+const busier = { ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.map(([path, size]) => [path, size, 4000]) }] };
+
+async function city(start = wire) {
+  let answer = start;
+  page.reset({ "/api/v1/snapshot/city-file": () => ({ status: 200, body: {} }), "/api/v1/snapshot/city": () => ({ status: 200, body: answer }) });
   made.length = 0;
   timers.clear();
   frames.clear();
@@ -86,7 +93,14 @@ async function city() {
     return starts.map((from, i) => still.calls.slice(from, starts[i + 1]).length);
   };
   const lastPicture = () => shown.calls.slice(shown.calls.findLastIndex((call) => call.name === "clearRect"));
-  return { shown, leave, paints, lastPicture };
+  const picture = () => JSON.stringify(still.calls.slice(still.calls.findLastIndex((call) => call.name === "clearRect")).map((call) => [call.name, call.args]));
+  const rescan = async (next: typeof wire) => {
+    answer = next;
+    host.find("button").find((button) => button.textContent === "Scan again")!.click();
+    await page.settle();
+  };
+  const opened = () => page.calls.filter((call) => call.path.startsWith("/api/v1/snapshot/city-file")).map((call) => new URLSearchParams(call.path.split("?")[1]).get("path"));
+  return { shown, leave, paints, lastPicture, picture, rescan, opened };
 }
 
 const pointer = (x: number, button = 0) => ({ clientX: x, clientY: 400, button, pointerId: 1, ctrlKey: false });
@@ -193,4 +207,103 @@ test("with motion off a turn is one full paint", async () => {
   assert.equal(paints().length, before + 1);
   assert.ok(paints().at(-1)! > full * 0.8);
   leave();
+});
+
+function expire(ms: number) {
+  clock += ms;
+  for (const [id, timer] of [...timers]) if (timer.due <= clock && timers.delete(id)) timer.run();
+}
+
+test("a rescan with other churn at fit paints the new city once", async () => {
+  dark = true;
+  const { leave, paints, picture, rescan } = await city();
+  const before = paints().length;
+  const old = picture();
+  await rescan(busier);
+  pass(400);
+  assert.equal(paints().length, before + 1);
+  assert.notEqual(picture(), old);
+  leave();
+  dark = false;
+});
+
+test("a rescan 32 ms after a zoom paints the new city", async () => {
+  dark = true;
+  const first = await city(busier);
+  const wanted = first.picture();
+  first.leave();
+
+  const { shown, leave, picture, rescan } = await city();
+  shown.fire("keydown", { key: "+" });
+  pass(32);
+  await rescan(busier);
+  pass(400);
+  assert.equal(picture(), wanted);
+  leave();
+  dark = false;
+});
+
+function click(shown: Recorded, at: [number, number]) {
+  const event = { clientX: at[0], clientY: at[1], button: 0, pointerId: 1, ctrlKey: false };
+  shown.fire("pointerdown", event);
+  shown.fire("pointerup", event);
+}
+
+async function movedPoint() {
+  const { shown, leave, opened } = await city();
+  const spots: [number, number][] = [];
+  for (let x = 200; x <= 900; x += 70) for (let y = 200; y <= 600; y += 50) spots.push([x, y]);
+  const pick = async (at: [number, number]) => {
+    const before = opened().length;
+    click(shown, at);
+    await page.settle();
+    pass(48);
+    return opened()[before] ?? null;
+  };
+  const was: (string | null)[] = [];
+  for (const at of spots) was.push(await pick(at));
+  shown.fire("keydown", { key: "+" });
+  pass(400);
+  for (const [i, at] of spots.entries()) {
+    const now = await pick(at);
+    if (now !== null && was[i] !== null && now !== was[i]) {
+      leave();
+      return { at, path: now };
+    }
+  }
+  assert.fail("no spot changes building with the zoom");
+}
+
+for (const [when, delay] of [["while the picture is stale", 32], ["after the timer and before the repaint", 120]] as const) {
+  test(`a click ${when} opens the building that is there now`, async () => {
+    const { at, path } = await movedPoint();
+    const { shown, leave, opened } = await city();
+    shown.fire("keydown", { key: "+" });
+    pass(32);
+    expire(delay - 32);
+    click(shown, at);
+    await page.settle();
+    assert.deepEqual(opened(), [path]);
+    leave();
+  });
+}
+
+test("a drag begun during an animated turn ends on the quarter turn", async () => {
+  reduced = false;
+  const run = async (wait: number) => {
+    const { shown, leave, picture } = await city();
+    shown.fire("keydown", { key: "+" });
+    pass(400);
+    shown.fire("keydown", { key: "e" });
+    pass(wait);
+    shown.fire("pointerdown", pointer(500));
+    pass(400);
+    shown.fire("pointermove", pointer(560));
+    shown.fire("pointerup", pointer(560));
+    pass(600);
+    const result = picture();
+    leave();
+    return result;
+  };
+  assert.equal(await run(64), await run(600));
 });
