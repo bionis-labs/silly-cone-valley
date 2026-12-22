@@ -301,7 +301,7 @@ func TestPersonaMakeHost_WaitsWhileTheHostHasALiveRunAndTheOwnerCanCancelIt(t *t
 	require.Equal(t, "pm", h.persona(t, "celeste").Role)
 }
 
-func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerAreCountedOnTheHostAndRefuseTheSwap(t *testing.T) {
+func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerAreListedOnTheHostAndRefuseTheSwap(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	h.addCeleste(t)

@@ -1950,6 +1950,14 @@
       "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
       "text": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa text",
       "state": "accepted"
+     },
+     {
+      "id": "n3",
+      "persona_id": "jared",
+      "run_id": "run-n3",
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "text": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa text",
+      "state": "pending"
      }
     ]
    },
@@ -1973,17 +1981,23 @@
      "title": "A note to accept",
      "body": "Richard has a note for you to accept.",
      "href": "#/inbox"
+    },
+    "note:n3": {
+     "title": "A note to accept",
+     "body": "A note waits for you to accept.",
+     "href": "#/inbox"
     }
    },
    "needs": [
     "goal:g1:amendment",
     "goal:g2:amendment",
     "suggestion:s1",
-    "note:n1"
+    "note:n1",
+    "note:n3"
    ],
    "summary": {
-    "title": "4 things need you",
-    "body": "2 plans, 1 suggested goal, 1 note waiting.",
+    "title": "5 things need you",
+    "body": "2 plans, 1 suggested goal, 2 notes waiting.",
     "href": "#/inbox"
    }
   }

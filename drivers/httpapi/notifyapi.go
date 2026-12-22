@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
@@ -19,7 +21,15 @@ type notifyDTO struct {
 }
 
 var notifyCommands = map[string]commandSpec{
-	"notify.set": spec(`{"disabled": ["approval|plan|ship|task|room|hire|lane"], "quiet": "HH:MM-HH:MM" or ""}`, bound((*Server).setNotify)),
+	"notify.set": spec(notifySetShape(), bound((*Server).setNotify)),
+}
+
+func notifySetShape() string {
+	kinds := make([]string, len(domain.NeedKinds))
+	for i, kind := range domain.NeedKinds {
+		kinds[i] = string(kind)
+	}
+	return fmt.Sprintf(`{"disabled": ["%s"], "quiet": "HH:MM-HH:MM" or ""}`, strings.Join(kinds, "|"))
 }
 
 func (s *Server) setNotify(ctx context.Context, p notifySetPayload) (any, error) {

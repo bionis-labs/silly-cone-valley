@@ -89,6 +89,17 @@ func TestNotify_ARefusedChoiceChangesNothing(t *testing.T) {
 	require.Equal(t, "23:00-06:30", h.notifySnapshot(t).Quiet)
 }
 
+func TestNotify_ARefusedPayloadShapeNamesEveryKindThereIs(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	_, message, _ := h.refusal(t, "notify.set", `{"sound":true}`, http.StatusBadRequest)
+
+	for _, kind := range domain.NeedKinds {
+		require.Regexp(t, `[\["|]`+string(kind)+`[|"\]]`, message)
+	}
+}
+
 func TestNotify_OnlyTheSignedInOwnerReachesTheCommandAndTheSnapshot(t *testing.T) {
 	h := start(t)
 
