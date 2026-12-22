@@ -56,6 +56,21 @@ export function startNotifications(store: Store, browser: BrowserNotifications, 
   let prefsReady = false;
   let stopped = false;
   let readingPrefs = false;
+  let readingUnread = false;
+  const sources: { read: () => boolean; refresh: () => Promise<void> }[] = [
+    { read: () => store.proposals !== null, refresh: () => store.refreshProposals() },
+    { read: () => store.asks !== null, refresh: () => store.refreshAsks() },
+    { read: () => store.confirmations !== null, refresh: () => store.refreshConfirmations() },
+    { read: () => store.snoozesRead, refresh: () => store.refreshSnoozes() },
+  ];
+  const unread = () => sources.filter((source) => !source.read());
+
+  async function readUnread() {
+    if (readingUnread || browser.permission() !== "granted" || store.desk === null) return;
+    readingUnread = true;
+    await Promise.all(unread().map((source) => source.refresh()));
+    readingUnread = false;
+  }
 
   async function readPrefs() {
     if (readingPrefs || browser.permission() !== "granted") return;
@@ -74,20 +89,23 @@ export function startNotifications(store: Store, browser: BrowserNotifications, 
   }
 
   function step() {
-    if (!prefsReady || browser.permission() !== "granted" || store.desk === null || store.board === null || store.goals === null || store.rooms === null) return;
+    if (!prefsReady || browser.permission() !== "granted" || store.desk === null || store.board === null || store.goals === null || store.rooms === null || unread().length > 0) return;
     const now = clock.now();
     const notice = notifier.step(now, minutesOfDay(new Date(now)), needsOf(store), prefs);
     if (notice !== null) browser.post(notice, open);
   }
 
   const stepTimer = clock.setInterval(step, TICK_MS);
-  const prefsTimer = clock.setInterval(() => void readPrefs(), PREFS_MS);
+  const retryTimer = clock.setInterval(() => {
+    void readPrefs();
+    void readUnread();
+  }, PREFS_MS);
   void readPrefs();
   const unsubscribe = store.subscribe(step);
   return () => {
     stopped = true;
     unsubscribe();
     clock.clearInterval(stepTimer);
-    clock.clearInterval(prefsTimer);
+    clock.clearInterval(retryTimer);
   };
 }

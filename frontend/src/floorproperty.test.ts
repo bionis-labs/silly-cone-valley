@@ -86,7 +86,7 @@ test("on 3,000 random worlds the scene, the tags and the things agree with the f
     const store = new Store();
     store.setPersonas(w.personas);
     store.load(deskOf(w.runs, w.lane), null, { board: boardOf(w.tasks), usage: {} as never, goals: w.goals });
-    const view = floorOf({ roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting, goalsWaiting: store.goalsWaiting, rooms: store.rooms ?? [], lane: store.desk?.lane ?? null, pack: showPack, now: Date.parse("2026-11-27T12:00:00Z"), done: w.done });
+    const view = floorOf({ roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting, goalsWaiting: store.goalsWaiting, suggestionsWaiting: store.suggestionsWaiting, notesWaiting: store.notesWaiting, rooms: store.rooms ?? [], lane: store.desk?.lane ?? null, pack: showPack, now: Date.parse("2026-11-27T12:00:00Z"), done: w.done });
     assert.equal(view.waiting, store.waitingCount, `seed ${seed} waiting`);
     const scene = sceneOf(showPack, view);
     const figs = scene.objects.filter((o) => o.kind === "figure" && o.personaId !== null);

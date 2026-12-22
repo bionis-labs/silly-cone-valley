@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { Board, Desk, Goal, Persona } from "./api.ts";
 import { browserNotifications, startNotifications, type BrowserNotifications } from "./notifybrowser.ts";
 import type { Notice, NotifyPrefs, Permission } from "./notifymodel.ts";
 import { Store } from "./store.ts";
+import { confirmationWire } from "./testing/confirmkit.ts";
+import { installPage } from "./testing/pageenv.ts";
+
+const page = installPage();
 
 class FakeNotification {
   static permission: Permission = "granted";
@@ -90,11 +95,17 @@ function load(store: Store, fixture: Fixture) {
 
 const withApproval = (id: string): Fixture => ({ ...quietFloor(), desk: { runtimes: { claude: { blocked: false } }, lane: { paused: false, reason: "" }, runs: [{ persona_id: "richard", approvals: [{ id }] }] } });
 
-function rig(options: { permission?: Permission; inShell?: boolean; prefs?: NotifyPrefs | Error } = {}) {
+function rig(options: { permission?: Permission; inShell?: boolean; prefs?: NotifyPrefs | Error; unread?: boolean } = {}) {
   reset(options.permission ?? "granted");
   const store = new Store();
   store.setPersonas([{ id: "richard", name: "Richard" }] as Persona[]);
   load(store, quietFloor());
+  if (!options.unread) {
+    store.proposals = [];
+    store.asks = { asOfSeq: 0, open: [], recent: [] } as never;
+    store.confirmations = { asOfSeq: 0, open: [], recent: [] };
+    store.snoozesRead = true;
+  }
   const timers: { run: () => void; ms: number; cleared: boolean }[] = [];
   const clock = { at: new Date(2026, 11, 3, 12, 0, 0).getTime() };
   const posted: Notice[] = [];
@@ -215,3 +226,87 @@ test("the page never asks for the permission itself, whatever happens: only the 
     assert.equal(FakeNotification.asked, 0, permission);
   }
 });
+
+const note = { id: "n1", persona_id: "richard", run_id: "r", title: "t", text: "x", state: "pending", proposed_at: "2026-12-03T10:00:00Z", decided_at: null, record_id: "", reason: "" };
+const askWire = (JSON.parse(readFileSync(new URL("./testdata/asks_wire.json", import.meta.url), "utf8")) as { open: object[] }).open;
+
+type Snapshot = "note-proposals" | "asks" | "confirmations" | "snoozes";
+
+function serve(waiting: { notes?: object[]; asks?: object[]; confirmations?: object[]; snoozes?: object[] }, broken: Set<Snapshot> = new Set()) {
+  const answer = (name: Snapshot, body: object) => () => (broken.has(name) ? { status: 500, body: { error: { code: "internal", message: "no" } } } : { status: 200, body });
+  page.reset({
+    "/api/v1/snapshot/note-proposals": answer("note-proposals", { as_of_seq: 1, proposals: waiting.notes ?? [], limits: { per_persona: 20, total: 100 } }),
+    "/api/v1/snapshot/asks": answer("asks", { as_of_seq: 1, open: waiting.asks ?? [], past_deadline: [], recent: [] }),
+    "/api/v1/snapshot/confirmations": answer("confirmations", { as_of_seq: 1, open: waiting.confirmations ?? [], recent: [] }),
+    "/api/v1/snapshot/snoozes": answer("snoozes", { as_of_seq: 1, snoozes: waiting.snoozes ?? [] }),
+  });
+}
+
+const reads = { "note-proposals": (store: Store) => store.refreshProposals(), asks: (store: Store) => store.refreshAsks(), confirmations: (store: Store) => store.refreshConfirmations(), snoozes: (store: Store) => store.refreshSnoozes() };
+
+async function arrive(running: ReturnType<typeof rig>, order: Snapshot[]) {
+  await running.settle();
+  running.timers[0].run();
+  for (const name of order) {
+    running.clock.at += 60_000;
+    await reads[name](running.store);
+    running.timers[0].run();
+  }
+}
+
+const allReads: Snapshot[] = ["note-proposals", "asks", "confirmations", "snoozes"];
+
+for (const [name, waiting] of [
+  ["a note", { notes: [note] }],
+  ["a question", { asks: [askWire[0]] }],
+  ["a confirmation", { confirmations: [confirmationWire({ id: "c1", command: "git.push", text: "Push main.", persona_id: "richard" })] }],
+] as const) {
+  test(`${name} already waiting when the page loads is not announced, however late it is read`, async () => {
+    serve(waiting as never);
+    const running = rig({ unread: true });
+    await arrive(running, allReads);
+    assert.equal(running.store.waitingCount, 1);
+    assert.deepEqual(running.posted, []);
+    running.stop();
+  });
+}
+
+test("a snoozed note is not announced when the snoozes are the last thing read", async (t) => {
+  const running = rig({ unread: true });
+  t.after(() => running.store.stopSnoozeTimer());
+  serve({ notes: [note], snoozes: [{ key: "note:n1", until: new Date(running.clock.at + 3_600_000).toISOString() }] });
+  running.store.now = () => running.clock.at;
+  await arrive(running, allReads);
+  assert.deepEqual(running.posted, []);
+  running.stop();
+});
+
+test("a note that arrives after everything was read once is announced", async () => {
+  serve({});
+  const running = rig({ unread: true });
+  await arrive(running, allReads);
+  serve({ notes: [note] });
+  running.clock.at += 60_000;
+  await running.store.refreshProposals();
+  running.timers[0].run();
+  assert.deepEqual(running.posted.map((notice) => notice.body), ["Richard has a note for you to accept."]);
+  running.stop();
+});
+
+for (const failing of allReads) {
+  test(`a failed read of the ${failing} is asked for again, so the page is not quiet for good`, async () => {
+    const broken = new Set<Snapshot>([failing]);
+    serve({}, broken);
+    const running = rig({ unread: true });
+    await arrive(running, allReads);
+    broken.clear();
+    for (const timer of running.timers) timer.run();
+    await running.settle();
+    running.timers[0].run();
+    running.clock.at += 60_000;
+    load(running.store, withApproval("a1"));
+    running.timers[0].run();
+    assert.deepEqual(running.posted.map((notice) => notice.title), ["Needs your approval"]);
+    running.stop();
+  });
+}

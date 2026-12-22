@@ -84,6 +84,13 @@ test("every kind of need has a title and a count word and is a kind the engine k
   assert.equal(needKinds.length, [...kinds.matchAll(/NeedKind = "/g)].length);
 });
 
+test("suggestions and notes are listed after the holds, as the engine lists them", () => {
+  const store = new Store();
+  load(store, wire[0]);
+  store.setPersonas([...store.roster, { id: "host", name: "Host", role: "host", suggestions: [{ id: "s1", brief: "b", at: null }] }]);
+  assert.equal(needsOf(store).at(-1)!.key, "suggestion:s1");
+});
+
 test("a notice is one short line with a title", () => {
   const store = new Store();
   load(store, wire[0]);

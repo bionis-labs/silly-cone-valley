@@ -138,15 +138,15 @@ export function needsOf(source: Source): Need[] {
   }
   for (const room of source.roomsWaiting) needs.push({ key: needKeyOf.room(room.id), kind: "room", detail: warRoom, href: hrefOf.room(room.id) });
   for (const hire of source.hiresWaiting) needs.push({ key: needKeyOf.hire(hire.role), kind: "hire", detail: "Waiting tasks need someone to be hired.", href: hrefOf.inbox });
+  for (const kind of source.blockedRuntimes ?? []) needs.push({ key: `runtime:${kind}`, kind: "lane", detail: blockedRuntimeNeed(kind), href: hrefOf.settings });
+  const lane = source.desk?.lane;
+  if (lane?.paused && lane.reason === "usage_limit") needs.push({ key: "lane:usage_limit", kind: "lane", detail: "Work is paused at the usage limit.", href: hrefOf.usage });
+  if (lane?.paused && lane.reason === "login" && (source.blockedRuntimes ?? []).length === 0) needs.push({ key: "lane:login", kind: "lane", detail: "A run reported a failed sign-in.", href: hrefOf.settings });
   for (const { suggestion } of source.suggestionsWaiting) needs.push({ key: needKeyOf.suggestion(suggestion.id), kind: "suggestion", detail: "The host suggests a goal.", href: hrefOf.inbox });
   for (const proposal of source.notesWaiting) {
     const name = nameOf(proposal.persona_id);
     needs.push({ key: needKeyOf.note(proposal.id), kind: "note", detail: name === "" ? "A note waits for you to accept." : `${name} has a note for you to accept.`, href: hrefOf.inbox });
   }
-  for (const kind of source.blockedRuntimes ?? []) needs.push({ key: `runtime:${kind}`, kind: "lane", detail: blockedRuntimeNeed(kind), href: hrefOf.settings });
-  const lane = source.desk?.lane;
-  if (lane?.paused && lane.reason === "usage_limit") needs.push({ key: "lane:usage_limit", kind: "lane", detail: "Work is paused at the usage limit.", href: hrefOf.usage });
-  if (lane?.paused && lane.reason === "login" && (source.blockedRuntimes ?? []).length === 0) needs.push({ key: "lane:login", kind: "lane", detail: "A run reported a failed sign-in.", href: hrefOf.settings });
   return needs;
 }
 

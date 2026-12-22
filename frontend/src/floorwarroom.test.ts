@@ -141,7 +141,7 @@ test("the needs on all desks plus the You list equal the Inbox count, with an es
   store.setPersonas(roster);
   store.load(deskOf([]), null, { board: boardOf([stuck]), usage: {} as never, goals: [running], rooms: { as_of_seq: 1, rooms } });
   const view = floorOf({
-    roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting, goalsWaiting: store.goalsWaiting,
+    roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting, goalsWaiting: store.goalsWaiting, suggestionsWaiting: store.suggestionsWaiting, notesWaiting: store.notesWaiting,
     rooms: store.rooms ?? [], lane: null, pack: showPack, now: 0, done: [],
   });
 

@@ -460,7 +460,7 @@ test("an escalated task room raises its task's need at once: the event reloads t
   assert.deepEqual(store.tasksWaiting.map((t) => t.id), ["t1"]);
   assert.equal(store.waitingCount, 1, "counted once, through the task");
   const view = floorOf({
-    roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting, goalsWaiting: store.goalsWaiting,
+    roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting, goalsWaiting: store.goalsWaiting, suggestionsWaiting: store.suggestionsWaiting, notesWaiting: store.notesWaiting,
     rooms: store.rooms ?? [], lane: null, pack: showPack, now: 0, done: [],
   });
   assert.equal(view.waiting, 1);

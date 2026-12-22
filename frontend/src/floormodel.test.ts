@@ -404,7 +404,7 @@ test("on generated states, the floor and the Inbox badge never disagree and ever
     store.load(deskOf(runs), null, { board: boardOf(tasks), usage: {} as never, goals });
     const view = floorOf({
       roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting,
-      goalsWaiting: store.goalsWaiting, rooms: store.rooms ?? [], lane: null, pack: showPack, now: 0, done: [],
+      goalsWaiting: store.goalsWaiting, suggestionsWaiting: store.suggestionsWaiting, notesWaiting: store.notesWaiting, rooms: store.rooms ?? [], lane: null, pack: showPack, now: 0, done: [],
     });
 
     const expected = new Map<string, string>();

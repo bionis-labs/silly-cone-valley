@@ -53,8 +53,8 @@ export type FloorInput = {
   tasksWaiting: Task[];
   goalsWaiting: { goal: Goal; need: GoalNeed }[];
   hiresWaiting?: HireNeed[];
-  suggestionsWaiting?: SuggestionWaiting[];
-  notesWaiting?: NoteProposal[];
+  suggestionsWaiting: SuggestionWaiting[];
+  notesWaiting: NoteProposal[];
   rooms: Room[];
   roomsWaiting?: Room[];
   lane: Lane | null;
@@ -123,8 +123,8 @@ function pendingOf(input: FloorInput): { byPersona: Map<string, Pending[]>; unow
   for (const { goal, need } of input.goalsWaiting) put(hostId, { need: { key: `goal:${goal.id}:${need.kind}`, text: need.text, href: hrefOf.goal(goal.id), source: "app", about: visible(firstLine(goal.brief)) }, frozen: null });
   for (const need of input.hiresWaiting ?? []) put(hostId, { need: { key: `hire:${need.role}`, text: need.reason, href: hrefOf.inbox, source: "app" }, frozen: null });
   for (const room of input.roomsWaiting ?? roomsNeedingYou(input.rooms)) put(hostId, { need: { key: `room:${room.id}`, text: needText(room), href: hrefOf.room(room.id), source: "model" }, frozen: null });
-  for (const { suggestion } of input.suggestionsWaiting ?? []) put(hostId, { need: { key: `suggestion:${suggestion.id}`, text: "Suggests a goal", href: hrefOf.inbox, source: "app", about: visible(firstLine(suggestion.brief)) }, frozen: null });
-  for (const proposal of input.notesWaiting ?? []) owned.unowned.push({ need: { key: `note:${proposal.id}`, text: "A note waits for you to accept", href: hrefOf.inbox, source: "app", about: titleOf(proposal) }, frozen: null });
+  for (const { suggestion } of input.suggestionsWaiting) put(hostId, { need: { key: `suggestion:${suggestion.id}`, text: "Suggests a goal", href: hrefOf.inbox, source: "app", about: visible(firstLine(suggestion.brief)) }, frozen: null });
+  for (const proposal of input.notesWaiting) owned.unowned.push({ need: { key: `note:${proposal.id}`, text: "A note waits for you to accept", href: hrefOf.inbox, source: "app", about: titleOf(proposal) }, frozen: null });
   return owned;
 }
 
@@ -311,7 +311,7 @@ export function floorOf(input: FloorInput): FloorView {
     effects: input.effects ?? [],
     ...(input.ownerLook ? { ownerLook: input.ownerLook } : {}),
     ...(input.outside ? { outside: input.outside } : {}),
-    waiting: (input.asks ?? []).length + standalone(input.confirmations ?? []).length + unconfirmedCards(input.cards, input.confirmations ?? []).length + input.tasksWaiting.length + input.goalsWaiting.length + (input.hiresWaiting ?? []).length + (input.roomsWaiting ?? roomsNeedingYou(input.rooms)).length + (input.blockedRuntimes ?? []).length + (input.suggestionsWaiting ?? []).length + (input.notesWaiting ?? []).length,
+    waiting: (input.asks ?? []).length + standalone(input.confirmations ?? []).length + unconfirmedCards(input.cards, input.confirmations ?? []).length + input.tasksWaiting.length + input.goalsWaiting.length + (input.hiresWaiting ?? []).length + (input.roomsWaiting ?? roomsNeedingYou(input.rooms)).length + (input.blockedRuntimes ?? []).length + input.suggestionsWaiting.length + input.notesWaiting.length,
   };
 }
 

@@ -92,6 +92,7 @@ export class Store {
   private sharesTimer: number | undefined;
   shares: Share[] = [];
   snoozes = new Map<string, string>();
+  snoozesRead = false;
   private snoozeTimer: number | undefined;
   private snoozeRequests = new Latest();
   private snoozeEvents = new Map<string, { seq: number; until: string | null }>();
@@ -529,6 +530,7 @@ export class Store {
       const list = await fetchSnoozes();
       if (!this.snoozeRequests.accept(ticket, list.as_of_seq)) return;
       this.snoozes = new Map(list.snoozes.map(({ key, until }) => [key, until]));
+      this.snoozesRead = true;
       for (const [key, heard] of this.snoozeEvents) if (heard.seq > list.as_of_seq) this.holdSnooze(key, heard.until);
       this.armSnoozeTimer();
       this.changed();
