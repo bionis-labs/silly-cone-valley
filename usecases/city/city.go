@@ -2,6 +2,7 @@ package city
 
 import (
 	"context"
+	"log/slog"
 	"path"
 	"strings"
 	"sync"
@@ -93,10 +94,12 @@ type Service struct {
 	folderWork FolderWork
 	mu         sync.Mutex
 	answers    map[answerKey][]Change
+	log        *slog.Logger
+	warned     map[reading]bool
 }
 
 func New(projects Projects, repositories Repositories, folders Folders, now Clock) *Service {
-	return &Service{projects: projects, repositories: repositories, folders: folders, now: now, answers: map[answerKey][]Change{}}
+	return &Service{projects: projects, repositories: repositories, folders: folders, now: now, answers: map[answerKey][]Change{}, log: slog.New(slog.DiscardHandler), warned: map[reading]bool{}}
 }
 
 func (s *Service) Of(ctx context.Context, id domain.ProjectID) (City, error) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -179,7 +180,9 @@ func TestCityWorkWalk_ASquashMergeWithTheBranchDeletedKeepsTheFlagUntilThePull(t
 	for left := range strings.FieldsSeq(shell(t, w.source, "git", "for-each-ref", "--format=%(refname)", "refs/heads/scv/")) {
 		shell(t, w.source, "git", "update-ref", "-d", left)
 	}
-	require.Equal(t, siteLines("done", ""), what(w.cityWork(w.project)[0].Sites), "the finished files are read from the commit, not the branch")
+	w.restart(t)
+	w.a = serveAPIAs(t, w.taskWorld, "restarted")
+	require.Equal(t, siteLines("done", ""), what(w.cityWork(w.project)[0].Sites), "a fresh engine reads the finished files from the commit, not the branch")
 	w.pulled(t)
 }
 
@@ -210,8 +213,26 @@ func TestCityWorkWalk_ATaskApprovedByItselfIsFlaggedUntilTheCheckoutHasIt(t *tes
 func TestCityWorkWalk_ACancelledGoalTakesItsSitesAndFlagsWithIt(t *testing.T) {
 	t.Parallel()
 	w := newSiteWorld(t)
-	goal := w.submitGoal(t, w.project, "Change the site")
-	w.builtAndChecked(t, goal)
+	for _, name := range []string{"keep-a.txt", "gone-a.txt", "keep-b.txt", "gone-b.txt"} {
+		writeFile(t, w.source, name, "before\n")
+	}
+	shell(t, w.source, "git", "add", ".")
+	shell(t, w.source, "git", "commit", "--quiet", "-m", "two sites")
+	goal := w.submitGoal(t, w.project, "Change the repository in two sites")
+
+	w.reached(t, "build-a", "build-b")
+	w.let(t, "build-a")
+	w.let(t, "review")
+	oneDone := []string{
+		"gone-a.txt deleted done 0", "gone-b.txt deleted building 0",
+		"keep-a.txt changed done 20", "keep-b.txt changed building 20",
+		"new-a.txt added done 16", "new-b.txt added building 16",
+	}
+	var sites []citySite
+	eventually.Until(t, func() bool {
+		sites = w.cityWork(w.project)[0].Sites
+		return slices.Equal(oneDone, what(sites))
+	}, 2*time.Minute, 100*time.Millisecond, "one task is done while the other builds")
 
 	w.a.ok("goal.cancel", fmt.Sprintf(`{"goal_id":%q}`, goal))
 	w.a.awaitGoal(goal, "cancelled")
@@ -268,10 +289,12 @@ func TestCityWorkWalk_AFolderIsBuiltInPlaceAndFlagsNothing(t *testing.T) {
 		for _, s := range sites {
 			require.Equal(t, []string{"", "", ""}, []string{s.Task, s.Goal, s.Persona}, "nobody can tell whose change it is")
 		}
-		w.let(t, "build")
+		w.let(t, "build-a")
+		w.let(t, "build-b")
 		w.let(t, "review")
 		w.a.awaitGoal(goal, "shipped")
 
 		require.Empty(t, w.cityWork(project)[0].Sites)
+		require.NoFileExists(t, filepath.Join(w.gates, "at-build"), "only the two tasks built")
 	})
 }

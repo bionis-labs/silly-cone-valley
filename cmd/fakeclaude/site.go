@@ -30,8 +30,10 @@ func (f *fake) siteTurn(text string) {
 	case strings.Contains(text, reviewMarker):
 		hold("review", "review")
 		f.floorReviewTurn()
-	default:
+	case strings.HasPrefix(text, "[scv-work]"):
 		f.siteBuildTurn(text)
+	default:
+		f.echoTurn(text)
 	}
 }
 
@@ -59,7 +61,7 @@ func (f *fake) siteBuildTurn(text string) {
 			_ = gitIn(".", "commit", "--quiet", "-m", "work on the site")
 		}
 	}
-	hold("build"+suffix, "build")
+	hold("build"+suffix, "build"+suffix)
 	f.submitFloorWork(text, filepath.Base(added))
 	f.result("built", false, "completed")
 }

@@ -351,3 +351,27 @@ func TestUncommitted_AFilterThatKeepsTheOutputOpenDoesNotHoldTheReadPastItsTime(
 	require.Error(t, err)
 	require.Less(t, time.Since(started), 4*time.Second)
 }
+
+func TestUncommitted_ABaseThatMovedOnGivesOnlyTheWorktreesOwnFiles(t *testing.T) {
+	f := newFixture(t)
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	gitIn(t, f.source, "worktree", "add", "--quiet", "-b", "task", worktree)
+	write(t, f.source, "theirs.go", "theirs\n")
+	write(t, f.source, "src/x.go", "changed by them\n")
+	remove(t, f.source, "src/gone.go")
+	commitAll(t, f.source, "their work")
+	tip := headHash(t, f.source)
+	write(t, worktree, "README.md", "mine\n")
+	write(t, worktree, "mine.go", "12")
+
+	own := []city.Change{modified("README.md", 5), added("mine.go", 2)}
+	changes, err := f.git.Uncommitted(t.Context(), worktree, tip)
+	require.NoError(t, err)
+	require.Equal(t, own, changes)
+
+	commitAll(t, worktree, "my work")
+	gitIn(t, worktree, "merge", "--quiet", "--no-edit", tip.String())
+	changes, err = f.git.Uncommitted(t.Context(), worktree, tip)
+	require.NoError(t, err)
+	require.Equal(t, own, changes)
+}

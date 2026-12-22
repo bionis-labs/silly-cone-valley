@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -19,7 +20,7 @@ const (
 	WorkBudget = 10 * time.Second
 
 	readsAtOnce = 4
-	keptAnswers = 256
+	keptAnswers = 1024
 )
 
 type Phase string
@@ -60,6 +61,44 @@ func (s *Service) WithWork(board Board, folders FolderWork) *Service {
 	return s
 }
 
+func (s *Service) WithLogger(log *slog.Logger) *Service {
+	s.log = log
+	return s
+}
+
+type reading struct {
+	project domain.ProjectID
+	root    domain.RootID
+	task    domain.TaskID
+}
+
+type readings struct {
+	project domain.ProjectID
+	mu      sync.Mutex
+	failed  map[reading]error
+}
+
+func (r *readings) note(root domain.RootID, task domain.TaskID, err error) {
+	key := reading{project: r.project, root: root, task: task}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.failed[key] = cmp.Or(r.failed[key], err)
+}
+
+func (s *Service) report(ctx context.Context, seen *readings) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, err := range seen.failed {
+		switch {
+		case err == nil:
+			delete(s.warned, key)
+		case !s.warned[key]:
+			s.warned[key] = true
+			s.log.WarnContext(ctx, "city: work could not be read", "project", key.project.String(), "root", key.root.String(), "task", key.task.String(), "error", err)
+		}
+	}
+}
+
 type landed struct {
 	goal  domain.Goal
 	tasks []domain.Task
@@ -91,16 +130,17 @@ func (s *Service) WorkOf(ctx context.Context, id domain.ProjectID) ([]RootWork, 
 		slices.SortFunc(unit.tasks, func(a, b domain.Task) int { return newest(b.ID(), a.ID()) })
 	}
 	roots := make([]RootWork, 0, len(project.Roots()))
+	seen := &readings{project: id, failed: map[reading]error{}}
 	for _, root := range project.Roots() {
 		here := slices.DeleteFunc(slices.Clone(open), func(t domain.Task) bool {
 			return !slices.ContainsFunc(project.RootsFor(t.Kind()), func(r domain.Root) bool { return r.ID() == root.ID() })
 		})
 		out := RootWork{Root: root.ID()}
 		if root.IsFolder() {
-			out.Sites, out.Truncated = s.folderSites(ctx, root, here)
+			out.Sites, out.Truncated = s.folderSites(ctx, root, here, seen)
 		} else {
-			out.Sites = s.worktreeSites(ctx, root, here)
-			if head, flags, err := s.checkout(ctx, root, finished, out.Sites); err == nil {
+			out.Sites = s.worktreeSites(ctx, root, here, seen)
+			if head, flags, err := s.checkout(ctx, root, finished, out.Sites, seen); err == nil {
 				out.Commit, out.Sites = head.String(), append(out.Sites, flags...)
 			}
 		}
@@ -116,6 +156,7 @@ func (s *Service) WorkOf(ctx context.Context, id domain.ProjectID) ([]RootWork, 
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("city: work of %s: %w", id, err)
 	}
+	s.report(ctx, seen)
 	return roots, nil
 }
 
@@ -201,11 +242,12 @@ func each(n int, do func(i int)) {
 	wg.Wait()
 }
 
-func (s *Service) worktreeSites(ctx context.Context, root domain.Root, open []domain.Task) []Site {
+func (s *Service) worktreeSites(ctx context.Context, root domain.Root, open []domain.Task, seen *readings) []Site {
 	if len(open) == 0 {
 		return []Site{}
 	}
 	prefix, err := s.repositories.Within(ctx, root.Repository().String())
+	seen.note(root.ID(), "", err)
 	if err != nil {
 		return []Site{}
 	}
@@ -217,7 +259,9 @@ func (s *Service) worktreeSites(ctx context.Context, root domain.Root, open []do
 			return
 		}
 		dir := filepath.Join(root.Repository().TaskWorktree(t.ID()), prefix)
-		if got, err := s.repositories.Uncommitted(ctx, dir, base); err == nil {
+		got, err := s.repositories.Uncommitted(ctx, dir, base)
+		seen.note(root.ID(), t.ID(), err)
+		if err == nil {
 			changes[i] = got
 		}
 	})
@@ -233,10 +277,12 @@ func (s *Service) worktreeSites(ctx context.Context, root domain.Root, open []do
 	return sites
 }
 
-func (s *Service) folderSites(ctx context.Context, root domain.Root, open []domain.Task) ([]Site, bool) {
+func (s *Service) folderSites(ctx context.Context, root domain.Root, open []domain.Task, seen *readings) ([]Site, bool) {
 	subjects := make([]domain.RootSubject, len(open))
 	each(len(open), func(i int) {
-		if got, err := s.folderWork.Folder(ctx, open[i], root); err == nil {
+		got, err := s.folderWork.Folder(ctx, open[i], root)
+		seen.note(root.ID(), open[i].ID(), err)
+		if err == nil {
 			subjects[i] = got
 		}
 	})
@@ -250,6 +296,7 @@ func (s *Service) folderSites(ctx context.Context, root domain.Root, open []doma
 	sizes := map[string]int64{}
 	if slices.ContainsFunc(subjects, func(r domain.RootSubject) bool { return !r.Changes.IsZero() }) {
 		scan, err := s.folders.Walk(ctx, root.Repository().String(), 0, MaxFiles)
+		seen.note(root.ID(), "", err)
 		if err == nil {
 			for _, file := range scan.Files {
 				sizes[file.Path] = file.Size
@@ -289,18 +336,21 @@ type unitFiles struct {
 	moved  map[string]bool
 }
 
-func (s *Service) checkout(ctx context.Context, root domain.Root, finished []landed, open []Site) (domain.GitHash, []Site, error) {
+func (s *Service) checkout(ctx context.Context, root domain.Root, finished []landed, open []Site, seen *readings) (domain.GitHash, []Site, error) {
 	dir := root.Repository().String()
 	head, err := s.repositories.HeadOf(ctx, dir)
 	if err != nil {
+		seen.note(root.ID(), "", err)
 		return head, nil, err
 	}
 	units := make([]unitFiles, len(finished))
-	each(len(finished), func(i int) { units[i] = s.unitFiles(ctx, dir, root.ID(), head, finished[i]) })
+	each(len(finished), func(i int) { units[i] = s.unitFiles(ctx, dir, root.ID(), head, finished[i], seen) })
 	if !slices.ContainsFunc(units, func(u unitFiles) bool { return len(u.files) > 0 }) {
+		seen.note(root.ID(), "", nil)
 		return head, nil, nil
 	}
 	uncommitted, err := s.repositories.Uncommitted(ctx, dir, head)
+	seen.note(root.ID(), "", err)
 	if err != nil {
 		return head, nil, err
 	}
@@ -334,7 +384,7 @@ func (s *Service) checkout(ctx context.Context, root domain.Root, finished []lan
 	return head, sites, nil
 }
 
-func (s *Service) unitFiles(ctx context.Context, dir string, root domain.RootID, head domain.GitHash, unit landed) unitFiles {
+func (s *Service) unitFiles(ctx context.Context, dir string, root domain.RootID, head domain.GitHash, unit landed, seen *readings) unitFiles {
 	out := unitFiles{goal: unit.goal.ID(), before: unit.goal.RootBaseOf(root), files: map[string]finishedFile{}, moved: map[string]bool{}}
 	for _, t := range unit.tasks {
 		base, commit := t.Pin().Base(root), t.Delivery().Of(root).Commit()
@@ -342,6 +392,7 @@ func (s *Service) unitFiles(ctx context.Context, dir string, root domain.RootID,
 			continue
 		}
 		changes, err := s.committed(ctx, dir, base, commit)
+		seen.note(root, t.ID(), err)
 		if err != nil {
 			continue
 		}
@@ -359,6 +410,7 @@ func (s *Service) unitFiles(ctx context.Context, dir string, root domain.RootID,
 		return out
 	}
 	moved, err := s.committed(ctx, dir, out.before, head)
+	seen.note(root, unit.tasks[0].ID(), err)
 	if err != nil {
 		return unitFiles{}
 	}

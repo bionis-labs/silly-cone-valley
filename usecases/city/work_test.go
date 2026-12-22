@@ -1,9 +1,11 @@
 package city_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -38,6 +40,7 @@ type gitFake struct {
 	walked      []city.File
 	committedIn []string
 	stuck       bool
+	broken      map[string]error
 }
 
 func (g *gitFake) HeadOf(context.Context, string) (domain.GitHash, error) { return g.head, g.headErr }
@@ -51,6 +54,9 @@ func (g *gitFake) Uncommitted(ctx context.Context, dir string, base domain.GitHa
 	}
 	if dir == "/work/repo" && g.dirtyErr != nil {
 		return nil, g.dirtyErr
+	}
+	if err := g.broken[dir]; err != nil {
+		return nil, err
 	}
 	got, ok := g.uncommitted[dir]
 	if !ok && base != g.head {
@@ -515,4 +521,103 @@ func TestWorkOf_NoTimeLeftIsAnErrorAndNotAShorterList(t *testing.T) {
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	require.Empty(t, got)
+}
+
+func TestWorkOf_MoreThanFourHundredAnswersAreAllKept(t *testing.T) {
+	w := newWorld(t)
+	for i := range 450 {
+		id := fmt.Sprintf("t%03d", i)
+		w.task(taskIn{id: id, state: domain.TaskStateDone, commit: fmt.Sprintf("%03d", i)})
+		w.committed("base", fmt.Sprintf("%03d", i), change(id+".go", domain.ChangeAdded, 1))
+	}
+	w.checkout("base")
+	service := w.service()
+	_, err := service.WorkOf(t.Context(), "town")
+	require.NoError(t, err)
+	read := len(w.git.committedIn)
+
+	got, err := service.WorkOf(t.Context(), "town")
+
+	require.NoError(t, err)
+	require.Len(t, got[0].Sites, 450)
+	require.Len(t, w.git.committedIn, read)
+}
+
+func (w *world) logged() (*city.Service, func() []string) {
+	var out bytes.Buffer
+	service := w.service().WithLogger(slog.New(slog.NewTextHandler(&out, nil)))
+	return service, func() []string {
+		lines := []string{}
+		for line := range strings.Lines(out.String()) {
+			lines = append(lines, line)
+		}
+		out.Reset()
+		return lines
+	}
+}
+
+func (w *world) ask(service *city.Service, times int) {
+	w.t.Helper()
+	for range times {
+		_, err := service.WorkOf(w.t.Context(), "town")
+		require.NoError(w.t, err)
+	}
+}
+
+func TestWorkOf_ATaskThatCannotBeReadIsLoggedOnceUntilItWorksAgain(t *testing.T) {
+	w := newWorld(t)
+	w.task(taskIn{id: "t1", state: domain.TaskStateActive})
+	w.git.broken = map[string]error{worktree("t1"): errors.New("the worktree is locked")}
+	service, lines := w.logged()
+
+	w.ask(service, 3)
+
+	first := lines()
+	require.Len(t, first, 2)
+	require.Contains(t, strings.Join(first, ""), "level=WARN")
+	require.Contains(t, strings.Join(first, ""), "project=town root=repo task=t1")
+	require.Contains(t, strings.Join(first, ""), `error="the worktree is locked"`)
+	require.Contains(t, strings.Join(first, ""), "root=notes task=t1")
+
+	delete(w.git.broken, worktree("t1"))
+	w.git.uncommitted[worktree("t1")] = []city.Change{}
+	w.folders["t1"] = domain.FolderChanges{}
+	w.ask(service, 1)
+	require.Empty(t, lines())
+
+	w.git.broken[worktree("t1")] = errors.New("locked again")
+	w.ask(service, 2)
+	require.Len(t, lines(), 1)
+}
+
+func TestWorkOf_ACheckoutAndAFinishedTaskThatCannotBeReadAreLogged(t *testing.T) {
+	w := newWorld(t)
+	w.task(taskIn{id: "t1", state: domain.TaskStateDone})
+	service, lines := w.logged()
+
+	w.ask(service, 2)
+	lost := lines()
+	require.Len(t, lost, 1)
+	require.Contains(t, lost[0], "root=repo task=t1")
+	require.Contains(t, lost[0], "git does not have that commit")
+
+	w.git.headErr = errors.New("not a repository")
+	w.ask(service, 2)
+	broken := lines()
+	require.Len(t, broken, 1)
+	require.Contains(t, broken[0], `root=repo task=""`)
+}
+
+func TestWorkOf_ARequestThatRanOutOfTimeLogsNothing(t *testing.T) {
+	w := newWorld(t)
+	w.task(taskIn{id: "t1", state: domain.TaskStateActive})
+	w.git.stuck = true
+	service, lines := w.logged()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+
+	_, err := service.WorkOf(ctx, "town")
+
+	require.Error(t, err)
+	require.Empty(t, lines())
 }

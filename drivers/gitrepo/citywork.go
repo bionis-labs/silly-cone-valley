@@ -75,7 +75,7 @@ func regularMode(mode string) bool { return strings.HasPrefix(mode, "100") }
 type before struct{ present, regular, deleted, untracked bool }
 
 func (g *Git) Uncommitted(ctx context.Context, dir string, base domain.GitHash) ([]city.Change, error) {
-	out, err := g.diffOnCopiedIndex(ctx, dir, "--raw", base.String())
+	out, err := g.diffOnCopiedIndex(ctx, dir, "--merge-base", "--raw", base.String())
 	if err != nil {
 		return nil, err
 	}
