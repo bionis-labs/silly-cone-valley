@@ -10,7 +10,7 @@ import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } f
 import { layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type CityWire, type Lit } from "../citymodel.ts";
 import { drawFaces, faceAnchor, faceSize, faceUnder, placeFaces, siteBust, type Area, type FaceWant, type PlacedFace } from "../cityfaces.ts";
 import { isFar, sitePlanOf, type SiteFacts, type SitePlan } from "../citysitedraw.ts";
-import { buildingRows, inspectorOf, leadSite, siteLine, sitePeople, type CityWork, type Site } from "../citysites.ts";
+import { buildingRows, inspectorOf, leadSite, momentsOf, siteLine, sitePeople, type CityWork, type Moment, type Site } from "../citysites.ts";
 import { followCityWork, needsRescan } from "../citywork.ts";
 import { h } from "../dom.ts";
 import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
@@ -24,6 +24,7 @@ import { motionAllowed, nightOn, sitePrefs } from "../prefs.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { openCityFile } from "./cityfile.ts";
+import { cityEffects } from "./cityfx.ts";
 import { goalLinks } from "./citygoals.ts";
 import { cityList } from "./citylist.ts";
 import { alertBox, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
@@ -54,7 +55,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const tools = h("div", { class: "city-tools", role: "group", "aria-label": "Camera" });
   const stage = h("section", { class: "city-stage", hidden: true, "aria-label": "City map" }, canvas, popup, tools);
   const listing = h("section", { class: "city-list", hidden: true, "aria-label": "Folders and busiest files" });
-  host.append(crumb, head, loading, problem, notes, links.element, stage, listing);
+  const effects = cityEffects({ store, projectId, playable: () => city !== null && !stage.hidden && mode === "map" && !document.hidden && motion(), wake: () => schedule() });
+  host.append(crumb, head, loading, problem, notes, links.element, effects.line, stage, listing);
 
   const nameOf = (personaId: string) => store.nameOf(personaId);
   const showList = cityList(listing, {
@@ -78,6 +80,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let unanswered = false;
   let stale = false;
   let waiting = false;
+  let quiet = false;
   let sitesShown = "[]";
   let notesShown = "[]";
   let whoShown = "";
@@ -208,7 +211,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       lastTick = now;
       paint();
       commit();
-      if (animates() || motionRun !== null) request();
+      if (animates() || motionRun !== null || effects.playing()) request();
     });
   }
 
@@ -223,7 +226,9 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   }
 
   function arrive() {
-    if (motionRun === null) return;
+    const fell = effects.hurry();
+    if (!fell && motionRun === null) return;
+    if (fell) commit();
     stop();
     paint();
   }
@@ -244,6 +249,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function paint() {
     if (city === null || canvasContext === null || size.w === 0) return;
+    if (!motion() || document.hidden) {
+      effects.calm();
+      effects.hurry();
+    }
     const palette = readPalette(getComputedStyle(document.documentElement), night());
     const since = motionRun === null || motionRun.start === null ? 0 : (performance.now() - motionRun.start) / MOVE_MS;
     if (since >= 1 || !motion() || document.hidden || (motionRun?.ghost && motionRun.start !== null && palette !== stillPalette)) stop();
@@ -261,9 +270,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     plans = plansOf(view);
     plansShown = JSON.stringify([...plans]);
     const swing = motion() && !document.hidden ? performance.now() / 1000 : null;
-    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough, air, blimp, plans, swing };
+    const felled = effects.felled();
+    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough, air, blimp, plans, swing, felled, sunk: effects.sunk() };
     const standing = JSON.stringify([...plans].map(([id, plan]) => [id, plan.scaffold, plan.fence, plan.frame, plan.flag, plan.crane === "none", plan.van]));
-    const key = [size.w, size.h, size.ratio, camera.r, rough, air.snowy, lit.map((entry) => entry.building).join(","), standing].join("|");
+    const key = [size.w, size.h, size.ratio, camera.r, rough, air.snowy, lit.map((entry) => entry.building).join(","), standing, felled === undefined ? "" : [...felled].join(",")].join("|");
     const same = built !== null && key === stillKey && palette === stillPalette;
     const moved = drawnAt !== null && (drawnAt.cam.x !== camera.x || drawnAt.cam.y !== camera.y || drawnAt.cam.k !== camera.k);
     const stale = same && moved && moving !== 0;
@@ -311,6 +321,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     };
     const cars = animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [];
     renderOverlay(canvasContext, { ...base, cars: stale ? cars.filter(onPicture) : cars }, stale ? movedFrame(built, drawnAt, layout) : built);
+    effects.dust(canvasContext, view, layout, palette.night);
     const readers: Area[] = [];
     const reading: [HTMLImageElement, number, number][] = [];
     for (const entry of lit) {
@@ -332,6 +343,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     drawFaces(canvasContext, faces, bustOfFace, size.ratio);
     canvasContext.imageSmoothingEnabled = false;
     for (const [image, left, top] of reading) canvasContext.drawImage(image, left, top, 24, 24);
+    effects.fireworks(canvasContext, view, layout, palette.night);
     onBlimp();
     placePopup();
   }
@@ -591,12 +603,22 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     tool("Fit the city", "Fit", () => city !== null && setCamera(fitCamera(city, Math.round(camera.r)))),
   );
 
+  function placeLine(next: Mode) {
+    const look = next === "map" ? "floor-toast" : "city-line";
+    if (effects.line.className === look) return;
+    effects.line.className = look;
+    if (next === "map") stage.append(effects.line);
+    else host.insertBefore(effects.line, listing);
+  }
+
   function show(next: Mode) {
     mode = next;
     stage.hidden = city === null || next !== "map";
     listing.hidden = city === null || next !== "list";
     toggle.textContent = next === "map" ? "Show the list" : "Show the map";
     toggle.disabled = city === null;
+    placeLine(next);
+    if (next === "list") effects.calm();
     if (next === "map") {
       resize();
       schedule();
@@ -636,7 +658,25 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   const peopleNow = (): string => (city === null ? "" : JSON.stringify(buildingRows(city).map((building) => [lineOf(building.sites), sitePeople(building.sites, nameOf)])));
 
-  function render(data: CityWire, inPlace: boolean) {
+  const pathsOf = (moments: readonly Moment[], kind: Moment["kind"]): string[] => moments.flatMap((moment) => (moment.kind === kind ? [moment.path] : []));
+
+  function apply(data: CityWire, inPlace: boolean, fell: { inPlace: boolean } | null = null): boolean {
+    const next = layoutCity(data, sitesNow());
+    if (fell === null && city !== null && !quiet && effects.playable()) {
+      const gone = new Set(pathsOf(momentsOf(city, next), "demolished"));
+      if (gone.size > 0) {
+        effects.fell(new Set(city.buildings.filter((building) => gone.has(pathOf(building))).map((building) => building.id)), inPlace);
+        rescanned = data;
+        waiting = true;
+        schedule();
+        return false;
+      }
+    }
+    render(data, fell?.inPlace ?? inPlace, next);
+    return true;
+  }
+
+  function render(data: CityWire, inPlace: boolean, laid: City) {
     arrive();
     const before = city;
     const eye = camera;
@@ -644,7 +684,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     wire = data;
     rescanned = null;
     sitesShown = JSON.stringify(sites);
-    city = layoutCity(data, sites);
+    city = laid;
     reframe(before, city, inPlace);
     window.clearTimeout(moving);
     moving = 0;
@@ -686,13 +726,17 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (next !== null && (next.ghost === null || pictured === size)) motionRun = next;
     show(mode);
     lightUp();
+    if (before !== null && !quiet && effects.playable()) effects.topOut(pathsOf(momentsOf(before, city), "topped"));
+    quiet &&= document.hidden;
   }
 
   function commit() {
-    if (!waiting || closed || reading || scan !== null || stale || gesture !== null || turning || motionRun !== null) return;
+    if (!waiting || closed || reading || scan !== null || stale || gesture !== null || turning || motionRun !== null || effects.falling()) return;
+    const fell = effects.land();
     const data = rescanned ?? wire;
-    if (data !== null && (rescanned !== null || JSON.stringify(sitesNow()) !== sitesShown)) render(data, true);
+    if (data !== null && (rescanned !== null || JSON.stringify(sitesNow()) !== sitesShown) && !apply(data, true, fell)) return;
     waiting = false;
+    quiet &&= document.hidden;
   }
 
   async function scanUntilCurrent(): Promise<CityWire> {
@@ -752,9 +796,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       if (city === null) await firstAnswer();
       loading.hidden = true;
       if (closed) return;
-      if (gesture === null) {
-        render(data, false);
-        waiting = false;
+      if (gesture === null && effects.felled() === undefined) {
+        if (apply(data, false)) waiting = false;
       } else {
         rescanned = data;
         waiting = true;
@@ -809,6 +852,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const unsubscribe = store.subscribe(() => {
     lightUp();
     follow();
+    effects.hear();
     if (!couldAsk && store.can("snapshot.city_work")) asker.poke();
     if (!mayHear()) heard();
     couldAsk = store.can("snapshot.city_work");
@@ -827,6 +871,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const unfollowWeather = store.followWeather();
   const wakeUp = () => {
     if (document.hidden) {
+      quiet = true;
+      effects.calm();
       arrive();
       asker.pause();
     } else {
@@ -857,6 +903,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     window.clearTimeout(skyWake);
     cancelAnimationFrame(frame);
     cancelAnimationFrame(turnFrame);
+    effects.close();
     observer?.disconnect();
     unsubscribe();
     unfollowWeather();

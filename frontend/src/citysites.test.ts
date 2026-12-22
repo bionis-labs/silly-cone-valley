@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildingRows, inspectorOf, leadSite, parseCityWork, siteLine, siteState, sitePeople, type Site } from "./citysites.ts";
+import { buildingRows, DUST_MS, inspectorOf, leadSite, momentsOf, parseCityWork, siteLine, siteState, sitePeople, type Site } from "./citysites.ts";
 import { sitePlanOf } from "./citysitedraw.ts";
 import { folderRows, layoutCity, litOf, numbersLine, pathOf, topFiles, type City, type CityFile, type CityWire } from "./citymodel.ts";
 import { shapeOf } from "./cityshape.ts";
@@ -224,3 +224,32 @@ test("nobody inspects work that waits, is being built by one of two people, or h
   assert.equal(inspectorOf([site("a", { ...checking, personaId: "" })], checkers), "");
   assert.equal(inspectorOf([site("a", { phase: "done" })], checkers), "");
 });
+
+test("work that finishes tops out, whether it was being built or checked, changed or added", () => {
+  const done = (path: string, over: Partial<Site> = {}) => site(path, { phase: "done", ...over });
+  for (const phase of ["building", "checking"] as const) {
+    const before = layoutCity(wire(), [site("src/a.go", { phase }), site("src/new.go", { change: "added", phase })]);
+    const after = layoutCity(wire(), [done("src/a.go"), done("src/new.go", { change: "added" })]);
+    assert.deepEqual(momentsOf(before, after).sort((a, b) => (a.path < b.path ? -1 : 1)), [{ path: "repo/src/a.go", kind: "topped" }, { path: "repo/src/new.go", kind: "topped" }]);
+  }
+});
+
+test("nothing tops out while one site is still open, when it was done already or when nothing was raised", () => {
+  const two = (phase: Site["phase"]) => layoutCity(wire(), [site("src/a.go", { phase: "done" }), site("src/a.go", { taskId: "t2", phase })]);
+  assert.deepEqual(momentsOf(two("building"), two("checking")), []);
+  assert.deepEqual(momentsOf(two("done"), two("done")), []);
+  assert.deepEqual(momentsOf(layoutCity(wire()), layoutCity(wire(), [site("src/a.go", { phase: "done" })])), []);
+  assert.deepEqual(momentsOf(layoutCity(wire(), [site("src/a.go", { change: "deleted" })]), layoutCity(wire(), [site("src/a.go", { change: "deleted", phase: "done" })])), []);
+  assert.deepEqual(momentsOf(layoutCity(wire(), [site("src/a.go")]), layoutCity(wire())), []);
+});
+
+test("a building with a finished deletion that the scan no longer has is demolished", () => {
+  const gone = wire(files.filter(([path]) => path !== "src/c.go"));
+  const deleting = (phase: Site["phase"]) => layoutCity(wire(), [site("src/c.go", { change: "deleted", phase })]);
+  assert.deepEqual(momentsOf(deleting("done"), layoutCity(gone)), [{ path: "repo/src/c.go", kind: "demolished" }]);
+  assert.deepEqual(momentsOf(deleting("done"), deleting("done")), [], "it still stands in the checkout");
+  assert.deepEqual(momentsOf(deleting("building"), layoutCity(gone)), []);
+  assert.deepEqual(momentsOf(layoutCity(wire()), layoutCity(gone)), [], "a file removed by hand is not ours to play");
+  assert.equal(DUST_MS, 900);
+});
+

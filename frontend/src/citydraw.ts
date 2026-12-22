@@ -35,7 +35,7 @@ export type Face = { points: [number, number][] };
 export type Pick = { building: number; faces: Face[]; depth: number };
 export type Visible = { index: number; x0: number; y0: number; x1: number; y1: number };
 export type Frame = { picks: Pick[]; visible: Visible[]; quarter: number };
-export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean; air?: Air; blimp?: Blimp | null; plans?: ReadonlyMap<number, SitePlan>; swing?: number | null };
+export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean; air?: Air; blimp?: Blimp | null; plans?: ReadonlyMap<number, SitePlan>; swing?: number | null; felled?: ReadonlySet<number>; sunk?: number };
 
 const FACADES = ["#8d7fb0", "#b57a66", "#7291b8", "#c2a184", "#6fa59b", "#a56f8a", "#8c93a8", "#d0b487"];
 const CROWDED_PROPS = 2000;
@@ -313,6 +313,7 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
     return;
   }
   if (item.kind === "building") {
+    if (scene.felled?.has(item.building.id)) return;
     const shape = shapeOf(item.building);
     const lit = litSet.has(item.building.id);
     const standing = (roof: string | null) => {
@@ -553,6 +554,41 @@ function drawCranes(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: 
   }
 }
 
+function drawFelled(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: Frame, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
+  const { felled, sunk = 0 } = scene;
+  if (felled === undefined || sunk >= 1) return;
+  const items = itemsOf(scene.city);
+  for (const entry of frame.visible) {
+    const item = items[entry.index];
+    if (item.kind !== "building" || !felled.has(item.building.id)) continue;
+    const { x, y, w, d } = item.building.footprint;
+    const top = shapeOf(item.building).top;
+    const corners = [g.px(x, y, GROUND), g.px(x + w, y, GROUND), g.px(x + w, y + d, GROUND), g.px(x, y + d, GROUND)];
+    const west = corners.reduce((best, p) => (p[0] < best[0] ? p : best));
+    const east = corners.reduce((best, p) => (p[0] > best[0] ? p : best));
+    const front = corners.reduce((best, p) => (p[1] > best[1] ? p : best));
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(west[0], 0);
+    ctx.lineTo(...west);
+    ctx.lineTo(...front);
+    ctx.lineTo(...east);
+    ctx.lineTo(east[0], 0);
+    ctx.closePath();
+    ctx.clip();
+    const solid = standing(item.building, top);
+    for (const other of frame.visible) {
+      if (other.x1 < entry.x0 || other.x0 > entry.x1 || other.y1 < entry.y0 || other.y0 > entry.y1) continue;
+      const nearer = items[other.index];
+      if (nearer.kind !== "building" || felled.has(nearer.building.id) || behind(solid, solidOf(nearer, scene), frame.quarter) >= 0) continue;
+      for (const box of outlineBoxes(nearer.building, scene.plans?.get(nearer.building.id))) keepBehind(ctx, g, box, [entry.x0, 0, entry.x1, entry.y1]);
+    }
+    ctx.translate(0, sunk * (top - GROUND) * g.lift);
+    paintItem(ctx, g, { ...scene, felled: undefined, plans: undefined }, item, level, litSet);
+    ctx.restore();
+  }
+}
+
 export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame: Frame) {
   const { city, layout, palette } = scene;
   const g = geoOf(layout, scene.ratio);
@@ -563,6 +599,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
   const overCity = layout.scale < CARS_OVER_CITY_BELOW;
   const tall = Math.max(1, CAR_TALL_PX / g.lift);
   const boards = boardsOf(g, scene);
+  drawFelled(ctx, g, scene, frame, level, litSet);
   for (const car of scene.cars) {
     const box: Box = { x0: car.x0, y0: car.y0, x1: car.x1, y1: car.y1, z0: 0, z1: tall };
     const [bx0, by0, bx1, by1] = pixelBounds(g, box);

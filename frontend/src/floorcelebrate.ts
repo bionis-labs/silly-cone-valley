@@ -1,3 +1,4 @@
+import { hash32, mixed } from "./cityshape.ts";
 import type { AnyEvent } from "./events.ts";
 import { DRILL_NOTE } from "./floordrill.ts";
 import { shownName } from "./floordoing.ts";
@@ -11,9 +12,13 @@ export const KEEP_MS = 30_000;
 export const MAX_MARKS = 16;
 export const MAX_SIRENS = 3;
 export const NAME_LIMIT = 40;
+export const SHELL_MS = 1300;
+export const MOST_BURSTS = 12;
+const LEAST_SHELLS = 8;
+const SHELL_COLOURS = 6;
 
 export type EffectMark =
-  | { kind: "ship"; id: string; at: number; what: "goal" | "task"; name: string }
+  | { kind: "ship"; id: string; at: number; what: "goal" | "task"; name: string; goalId: string; taskId: string }
   | { kind: "siren"; id: string; at: number; subject: string; what: "task" | "persona"; name: string; personaId: string }
   | { kind: "heads"; id: string; at: number; away: readonly string[] };
 
@@ -32,9 +37,9 @@ function markOf(event: AnyEvent, at: number, names: Names): EffectMark | null {
   const id = `${event.type}#${event.seq}`;
   switch (event.type) {
     case "goal.shipped":
-      return { kind: "ship", id, at, what: "goal", name: names.goal(event.data.goal_id) };
+      return { kind: "ship", id, at, what: "goal", name: names.goal(event.data.goal_id), goalId: event.data.goal_id, taskId: "" };
     case "task.landed":
-      return event.data.landings.length === 0 ? null : { kind: "ship", id, at, what: "task", name: names.task(event.data.task_id)?.title ?? "" };
+      return event.data.landings.length === 0 ? null : { kind: "ship", id, at, what: "task", name: names.task(event.data.task_id)?.title ?? "", goalId: "", taskId: event.data.task_id };
     case "room.opened":
       return { kind: "heads", id, at, away: [...event.data.parties, event.data.moderator] };
     case "run.breaker_tripped": {
@@ -84,6 +89,25 @@ export function shipRuns(marks: readonly EffectMark[]): ShipRun[] {
     runs.push({ id: ship.id, start });
   }
   return runs;
+}
+
+export type Spot = { x: number; y: number; z: number };
+export type Burst = Spot & { age: number; colour: number; seed: number };
+
+export function burstsAt(marks: readonly Spot[], id: string, ms: number): Burst[] {
+  if (marks.length === 0 || ms < 0 || ms >= SHIP_MS) return [];
+  const over = marks.slice(0, MOST_BURSTS);
+  const shells = Math.max(over.length, LEAST_SHELLS);
+  const gap = (SHIP_MS - SHELL_MS) / (shells - 1);
+  const seed = hash32(id);
+  const bursts: Burst[] = [];
+  for (let i = 0; i < shells; i++) {
+    const age = ms - i * gap;
+    if (age < 0 || age >= SHELL_MS) continue;
+    const { x, y, z } = over[(seed + i) % over.length];
+    bursts.push({ x, y, z, age, colour: (seed + i) % SHELL_COLOURS, seed: mixed(seed + i) });
+  }
+  return bursts;
 }
 
 export type Show = {

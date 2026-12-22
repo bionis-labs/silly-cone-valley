@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { DUST_COLOURS, SPARK_COLOURS } from "../cityfxdraw.ts";
 import { FADE_OVER_MS, MOVE_MS } from "../citymove.ts";
 import { sitePrefs } from "../prefs.ts";
 import { Store } from "../store.ts";
+import { goal } from "../testing/floorkit.ts";
 import { holdAnswer, installPage } from "../testing/pageenv.ts";
 import { recordingCanvas, type Recorded } from "../testing/recording.ts";
 import { TestElement } from "../testing/testdom.ts";
@@ -1776,3 +1778,318 @@ test("a new city forgets the old one's faces before it is painted", async () => 
   assert.equal(town.shown.getAttribute("data-hand"), null);
   town.leave();
 });
+
+const WALL = Date.parse("2026-12-22T12:00:00Z");
+const LINE = "The goal Ship the thing was pushed.";
+
+async function party(sitesThen: unknown[] = [], { motionOff = false, earlier = false, start = wire } = {}) {
+  Object.assign(page.fake, { hidden: false });
+  reduced = motionOff;
+  workAnswer = workOn("a", ...sitesThen);
+  const store = new Store();
+  store.effectEnv = { wall: () => WALL + clock };
+  store.setCapabilities(["snapshot.city_work"]);
+  store.setPersonas([{ id: "d", name: "Dinesh" }] as never);
+  Object.assign(store, {
+    board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", title: "Fix the door", persona_id: "d", state: "active", run_id: "r1" }] },
+    goals: [goal("g1", { brief: "Ship the thing", state: "shipped" }), goal("g2", { brief: "Elsewhere", project_id: "other", state: "shipped" })],
+  });
+  let seq = 0;
+  const emit = (type: string, data: unknown) => store.ingest({ seq: ++seq, type, v: 1, at: new Date(WALL + clock).toISOString(), data } as never);
+  const ship = (goalId = "g1") => emit("goal.shipped", { goal_id: goalId, branch: "b", pull_request: "", compare: "" });
+  if (earlier) ship();
+  const town = await city(start, store);
+  pass(200);
+  await page.settle();
+  pass(200);
+  const line = () => {
+    const found = town.host.find("p").find((node) => node.className === "floor-toast" || node.className === "city-line");
+    return found === undefined || found.hidden ? "" : found.textContent!;
+  };
+  const drawn = (colours: readonly string[]) => {
+    const xs: number[] = [];
+    let path: number[] = [];
+    for (const call of town.lastPicture()) {
+      if (call.name === "beginPath") path = [];
+      else if (call.name === "moveTo" || call.name === "lineTo") path.push(call.args[0] as number);
+      else if (call.name === "fill" && colours.includes(call.fill as string)) xs.push(...path);
+    }
+    return xs;
+  };
+  const sparks = () => drawn(SPARK_COLOURS.day);
+  const dust = () => drawn(DUST_COLOURS.day);
+  const middleOfSparks = () => (Math.min(...sparks()) + Math.max(...sparks())) / 2;
+  const files = () => (JSON.parse(town.host.find("dl")[0].dataset.shown!) as { value: number }[])[0].value;
+  const change = async (next: Answer) => {
+    workAnswer = next;
+    pass(3100);
+    page.fireWindow("focus");
+    await page.settle();
+    pass(16);
+    await page.settle();
+  };
+  return {
+    ...town,
+    store,
+    emit,
+    ship,
+    line,
+    sparks,
+    dust,
+    middleOfSparks,
+    files,
+    change,
+    said: () => page.region.textContent,
+    leave: () => {
+      town.leave();
+      Object.assign(page.fake, { hidden: true });
+      reduced = false;
+      workAnswer = { status: 200, body: { project: "p", roots: [] } };
+    },
+  };
+}
+
+test("a shipped goal of this project says its one line once and shows it for eight seconds", async () => {
+  const town = await party();
+  town.ship();
+  pass(100);
+  assert.equal(town.line(), LINE);
+  assert.equal(town.said(), LINE);
+  page.region.textContent = "";
+  town.store.setPersonas([...town.store.roster]);
+  pass(7000);
+  assert.equal(town.said(), "", "said once");
+  assert.equal(town.line(), LINE);
+  pass(1100);
+  assert.equal(town.line(), "");
+  town.leave();
+});
+
+test("another project's goal says nothing and plays nothing, and a mark from before the page opened is not played", async () => {
+  const town = await party([], { earlier: true });
+  assert.equal(town.store.effectMarks.length, 1);
+  assert.equal(town.line(), "");
+  assert.equal(town.sparks().length, 0);
+  town.ship("g2");
+  pass(500);
+  assert.equal(town.line(), "");
+  assert.equal(town.said(), "");
+  assert.equal(town.sparks().length, 0);
+  town.leave();
+});
+
+const quiet = { start: hamlet as typeof wire };
+
+test("fireworks play for five seconds over the city, then nothing is scheduled and the city was never repainted", async () => {
+  const town = await party([], quiet);
+  const pictures = town.paints().length;
+  assert.equal(frameCount(town), 0);
+  town.ship();
+  pass(600);
+  assert.ok(town.sparks().length > 0);
+  const painted = frameCount(town);
+  assert.ok(painted > 20 && painted <= 31, `${painted}`);
+  assert.ok(Math.abs(town.middleOfSparks() - 550) < 200, `none left of its buildings, so over the middle: ${town.middleOfSparks()}`);
+  pass(3600);
+  assert.equal(town.sparks().length, 0);
+  assert.equal(frames.size, 0);
+  assert.equal(frameCount(town), 0);
+  assert.equal(town.paints().length, pictures);
+  town.leave();
+});
+
+test("fireworks go off over the goal's buildings and follow them through a pan", async () => {
+  const middles = [];
+  for (const path of ["d0/f0.go", "d2/f89.go"]) {
+    const town = await party([sited(path, { phase: "done", goal: "g1" })]);
+    town.ship();
+    pass(600);
+    middles.push(town.middleOfSparks());
+    town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -600, deltaMode: 0 });
+    pass(400);
+    const before = town.middleOfSparks();
+    town.shown.fire("keydown", { key: "ArrowLeft" });
+    pass(48);
+    assert.ok(town.sparks().length > 0, "a pan does not end them");
+    assert.ok(town.middleOfSparks() - before > 20, `${before} ${town.middleOfSparks()}`);
+    town.leave();
+  }
+  assert.ok(Math.abs(middles[0] - middles[1]) > 40, `${middles}`);
+});
+
+test("with motion off the line shows and no frame is requested", async () => {
+  const town = await party([], { motionOff: true, ...quiet });
+  town.ship();
+  assert.equal(frames.size, 0);
+  pass(100);
+  assert.equal(town.line(), LINE);
+  assert.equal(town.sparks().length, 0);
+  assert.equal(frames.size, 0);
+  town.leave();
+});
+
+test("a task approved by itself has its line and no fireworks", async () => {
+  const town = await party([], quiet);
+  town.emit("task.landed", { task_id: "t1", landings: [{ root: "repo", branch: "b", pushed: true, pull_request: "", compare: "" }] });
+  pass(600);
+  assert.equal(town.line(), "The task Fix the door was pushed.");
+  assert.equal(town.sparks().length, 0);
+  assert.equal(frameCount(town), 0);
+  town.leave();
+});
+
+test("the list shows the line and ends the fireworks", async () => {
+  const town = await party();
+  town.ship();
+  pass(600);
+  button(town, "Show the list").click();
+  pass(100);
+  assert.equal(town.line(), LINE);
+  assert.equal(frames.size, 0);
+  button(town, "Show the map").click();
+  pass(100);
+  assert.equal(town.sparks().length, 0, "they do not come back");
+  assert.equal(town.line(), LINE);
+  town.ship();
+  button(town, "Show the list").click();
+  town.ship();
+  pass(100);
+  assert.equal(frames.size, 0);
+  town.leave();
+});
+
+test("a hidden page ends the fireworks, and motion turned off does too", async () => {
+  const town = await party();
+  town.ship();
+  pass(600);
+  hide();
+  pass(100);
+  assert.equal(frames.size, 0);
+  Object.assign(page.fake, { hidden: false });
+  for (const listener of page.documentListeners.get("visibilitychange") ?? []) listener({});
+  pass(100);
+  assert.equal(town.sparks().length, 0);
+  pass(5000);
+  town.ship();
+  pass(600);
+  assert.ok(town.sparks().length > 0);
+  reduced = true;
+  sitePrefs.set({ ...sitePrefs.get() });
+  pass(100);
+  assert.equal(town.sparks().length, 0);
+  assert.equal(frames.size, 0);
+  town.leave();
+});
+
+const building = [sited("d0/f39.go", { goal: "g1" }), sited("d1/fresh.go", { change: "added", goal: "g1" })];
+const finished = building.map((site) => ({ ...site, phase: "done" }));
+
+test("finished work topples its scaffolding in a puff of dust for under a second", async () => {
+  const town = await party([sited("a.go")], quiet);
+  assert.equal(town.dust().length, 0);
+  await town.change(workOn("a", sited("a.go", { phase: "done" })));
+  pass(200);
+  assert.ok(town.dust().length > 0);
+  pass(1000);
+  assert.equal(town.dust().length, 0);
+  assert.equal(frameCount(town), 0);
+  town.leave();
+});
+
+test("with motion off finished work raises no dust", async () => {
+  const town = await party(building, { motionOff: true });
+  await town.change(workOn("a", ...finished));
+  pass(200);
+  assert.equal(town.dust().length, 0);
+  assert.equal(frames.size, 0);
+  town.leave();
+});
+
+test("the first answer after the page was hidden plays nothing", async () => {
+  const town = await party(building);
+  hide();
+  workAnswer = workOn("a", ...finished);
+  pass(4000);
+  Object.assign(page.fake, { hidden: false });
+  for (const listener of page.documentListeners.get("visibilitychange") ?? []) listener({});
+  await page.settle();
+  pass(200);
+  assert.equal(town.dust().length, 0);
+  await town.change(workOn("a", ...building));
+  await town.change(workOn("a", ...finished));
+  pass(200);
+  assert.ok(town.dust().length > 0, "the next one does");
+  town.leave();
+});
+
+const doomed = [sited("d0/f39.go", { change: "deleted", phase: "done" })];
+const lacking = (path: string) => ({ ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.filter(([name]) => name !== path) }] });
+
+async function demolishing(options = {}) {
+  const town = await party(doomed, options);
+  assert.equal(town.files(), 90);
+  town.disk(lacking("d0/f39.go"));
+  await town.change(workOn("b"));
+  return town;
+}
+
+test("a deleted building comes down in dust on the city as it was, and only then the city is laid out anew", async () => {
+  const town = await demolishing();
+  pass(300);
+  assert.equal(town.files(), 90);
+  assert.ok(town.dust().length > 0);
+  const pictures = town.paints().length;
+  pass(300);
+  assert.equal(town.paints().length, pictures, "the city is painted once without it, not every frame");
+  pass(500);
+  assert.equal(town.files(), 89);
+  pass(1500);
+  assert.equal(town.dust().length, 0);
+  town.leave();
+});
+
+test("the sinking building is drawn again, lower, over the city", async () => {
+  const town = await demolishing();
+  const tops = () => town.lastPicture().filter((call) => call.name === "translate").map((call) => call.args[1] as number);
+  pass(100);
+  const [early] = tops();
+  pass(400);
+  const [later] = tops();
+  assert.ok(early > 0 && later > early, `${early} ${later}`);
+  town.leave();
+});
+
+test("a scan that arrives during a demolition waits for it", async () => {
+  const town = await demolishing();
+  pass(200);
+  await town.rescan({ ...wire, roots: [{ ...wire.roots[0], files: lacking("d0/f39.go").roots[0].files.slice(1) }] });
+  pass(100);
+  assert.equal(town.files(), 90);
+  pass(700);
+  assert.equal(town.files(), 88);
+  town.leave();
+});
+
+for (const [name, end] of [
+  ["a press", (town: Awaited<ReturnType<typeof party>>) => town.shown.fire("pointerdown", pointer(20))],
+  ["the list", (town: Awaited<ReturnType<typeof party>>) => button(town, "Show the list").click()],
+  ["a hidden page", () => hide()],
+  ["motion turned off", () => ((reduced = true), sitePrefs.set({ ...sitePrefs.get() }))],
+] as const) {
+  test(`${name} ends a demolition at once and the new city applies`, async () => {
+    const town = await demolishing();
+    pass(200);
+    assert.equal(town.files(), 90);
+    end(town);
+    assert.equal(town.files(), 89);
+    town.leave();
+  });
+}
+
+test("with motion off a deleted building is simply gone", async () => {
+  const town = await demolishing({ motionOff: true });
+  assert.equal(town.files(), 89);
+  assert.equal(town.dust().length, 0);
+  town.leave();
+});
+

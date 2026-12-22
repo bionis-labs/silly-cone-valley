@@ -7,6 +7,21 @@ const phases = ["building", "checking", "done"] as const;
 export type Site = { root: string; path: string; change: (typeof changes)[number]; phase: (typeof phases)[number]; size: number; taskId: string; goalId: string; personaId: string };
 export type CityWork = { roots: { id: string; commit: string; sites: Site[] }[] };
 
+export const DUST_MS = 900;
+
+export type Moment = { path: string; kind: "topped" | "demolished" };
+
+export function momentsOf(before: City, after: City): Moment[] {
+  const standing = new Map(after.buildings.map((building) => [pathOf(building), building]));
+  return before.buildings.flatMap((was): Moment[] => {
+    const path = pathOf(was);
+    const is = standing.get(path);
+    if (is === undefined) return was.sites.some((site) => site.change === "deleted" && site.phase === "done") ? [{ path, kind: "demolished" }] : [];
+    const raised = was.sites.some((site) => site.phase !== "done" && site.change !== "deleted");
+    return raised && is.sites.length > 0 && is.sites.every((site) => site.phase === "done") ? [{ path, kind: "topped" }] : [];
+  });
+}
+
 const DONE = "Done, not in your checkout yet";
 const verbs = { added: ["adding", "added", "Being added"], changed: ["changing", "changed", "Being changed"], deleted: ["deleting", "deleted", "Being deleted"] } as const;
 const list = new Intl.ListFormat("en", { style: "long", type: "conjunction" });

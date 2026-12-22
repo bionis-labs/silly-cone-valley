@@ -2593,6 +2593,7 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .floor-stage [data-lifted] { visibility: hidden; }
 
 .city-notes { display: grid; gap: 0.5rem; margin-block: 0.5rem; }
+.city-line { margin-block: 0.5rem; overflow-wrap: anywhere; }
 .city-goals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-block: 0.5rem; }
 .city-goals ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
 .city-goals a { display: inline-block; min-height: 1.5rem; overflow-wrap: anywhere; }

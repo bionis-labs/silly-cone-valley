@@ -36,7 +36,7 @@ test("a live push becomes one mark with the goal's first line as its name, and t
   store.subscribe(() => (changes += 1));
   store.ingest(shipped(11));
   assert.equal(store.effectMarks.length, 1);
-  assert.deepEqual(store.effectMarks[0], { kind: "ship", id: "goal.shipped#11", at: WALL, what: "goal", name: "Ship the thing" });
+  assert.deepEqual(store.effectMarks[0], { kind: "ship", id: "goal.shipped#11", at: WALL, what: "goal", name: "Ship the thing", goalId: "g1", taskId: "" });
   assert.ok(changes > 0);
 });
 
