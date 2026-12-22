@@ -59,7 +59,11 @@ export function createNoteCards(store: Store, fallback: () => HTMLElement | null
       announce(decision === "accept" ? acceptedText(proposal.title) : rejectedText(proposal.title));
       await store.refreshProposals();
     } catch (error) {
-      if (isSessionEnded(error)) return;
+      if (isSessionEnded(error)) {
+        busy.delete(proposal.id);
+        render();
+        return;
+      }
       const text = error instanceof ApiError ? decisionFailure(error.code, messageOf(error)) : messageOf(error);
       errors.set(proposal.id, `${decision === "accept" ? "Not accepted" : "Not rejected"}. ${text}`);
       if (error instanceof ApiError && (error.code === "conflict" || error.code === "not_found")) await store.refreshProposals();

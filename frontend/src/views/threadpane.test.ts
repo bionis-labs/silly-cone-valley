@@ -189,6 +189,32 @@ test("a goal a colleague asked the host for names who asked and starts on the pr
   pane.close();
 });
 
+test("pressing Start goal twice while the answer is on its way sends one command and marks the button unavailable", async () => {
+  const thread = { ...threadOf([]), persona_id: "erlich", role: "host", suggestions: [{ id: "s1", brief: "Redo the header", at: null, project_id: "p1" }] };
+  page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: thread }), "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: {} } }) });
+  const store = new Store();
+  store.setPersonas([{ id: "erlich", name: "Erlich", role: "host" }]);
+  store.setCapabilities(["suggestion.accept", "suggestion.dismiss"]);
+  store.board = { projects: [{ id: "p1", name: "Portfolio" }] } as unknown as Store["board"];
+  const options: ThreadPaneOptions = { composerId: "c", render: () => pane.paint(), announceHolds: false };
+  const pane = createThreadPane(store, "erlich", options);
+  const host = new TestElement("div", page.fake);
+  host.append(pane.node as unknown as TestElement);
+  await page.settle();
+  let release = () => {};
+  page.gate = new Promise<void>((resolve) => (release = resolve));
+  const start = () => host.byId("suggestion-start-s1")!;
+
+  start().fire("click");
+  start().fire("click");
+
+  assert.equal(page.commands().length, 1);
+  assert.equal(start().getAttribute("aria-disabled"), "true");
+  release();
+  await page.settle();
+  pane.close();
+});
+
 const toolCall = (seq: number, tool: string, input = "{}") => ({ seq, type: "tool.requested", v: 1, at: "2026-12-08T14:00:00Z", data: { run_id: "r1", tool_use_id: `t${seq}`, tool, input, input_hash: `h${seq}`, verdict: "allow", tier: "T0" } });
 const toolDone = (seq: number, useId: string, isError: boolean, output = "") => ({ seq, type: "tool.completed", v: 1, at: "2026-12-08T14:00:01Z", data: { run_id: "r1", tool_use_id: useId, is_error: isError, size: 1, preview: output } });
 

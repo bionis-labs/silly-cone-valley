@@ -127,3 +127,30 @@ test("a snoozed suggestion leaves the list, and focus moves off its button", () 
   assert.equal(cards.render(), 0);
   assert.equal(page.fake.activeElement, away);
 });
+
+test("when a card leaves and the next one cannot be started yet, focus goes to its project select", () => {
+  const { store, root } = open();
+  control(root, "t-start-s1").focus();
+
+  store.upsertPersona({ id: "erlich", name: "Erlich", role: "host", suggestions: [suggestions[1]!] });
+
+  assert.equal(page.fake.activeElement, control(root, "t-project-s2"));
+});
+
+test("an answer refused by an ended session leaves the card's buttons usable", async () => {
+  const { root } = open({ command: () => ({ status: 401, body: { error: { code: "unauthorized", message: "no session" } } }) });
+
+  control(root, "t-start-s1").fire("click");
+  await page.settle();
+
+  assert.equal(control(root, "t-start-s1").getAttribute("aria-disabled"), null);
+  assert.equal(control(root, "t-dismiss-s1").getAttribute("aria-disabled"), null);
+});
+
+test("each card's controls are named after their own suggestion", () => {
+  const { root } = open();
+
+  assert.equal(control(root, "t-start-s1").getAttribute("aria-label"), "Start goal: Redo the header");
+  assert.equal(control(root, "t-dismiss-s2").getAttribute("aria-label"), "Dismiss: Add a logo");
+  assert.equal(control(root, "t-project-s2").getAttribute("aria-label"), "Project for this goal: Add a logo");
+});

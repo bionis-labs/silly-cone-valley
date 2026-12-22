@@ -226,3 +226,13 @@ test("the reason is kept to one line and 300 characters counted as people count 
   assert.equal(control(root, "t-a-reason").value.startsWith("x y"), true);
   assert.equal(root.byId("t-a-reason-count")?.textContent, "300 of 300 characters");
 });
+
+test("a decision refused by an ended session leaves the card's buttons usable", async () => {
+  const { root } = open([proposal("a")], { command: () => ({ status: 401, body: { error: { code: "unauthorized", message: "no session" } } }) });
+
+  control(root, "t-a-accept").fire("click");
+  await page.settle();
+
+  assert.equal(control(root, "t-a-accept").textContent, "Accept");
+  assert.equal(control(root, "t-a-accept").getAttribute("aria-disabled"), null);
+});

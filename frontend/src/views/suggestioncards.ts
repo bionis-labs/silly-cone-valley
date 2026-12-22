@@ -13,10 +13,11 @@ export const suggestionTitle = (store: Store, g: GoalSuggestion, who: string): s
 
 export function suggestionBody(g: GoalSuggestion, { store, who, prefix, busy, chosen, answer, snooze }: SuggestionOptions): HTMLElement {
   const projects = store.board?.projects ?? [];
-  const select = h("select", { id: `${prefix}-project-${g.id}`, "aria-label": "Project for this goal" }, h("option", { value: "" }, "Choose a project"), ...projects.map((p) => h("option", { value: p.id }, p.name)));
+  const about = suggestionLabel(g);
+  const select = h("select", { id: `${prefix}-project-${g.id}`, "aria-label": `Project for this goal: ${about}` }, h("option", { value: "" }, "Choose a project"), ...projects.map((p) => h("option", { value: p.id }, p.name)));
   select.value = chosen.get(g.id) ?? projects.find((p) => p.id === g.project_id)?.id ?? "";
   const press = (id: string, label: string, accept: boolean, look?: string) => {
-    const node = h("button", { type: "button", id: `${prefix}-${id}-${g.id}`, class: look, "aria-disabled": busy ? "true" : undefined }, label);
+    const node = h("button", { type: "button", id: `${prefix}-${id}-${g.id}`, class: look, "aria-label": `${label}: ${about}`, "aria-disabled": busy ? "true" : undefined }, label);
     node.addEventListener("click", () => {
       if (!busy) answer(accept, select.value);
     });
@@ -59,9 +60,8 @@ export function createSuggestionCards(store: Store, options: { prefix: string; a
       if (accept) await acceptSuggestion(personaId, id, projectId);
       else await dismissSuggestion(personaId, id);
     } catch (error) {
-      if (isSessionEnded(error)) return;
       busy.delete(id);
-      errors.set(id, refusalLine(accept ? "Not started" : "Not dismissed", messageOf(error)));
+      if (!isSessionEnded(error)) errors.set(id, refusalLine(accept ? "Not started" : "Not dismissed", messageOf(error)));
       render();
     }
   }
@@ -78,12 +78,17 @@ export function createSuggestionCards(store: Store, options: { prefix: string; a
     return h("li", {}, card);
   }
 
+  const focusTargets = () =>
+    [...list.querySelectorAll<HTMLButtonElement>("button")]
+      .filter((button) => button.id.startsWith(`${options.prefix}-`))
+      .map((button) => (button.disabled ? (button.parentElement!.querySelector("select") ?? options.away()) : button));
+
   function render(): number {
     const waiting = store.suggestionsWaiting;
     const signature = JSON.stringify([waiting.map(({ personaId, suggestion }) => [suggestion, suggestionTitle(store, suggestion, store.nameOf(personaId))]), store.board?.projects ?? [], [...busy], [...errors], store.can("suggestion.accept"), store.can("suggestion.dismiss")]);
     if (signature !== shown) {
       shown = signature;
-      redraw(list, () => [...list.querySelectorAll<HTMLElement>("button")].filter((button) => button.id.startsWith(`${options.prefix}-`)), () => list.replaceChildren(...waiting.map(item)), options.away);
+      redraw(list, focusTargets, () => list.replaceChildren(...waiting.map(item)), options.away);
     }
     return waiting.length;
   }
