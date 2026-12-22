@@ -37,8 +37,8 @@ func (s *scanner) Committed(context.Context, string, domain.GitHash, domain.GitH
 	return nil, nil
 }
 
-func (s *scanner) Differing(context.Context, string, domain.GitHash) (map[string]bool, error) {
-	return nil, nil
+func (s *scanner) Within(context.Context, string) (string, error) {
+	return "", nil
 }
 
 func (s *scanner) HeadOf(context.Context, string) (domain.GitHash, error) {

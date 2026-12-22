@@ -121,6 +121,7 @@ type invocation struct {
 	tolerateExit1 bool
 	stderrTo      *string
 	retryOnLock   bool
+	waitDelay     time.Duration
 }
 
 const (
@@ -154,6 +155,7 @@ func (g *Git) runOnce(ctx context.Context, in invocation, args []string) (stdout
 	}
 	cmd := exec.CommandContext(ctx, g.binary, full...)
 	cmd.Dir = in.dir
+	cmd.WaitDelay = in.waitDelay
 	cmd.Env = append(g.environment(), "GIT_ALLOW_PROTOCOL="+cmp.Or(in.protocols, "none"))
 	cmd.Env = append(cmd.Env, in.env...)
 	if in.stdin != "" {

@@ -14,10 +14,13 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 )
+
+const cityWaitDelay = 500 * time.Millisecond
 
 var errCityTooLarge = errors.New("gitrepo: the change is too large for the city to read")
 
@@ -48,7 +51,7 @@ func (g *Git) diffOnCopiedIndex(ctx context.Context, dir string, args ...string)
 	if err := copyIndex(index, copied); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("gitrepo: copy the index: %w", err)
 	}
-	return g.whole(ctx, invocation{dir: dir, checkout: true, env: []string{"GIT_INDEX_FILE=" + copied}}, slices.Concat(
+	return g.whole(ctx, invocation{dir: dir, checkout: true, waitDelay: cityWaitDelay, env: []string{"GIT_INDEX_FILE=" + copied}}, slices.Concat(
 		[]string{"-c", "diff.autoRefreshIndex=true", "-c", "core.splitIndex=false", "diff", "-z", "--relative", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"}, args)...)
 }
 
@@ -80,7 +83,7 @@ func (g *Git) Uncommitted(ctx context.Context, dir string, base domain.GitHash) 
 	if err != nil {
 		return nil, err
 	}
-	untracked, err := g.whole(ctx, invocation{dir: dir}, "ls-files", "--others", "--exclude-standard", "-z")
+	untracked, err := g.whole(ctx, invocation{dir: dir, waitDelay: cityWaitDelay}, "ls-files", "--others", "--exclude-standard", "-z")
 	if err != nil {
 		return nil, err
 	}
@@ -178,24 +181,18 @@ func (g *Git) Committed(ctx context.Context, root string, base, head domain.GitH
 	return append(changes, gone...), nil
 }
 
-func (g *Git) Differing(ctx context.Context, root string, base domain.GitHash) (map[string]bool, error) {
-	out, err := g.diffOnCopiedIndex(ctx, root, "--name-only", base.String())
-	if err != nil {
-		return nil, err
-	}
-	names := map[string]bool{}
-	for name := range bytes.SplitSeq(out, []byte{0}) {
-		if len(name) > 0 {
-			names[cleanPath(name)] = true
-		}
-	}
-	return names, nil
-}
-
 func (g *Git) HeadOf(ctx context.Context, root string) (domain.GitHash, error) {
 	out, err := g.whole(ctx, invocation{dir: root}, "rev-parse", "HEAD")
 	if err != nil {
 		return domain.GitHash{}, err
 	}
 	return domain.ParseGitHash(strings.TrimSpace(string(out)))
+}
+
+func (g *Git) Within(ctx context.Context, root string) (string, error) {
+	out, err := g.whole(ctx, invocation{dir: root}, "rev-parse", "--show-prefix")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(string(out), "\n"), nil
 }

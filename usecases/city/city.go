@@ -4,6 +4,7 @@ import (
 	"context"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -49,8 +50,8 @@ type Repositories interface {
 	Tracked(ctx context.Context, root string, since time.Duration, limit int) (Scan, error)
 	Uncommitted(ctx context.Context, dir string, base domain.GitHash) ([]Change, error)
 	Committed(ctx context.Context, root string, base, head domain.GitHash) ([]Change, error)
-	Differing(ctx context.Context, root string, base domain.GitHash) (map[string]bool, error)
 	HeadOf(ctx context.Context, root string) (domain.GitHash, error)
+	Within(ctx context.Context, root string) (string, error)
 }
 
 type Folders interface {
@@ -87,10 +88,15 @@ type Service struct {
 	repositories Repositories
 	folders      Folders
 	now          Clock
+
+	board      Board
+	folderWork FolderWork
+	mu         sync.Mutex
+	answers    map[answerKey][]Change
 }
 
 func New(projects Projects, repositories Repositories, folders Folders, now Clock) *Service {
-	return &Service{projects: projects, repositories: repositories, folders: folders, now: now}
+	return &Service{projects: projects, repositories: repositories, folders: folders, now: now, answers: map[answerKey][]Change{}}
 }
 
 func (s *Service) Of(ctx context.Context, id domain.ProjectID) (City, error) {

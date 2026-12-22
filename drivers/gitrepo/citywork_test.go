@@ -1,6 +1,7 @@
 package gitrepo_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -137,24 +138,6 @@ func TestCommitted_IsWhatChangedBetweenTwoCommitsWithTheSizesAtTheHead(t *testin
 	require.ElementsMatch(t, []city.Change{added("new\nline.go", 2), deleted("src/gone.go"), modified("src/x.go", 7)}, changes)
 }
 
-func TestDiffering_NamesWhatTheCheckoutChangedSinceTheBaseButNotUntrackedFiles(t *testing.T) {
-	f := newFixture(t)
-	base := headHash(t, f.source)
-	write(t, f.source, "src/x.go", "committed\n")
-	commitAll(t, f.source, "work")
-	write(t, f.source, "a_test.go", "dirty\n")
-	remove(t, f.source, "src/gone.go")
-	write(t, f.source, "untracked.go", "x")
-	touchUnchanged(t, f.source, "README.md")
-	before := indexTime(t, f.source)
-
-	names, err := f.git.Differing(t.Context(), f.source, base)
-
-	require.NoError(t, err)
-	require.Equal(t, map[string]bool{"a_test.go": true, "src/gone.go": true, "src/x.go": true}, names)
-	require.Equal(t, before, indexTime(t, f.source), "a read for the city writes nothing in the checkout")
-}
-
 func TestHeadOf_IsTheCommitTheCheckoutIsOn(t *testing.T) {
 	f := newFixture(t)
 
@@ -175,8 +158,6 @@ func TestCityReads_ACommitGitDoesNotHaveIsAnError(t *testing.T) {
 	_, err = f.git.Committed(t.Context(), f.source, missing, head)
 	require.Error(t, err)
 	_, err = f.git.Committed(t.Context(), f.source, head, missing)
-	require.Error(t, err)
-	_, err = f.git.Differing(t.Context(), f.source, missing)
 	require.Error(t, err)
 }
 
@@ -224,9 +205,6 @@ func TestUncommitted_FilesThatTheOwnersAttributesConvertAreNotChangedWhenNobodyC
 	again, err := f.git.Uncommitted(t.Context(), worktree, base)
 	require.NoError(t, err)
 	require.Empty(t, again)
-	differing, err := f.git.Differing(t.Context(), worktree, base)
-	require.NoError(t, err)
-	require.Empty(t, differing)
 }
 
 func TestUncommitted_ARenameThatOnlyChangesTheCaseIsOneDeletedAndOneAdded(t *testing.T) {
@@ -279,8 +257,6 @@ func TestCityReads_ASplitIndexGetsNoNewFileInTheOwnersGitFolder(t *testing.T) {
 	changes, err := f.git.Uncommitted(t.Context(), f.source, base)
 	require.NoError(t, err)
 	require.Equal(t, []city.Change{modified("src/x.go", 7)}, changes)
-	_, err = f.git.Differing(t.Context(), f.source, base)
-	require.NoError(t, err)
 
 	require.Equal(t, before, namesIn(t, filepath.Join(f.source, ".git")))
 }
@@ -300,9 +276,6 @@ func TestCityReads_PathsAreRelativeToTheFolderReadAndNothingOutsideItIsListed(t 
 	uncommitted, err := f.git.Uncommitted(t.Context(), folder, base)
 	require.NoError(t, err)
 	require.Equal(t, []city.Change{added("added.go", 2), deleted("gone.go"), added("untracked.go", 3), modified("x.go", 7)}, uncommitted)
-	differing, err := f.git.Differing(t.Context(), folder, base)
-	require.NoError(t, err)
-	require.Equal(t, map[string]bool{"added.go": true, "gone.go": true, "x.go": true}, differing)
 
 	commitAll(t, f.source, "work")
 	committed, err := f.git.Committed(t.Context(), folder, base, headHash(t, f.source))
@@ -337,8 +310,44 @@ func TestCityReads_ACheckoutWithNoIndexIsReadAsAnEmptyIndex(t *testing.T) {
 	changes, err := f.git.Uncommitted(t.Context(), f.source, base)
 	require.NoError(t, err)
 	require.Equal(t, []city.Change{modified("README.md", 6), modified("a_test.go", 44), modified("project.json", 3), deleted("src/gone.go"), modified("src/x.go", 97)}, changes)
-	differing, err := f.git.Differing(t.Context(), f.source, base)
-	require.NoError(t, err)
-	require.Len(t, differing, 5)
 	require.NoFileExists(t, filepath.Join(f.source, ".git", "index"))
+}
+
+func TestWithin_IsThePlaceOfTheFolderInItsRepositoryAndAWorktreeHoldsItThere(t *testing.T) {
+	f := newFixture(t)
+	folder := filepath.Join(f.source, "src")
+
+	top, err := f.git.Within(t.Context(), f.source)
+	require.NoError(t, err)
+	require.Empty(t, top)
+	within, err := f.git.Within(t.Context(), folder)
+	require.NoError(t, err)
+	require.Equal(t, "src/", within)
+
+	base := headHash(t, f.source)
+	worktree := filepath.Join(folder, ".scv", "worktrees", "one")
+	gitIn(t, f.source, "worktree", "add", "--quiet", "--detach", worktree)
+	write(t, filepath.Join(worktree, within), "x.go", "edited\n")
+	changes, err := f.git.Uncommitted(t.Context(), filepath.Join(worktree, within), base)
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{modified("x.go", 7)}, changes)
+}
+
+func TestUncommitted_AFilterThatKeepsTheOutputOpenDoesNotHoldTheReadPastItsTime(t *testing.T) {
+	f := newFixture(t)
+	gitIn(t, f.source, "config", "filter.slow.clean", "sleep 8; cat")
+	write(t, f.source, ".gitattributes", "*.slow filter=slow\n")
+	write(t, f.source, "a.slow", "one\n")
+	gitIn(t, f.source, "-c", "filter.slow.clean=cat", "add", "-A")
+	gitIn(t, f.source, "commit", "--quiet", "-m", "slow")
+	base := headHash(t, f.source)
+	rewrite(t, f.source, "a.slow")
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+
+	_, err := f.git.Uncommitted(ctx, f.source, base)
+
+	require.Error(t, err)
+	require.Less(t, time.Since(started), 4*time.Second)
 }
