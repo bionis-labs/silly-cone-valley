@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -39,4 +40,31 @@ func TestLoadMigrations_TheRealOnesHaveUniqueVersions(t *testing.T) {
 
 	require.NoError(t, err)
 	require.NotEmpty(t, got)
+}
+
+func TestMigrate_GoalsAlreadyThereRecordTheirStateAndNoInventedTime(t *testing.T) {
+	db, err := openPool(filepath.Join(t.TempDir(), "scv.db"), "immediate", false)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`)
+	require.NoError(t, err)
+	all, err := loadMigrations()
+	require.NoError(t, err)
+	for _, m := range all {
+		if m.version < 8 {
+			require.NoError(t, apply(t.Context(), db, m))
+		}
+	}
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO projects(id, position, name) VALUES ('p', 1, 'Silly-Cone Valley');
+		INSERT INTO goals(id, position, project_id, brief, root_bases, state, plan, problem, send_back, task_ids, landings)
+		VALUES ('g', 1, 'p', 'brief', '[]', 'ready_to_ship', '{}', '', '', '[]', '[]')`)
+	require.NoError(t, err)
+
+	require.NoError(t, migrate(t.Context(), db))
+
+	var since, state string
+	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT state_since, since_state FROM goals WHERE id = 'g'`).Scan(&since, &state))
+	require.Empty(t, since)
+	require.Equal(t, "ready_to_ship", state)
 }

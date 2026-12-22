@@ -194,3 +194,151 @@ func TestUncommitted_ReportsWhatIsOnDiskWhenTheIndexOrAFolderSaysOtherwise(t *te
 	require.NoError(t, err)
 	require.Equal(t, []city.Change{added("src", 10), deleted("src/gone.go"), deleted("src/x.go")}, changes)
 }
+
+func rewrite(t *testing.T, dir, name string) {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(dir, name))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name), content, 0o644))
+	touchUnchanged(t, dir, name)
+}
+
+func TestUncommitted_FilesThatTheOwnersAttributesConvertAreNotChangedWhenNobodyChangedThem(t *testing.T) {
+	f := newFixture(t)
+	gitIn(t, f.source, "config", "filter.shout.clean", "tr a-z A-Z")
+	gitIn(t, f.source, "config", "filter.shout.smudge", "tr A-Z a-z")
+	write(t, f.source, ".gitattributes", "*.bat text eol=crlf\n*.up filter=shout\n")
+	write(t, f.source, "run.bat", "one\ntwo\n")
+	write(t, f.source, "note.up", "quiet\n")
+	commitAll(t, f.source, "attributes")
+	base := headHash(t, f.source)
+	worktree := filepath.Join(t.TempDir(), "worktree")
+	gitIn(t, f.source, "worktree", "add", "--quiet", "--detach", worktree)
+
+	fresh, err := f.git.Uncommitted(t.Context(), worktree, base)
+	require.NoError(t, err)
+	require.Empty(t, fresh)
+
+	rewrite(t, worktree, "run.bat")
+	rewrite(t, worktree, "note.up")
+	again, err := f.git.Uncommitted(t.Context(), worktree, base)
+	require.NoError(t, err)
+	require.Empty(t, again)
+	differing, err := f.git.Differing(t.Context(), worktree, base)
+	require.NoError(t, err)
+	require.Empty(t, differing)
+}
+
+func TestUncommitted_ARenameThatOnlyChangesTheCaseIsOneDeletedAndOneAdded(t *testing.T) {
+	f := newFixture(t)
+	base := headHash(t, f.source)
+	gitIn(t, f.source, "mv", "README.md", "readme.md")
+
+	changes, err := f.git.Uncommitted(t.Context(), f.source, base)
+
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{deleted("README.md"), added("readme.md", 6)}, changes)
+}
+
+func TestUncommitted_AFolderReplacedByALinkOutOfTheRepositoryGivesItsFilesAsDeleted(t *testing.T) {
+	f := newFixture(t)
+	base := headHash(t, f.source)
+	outside := t.TempDir()
+	write(t, outside, "x.go", "elsewhere")
+	write(t, outside, "gone.go", "elsewhere")
+	require.NoError(t, os.RemoveAll(filepath.Join(f.source, "src")))
+	require.NoError(t, os.Symlink(outside, filepath.Join(f.source, "src")))
+
+	changes, err := f.git.Uncommitted(t.Context(), f.source, base)
+
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{deleted("src/gone.go"), deleted("src/x.go")}, changes)
+}
+
+func namesIn(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	names := []string{}
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
+func TestCityReads_ASplitIndexGetsNoNewFileInTheOwnersGitFolder(t *testing.T) {
+	f := newFixture(t)
+	gitIn(t, f.source, "config", "core.splitIndex", "true")
+	gitIn(t, f.source, "config", "splitIndex.maxPercentChange", "0")
+	gitIn(t, f.source, "update-index", "--split-index")
+	base := headHash(t, f.source)
+	write(t, f.source, "src/x.go", "edited\n")
+	touchUnchanged(t, f.source, "README.md")
+	before := namesIn(t, filepath.Join(f.source, ".git"))
+
+	changes, err := f.git.Uncommitted(t.Context(), f.source, base)
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{modified("src/x.go", 7)}, changes)
+	_, err = f.git.Differing(t.Context(), f.source, base)
+	require.NoError(t, err)
+
+	require.Equal(t, before, namesIn(t, filepath.Join(f.source, ".git")))
+}
+
+func TestCityReads_PathsAreRelativeToTheFolderReadAndNothingOutsideItIsListed(t *testing.T) {
+	f := newFixture(t)
+	gitIn(t, f.source, "config", "diff.relative", "false")
+	base := headHash(t, f.source)
+	folder := filepath.Join(f.source, "src")
+	write(t, folder, "x.go", "edited\n")
+	write(t, folder, "added.go", "12")
+	gitIn(t, folder, "add", "added.go")
+	write(t, folder, "untracked.go", "123")
+	remove(t, folder, "gone.go")
+	write(t, f.source, "README.md", "outside\n")
+
+	uncommitted, err := f.git.Uncommitted(t.Context(), folder, base)
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{added("added.go", 2), deleted("gone.go"), added("untracked.go", 3), modified("x.go", 7)}, uncommitted)
+	differing, err := f.git.Differing(t.Context(), folder, base)
+	require.NoError(t, err)
+	require.Equal(t, map[string]bool{"added.go": true, "gone.go": true, "x.go": true}, differing)
+
+	commitAll(t, f.source, "work")
+	committed, err := f.git.Committed(t.Context(), folder, base, headHash(t, f.source))
+	require.NoError(t, err)
+	require.ElementsMatch(t, []city.Change{added("added.go", 2), deleted("gone.go"), added("untracked.go", 3), modified("x.go", 7)}, committed)
+}
+
+func TestCityReads_TwoNamesThatReadTheSameAreOneEntry(t *testing.T) {
+	f := newFixture(t)
+	before := headHash(t, f.source)
+	blob := gitIn(t, f.source, "rev-parse", "HEAD:README.md")
+	for _, name := range []string{"a\xfe.go", "a\xff.go"} {
+		gitIn(t, f.source, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+name)
+	}
+	gitIn(t, f.source, "commit", "--quiet", "-m", "odd names")
+	base := headHash(t, f.source)
+
+	committed, err := f.git.Committed(t.Context(), f.source, before, base)
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{added("a\ufffd.go", 6)}, committed)
+	uncommitted, err := f.git.Uncommitted(t.Context(), f.source, base)
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{deleted("a\ufffd.go")}, uncommitted)
+}
+
+func TestCityReads_ACheckoutWithNoIndexIsReadAsAnEmptyIndex(t *testing.T) {
+	f := newFixture(t)
+	base := headHash(t, f.source)
+	remove(t, f.source, ".git/index")
+	remove(t, f.source, "src/gone.go")
+
+	changes, err := f.git.Uncommitted(t.Context(), f.source, base)
+	require.NoError(t, err)
+	require.Equal(t, []city.Change{modified("README.md", 6), modified("a_test.go", 44), modified("project.json", 3), deleted("src/gone.go"), modified("src/x.go", 97)}, changes)
+	differing, err := f.git.Differing(t.Context(), f.source, base)
+	require.NoError(t, err)
+	require.Len(t, differing, 5)
+	require.NoFileExists(t, filepath.Join(f.source, ".git", "index"))
+}

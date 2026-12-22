@@ -39,33 +39,37 @@ func (g *Git) diffOnCopiedIndex(ctx context.Context, dir string, args ...string)
 		return nil, err
 	}
 	index := strings.TrimSuffix(string(located), "\n")
-	info, err := os.Stat(index)
-	if err != nil {
-		return nil, fmt.Errorf("gitrepo: find the index: %w", err)
-	}
-	content, err := os.ReadFile(index)
-	if err != nil {
-		return nil, fmt.Errorf("gitrepo: read the index: %w", err)
-	}
 	folder, err := os.MkdirTemp(filepath.Dir(g.hooks), "index-*")
 	if err != nil {
 		return nil, fmt.Errorf("gitrepo: create a folder for the index: %w", err)
 	}
 	defer os.RemoveAll(folder)
 	copied := filepath.Join(folder, "index")
-	if err := os.WriteFile(copied, content, 0o600); err != nil {
+	if err := copyIndex(index, copied); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("gitrepo: copy the index: %w", err)
 	}
-	if err := os.Chtimes(copied, info.ModTime(), info.ModTime()); err != nil {
-		return nil, fmt.Errorf("gitrepo: date the copied index: %w", err)
+	return g.whole(ctx, invocation{dir: dir, checkout: true, env: []string{"GIT_INDEX_FILE=" + copied}}, slices.Concat(
+		[]string{"-c", "diff.autoRefreshIndex=true", "-c", "core.splitIndex=false", "diff", "-z", "--relative", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"}, args)...)
+}
+
+func copyIndex(index, copied string) error {
+	info, err := os.Stat(index)
+	if err != nil {
+		return err
 	}
-	return g.whole(ctx, invocation{dir: dir, env: []string{"GIT_INDEX_FILE=" + copied}}, slices.Concat(
-		[]string{"-c", "diff.autoRefreshIndex=true", "diff", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all"}, args)...)
+	content, err := os.ReadFile(index)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(copied, content, 0o600); err != nil {
+		return err
+	}
+	return os.Chtimes(copied, info.ModTime(), info.ModTime())
 }
 
 func regularMode(mode string) bool { return strings.HasPrefix(mode, "100") }
 
-type before struct{ present, regular bool }
+type before struct{ present, regular, deleted, untracked bool }
 
 func (g *Git) Uncommitted(ctx context.Context, dir string, base domain.GitHash) ([]city.Change, error) {
 	out, err := g.diffOnCopiedIndex(ctx, dir, "--raw", base.String())
@@ -83,40 +87,53 @@ func (g *Git) Uncommitted(ctx context.Context, dir string, base domain.GitHash) 
 	found := map[string]before{}
 	for name := range bytes.SplitSeq(untracked, []byte{0}) {
 		if len(name) > 0 {
-			found[string(name)] = before{}
+			found[string(name)] = before{untracked: true}
 		}
 	}
 	for _, c := range raw {
 		was := found[c.name]
-		found[c.name] = before{present: was.present || c.kind != domain.ChangeAdded, regular: was.regular || regularMode(c.oldMode)}
+		was.present = was.present || c.kind != domain.ChangeAdded
+		was.regular = was.regular || regularMode(c.oldMode)
+		was.deleted = was.deleted || c.kind == domain.ChangeDeleted
+		found[c.name] = was
 	}
-	changes := []city.Change{}
+	changes, listed := []city.Change{}, map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(found)) {
-		change := city.Change{Path: cleanPath([]byte(name)), Kind: domain.ChangeAdded}
-		info, err := os.Lstat(filepath.Join(dir, name))
-		switch {
-		case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR):
-			if !found[name].regular {
-				continue
-			}
-			change.Kind = domain.ChangeDeleted
-		case err != nil:
-			return nil, fmt.Errorf("gitrepo: size of a changed file: %w", err)
-		case !info.Mode().IsRegular():
-			continue
-		default:
-			change.Size = info.Size()
-			if found[name].present {
-				change.Kind = domain.ChangeModified
-			}
+		change, ok, err := changeInFolder(dir, name, found[name])
+		if err != nil {
+			return nil, err
 		}
-		changes = append(changes, change)
+		if ok && !listed[change.Path] {
+			listed[change.Path] = true
+			changes = append(changes, change)
+		}
 	}
 	return changes, nil
 }
 
+func changeInFolder(dir, name string, was before) (city.Change, bool, error) {
+	gone := city.Change{Path: cleanPath([]byte(name)), Kind: domain.ChangeDeleted}
+	if was.deleted && !was.untracked {
+		return gone, was.regular, nil
+	}
+	info, err := os.Lstat(filepath.Join(dir, name))
+	switch {
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR):
+		return gone, was.regular, nil
+	case err != nil:
+		return city.Change{}, false, fmt.Errorf("gitrepo: size of a changed file: %w", err)
+	case !info.Mode().IsRegular():
+		return city.Change{}, false, nil
+	}
+	kind := domain.ChangeAdded
+	if was.present {
+		kind = domain.ChangeModified
+	}
+	return city.Change{Path: gone.Path, Kind: kind, Size: info.Size()}, true, nil
+}
+
 func (g *Git) Committed(ctx context.Context, root string, base, head domain.GitHash) ([]city.Change, error) {
-	out, err := g.whole(ctx, invocation{dir: root}, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-ext-diff", "--no-textconv", base.String(), head.String())
+	out, err := g.whole(ctx, invocation{dir: root}, "diff-tree", "-r", "-z", "--raw", "--relative", "--no-renames", "--no-ext-diff", "--no-textconv", base.String(), head.String())
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +143,12 @@ func (g *Git) Committed(ctx context.Context, root string, base, head domain.GitH
 	}
 	changes, gone := []city.Change{}, []city.Change{}
 	var blobs strings.Builder
+	listed := map[string]bool{}
 	for _, c := range raw {
+		if listed[c.path] {
+			continue
+		}
+		listed[c.path] = true
 		switch {
 		case c.kind == domain.ChangeDeleted:
 			if regularMode(c.oldMode) {
