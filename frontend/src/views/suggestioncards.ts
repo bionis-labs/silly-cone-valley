@@ -1,5 +1,5 @@
 import { acceptSuggestion, dismissSuggestion, isSessionEnded, messageOf, type GoalSuggestion, type SuggestionWaiting } from "../api.ts";
-import { h } from "../dom.ts";
+import { announce, h } from "../dom.ts";
 import { suggestionLabel } from "../needlabel.ts";
 import { needKeyOf } from "../notifymodel.ts";
 import { refusalLine } from "../snoozemodel.ts";
@@ -52,13 +52,15 @@ export function createSuggestionCards(store: Store, options: { prefix: string; a
   const chosen = new Map<string, string>();
   let shown = "";
 
-  async function answer({ personaId, suggestion: { id } }: SuggestionWaiting, accept: boolean, projectId: string) {
+  async function answer({ personaId, suggestion }: SuggestionWaiting, accept: boolean, projectId: string) {
+    const { id } = suggestion;
     busy.add(id);
     errors.delete(id);
     render();
     try {
       if (accept) await acceptSuggestion(personaId, id, projectId);
       else await dismissSuggestion(personaId, id);
+      announce(`${accept ? "Goal started" : "Suggestion dismissed"}: ${suggestionLabel(suggestion).replace(/\.$/, "")}.`);
     } catch (error) {
       busy.delete(id);
       if (!isSessionEnded(error)) errors.set(id, refusalLine(accept ? "Not started" : "Not dismissed", messageOf(error)));

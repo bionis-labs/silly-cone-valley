@@ -154,3 +154,29 @@ test("each card's controls are named after their own suggestion", () => {
   assert.equal(control(root, "t-dismiss-s2").getAttribute("aria-label"), "Dismiss: Add a logo");
   assert.equal(control(root, "t-project-s2").getAttribute("aria-label"), "Project for this goal: Add a logo");
 });
+
+for (const phone of [false, true]) {
+  test(`an answer is announced once, on the ${phone ? "phone" : "Mac"}`, async () => {
+    const { root } = open({ phone });
+    const said: string[] = [];
+    Object.defineProperty(page.region, "textContent", { configurable: true, get: () => said.at(-1) ?? "", set: (text: string) => void (text !== "" && said.push(text)) });
+
+    control(root, "t-start-s1").fire("click");
+    control(root, "t-start-s1").fire("click");
+    await page.settle();
+    control(root, "t-dismiss-s2").fire("click");
+    await page.settle();
+    delete (page.region as unknown as { textContent?: string }).textContent;
+
+    assert.deepEqual(said, ["Goal started: Redo the header.", "Suggestion dismissed: Add a logo."]);
+  });
+}
+
+test("a refused answer is not announced", async () => {
+  const { root } = open({ command: () => ({ status: 409, body: { error: { code: "conflict", message: "that project is gone" } } }) });
+
+  control(root, "t-start-s1").fire("click");
+  await page.settle();
+
+  assert.equal(page.region.textContent, "");
+});

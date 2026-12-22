@@ -4,6 +4,7 @@ import { tabTitle } from "./format.ts";
 import { announce, h, settleFocus } from "./dom";
 import { firstLine, taskNeedText } from "./goalmodel";
 import { freshOf } from "./fresh";
+import { newcomerNews } from "./newcomers.ts";
 import { setupGate } from "./firstrunmodel";
 import { type AlwaysBlueBoard, fetchAlwaysBlue, fetchUpdate, installUpdate, isSessionEnded, messageOf, renamePersona, setAppearance, submitGoal, type Task } from "./api";
 import { startConnection, type ConnectionState } from "./connection";
@@ -150,6 +151,7 @@ let knownNeeds: Set<string> | null = null;
 let knownTaskNeeds: Set<string> | null = null;
 let knownRoomNeeds: Set<string> | null = null;
 let knownAsks: Set<string> | null = null;
+const announceNewcomers = newcomerNews(store, announce);
 let knownClaude = "";
 const setup = setupGate(parse(location.hash).name);
 
@@ -402,6 +404,7 @@ function renderChrome() {
   const unheard = freshAsks.fresh.filter((ask) => here.name !== "question" || here.id !== ask.id);
   if (unheard.length > 0) announce(freshText(unheard, (id) => store.nameOf(id)));
   knownAsks = store.asks !== null ? freshAsks.known : null;
+  announceNewcomers();
   const agentCheck = store.desk?.runtimes[store.bannerRuntime];
   const claudeKey = checkBlocked(agentCheck) ? `${store.bannerRuntime}:${agentCheck?.state ?? ""}` : "";
   if (claudeKey !== knownClaude) {
