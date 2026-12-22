@@ -1,6 +1,6 @@
 import { fetchCity, messageOf } from "../api.ts";
 import { bustUrl } from "../bust.ts";
-import { centreOn, fitCamera, layoutOf, panBy, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
+import { centreOn, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
 import { anchorOf, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
 import { carsAt, lanesOf } from "../citylife.ts";
 import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
@@ -16,6 +16,9 @@ import { alertBox, emptyState, pageHead, showHeadNumbers, skeleton } from "./ui.
 
 const DRAG_PIXELS = 5;
 const KEY_PAN = 48;
+const STILL_MS = 120;
+const TURN_MS = 240;
+const FRAME_MS = 33;
 
 type Mode = "map" | "list";
 
@@ -56,6 +59,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let stillKey = "";
   let stillPalette: Palette | null = null;
   let built: Frame | null = null;
+  let drawnAt: CityLayout | null = null;
+  let moving = 0;
+  let turning = false;
+  let turnFrame = 0;
   let size = { w: 0, h: 0, ratio: 1 };
   const people = new Map<string, HTMLImageElement>();
 
@@ -68,7 +75,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (frame !== 0 || closed) return;
     frame = requestAnimationFrame((now) => {
       frame = 0;
-      if (!dirty && now - lastTick < 33) return request();
+      if (!dirty && now - lastTick < FRAME_MS) return request();
       dirty = false;
       lastTick = now;
       paint();
@@ -99,22 +106,32 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (city === null || canvasContext === null || size.w === 0) return;
     layout = layoutOf(city, size.w, size.h, camera);
     const palette = readPalette(getComputedStyle(document.documentElement), night());
-    const base = { city, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [] };
-    const key = [size.w, size.h, size.ratio, camera.x, camera.y, camera.k, camera.r, lit.map((entry) => entry.building).join(",")].join("|");
-    if (built === null || key !== stillKey || palette !== stillPalette) {
+    const base = { city, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough: turning };
+    const key = [size.w, size.h, size.ratio, camera.r, turning, lit.map((entry) => entry.building).join(",")].join("|");
+    const same = built !== null && key === stillKey && palette === stillPalette;
+    const moved = drawnAt !== null && (drawnAt.cam.x !== camera.x || drawnAt.cam.y !== camera.y || drawnAt.cam.k !== camera.k);
+    const stale = same && moved && moving !== 0;
+    if (!same || (moved && !stale)) {
       const stillContext = still.getContext("2d");
       if (stillContext === null) return;
       stillContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
       built = renderCity(stillContext, base);
       stillKey = key;
       stillPalette = palette;
+      drawnAt = layout;
       picks = built.picks;
     }
+    if (built === null || drawnAt === null) return;
     canvasContext.setTransform(1, 0, 0, 1, 0, 0);
     canvasContext.clearRect(0, 0, canvas.width, canvas.height);
-    canvasContext.drawImage(still, 0, 0);
+    if (stale) {
+      const grown = layout.scale / drawnAt.scale;
+      const [x, y] = project(layout, 0, 0, 0);
+      const [wasX, wasY] = project(drawnAt, 0, 0, 0);
+      canvasContext.drawImage(still, (x - wasX * grown) * size.ratio, (y - wasY * grown) * size.ratio, still.width * grown, still.height * grown);
+    } else canvasContext.drawImage(still, 0, 0);
     canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-    renderOverlay(canvasContext, { ...base, cars: animates() ? carsAt(city, performance.now() / 1000) : [] }, built);
+    renderOverlay(canvasContext, { ...base, cars: animates() && !stale ? carsAt(city, performance.now() / 1000) : [] }, built);
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = city.buildings[entry.building];
@@ -163,7 +180,21 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function setCamera(next: CityCamera) {
     if (city === null) return;
+    window.clearTimeout(moving);
+    moving = 0;
     camera = next;
+    schedule();
+  }
+
+  function move(next: CityCamera) {
+    if (next.x === camera.x && next.y === camera.y && next.k === camera.k) return;
+    setCamera(next);
+    moving = window.setTimeout(settle, STILL_MS);
+  }
+
+  function settle() {
+    window.clearTimeout(moving);
+    moving = 0;
     schedule();
   }
 
@@ -180,16 +211,23 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   }
 
   function turnTo(quarters: number) {
+    cancelAnimationFrame(turnFrame);
     const from = camera.r;
-    if (!motion()) return setCamera({ ...camera, r: quarters });
+    turning = from !== quarters && motion();
+    if (!turning) return setCamera({ ...camera, r: quarters });
     const start = performance.now();
+    let drawn = start;
     const step = (now: number) => {
-      if (closed) return;
-      const t = Math.min(1, (now - start) / 240);
-      setCamera({ ...camera, r: from + (quarters - from) * (1 - (1 - t) ** 3) });
-      if (t < 1) requestAnimationFrame(step);
+      const t = Math.min(1, (now - start) / TURN_MS);
+      turning = t < 1;
+      if (!turning) return setCamera({ ...camera, r: quarters });
+      if (now - drawn >= FRAME_MS) {
+        drawn = now;
+        setCamera({ ...camera, r: from + (quarters - from) * (1 - (1 - t) ** 3) });
+      }
+      turnFrame = requestAnimationFrame(step);
     };
-    requestAnimationFrame(step);
+    turnFrame = requestAnimationFrame(step);
   }
 
   function openFile(id: number, opener: HTMLElement) {
@@ -220,14 +258,16 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.addEventListener("pointerdown", (event) => {
     if (city === null || layout === null) return;
-    const turning = event.button === 2 || event.ctrlKey;
-    if (event.button !== 0 && !turning) return;
-    gesture = { kind: turning ? "turn" : "pan", x: event.clientX, y: event.clientY, from: camera, moved: false };
-    if (turning) canvas.setPointerCapture(event.pointerId);
+    const turn = event.button === 2 || event.ctrlKey;
+    if (event.button !== 0 && !turn) return;
+    gesture = { kind: turn ? "turn" : "pan", x: event.clientX, y: event.clientY, from: camera, moved: false };
+    if (!turn) return;
+    cancelAnimationFrame(turnFrame);
+    canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
     if (gesture === null || city === null || layout === null) {
-      if (city === null) return;
+      if (city === null || moving !== 0) return;
       const [x, y] = point(event);
       const next = pickAt(picks, x, y);
       if (next !== hover) {
@@ -244,21 +284,31 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       hover = null;
       if (gesture.kind === "pan") canvas.setPointerCapture(event.pointerId);
     }
-    if (gesture.kind === "turn") setCamera({ ...camera, r: dragTurn(gesture.from.r, dx) });
-    else if (gesture.from.k > 1) setCamera(panBy(city, layoutOf(city, size.w, size.h, gesture.from), dx, dy));
+    if (gesture.kind === "turn") {
+      turning = true;
+      setCamera({ ...camera, r: dragTurn(gesture.from.r, dx) });
+    } else if (gesture.from.k > 1) move(panBy(city, layoutOf(city, size.w, size.h, gesture.from), dx, dy));
   });
   canvas.addEventListener("pointerup", (event) => {
     const was = gesture;
     gesture = null;
     if (was === null || city === null) return;
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-    if (was.moved && was.kind === "turn") turnTo(snapTurn(camera.r));
+    if (was.kind === "turn" && (was.moved || turning)) turnTo(snapTurn(camera.r));
     if (!was.moved && was.kind === "pan") {
+      if (moving !== 0) {
+        settle();
+        paint();
+      }
       const [x, y] = point(event);
       const picked = pickAt(picks, x, y);
       select(picked);
       if (picked !== null) openFile(picked, canvas);
     }
+  });
+  canvas.addEventListener("pointercancel", () => {
+    gesture = null;
+    if (turning) turnTo(snapTurn(camera.r));
   });
   canvas.addEventListener("pointerleave", () => {
     if (hover !== null && gesture === null) {
@@ -272,7 +322,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       if (city === null || layout === null) return;
       event.preventDefault();
       const [x, y] = point(event);
-      setCamera(zoomAt(city, layout, wheelFactor(event.deltaY, event.deltaMode === 1), x, y));
+      move(zoomAt(city, layout, wheelFactor(event.deltaY, event.deltaMode === 1), x, y));
     },
     { passive: false },
   );
@@ -281,13 +331,13 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (city === null || layout === null) return;
     const handled = ((): boolean => {
       switch (event.key) {
-        case "ArrowLeft": return setCamera(panBy(city, layout, KEY_PAN, 0)), true;
-        case "ArrowRight": return setCamera(panBy(city, layout, -KEY_PAN, 0)), true;
-        case "ArrowUp": return setCamera(panBy(city, layout, 0, KEY_PAN)), true;
-        case "ArrowDown": return setCamera(panBy(city, layout, 0, -KEY_PAN)), true;
+        case "ArrowLeft": return move(panBy(city, layout, KEY_PAN, 0)), true;
+        case "ArrowRight": return move(panBy(city, layout, -KEY_PAN, 0)), true;
+        case "ArrowUp": return move(panBy(city, layout, 0, KEY_PAN)), true;
+        case "ArrowDown": return move(panBy(city, layout, 0, -KEY_PAN)), true;
         case "+":
-        case "=": return setCamera(zoomAt(city, layout, 1.4, size.w / 2, size.h / 2)), true;
-        case "-": return setCamera(zoomAt(city, layout, 1 / 1.4, size.w / 2, size.h / 2)), true;
+        case "=": return move(zoomAt(city, layout, 1.4, size.w / 2, size.h / 2)), true;
+        case "-": return move(zoomAt(city, layout, 1 / 1.4, size.w / 2, size.h / 2)), true;
         case "q": return turnTo(Math.round(camera.r) - 1), true;
         case "e": return turnTo(Math.round(camera.r) + 1), true;
         case "0": return setCamera(fitCamera(city, Math.round(camera.r))), true;
@@ -303,8 +353,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   tools.append(
     tool("Turn left", "↶", () => turnTo(Math.round(camera.r) - 1)),
     tool("Turn right", "↷", () => turnTo(Math.round(camera.r) + 1)),
-    tool("Zoom in", "+", () => city !== null && layout !== null && setCamera(zoomAt(city, layout, 1.4, size.w / 2, size.h / 2))),
-    tool("Zoom out", "−", () => city !== null && layout !== null && setCamera(zoomAt(city, layout, 1 / 1.4, size.w / 2, size.h / 2))),
+    tool("Zoom in", "+", () => city !== null && layout !== null && move(zoomAt(city, layout, 1.4, size.w / 2, size.h / 2))),
+    tool("Zoom out", "−", () => city !== null && layout !== null && move(zoomAt(city, layout, 1 / 1.4, size.w / 2, size.h / 2))),
     tool("Fit the city", "Fit", () => city !== null && setCamera(fitCamera(city, Math.round(camera.r)))),
   );
 
@@ -416,7 +466,9 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     closed = true;
     document.removeEventListener("visibilitychange", wakeUp);
     window.clearTimeout(wake);
+    window.clearTimeout(moving);
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(turnFrame);
     observer?.disconnect();
     unsubscribe();
   };

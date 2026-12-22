@@ -1,4 +1,4 @@
-import { behind, itemsOf, orderOf, type Box, type Item } from "./citydepth.ts";
+import { behind, itemsOf, orderOf, PROP_HEIGHT, type Box, type Item } from "./citydepth.ts";
 import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
 import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
@@ -29,7 +29,7 @@ export type Face = { points: [number, number][] };
 export type Pick = { building: number; faces: Face[]; depth: number };
 export type Visible = { index: number; x0: number; y0: number; x1: number; y1: number };
 export type Frame = { picks: Pick[]; visible: Visible[]; quarter: number };
-export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[] };
+export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean };
 
 const FACADES = ["#8d7fb0", "#b57a66", "#7291b8", "#c2a184", "#6fa59b", "#a56f8a", "#8c93a8", "#d0b487"];
 const CROWDED_PROPS = 2000;
@@ -153,13 +153,13 @@ function quad(ctx: CanvasRenderingContext2D, colour: string, stroke: boolean, a:
   }
 }
 
-type BoxStyle = { tri: Tri; stroke: boolean; windows: boolean; lit: boolean; night: boolean; window: string; seed: number; share?: number };
+type BoxStyle = { tri: Tri; stroke: boolean; windows: number | null; lit: boolean; window: string; seed: number };
 
 function side(ctx: CanvasRenderingContext2D, g: Geo, ax: number, ay: number, bx: number, by: number, z0: number, z1: number, nx: number, ny: number, style: BoxStyle) {
   if (nx * g.s + ny * g.c <= 1e-6) return;
   const left = nx * g.c - ny * g.s <= 0;
   quad(ctx, left ? style.tri.left : style.tri.right, style.stroke, g.px(ax, ay, z0), g.px(bx, by, z0), g.px(bx, by, z1), g.px(ax, ay, z1));
-  if (!style.windows) return;
+  if (style.windows === null) return;
   const dx = Math.sign(bx - ax);
   const dy = Math.sign(by - ay);
   const n = Math.abs(bx - ax) + Math.abs(by - ay);
@@ -170,7 +170,7 @@ function side(ctx: CanvasRenderingContext2D, g: Geo, ax: number, ay: number, bx:
   for (let i = 1; i + 1 <= n; i += 2) {
     for (let z = z0 + 1; z + 1 <= z1; z += 2) {
       const pick = (Math.imul(style.seed ^ Math.imul(i + 1, 2654435761) ^ Math.imul(z + 1, 40503) ^ (faceId * 97), 0x9e3779b1) >>> 0) % 100;
-      const on = style.lit || (style.night && pick < (style.share ?? 0));
+      const on = style.lit || pick < style.windows;
       const path = on ? warm : dark;
       const p = g.px(ax + dx * i, ay + dy * i, z);
       const q = g.px(ax + dx * (i + 1), ay + dy * (i + 1), z);
@@ -280,7 +280,7 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
   if (item.kind === "pad") {
     const plaza = hash32(`${item.building.root}/${item.building.path}`) % 3 === 0;
     const tri = triOf(plaza ? palette.pave : mix(palette.pave, palette.grass, 0.65), palette.night);
-    drawBox(ctx, g, b.x0, b.y0, b.x1, b.y1, b.z0, b.z1, { tri, stroke, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 });
+    drawBox(ctx, g, b.x0, b.y0, b.x1, b.y1, b.z0, b.z1, { tri, stroke, windows: null, lit: false, window: palette.window, seed: 0 });
     return;
   }
   if (item.kind === "building") {
@@ -288,12 +288,13 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
     const lit = litSet.has(item.building.id);
     for (const part of shape.parts) {
       const tri = colours[part.tone];
-      drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows: part.windows && (level === 2 || palette.night), lit, night: palette.night, window: palette.window, seed: shape.seed, share: shareLit(item.building.churn) });
+      const windows = part.windows && !scene.rough && (level === 2 || palette.night) ? shareLit(item.building.churn) : null;
+      drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows, lit, window: palette.window, seed: shape.seed });
     }
     return;
   }
   const prop = item.prop!;
-  const plain = { stroke, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 };
+  const plain = { stroke, windows: null, lit: false, window: palette.window, seed: 0 };
   const x = prop.x;
   const y = prop.y;
   if (prop.kind === "pond") {
@@ -301,23 +302,26 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
     const sheet = (x0: number, y0: number, x1: number, y1: number, colour: string) => quad(ctx, colour, stroke, g.px(x0, y0, GROUND + 0.2), g.px(x1, y0, GROUND + 0.2), g.px(x1, y1, GROUND + 0.2), g.px(x0, y1, GROUND + 0.2));
     drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 0.2, { ...plain, tri: triOf(mix(palette.pave, "#d9cdb8", 0.35), palette.night) });
     sheet(x + 0.6, y + 0.6, x + prop.w - 0.6, y + prop.d - 0.6, water);
-    sheet(x + 1.2, y + 1.4, x + 2.6, y + 1.8, lighten(water, 0.25));
+    sheet(x + 1.2, y + 1.4, Math.min(x + 2.6, x + prop.w - 0.6), y + 1.8, lighten(water, 0.25));
   } else if (prop.kind === "fountain") {
     drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 0.7, { ...plain, tri: colours.stone });
     quad(ctx, palette.night ? "#4b86bd" : "#9ad6f5", stroke, g.px(x + 0.4, y + 0.4, GROUND + 0.7), g.px(x + 2.6, y + 0.4, GROUND + 0.7), g.px(x + 2.6, y + 2.6, GROUND + 0.7), g.px(x + 0.4, y + 2.6, GROUND + 0.7));
     drawBox(ctx, g, x + 1.2, y + 1.2, x + 1.8, y + 1.8, GROUND + 0.7, GROUND + 3, { ...plain, tri: triOf("#cfeaf8", palette.night) });
-  } else if (prop.kind === "tall") {
-    const leaf = triOf(mix(palette.leaf, "#1f6b55", 0.35), palette.night);
-    drawBox(ctx, g, x + 0.4, y + 0.4, x + 0.6, y + 0.6, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
+  } else if (prop.kind === "tall" || prop.kind === "tree") {
+    const shade = prop.kind === "tall" ? mix(palette.leaf, "#1f6b55", 0.35) : (prop.seed >>> 6) % 2 === 0 ? palette.leaf : lighten(palette.leaf, 0.14);
+    const leaf = triOf(shade, palette.night);
+    if (level < 2) return drawBox(ctx, g, x + 0.1, y + 0.1, x + 0.9, y + 0.9, GROUND, GROUND + PROP_HEIGHT[prop.kind], { ...plain, stroke: false, tri: leaf });
+    if (prop.kind === "tree") quad(ctx, palette.grass, stroke, g.px(x + 0.1, y + 0.1, GROUND), g.px(x + 0.9, y + 0.1, GROUND), g.px(x + 0.9, y + 0.9, GROUND), g.px(x + 0.1, y + 0.9, GROUND));
+    const trunk = prop.kind === "tall" ? [0.4, 0.6] : [0.38, 0.62];
+    drawBox(ctx, g, x + trunk[0], y + trunk[0], x + trunk[1], y + trunk[1], GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
+    if (prop.kind === "tree") {
+      drawBox(ctx, g, x + 0.08, y + 0.08, x + 0.92, y + 0.92, GROUND + 1, GROUND + 2, { ...plain, tri: leaf });
+      drawBox(ctx, g, x + 0.26, y + 0.26, x + 0.74, y + 0.74, GROUND + 2, GROUND + 3, { ...plain, tri: leaf });
+      return;
+    }
     drawBox(ctx, g, x + 0.05, y + 0.05, x + 0.95, y + 0.95, GROUND + 1, GROUND + 2.2, { ...plain, tri: leaf });
     drawBox(ctx, g, x + 0.2, y + 0.2, x + 0.8, y + 0.8, GROUND + 2.2, GROUND + 3.6, { ...plain, tri: leaf });
     drawBox(ctx, g, x + 0.36, y + 0.36, x + 0.64, y + 0.64, GROUND + 3.6, GROUND + 5, { ...plain, tri: leaf });
-  } else if (prop.kind === "tree") {
-    quad(ctx, palette.grass, stroke, g.px(x + 0.1, y + 0.1, GROUND), g.px(x + 0.9, y + 0.1, GROUND), g.px(x + 0.9, y + 0.9, GROUND), g.px(x + 0.1, y + 0.9, GROUND));
-    drawBox(ctx, g, x + 0.38, y + 0.38, x + 0.62, y + 0.62, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
-    const leaf = triOf((prop.seed >>> 6) % 2 === 0 ? palette.leaf : lighten(palette.leaf, 0.14), palette.night);
-    drawBox(ctx, g, x + 0.08, y + 0.08, x + 0.92, y + 0.92, GROUND + 1, GROUND + 2, { ...plain, tri: leaf });
-    drawBox(ctx, g, x + 0.26, y + 0.26, x + 0.74, y + 0.74, GROUND + 2, GROUND + 3, { ...plain, tri: leaf });
   } else if (prop.kind === "lamp") {
     drawBox(ctx, g, x + 0.42, y + 0.42, x + 0.58, y + 0.58, GROUND, GROUND + 2, { ...plain, tri: triOf(mix(palette.text, palette.bg, 0.35), palette.night) });
     drawBox(ctx, g, x + 0.3, y + 0.3, x + 0.7, y + 0.7, GROUND + 2, GROUND + 3, { ...plain, tri: triOf(palette.window, palette.night) });
@@ -376,7 +380,8 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
   const items = itemsOf(city);
   const order = orderOf(city, quarter);
   const level = levelOf(layout.scale);
-  const shown = propsShown(layout.cam.k, items.reduce((count, item) => count + (item.prop === null ? 0 : 1), 0));
+  const thinned = propsShown(layout.cam.k, items.reduce((count, item) => count + (item.prop === null ? 0 : 1), 0));
+  const shown = scene.rough ? () => false : thinned;
   const litSet = new Set(scene.lit.map((entry) => entry.building));
   const picks: Pick[] = [];
   const visible: Visible[] = [];
@@ -390,7 +395,6 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
     visible.push({ index, x0, y0, x1, y1 });
     if (item.kind === "building") picks.push({ building: item.building.id, faces: pickFaces(g, item.building, item.box.z1), depth: picks.length });
   }
-  drawLabels(ctx, g, scene);
   return { picks, visible, quarter };
 }
 
@@ -407,7 +411,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     const [bx0, by0, bx1, by1] = pixelBounds(g, box);
     if (bx1 < 0 || bx0 > layout.w || by1 < 0 || by0 > layout.h) continue;
     const tri = triOf(car.warm ? palette.window : palette.tints[car.tone % 3], palette.night);
-    drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, 1, { tri, stroke: level >= 1, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 });
+    drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, 1, { tri, stroke: level >= 1, windows: null, lit: false, window: palette.window, seed: 0 });
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx0 - 1, by0 - 1, bx1 - bx0 + 2, by1 - by0 + 2);
@@ -419,6 +423,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     }
     ctx.restore();
   }
+  drawLabels(ctx, g, scene);
   for (const entry of scene.lit) {
     const b = city.buildings[entry.building];
     const [x, y] = anchorOf(layout, b);

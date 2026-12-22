@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { behind, boundsOf, itemsOf, orderOf } from "./citydepth.ts";
 import { carsAt, lanesOf, MAX_CARS } from "./citylife.ts";
 import { GROUND, layoutCity, type Building, type CityWire } from "./citymodel.ts";
+import { lighten } from "./colour.ts";
 import { codeHeight, kindOf, propsOf, shapeOf, type Part } from "./cityshape.ts";
 
 const files = (): [string, number, number][] => {
@@ -275,4 +276,119 @@ test("at night the windows are lit even when the whole city is small on screen",
   };
   assert.equal(filled(true), true);
   assert.equal(filled(false), false);
+});
+
+async function painted(city: ReturnType<typeof layoutCity>, options: { night?: boolean; w?: number; h?: number; k?: number; rough?: boolean } = {}) {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const palette = readPalette({ getPropertyValue: () => "" }, options.night ?? false);
+  const layout = layoutOf(city, options.w ?? 1200, options.h ?? 800, { ...fitCamera(city), k: options.k ?? 1 });
+  const counts = { lit: 0, windowPaths: 0, fills: 0, strokes: 0 };
+  let style = "";
+  const { context } = fakeContext();
+  const watched = new Proxy(context, {
+    get: (target, name) => {
+      if (name === "stroke") return () => void (counts.strokes += 1);
+      if (name !== "fill") return Reflect.get(target, name);
+      return (path?: FakePath) => {
+        counts.fills += 1;
+        if (path === undefined) return;
+        counts.windowPaths += 1;
+        if (style === palette.window) counts.lit += path.drawn;
+      };
+    },
+    set: (target, name, value) => (name === "fillStyle" && (style = String(value)), Reflect.set(target, name, value)),
+  });
+  const frame = renderCity(watched, { city, layout, palette, ratio: 2, lit: [], hover: null, selected: null, cars: [], rough: options.rough });
+  const items = itemsOf(city);
+  const props = frame.visible.flatMap((entry) => items[entry.index].prop?.kind ?? []);
+  return { ...counts, props, scale: layout.scale };
+}
+
+const churned = (churn: number) => layoutCity(wire(files().map(([path, size]): [string, number, number] => [path, size, churn])));
+
+test("a file that changed more has more lit windows, by night and by day", async () => {
+  for (const night of [true, false]) {
+    const quiet = await painted(churned(0), { night, k: 6 });
+    const busy = await painted(churned(5000), { night, k: 6 });
+    assert.ok(quiet.scale >= 1.9);
+    assert.ok(quiet.lit > 0 || !night, `${night} ${quiet.lit}`);
+    assert.ok(busy.lit > quiet.lit * 3, `night ${night}: ${quiet.lit} then ${busy.lit}`);
+  }
+});
+
+const crowd = () => layoutCity(wire(Array.from({ length: 900 }, (_, i): [string, number, number] => [`app/d${i % 9}/f${i}.go`, 900 + ((i * 977) % 30000), 0])));
+
+test("a city with more than 2000 props draws no lamp or bush at full view and does zoomed in", async () => {
+  const city = crowd();
+  assert.ok(itemsOf(city).filter((item) => item.prop !== null).length > 2000);
+  const full = await painted(city);
+  assert.ok(full.props.includes("tree"));
+  assert.ok(!full.props.includes("lamp") && !full.props.includes("bush"));
+  const close = await painted(city, { k: 3 });
+  assert.ok(close.props.includes("lamp") && close.props.includes("bush"));
+});
+
+test("a rough picture has no props and no windows", async () => {
+  const city = layoutCity(wire());
+  const full = await painted(city, { night: true, k: 4 });
+  const rough = await painted(city, { night: true, k: 4, rough: true });
+  assert.ok(full.props.length > 0 && full.windowPaths > 0);
+  assert.equal(rough.props.length, 0);
+  assert.equal(rough.windowPaths, 0);
+});
+
+const wooded = () => {
+  for (let i = 0; ; i++) {
+    const building: Building = { id: 0, root: "repo", path: `docs/t${i}.md`, name: `t${i}.md`, folder: "docs", rect: { x: 0, y: 0, w: 6, d: 6 }, footprint: { x: 1, y: 1, w: 3, d: 3 }, size: 500, churn: 0, district: 0 };
+    const props = propsOf(building);
+    if (props.length > 1 && props.every((prop) => prop.kind === "tree" || prop.kind === "tall")) return { trees: props.length, city: { name: "t", days: 90, world: { w: 6, d: 6 }, roots: [], districts: [], buildings: [building], tallest: 20 } };
+  }
+};
+
+test("below level 2 a tree is one box with no outline", async () => {
+  const { trees, city } = wooded();
+  const size = { w: 26, h: 52 };
+  const full = await painted(city, size);
+  const bare = await painted(city, { ...size, rough: true });
+  assert.ok(full.scale >= 1.4 && full.scale < 1.9, `${full.scale}`);
+  assert.equal(full.strokes - bare.strokes, 0);
+  assert.equal(full.fills - bare.fills, trees * 3);
+  const close = await painted(city, { w: 300, h: 300 });
+  assert.ok(close.scale >= 1.9);
+  const closeBare = await painted(city, { w: 300, h: 300, rough: true });
+  assert.ok(close.strokes > closeBare.strokes);
+});
+
+test("the highlight stays on the water of a narrow pond", async () => {
+  const building = (i: number): Building => ({ id: 0, root: "repo", path: `docs/p${i}.md`, name: `p${i}.md`, folder: "docs", rect: { x: 0, y: 0, w: 8, d: 8 }, footprint: { x: 5, y: 5, w: 3, d: 3 }, size: 500, churn: 0, district: 0 });
+  let i = 0;
+  while (!propsOf(building(i)).some((prop) => prop.kind === "pond" && prop.w === 3)) i++;
+  const { layoutOf, fitCamera } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const city = { name: "t", days: 90, world: { w: 8, d: 8 }, roots: [], districts: [], buildings: [building(i)], tallest: 20 };
+  const water = lighten("#79c3ea", 0.24);
+  const quads = new Map<string, [number, number][]>();
+  let path: [number, number][] = [];
+  let style = "";
+  const context = new Proxy(fakeContext().context, {
+    get: (target, name) => {
+      if (name === "beginPath") return () => void (path = []);
+      if (name === "moveTo" || name === "lineTo") return (x: number, y: number) => void path.push([x, y]);
+      if (name === "fill") return () => void quads.set(style, path);
+      return Reflect.get(target, name);
+    },
+    set: (target, name, value) => (name === "fillStyle" && (style = String(value)), Reflect.set(target, name, value)),
+  });
+  renderCity(context, { city, layout: layoutOf(city, 300, 300, fitCamera(city)), palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [] });
+  const sheet = quads.get(water)!;
+  const inside = ([x, y]: [number, number]) => {
+    const sides = sheet.map(([ax, ay], n) => {
+      const [bx, by] = sheet[(n + 1) % sheet.length];
+      return (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    });
+    return sides.every((side) => side >= -20) || sides.every((side) => side <= 20);
+  };
+  assert.ok(quads.get(lighten(water, 0.25))!.every(inside), JSON.stringify([sheet, quads.get(lighten(water, 0.25))]));
 });
