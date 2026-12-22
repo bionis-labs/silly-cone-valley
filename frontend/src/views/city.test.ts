@@ -1462,3 +1462,62 @@ for (const [said, lots] of [[["snapshot.city"], 0], [["snapshot.city_work"], 1]]
     workAnswer = { status: 200, body: { project: "p", roots: [] } };
   });
 }
+
+test("closing the page clears the opening wait's timer", async () => {
+  const release = held("/api/v1/snapshot/city-work");
+  const town = await sites(changedSite);
+  assert.equal(timers.size, 1);
+  town.leave();
+  assert.equal(timers.size, 0);
+  await release();
+});
+
+for (const late of [false, true]) {
+  test(`a first ask that fails ${late ? "after" : "before"} the scan is in ends the opening wait`, async () => {
+    const release = late ? held("/api/v1/snapshot/city-work") : null;
+    const town = await sites({ status: 500, body: {} });
+    if (release !== null) {
+      assert.equal(still(town), 0);
+      await release();
+      pass(48);
+    }
+    assert.equal(still(town), 1);
+    town.leave();
+  });
+}
+
+test("a page closed while scan again is asking sends no scan", async () => {
+  const town = await sites(workOn("a"));
+  await town.wait(100);
+  const release = held("/api/v1/snapshot/city-work");
+  scanAgain(town);
+  await page.settle();
+  town.leave();
+  await release();
+  assert.equal(town.scanned(), 1);
+});
+
+test("hiding the page leaves no ask waiting", async () => {
+  const town = await sites(changedSite);
+  assert.ok([...timers.values()].some((timer) => timer.due - clock > 50_000));
+  hide();
+  assert.equal(timers.size, 0);
+  town.leave();
+});
+
+test("scan again that finishes during a press leaves the city where it is under the pointer", async () => {
+  const { town, event, path } = await pressed();
+  const before = town.opened().length;
+  const painted = still(town);
+  town.disk(grown as typeof wire);
+  town.shown.fire("pointerdown", event);
+  scanAgain(town);
+  await town.wait();
+  assert.equal(still(town), painted);
+  town.shown.fire("pointerup", event);
+  await page.settle();
+  assert.equal(town.opened()[before], path);
+  pass(48);
+  assert.ok(folderNames(town).includes("repo/d3"));
+  town.leave();
+});

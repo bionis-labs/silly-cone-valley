@@ -24,7 +24,7 @@ function carried(before: CityWork | null, after: CityWork): CityWork {
   };
 }
 
-export type CityWorkEnv = { ask(): Promise<CityWork | null>; now(): number; later(run: () => void, ms: number): () => void; open(): boolean; got(work: CityWork): void };
+export type CityWorkEnv = { ask(): Promise<CityWork | null>; now(): number; later(run: () => void, ms: number): () => void; open(): boolean; got(work: CityWork): void; failed?(): void };
 
 export function followCityWork(env: CityWorkEnv): { poke(): void; pause(): void; resume(): void; now(): Promise<void>; stop(): void } {
   let cancel = () => {};
@@ -52,7 +52,7 @@ export function followCityWork(env: CityWorkEnv): { poke(): void; pause(): void;
     if (answer !== null) {
       known = carried(known, answer);
       env.got(known);
-    }
+    } else env.failed?.();
     if (wanted) poke();
     else if (answer === null || known?.roots.some((root) => root.sites.length > 0)) arm(IDLE_ASK_MS);
   }

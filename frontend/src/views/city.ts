@@ -72,6 +72,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let scan: Promise<CityWire> | null = null;
   let reading = false;
   let heard = () => {};
+  let unanswered = false;
   let stale = false;
   let waiting = false;
   let sitesShown = "[]";
@@ -654,17 +655,18 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     else commit();
   }
 
-  const mayHear = () => answer === null && !document.hidden && (store.capabilities.length === 0 || store.can("snapshot.city_work"));
+  const mayHear = () => answer === null && !unanswered && !document.hidden && (store.capabilities.length === 0 || store.can("snapshot.city_work"));
 
   async function firstAnswer() {
     if (!mayHear()) return;
-    let timer = 0;
     await new Promise<void>((resolve) => {
-      heard = resolve;
-      timer = window.setTimeout(resolve, FIRST_ANSWER_MS);
+      const timer = window.setTimeout(() => heard(), FIRST_ANSWER_MS);
+      heard = () => {
+        window.clearTimeout(timer);
+        heard = () => {};
+        resolve();
+      };
     });
-    window.clearTimeout(timer);
-    heard = () => {};
   }
 
   async function load(again: boolean) {
@@ -673,6 +675,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     reading = true;
     try {
       if (again) await asker.now();
+      if (closed) return;
       const data = await scanNow();
       if (city === null) await firstAnswer();
       loading.hidden = true;
@@ -725,6 +728,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     },
     open: () => !closed && !document.hidden && store.can("snapshot.city_work"),
     got,
+    failed: () => {
+      unanswered = true;
+      heard();
+    },
   });
   const unheard = store.onEvent((event) => concerns(event) && asker.poke());
   const unsubscribe = store.subscribe(() => {
@@ -767,6 +774,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   void load(false);
   return () => {
     closed = true;
+    heard();
     document.removeEventListener("visibilitychange", wakeUp);
     window.removeEventListener("focus", asker.resume);
     asker.stop();
