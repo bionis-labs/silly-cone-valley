@@ -3,23 +3,28 @@ import { project, type CityLayout } from "./citycamera.ts";
 import { MARGIN, SQUASH_RATIO, type City } from "./citymodel.ts";
 import { rgba } from "./colour.ts";
 import { CELL_ROWS, GLYPH_COLUMNS, GLYPH_ROWS, glyphOf } from "./monitorfont.ts";
+import { plain } from "./pixeltext.ts";
 
 const NEON = ["#ff6fb5", "#4ff0e6", "#ffd35c", "#8dff9e"];
 const LEAST_LETTERS = 3;
 const MOST_UNIT = 4;
+const MOST_LETTERS = 12;
 
 export type SignBox = { left: number; top: number; wide: number; tall: number; unit: number; letters: string[] };
 
 export function signBox(px: (x: number, y: number, z: number) => [number, number], ratio: number, face: Face, name: string): SignBox | null {
   const along = face.nx === 0 ? [face.width / 2, 0] : [0, face.width / 2];
   const faceWide = Math.abs(px(face.x + along[0], face.y + along[1], face.z0)[0] - px(face.x - along[0], face.y - along[1], face.z0)[0]);
-  const unit = Math.min(MOST_UNIT, Math.max(1, Math.floor((faceWide / 7) * ratio) / ratio));
   const [x, top] = px(face.x, face.y, face.z1);
   const height = px(face.x, face.y, face.z0)[1] - top;
+  const label = plain(name);
+  const wanted = Math.min(MOST_LETTERS, Math.max(LEAST_LETTERS, [...label].length));
+  const down = (value: number) => Math.floor(value * ratio) / ratio;
+  const unit = Math.max(1, Math.min(MOST_UNIT, down(faceWide / 7), down(height / (wanted * CELL_ROWS + 3))));
   const pitch = CELL_ROWS * unit;
   const room = Math.floor((height - 3 * unit) / pitch);
   if (room < LEAST_LETTERS) return null;
-  const letters = [...signText(name, room)];
+  const letters = [...signText(label, Math.min(room, MOST_LETTERS))];
   const wide = (GLYPH_COLUMNS + 3) * unit;
   const snap = (value: number) => Math.round(value * ratio) / ratio;
   return { left: snap(x - wide / 2), top: snap(top + unit), wide, tall: letters.length * pitch + 2 * unit, unit, letters };
@@ -103,26 +108,30 @@ function drawShadows(ctx: CanvasRenderingContext2D, city: City, layout: CityLayo
 }
 
 function drawRain(ctx: CanvasRenderingContext2D, w: number, h: number, night: boolean, drops: Air["drops"]) {
-  ctx.strokeStyle = night ? "rgba(175,200,245,0.42)" : "rgba(55,85,135,0.42)";
-  for (const [near, width] of [[false, 1], [true, 1.6]] as const) {
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    for (const drop of drops) {
-      if (drop.size > 0.75 !== near) continue;
-      const length = 18 * drop.size;
-      ctx.moveTo(drop.x * w, drop.y * h);
-      ctx.lineTo(drop.x * w - length * 0.18, drop.y * h + length);
+  const passes: [string, number][] = night ? [["rgba(8,12,32,0.45)", 1.5], ["rgba(195,218,255,0.7)", 0]] : [["rgba(255,255,255,0.55)", 1.5], ["rgba(34,58,108,0.72)", 0]];
+  for (const [colour, offset] of passes) {
+    ctx.strokeStyle = colour;
+    for (const [near, width, reach] of [[false, 1, 20], [true, 2, 30]] as const) {
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (const drop of drops) {
+        if (drop.size > 0.75 !== near) continue;
+        const length = reach * drop.size;
+        const x = drop.x * w + offset;
+        ctx.moveTo(x, drop.y * h);
+        ctx.lineTo(x - length * 0.18, drop.y * h + length);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
   }
 }
 
 function drawSnow(ctx: CanvasRenderingContext2D, w: number, h: number, night: boolean, flakes: Air["flakes"]) {
-  const passes: [string, number][] = night ? [["rgba(226,236,255,0.85)", 0]] : [["rgba(80,105,150,0.45)", 1], ["rgba(255,255,255,0.96)", 0]];
+  const passes: [string, number][] = [[night ? "rgba(8,12,32,0.6)" : "rgba(36,56,100,0.85)", night ? 1 : 1.5], [night ? "rgba(236,243,255,0.95)" : "#ffffff", 0]];
   for (const [colour, offset] of passes) {
     ctx.fillStyle = colour;
     for (const flake of flakes) {
-      const size = flake.size > 0.8 ? 3.5 : 2.5;
+      const size = flake.size > 0.88 ? 5 : flake.size > 0.7 ? 3.5 : 2.5;
       ctx.fillRect(flake.x * w + offset, flake.y * h + offset, size, size);
     }
   }
@@ -140,8 +149,19 @@ function drawFog(ctx: CanvasRenderingContext2D, w: number, h: number, night: boo
 
 export function drawAir(ctx: CanvasRenderingContext2D, city: City, layout: CityLayout, night: boolean, air: Air) {
   drawShadows(ctx, city, layout, night, air);
+  if (air.veil > 0) {
+    ctx.fillStyle = night ? `rgba(6,10,28,${0.26 * air.veil})` : `rgba(58,78,116,${0.2 * air.veil})`;
+    ctx.fillRect(0, 0, layout.w, layout.h);
+  }
   if (air.drops.length > 0) drawRain(ctx, layout.w, layout.h, night, air.drops);
   if (air.flakes.length > 0) drawSnow(ctx, layout.w, layout.h, night, air.flakes);
   if (air.fog > 0) drawFog(ctx, layout.w, layout.h, night, air.fog);
   ctx.lineWidth = 1;
+}
+
+export function clearOfSigns(x: number, y: number, halfWide: number, halfTall: number, signs: SignBox[]): number {
+  for (const sign of signs) {
+    if (x - halfWide < sign.left + sign.wide && x + halfWide > sign.left && y - halfTall < sign.top + sign.tall && y + halfTall > sign.top) y = Math.ceil(sign.top + sign.tall + halfTall);
+  }
+  return y;
 }

@@ -1,12 +1,12 @@
 import { pathOf, type City, type Rect } from "./citymodel.ts";
-import { shapeOf, type Shape } from "./cityshape.ts";
+import { shapeOf, type Part, type Shape } from "./cityshape.ts";
 import { mix, mulberry } from "./colour.ts";
 import { skyForTheme, skyOf } from "./floorsky.ts";
 import { grey } from "./floorskydraw.ts";
 import { CLOUDY, type Conditions, type WeatherKind } from "./floorweather.ts";
 
 export type Drop = { x: number; y: number; size: number };
-export type Air = { drops: Drop[]; flakes: Drop[]; fog: number; shadows: Rect[]; snowy: boolean };
+export type Air = { drops: Drop[]; flakes: Drop[]; fog: number; veil: number; shadows: Rect[]; snowy: boolean };
 export type Face = { nx: number; ny: number; x: number; y: number; width: number; z0: number; z1: number };
 export type SkyColours = { top: string; bottom: string; glow: string | null; glowAmount: number };
 
@@ -30,31 +30,26 @@ export function signText(name: string, room: number): string {
 }
 
 export function signFace(shape: Shape, s: number, c: number): Face | null {
-  const walls = new Map<string, { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number }>();
-  for (const { x0, y0, x1, y1, z0, z1 } of shape.parts) {
-    const key = `${x0},${y0},${x1},${y1}`;
-    const wall = walls.get(key);
-    if (wall === undefined) walls.set(key, { x0, y0, x1, y1, z0, z1 });
-    else Object.assign(wall, { z0: Math.min(wall.z0, z0), z1: Math.max(wall.z1, z1) });
-  }
   const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([nx, ny]) => nx * s + ny * c > 1e-6);
   sides.sort(([ax, ay], [bx, by]) => ax * c - ay * s - (bx * c - by * s));
+  const broad = shape.parts.filter((part) => part.x1 - part.x0 >= 2 && part.y1 - part.y0 >= 2);
+  const mast = Math.max(0, ...broad.map((part) => part.z1));
   let best: Face | null = null;
-  for (const wall of walls.values()) {
-    for (const [nx, ny] of sides) {
-      const x = nx === 0 ? (wall.x0 + wall.x1) / 2 : nx > 0 ? wall.x1 : wall.x0;
-      const y = ny === 0 ? (wall.y0 + wall.y1) / 2 : ny > 0 ? wall.y1 : wall.y0;
-      const width = nx === 0 ? wall.x1 - wall.x0 : wall.y1 - wall.y0;
-      let { z0, z1 } = wall;
-      for (const part of shape.parts) {
-        const sticksOut = nx > 0 ? part.x1 > x : nx < 0 ? part.x0 < x : ny > 0 ? part.y1 > y : part.y0 < y;
-        const across = nx === 0 ? part.x0 <= x && part.x1 >= x : part.y0 <= y && part.y1 >= y;
-        if (!sticksOut || !across || part.z0 >= z1 || part.z1 <= z0) continue;
-        if (part.z0 - z0 > z1 - part.z1) z1 = part.z0;
-        else z0 = part.z1;
-      }
-      if (width >= 2 && z1 > z0 && (best === null || z1 - z0 > best.z1 - best.z0)) best = { nx, ny, x, y, width, z0, z1 };
-    }
+  let flush = 0;
+  for (const [nx, ny] of sides) {
+    const widthOf = (part: Part) => (nx === 0 ? part.x1 - part.x0 : part.y1 - part.y0);
+    const planeOf = (part: Part) => (nx > 0 ? part.x1 : nx < 0 ? -part.x0 : ny > 0 ? part.y1 : -part.y0);
+    const wide = shape.parts.filter((part) => widthOf(part) >= 2);
+    const outermost = Math.max(...wide.map(planeOf));
+    const wall = wide.filter((part) => planeOf(part) === outermost).sort((a, b) => a.z0 - b.z0 || widthOf(b) - widthOf(a));
+    if (wall.length === 0) continue;
+    const [foot] = wall;
+    const height = Math.max(...wall.map((part) => part.z1)) - foot.z0;
+    if (best !== null && height <= flush) continue;
+    flush = height;
+    const x = nx === 0 ? (foot.x0 + foot.x1) / 2 : nx > 0 ? foot.x1 : foot.x0;
+    const y = ny === 0 ? (foot.y0 + foot.y1) / 2 : ny > 0 ? foot.y1 : foot.y0;
+    best = { nx, ny, x, y, width: widthOf(foot), z0: foot.z0, z1: Math.max(mast, foot.z1) };
   }
   return best;
 }
@@ -86,8 +81,9 @@ export function airOf(conditions: Conditions | null, seconds: number, motion: bo
   const storm = kind === "storm";
   return {
     drops: storm || kind === "rain" ? falling(61, storm ? 520 : 300, t, storm ? 1.5 : 1.1, -0.18, 0).map((drop) => ({ ...drop, size: storm ? drop.size * 1.4 : drop.size })) : [],
-    flakes: kind === "snow" ? falling(67, 320, t, 0.09, -0.1, 0.004) : [],
+    flakes: kind === "snow" ? falling(67, 420, t, 0.09, -0.1, 0.004) : [],
     fog: kind === "fog" ? 1 : 0,
+    veil: storm ? 1 : kind === "rain" || kind === "snow" ? 0.6 : 0,
     shadows: shadowsAt(kind === undefined ? 0 : (SHADOWS[kind] ?? 0), t),
     snowy: kind === "snow",
   };

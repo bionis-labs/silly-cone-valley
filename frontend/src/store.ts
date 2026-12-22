@@ -1049,6 +1049,7 @@ export class Store {
     } catch {
       return;
     }
+    window.clearTimeout(this.weatherTimer);
     if (this.weatherFollowers > 0 && this.weather.set) this.weatherTimer = window.setTimeout(() => void this.refreshWeather(), this.weather.outside === null ? WEATHER_RETRY_MS : WEATHER_REFRESH_MS);
   }
 

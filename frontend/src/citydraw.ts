@@ -1,5 +1,5 @@
 import { signFace, signsOf, type Air } from "./cityair.ts";
-import { drawAir, drawSign, signBox, type SignBox } from "./cityairdraw.ts";
+import { clearOfSigns, drawAir, drawSign, signBox, type SignBox } from "./cityairdraw.ts";
 import { behind, itemsOf, orderOf, PROP_HEIGHT, type Box, type Item } from "./citydepth.ts";
 import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
@@ -493,7 +493,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
   const { city, palette } = scene;
   const taken: { left: number; right: number; top: number; bottom: number }[] = [];
   const room = LABEL_SCALE * 2;
-  const signs = signsOf(city).flatMap((id) => signOf(g, scene, city.buildings[id]) ?? []);
+  const signs = scene.rough ? [] : signsOf(city).flatMap((id) => signOf(g, scene, city.buildings[id]) ?? []).sort((a, b) => a.top - b.top);
   for (const district of city.districts) {
     if (district.depth > 1 || district.files === 0 || taken.length >= 30) continue;
     const r = district.rect;
@@ -504,11 +504,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
     if (width < span * 1.6 + 24) continue;
     const front = corners.reduce((best, p) => (p[1] > best[1] ? p : best), corners[0]);
     const x = Math.round(front[0]);
-    let y = Math.round(front[1] + 11);
-    const half = textHeight(LABEL_SCALE) / 2 + room;
-    for (const sign of [...signs].sort((a, b) => a.top - b.top)) {
-      if (x - span / 2 - room < sign.left + sign.wide && x + span / 2 + room > sign.left && y - half < sign.top + sign.tall && y + half > sign.top) y = Math.ceil(sign.top + sign.tall + half);
-    }
+    const y = clearOfSigns(x, Math.round(front[1] + 11), span / 2 + room, textHeight(LABEL_SCALE) / 2 + room, signs);
     if (x < 0 || x > g.w || y < 0 || y > g.h) continue;
     const box = { left: x - span / 2 - room, right: x + span / 2 + room, top: y - textHeight(LABEL_SCALE) / 2 - room, bottom: y + textHeight(LABEL_SCALE) / 2 + room };
     if (taken.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) continue;

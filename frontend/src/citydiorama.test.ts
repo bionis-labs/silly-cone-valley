@@ -450,3 +450,20 @@ test("snow lies on the roofs, also in a rough picture", async () => {
   assert.ok((await filled({ snow: true }, snow)) > 90);
   assert.ok((await filled({ snow: true, rough: true }, snow)) > 90);
 });
+
+test("a rough picture does not rank the buildings for signs", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  for (const [rough, wanted] of [[true, false], [false, true]]) {
+    const city = layoutCity(wire());
+    let ranked = false;
+    const real = city.buildings[Symbol.iterator].bind(city.buildings);
+    Object.defineProperty(city.buildings, Symbol.iterator, { value: () => ((ranked = true), real()) });
+    const scene = { city, layout: layoutOf(city, 1200, 800, fitCamera(city)), palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], rough };
+    const frame = renderCity(fakeContext().context, { ...scene, rough: true });
+    ranked = false;
+    renderOverlay(fakeContext().context, scene, frame);
+    assert.equal(ranked, wanted, `rough ${rough}`);
+  }
+});

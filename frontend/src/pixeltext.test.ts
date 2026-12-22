@@ -25,3 +25,16 @@ test("drawing paints the outline first and the letters on top, all on whole pixe
   assert.equal(rects.every((r) => Number.isInteger(r.x) && Number.isInteger(r.y) && r.w === 2 && r.h === 2), true);
   assert.equal(rects.some((r) => r.fill === "#fff"), true);
 });
+
+test("accents are dropped before the pixel font draws and measures a name", () => {
+  const drawn = (text: string) => {
+    const rects: number[][] = [];
+    const ctx = { save() {}, restore() {}, fillRect: (...args: number[]) => rects.push(args) } as unknown as CanvasRenderingContext2D;
+    drawPixelText(ctx, text, 100, 50, 2, "#fff", "#000");
+    return rects;
+  };
+  for (const name of ["caf\u00e9", "cafe\u0301"]) {
+    assert.deepEqual(drawn(name), drawn("cafe"));
+    assert.equal(textWidth(name, 2), textWidth("cafe", 2));
+  }
+});

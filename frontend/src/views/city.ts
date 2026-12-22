@@ -82,7 +82,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   const outside = () => outsideOf(store.weather);
 
-  const animates = () => city !== null && mode === "map" && !document.hidden && motion() && (lanesOf(city).length > 0 || airMoves(outside()?.kind));
+  const animates = () => city !== null && !stage.hidden && !document.hidden && motion() && (lanesOf(city).length > 0 || airMoves(outside()?.kind));
 
   function watchSky() {
     window.clearTimeout(skyWake);
@@ -518,6 +518,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       listing.replaceChildren(emptyState({ icon: "footprint", title: "Nothing to draw", body: "The scan found no files in this project's roots." }));
       listing.hidden = false;
       toggle.disabled = true;
+      watchSky();
       return;
     }
     renderList(city);

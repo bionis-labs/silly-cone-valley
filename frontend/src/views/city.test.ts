@@ -654,13 +654,14 @@ for (const motionOff of [false, true]) {
 }
 
 const hamlet = { ...wire, roots: [{ ...wire.roots[0], files: [["a.go", 100, 0]] }] };
+const nothing = { ...wire, roots: [{ ...wire.roots[0], files: [] as (string | number)[][] }] };
 
-async function under(kind: string | null, motionOff = false) {
+async function under(kind: string | null, motionOff = false, start: typeof wire = hamlet) {
   reduced = motionOff;
   Object.assign(page.fake, { hidden: false });
   const store = new Store();
   store.weather = { set: kind !== null, place: kind === null ? "" : "Testville", outside: kind === null ? null : { kind, temp_c: 8, place: "Testville" } };
-  const town = await city(hamlet, store);
+  const town = await city(start, store);
   pass(200);
   return { ...town, store, leave: () => (town.leave(), Object.assign(page.fake, { hidden: true }), (reduced = false)) };
 }
@@ -717,9 +718,14 @@ test("the sky lies under the city's picture and takes its next colours when the 
   const town = await under(null);
   const names = () => town.lastPicture().map((call) => call.name);
   assert.ok(names().indexOf("createLinearGradient") >= 0 && names().indexOf("createLinearGradient") < names().indexOf("drawImage"));
-  const before = town.shown.calls.length;
+  const stops = () => town.lastPicture().filter((call) => call.name === "addColorStop").map((call) => call.args[1]);
+  const noon = stops();
+  const pinned = Date.now;
+  Date.now = () => new Date(2026, 0, 1, 22, 0, 1).getTime();
   pass(SKY_WAIT + 100);
-  assert.ok(town.shown.calls.length > before);
+  Date.now = pinned;
+  assert.ok(noon.length >= 2);
+  assert.notDeepEqual(stops(), noon);
   assert.equal(skyTimers(), 1);
   town.leave();
 });
@@ -748,4 +754,43 @@ test("weather is asked for once the engine says it has it, also on a page that o
   await page.settle();
   assert.equal(asked(), 1);
   Object.assign(page.fake, { hidden: true });
+});
+
+test("an empty project in rain runs no frames and waits for nothing", async () => {
+  const town = await under("rain", false, nothing);
+  assert.equal(frameCount(town), 0);
+  assert.equal(frames.size, 0);
+  assert.equal(skyTimers(), 0);
+  town.leave();
+});
+
+test("a rescan from one file to none stops the frames and the sky's timer", async () => {
+  const town = await under("rain");
+  assert.ok(frameCount(town) > 0);
+  await town.rescan(nothing);
+  pass(200);
+  assert.equal(frameCount(town), 0);
+  assert.equal(frames.size, 0);
+  assert.equal(skyTimers(), 0);
+  town.leave();
+});
+
+test("a fade copies the city's cached picture where it was last drawn", async () => {
+  const town = await moving();
+  slow = SLOW;
+  town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -600, deltaMode: 0 });
+  pass(400);
+  slow = 0;
+  town.shown.fire("pointerdown", pointer(500));
+  town.shown.fire("pointermove", pointer(460));
+  pass(48);
+  town.shown.fire("pointerup", pointer(460));
+  const onScreen = town.lastPicture().find((call) => call.name === "drawImage")!.args;
+  assert.ok(onScreen.length === 5 && onScreen[1] !== 0, JSON.stringify(onScreen.slice(1)));
+  const before = made.length;
+  await town.rescan(grown);
+  const copied = made[before].calls.find((call) => call.name === "drawImage")!.args;
+  assert.equal(copied[0], onScreen[0]);
+  assert.deepEqual(copied.slice(1), onScreen.slice(1));
+  town.leave();
 });

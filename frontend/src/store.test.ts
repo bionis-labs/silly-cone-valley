@@ -901,3 +901,22 @@ test("a persona's Chrome choice, or the one for everyone, marks open settings st
   store.ingest({ seq: 3, type: "settings.changed", v: 1, at, data: { key: "max_live", from: null, to: "2" } } as never);
   assert.equal(store.editRevision, before + 2);
 });
+
+test("two weather requests in flight leave one timer", async () => {
+  const pending = new Set<number>();
+  let ids = 0;
+  const real = { window: (globalThis as { window?: unknown }).window, fetch: globalThis.fetch };
+  Object.assign(globalThis, { window: { setTimeout: () => (pending.add(++ids), ids), clearTimeout: (id: number) => void pending.delete(id) } });
+  globalThis.fetch = (async () => new Response(JSON.stringify({ set: true, place: "Testville", outside: null }), { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    const store = new Store();
+    store.capabilities = ["snapshot.weather"];
+    store.followWeather();
+    await store.refreshWeather();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(pending.size, 1);
+  } finally {
+    Object.assign(globalThis, { window: real.window });
+    globalThis.fetch = real.fetch;
+  }
+});

@@ -1,6 +1,11 @@
 import { CELL_COLUMNS, GLYPH_COLUMNS, GLYPH_ROWS, glyphOf } from "./monitorfont.ts";
 
-export const textWidth = (text: string, scale: number): number => (text.length === 0 ? 0 : (text.length * CELL_COLUMNS - (CELL_COLUMNS - GLYPH_COLUMNS)) * scale);
+export const plain = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "");
+
+export function textWidth(text: string, scale: number): number {
+  const { length } = plain(text);
+  return length === 0 ? 0 : (length * CELL_COLUMNS - (CELL_COLUMNS - GLYPH_COLUMNS)) * scale;
+}
 
 export const textHeight = (scale: number): number => GLYPH_ROWS * scale;
 
@@ -16,7 +21,7 @@ const NEIGHBOURS: readonly [number, number][] = [
 ];
 
 function stamp(ctx: CanvasRenderingContext2D, text: string, left: number, top: number, scale: number) {
-  [...text].forEach((character, at) => {
+  [...plain(text)].forEach((character, at) => {
     const columns = glyphOf(character);
     for (let column = 0; column < GLYPH_COLUMNS; column++) {
       for (let row = 0; row < GLYPH_ROWS; row++) {
