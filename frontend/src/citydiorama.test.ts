@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { behind, boundsOf, itemsOf, orderOf } from "./citydepth.ts";
 import { carsAt, lanesOf, MAX_CARS } from "./citylife.ts";
 import { GROUND, layoutCity, type Building, type CityWire } from "./citymodel.ts";
-import { codeHeight, kindOf, propsOf, shapeOf } from "./cityshape.ts";
+import { codeHeight, kindOf, propsOf, shapeOf, type Part } from "./cityshape.ts";
 
 const files = (): [string, number, number][] => {
   const out: [string, number, number][] = [];
@@ -34,32 +34,56 @@ test("height follows size, up to what the lot is wide enough to carry", () => {
   assert.ok(codeHeight(20 * 1024, 8) > codeHeight(2 * 1024, 8));
 });
 
-const lone = (name: string, size: number, side: number): Building => {
-  const lot = { x: 0, y: 0, w: side, d: side };
-  return { id: 0, root: "repo", path: `docs/${name}`, name, folder: "docs", rect: lot, footprint: lot, size, churn: 0, district: 0 };
+const lone = (name: string, size: number, w: number, d = w, folder = "docs"): Building => {
+  const lot = { x: 0, y: 0, w, d };
+  return { id: 0, root: "repo", path: `${folder}/${name}`, name, folder, rect: lot, footprint: lot, size, churn: 0, district: 0 };
 };
 
 test("a document over 60 KB grows a clock tower", () => {
   assert.ok(shapeOf(lone("big.md", 61 * 1024, 10)).top - shapeOf(lone("less.md", 59 * 1024, 10)).top >= 8);
 });
 
-test("every kind stays inside its lot at any width and size, and only code and documents pass 40 blocks", () => {
-  for (const name of ["a.go", "a.md", "a_test.go", "a.json", "a.png"]) {
-    for (let side = 1; side <= 12; side++) {
-      for (let kb = 0; kb <= 300; kb += kb < 30 ? 1 : 15) {
-        for (let n = 0; n < 6; n++) {
-          const b = lone(`${n}${name}`, kb * 1024, side);
-          const shape = shapeOf(b);
-          assert.ok(shape.parts.length >= 1);
-          for (const part of shape.parts) assert.ok(part.x0 >= 0 && part.y0 >= 0 && part.x1 <= side && part.y1 <= side && part.z0 >= GROUND && part.z1 > part.z0, `${name} ${side} ${kb}`);
-          if (["config", "test", "media"].includes(shape.kind)) assert.ok(shape.top - GROUND <= 40, `${name} ${side} ${kb} ${shape.top}`);
+const touches = (a: Part, b: Part): boolean => {
+  const spans = [
+    [a.x0, a.x1, b.x0, b.x1],
+    [a.y0, a.y1, b.y0, b.y1],
+    [a.z0, a.z1, b.z0, b.z1],
+  ];
+  return spans.every(([a0, a1, b0, b1]) => a0 <= b1 && b0 <= a1) && spans.filter(([a0, a1, b0, b1]) => a0 < b1 && b0 < a1).length >= 2;
+};
+
+const floating = (parts: Part[]): number => {
+  const held = parts.filter((part) => part.z0 === GROUND);
+  const loose = new Set(parts.filter((part) => part.z0 !== GROUND));
+  for (const support of held) {
+    for (const part of loose) {
+      if (!touches(support, part)) continue;
+      loose.delete(part);
+      held.push(part);
+    }
+  }
+  return loose.size;
+};
+
+test("every kind stands in its lot with no part in the air at any width and size, and only code and documents pass 40 blocks", () => {
+  const sizes = [0, 1, 2, 3, 5, 7, 10, 13, 18, 24, 25, 31, 40, 59, 61, 90, 140, 200, 300];
+  for (const name of ["a.go", "a.md", "a_test.go", "a.json", "a.png", "README.md"]) {
+    for (let w = 1; w <= 12; w++) {
+      for (let d = 1; d <= 12; d++) {
+        for (const kb of sizes) {
+          for (let n = 0; n < 8; n++) {
+            const hall = name === "README.md";
+            const shape = shapeOf(lone(hall ? name : `${n}${name}`, kb * 1024, w, d, hall ? "" : "docs"));
+            const at = `${name} ${w}x${d} ${kb}KB ${n}`;
+            assert.ok(shape.parts.length >= 1, at);
+            for (const part of shape.parts) assert.ok(part.x0 >= 0 && part.y0 >= 0 && part.x1 <= w && part.y1 <= d && part.z0 >= GROUND && part.z1 > part.z0, at);
+            assert.equal(floating(shape.parts), 0, at);
+            if (["config", "test", "media"].includes(shape.kind)) assert.ok(shape.top - GROUND <= 40, `${at} ${shape.top}`);
+            if (hall) break;
+          }
         }
       }
     }
-  }
-  for (let side = 1; side <= 12; side++) {
-    const hall = shapeOf({ ...lone("README.md", 100, side), folder: "" });
-    for (const part of hall.parts) assert.ok(part.x0 >= 0 && part.y0 >= 0 && part.x1 <= side && part.y1 <= side);
   }
 });
 

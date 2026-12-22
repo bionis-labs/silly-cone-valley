@@ -4,7 +4,7 @@ export type Kind = "code" | "docs" | "test" | "config" | "media" | "hall";
 export type Tone = "body" | "base" | "roof" | "accent" | "stone" | "trim";
 export type Part = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; tone: Tone; windows: boolean };
 export type Shape = { kind: Kind; parts: Part[]; top: number; seed: number };
-export type Prop = { kind: "tree" | "tall" | "lamp" | "bush" | "pond" | "fountain" | "bench"; x: number; y: number; w: number; d: number; seed: number };
+export type Prop = { kind: "tree" | "tall" | "lamp" | "bush" | "pond" | "fountain"; x: number; y: number; w: number; d: number; seed: number };
 
 export function hash32(text: string): number {
   let hash = 0x811c9dc5;
@@ -63,14 +63,15 @@ function pitched({ box }: Draft, x0: number, y0: number, x1: number, y1: number,
 
 function banded({ w, d, box }: Draft, from: number, to: number, every: number, thick: number, tone: Tone) {
   for (let z = from; z < to; z += every) {
-    box(0, 0, w, d, z, Math.min(to, z + every - thick), "body", true);
+    box(0, 0, w, d, z, z + every < to ? z + every - thick : to, "body", true);
     if (z + every < to) box(0, 0, w, d, z + every - thick, z + every, tone);
   }
 }
 
 function hall({ w, d, cx, cy, room, box }: Draft) {
   box(0, 0, w, d, 0, 1, "stone");
-  box(1, 1, w - 1, d - 1, 1, 7, "stone", true);
+  const inset = room < 3 ? 0 : 1;
+  box(inset, inset, w - inset, d - inset, 1, 7, "stone", true);
   box(0, 0, w, d, 7, 8, "trim");
   const q = Math.max(1, Math.floor(room / 2) - 2);
   box(cx - q, cy - q, cx + q + 1, cy + q + 1, 8, 13, "stone", true);
@@ -137,9 +138,11 @@ function tallCode(draft: Draft) {
     box(1, cy, 2, cy + 1, H + 1, H + 7, "accent");
   } else if (v === 1) {
     const z = [3, Math.floor(H * 0.45), Math.floor(H * 0.72), Math.floor(H * 0.9), H];
-    for (let i = 0; i < 4 && w - 2 * i >= 2 && d - 2 * i >= 2; i++) {
-      box(i, i, w - i, d - i, z[i], z[i + 1], "body", true);
-      box(i, i, w - i, d - i, z[i + 1] - 0.5, z[i + 1], "trim");
+    const tiers = Math.min(4, Math.floor(Math.min(w, d) / 2));
+    for (let i = 0; i < tiers; i++) {
+      const top = i === tiers - 1 ? H : z[i + 1];
+      box(i, i, w - i, d - i, z[i], top, "body", true);
+      box(i, i, w - i, d - i, top - 0.5, top, "trim");
     }
     box(cx, cy, cx + 1, cy + 1, H, H + 10, "accent");
   } else if (v === 2) {

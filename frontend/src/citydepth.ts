@@ -7,7 +7,7 @@ export type Item = { box: Box; kind: "pad" | "building" | "prop"; building: Buil
 const LIFT = 0.866;
 const GRID = 12;
 
-export const PROP_HEIGHT: Record<Prop["kind"], number> = { tree: 3, tall: 5, lamp: 3, bush: 1, pond: 0.2, fountain: 3, bench: 1 };
+export const PROP_HEIGHT: Record<Prop["kind"], number> = { tree: 3, tall: 5, lamp: 3, bush: 1, pond: 0.2, fountain: 3 };
 
 const memo = new WeakMap<City, Item[]>();
 

@@ -17,6 +17,10 @@ export const MARGIN = 3;
 export const SLAB_DEPTH = 4;
 export const CROWN_ROOM = 4;
 
+const LONE_SHARE = 0.6;
+const LEAST_SHARE = 0.25;
+const LEAST_THICKNESS = 0.8;
+
 type Node = { name: string; path: string; root: string; depth: number; children: Map<string, Node>; file: { size: number; churn: number } | null };
 
 const folderNode = (name: string, path: string, root: string, depth: number): Node => ({ name, path, root, depth, children: new Map(), file: null });
@@ -55,16 +59,53 @@ type Split = Weighed | { a: Split; b: Split; raw: number; weight: number };
 
 const up = (weight: number, step: number): number => step ** Math.ceil(Math.log(weight) / Math.log(step) - 1e-9);
 
-function halve(items: Weighed[], bit: number): Split {
-  if (items.length === 1) return items[0];
-  const second = (item: Weighed, index: number): boolean => (bit > 31 ? index >= items.length >> 1 : ((item.key >>> bit) & 1) === 1);
-  const low = items.filter((item, index) => !second(item, index));
-  const high = items.filter(second);
-  if (low.length === 0 || high.length === 0) return halve(items, bit + 1);
-  const a = halve(low, bit + 1);
-  const b = halve(high, bit + 1);
+const reversed = (key: number): number => {
+  let out = 0;
+  for (let bit = 0; bit < 32; bit++) out = out * 2 + ((key >>> bit) & 1);
+  return out;
+};
+
+const sharedBits = (a: number, b: number): number => Math.clz32(a ^ b);
+
+type Ordered = { item: Weighed; order: number };
+
+const join = (a: Split, b: Split): Split => {
   const raw = a.raw + b.raw;
   return { a, b, raw, weight: up(raw, raw > 200 ? 2 : 1.4) };
+};
+
+function boundaryOf(run: Ordered[], total: number): number {
+  let roundest: number | null = null;
+  let fewest = Infinity;
+  let balanced = 1;
+  let gap = Infinity;
+  let before = 0;
+  for (let i = 1; i < run.length; i++) {
+    before += run[i - 1].item.weight;
+    const off = Math.abs(before / total - 0.5);
+    if (off < gap) {
+      gap = off;
+      balanced = i;
+    }
+    const shared = sharedBits(run[i - 1].order, run[i].order);
+    if (off <= 0.5 - LEAST_SHARE && shared < fewest) {
+      fewest = shared;
+      roundest = i;
+    }
+  }
+  return roundest ?? balanced;
+}
+
+function halve(run: Ordered[]): Split {
+  if (run.length === 1) return run[0].item;
+  const total = run.reduce((sum, { item }) => sum + item.weight, 0);
+  const heaviest = run.reduce((most, next) => (next.item.weight > most.item.weight ? next : most));
+  if (heaviest.item.weight >= total * LONE_SHARE) {
+    const rest = halve(run.filter((next) => next !== heaviest));
+    return heaviest.order % 2 === 0 ? join(heaviest.item, rest) : join(rest, heaviest.item);
+  }
+  const at = boundaryOf(run, total);
+  return join(halve(run.slice(0, at)), halve(run.slice(at)));
 }
 
 function weigh(node: Node): Weighed {
@@ -75,7 +116,7 @@ function weigh(node: Node): Weighed {
   }
   const kids = [...node.children.values()].sort(byName).map(weigh);
   if (kids.length === 0) return { node, key, raw: 1, weight: 1, split: null };
-  const split = halve(kids, 0);
+  const split = halve(kids.map((item) => ({ item, order: reversed(item.key) })).sort((a, b) => a.order - b.order || byName(a.item.node, b.item.node)));
   return { node, key, raw: split.raw, weight: split.weight, split };
 }
 
@@ -102,16 +143,17 @@ function halves(rect: Rect, a: Split, b: Split): [Rect, Rect] {
   const street = raw > 260 && long > 60 ? 3 : raw > 34 && long > 24 ? 2 : 0;
   const before = street >> 1;
   const after = street - before;
-  const share = a.weight / (a.weight + b.weight);
-  const cut = long < 2 ? long : Math.min(long - 1 - after, Math.max(1 + before, Math.round(long * share)));
+  const short = wide ? rect.d : rect.w;
+  const least = (part: Split): number => Math.min(short * 0.5, LEAST_THICKNESS * Math.sqrt(part.weight * AREA_PER_WEIGHT));
+  const reserve = (part: Split, street: number): number => Math.min(Math.floor(long * 0.45), Math.ceil(least(part) + street));
+  const share = Math.round((long * a.weight) / (a.weight + b.weight));
+  const wanted = a.weight < b.weight ? Math.max(share, reserve(a, before)) : Math.min(share, long - reserve(b, after));
+  const cut = long < 2 ? long : Math.min(long - 1 - after, Math.max(1 + before, wanted));
   if (wide) return [{ ...rect, w: cut - before }, { ...rect, x: rect.x + cut + after, w: rect.w - cut - after }];
   return [{ ...rect, d: cut - before }, { ...rect, y: rect.y + cut + after, d: rect.d - cut - after }];
 }
 
-export function layoutCity(wire: CityWire): City {
-  const { top, roots } = build(wire);
-  const whole = weigh(top);
-  const area = up(whole.raw, 1.25) * AREA_PER_WEIGHT * 1.45;
+function place(whole: Weighed, area: number): Pick<City, "world" | "districts" | "buildings"> {
   const w = Math.ceil(Math.sqrt(area));
   const world = { w, d: Math.ceil(area / w) };
   const districts: District[] = [];
@@ -134,6 +176,19 @@ export function layoutCity(wire: CityWire): City {
     cut(split.b, second, parent);
   };
   if (whole.split !== null) cut(whole.split, { x: 0, y: 0, w: world.w, d: world.d }, -1);
+  return { world, districts, buildings };
+}
+
+export function layoutCity(wire: CityWire): City {
+  const { top, roots } = build(wire);
+  const whole = weigh(top);
+  let area = up(whole.raw, 1.25) * AREA_PER_WEIGHT * 1.45;
+  let laid = place(whole, area);
+  while (laid.buildings.some(({ rect }) => rect.w < 1 || rect.d < 1)) {
+    area *= 1.25;
+    laid = place(whole, area);
+  }
+  const { world, districts, buildings } = laid;
   const parentOf = new Map(districts.map((district) => [district.path, district]));
   for (const building of buildings) {
     let path = `${building.root}${building.folder === "" ? "" : `/${building.folder}`}`;

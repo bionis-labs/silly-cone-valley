@@ -100,6 +100,40 @@ test("every real file gets a lot of its own, inside the world, and no shape is t
   }
 });
 
+test("a big stylesheet stands among the ten tallest whatever the root is called", () => {
+  for (const id of ["repo", "silly-cone-valley", ...Array.from({ length: 8 }, (_, i) => `r${i + 1}`)]) {
+    const tallest = layoutCity(wire(real, { id })).buildings.sort((a, b) => shapeOf(b).top - shapeOf(a).top).slice(0, 10);
+    assert.ok(tallest.some((b) => b.path === "frontend/public/style.css"), id);
+  }
+});
+
+test("few lots are long thin strips", () => {
+  const strips = layoutCity(wire(real)).buildings.filter(({ rect }) => Math.max(rect.w, rect.d) > 8 * Math.min(rect.w, rect.d));
+  assert.ok(strips.length <= 10, `${strips.length} lots longer than 8:1`);
+});
+
+const lotless = (city: ReturnType<typeof layoutCity>): string[] => city.buildings.filter(({ rect, footprint }) => Math.min(rect.w, rect.d, footprint.w, footprint.d) < 1).map((b) => b.path);
+
+const inWorld = (city: ReturnType<typeof layoutCity>): boolean => city.buildings.every(({ rect }) => rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= city.world.w && rect.y + rect.d <= city.world.d);
+
+test("a very deep tree of tiny files still gives every file a lot", () => {
+  const files = Array.from({ length: 20 }, (_, depth) => Array.from({ length: 20 }, (_, i): CityFile => [`${Array.from({ length: depth + 1 }, (_, level) => `n${level}`).join("/")}/f${i}.go`, 0, 0])).flat();
+  const city = layoutCity(wire(files));
+  assert.equal(city.buildings.length, 400);
+  assert.deepEqual(lotless(city), []);
+  assert.ok(inWorld(city));
+  assert.deepEqual(plan(files), plan([...files].reverse()));
+});
+
+test("several roots that all have files share the world without overlapping", () => {
+  const one = wire(sample()).roots[0];
+  const city = layoutCity({ ...wire([]), roots: [one, { ...one, id: "site" }, { ...one, id: "notes", kind: "folder" }] });
+  assert.equal(city.buildings.length, 15);
+  assert.deepEqual(lotless(city), []);
+  assert.ok(inWorld(city));
+  for (const [i, a] of city.buildings.entries()) for (const b of city.buildings.slice(i + 1)) assert.equal(overlaps(a.rect, b.rect), false, `${pathOf(a)} and ${pathOf(b)}`);
+});
+
 test("footprint grows with size but a tiny file keeps a building", () => {
   assert.ok(weightOf(0) >= 1);
   assert.ok(weightOf(100000) > weightOf(100));

@@ -309,8 +309,6 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
   } else if (prop.kind === "fountain") {
     drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.neutral, palette.night) });
     drawBox(ctx, g, x + 1, y + 1, x + 2, y + 2, GROUND + 1, GROUND + 3, { ...plain, tri: triOf(palette.tints[1], palette.night) });
-  } else if (prop.kind === "bench") {
-    drawBox(ctx, g, x + 0.1, y + 0.3, x + 0.9, y + 0.7, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
   } else if (prop.kind === "lamp") {
     drawBox(ctx, g, x + 0.42, y + 0.42, x + 0.58, y + 0.58, GROUND, GROUND + 2, { ...plain, tri: triOf(mix(palette.text, palette.bg, 0.35), palette.night) });
     drawBox(ctx, g, x + 0.3, y + 0.3, x + 0.7, y + 0.7, GROUND + 2, GROUND + 3, { ...plain, tri: triOf(palette.window, palette.night) });
