@@ -30,6 +30,7 @@ export function snoozeButton(key: string, controls: SnoozeControls): HTMLElement
   let busy = false;
 
   const outside = (event: Event) => {
+    if (!trigger.isConnected) return close(false);
     if (!wrap.contains(event.target as Node | null)) close(false);
   };
 
@@ -48,6 +49,7 @@ export function snoozeButton(key: string, controls: SnoozeControls): HTMLElement
   }
 
   function follow() {
+    if (!trigger.isConnected) return close(false);
     const anchor = boxOf(trigger);
     if (anchor.y + anchor.h <= 0 || anchor.y >= window.innerHeight) close(true);
     else place();

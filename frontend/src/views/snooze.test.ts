@@ -184,6 +184,47 @@ test("when the page scrolls the button out of the viewport the menu closes and f
   assert.equal(page.fake.activeElement, mounted.trigger);
 });
 
+function openInRow() {
+  viewport.innerWidth = 1000;
+  viewport.innerHeight = 600;
+  const mounted = mount("approval:a1");
+  const row = new TestElement("li", page.fake);
+  page.body.append(row);
+  row.append(mounted.node);
+  boxes(mounted, { x: 100, y: 200, width: 80, height: 32 });
+  mounted.trigger.fire("click");
+  assert.equal(mounted.menu.matches(":popover-open"), true);
+  assert.equal(page.listeners(page.windowListeners, "scroll"), 1);
+  row.remove();
+  return mounted;
+}
+
+test("a redraw that removes an open menu leaves nothing listening once the page next scrolls or resizes", () => {
+  for (const type of ["scroll", "resize"]) {
+    const mounted = openInRow();
+    assert.equal(mounted.menu.matches(":popover-open"), false, "a removed popover is not open");
+
+    page.fireWindow(type);
+
+    assert.equal(mounted.menu.hidden, true, type);
+    assert.equal(page.listeners(page.windowListeners, "scroll"), 0, type);
+    assert.equal(page.listeners(page.windowListeners, "resize"), 0, type);
+    assert.equal(page.listeners(page.documentListeners, "click"), 0, type);
+  }
+});
+
+test("a redraw that removes an open menu leaves nothing listening once the page is next clicked", () => {
+  const mounted = openInRow();
+  assert.equal(page.listeners(page.documentListeners, "click"), 1);
+
+  page.clickAnywhere(page.body);
+
+  assert.equal(mounted.menu.hidden, true);
+  assert.equal(page.listeners(page.windowListeners, "scroll"), 0);
+  assert.equal(page.listeners(page.windowListeners, "resize"), 0);
+  assert.equal(page.listeners(page.documentListeners, "click"), 0);
+});
+
 test("Enter, Space and ArrowDown open the menu on its first choice", () => {
   for (const key of ["Enter", " ", "ArrowDown"]) {
     const { trigger, menu, items } = mount("approval:a1");

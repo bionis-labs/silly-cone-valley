@@ -290,7 +290,7 @@ export function installPopovers() {
     },
     matches(this: TestElement, selector: string) {
       if (selector !== ":popover-open") throw new Error(`the test document only matches :popover-open, got ${selector}`);
-      return shown.has(this);
+      return shown.has(this) && this.isConnected;
     },
   });
 }
