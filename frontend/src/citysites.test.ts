@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildingRows, parseCityWork, siteLine, siteState, sitePeople, type Site } from "./citysites.ts";
+import { sitePlanOf } from "./citysitedraw.ts";
 import { folderRows, layoutCity, litOf, numbersLine, pathOf, topFiles, type City, type CityFile, type CityWire } from "./citymodel.ts";
 import { shapeOf } from "./cityshape.ts";
 
@@ -147,4 +148,51 @@ test("a site that clashes with the scan has no lot and still has a row", () => {
   const city = layoutCity(wire(), sites);
   assert.equal(city.buildings.length, files.length);
   assert.deepEqual(buildingRows(city).map((row) => [row.path, row.unbuilt, row.sites.length]), [["main.go/x.go", true, 1], ["src", true, 1]]);
+});
+
+const facts = { live: (taskId: string) => taskId === "t1", reviewer: "g", verifying: (taskId: string) => taskId === "t1", outfit: (persona: string) => `#${persona}` };
+const planOf = (path: string, ...sites: Site[]) => sitePlanOf(at(layoutCity(wire(), sites), path)!, facts);
+const plan = { scaffold: false, fence: "none", frame: false, crane: "none", flag: false, faces: [] as string[], inspector: "", van: "" } as const;
+const worked = { ...plan, faces: ["d"], van: "#d" };
+
+test("a changed file wears scaffolding, a swinging crane, the face and the van", () => {
+  assert.deepEqual(planOf("src/a.go", site("src/a.go")), { ...worked, scaffold: true, crane: "swinging" });
+});
+
+test("an added file is a fenced frame with a crane and the face", () => {
+  assert.deepEqual(planOf("src/new.go", site("src/new.go", { change: "added" })), { ...worked, fence: "plain", frame: true, crane: "swinging" });
+});
+
+test("a file added in place that the scan already has wears scaffolding", () => {
+  assert.deepEqual(planOf("src/a.go", site("src/a.go", { change: "added" })), { ...worked, scaffold: true, crane: "swinging" });
+});
+
+test("a file being deleted stands behind a striped fence with the face and no crane", () => {
+  assert.deepEqual(planOf("src/a.go", site("src/a.go", { change: "deleted" })), { ...worked, fence: "striped" });
+});
+
+test("while the work is checked the crane is still and the reviewer is there only while the task verifies", () => {
+  const checking = { phase: "checking" } as const;
+  assert.deepEqual(planOf("src/a.go", site("src/a.go", checking)), { ...worked, scaffold: true, crane: "still", inspector: "g" });
+  assert.deepEqual(planOf("src/a.go", site("src/a.go", { ...checking, taskId: "t2" })), { ...worked, scaffold: true, crane: "still" });
+});
+
+test("done work is a flag alone, and a deletion keeps its striped fence", () => {
+  const done = { phase: "done" } as const;
+  assert.deepEqual(planOf("src/a.go", site("src/a.go", done)), { ...plan, flag: true });
+  assert.deepEqual(planOf("src/new.go", site("src/new.go", { ...done, change: "added" })), { ...plan, flag: true });
+  assert.deepEqual(planOf("src/a.go", site("src/a.go", { ...done, change: "deleted" })), { ...plan, fence: "striped", flag: true });
+});
+
+test("a crane is still when no run of the site's task is going", () => {
+  assert.equal(planOf("src/a.go", site("src/a.go", { taskId: "t2" })).crane, "still");
+});
+
+test("a site with no person has no face and no van and its crane is still", () => {
+  assert.deepEqual(planOf("src/a.go", site("src/a.go", { personaId: "", taskId: "" })), { ...plan, scaffold: true, crane: "still" });
+});
+
+test("the newest open site decides, its face alone, and no flag while one is open", () => {
+  const sites = [site("src/a.go", { phase: "done", personaId: "x" }), site("src/a.go", { personaId: "e", change: "deleted" }), site("src/a.go")];
+  assert.deepEqual(planOf("src/a.go", ...sites), { ...plan, fence: "striped", faces: ["e"], van: "#e" });
 });

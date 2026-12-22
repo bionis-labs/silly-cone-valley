@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { behind, boundsOf, itemsOf, orderOf } from "./citydepth.ts";
+import { craneAngle, FENCE_YELLOW, faceSize, faceUnder, placeFaces, siteBust, sitePlanOf, type FaceWant, type PlacedFace } from "./citysitedraw.ts";
+import type { Site } from "./citysites.ts";
 import { carsAt, lanesOf, MAX_CARS } from "./citylife.ts";
 import { GROUND, layoutCity, type Building, type CityWire } from "./citymodel.ts";
 import { darken, lighten } from "./colour.ts";
@@ -37,7 +39,7 @@ test("height follows size, up to what the lot is wide enough to carry", () => {
 
 const lone = (name: string, size: number, w: number, d = w, folder = "docs"): Building => {
   const lot = { x: 0, y: 0, w, d };
-  return { id: 0, root: "repo", path: `${folder}/${name}`, name, folder, rect: lot, footprint: lot, size, churn: 0, district: 0 };
+  return { id: 0, root: "repo", path: `${folder}/${name}`, name, folder, rect: lot, footprint: lot, size, churn: 0, district: 0, sites: [] };
 };
 
 test("a document over 60 KB grows a clock tower", () => {
@@ -341,7 +343,7 @@ test("a rough picture has no props and no windows", async () => {
 
 const wooded = () => {
   for (let i = 0; ; i++) {
-    const building: Building = { id: 0, root: "repo", path: `docs/t${i}.md`, name: `t${i}.md`, folder: "docs", rect: { x: 0, y: 0, w: 6, d: 6 }, footprint: { x: 1, y: 1, w: 3, d: 3 }, size: 500, churn: 0, district: 0 };
+    const building: Building = { id: 0, root: "repo", path: `docs/t${i}.md`, name: `t${i}.md`, folder: "docs", rect: { x: 0, y: 0, w: 6, d: 6 }, footprint: { x: 1, y: 1, w: 3, d: 3 }, size: 500, churn: 0, district: 0, sites: [] };
     const props = propsOf(building);
     if (props.length > 1 && props.every((prop) => prop.kind === "tree" || prop.kind === "tall")) return { trees: props.length, city: { name: "t", days: 90, world: { w: 6, d: 6 }, roots: [], districts: [], buildings: [building], tallest: 20 } };
   }
@@ -362,7 +364,7 @@ test("below level 2 a tree is one box with no outline", async () => {
 });
 
 test("the highlight stays on the water of a narrow pond", async () => {
-  const building = (i: number): Building => ({ id: 0, root: "repo", path: `docs/p${i}.md`, name: `p${i}.md`, folder: "docs", rect: { x: 0, y: 0, w: 8, d: 8 }, footprint: { x: 5, y: 5, w: 3, d: 3 }, size: 500, churn: 0, district: 0 });
+  const building = (i: number): Building => ({ id: 0, root: "repo", path: `docs/p${i}.md`, name: `p${i}.md`, folder: "docs", rect: { x: 0, y: 0, w: 8, d: 8 }, footprint: { x: 5, y: 5, w: 3, d: 3 }, size: 500, churn: 0, district: 0, sites: [] });
   let i = 0;
   while (!propsOf(building(i)).some((prop) => prop.kind === "pond" && prop.w === 3)) i++;
   const { layoutOf, fitCamera } = await import("./citycamera.ts");
@@ -719,4 +721,152 @@ test("a picture moved for a new camera has its buildings where a fresh one puts 
     for (const side of ["x0", "y0", "x1", "y1"] as const) assert.ok(Math.abs(entry[side] - fresh[side]) <= 2, `${side} ${entry[side]} ${fresh[side]}`);
   }
   assert.ok(compared > 20, `${compared}`);
+});
+
+const worksite = (path: string, over: Partial<Site> = {}): Site => ({ root: "repo", path, change: "changed", phase: "building", size: 30000, taskId: "t1", goalId: "g", personaId: "d", ...over });
+const siteFacts = { live: () => true, reviewer: "g", verifying: () => true, outfit: () => "#123456" };
+const everyState = () => [
+  worksite("d0/f0.go"),
+  worksite("d1/new.go", { change: "added" }),
+  worksite("d2/f2.json", { change: "deleted" }),
+  worksite("d3/f3.html", { phase: "checking" }),
+  worksite("d4/f4.ts", { phase: "done" }),
+  worksite("d5/f5.go", { phase: "done", change: "deleted" }),
+  worksite("d6/new.go", { phase: "done", change: "added" }),
+  worksite("d0/f7.json", { personaId: "" }),
+].map((site) => ({ ...site, path: `app/${site.path}` }));
+
+const planned = (city: ReturnType<typeof layoutCity>) => new Map(city.buildings.filter((b) => b.sites.length > 0).map((b) => [b.id, sitePlanOf(b, siteFacts)]));
+
+test("the scene draws every plan at every zoom and quarter, moving, still and in a rough picture", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = layoutCity(wire(), everyState());
+  const plans = planned(city);
+  assert.equal(plans.size, 8);
+  for (const night of [true, false]) {
+    for (const quarter of [0, 1, 2, 3]) {
+      for (const k of [0.2, 1, 4, 12]) {
+        for (const [swing, rough] of [[3, false], [null, true]] as const) {
+          const layout = layoutOf(city, 1200, 800, { ...fitCamera(city, quarter), k });
+          const { context } = fakeContext();
+          const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, night), ratio: 2, lit: [], hover: 1, selected: 2, cars: [], plans, swing, rough };
+          renderOverlay(context, scene, renderCity(context, scene));
+        }
+      }
+    }
+  }
+});
+
+async function sitePaint(k: number, personaId: string) {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = layoutCity(wire(), [worksite("app/d0/f0.go", { personaId })]);
+  const { footprint } = city.buildings.find((b) => b.sites.length > 0)!;
+  const layout = layoutOf(city, 1200, 800, { ...fitCamera(city), k, x: footprint.x, y: footprint.y });
+  const used = { fills: new Set<string>(), strokes: new Set<string>() };
+  const { context } = fakeContext();
+  const watched = new Proxy(context, {
+    set: (target, name, value) => (name === "fillStyle" ? used.fills.add(String(value)) : name === "strokeStyle" && used.strokes.add(String(value)), Reflect.set(target, name, value)),
+  });
+  const plans = new Map(city.buildings.filter((b) => b.sites.length > 0).map((b) => [b.id, sitePlanOf(b, siteFacts)]));
+  const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans, swing: null };
+  renderOverlay(watched, scene, renderCity(watched, scene));
+  return { ...used, lift: layout.lift };
+}
+
+test("close up a site has its crane, and below a 12 px crane only a roof in the outfit's colour", async () => {
+  const near = await sitePaint(6, "");
+  assert.ok(near.lift * 11 >= 12, `${near.lift}`);
+  assert.ok(near.strokes.has("#d68a00"));
+  assert.ok(!near.fills.has(lighten(FENCE_YELLOW, 0.24)));
+  const far = await sitePaint(0.3, "d");
+  assert.ok(far.lift * 11 < 12, `${far.lift}`);
+  assert.ok(!far.strokes.has("#d68a00"));
+  assert.ok(far.fills.has(lighten("#123456", 0.24)));
+  assert.ok((await sitePaint(0.3, "")).fills.has(lighten(FENCE_YELLOW, 0.24)));
+});
+
+const want = (building: number, x: number, over: Partial<FaceWant> = {}): FaceWant => ({ building, persona: "d", inspector: "", task: "t1", since: "1", x, y: 300, ...over });
+const overlapping = (faces: PlacedFace[]) => faces.some((a, i) => faces.slice(i + 1).some((b) => a.left < b.left + b.size && b.left < a.left + a.size && a.top < b.top + b.size && b.top < a.top + a.size));
+
+test("faces of one person on one task that would cover each other become one, on the newest", () => {
+  const faces = placeFaces([want(1, 100), want(2, 110, { since: "2" }), want(3, 500)], 40, []);
+  assert.deepEqual(faces.map((face) => face.building), [2, 3]);
+});
+
+test("faces of different people move apart, both showing, no further than a face's width with its card", () => {
+  for (const apart of [0, 3, 20]) {
+    const faces = placeFaces([want(1, 100), want(2, 100 + apart, { persona: "g", since: "2" })], 40, []);
+    assert.equal(faces.length, 2, `${apart} px apart`);
+    assert.ok(!overlapping(faces));
+    const older = faces[1];
+    assert.ok(older.building === 1 && Math.hypot(older.left - 3 - (100 - 24), older.top - 3 - (300 - 8 - 48)) <= 48, JSON.stringify(faces));
+  }
+});
+
+test("a face with no room within a face's width is left out, the older one", () => {
+  const faces = placeFaces([want(1, 100), want(2, 100, { persona: "g", since: "5" }), want(3, 100, { persona: "r", since: "4" }), want(4, 100, { persona: "j", since: "3" }), want(5, 100, { persona: "e", since: "0" })], 40, []);
+  assert.ok(!overlapping(faces));
+  assert.deepEqual(faces.map((face) => face.building), [2, 3, 4, 1]);
+});
+
+test("the inspector stands beside the builder, a site with no one has no face and a reader is not covered", () => {
+  const [builder, inspector] = placeFaces([want(1, 100, { inspector: "r" })], 40, []);
+  assert.deepEqual([builder.wear, inspector.wear, inspector.persona, inspector.top], ["builder", "inspector", "r", builder.top]);
+  assert.ok(inspector.left >= builder.left + 40);
+  assert.deepEqual(placeFaces([want(1, 100, { persona: "" })], 40, []), []);
+  const reader = { left: 88, top: 260, right: 112, bottom: 284 };
+  const [face] = placeFaces([want(1, 100)], 40, [reader]);
+  assert.ok(face === undefined || face.left >= reader.right || face.left + 40 <= reader.left || face.top + 40 <= reader.top, JSON.stringify(face));
+});
+
+test("a point on a face is its building and a point off it is nothing", () => {
+  const faces = placeFaces([want(7, 100)], 40, []);
+  assert.equal(faceUnder(faces, faces[0].left + 5, faces[0].top + 5), 7);
+  assert.equal(faceUnder(faces, faces[0].left - 20, faces[0].top + 5), null);
+});
+
+test("a face's size follows the zoom between 30 and 56 px", () => {
+  assert.deepEqual([faceSize(0.5), faceSize(6), faceSize(20)], [30, 42, 56]);
+});
+
+test("a site's face wears a hard hat in place of a head piece, and the inspector a white one and a clipboard", () => {
+  const look = { skin: "#e8c9ae", hair: "#35261f", style: "long", shirt: "#8a2a2e", acc: [] as string[] };
+  const builder = siteBust({ ...look, acc: ["tophat"] }, "builder");
+  assert.deepEqual(builder, siteBust(look, "builder"));
+  assert.ok(builder[0].includes("#ffcc2e") && builder[2].every((cell) => cell !== null));
+  const inspector = siteBust(look, "inspector");
+  assert.ok(inspector[0].includes("#f4f6fb") && !inspector[0].includes("#ffcc2e"));
+  assert.ok(inspector.flat().includes("#9a6433") && !builder.flat().includes("#9a6433"));
+});
+
+test("a crane swings there and back in 12 seconds from its own start, and stands still without a clock", () => {
+  const city = layoutCity(wire(), [worksite("app/d0/f0.go"), worksite("app/d1/f1.md")]);
+  const [a, b] = city.buildings.filter((building) => building.sites.length > 0);
+  assert.equal(craneAngle(a, null), craneAngle(a, null));
+  assert.notEqual(craneAngle(a, null), craneAngle(b, null));
+  assert.notEqual(craneAngle(a, 2), craneAngle(a, 5));
+  assert.ok(Math.abs(craneAngle(a, 2) - craneAngle(a, 14)) < 1e-9);
+});
+
+test("at night close up a car that nothing stands in front of keeps its lamps unpainted", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = layoutCity(wire([["a.go", 100, 0]]));
+  const layout = layoutOf(city, 1200, 800, fitCamera(city));
+  const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, true), ratio: 2, lit: [], hover: null, selected: null, cars: [] as ReturnType<typeof carsAt>, rough: true };
+  const frame = renderCity(fakeContext().context, scene);
+  const { rect } = city.buildings[0];
+  const y = rect.y + rect.d / 2;
+  const car: ReturnType<typeof carsAt>[number] = { x0: rect.x - 4, y0: y, x1: rect.x - 3, y1: y + 0.6, ahead: [1, 0], warm: false, tone: 0 };
+  const faint: number[] = [];
+  const { context } = fakeContext();
+  const watched = new Proxy(context, { get: (target, name) => (name === "fill" ? () => void (Number(Reflect.get(target, "globalAlpha") ?? 1) < 1 && faint.push(1)) : Reflect.get(target, name)) });
+  renderOverlay(watched, { ...scene, cars: [car] }, frame);
+  assert.ok(layout.scale >= 2, `${layout.scale}`);
+  assert.equal(faint.length, 0);
 });

@@ -1,5 +1,6 @@
 import { GROUND, SQUASH_RATIO, type Building, type City } from "./citymodel.ts";
 import { propsOf, shapeOf, type Prop } from "./cityshape.ts";
+import { siteCeiling } from "./citysitedraw.ts";
 
 export type Box = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number };
 export type Item = { box: Box; kind: "pad" | "building" | "prop"; building: Building; prop: Prop | null };
@@ -18,8 +19,10 @@ export function itemsOf(city: City): Item[] {
   for (const building of city.buildings) {
     const { rect, footprint } = building;
     items.push({ box: { x0: rect.x, y0: rect.y, x1: rect.x + rect.w, y1: rect.y + rect.d, z0: 0, z1: GROUND }, kind: "pad", building, prop: null });
-    items.push({ box: { x0: footprint.x, y0: footprint.y, x1: footprint.x + footprint.w, y1: footprint.y + footprint.d, z0: GROUND, z1: shapeOf(building).top }, kind: "building", building, prop: null });
-    for (const prop of city.bare ? [] : propsOf(building)) items.push({ box: { x0: prop.x, y0: prop.y, x1: prop.x + prop.w, y1: prop.y + prop.d, z0: GROUND, z1: GROUND + PROP_HEIGHT[prop.kind] }, kind: "prop", building, prop });
+    const sited = building.sites.length > 0;
+    const held = sited ? rect : footprint;
+    items.push({ box: { x0: held.x, y0: held.y, x1: held.x + held.w, y1: held.y + held.d, z0: GROUND, z1: sited ? siteCeiling(building) : shapeOf(building).top }, kind: "building", building, prop: null });
+    for (const prop of city.bare || sited ? [] : propsOf(building)) items.push({ box: { x0: prop.x, y0: prop.y, x1: prop.x + prop.w, y1: prop.y + prop.d, z0: GROUND, z1: GROUND + PROP_HEIGHT[prop.kind] }, kind: "prop", building, prop });
   }
   memo.set(city, items);
   return items;

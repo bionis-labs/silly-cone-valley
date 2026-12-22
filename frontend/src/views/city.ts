@@ -1,5 +1,5 @@
 import { fetchCity, fetchCityWork, messageOf } from "../api.ts";
-import { bustUrl } from "../bust.ts";
+import { bustUrl, type BustCells } from "../bust.ts";
 import { airMoves, airOf, skyColoursOf } from "../cityair.ts";
 import { drawSky } from "../cityairdraw.ts";
 import { blimpAt, blimpUnder, placeBlimp, workOf, type Blimp, type FlownGoal } from "../cityblimp.ts";
@@ -8,6 +8,7 @@ import { anchorOf, movedFrame, pickAt, readPalette, renderCity, renderOverlay, t
 import { carCount, carsAt, lanesOf, type Car } from "../citylife.ts";
 import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
 import { layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type CityWire, type Lit } from "../citymodel.ts";
+import { drawFaces, faceAnchor, faceSize, faceUnder, isFar, leadSite, placeFaces, siteBust, sitePlanOf, type Area, type FaceWant, type PlacedFace, type SiteFacts, type SitePlan } from "../citysitedraw.ts";
 import { buildingRows, siteLine, sitePeople, type CityWork, type Site } from "../citysites.ts";
 import { followCityWork, needsRescan } from "../citywork.ts";
 import { h } from "../dom.ts";
@@ -15,7 +16,7 @@ import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
 import { skyDueIn } from "../floorsky.ts";
 import { tintOf } from "../floortint.ts";
 import { conditionsOf, outsideOf } from "../floorweather.ts";
-import { dateTime, tabTitle, visible } from "../format.ts";
+import { dateTime, isActive, tabTitle, visible } from "../format.ts";
 import type { AnyEvent } from "../events.ts";
 import { lookOfPersona, showPack } from "../pack.ts";
 import { motionAllowed, nightOn, sitePrefs } from "../prefs.ts";
@@ -108,13 +109,44 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let work: { goals: FlownGoal[]; working: number } = { goals: [], working: 0 };
   let blimp: Blimp | null = null;
   let pointer: [number, number] | null = null;
+  let plans: ReadonlyMap<number, SitePlan> = new Map();
+  let plansShown = "[]";
+  let faces: PlacedFace[] = [];
+  const busts = new Map<string, BustCells>();
 
   const night = () => nightOn(sitePrefs.get().theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
   const motion = () => motionAllowed(sitePrefs.get().motion, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   const outside = () => outsideOf(store.weather);
 
-  const animates = () => city !== null && !stage.hidden && !document.hidden && motion() && (lanesOf(city).length > 0 || work.goals.length > 0 || airMoves(outside()?.kind));
+  const swinging = () => layout !== null && !isFar(layout.lift) && [...plans.values()].some((plan) => plan.crane === "swinging");
+
+  const animates = () => city !== null && !stage.hidden && !document.hidden && motion() && (lanesOf(city).length > 0 || work.goals.length > 0 || airMoves(outside()?.kind) || swinging());
+
+  const lookFor = (personaId: string) => lookOfPersona(showPack, store.bustOf(personaId));
+
+  function plansOf(of: City): Map<number, SitePlan> {
+    const facts: SiteFacts = {
+      live: (taskId) => {
+        const run = store.runById(store.taskById(taskId)?.run_id ?? "");
+        return run !== undefined && isActive(run);
+      },
+      reviewer: store.roster.find((persona) => persona.role === "reviewer")?.id ?? "",
+      verifying: (taskId) => store.taskById(taskId)?.state === "verifying",
+      outfit: (personaId) => lookFor(personaId).shirt,
+    };
+    return new Map(of.buildings.filter((building) => building.sites.length > 0).map((building) => [building.id, sitePlanOf(building, facts)]));
+  }
+
+  function bustOfFace({ persona, wear }: PlacedFace): BustCells {
+    const look = lookFor(persona);
+    const key = `${wear}${JSON.stringify(look)}`;
+    const cells = busts.get(key) ?? siteBust(look, wear);
+    busts.set(key, cells);
+    return cells;
+  }
+
+  const under = (x: number, y: number): number | null => faceUnder(faces, x, y) ?? pickAt(picks, x, y);
 
   function watchSky() {
     window.clearTimeout(skyWake);
@@ -127,10 +159,12 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function onBlimp(): string | null {
     const at = gesture?.moved ? null : pointer;
-    const hit = at !== null && blimp !== null && blimpUnder(blimp, ...at) ? blimp.goal.id : null;
-    if ((hit !== null) === (canvas.getAttribute("data-hand") === "on")) return hit;
-    canvas.style.cursor = hit === null ? "" : "pointer";
-    if (hit === null) {
+    const face = at !== null && faceUnder(faces, ...at) !== null;
+    const hit = !face && at !== null && blimp !== null && blimpUnder(blimp, ...at) ? blimp.goal.id : null;
+    const hand = face || hit !== null;
+    if (hand === (canvas.getAttribute("data-hand") === "on")) return hit;
+    canvas.style.cursor = hand ? "pointer" : "";
+    if (!hand) {
       canvas.removeAttribute("data-hand");
       canvas.removeAttribute("data-hand-state");
     } else {
@@ -208,8 +242,12 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const rough = turning || slide !== null;
     const conditions = conditionsOf(outside(), Date.now(), motion());
     const air = airOf(conditions, Date.now() / 1000, motion());
-    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough, air, blimp };
-    const key = [size.w, size.h, size.ratio, camera.r, rough, air.snowy, lit.map((entry) => entry.building).join(",")].join("|");
+    plans = plansOf(view);
+    plansShown = JSON.stringify([...plans]);
+    const swing = motion() && !document.hidden ? performance.now() / 1000 : null;
+    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough, air, blimp, plans, swing };
+    const standing = JSON.stringify([...plans].map(([id, plan]) => [id, plan.scaffold, plan.fence, plan.frame, plan.flag, plan.crane === "none", plan.van]));
+    const key = [size.w, size.h, size.ratio, camera.r, rough, air.snowy, lit.map((entry) => entry.building).join(","), standing].join("|");
     const same = built !== null && key === stillKey && palette === stillPalette;
     const moved = drawnAt !== null && (drawnAt.cam.x !== camera.x || drawnAt.cam.y !== camera.y || drawnAt.cam.k !== camera.k);
     const stale = same && moved && moving !== 0;
@@ -257,6 +295,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     };
     const cars = animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [];
     renderOverlay(canvasContext, { ...base, cars: stale ? cars.filter(onPicture) : cars }, stale ? movedFrame(built, drawnAt, layout) : built);
+    const readers: Area[] = [];
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];
@@ -264,7 +303,18 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       const [x, y] = anchorOf(layout, building);
       canvasContext.imageSmoothingEnabled = false;
       canvasContext.drawImage(image, Math.round(x) - 12, Math.round(y) - 46, 24, 24);
+      readers.push({ left: Math.round(x) - 12, top: Math.round(y) - 46, right: Math.round(x) + 12, bottom: Math.round(y) - 22 });
     }
+    const headSize = faceSize(at.scale);
+    const wants: FaceWant[] = [...plans].map(([id, plan]) => {
+      const building = view.buildings[id];
+      const task = leadSite(building.sites).taskId;
+      const [x, y] = faceAnchor(at, building, plan, headSize);
+      return { building: id, persona: plan.faces[0] ?? "", inspector: plan.inspector, task, since: store.taskById(task)?.state_since ?? "", x, y };
+    });
+    faces = placeFaces(wants, headSize, readers);
+    drawFaces(canvasContext, faces, bustOfFace, size.ratio);
+    onBlimp();
     placePopup();
   }
 
@@ -291,7 +341,9 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const building = shownBuilding();
     popup.hidden = building === null || mode !== "map";
     if (building === null || city === null || layout === null) return;
-    const [x, y] = anchorOf(layout, building);
+    const [x, y] = anchorOf(layout, building, plans.get(building.id));
+    const own = faces.filter((face) => face.building === building.id);
+    const head = Math.min(y - 40, ...own.map((face) => face.top - 11));
     popup.replaceChildren(
       h("p", { class: "city-popup-name" }, h("bdi", {}, visible(building.name))),
       h("p", { class: "mono city-popup-path" }, h("bdi", {}, visible(pathOf(building)))),
@@ -301,7 +353,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const width = popup.offsetWidth || 240;
     const height = popup.offsetHeight || 80;
     popup.style.left = `${Math.max(8, Math.min(size.w - width - 8, x - width / 2))}px`;
-    popup.style.top = `${Math.max(8, Math.min(size.h - height - 8, y - height - 40))}px`;
+    const below = own.length > 0 && head - height < 8;
+    popup.style.top = `${Math.max(8, Math.min(size.h - height - 8, below ? Math.max(...own.map((face) => face.top + face.size + 11)) : head - height))}px`;
   }
 
   function setCamera(next: CityCamera) {
@@ -410,7 +463,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       }
       if (city === null || moving !== 0 || motionRun !== null) return;
       const [x, y] = point(event);
-      const next = pickAt(picks, x, y);
+      const next = under(x, y);
       if (next !== hover) {
         hover = next;
         schedule();
@@ -456,7 +509,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       settle();
       paint();
       const [x, y] = point(event);
-      const picked = pickAt(picks, x, y);
+      const picked = under(x, y);
       select(picked);
       if (picked !== null) openFile(picked, canvas);
     }
@@ -579,6 +632,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     moving = 0;
     built = null;
     picks = [];
+    faces = [];
     lit = [];
     hover = null;
     whoShown = peopleNow();
@@ -740,6 +794,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (!couldAsk && store.can("snapshot.city_work")) asker.poke();
     if (!mayHear()) heard();
     couldAsk = store.can("snapshot.city_work");
+    if (city !== null && JSON.stringify([...plansOf(city)]) !== plansShown) schedule();
     const who = peopleNow();
     if (who !== whoShown && city !== null) {
       whoShown = who;

@@ -1521,3 +1521,110 @@ test("scan again that finishes during a press leaves the city where it is under 
   assert.ok(folderNames(town).includes("repo/d3"));
   town.leave();
 });
+
+async function onSite(over: Record<string, unknown> = {}, run: string | null = "live", motionOff = false) {
+  const town = await sites(workOn("a"));
+  town.leave();
+  Object.assign(page.fake, { hidden: false });
+  reduced = motionOff;
+  workAnswer = workOn("a", sited("a.go", over));
+  const store = new Store();
+  store.setCapabilities(["snapshot.city_work"]);
+  store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }, { id: "g", name: "Gilfoyle", role: "reviewer" }] as never);
+  const ran = (state: string | null) => Object.assign(store, { desk: { runs: state === null ? [] : [{ id: "r1", persona_id: "d", state }] } });
+  ran(run);
+  Object.assign(store, { board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] } });
+  const built = await city(hamlet, store);
+  pass(200);
+  const faces = () => built.lastPicture().filter((call) => call.name === "roundRect" && call.args[4] === 4).map((call) => call.args as number[]);
+  return {
+    ...built,
+    store,
+    ran,
+    faces,
+    popup: () => built.host.find("div").find((node) => node.className === "city-popup")!,
+    leave: () => {
+      built.leave();
+      Object.assign(page.fake, { hidden: true });
+      reduced = false;
+      workAnswer = { status: 200, body: { project: "p", roots: [] } };
+    },
+  };
+}
+
+test("a crane whose task has a run going keeps the frames coming at no more than 30 a second", async () => {
+  const town = await onSite();
+  const frames = frameCount(town);
+  assert.ok(frames > 20 && frames <= 31, `${frames}`);
+  town.leave();
+});
+
+for (const [what, over, run, motionOff] of [
+  ["no run", {}, null, false],
+  ["a stopped run", {}, "ended", false],
+  ["work being checked", { phase: "checking" }, "live", false],
+  ["motion off", {}, "live", true],
+] as const) {
+  test(`a site with ${what} asks for no frame`, async () => {
+    const town = await onSite(over, run, motionOff);
+    assert.equal(town.faces().length, 1);
+    assert.equal(frameCount(town), 0);
+    assert.equal(frames.size, 0);
+    town.leave();
+  });
+}
+
+test("a crane asks for no frame on the list or on a hidden page", async () => {
+  const town = await onSite();
+  button(town, "Show the list").click();
+  pass(100);
+  assert.equal(frameCount(town), 0);
+  button(town, "Show the map").click();
+  hide();
+  pass(100);
+  assert.equal(frameCount(town), 0);
+  town.leave();
+});
+
+test("a run that starts sets the crane going and one that ends stops it", async () => {
+  const town = await onSite({}, null);
+  town.ran("live");
+  town.store.setPersonas([...town.store.roster]);
+  pass(100);
+  assert.ok(frameCount(town) > 20);
+  town.ran("ended");
+  town.store.setPersonas([...town.store.roster]);
+  pass(100);
+  assert.equal(frameCount(town), 0);
+  town.leave();
+});
+
+test("a face shows its building's popup over itself, takes the hand, and a click on it is a click on the building", async () => {
+  const town = await onSite({}, "live", true);
+  const [[left, top, size]] = town.faces();
+  const at = { clientX: left + size / 2, clientY: top + size / 2, button: 0, pointerId: 1, ctrlKey: false };
+  town.shown.fire("pointermove", at);
+  pass(48);
+  assert.equal(town.shown.getAttribute("data-hand"), "on");
+  assert.equal(town.popup().hidden, false);
+  assert.equal(town.popup().find("p").at(-1)!.textContent, "Dinesh is changing this");
+  const box = Number.parseFloat(town.popup().style.top);
+  assert.ok(top >= 0 && (box + 80 <= top || box >= top + size), `${box} ${top} ${size}`);
+  town.shown.fire("pointerdown", at);
+  town.shown.fire("pointerup", at);
+  await page.settle();
+  assert.deepEqual(town.opened(), ["a.go"]);
+  town.shown.fire("pointermove", { ...at, clientX: 20, clientY: 20 });
+  assert.equal(town.shown.getAttribute("data-hand"), null);
+  town.leave();
+});
+
+test("the reviewer stands beside the builder only while the task is being verified", async () => {
+  const town = await onSite({ phase: "checking" }, "live", true);
+  assert.equal(town.faces().length, 1);
+  Object.assign(town.store, { board: { as_of_seq: 2, projects: [], tasks: [{ id: "t1", project_id: "p", state: "verifying", run_id: "r1" }] } });
+  town.store.setPersonas([...town.store.roster]);
+  pass(100);
+  assert.equal(town.faces().length, 2);
+  town.leave();
+});

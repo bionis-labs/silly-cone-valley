@@ -7,6 +7,7 @@ import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
 import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
 import { hash32, mixed, shapeOf, type Prop, type Tone } from "./cityshape.ts";
+import { armBounds, drawArm, drawSite, isFar, mastOf, roofOf, type Pen, type SitePlan } from "./citysitedraw.ts";
 import { darken, lighten, mix, rgba } from "./colour.ts";
 import { visible } from "./format.ts";
 import { drawPixelText, textHeight, textWidth } from "./pixeltext.ts";
@@ -34,7 +35,7 @@ export type Face = { points: [number, number][] };
 export type Pick = { building: number; faces: Face[]; depth: number };
 export type Visible = { index: number; x0: number; y0: number; x1: number; y1: number };
 export type Frame = { picks: Pick[]; visible: Visible[]; quarter: number };
-export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean; air?: Air; blimp?: Blimp | null };
+export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean; air?: Air; blimp?: Blimp | null; plans?: ReadonlyMap<number, SitePlan>; swing?: number | null };
 
 const FACADES = ["#8d7fb0", "#b57a66", "#7291b8", "#c2a184", "#6fa59b", "#a56f8a", "#8c93a8", "#d0b487"];
 const CROWDED_PROPS = 2000;
@@ -205,7 +206,7 @@ function drawBox(ctx: CanvasRenderingContext2D, g: Geo, x0: number, y0: number, 
   quad(ctx, style.tri.top, style.stroke, g.px(x0, y0, z1), g.px(x1, y0, z1), g.px(x1, y1, z1), g.px(x0, y1, z1));
 }
 
-export const anchorOf = (layout: CityLayout, b: Building): [number, number] => project(layout, b.footprint.x + b.footprint.w / 2, b.footprint.y + b.footprint.d / 2, shapeOf(b).top);
+export const anchorOf = (layout: CityLayout, b: Building, plan?: SitePlan): [number, number] => project(layout, b.footprint.x + b.footprint.w / 2, b.footprint.y + b.footprint.d / 2, roofOf(b, plan));
 
 function drawSlab(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
   const { city, palette, layout } = scene;
@@ -279,13 +280,25 @@ function levelOf(scale: number): 0 | 1 | 2 {
 }
 
 function signOf(g: Geo, scene: Scene, building: Building): SignBox | null {
-  if (scene.rough || !signsOf(scene.city).includes(building.id)) return null;
+  if (scene.rough || scene.plans?.get(building.id)?.frame || !signsOf(scene.city).includes(building.id)) return null;
   const face = signFace(shapeOf(building), g.s, g.c);
   return face === null ? null : signBox(g.px, g.ratio, face, visible(building.name));
 }
 
 function boardsOf(g: Geo, scene: Scene): SignBox[] {
   return scene.rough ? [] : signsOf(scene.city).flatMap((id) => signOf(g, scene, scene.city.buildings[id]) ?? []);
+}
+
+function penOf(ctx: CanvasRenderingContext2D, g: Geo, palette: Palette): Pen {
+  return {
+    ctx,
+    px: g.px,
+    s: g.s,
+    c: g.c,
+    lift: g.lift,
+    night: palette.night,
+    box: (colour, x0, y0, x1, y1, z0, z1) => drawBox(ctx, g, x0, y0, x1, y1, z0, z1, { tri: triOf(colour, palette.night), stroke: true, windows: null, lit: false, window: palette.window, seed: 0 }),
+  };
 }
 
 function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: Item, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
@@ -302,15 +315,20 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
   if (item.kind === "building") {
     const shape = shapeOf(item.building);
     const lit = litSet.has(item.building.id);
-    for (const part of shape.parts) {
-      const tri = colours[part.tone];
-      const windows = part.windows && !scene.rough && (level === 2 || palette.night) ? shareLit(item.building.churn) : null;
-      drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows, lit, window: palette.window, seed: shape.seed });
-      if (scene.air?.snowy) drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z1, part.z1 + SNOW_DEPTH, { tri: triOf(palette.night ? "#9fabc9" : "#eef3fb", palette.night), stroke: false, windows: null, lit: false, window: palette.window, seed: 0 });
-    }
-    const sign = signOf(g, scene, item.building);
-    if (sign !== null) drawSign(ctx, sign, g.ratio, palette.night, shape.seed);
-    return;
+    const standing = (roof: string | null) => {
+      const marked = roof === null ? null : triOf(roof, palette.night);
+      for (const part of shape.parts) {
+        const tri = marked === null ? colours[part.tone] : part.tone === "roof" ? marked : { ...colours[part.tone], top: marked.top };
+        const windows = part.windows && !scene.rough && (level === 2 || palette.night) ? shareLit(item.building.churn) : null;
+        drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows, lit, window: palette.window, seed: shape.seed });
+        if (scene.air?.snowy && marked === null) drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z1, part.z1 + SNOW_DEPTH, { tri: triOf(palette.night ? "#9fabc9" : "#eef3fb", palette.night), stroke: false, windows: null, lit: false, window: palette.window, seed: 0 });
+      }
+      const sign = signOf(g, scene, item.building);
+      if (sign !== null) drawSign(ctx, sign, g.ratio, palette.night, shape.seed);
+    };
+    const plan = scene.plans?.get(item.building.id);
+    if (plan === undefined) return standing(null);
+    return drawSite(penOf(ctx, g, palette), item.building, plan, isFar(g.lift), standing);
   }
   const prop = item.prop!;
   const plain = { stroke, windows: null, lit: false, window: palette.window, seed: 0 };
@@ -412,7 +430,7 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
     if (x1 < -pad || x0 > layout.w + pad || y1 < -pad || y0 > layout.h + pad) continue;
     paintItem(ctx, g, scene, item, level, litSet);
     visible.push({ index, x0, y0, x1, y1 });
-    if (item.kind === "building") picks.push({ building: item.building.id, faces: pickFaces(g, item.building, item.box.z1), depth: picks.length });
+    if (item.kind === "building") picks.push({ building: item.building.id, faces: pickFaces(g, item.building, roofOf(item.building, scene.plans?.get(item.building.id))), depth: picks.length });
   }
   return { picks, visible, quarter };
 }
@@ -464,10 +482,53 @@ export function movedFrame(frame: Frame, from: CityLayout, to: CityLayout): Fram
   return { ...frame, visible: frame.visible.map((entry) => ({ index: entry.index, x0: entry.x0 * grown + dx, y0: entry.y0 * grown + dy, x1: entry.x1 * grown + dx, y1: entry.y1 * grown + dy })) };
 }
 
+function touching(g: Geo, a: Box, b: Box): boolean {
+  const corners = (box: Box) => [box.x0, box.x1].flatMap((x) => [box.y0, box.y1].flatMap((y) => [box.z0, box.z1].map((z) => g.px(x, y, z))));
+  const [p, q] = [corners(a), corners(b)];
+  return ([[1, 0], [-g.c * SQUASH_RATIO, -g.s], [g.s * SQUASH_RATIO, -g.c]] as const).every(([nx, ny]) => {
+    const [mine, theirs] = [p, q].map((points) => points.map(([x, y]) => x * nx + y * ny));
+    return Math.min(...mine) < Math.max(...theirs) && Math.min(...theirs) < Math.max(...mine);
+  });
+}
+
+const solidOf = ({ box, kind, building }: Item): Box => {
+  if (kind !== "building" || building.sites.length === 0) return box;
+  const { x, y, w, d } = building.footprint;
+  return { x0: x, y0: y, x1: x + w, y1: y + d, z0: box.z0, z1: shapeOf(building).top };
+};
+
+function repaintOver(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: Frame, level: 0 | 1 | 2, litSet: ReadonlySet<number>, [left, top, right, bottom]: [number, number, number, number], inFront: (item: Item) => boolean) {
+  const items = itemsOf(scene.city);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, right - left, bottom - top);
+  ctx.clip();
+  for (const entry of frame.visible) {
+    if (entry.x1 < left || entry.x0 > right || entry.y1 < top || entry.y0 > bottom) continue;
+    const item = items[entry.index];
+    if (inFront(item)) paintItem(ctx, g, scene, item, level, litSet);
+  }
+  ctx.restore();
+}
+
+function drawCranes(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: Frame, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
+  if (scene.plans === undefined || isFar(g.lift)) return;
+  const pen = penOf(ctx, g, scene.palette);
+  for (const [id, plan] of scene.plans) {
+    if (plan.crane === "none") continue;
+    const b = scene.city.buildings[id];
+    const bounds = armBounds(pen, b, plan);
+    if (bounds[2] < 0 || bounds[0] > scene.layout.w || bounds[3] < 0 || bounds[1] > scene.layout.h) continue;
+    drawArm(pen, b, plan, scene.swing ?? null);
+    const at = mastOf(b, plan, g.s, g.c);
+    const column: Box = { x0: at.x - 0.5, y0: at.y - 0.5, x1: at.x + 0.5, y1: at.y + 0.5, z0: GROUND, z1: at.top };
+    repaintOver(ctx, g, scene, frame, level, litSet, bounds, (item) => item.kind === "building" && item.building.id !== id && solidOf(item).z1 > at.top && behind(column, solidOf(item), frame.quarter) < 0);
+  }
+}
+
 export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame: Frame) {
   const { city, layout, palette } = scene;
   const g = geoOf(layout, scene.ratio);
-  const items = itemsOf(city);
   const level = levelOf(layout.scale);
   const litSet = new Set(scene.lit.map((entry) => entry.building));
   ctx.lineJoin = "round";
@@ -484,16 +545,13 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     if (overCity) continue;
     const reach = palette.night ? HEADLIGHT_REACH + 1 : 1;
     const [left, top, right, bottom] = [bx0 - reach, by0 - reach, bx1 + reach, by1 + reach];
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(left, top, right - left, bottom - top);
-    ctx.clip();
-    for (const entry of frame.visible) {
-      if (entry.x1 < left || entry.x0 > right || entry.y1 < top || entry.y0 > bottom) continue;
-      const item = items[entry.index];
-      if (behind(box, item.box, frame.quarter) < 0) paintItem(ctx, g, scene, item, level, litSet);
-    }
-    ctx.restore();
+    let covered = false;
+    repaintOver(ctx, g, scene, frame, level, litSet, [left, top, right, bottom], (item) => {
+      if (behind(box, item.box, frame.quarter) >= 0) return false;
+      covered ||= touching(g, box, solidOf(item));
+      return true;
+    });
+    if (!covered) continue;
     ctx.save();
     for (const board of boards) {
       if (board.left > right || board.left + board.wide < left || board.top > bottom || board.top + board.tall < top) continue;
@@ -507,6 +565,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     ctx.globalAlpha = 1;
     ctx.restore();
   }
+  drawCranes(ctx, g, scene, frame, level, litSet);
   const blimp = scene.blimp;
   if (blimp) {
     const own = { ...g, px: blimp.px };
@@ -540,7 +599,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
 function outline(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, id: number) {
   const b = scene.city.buildings[id];
   const { x, y, w, d } = b.footprint;
-  const top = shapeOf(b).top;
+  const top = roofOf(b, scene.plans?.get(id));
   const corners: [number, number][] = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
   ctx.strokeStyle = scene.palette.text;
   ctx.lineWidth = 2;
