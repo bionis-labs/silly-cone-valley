@@ -276,7 +276,7 @@ func (s *Service) specFor(ctx context.Context, a *actor, r domain.Run, resume bo
 			spec.Prompt += "\n\n" + domain.ConversationGuidance
 		}
 		if spec.Chrome {
-			spec.Prompt += "\n\n" + domain.ChromeGuidance
+			spec.Prompt += "\n\n" + domain.ChromeGuidance(task.Gateway)
 		}
 		spec.AddDirs = slices.Compact(slices.DeleteFunc(append(slices.Clone(task.AddDirs), a.skillsDir, a.knowledgeDir), func(dir string) bool { return dir == "" }))
 		spec.Excludes = task.Excludes

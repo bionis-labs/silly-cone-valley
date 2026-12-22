@@ -28,10 +28,10 @@ func requireChrome(t *testing.T, spec run.SessionSpec, allowed bool) {
 	t.Helper()
 	require.Equal(t, allowed, spec.Chrome)
 	if allowed {
-		require.Contains(t, spec.Prompt, "\n\n"+domain.ChromeGuidance)
+		require.Contains(t, spec.Prompt, "\n\n"+domain.ChromeGuidance(nil))
 		return
 	}
-	require.NotContains(t, spec.Prompt, domain.ChromeGuidance)
+	require.NotContains(t, spec.Prompt, domain.ChromeGuidance(nil))
 }
 
 func TestStartIn_ARegularSessionUsesChromeWhenThePersonasValueOrTheSettingForEveryoneSaysSo(t *testing.T) {
@@ -181,4 +181,16 @@ func TestResume_APersonaSentHomeWhileTheStartWaitsItsTurnIsNotResumed(t *testing
 
 	require.Error(t, err)
 	require.False(t, r.rt.last().spec.Resume, "no session was started again")
+}
+
+func TestStartIn_ChromeGuidanceFollowsTheRunsGateway(t *testing.T) {
+	gateway := []string{domain.GatewayToolPrefix + "owner_share"}
+	r := newRigWith(t, chromeSettings(true))
+	req := regularTaskRequest()
+	req.Task.Gateway = gateway
+
+	_, err := r.svc.StartIn(t.Context(), req)
+
+	require.NoError(t, err)
+	require.Contains(t, r.rt.last().spec.Prompt, "\n\n"+domain.ChromeGuidance(gateway))
 }

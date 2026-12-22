@@ -79,8 +79,9 @@ func (t BreakerTrip) RefusalText() string {
 }
 
 type callKey struct {
-	tool string
-	hash string
+	tool  string
+	hash  string
+	looks bool
 }
 
 type pendingCall struct {
@@ -122,18 +123,19 @@ func (w BreakerWatch) expect(id string, call pendingCall) BreakerWatch {
 }
 
 func (w BreakerWatch) requested(e ToolRequested) (BreakerWatch, BreakerTrip) {
-	key := callKey{e.Tool, loopHash(e)}
+	key := callKey{tool: e.Tool, hash: loopHash(e), looks: looksInChrome(e.Tool, e.Input)}
 	if e.Verdict == VerdictDeny {
 		return w.expect(e.ToolUseID, pendingCall{key: key}), BreakerTrip{}
 	}
 	if strings.HasPrefix(e.Tool, GatewayToolPrefix) {
 		return w.expect(e.ToolUseID, pendingCall{key: key}), BreakerTrip{}
 	}
-	if changesWorkspace(e.Tool) {
-		w.calls = maps.Clone(w.calls)
+	w.calls = maps.Clone(w.calls)
+	switch {
+	case changesWorkspace(e.Tool):
 		maps.DeleteFunc(w.calls, func(k callKey, _ int) bool { return !changesWorkspace(k.tool) })
-	} else {
-		w.calls = maps.Clone(w.calls)
+	case isChromeTool(e.Tool) && !key.looks:
+		maps.DeleteFunc(w.calls, func(k callKey, _ int) bool { return k.looks })
 	}
 	if w.calls == nil {
 		w.calls = map[callKey]int{}
@@ -197,7 +199,7 @@ func loopHash(e ToolRequested) string {
 func changesWorkspace(tool string) bool { return tool == ToolEdit || tool == ToolWrite }
 
 func loopLimits(tool string) (steerAt, stopAt int) {
-	if tool == ToolRead || tool == ToolGrep || tool == ToolGlob {
+	if tool == ToolRead || tool == ToolGrep || tool == ToolGlob || isChromeTool(tool) {
 		return LoopSteerAfter * ReadOnlyLoopFactor, LoopStopAfter * ReadOnlyLoopFactor
 	}
 	return LoopSteerAfter, LoopStopAfter
