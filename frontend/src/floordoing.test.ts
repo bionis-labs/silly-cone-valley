@@ -202,3 +202,9 @@ test("a secret's name is found after whitespace and line breaks are collapsed, a
   }
   assert.equal(words(doingOf("Read", input({ file_path: "/p/plain\nname.ts" }))), "Reading plain name.ts");
 });
+
+test("any Chrome tool is looking at a page, and nothing from its input is shown", () => {
+  assert.equal(words(doingOf("mcp__claude-in-chrome__computer", input({ text: "SECRET" }))), "Looking at a page in Chrome");
+  assert.equal(words(doingOf("mcp__claude-in-chrome__navigate", input({ url: "https://example.test/SECRET" }))), "Looking at a page in Chrome");
+  assert.equal(words(doingOf("mcp__claude-in-chrome__anything_new", "not json")), "Looking at a page in Chrome");
+});

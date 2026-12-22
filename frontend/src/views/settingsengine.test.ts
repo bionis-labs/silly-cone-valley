@@ -173,7 +173,7 @@ test("the Engine section shows the snapshot under Set before start, each value w
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
   assert.deepEqual(engine.find("h4").map((node) => node.textContent), []);
-  assert.deepEqual(engine.find("h3").map((node) => node.textContent), ["Claude Code", "Codex", "Antigravity", "Models", "Context windows", "Memory", "Safety", "Standup", "Logging"]);
+  assert.deepEqual(engine.find("h3").map((node) => node.textContent), ["Claude Code", "Codex", "Antigravity", "Models", "Context windows", "Memory", "Safety", "Browser", "Standup", "Logging"]);
   const facts = factsOf(engine);
   assert.equal(facts["Host model"], "opus Set with SCV_MODEL_HOST.");
   assert.match(facts["Host window"], /^The CLI's own window Set with SCV_WINDOW_HOST\./);
@@ -188,8 +188,8 @@ test("only the live settings have a field, Save and Reset; the rest stay read on
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
   assert.deepEqual(engine.find("input").map((node) => node.getAttribute("id")), ["settings-live-model_fast"]);
-  assert.deepEqual(engine.find("select").map((node) => node.getAttribute("id")), ["settings-live-breakers"]);
-  assert.deepEqual(engine.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Save", "Reset", "Save", "Reset"]);
+  assert.deepEqual(engine.find("select").map((node) => node.getAttribute("id")), ["settings-live-breakers", "settings-live-chrome"]);
+  assert.deepEqual(engine.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Save", "Reset", "Save", "Reset", "Save", "Reset"]);
   assert.ok(engine.find("button").filter((node) => !node.hidden && node.textContent !== "Check again").every(disabled), "nothing changed and nothing saved here yet");
   assert.match(factsOf(engine)["Circuit breakers"], /The app's default\. Change it here or set SCV_BREAKERS\./);
   assert.deepEqual(commandTypes(), []);
@@ -217,6 +217,29 @@ test("Save sends settings.set with the typed value, shows the engine's answer an
   await page.settle();
   assert.deepEqual(JSON.parse(page.commands()[1].body).payload, { key: "model_fast", value: null });
   assert.equal(region.textContent, "Fast model is back to haiku, the app's default.");
+});
+
+test("Use my Chrome is an on and off choice that sends the chrome key on Save and null on Reset", async () => {
+  const { host } = open();
+  await page.settle();
+  const engine = sectionOf(host, "settings-engine");
+  const field = engine.find("select").find((node) => node.getAttribute("id") === "settings-live-chrome")! as unknown as TestElement & { value: string };
+  assert.equal(engine.find("label").find((label) => label.getAttribute("for") === "settings-live-chrome")?.textContent, "Use my Chrome");
+  assert.deepEqual(field.find("option").map((option) => option.getAttribute("value")), ["on", "off"]);
+  assert.equal(field.value, "off");
+  field.value = "on";
+  field.fire("change");
+  server.answer = { entries: engineSettings.entries.map((entry) => (entry.key === "chrome" ? { ...entry, value: "on", input: "on", source: "settings" } : entry)) };
+  engine.find("button").find((node) => node.getAttribute("id") === "settings-live-chrome-save")!.fire("click");
+  await page.settle();
+
+  assert.equal(region.textContent, "Use my Chrome is on from now on. No restart needed.");
+  const reset = sectionOf(host, "settings-engine").find("button").find((node) => node.getAttribute("id") === "settings-live-chrome-reset")!;
+  assert.equal(reset.getAttribute("aria-label"), "Reset use my Chrome");
+  server.answer = { entries: engineSettings.entries };
+  reset.fire("click");
+  await page.settle();
+  assert.deepEqual(page.commands().map((call) => JSON.parse(call.body).payload), [{ key: "chrome", value: "on" }, { key: "chrome", value: null }]);
 });
 
 test("a refused save keeps the typed value, says why and puts the focus back in the field", async () => {
@@ -278,7 +301,7 @@ test("Try again reads the snapshot again and replaces the error with the values"
   assert.equal(disabled(retry), true);
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
-  assert.equal(engine.find("dl").length, 9);
+  assert.equal(engine.find("dl").length, 10);
   assert.equal(engine.find("p").find((node) => node.getAttribute("role") === "alert")!.hidden, true);
   assert.equal(retry.hidden, true);
   assert.equal(page.calls.filter((call) => call.path === "/api/v1/snapshot/settings").length, 2);

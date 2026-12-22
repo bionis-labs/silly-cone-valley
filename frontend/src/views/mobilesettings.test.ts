@@ -89,6 +89,8 @@ test("the Engine section keeps the settings that can be changed and leaves out t
   await page.settle();
   const labels = node.find("dt").map((term) => term.textContent);
   assert.ok(labels.includes("Fast model"));
+  assert.ok(labels.includes("Use my Chrome"));
+  assert.ok(node.find("select").some((select) => select.id === "settings-live-chrome"));
   assert.equal(labels.includes("Host model"), false);
   assert.equal(node.find("code").some((code) => code.textContent === "SCV_MODEL_HOST"), false);
   screen.stop();

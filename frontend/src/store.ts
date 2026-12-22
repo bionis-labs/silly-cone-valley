@@ -1112,7 +1112,7 @@ export class Store {
       this.editRevision++;
       if (event.data.from === "host") for (const persona of this.roster) if (persona.host_swap !== undefined) this.personas.set(persona.id, waitingToHost(persona, null));
       this.changePersona(event.data.persona_id, { role: event.data.to });
-    } else if (event.type === "persona.model_set" || event.type === "persona.memory_set") {
+    } else if (event.type === "persona.model_set" || event.type === "persona.memory_set" || event.type === "persona.chrome_set") {
       this.editRevision++;
       this.changed();
     } else if (event.type === "persona.runtime_set") {
@@ -1171,6 +1171,10 @@ export class Store {
     if (event.type.startsWith("confirmation.")) return this.refreshConfirmationsSoon();
     if (event.type === "progress.set") return this.ingestProgress(event);
     if (event.type === "owner.look_set") return this.setOwnerLook(event.data.look);
+    if (event.type === "settings.changed" && event.data.key === "chrome") {
+      this.editRevision++;
+      return this.changed();
+    }
     this.ingestWork(event);
     const runId = "run_id" in event.data ? event.data.run_id : undefined;
     if (runId === undefined) return;

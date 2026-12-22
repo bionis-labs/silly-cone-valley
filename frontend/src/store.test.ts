@@ -885,3 +885,19 @@ test("a pending note waits and a decided one does not, and a snoozed note or sug
   assert.equal(store.waitingCount, before);
   assert.deepEqual(store.snoozedNeeds.map(({ need, label }) => [need.key, label]).sort(), [["note:n1", "Deploys on Friday"], ["suggestion:s1", "Add a logo"]]);
 });
+
+test("a persona's Chrome choice, or the one for everyone, marks open settings stale", () => {
+  const store = new Store();
+  let heard = 0;
+  store.subscribe(() => void heard++);
+  const before = store.editRevision;
+  const at = "2026-12-03T10:00:00Z";
+
+  store.ingest({ seq: 1, type: "persona.chrome_set", v: 1, at, data: { persona_id: "dinesh", chrome: "on" } } as never);
+  assert.equal(store.editRevision, before + 1);
+  store.ingest({ seq: 2, type: "settings.changed", v: 1, at, data: { key: "chrome", from: "off", to: "on" } } as never);
+  assert.equal(store.editRevision, before + 2);
+  assert.equal(heard, 2);
+  store.ingest({ seq: 3, type: "settings.changed", v: 1, at, data: { key: "max_live", from: null, to: "2" } } as never);
+  assert.equal(store.editRevision, before + 2);
+});

@@ -41,7 +41,7 @@ test("the sample snapshot holds the closed list of variables, each once, every o
 
 test("the entries are grouped in the order the engine sends them, a group once", () => {
   assert.deepEqual(engineGroups(engineSettings).map((group) => [group.title, group.entries.length]), [
-    ["Models", 4], ["Context windows", 3], ["Memory", 4], ["Safety", 1], ["Standup", 3], ["Logging", 1],
+    ["Models", 4], ["Context windows", 3], ["Memory", 4], ["Safety", 1], ["Browser", 1], ["Standup", 3], ["Logging", 1],
   ]);
   assert.deepEqual(engineGroups({ ...engineSettings, entries: [] }), []);
 });
@@ -119,4 +119,11 @@ test("the default agent takes only a known runtime and moving everyone is said i
   assert.equal(movedEveryoneText("antigravity", 5), "5 people use Antigravity now.");
   assert.equal(liveSettingHint("default_runtime"), "");
   assert.notEqual(liveSettingHint("breakers"), "");
+});
+
+test("Use my Chrome takes on or off and carries no hint", () => {
+  assert.equal(liveValueProblem("chrome", "on"), "");
+  assert.equal(liveValueProblem("chrome", "off"), "");
+  assert.equal(liveValueProblem("chrome", "maybe"), "Choose on or off.");
+  assert.equal(liveSettingHint("chrome"), "");
 });

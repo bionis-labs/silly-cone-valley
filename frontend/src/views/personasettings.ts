@@ -1,7 +1,9 @@
-import { type ModelOption, fetchModels, fetchPersona, isSessionEnded, messageOf, setPersonaMemory, setPersonaModel, setPersonaNoteProposals, setPersonaRuntime, setPersonaSetup, type EngineSettings, type ModelChoice, type ModelTier, type Persona, type PersonaDetail } from "../api.ts";
+import { type ModelOption, fetchModels, fetchPersona, isSessionEnded, messageOf, setPersonaChrome, setPersonaMemory, setPersonaModel, setPersonaNoteProposals, setPersonaRuntime, setPersonaSetup, type ChromeChoice, type EngineSettings, type ModelChoice, type ModelTier, type Persona, type PersonaDetail } from "../api.ts";
 import { announce, bdi, h } from "../dom.ts";
 import {
   choiceOfModel,
+  chromeChoices,
+  chromeSavedText,
   modelProfileOf,
   noMemoryCapability,
   noModelCapability,
@@ -136,9 +138,14 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   const runtimeProblem = h("p", { class: "field-error", id: "settings-runtime-problem", role: "alert", hidden: true });
   const runtimeGroup = group("settings-runtime-group", "Runtime", h("div", { class: "field" }, h("label", { class: "field-label", for: "settings-runtime" }, "Runs on"), runtime), runtimeBlock, runtimeProblem);
 
+  const chromeOptions = chromeChoices(false).map((choice) => h("option", { value: choice.value }, choice.label));
+  const chrome = h("select", { id: "settings-chrome" }, ...chromeOptions) as HTMLSelectElement;
+  const chromeProblem = h("p", { class: "field-error", id: "settings-chrome-problem", role: "alert", hidden: true });
+  const chromeGroup = group("settings-chrome-group", "Browser", h("div", { class: "field" }, h("label", { class: "field-label", for: "settings-chrome" }, "Use my Chrome"), chrome), chromeProblem);
+
   const skills = createPersonaSkills(store, personaId, onEnded);
 
-  const body = h("div", { class: "settings-body", hidden: true }, runtimeGroup.node, claudeSetup.node, model.node, memory.node);
+  const body = h("div", { class: "settings-body", hidden: true }, runtimeGroup.node, claudeSetup.node, chromeGroup.node, model.node, memory.node);
   const node = h("div", { class: "persona-settings" }, loading, loadProblem, h("div", { class: "actions" }, retry), body, skills.node);
 
   const name = () => persona?.name ?? personaId;
@@ -210,9 +217,20 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     runtimeBlock.hidden = allowed;
   }
 
+  function paintChrome() {
+    if (detail === null) return;
+    chromeGroup.node.hidden = kindOf() !== "claude";
+    chromeChoices(detail.chrome_everyone).forEach((choice, at) => {
+      chromeOptions[at].textContent = choice.label;
+    });
+    chrome.value = detail.chrome ?? "";
+    chrome.disabled = busy || !store.can("persona.set_chrome");
+  }
+
   function paint() {
     paintRuntime();
     paintSetup();
+    paintChrome();
     paintTier();
     paintNotes();
   }
@@ -296,6 +314,27 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     busy = false;
     paint();
     runtime.focus({ preventScroll: true });
+  }
+
+  async function saveChrome() {
+    if (busy || detail === null) return;
+    const wanted: ChromeChoice = chrome.value === "on" || chrome.value === "off" ? chrome.value : null;
+    busy = true;
+    chromeProblem.hidden = true;
+    paint();
+    try {
+      detail = await setPersonaChrome(personaId, wanted);
+      if (closed) return;
+      toast(chromeSavedText(name(), detail.chrome));
+    } catch (error) {
+      if (closed) return;
+      if (isSessionEnded(error)) return onEnded(error);
+      chromeProblem.textContent = planFailure(error, messageOf);
+      chromeProblem.hidden = false;
+    }
+    busy = false;
+    paint();
+    chrome.focus({ preventScroll: true });
   }
 
   async function saveSetup() {
@@ -388,6 +427,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   });
   setup.addEventListener("change", () => void saveSetup());
   runtime.addEventListener("change", () => void saveRuntime());
+  chrome.addEventListener("change", () => void saveChrome());
   notes.addEventListener("change", () => void saveNotes());
   proposals.addEventListener("change", () => void saveProposals());
   retry.addEventListener("click", () => void load(false));

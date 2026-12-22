@@ -2,7 +2,7 @@ import { runtimeKinds, runtimeLabel } from "../runtimemodel.ts";
 import { createRuntimeBlock } from "./runtimeblock.ts";
 import { fetchSettings, isSessionEnded, messageOf, setEngineSetting, setTeamRuntime, type EngineSetting, type EngineSettings } from "../api.ts";
 import { announce, h } from "../dom.ts";
-import { engineGroups, liveResetText, liveSavedText, liveSettingHint, liveValueProblem, movedEveryoneText, sourceText } from "../settingsmodel.ts";
+import { engineGroups, isOnOffSetting, liveResetText, liveSavedText, liveSettingHint, liveValueProblem, movedEveryoneText, sourceText } from "../settingsmodel.ts";
 import type { Store } from "../store.ts";
 import { planFailure } from "../teammodel.ts";
 import { fact } from "./settingsfact.ts";
@@ -11,13 +11,14 @@ import { settingsSection, toast } from "./ui.ts";
 function liveControl(store: Store, entry: EngineSetting, saved: (data: EngineSettings, words: string, focusId: string) => void): HTMLElement[] {
   const id = `settings-live-${entry.key}`;
   const choices = entry.key === "default_runtime" ? runtimeKinds.map((kind) => h("option", { value: kind }, runtimeLabel(kind))) : [h("option", { value: "on" }, "on"), h("option", { value: "off" }, "off")];
+  const picks = isOnOffSetting(entry.key) || entry.key === "default_runtime";
   const field: HTMLInputElement | HTMLSelectElement =
-    entry.key === "breakers" || entry.key === "default_runtime"
+    picks
       ? h("select", { id, "aria-describedby": `${id}-hint ${id}-problem` }, ...choices)
       : h("input", { type: "text", id, spellcheck: false, autocomplete: "off", inputmode: entry.key === "max_live" ? "numeric" : "text", class: "mono", "aria-describedby": `${id}-hint ${id}-problem` });
   field.value = entry.input ?? "";
   const save = h("button", { type: "button", id: `${id}-save`, class: "primary" }, "Save");
-  const reset = h("button", { type: "button", id: `${id}-reset`, "aria-label": `Reset ${entry.label.toLowerCase()}` }, "Reset");
+  const reset = h("button", { type: "button", id: `${id}-reset`, "aria-label": `Reset ${entry.label.charAt(0).toLowerCase()}${entry.label.slice(1)}` }, "Reset");
   const everyone = entry.key === "default_runtime" ? h("button", { type: "button", id: `${id}-everyone` }, `Move everyone to ${runtimeLabel(entry.input ?? entry.value)}`) : null;
   const problem = h("p", { class: "field-error", id: `${id}-problem`, role: "alert", hidden: true });
   const allowed = store.can("settings.set");
@@ -75,7 +76,7 @@ function liveControl(store: Store, entry: EngineSetting, saved: (data: EngineSet
     }
   }
 
-  field.addEventListener(entry.key === "breakers" || entry.key === "default_runtime" ? "change" : "input", paint);
+  field.addEventListener(picks ? "change" : "input", paint);
   field.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Enter" && !save.disabled) void send(field.value.trim());
   });

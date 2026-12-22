@@ -95,6 +95,7 @@ export function doingOf(tool: string, input: string): LinePart[] | null {
     const command = fieldsOf(input)?.command;
     return [app(typeof command === "string" && isTestRun(command) ? "Running tests" : "Running a command")];
   }
+  if (tool.startsWith("mcp__claude-in-chrome__")) return [app("Looking at a page in Chrome")];
   const words = Object.hasOwn(plainWords, tool) ? plainWords[tool] : undefined;
   return words === undefined ? null : [app(words)];
 }

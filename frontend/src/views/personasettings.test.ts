@@ -27,7 +27,7 @@ const dinesh: Persona = { id: "dinesh", name: "Dinesh", role: "builder" };
 const erlich: Persona = { id: "erlich", name: "Erlich", role: "host" };
 
 const detailOf = (persona: Persona, extra: Partial<PersonaDetail> = {}): PersonaDetail => ({
-  ...persona, brief: "", model_tier: null, model: { effective: persona.role === "host" ? "opus" : "sonnet", source: "default", setting: persona.role === "host" ? "model_host" : "model_builder" }, notes_enabled: true, notes_mode: "at_once", notes_proposals: false, own_setup: false, ...extra,
+  ...persona, brief: "", model_tier: null, chrome: null, chrome_everyone: false, model: { effective: persona.role === "host" ? "opus" : "sonnet", source: "default", setting: persona.role === "host" ? "model_host" : "model_builder" }, notes_enabled: true, notes_mode: "at_once", notes_proposals: false, own_setup: false, ...extra,
 });
 
 const server = { detail: detailOf(dinesh), command: (): Answer => ({ status: 200, body: { accepted: true, result: server.detail } }) };
@@ -401,5 +401,99 @@ test("a model you name shows a checked name field, sends the name and never a ti
   assert.deepEqual(sent().map((call) => call.payload), [{ persona_id: "dinesh", model: "claude-haiku-4-5" }]);
   assert.equal(part(root, "settings-tier").value, "named");
   assert.equal(part(root, "settings-tier-effective").textContent, "Dinesh runs on claude-haiku-4-5. You named this model for Dinesh.");
+  editor.close();
+});
+
+const chromeCapable = ["persona.set_model", "persona.set_runtime", "persona.set_chrome"];
+const labelsOf = (root: TestElement) => part(root, "settings-chrome").find("option").map((option) => [option.getAttribute("value"), option.textContent]);
+
+test("Use my Chrome is a labelled select whose first choice says what the default is now", async () => {
+  for (const [everyone, first] of [[false, "Default (off)"], [true, "Default (on)"]] as const) {
+    const { root, editor } = open(dinesh, { capabilities: chromeCapable, detail: detailOf(dinesh, { chrome_everyone: everyone }) });
+    await page.settle();
+
+    assert.equal(root.find("label").find((label) => label.getAttribute("for") === "settings-chrome")?.textContent, "Use my Chrome");
+    assert.deepEqual(labelsOf(root), [["", first], ["on", "On"], ["off", "Off"]]);
+    assert.equal(part(root, "settings-chrome").value, "");
+    assert.equal(part(root, "settings-chrome").disabled, false);
+    editor.close();
+  }
+});
+
+test("choosing On, Off and Default sends persona.set_chrome with on, off and null", async () => {
+  const { root, editor } = open(dinesh, { capabilities: chromeCapable });
+  await page.settle();
+  const select = part(root, "settings-chrome");
+
+  for (const [value, saved, said] of [["on", "on", "Dinesh uses your Chrome from their next run."], ["off", "off", "Dinesh stops using your Chrome from their next run."], ["", null, "Dinesh follows the default from their next run."]] as const) {
+    server.detail = detailOf(dinesh, { chrome: saved });
+    select.value = value;
+    select.fire("change");
+    await page.settle();
+    assert.equal(region.textContent, said);
+    assert.equal(select.value, value);
+    assert.equal(fake.activeElement, select);
+  }
+
+  assert.deepEqual(sent(), ["on", "off", null].map((chrome) => ({ type: "persona.set_chrome", payload: { persona_id: "dinesh", chrome } })));
+  editor.close();
+});
+
+test("a refused Chrome choice puts the select back and shows the engine's sentence", async () => {
+  const { root, editor } = open(dinesh, { capabilities: chromeCapable });
+  await page.settle();
+  server.command = () => ({ status: 409, body: { error: { code: "conflict", message: "Chrome must be on, off or null." } } });
+  const select = part(root, "settings-chrome");
+
+  select.value = "on";
+  select.fire("change");
+  await page.settle();
+
+  assert.equal(select.value, "");
+  assert.equal(select.disabled, false);
+  assert.equal(part(root, "settings-chrome-problem").hidden, false);
+  assert.match(part(root, "settings-chrome-problem").textContent, /Chrome must be on, off or null/);
+  editor.close();
+});
+
+test("without the command the Chrome select is off limits", async () => {
+  const { root, editor } = open(dinesh, { capabilities: ["persona.set_model"] });
+  await page.settle();
+  assert.equal(part(root, "settings-chrome").disabled, true);
+  editor.close();
+});
+
+test("the Chrome group is only there for a persona on Claude, and comes back with it", async () => {
+  for (const runtime of ["codex", "antigravity"]) {
+    const { root, editor } = open(dinesh, { capabilities: chromeCapable, detail: detailOf(dinesh, { runtime, chrome: "on" }) });
+    await page.settle();
+    assert.equal(part(root, "settings-chrome-group").parentElement?.hidden, true);
+
+    server.detail = detailOf(dinesh, { runtime: "claude", chrome: "on" });
+    part(root, "settings-runtime").value = "claude";
+    part(root, "settings-runtime").fire("change");
+    await page.settle();
+    assert.equal(part(root, "settings-chrome-group").parentElement?.hidden, false);
+    assert.equal(part(root, "settings-chrome").value, "on");
+    editor.close();
+  }
+});
+
+test("a Chrome change from another window, for this persona or for everyone, reloads the open settings", async () => {
+  const { root, editor, store } = open(dinesh, { capabilities: chromeCapable });
+  await page.settle();
+  store.subscribe(() => editor.render(dinesh));
+  const at = "2026-12-03T10:00:00Z";
+
+  server.detail = detailOf(dinesh, { chrome: "off" });
+  store.ingest({ seq: 1, type: "persona.chrome_set", v: 1, at, data: { persona_id: "dinesh", chrome: "off" } } as never);
+  await page.settle();
+  assert.equal(part(root, "settings-chrome").value, "off");
+
+  server.detail = detailOf(dinesh, { chrome: "off", chrome_everyone: true });
+  store.ingest({ seq: 2, type: "settings.changed", v: 1, at, data: { key: "chrome", from: "off", to: "on" } } as never);
+  await page.settle();
+  assert.equal(labelsOf(root)[0][1], "Default (on)");
+  assert.equal(part(root, "settings-chrome").value, "off");
   editor.close();
 });

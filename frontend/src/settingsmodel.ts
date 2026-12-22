@@ -102,9 +102,11 @@ export function sourceText(entry: EngineSetting): string {
   return entry.editable ? `The app's default. Change it here or set ${entry.variable}.` : `The app's default. Set with ${entry.variable}.`;
 }
 
+export const isOnOffSetting = (key: string): boolean => key === "breakers" || key === "chrome";
+
 export function liveValueProblem(key: string, text: string): string {
   if (key === "max_live") return /^\d{1,6}$/.test(text) ? "" : "Type 0 for no limit, or a whole number of runs.";
-  if (key === "breakers") return text === "on" || text === "off" ? "" : "Choose on or off.";
+  if (isOnOffSetting(key)) return text === "on" || text === "off" ? "" : "Choose on or off.";
   if (key === "default_runtime") return runtimeKinds.includes(text) ? "" : `Choose ${runtimeChoice()}.`;
   return modelNameProblem(text);
 }

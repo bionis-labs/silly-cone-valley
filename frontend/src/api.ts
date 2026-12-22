@@ -16,7 +16,8 @@ export type Persona = { id: string; name: string; role: string; custom?: boolean
 export type ModelTier = "fast" | "deep";
 export type ModelSource = "persona" | "role" | "default";
 export type EffectiveModel = { effective: string; source: ModelSource; setting: string };
-export type PersonaDetail = Persona & { brief: string; model_tier: ModelTier | null; model_name: string | null; model: EffectiveModel; notes_enabled: boolean; notes_mode: NotesMode; notes_proposals: boolean; own_setup: boolean };
+export type PersonaDetail = Persona & { brief: string; model_tier: ModelTier | null; model_name: string | null; model: EffectiveModel; notes_enabled: boolean; notes_mode: NotesMode; notes_proposals: boolean; own_setup: boolean; chrome: ChromeChoice; chrome_everyone: boolean };
+export type ChromeChoice = "on" | "off" | null;
 export type NotesMode = "at_once" | "proposals" | "off";
 export type NoteProposalState = "pending" | "accepted" | "rejected";
 export type NoteProposal = {
@@ -403,7 +404,7 @@ export async function fetchRunPage(runId: string, after: number): Promise<RunPag
 }
 
 type CommandType =
-  | "persona.rename" | "persona.add" | "persona.hire" | "persona.set_desk" | "persona.swap_desks" | "persona.dismiss" | "persona.cancel_pending" | "persona.make_host" | "persona.set_brief" | "persona.set_look" | "owner.set_look" | "persona.set_title" | "persona.set_props" | "persona.set_model" | "persona.set_memory" | "persona.set_setup" | "persona.set_runtime" | "team.set_runtime" | "memory.accept" | "memory.reject" | "persona.new_conversation" | "thread.send" | "suggestion.accept" | "suggestion.dismiss"
+  | "persona.rename" | "persona.add" | "persona.hire" | "persona.set_desk" | "persona.swap_desks" | "persona.dismiss" | "persona.cancel_pending" | "persona.make_host" | "persona.set_brief" | "persona.set_look" | "owner.set_look" | "persona.set_title" | "persona.set_props" | "persona.set_model" | "persona.set_memory" | "persona.set_setup" | "persona.set_chrome" | "persona.set_runtime" | "team.set_runtime" | "memory.accept" | "memory.reject" | "persona.new_conversation" | "thread.send" | "suggestion.accept" | "suggestion.dismiss"
   | "run.send" | "run.interrupt" | "run.stop" | "run.resume" | "approval.decide"
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
@@ -474,6 +475,7 @@ export const setEngineSetting = (key: string, value: string | null) => command<E
 export const setTeamRuntime = (runtime: string) => command<{ runtime: string; moved: number }>("team.set_runtime", { runtime });
 export const setPersonaRuntime = (personaId: string, runtime: string) => command<PersonaDetail>("persona.set_runtime", { persona_id: personaId, runtime });
 export const setPersonaSetup = (personaId: string, ownSetup: boolean) => command<PersonaDetail>("persona.set_setup", { persona_id: personaId, own_setup: ownSetup });
+export const setPersonaChrome = (personaId: string, chrome: ChromeChoice) => command<PersonaDetail>("persona.set_chrome", { persona_id: personaId, chrome });
 
 export const setPersonaNoteProposals = (personaId: string, proposals: boolean) => command<PersonaDetail>("persona.set_memory", { persona_id: personaId, notes_proposals: proposals });
 

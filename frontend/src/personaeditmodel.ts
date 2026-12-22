@@ -1,4 +1,4 @@
-import type { ModelOption, EffectiveModel, EngineSettings, ModelTier } from "./api.ts";
+import type { ChromeChoice, ModelOption, EffectiveModel, EngineSettings, ModelTier } from "./api.ts";
 import { factsOfRole } from "./profilemodel.ts";
 
 export type TierChoice = "default" | ModelTier | "named";
@@ -111,5 +111,16 @@ export const noMemoryCapability = "This engine cannot change a notes setting.";
 
 export const setupSavedText = (name: string, on: boolean): string =>
   on ? `${name} uses your Claude setup from their next run.` : `${name} stops using your Claude setup from their next run.`;
+
+export const chromeChoices = (everyone: boolean): { value: "" | "on" | "off"; label: string }[] => [
+  { value: "", label: `Default (${everyone ? "on" : "off"})` },
+  { value: "on", label: "On" },
+  { value: "off", label: "Off" },
+];
+
+export const chromeSavedText = (name: string, chrome: ChromeChoice): string => {
+  if (chrome === null) return `${name} follows the default from their next run.`;
+  return chrome === "on" ? `${name} uses your Chrome from their next run.` : `${name} stops using your Chrome from their next run.`;
+};
 
 export const noSetupCapability = "This engine cannot change whether a persona uses your Claude setup.";
