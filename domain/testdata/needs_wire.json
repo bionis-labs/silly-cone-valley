@@ -1831,6 +1831,161 @@
     "body": "5 requests waiting.",
     "href": "#/inbox"
    }
+  },
+  {
+   "name": "a change to a goal, a suggested goal and a note each notify, and a held change does not",
+   "desk": {
+    "lane": {
+     "paused": false,
+     "reason": ""
+    },
+    "runs": [],
+    "runtimes": {}
+   },
+   "board": {
+    "tasks": [],
+    "hires": []
+   },
+   "goals": {
+    "goals": [
+     {
+      "id": "g1",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "",
+      "auto_approval": {
+       "held_until": null
+      },
+      "amendment": {
+       "reason": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+       "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+       "added": [],
+       "dropped": []
+      },
+      "tasks": []
+     },
+     {
+      "id": "g2",
+      "state": "ready_to_ship",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "",
+      "auto_approval": {
+       "held_until": null
+      },
+      "amendment": {
+       "reason": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+       "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+       "added": [],
+       "dropped": []
+      },
+      "tasks": []
+     },
+     {
+      "id": "g3",
+      "state": "running",
+      "problem": "",
+      "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+      "note": "",
+      "auto_approval": {
+       "held_until": "2026-12-03T10:02:00Z"
+      },
+      "amendment": {
+       "reason": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa",
+       "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+       "added": [],
+       "dropped": []
+      },
+      "tasks": []
+     }
+    ]
+   },
+   "rooms": {
+    "rooms": []
+   },
+   "roster": {
+    "personas": [
+     {
+      "id": "erlich",
+      "name": "Erlich",
+      "suggestions": [
+       {
+        "id": "s1",
+        "brief": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa brief",
+        "at": "2026-12-03T10:00:00Z",
+        "from": "",
+        "project_id": ""
+       }
+      ]
+     },
+     {
+      "id": "richard",
+      "name": "Richard"
+     }
+    ]
+   },
+   "asks": {
+    "as_of_seq": 0,
+    "open": []
+   },
+   "confirmations": {
+    "open": []
+   },
+   "proposals": {
+    "as_of_seq": 0,
+    "proposals": [
+     {
+      "id": "n1",
+      "persona_id": "richard",
+      "run_id": "run-n1",
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "text": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa text",
+      "state": "pending"
+     },
+     {
+      "id": "n2",
+      "persona_id": "richard",
+      "run_id": "run-n2",
+      "title": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa title",
+      "text": "SECRET-sk-live-123 rm -rf / /Users/alex/.ssh/id_rsa text",
+      "state": "accepted"
+     }
+    ]
+   },
+   "notices": {
+    "goal:g1:amendment": {
+     "title": "A plan needs you",
+     "body": "A change to a running goal is ready for you to read.",
+     "href": "#/goals/g1"
+    },
+    "goal:g2:amendment": {
+     "title": "A plan needs you",
+     "body": "A change to a running goal is ready for you to read.",
+     "href": "#/goals/g2"
+    },
+    "suggestion:s1": {
+     "title": "A suggested goal",
+     "body": "The host suggests a goal.",
+     "href": "#/inbox"
+    },
+    "note:n1": {
+     "title": "A note to accept",
+     "body": "Richard has a note for you to accept.",
+     "href": "#/inbox"
+    }
+   },
+   "needs": [
+    "goal:g1:amendment",
+    "goal:g2:amendment",
+    "suggestion:s1",
+    "note:n1"
+   ],
+   "summary": {
+    "title": "4 things need you",
+    "body": "2 plans, 1 suggested goal, 1 note waiting.",
+    "href": "#/inbox"
+   }
   }
  ],
  "briefs": [
@@ -1877,7 +2032,8 @@
    "keys": [
     "goal:g1:plan",
     "goal:g1:plan_failed",
-    "goal:g1:answered"
+    "goal:g1:answered",
+    "goal:g1:amendment"
    ]
   },
   {
@@ -1937,6 +2093,20 @@
    "snoozable": false,
    "keys": [
     "brief:2026-12-22"
+   ]
+  },
+  {
+   "kind": "suggestion",
+   "snoozable": true,
+   "keys": [
+    "suggestion:s1"
+   ]
+  },
+  {
+   "kind": "note",
+   "snoozable": true,
+   "keys": [
+    "note:n1"
    ]
   }
  ]

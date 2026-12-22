@@ -213,3 +213,36 @@ func TestNeedsOf_ACardAndItsConfirmationCarryWhenTheCardExpires(t *testing.T) {
 	}
 	require.Equal(t, map[string]time.Time{"approval:a1": expires, "confirmation:c1": expires.Add(time.Hour), "confirmation:c2": {}}, byKey)
 }
+
+func TestNeedsOf_AChangeToAGoalWaitsUntilItIsReadOrHeld(t *testing.T) {
+	of := func(goal domain.NeedGoalFact) []domain.Need {
+		return domain.NeedsOf(domain.NeedFacts{Goals: []domain.NeedGoalFact{goal}})
+	}
+
+	require.Equal(t, []domain.Need{{Key: "goal:g1:amendment", Kind: domain.NeedPlan, Detail: "A change to a running goal is ready for you to read.", Href: "#/goals/g1"}}, of(domain.NeedGoalFact{ID: "g1", State: "running", Amendment: true}))
+	require.Empty(t, of(domain.NeedGoalFact{ID: "g1", State: "running", Amendment: true, Held: true}))
+	require.Equal(t, []string{"goal:g1:amendment"}, needKeys(of(domain.NeedGoalFact{ID: "g1", State: "ready_to_ship", Amendment: true})))
+	require.Equal(t, []string{"goal:g1:ship"}, needKeys(of(domain.NeedGoalFact{ID: "g1", State: "ready_to_ship", Amendment: true, Held: true})))
+	require.Equal(t, []string{"goal:g1:ship"}, needKeys(of(domain.NeedGoalFact{ID: "g1", State: "ready_to_ship"})))
+}
+
+func TestNeedsOf_ASuggestedGoalAndANoteAreNeeds(t *testing.T) {
+	needs := domain.NeedsOf(domain.NeedFacts{Suggestions: []string{"s1"}, Notes: []domain.NeedNoteFact{{ID: "n1", Persona: " Richard "}, {ID: "n2"}}})
+
+	require.Equal(t, []domain.Need{
+		{Key: "suggestion:s1", Kind: domain.NeedSuggestion, Detail: "The host suggests a goal.", Href: "#/inbox"},
+		{Key: "note:n1", Kind: domain.NeedNote, Detail: "Richard has a note for you to accept.", Href: "#/inbox"},
+		{Key: "note:n2", Kind: domain.NeedNote, Detail: "A note waits for you to accept.", Href: "#/inbox"},
+	}, needs)
+}
+
+func TestNoticeOf_SuggestionsAndNotes(t *testing.T) {
+	suggestions := domain.NeedsOf(domain.NeedFacts{Suggestions: []string{"s1", "s2"}})
+	notes := domain.NeedsOf(domain.NeedFacts{Notes: []domain.NeedNoteFact{{ID: "n1"}}})
+
+	require.Equal(t, "A suggested goal", domain.NoticeOf(suggestions[:1]).Title)
+	require.Equal(t, "A note to accept", domain.NoticeOf(notes).Title)
+	summary := domain.NoticeOf(append(suggestions, notes...))
+	require.Equal(t, "3 things need you", summary.Title)
+	require.Equal(t, "2 suggested goals, 1 note waiting.", summary.Body)
+}

@@ -216,3 +216,71 @@ func TestNeeds_AFinishedGoalTheTrackerKeepsIsADoneNeedWithItsLineAndLink(t *test
 	require.Equal(t, "Fix the login was pushed.", got[0].Detail)
 	require.Equal(t, "#/goals/g1", got[0].Href)
 }
+
+func TestNeeds_AChangeTheHostProposesToARunningGoalIsANeedUntilTheOwnerDecides(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	running := h.runningGoal(t, h.addProject(t).ID)
+	key := "goal:" + running.ID + ":amendment"
+	change := domain.AmendmentInput{Reason: "Not needed.", Drop: []string{"b"}}
+
+	h.holdAmendment(t, running.ID, change)
+	require.Equal(t, "plan", h.needs(t).keys()[key])
+
+	require.Equal(t, http.StatusOK, h.send(t, "goal.reject_amendment", `{"goal_id":"`+running.ID+`"}`).StatusCode)
+	require.NotContains(t, h.needs(t).keys(), key)
+
+	h.holdAmendment(t, running.ID, change)
+	require.Contains(t, h.needs(t).keys(), key, "a second change to the same goal is a need again")
+}
+
+func TestNeeds_ASuggestedGoalIsANeedUntilItIsAcceptedOrDismissed(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	project := h.addProject(t)
+	_, err := h.ideas.Suggest(t.Context(), "erlich", "Add a logo to the landing page", "")
+	require.NoError(t, err)
+	_, err = h.ideas.Suggest(t.Context(), "erlich", "Write the launch post", "")
+	require.NoError(t, err)
+	waiting := h.pendingOf(t, "erlich").Suggestions
+	accepted, dismissed := "suggestion:"+waiting[0].ID, "suggestion:"+waiting[1].ID
+	require.Equal(t, map[string]string{accepted: "suggestion", dismissed: "suggestion"}, h.needs(t).keys())
+
+	require.Equal(t, http.StatusOK, h.send(t, "suggestion.dismiss", `{"persona_id":"erlich","suggestion_id":"`+waiting[1].ID+`"}`).StatusCode)
+	require.NotContains(t, h.needs(t).keys(), dismissed)
+	require.Equal(t, http.StatusOK, h.send(t, "suggestion.accept", `{"persona_id":"erlich","suggestion_id":"`+waiting[0].ID+`","project_id":"`+project.ID+`"}`).StatusCode)
+
+	require.NotContains(t, h.needs(t).keys(), accepted)
+}
+
+func TestNeeds_ANoteHeldForApprovalIsANeedUntilItIsDecided(t *testing.T) {
+	for _, command := range []string{"memory.accept", "memory.reject"} {
+		t.Run(command, func(t *testing.T) {
+			h := start(t)
+			h.login(t)
+			h.proposeAs(t, "gilfoyle", "Reviews")
+			id := h.proposalsList(t).Proposals[0].ID
+			got := h.needs(t).Needs
+			require.Len(t, got, 1)
+			require.Equal(t, "note:"+id, got[0].Key)
+			require.Equal(t, "Gilfoyle has a note for you to accept.", got[0].Detail)
+
+			require.Equal(t, http.StatusOK, h.send(t, command, `{"proposal_id":"`+id+`"}`).StatusCode)
+
+			require.Empty(t, h.needs(t).Needs)
+		})
+	}
+}
+
+func TestNeeds_ASnoozedNoteLeavesTheNeedsUntilItWakes(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	h.proposeAs(t, "gilfoyle", "Reviews")
+	key := "note:" + h.proposalsList(t).Proposals[0].ID
+
+	require.Equal(t, http.StatusOK, h.command(t, "snooze-note", `{"type":"need.snooze","payload":{"key":"`+key+`","for":"hour"}}`).StatusCode)
+	require.Empty(t, h.needs(t).Needs)
+	h.clock.Advance(time.Hour)
+
+	require.Contains(t, h.needs(t).keys(), key)
+}

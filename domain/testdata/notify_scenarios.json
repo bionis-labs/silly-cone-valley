@@ -139,6 +139,31 @@
       }
      ],
      "expect": null
+    },
+    {
+     "at": "2026-12-03T10:00:30",
+     "needs": [
+      {
+       "key": "goal:g1:plan",
+       "kind": "plan",
+       "detail": "A plan is ready for you to read.",
+       "href": "#/goals/g1"
+      },
+      {
+       "key": "suggestion:s1",
+       "kind": "suggestion",
+       "detail": "The host suggests a goal.",
+       "href": "#/inbox"
+      }
+     ],
+     "expect": {
+      "title": "A suggested goal",
+      "body": "The host suggests a goal.",
+      "href": "#/inbox",
+      "keys": [
+       "suggestion:s1"
+      ]
+     }
     }
    ]
   },

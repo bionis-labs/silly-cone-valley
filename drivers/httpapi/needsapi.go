@@ -126,7 +126,15 @@ func (s *Server) needFacts(ctx context.Context) (domain.NeedFacts, uint64, error
 	for _, c := range confirmed.Open {
 		confirmWire.Open = append(confirmWire.Open, toConfirmationDTO(c))
 	}
-	facts := needFactsOf(deskWire, boardWire, goalsWire, roomsWire, rosterWire, asksWire, confirmWire)
+	proposed, err := s.opts.Proposals.ListProposals(ctx)
+	if err != nil {
+		return domain.NeedFacts{}, 0, err
+	}
+	notesWire := proposalsSnapshotDTO{}
+	for _, v := range proposed.Views {
+		notesWire.Proposals = append(notesWire.Proposals, proposalOf(v))
+	}
+	facts := needFactsOf(deskWire, boardWire, goalsWire, roomsWire, rosterWire, asksWire, confirmWire, notesWire)
 	for _, event := range s.opts.PullWatch.Fresh() {
 		facts.GitHub = append(facts.GitHub, domain.NeedGitHubFact{Key: event.Key(), Line: event.Line, Address: event.Address})
 	}
@@ -135,13 +143,16 @@ func (s *Server) needFacts(ctx context.Context) (domain.NeedFacts, uint64, error
 	return facts, desk.AsOf, nil
 }
 
-func needFactsOf(desk deskResponse, board boardResponse, goals goalsResponse, rooms roomsResponse, roster rosterSnapshotResponse, asks asksResponse, confirms confirmationsDTO) domain.NeedFacts {
+func needFactsOf(desk deskResponse, board boardResponse, goals goalsResponse, rooms roomsResponse, roster rosterSnapshotResponse, asks asksResponse, confirms confirmationsDTO, notes proposalsSnapshotDTO) domain.NeedFacts {
 	names := make(map[string]string, len(roster.Personas))
 	facts := domain.NeedFacts{Lane: domain.NeedLaneFact{Paused: desk.Lane.Paused, Reason: desk.Lane.Reason}}
 	used := map[string]bool{}
 	for _, persona := range roster.Personas {
 		names[persona.ID] = persona.Name
 		used[cmp.Or(persona.Runtime, string(domain.RuntimeClaude))] = true
+		for _, suggestion := range persona.Suggestions {
+			facts.Suggestions = append(facts.Suggestions, suggestion.ID)
+		}
 	}
 	for _, kind := range domain.RuntimeKinds {
 		if desk.Runtimes[string(kind)].Blocked && used[string(kind)] {
@@ -171,11 +182,16 @@ func needFactsOf(desk deskResponse, board boardResponse, goals goalsResponse, ro
 		facts.HireRoles = append(facts.HireRoles, hire.Role)
 	}
 	for _, goal := range goals.Goals {
-		fact := domain.NeedGoalFact{ID: goal.ID, State: goal.State, Problem: goal.Problem, Answered: goal.Answered, Held: goal.Auto.HeldUntil != nil && *goal.Auto.HeldUntil != ""}
+		fact := domain.NeedGoalFact{ID: goal.ID, State: goal.State, Problem: goal.Problem, Answered: goal.Answered, Held: goal.Auto.HeldUntil != nil && *goal.Auto.HeldUntil != "", Amendment: goal.Amendment != nil}
 		for _, task := range goal.Tasks {
 			fact.TaskIDs = append(fact.TaskIDs, task.TaskID)
 		}
 		facts.Goals = append(facts.Goals, fact)
+	}
+	for _, note := range notes.Proposals {
+		if note.State == string(domain.ProposalPending) {
+			facts.Notes = append(facts.Notes, domain.NeedNoteFact{ID: note.ID, Persona: names[note.PersonaID]})
+		}
 	}
 	for _, room := range rooms.Rooms {
 		facts.Rooms = append(facts.Rooms, domain.NeedRoomFact{ID: room.ID, State: room.State, TaskID: room.TaskID, Attempt: room.Attempt})

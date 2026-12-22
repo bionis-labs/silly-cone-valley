@@ -287,6 +287,80 @@ func TestPushWalk_AScheduledStandupBuzzesAMorningBriefOnceAndStandupNowBuzzesNon
 	firebase.stillPushes(t, 1)
 }
 
+const pushSecret = "SECRET-sk-live-123"
+
+func newPushedWorld(t *testing.T, prepare func(w *taskWorld, a *api), options ...bridges.Option) (*fakeFirebase, *taskWorld, *api) {
+	t.Helper()
+	firebase := newFakeFirebase(t)
+	options = append(options, bridges.WithPushEndpoints(firebase.endpoints()), bridges.WithPushInterval(pushLook))
+	w := newTaskWorldOpts(t, true, nil, options, "SCV_FAKE_CLAUDE=hostplan")
+	a := serveAPI(t, w)
+	prepare(w, a)
+	enablePush(t, w, a)
+	a.ok("notify.set", `{"disabled":[],"quiet":""}`)
+	time.Sleep(10 * pushLook)
+	return firebase, w, a
+}
+
+func requireOnePush(t *testing.T, firebase *fakeFirebase, title, body, href string) {
+	t.Helper()
+	push := firebase.awaitPushes(t, 1)[0]
+	require.Equal(t, map[string]string{"title": title, "body": body, "href": href, "remote": "remote-tailscale"}, push.Message.Data)
+	firebase.stillPushes(t, 1)
+}
+
+func TestPushWalk_AChangeToARunningGoalBuzzesOnceTheOwnerStopsItsHoldAndNotBefore(t *testing.T) {
+	t.Parallel()
+	var goalID string
+	firebase, w, a := newPushedWorld(t, func(w *taskWorld, a *api) {
+		submitted, err := w.b.Goal.Submit(t.Context(), w.project, pushSecret+" goal")
+		require.NoError(t, err)
+		goalID = submitted.ID
+		w.awaitGoal(t, goalID, "proposed")
+		a.ok("goal.approve", fmt.Sprintf(`{"goal_id":%q}`, goalID))
+		a.awaitGoal(goalID, "running")
+	}, bridges.WithHoldClock(fakeclock.New(time.Now())))
+
+	changed, err := w.b.Goal.ProposeAmendment(t.Context(), goalID, domain.AmendmentInput{
+		Reason: pushSecret + " reason",
+		Brief:  pushSecret + " brief",
+		Add: []domain.PlanItemInput{{
+			Key: "faq", Kind: "code", Role: "builder", Size: "S", DependsOn: []string{"alpha"},
+			Contract: domain.ContractInput{Title: pushSecret + " title", Objective: pushSecret + " objective", Criteria: []string{"The FAQ exists."}},
+			Review:   domain.ReviewChoiceInput{Level: "light", Reason: "A small addition."},
+		}},
+	})
+	require.NoError(t, err)
+	require.False(t, changed.Auto.HeldUntil.IsZero(), "the change is held: %s", changed.Auto.Reason)
+	firebase.stillPushes(t, 0)
+
+	a.ok("goal.stop_auto_approval", fmt.Sprintf(`{"goal_id":%q}`, goalID))
+
+	requireOnePush(t, firebase, "A plan needs you", "A change to a running goal is ready for you to read.", "#/goals/"+goalID)
+}
+
+func TestPushWalk_ASuggestedGoalBuzzesOnceWithoutItsBrief(t *testing.T) {
+	t.Parallel()
+	firebase, w, _ := newPushedWorld(t, func(*taskWorld, *api) {})
+
+	_, err := w.b.Suggestion.Suggest(t.Context(), "erlich", pushSecret+" suggestion", "")
+	require.NoError(t, err)
+
+	requireOnePush(t, firebase, "A suggested goal", "The host suggests a goal.", "#/inbox")
+}
+
+func TestPushWalk_ANoteToAcceptBuzzesOnceWithoutItsTitleOrText(t *testing.T) {
+	t.Parallel()
+	firebase, w, _ := newPushedWorld(t, func(_ *taskWorld, a *api) {
+		a.ok("persona.set_memory", `{"persona_id":"erlich","notes_proposals":true}`)
+	})
+
+	_, err := w.b.Memory.Remember(t.Context(), "erlich", domain.RunID(newUUID(t)), pushSecret+" title", pushSecret+" text")
+	require.NoError(t, err)
+
+	requireOnePush(t, firebase, "A note to accept", "Erlich has a note for you to accept.", "#/inbox")
+}
+
 func (l *lockedBuffer) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

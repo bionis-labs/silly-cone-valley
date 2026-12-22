@@ -251,7 +251,10 @@ type pendingShape struct {
 	HostSwap  *struct {
 		OldHostRole string `json:"old_host_role"`
 	} `json:"host_swap"`
-	Suggested *int `json:"suggestions_waiting"`
+	Suggestions []struct {
+		ID    string `json:"id"`
+		Brief string `json:"brief"`
+	} `json:"suggestions"`
 }
 
 type waitingSwapShape struct {
@@ -302,7 +305,7 @@ func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerAreCountedOnTheHostAndRefu
 	h := start(t)
 	h.login(t)
 	h.addCeleste(t)
-	require.Nil(t, h.pendingOf(t, "erlich").Suggested, "no suggestions, no field")
+	require.Nil(t, h.pendingOf(t, "erlich").Suggestions, "no suggestions, no field")
 	_, err := h.ideas.Suggest(t.Context(), "erlich", "Add a logo to the landing page", "")
 	require.NoError(t, err)
 	_, err = h.ideas.Suggest(t.Context(), "erlich", "Write the launch post", "")
@@ -312,7 +315,10 @@ func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerAreCountedOnTheHostAndRefu
 
 	require.Equal(t, "conflict", code)
 	require.Equal(t, "Erlich has goal suggestions waiting. Accept or dismiss them first.", message)
-	require.Equal(t, 2, *h.pendingOf(t, "erlich").Suggested)
+	waiting := h.pendingOf(t, "erlich").Suggestions
+	require.Len(t, waiting, 2)
+	require.Equal(t, "Add a logo to the landing page", waiting[0].Brief)
+	require.NotEmpty(t, waiting[0].ID)
 	require.Nil(t, h.pendingOf(t, "celeste").HostSwap)
 }
 

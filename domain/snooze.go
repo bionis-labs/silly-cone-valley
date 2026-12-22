@@ -60,7 +60,7 @@ func SnoozeBeforeExpiry(until, expires, now time.Time) (time.Time, bool) {
 
 func Snoozable(kind NeedKind) bool {
 	switch kind {
-	case NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire:
+	case NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedSuggestion, NeedNote:
 		return true
 	}
 	return false

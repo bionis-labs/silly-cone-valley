@@ -15,20 +15,20 @@ type helloResponse struct {
 }
 
 type personaDTO struct {
-	ID        string       `json:"id"`
-	Name      string       `json:"name"`
-	Role      string       `json:"role"`
-	Custom    bool         `json:"custom"`
-	Desk      *string      `json:"desk"`
-	Look      *lookDTO     `json:"look,omitzero"`
-	JobTitle  string       `json:"title,omitempty"`
-	DeskProps []string     `json:"props,omitempty"`
-	OwnSetup  bool         `json:"own_setup"`
-	Runtime   string       `json:"runtime"`
-	GoingHome bool         `json:"going_home,omitzero"`
-	HostSwap  *hostSwapDTO `json:"host_swap,omitzero"`
-	Suggested int          `json:"suggestions_waiting,omitzero"`
-	Progress  *progressDTO `json:"progress"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Role        string          `json:"role"`
+	Custom      bool            `json:"custom"`
+	Desk        *string         `json:"desk"`
+	Look        *lookDTO        `json:"look,omitzero"`
+	JobTitle    string          `json:"title,omitempty"`
+	DeskProps   []string        `json:"props,omitempty"`
+	OwnSetup    bool            `json:"own_setup"`
+	Runtime     string          `json:"runtime"`
+	GoingHome   bool            `json:"going_home,omitzero"`
+	HostSwap    *hostSwapDTO    `json:"host_swap,omitzero"`
+	Suggestions []suggestionDTO `json:"suggestions,omitempty"`
+	Progress    *progressDTO    `json:"progress"`
 }
 
 type hostSwapDTO struct {
@@ -76,7 +76,15 @@ type modelDTO struct {
 }
 
 func dtoOf(p roster.PersonaView) personaDTO {
-	return personaDTO{ID: p.ID, Name: p.Name, Role: p.Role, Custom: p.Custom, Desk: deskRef(domain.DeskID(p.Desk)), Look: lookDTOOf(p.Look), JobTitle: p.JobTitle, DeskProps: p.DeskProps, OwnSetup: p.OwnSetup, Runtime: p.Runtime, GoingHome: p.GoingHome, HostSwap: hostSwapOf(p), Suggested: p.Suggestions}
+	return personaDTO{ID: p.ID, Name: p.Name, Role: p.Role, Custom: p.Custom, Desk: deskRef(domain.DeskID(p.Desk)), Look: lookDTOOf(p.Look), JobTitle: p.JobTitle, DeskProps: p.DeskProps, OwnSetup: p.OwnSetup, Runtime: p.Runtime, GoingHome: p.GoingHome, HostSwap: hostSwapOf(p), Suggestions: suggestionsOf(p.Suggestions)}
+}
+
+func suggestionsOf(waiting []domain.GoalSuggestion) []suggestionDTO {
+	var out []suggestionDTO
+	for _, g := range waiting {
+		out = append(out, suggestionDTO{ID: g.ID.String(), Brief: g.Brief.String(), At: instant(g.At), From: g.From.String(), ProjectID: string(g.Project)})
+	}
+	return out
 }
 
 func hostSwapOf(p roster.PersonaView) *hostSwapDTO {

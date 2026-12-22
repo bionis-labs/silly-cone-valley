@@ -11,20 +11,22 @@ import (
 type NeedKind string
 
 const (
-	NeedApproval NeedKind = "approval"
-	NeedAsk      NeedKind = "ask"
-	NeedPlan     NeedKind = "plan"
-	NeedShip     NeedKind = "ship"
-	NeedTask     NeedKind = "task"
-	NeedRoom     NeedKind = "room"
-	NeedHire     NeedKind = "hire"
-	NeedLane     NeedKind = "lane"
-	NeedGitHub   NeedKind = "github"
-	NeedDone     NeedKind = "done"
-	NeedBrief    NeedKind = "brief"
+	NeedApproval   NeedKind = "approval"
+	NeedAsk        NeedKind = "ask"
+	NeedPlan       NeedKind = "plan"
+	NeedShip       NeedKind = "ship"
+	NeedTask       NeedKind = "task"
+	NeedRoom       NeedKind = "room"
+	NeedHire       NeedKind = "hire"
+	NeedLane       NeedKind = "lane"
+	NeedGitHub     NeedKind = "github"
+	NeedDone       NeedKind = "done"
+	NeedBrief      NeedKind = "brief"
+	NeedSuggestion NeedKind = "suggestion"
+	NeedNote       NeedKind = "note"
 )
 
-var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane, NeedGitHub, NeedDone, NeedBrief}
+var NeedKinds = []NeedKind{NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire, NeedLane, NeedGitHub, NeedDone, NeedBrief, NeedSuggestion, NeedNote}
 
 func ParseNeedKind(raw string) (NeedKind, error) {
 	kind := NeedKind(raw)
@@ -82,12 +84,13 @@ type NeedTaskFact struct {
 }
 
 type NeedGoalFact struct {
-	ID       string
-	State    string
-	Problem  string
-	Answered bool
-	Held     bool
-	TaskIDs  []string
+	ID        string
+	State     string
+	Problem   string
+	Answered  bool
+	Held      bool
+	Amendment bool
+	TaskIDs   []string
 }
 
 type NeedRoomFact struct {
@@ -114,6 +117,11 @@ type NeedDoneFact struct {
 	Href string
 }
 
+type NeedNoteFact struct {
+	ID      string
+	Persona string
+}
+
 type NeedFacts struct {
 	Approvals       []NeedApprovalFact
 	Confirmations   []NeedConfirmationFact
@@ -127,6 +135,8 @@ type NeedFacts struct {
 	GitHub          []NeedGitHubFact
 	Done            []NeedDoneFact
 	Brief           []NeedDoneFact
+	Suggestions     []string
+	Notes           []NeedNoteFact
 }
 
 const maxNameRunes = 40
@@ -220,20 +230,7 @@ func NeedsOf(facts NeedFacts) []Need {
 		needs = append(needs, Need{Key: "confirmation:" + c.ID, Kind: NeedApproval, Detail: detail, Href: "#/inbox", Expires: expiries[c.Card]})
 	}
 	needs = append(needs, askNeeds(facts.Asks)...)
-	for _, goal := range facts.Goals {
-		switch {
-		case goal.State == "planning" && goal.Answered:
-			needs = append(needs, Need{Key: "goal:" + goal.ID + ":answered", Kind: NeedPlan, Detail: "The host answered a goal instead of planning it.", Href: segment("#/goals/", goal.ID)})
-		case goal.State == "planning" && goal.Problem != "":
-			needs = append(needs, Need{Key: "goal:" + goal.ID + ":plan_failed", Kind: NeedPlan, Detail: "Planning a goal failed.", Href: segment("#/goals/", goal.ID)})
-		case goal.State == "proposed" && !goal.Held:
-			needs = append(needs, Need{Key: "goal:" + goal.ID + ":plan", Kind: NeedPlan, Detail: "A plan is ready for you to read.", Href: segment("#/goals/", goal.ID)})
-		case goal.State == "ready_to_ship":
-			needs = append(needs, Need{Key: "goal:" + goal.ID + ":ship", Kind: NeedShip, Detail: "A goal is ready to push.", Href: segment("#/goals/", goal.ID)})
-		case goal.State == "cancelled" && openTaskOf(goal, facts.Tasks):
-			needs = append(needs, Need{Key: "goal:" + goal.ID + ":cancel_open", Kind: NeedTask, Detail: "A cancelled goal still has open tasks.", Href: segment("#/goals/", goal.ID)})
-		}
-	}
+	needs = append(needs, goalNeeds(facts.Goals, facts.Tasks)...)
 	for _, task := range facts.Tasks {
 		if !taskNeeds(task) {
 			continue
@@ -275,6 +272,16 @@ func NeedsOf(facts NeedFacts) []Need {
 	for _, brief := range facts.Brief {
 		needs = append(needs, Need{Key: brief.Key, Kind: NeedBrief, Detail: PlainDetail(brief.Line), Href: brief.Href})
 	}
+	for _, id := range facts.Suggestions {
+		needs = append(needs, Need{Key: "suggestion:" + id, Kind: NeedSuggestion, Detail: "The host suggests a goal.", Href: "#/inbox"})
+	}
+	for _, note := range facts.Notes {
+		detail := "A note waits for you to accept."
+		if name := shortName(note.Persona); name != "" {
+			detail = name + " has a note for you to accept."
+		}
+		needs = append(needs, Need{Key: "note:" + note.ID, Kind: NeedNote, Detail: detail, Href: "#/inbox"})
+	}
 	return needs
 }
 
@@ -299,6 +306,27 @@ func approvalNeeds(approvals []NeedApprovalFact, confirmations []NeedConfirmatio
 			need.Card = card.ID
 		}
 		needs = append(needs, need)
+	}
+	return needs
+}
+
+func goalNeeds(goals []NeedGoalFact, tasks []NeedTaskFact) []Need {
+	var needs []Need
+	for _, goal := range goals {
+		switch {
+		case goal.State == "planning" && goal.Answered:
+			needs = append(needs, Need{Key: "goal:" + goal.ID + ":answered", Kind: NeedPlan, Detail: "The host answered a goal instead of planning it.", Href: segment("#/goals/", goal.ID)})
+		case goal.State == "planning" && goal.Problem != "":
+			needs = append(needs, Need{Key: "goal:" + goal.ID + ":plan_failed", Kind: NeedPlan, Detail: "Planning a goal failed.", Href: segment("#/goals/", goal.ID)})
+		case goal.State == "proposed" && !goal.Held:
+			needs = append(needs, Need{Key: "goal:" + goal.ID + ":plan", Kind: NeedPlan, Detail: "A plan is ready for you to read.", Href: segment("#/goals/", goal.ID)})
+		case (goal.State == "running" || goal.State == "ready_to_ship") && goal.Amendment && !goal.Held:
+			needs = append(needs, Need{Key: "goal:" + goal.ID + ":amendment", Kind: NeedPlan, Detail: "A change to a running goal is ready for you to read.", Href: segment("#/goals/", goal.ID)})
+		case goal.State == "ready_to_ship":
+			needs = append(needs, Need{Key: "goal:" + goal.ID + ":ship", Kind: NeedShip, Detail: "A goal is ready to push.", Href: segment("#/goals/", goal.ID)})
+		case goal.State == "cancelled" && openTaskOf(goal, tasks):
+			needs = append(needs, Need{Key: "goal:" + goal.ID + ":cancel_open", Kind: NeedTask, Detail: "A cancelled goal still has open tasks.", Href: segment("#/goals/", goal.ID)})
+		}
 	}
 	return needs
 }

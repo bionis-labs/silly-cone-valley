@@ -36,6 +36,7 @@ func TestNeedFacts_TheWireSnapshotsOfTheSharedFixtureGiveTheSameNeedsAndTheSameW
 			Roster  rosterSnapshotResponse   `json:"roster"`
 			Asks    asksResponse             `json:"asks"`
 			Confirm confirmationsDTO         `json:"confirmations"`
+			Notes   proposalsSnapshotDTO     `json:"proposals"`
 			Needs   []string                 `json:"needs"`
 			Notices map[string]fixtureNotice `json:"notices"`
 			Cards   map[string]string        `json:"cards"`
@@ -47,7 +48,7 @@ func TestNeedFacts_TheWireSnapshotsOfTheSharedFixtureGiveTheSameNeedsAndTheSameW
 	require.NotEmpty(t, file.Secret)
 	for _, c := range file.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			needs := domain.NeedsOf(needFactsOf(c.Desk, c.Board, c.Goals, c.Rooms, c.Roster, c.Asks, c.Confirm))
+			needs := domain.NeedsOf(needFactsOf(c.Desk, c.Board, c.Goals, c.Rooms, c.Roster, c.Asks, c.Confirm, c.Notes))
 			var keys []string
 			for _, need := range needs {
 				keys = append(keys, need.Key)
@@ -106,7 +107,7 @@ func TestNeedFacts_ACardCarriesWhenItExpires(t *testing.T) {
 	expires := time.Date(2026, 12, 22, 10, 0, 30, 123456789, time.UTC)
 	desk := deskResponse{Runs: []runDTO{{PersonaID: "p1", Approvals: []approvalDTO{{ID: "a1", ExpiresAt: expires.Format(time.RFC3339Nano)}, {ID: "a2"}}}}}
 
-	facts := needFactsOf(desk, boardResponse{}, goalsResponse{}, roomsResponse{}, rosterSnapshotResponse{}, asksResponse{}, confirmationsDTO{})
+	facts := needFactsOf(desk, boardResponse{}, goalsResponse{}, roomsResponse{}, rosterSnapshotResponse{}, asksResponse{}, confirmationsDTO{}, proposalsSnapshotDTO{})
 
 	require.Len(t, facts.Approvals, 2)
 	require.True(t, expires.Equal(facts.Approvals[0].ExpiresAt))
