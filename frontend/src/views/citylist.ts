@@ -1,4 +1,4 @@
-import { folderRows, pathOf, topFiles, type Building, type City, type District } from "../citymodel.ts";
+import { folderRows, pathOf, topFiles, type Building, type City, type District, type Lotless } from "../citymodel.ts";
 import { buildingRows, sitePeople, siteState } from "../citysites.ts";
 import { h } from "../dom.ts";
 import { bytes, visible } from "../format.ts";
@@ -38,7 +38,7 @@ export function cityList(listing: HTMLElement, act: Actions): (city: City) => vo
 
   const siteBody = h("tbody", {});
   const siteTable = h("table", { class: "city-table city-now" }, h("caption", {}, "Now building"), headed("File", "State", "Who"), siteBody);
-  const showSites = keyed<Building>(siteBody, () => {
+  const showSites = keyed<Lotless>(siteBody, () => {
     const file = h("th", { scope: "row", class: "mono" });
     const state = h("td", {});
     const who = h("td", {});

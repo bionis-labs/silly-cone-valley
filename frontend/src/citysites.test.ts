@@ -132,3 +132,19 @@ test("the engine's answer is read into sites that know their root, and anything 
   const broken = (patch: object) => ({ ...body, roots: [{ ...body.roots[0], sites: [{ ...body.roots[0].sites[0], ...patch }] }] });
   for (const bad of [null, {}, { roots: [{}] }, broken({ change: "moved" }), broken({ phase: "later" }), broken({ size: "3" }), broken({ persona: undefined })]) assert.equal(parseCityWork(bad), null);
 });
+
+test("with one person known the verb comes from that person's own newest open site", () => {
+  const unknown = site("a", { personaId: "", change: "deleted" });
+  const mine = site("a", { ...checking, change: "added" });
+  assert.equal(line(unknown, mine), "Dinesh added this, being checked");
+  assert.equal(siteState([unknown, mine]), "Being checked");
+  assert.equal(line(unknown, site("a", { change: "added" })), "Dinesh is adding this");
+  assert.equal(siteState([unknown, site("a", { change: "added" })]), "Being added");
+});
+
+test("a site that clashes with the scan has no lot and still has a row", () => {
+  const sites = [site("src", { change: "added" }), site("main.go/x.go", { change: "added" }), site("gone/z.go", { change: "deleted" })];
+  const city = layoutCity(wire(), sites);
+  assert.equal(city.buildings.length, files.length);
+  assert.deepEqual(buildingRows(city).map((row) => [row.path, row.unbuilt, row.sites.length]), [["main.go/x.go", true, 1], ["src", true, 1]]);
+});

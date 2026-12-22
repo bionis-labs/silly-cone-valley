@@ -31,6 +31,7 @@ const KEY_PAN = 48;
 const STILL_MS = 120;
 const TURN_MS = 240;
 const FRAME_MS = 33;
+const FIRST_ANSWER_MS = 1000;
 
 type Mode = "map" | "list";
 
@@ -69,6 +70,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let rescanned: CityWire | null = null;
   let answer: CityWork | null = null;
   let scan: Promise<CityWire> | null = null;
+  let reading = false;
+  let heard = () => {};
   let stale = false;
   let waiting = false;
   let sitesShown = "[]";
@@ -381,7 +384,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     return [event.clientX - box.left, event.clientY - box.top];
   };
 
-  let gesture: { kind: "pan" | "turn"; x: number; y: number; from: CityCamera; moved: boolean; goal: string | null } | null = null;
+  let gesture: { pointerId: number; kind: "pan" | "turn"; x: number; y: number; from: CityCamera; moved: boolean; goal: string | null } | null = null;
 
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.addEventListener("pointerdown", (event) => {
@@ -390,9 +393,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const turn = event.button === 2 || event.ctrlKey;
     if (event.button !== 0 && !turn) return;
     pointer = point(event);
-    gesture = { kind: turn ? "turn" : "pan", x: event.clientX, y: event.clientY, from: camera, moved: false, goal: turn ? null : onBlimp() };
-    if (!turn) return;
-    cancelAnimationFrame(turnFrame);
+    gesture = { pointerId: event.pointerId, kind: turn ? "turn" : "pan", x: event.clientX, y: event.clientY, from: camera, moved: false, goal: turn ? null : onBlimp() };
+    if (turn) cancelAnimationFrame(turnFrame);
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
@@ -421,20 +423,29 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       gesture.moved = true;
       hover = null;
       onBlimp();
-      if (gesture.kind === "pan") canvas.setPointerCapture(event.pointerId);
     }
     if (gesture.kind === "turn") {
       turning = true;
       setCamera({ ...camera, r: dragTurn(gesture.from.r, dx) });
     } else if (gesture.from.k > 1) move(panBy(city, layoutOf(city, size.w, size.h, { ...gesture.from, r: camera.r }), dx, dy));
   });
-  canvas.addEventListener("pointerup", (event) => {
+  function letGo() {
     const was = gesture;
+    if (was === null) return null;
     gesture = null;
+    if (canvas.hasPointerCapture(was.pointerId)) canvas.releasePointerCapture(was.pointerId);
+    return was;
+  }
+
+  function dropGesture() {
+    if (letGo() !== null && turning) turnTo(snapTurn(camera.r));
+    commit();
+  }
+
+  function release(event: PointerEvent) {
+    const was = letGo();
     if (was === null || city === null) return;
-    window.setTimeout(commit, 0);
     onBlimp();
-    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (was.kind === "turn" && (was.moved || turning)) turnTo(snapTurn(camera.r));
     if (!was.moved && was.goal !== null) {
       window.location.hash = hrefOf.goal(was.goal);
@@ -448,12 +459,14 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       select(picked);
       if (picked !== null) openFile(picked, canvas);
     }
-  });
-  canvas.addEventListener("pointercancel", () => {
-    gesture = null;
-    if (turning) turnTo(snapTurn(camera.r));
+  }
+
+  canvas.addEventListener("pointerup", (event) => {
+    release(event);
     commit();
   });
+  canvas.addEventListener("pointercancel", dropGesture);
+  canvas.addEventListener("lostpointercapture", dropGesture);
   canvas.addEventListener("pointerleave", () => {
     pointer = null;
     onBlimp();
@@ -603,22 +616,31 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   }
 
   function commit() {
-    if (!waiting || closed || scan !== null || stale || gesture?.moved || turning || motionRun !== null) return;
-    waiting = false;
+    if (!waiting || closed || reading || scan !== null || stale || gesture !== null || turning || motionRun !== null) return;
     const data = rescanned ?? wire;
-    if (data === null || (rescanned === null && JSON.stringify(sitesNow()) === sitesShown)) return;
-    render(data, true);
+    if (data !== null && (rescanned !== null || JSON.stringify(sitesNow()) !== sitesShown)) render(data, true);
+    waiting = false;
   }
 
-  const scanOnce = () => (scan ??= fetchCity(projectId).finally(() => (scan = null)));
+  async function scanUntilCurrent(): Promise<CityWire> {
+    let data: CityWire;
+    do {
+      stale = false;
+      data = await fetchCity(projectId);
+    } while (stale && !closed);
+    return data;
+  }
+
+  const scanNow = () =>
+    (scan ??= scanUntilCurrent().finally(() => {
+      scan = null;
+      stale = false;
+    }));
 
   async function rescanByItself() {
-    while (stale && !closed) {
-      stale = false;
-      try {
-        rescanned = await scanOnce();
-      } catch {}
-    }
+    try {
+      rescanned = await scanNow();
+    } catch {}
     commit();
   }
 
@@ -626,28 +648,51 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     stale ||= needsRescan(answer, next);
     answer = next;
     waiting = true;
-    if (scan !== null) return;
+    heard();
+    if (reading || scan !== null) return;
     if (stale) void rescanByItself();
     else commit();
   }
 
-  async function load() {
+  const mayHear = () => answer === null && !document.hidden && (store.capabilities.length === 0 || store.can("snapshot.city_work"));
+
+  async function firstAnswer() {
+    if (!mayHear()) return;
+    let timer = 0;
+    await new Promise<void>((resolve) => {
+      heard = resolve;
+      timer = window.setTimeout(resolve, FIRST_ANSWER_MS);
+    });
+    window.clearTimeout(timer);
+    heard = () => {};
+  }
+
+  async function load(again: boolean) {
     rescan.disabled = true;
     problem.hidden = true;
-    if (scan === null) stale = false;
+    reading = true;
     try {
-      const data = await scanOnce();
+      if (again) await asker.now();
+      const data = await scanNow();
+      if (city === null) await firstAnswer();
       loading.hidden = true;
-      if (!closed) render(data, false);
+      if (closed) return;
+      if (gesture === null) {
+        render(data, false);
+        waiting = false;
+      } else {
+        rescanned = data;
+        waiting = true;
+      }
     } catch (error) {
       problem.replaceChildren(alertBox("danger", "Could not scan the project", messageOf(error)));
       problem.hidden = false;
     } finally {
+      reading = false;
       loading.hidden = true;
       rescan.disabled = false;
     }
-    if (stale) void rescanByItself();
-    else commit();
+    commit();
   }
 
   const concerns = (event: AnyEvent): boolean => {
@@ -660,11 +705,11 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   toggle.addEventListener("click", () => {
     arrive();
     show(mode === "map" ? "list" : "map");
+    dropGesture();
   });
   rescan.addEventListener("click", () => {
     loading.hidden = false;
-    void load();
-    asker.poke();
+    void load(true);
   });
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(stage);
@@ -686,6 +731,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     lightUp();
     follow();
     if (!couldAsk && store.can("snapshot.city_work")) asker.poke();
+    if (!mayHear()) heard();
     couldAsk = store.can("snapshot.city_work");
     const who = peopleNow();
     if (who !== whoShown && city !== null) {
@@ -700,10 +746,12 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   });
   const unfollowWeather = store.followWeather();
   const wakeUp = () => {
-    if (document.hidden) arrive();
-    else {
+    if (document.hidden) {
+      arrive();
+      asker.pause();
+    } else {
       schedule();
-      asker.poke();
+      asker.resume();
     }
     watchSky();
   };
@@ -715,12 +763,12 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", schedule);
   document.addEventListener("visibilitychange", wakeUp);
-  window.addEventListener("focus", asker.poke);
-  void load();
+  window.addEventListener("focus", asker.resume);
+  void load(false);
   return () => {
     closed = true;
     document.removeEventListener("visibilitychange", wakeUp);
-    window.removeEventListener("focus", asker.poke);
+    window.removeEventListener("focus", asker.resume);
     asker.stop();
     unheard();
     window.clearTimeout(wake);

@@ -88,7 +88,7 @@ const busier = { ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files
 type Answer = { status: number; body: unknown };
 let workAnswer: Answer = { status: 200, body: { project: "p", roots: [] } };
 
-async function city(start = wire, store = new Store()) {
+async function city(start = wire, store = new Store(), loaded = true) {
   let answer = start;
   let scanStatus = 200;
   page.reset({
@@ -96,6 +96,7 @@ async function city(start = wire, store = new Store()) {
     "/api/v1/snapshot/city-work": () => workAnswer,
     "/api/v1/snapshot/city": () => ({ status: scanStatus, body: answer }),
   });
+  if (loaded && store.capabilities.length === 0) store.setCapabilities(["snapshot.city"]);
   made.length = 0;
   timers.clear();
   frames.clear();
@@ -1176,3 +1177,288 @@ test("a click on a file that is not in the checkout goes to its task and reads n
   assert.ok(!town.opened().includes("d0/fresh.go"));
   town.leave();
 });
+
+const held = (match: string) => holdAnswer(match);
+const still = (town: Awaited<ReturnType<typeof sites>>) => town.paints().length;
+const folderNames = (town: Awaited<ReturnType<typeof sites>>) => town.host.find("table")[1].find("tbody")[0].find("tr").map((row) => row.find("th")[0].textContent);
+const changedSite = workOn("a", sited("d0/f39.go"));
+const scanAgain = (town: Awaited<ReturnType<typeof sites>>) => button(town, "Scan again").click();
+
+async function pressed() {
+  const town = await sites(workOn("a"));
+  let spot = spots[0];
+  let path: string | null = null;
+  for (spot of spots) if ((path = await town.pick(spot)) !== null) break;
+  assert.ok(path !== null);
+  return { town, spot, path, event: { clientX: spot[0], clientY: spot[1], button: 0, pointerId: 1, ctrlKey: false } };
+}
+
+test("a click opens the building that was under the press, whatever arrives before the release", async () => {
+  const { town, event, path } = await pressed();
+  const before = town.opened().length;
+  town.shown.fire("pointerdown", event);
+  await town.poked(workOn("a", sited("d0/huge.go", { change: "added", size: 9_000_000 }), sited("d1/huge.go", { change: "added", size: 9_000_000 })));
+  assert.deepEqual(town.rows(), []);
+  town.shown.fire("pointerup", event);
+  await page.settle();
+  assert.equal(town.opened()[before], path);
+  assert.equal(town.rows().length, 2);
+  town.leave();
+});
+
+for (const end of ["pointercancel", "lostpointercapture", "the list"]) {
+  test(`an answer held by a press is applied on ${end}`, async () => {
+    const { town, event } = await pressed();
+    town.shown.fire("pointerdown", event);
+    assert.ok(town.shown.hasPointerCapture(1));
+    await town.poked(changedSite);
+    assert.deepEqual(town.rows(), []);
+    if (end === "the list") button(town, "Show the list").click();
+    else town.shown.fire(end, event);
+    pass(48);
+    assert.equal(town.rows().length, 1);
+    town.leave();
+  });
+}
+
+test("leaving the map in the middle of a drag clears the gesture", async () => {
+  const town = await sites(workOn("a"));
+  town.shown.fire("pointerdown", pointer(500));
+  town.shown.fire("pointermove", pointer(560));
+  button(town, "Show the list").click();
+  assert.ok(!town.shown.hasPointerCapture(1));
+  await town.poked(changedSite);
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+async function during(start: (town: Awaited<ReturnType<typeof sites>>) => void) {
+  const town = await sites(workOn("a"));
+  reduced = false;
+  await town.wait();
+  workAnswer = changedSite;
+  const release = held("/api/v1/snapshot/city-work");
+  page.fireWindow("focus");
+  await page.settle();
+  start(town);
+  pass(48);
+  await release();
+  return town;
+}
+
+test("an answer that lands during a turn is applied by the frame that ends it", async () => {
+  const town = await during((town) => town.shown.fire("keydown", { key: "e" }));
+  assert.deepEqual(town.rows(), []);
+  pass(600);
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+test("an answer that lands during a slide is applied by the frame that ends it", async () => {
+  const town = await sites(workOn("a"));
+  reduced = false;
+  town.disk(grown);
+  const scanned = held("/api/v1/snapshot/city?");
+  scanAgain(town);
+  await town.wait(3100);
+  workAnswer = changedSite;
+  const asked = held("/api/v1/snapshot/city-work");
+  page.fireWindow("focus");
+  await page.settle();
+  await scanned();
+  await asked();
+  assert.deepEqual(town.rows(), []);
+  pass(700);
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+test("scan again during a scan of the page's own is one request", async () => {
+  const town = await sites(workOn("a"));
+  const release = held("/api/v1/snapshot/city?");
+  await town.poked(workOn("b"));
+  assert.equal(town.scanned(), 2);
+  scanAgain(town);
+  await page.settle();
+  assert.equal(town.scanned(), 2);
+  await release();
+  assert.equal(town.scanned(), 2);
+  town.leave();
+});
+
+test("scan again asks for the work first, so a commit that moved is scanned once", async () => {
+  const town = await sites(workOn("a", sited("d1/fresh.go", { change: "added", phase: "done" })));
+  await town.wait(100);
+  const asked = town.asked();
+  town.disk(landed);
+  workAnswer = workOn("b");
+  scanAgain(town);
+  await town.wait();
+  assert.equal(town.asked(), asked + 1);
+  assert.equal(town.scanned(), 2);
+  assert.deepEqual(town.rows(), []);
+  town.leave();
+});
+
+test("a commit that moves while scan again is scanning scans once more and draws nothing away", async () => {
+  const town = await sites(workOn("a", sited("d1/fresh.go", { change: "added", phase: "done" })));
+  const release = held("/api/v1/snapshot/city?");
+  scanAgain(town);
+  await page.settle();
+  const again = held("/api/v1/snapshot/city?");
+  await town.poked(workOn("b"));
+  town.disk(landed);
+  await release();
+  assert.equal(town.rows().length, 1);
+  await again();
+  assert.equal(town.scanned(), 3);
+  assert.deepEqual(town.rows(), []);
+  town.leave();
+});
+
+test("an answer that waits on a failed scan again is applied", async () => {
+  const town = await sites(workOn("a"));
+  town.disk(wire, 500);
+  const release = held("/api/v1/snapshot/city?");
+  scanAgain(town);
+  await page.settle();
+  await town.poked(changedSite);
+  assert.deepEqual(town.rows(), []);
+  await release();
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+test("an equal answer lays nothing out, so the hover stays", async () => {
+  const town = await sites(changedSite);
+  town.shown.fire("pointermove", pointer(500));
+  pass(48);
+  const popup = town.popup();
+  assert.equal(popup.hidden, false);
+  const before = still(town);
+  await town.poked(changedSite);
+  assert.equal(popup.hidden, false);
+  assert.equal(still(town), before);
+  town.leave();
+});
+
+test("an answer does not move the view to the selected file", async () => {
+  const town = await sites(changedSite);
+  town.shown.fire("keydown", { key: "+" });
+  town.shown.fire("keydown", { key: "+" });
+  pass(400);
+  const before = town.opened().length;
+  for (const at of spots) if ((await town.pick(at)) !== null) break;
+  assert.ok(town.opened().length > before);
+  town.shown.fire("pointerleave", {});
+  pass(400);
+  const picture = town.picture();
+  await town.poked(workOn("a", sited("d0/f39.go", { persona: "g" })));
+  pass(400);
+  assert.deepEqual(town.rows(), [["repo/d0/f39.go", "Being changed", "Gilfoyle"]]);
+  assert.equal(town.picture(), picture);
+  town.leave();
+});
+
+test("a name that changes is shown in the list and the popup", async () => {
+  const town = await sites(changedSite);
+  town.folder("repo/d0").click();
+  pass(48);
+  town.store.upsertPersona({ id: "d", name: "Jared" } as never);
+  pass(48);
+  assert.equal(town.rows()[0][2], "Jared");
+  assert.equal(town.popup().find("p").at(-1)!.textContent, "Jared is changing this");
+  town.leave();
+});
+
+const reordered = { ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.map(([path, size, churn]) => [path, size, String(path).startsWith("d0/") ? 5000 : churn]) }] };
+const without = (folder: string) => ({ ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.filter(([path]) => !String(path).startsWith(`${folder}/`)) }] });
+
+async function listed() {
+  const town = await sites(workOn("a"));
+  button(town, "Show the list").click();
+  const rescanned = async (next: typeof wire) => {
+    town.disk(next);
+    await town.poked(workOn(String(Math.random())));
+  };
+  return { ...town, rescanned };
+}
+
+test("the focused folder keeps the focus when its row moves", async () => {
+  const town = await listed();
+  const order = folderNames(town);
+  const last = town.folder(order.at(-1)!);
+  const busiest = { ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.map(([path, size, churn]) => [path, size, `repo/${String(path).split("/")[0]}` === order.at(-1) ? 5000 : churn]) }] };
+  last.focus();
+  await town.rescanned(busiest);
+  assert.equal(folderNames(town)[0], order.at(-1));
+  assert.equal(document.activeElement, last);
+  town.leave();
+});
+
+test("when the focused row goes the focus moves to the one in its place", async () => {
+  const town = await listed();
+  const order = folderNames(town);
+  town.folder(order[0]).focus();
+  await town.rescanned(without(order[0].split("/")[1]));
+  const left = folderNames(town);
+  assert.equal(left.length, order.length - 1);
+  assert.equal(document.activeElement, town.folder(left[0]));
+  town.leave();
+});
+
+test("opening with work under way draws the city once, and the skeleton stays until then", async () => {
+  const release = held("/api/v1/snapshot/city-work");
+  const town = await sites(changedSite);
+  const skeletonShown = () => town.host.find("div").some((node) => node.className === "skeleton" && !node.hidden);
+  assert.ok(skeletonShown());
+  assert.equal(still(town), 0);
+  await release();
+  pass(48);
+  assert.ok(!skeletonShown());
+  assert.equal(still(town), 1);
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+test("an answer later than a second is applied to the city already drawn", async () => {
+  const release = held("/api/v1/snapshot/city-work");
+  const town = await sites(changedSite);
+  pass(900);
+  assert.equal(still(town), 0);
+  pass(200);
+  await page.settle();
+  pass(48);
+  assert.equal(still(town), 1);
+  assert.deepEqual(town.rows(), []);
+  await release();
+  pass(48);
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+test("an engine without the capability draws as soon as the scan is in", async () => {
+  const town = await sites(changedSite, false);
+  assert.equal(still(town), 1);
+  town.leave();
+});
+
+for (const [said, lots] of [[["snapshot.city"], 0], [["snapshot.city_work"], 1]] as const) {
+  test(`before the engine has said what it can do the first drawing waits, then draws with ${lots} lots`, async () => {
+    Object.assign(page.fake, { hidden: false });
+    reduced = true;
+    workAnswer = changedSite;
+    const store = new Store();
+    const town = await city(wire, store, false);
+    assert.equal(town.paints().length, 0);
+    store.setCapabilities([...said]);
+    await page.settle();
+    pass(48);
+    assert.equal(town.paints().length, 1);
+    assert.equal(town.host.find("table").find((table) => table.find("caption")[0].textContent === "Now building")!.find("tbody")[0].find("tr").length, lots);
+    town.leave();
+    Object.assign(page.fake, { hidden: true });
+    reduced = false;
+    workAnswer = { status: 200, body: { project: "p", roots: [] } };
+  });
+}

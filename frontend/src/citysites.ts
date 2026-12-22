@@ -1,4 +1,4 @@
-import { pathOf, type Building, type City } from "./citymodel.ts";
+import { pathOf, type City, type Lotless } from "./citymodel.ts";
 import { visible } from "./format.ts";
 
 const changes = ["added", "changed", "deleted"] as const;
@@ -15,7 +15,12 @@ const openOf = (sites: readonly Site[]): Site[] => sites.filter((site) => site.p
 
 const namesOf = (sites: readonly Site[], nameOf: (id: string) => string): string[] => [...new Set(sites.flatMap((site) => (site.personaId === "" ? [] : [visible(nameOf(site.personaId))])))];
 
-const leadOf = (open: readonly Site[]): Site => open.find((site) => site.phase === "building") ?? open[0];
+const peopleOf = (sites: readonly Site[]): number => new Set(sites.flatMap((site) => (site.personaId === "" ? [] : [site.personaId]))).size;
+
+function leadOf(open: readonly Site[]): Site {
+  const theirs = peopleOf(open) === 1 ? open.filter((site) => site.personaId !== "") : open;
+  return theirs.find((site) => site.phase === "building") ?? theirs[0];
+}
 
 export function siteLine(sites: readonly Site[], nameOf: (id: string) => string): string {
   const open = openOf(sites);
@@ -34,8 +39,7 @@ export function siteState(sites: readonly Site[]): string {
   if (open.length === 0) return DONE;
   const lead = leadOf(open);
   if (lead.phase === "checking") return "Being checked";
-  const several = new Set(open.flatMap((site) => (site.personaId === "" ? [] : [site.personaId]))).size > 1;
-  return verbs[several ? "changed" : lead.change][2];
+  return verbs[peopleOf(open) > 1 ? "changed" : lead.change][2];
 }
 
 export function sitePeople(sites: readonly Site[], nameOf: (id: string) => string): string {
@@ -43,7 +47,7 @@ export function sitePeople(sites: readonly Site[], nameOf: (id: string) => strin
   return list.format(namesOf(open.length === 0 ? sites : open, nameOf));
 }
 
-export const buildingRows = (city: City): Building[] => city.buildings.filter((building) => building.sites.length > 0).sort((a, b) => (pathOf(a) < pathOf(b) ? -1 : 1));
+export const buildingRows = (city: City): Lotless[] => [...city.buildings.filter((building) => building.sites.length > 0), ...city.lotless].sort((a, b) => (pathOf(a) < pathOf(b) ? -1 : 1));
 
 const fields = (value: unknown): Record<string, unknown> | null => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null);
 

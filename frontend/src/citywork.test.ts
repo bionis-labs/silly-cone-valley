@@ -135,3 +135,49 @@ test("an unreadable checkout keeps the finished files and the commit of the last
   await f.pass(IDLE_ASK_MS);
   assert.deepEqual(f.got[1], work("a", site("over"), done));
 });
+
+test("the two events of coming back are one ask, at once or after the three seconds", async () => {
+  for (const since of [ASK_EVERY_MS * 2, 1000]) {
+    const f = follower([work("a")]);
+    await f.pass(0);
+    f.setOpen(false);
+    f.handle.pause();
+    await f.pass(since);
+    f.setOpen(true);
+    f.handle.resume();
+    f.handle.resume();
+    await f.pass(IDLE_ASK_MS);
+    assert.equal(f.asked.length, 2, `${since}`);
+  }
+});
+
+test("hiding leaves no timer and a poke while hidden makes none", async () => {
+  const f = follower([work("a", site("x"))]);
+  await f.pass(0);
+  f.setOpen(false);
+  f.handle.pause();
+  assert.equal(f.timers.length, 0);
+  f.handle.poke();
+  assert.equal(f.timers.length, 0);
+});
+
+test("an ask that ends while hidden waits for nothing", async () => {
+  const f = follower([work("a", site("x"))]);
+  f.hold();
+  await f.pass(0);
+  await f.release();
+  f.hold();
+  await f.pass(IDLE_ASK_MS);
+  f.setOpen(false);
+  f.handle.pause();
+  await f.release();
+  assert.equal(f.timers.length, 0);
+});
+
+test("asking now does not wait for the three seconds, and is over when the answer is in", async () => {
+  const f = follower([work("a"), work("b")]);
+  await f.pass(100);
+  await f.handle.now();
+  assert.deepEqual(f.asked, [0, 100]);
+  assert.equal(f.got.length, 2);
+});

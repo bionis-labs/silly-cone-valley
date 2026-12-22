@@ -11,7 +11,8 @@ export type Rect = { x: number; y: number; w: number; d: number };
 export type District = { id: number; path: string; name: string; root: string; depth: number; rect: Rect; files: number; bytes: number; churn: number };
 export type Building = { id: number; root: string; path: string; name: string; folder: string; rect: Rect; footprint: Rect; size: number; churn: number; district: number; sites: readonly Site[]; unbuilt?: true; finished?: number; rise?: number };
 export type RootInfo = { id: string; kind: "repository" | "folder"; path: string; branch: string; truncated: boolean; failed: boolean; files: number };
-export type City = { name: string; days: number; world: { w: number; d: number }; roots: RootInfo[]; districts: District[]; buildings: Building[]; tallest: number; bare?: true };
+export type Lotless = Pick<Building, "root" | "path" | "sites" | "unbuilt">;
+export type City = { lotless: Lotless[]; name: string; days: number; world: { w: number; d: number }; roots: RootInfo[]; districts: District[]; buildings: Building[]; tallest: number; bare?: true };
 
 export const AREA_PER_WEIGHT = 30;
 export const GROUND = 1;
@@ -52,13 +53,16 @@ function lotOf(root: Node, path: string): Node | null {
 
 const scanned = (root: Node, path: string): boolean => path.split("/").reduce<Node | undefined>((at, part) => at?.children.get(part), root)?.file != null;
 
-function buildOn(root: Node, sites: readonly Site[]) {
+function buildOn(root: Node, sites: readonly Site[], lotless: Lotless[]) {
   const byPath = new Map<string, Site[]>();
   for (const site of sites) if (site.root === root.root) byPath.set(site.path, [...(byPath.get(site.path) ?? []), site]);
   for (const [path, here] of [...byPath].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const standing = here.find((site) => site.change !== "deleted");
     const lot = standing === undefined && !scanned(root, path) ? null : lotOf(root, path);
-    if (lot === null) continue;
+    if (lot === null) {
+      if (standing !== undefined) lotless.push({ root: root.root, path, sites: here, unbuilt: true });
+      continue;
+    }
     if (lot.file === null) lot.file = { size: standing!.size, churn: 0, sites: here, unbuilt: true };
     else {
       const grown = here.every((site) => site.phase === "done") && here[0].change === "changed";
@@ -67,9 +71,10 @@ function buildOn(root: Node, sites: readonly Site[]) {
   }
 }
 
-function build(wire: CityWire, sites: readonly Site[]): { top: Node; roots: RootInfo[] } {
+function build(wire: CityWire, sites: readonly Site[]): { top: Node; roots: RootInfo[]; lotless: Lotless[] } {
   const top = folderNode("", "", "", -1);
   const roots: RootInfo[] = [];
+  const lotless: Lotless[] = [];
   for (const root of wire.roots) {
     const node = folderNode(root.id, root.id, root.id, 0);
     top.children.set(root.id, node);
@@ -88,9 +93,9 @@ function build(wire: CityWire, sites: readonly Site[]): { top: Node; roots: Root
         at = next;
       }
     }
-    buildOn(node, sites);
+    buildOn(node, sites, lotless);
   }
-  return { top, roots };
+  return { top, roots, lotless };
 }
 
 type Weighed = { node: Node; key: number; raw: number; weight: number; split: Split | null };
@@ -219,7 +224,7 @@ function place(whole: Weighed, area: number): Pick<City, "world" | "districts" |
 }
 
 export function layoutCity(wire: CityWire, sites: readonly Site[] = []): City {
-  const { top, roots } = build(wire, sites);
+  const { top, roots, lotless } = build(wire, sites);
   const whole = weigh(top);
   let area = up(whole.raw, 1.25) * AREA_PER_WEIGHT * 1.45;
   let laid = place(whole, area);
@@ -243,10 +248,10 @@ export function layoutCity(wire: CityWire, sites: readonly Site[] = []): City {
       path = path.slice(0, cut);
     }
   }
-  return { name: wire.name, days: wire.days, world, roots, districts, buildings, tallest: buildings.reduce((tall, building) => Math.max(tall, shapeOf(building).top), GROUND + 1) + CROWN_ROOM };
+  return { lotless, name: wire.name, days: wire.days, world, roots, districts, buildings, tallest: buildings.reduce((tall, building) => Math.max(tall, shapeOf(building).top), GROUND + 1) + CROWN_ROOM };
 }
 
-export const pathOf = (building: Building): string => `${building.root}/${building.path}`;
+export const pathOf = (building: Pick<Building, "root" | "path">): string => `${building.root}/${building.path}`;
 
 export function topFiles(city: City, district: District, count: number): Building[] {
   const inside = (building: Building) => `${building.root}${building.folder === "" ? "" : `/${building.folder}`}` === district.path || `${building.root}/${building.folder}`.startsWith(`${district.path}/`);

@@ -26,21 +26,22 @@ function carried(before: CityWork | null, after: CityWork): CityWork {
 
 export type CityWorkEnv = { ask(): Promise<CityWork | null>; now(): number; later(run: () => void, ms: number): () => void; open(): boolean; got(work: CityWork): void };
 
-export function followCityWork(env: CityWorkEnv): { poke(): void; stop(): void } {
+export function followCityWork(env: CityWorkEnv): { poke(): void; pause(): void; resume(): void; now(): Promise<void>; stop(): void } {
   let cancel = () => {};
   let last = -Infinity;
   let known: CityWork | null = null;
+  let current = Promise.resolve();
   let busy = false;
   let wanted = false;
+  let paused = false;
   let stopped = false;
 
   function arm(ms: number) {
     cancel();
-    cancel = env.later(run, ms);
+    if (env.open()) cancel = env.later(run, ms);
   }
 
-  async function run() {
-    if (stopped || busy || !env.open()) return;
+  async function ask() {
     cancel();
     busy = true;
     wanted = false;
@@ -56,8 +57,13 @@ export function followCityWork(env: CityWorkEnv): { poke(): void; stop(): void }
     else if (answer === null || known?.roots.some((root) => root.sites.length > 0)) arm(IDLE_ASK_MS);
   }
 
+  function run(): Promise<void> {
+    if (!stopped && !busy && env.open()) current = ask();
+    return current;
+  }
+
   function poke() {
-    if (stopped) return;
+    if (stopped || !env.open()) return;
     wanted = true;
     if (busy) return;
     const wait = last + ASK_EVERY_MS - env.now();
@@ -68,6 +74,19 @@ export function followCityWork(env: CityWorkEnv): { poke(): void; stop(): void }
   void run();
   return {
     poke,
+    pause() {
+      paused = true;
+      cancel();
+    },
+    resume() {
+      if (busy && !paused) return;
+      paused = false;
+      poke();
+    },
+    async now() {
+      if (busy) await current;
+      await run();
+    },
     stop() {
       stopped = true;
       cancel();
