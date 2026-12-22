@@ -5,7 +5,7 @@ import { drawSky } from "../cityairdraw.ts";
 import { blimpAt, blimpUnder, placeBlimp, workOf, type Blimp, type FlownGoal } from "../cityblimp.ts";
 import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
 import { anchorOf, movedFrame, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
-import { carCount, carsAt, lanesOf } from "../citylife.ts";
+import { carCount, carsAt, lanesOf, type Car } from "../citylife.ts";
 import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
 import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
 import { h } from "../dom.ts";
@@ -222,7 +222,14 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       canvasContext.globalAlpha = 1;
     }
     canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-    renderOverlay(canvasContext, { ...base, cars: animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [] }, stale ? movedFrame(built, drawnAt, layout) : built);
+    const at = layout;
+    const onPicture = ({ x0, y0, x1, y1 }: Car) => {
+      const [x, y] = project(at, (x0 + x1) / 2, (y0 + y1) / 2, 0).map((v) => v * size.ratio);
+      const [left, top, wide, tall] = placed;
+      return x >= left && x <= left + wide && y >= top && y <= top + tall;
+    };
+    const cars = animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [];
+    renderOverlay(canvasContext, { ...base, cars: stale ? cars.filter(onPicture) : cars }, stale ? movedFrame(built, drawnAt, layout) : built);
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];

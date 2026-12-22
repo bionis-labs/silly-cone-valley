@@ -573,12 +573,131 @@ test("a hidden car keeps its daytime paint at night, so that it still reads", as
   assert.deepEqual(await paint(true), await paint(false));
 });
 
-test("at night a hidden car keeps its two small lamps and loses the glow", async () => {
-  const { log } = await carPainting(true, 4);
-  const radii = log.filter((call) => call.name === "arc" && call.alpha < 1).map((call) => call.args[2]);
-  assert.ok(radii.length > 0);
-  assert.ok(radii.every((radius) => radius < 3), `${radii}`);
-  assert.equal((await carPainting(false, 4)).log.filter((call) => call.name === "arc").length, 0);
+type Shape = (x: number, y: number) => boolean;
+type Mark = { alpha: number; covers: Shape; clips: Shape[]; box: [number, number, number, number] };
+
+const polygon = (points: [number, number][]): Shape => (x, y) => {
+  let hit = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i];
+    const [xj, yj] = points[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+};
+
+function faintMarks(log: Awaited<ReturnType<typeof carPainting>>["log"]): Mark[] {
+  const marks: Mark[] = [];
+  const saved: Shape[][] = [];
+  let clips: Shape[] = [];
+  let points: [number, number][] = [];
+  let rects: number[][] = [];
+  for (const { name, args, alpha } of log) {
+    if (name === "save") saved.push([...clips]);
+    if (name === "restore") clips = saved.pop()!;
+    if (name === "beginPath") ((points = []), (rects = []));
+    if (name === "moveTo" || name === "lineTo") points.push([args[0], args[1]]);
+    if (name === "arc") for (let turn = 0; turn < 12; turn++) points.push([args[0] + args[2] * Math.cos((turn * Math.PI) / 6), args[1] + args[2] * Math.sin((turn * Math.PI) / 6)]);
+    if (name === "rect") rects.push(args);
+    if (name === "clip") {
+      const held = rects;
+      clips.push((x, y) => held.filter(([left, top, wide, tall]) => x >= left && x <= left + wide && y >= top && y <= top + tall).length % 2 === 1);
+    }
+    if (name === "fill" && alpha < 1) {
+      const xs = points.map((p) => p[0]);
+      const ys = points.map((p) => p[1]);
+      marks.push({ alpha, covers: polygon(points), clips: [...clips], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+    }
+  }
+  return marks;
+}
+
+function coverOf(marks: Mark[], x: number, y: number): number {
+  let clear = 1;
+  for (const mark of marks) if (mark.covers(x, y) && mark.clips.every((clip) => clip(x, y))) clear *= 1 - mark.alpha;
+  return 1 - clear;
+}
+
+function samples(marks: Mark[]): [number, number][] {
+  return marks.flatMap(({ box: [x0, y0, x1, y1] }) => {
+    const out: [number, number][] = [];
+    for (let x = x0 + 0.37; x < x1; x += 1) for (let y = y0 + 0.41; y < y1; y += 1) out.push([x, y]);
+    return out;
+  });
+}
+
+test("a hidden car covers what hides it only as much as its one alpha, more at night than by day", async () => {
+  const most = async (night: boolean) => {
+    const marks = faintMarks((await carPainting(night, 4)).log);
+    assert.ok(marks.length > 0);
+    const cover = Math.max(...samples(marks).map(([x, y]) => coverOf(marks, x, y)));
+    assert.ok(cover <= Math.max(...marks.map((mark) => mark.alpha)) + 1e-9, `night ${night}: ${cover}`);
+    return cover;
+  };
+  const day = await most(false);
+  const night = await most(true);
+  assert.ok(day < night, `${day} ${night}`);
+});
+
+test("a hidden car never covers the letters of a sign", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf, project } = await import("./citycamera.ts");
+  const { signFace, signsOf } = await import("./cityair.ts");
+  const { signBox } = await import("./cityairdraw.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = layoutCity(wire());
+  const layout = layoutOf(city, 1200, 800, { ...fitCamera(city), k: 4 });
+  const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [] as ReturnType<typeof carsAt>, rough: false };
+  const frame = renderCity(fakeContext().context, scene);
+  const boards = signsOf(city).flatMap((id) => {
+    const face = signFace(shapeOf(city.buildings[id]), layout.s, layout.c);
+    return face === null ? [] : [signBox((x, y, z) => project(layout, x, y, z), 2, face, city.buildings[id].name)];
+  });
+  const [ox, oy] = project(layout, 0, 0, 0);
+  const [ax, ay] = project(layout, 1, 0, 0).map((v, i) => v - [ox, oy][i]);
+  const [bx, by] = project(layout, 0, 1, 0).map((v, i) => v - [ox, oy][i]);
+  const cars = boards.map((board) => {
+    const [dx, dy] = [board.left + board.wide / 2 - ox, board.top + board.tall / 2 - oy];
+    const x = (dx * by - dy * bx) / (ax * by - ay * bx);
+    const y = (dy * ax - dx * ay) / (ax * by - ay * bx);
+    return { x0: x - 3, y0: y - 3, x1: x + 3, y1: y + 3, tone: 0, warm: false, ahead: [1, 0] as [number, number] };
+  });
+  const log: Awaited<ReturnType<typeof carPainting>>["log"] = [];
+  const target: Record<string, unknown> = {};
+  const context = new Proxy(target, {
+    get: (_, name: string) => (name === "createRadialGradient" ? () => ({ addColorStop() {} }) : name === "measureText" ? () => ({ width: 40 }) : name in target ? target[name] : (...args: number[]) => void log.push({ name, args, alpha: Number(target.globalAlpha ?? 1), fill: target.fillStyle })),
+    set: (_, name: string, value) => ((target[name] = value), true),
+  }) as unknown as CanvasRenderingContext2D;
+  renderOverlay(context, { ...scene, cars }, frame);
+  const marks = faintMarks(log);
+  const onSigns = samples(marks).filter(([x, y]) => boards.some((board) => x > board.left && x < board.left + board.wide && y > board.top && y < board.top + board.tall) && marks.some((mark) => mark.covers(x, y)));
+  assert.ok(onSigns.length > 0, "no car lies over a sign");
+  assert.deepEqual(onSigns.filter(([x, y]) => coverOf(marks, x, y) > 0).length, 0);
+});
+
+test("the headlight glow fades to nothing at its edge", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = layoutCity(wire());
+  const layout = layoutOf(city, 160, 120, fitCamera(city));
+  const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, true), ratio: 2, lit: [], hover: null, selected: null, cars: [] as ReturnType<typeof carsAt>, rough: true };
+  const frame = renderCity(fakeContext().context, scene);
+  const glows: { reach: number; stops: [number, string][] }[] = [];
+  const context = new Proxy(fakeContext().context, {
+    get: (target, name) =>
+      name === "createRadialGradient"
+        ? (...args: number[]) => {
+            const glow = { reach: args[5], stops: [] as [number, string][] };
+            glows.push(glow);
+            return { addColorStop: (at: number, colour: string) => void glow.stops.push([at, colour]) };
+          }
+        : Reflect.get(target, name),
+  });
+  renderOverlay(context, { ...scene, cars: carsAt(city, 4, 3, layout.scale) }, frame);
+  const lamps = glows.filter((glow) => glow.reach === 9);
+  assert.equal(lamps.length, 3);
+  for (const { stops } of lamps) assert.ok(stops.at(-1)![0] === 1 && /,\s*0\)$/.test(stops.at(-1)![1]), JSON.stringify(stops));
 });
 
 test("a picture moved for a new camera has its buildings where a fresh one puts them", async () => {

@@ -942,3 +942,29 @@ for (const zooms of [1, 4]) {
     dark = false;
   });
 }
+
+test("while a zoom out shows the old picture smaller, no car drives on the bare sky around it", async () => {
+  dark = true;
+  const { shown, leave, lastPicture } = await moving();
+  for (let i = 0; i < 5; i++) {
+    shown.fire("keydown", { key: "+" });
+    pass(400);
+  }
+  let lamps = 0;
+  for (let i = 0; i < 40; i++) {
+    shown.fire("keydown", { key: i % 8 < 4 ? "-" : "+" });
+    pass(48);
+    const calls = lastPicture();
+    const [x, y, w, h] = copy(calls);
+    for (const call of calls.filter((call) => call.name === "fill" && call.fill === "#fff3c4")) {
+      const arc = calls.slice(0, calls.indexOf(call)).findLast((other) => other.name === "arc")!;
+      const [ax, ay] = arc.args as number[];
+      lamps += 1;
+      assert.ok(ax >= x - 12 && ax <= x + w + 12 && ay >= y - 12 && ay <= y + h + 12, `frame ${i}: a car at ${ax},${ay} outside ${[x, y, w, h]}`);
+    }
+    pass(400);
+  }
+  assert.ok(lamps > 0);
+  leave();
+  dark = false;
+});

@@ -284,6 +284,10 @@ function signOf(g: Geo, scene: Scene, building: Building): SignBox | null {
   return face === null ? null : signBox(g.px, g.ratio, face, visible(building.name));
 }
 
+function boardsOf(g: Geo, scene: Scene): SignBox[] {
+  return scene.rough ? [] : signsOf(scene.city).flatMap((id) => signOf(g, scene, scene.city.buildings[id]) ?? []);
+}
+
 function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: Item, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
   const { palette } = scene;
   const colours = coloursOf(palette, item.building);
@@ -416,31 +420,39 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
 const CARS_OVER_CITY_BELOW = 2;
 const CAR_TALL_PX = 4;
 const HEADLIGHT_REACH = 9;
-const HIDDEN_CAR = 0.55;
+const HIDDEN_CAR = { day: 0.45, night: 0.6 };
 const CAR_RIM = "#141a2e";
 const CAR_PAINT = ["#d3342a", "#1b58c9", "#7a2fb0"];
 const TAXI = "#e8a300";
 const HEADLIGHT = "#fff3c4";
 const TAILLIGHT = "#ff5d6c";
 
-function drawBody(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, palette: Palette) {
-  const tri = triOf(car.warm ? TAXI : CAR_PAINT[car.tone % CAR_PAINT.length], palette.night);
-  const plain = { stroke: false, windows: null, lit: false, window: palette.window, seed: 0 };
-  drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { ...plain, stroke: true, tri: triOf(CAR_RIM, false) });
-  drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { ...plain, tri });
+function drawPaint(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, night: boolean) {
+  const tri = triOf(car.warm ? TAXI : CAR_PAINT[car.tone % CAR_PAINT.length], night);
+  drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { tri, stroke: false, windows: null, lit: false, window: "", seed: 0 });
 }
 
-function drawLights(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, glow: boolean) {
+function drawBody(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, night: boolean) {
+  drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { tri: triOf(CAR_RIM, false), stroke: true, windows: null, lit: false, window: "", seed: 0 });
+  drawPaint(ctx, g, car, tall, night);
+}
+
+function drawLights(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number) {
   const [dx, dy] = car.ahead;
   const end = (way: number) => g.px((car.x0 + car.x1) / 2 + (way * dx * (car.x1 - car.x0)) / 2, (car.y0 + car.y1) / 2 + (way * dy * (car.y1 - car.y0)) / 2, tall / 2);
-  for (const [way, radius, colour] of [[1, HEADLIGHT_REACH, rgba(HEADLIGHT, 0.28)], [1, 2.5, HEADLIGHT], [-1, 1.8, TAILLIGHT]] as const) {
-    if (!glow && radius === HEADLIGHT_REACH) continue;
-    const [x, y] = end(way);
+  const dot = ([x, y]: [number, number], radius: number, paint: string | CanvasGradient) => {
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, 2 * Math.PI);
-    ctx.fillStyle = colour;
+    ctx.fillStyle = paint;
     ctx.fill();
-  }
+  };
+  const front = end(1);
+  const glow = ctx.createRadialGradient(front[0], front[1], 0, front[0], front[1], HEADLIGHT_REACH);
+  glow.addColorStop(0, rgba(HEADLIGHT, 0.45));
+  glow.addColorStop(1, rgba(HEADLIGHT, 0));
+  dot(front, HEADLIGHT_REACH, glow);
+  dot(front, 2.5, HEADLIGHT);
+  dot(end(-1), 1.8, TAILLIGHT);
 }
 
 export function movedFrame(frame: Frame, from: CityLayout, to: CityLayout): Frame {
@@ -462,12 +474,13 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
   ctx.lineWidth = 1;
   const overCity = layout.scale < CARS_OVER_CITY_BELOW;
   const tall = Math.max(1, CAR_TALL_PX / g.lift);
+  const boards = boardsOf(g, scene);
   for (const car of scene.cars) {
     const box: Box = { x0: car.x0, y0: car.y0, x1: car.x1, y1: car.y1, z0: 0, z1: tall };
     const [bx0, by0, bx1, by1] = pixelBounds(g, box);
     if (bx1 < 0 || bx0 > layout.w || by1 < 0 || by0 > layout.h) continue;
-    drawBody(ctx, g, car, tall, palette);
-    if (palette.night) drawLights(ctx, g, car, tall, true);
+    drawBody(ctx, g, car, tall, palette.night);
+    if (palette.night) drawLights(ctx, g, car, tall);
     if (overCity) continue;
     const reach = palette.night ? HEADLIGHT_REACH + 1 : 1;
     const [left, top, right, bottom] = [bx0 - reach, by0 - reach, bx1 + reach, by1 + reach];
@@ -481,10 +494,18 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
       if (behind(box, item.box, frame.quarter) < 0) paintItem(ctx, g, scene, item, level, litSet);
     }
     ctx.restore();
-    ctx.globalAlpha = HIDDEN_CAR;
-    drawBody(ctx, g, car, tall, { ...palette, night: false });
-    if (palette.night) drawLights(ctx, g, car, tall, false);
+    ctx.save();
+    for (const board of boards) {
+      if (board.left > right || board.left + board.wide < left || board.top > bottom || board.top + board.tall < top) continue;
+      ctx.beginPath();
+      ctx.rect(left, top, right - left, bottom - top);
+      ctx.rect(board.left, board.top, board.wide, board.tall);
+      ctx.clip("evenodd");
+    }
+    ctx.globalAlpha = palette.night ? HIDDEN_CAR.night : HIDDEN_CAR.day;
+    drawPaint(ctx, g, car, tall, false);
     ctx.globalAlpha = 1;
+    ctx.restore();
   }
   const blimp = scene.blimp;
   if (blimp) {
@@ -494,7 +515,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     );
   }
   if (scene.air !== undefined) drawAir(ctx, city, layout, palette.night, scene.air);
-  drawLabels(ctx, g, scene);
+  drawLabels(ctx, g, scene, boards);
   for (const entry of scene.lit) {
     const b = city.buildings[entry.building];
     const [x, y] = anchorOf(layout, b);
@@ -546,11 +567,10 @@ function outline(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, id: number
 
 const LABEL_SCALE = 2;
 
-function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
+function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, boards: readonly SignBox[]) {
   const { city, palette } = scene;
   const taken: { left: number; right: number; top: number; bottom: number }[] = [];
   const room = LABEL_SCALE * 2;
-  const boards = scene.rough ? [] : signsOf(city).flatMap((id) => signOf(g, scene, city.buildings[id]) ?? []);
   const screen = (scene.blimp?.screen ?? []).map(({ x0, y0, x1, y1 }) => ({ left: x0, top: y0, wide: x1 - x0, tall: y1 - y0 }));
   const signs = [...boards, ...screen].sort((a, b) => a.top - b.top);
   for (const district of city.districts) {
