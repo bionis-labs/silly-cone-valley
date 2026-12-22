@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Goal, GoalAmendment } from "./api.ts";
-import { addTaskInput, addTaskProblem, canAddTask, keyOf, roleFor, type AddTaskDraft } from "./addtaskmodel.ts";
+import { addTaskInput, addTaskProblem, afterChoices, canAddTask, keyOf, roleFor, type AddTaskDraft } from "./addtaskmodel.ts";
 import { noAutoApproval } from "./goalmodel.ts";
 
 const item = (key: string) => ({
@@ -97,6 +97,14 @@ test("a problem names what is missing, and is empty when the form is fine", () =
   assert.equal(addTaskProblem(goal(), draft({ after: "gone" })), "Pick a task that is in the plan.");
   assert.equal(addTaskProblem(goal(), draft({ after: "nav" })), "");
   assert.equal(addTaskProblem(goal(), draft()), "");
+});
+
+test("a dropped task is not offered after, and picking it is a problem", () => {
+  const dropped = goal({ tasks: [{ task_id: "t-nav", key: "nav", title: "Task nav", state: "cancelled", persona_id: "", kind: "code", attempts: 0, attention: "" }] });
+  assert.deepEqual(afterChoices(dropped).map((choice) => choice.key), ["api"]);
+  assert.deepEqual(afterChoices(goal()).map((choice) => choice.key), ["nav", "api"]);
+  assert.equal(addTaskProblem(dropped, draft({ after: "nav" })), "Pick a task that is in the plan.");
+  assert.equal(addTaskProblem(dropped, draft({ after: "api" })), "");
 });
 
 test("a task can be added to a running or ready goal while no change waits", () => {

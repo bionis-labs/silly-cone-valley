@@ -1,5 +1,5 @@
 import { amendGoal, type Goal } from "../api.ts";
-import { addTaskInput, addTaskProblem, canAddTask, type AddTaskDraft } from "../addtaskmodel.ts";
+import { addTaskInput, addTaskProblem, afterChoices, canAddTask, type AddTaskDraft } from "../addtaskmodel.ts";
 import { h } from "../dom.ts";
 import type { TaskKindName } from "../kindroles.ts";
 import type { AmendmentControls } from "./amendmentpanel.ts";
@@ -20,12 +20,12 @@ export function addTaskPanel(goal: Goal, onFloor: string[], controls: { act: Ame
   const entry = drafts.get(goal.id) ?? { draft: { title: "", objective: "", kind: "code" as const, after: "" }, tried: false };
   drafts.set(goal.id, entry);
   const { draft } = entry;
-  if (!goal.plan.items.some((item) => item.key === draft.after)) draft.after = "";
+  if (!afterChoices(goal).some((item) => item.key === draft.after)) draft.after = "";
 
   const title = h("input", { type: "text", id: "goal-add-title", maxlength: 120, autocomplete: "off", "aria-describedby": "goal-add-problem" });
   const objective = h("textarea", { id: "goal-add-objective", rows: 3, maxlength: 1000, "aria-describedby": "goal-add-problem" });
   const kind = h("select", { id: "goal-add-kind" }, ...kinds.map((option) => h("option", { value: option.value }, option.label)));
-  const after = h("select", { id: "goal-add-after" }, h("option", { value: "" }, "None"), ...goal.plan.items.map((item) => h("option", { value: item.key }, item.title)));
+  const after = h("select", { id: "goal-add-after" }, h("option", { value: "" }, "None"), ...afterChoices(goal).map((item) => h("option", { value: item.key }, item.title)));
   const problem = h("p", { class: "field-error", id: "goal-add-problem", role: "alert", hidden: true });
   title.value = draft.title;
   objective.value = draft.objective;

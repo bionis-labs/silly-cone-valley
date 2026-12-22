@@ -1,4 +1,4 @@
-import type { AmendInput, Goal } from "./api.ts";
+import type { AmendInput, Goal, PlanItem } from "./api.ts";
 import { amendable } from "./amendmentmodel.ts";
 import { kindRoles, type TaskKindName } from "./kindroles.ts";
 
@@ -35,10 +35,12 @@ export function roleFor(kind: TaskKindName, onFloor: string[]): string {
 
 export const canAddTask = (goal: Goal): boolean => amendable(goal) && !goal.amendment;
 
+export const afterChoices = (goal: Goal): PlanItem[] => goal.plan.items.filter((item) => !goal.tasks.some((task) => task.key === item.key && task.state === "cancelled"));
+
 export function addTaskProblem(goal: Goal, draft: AddTaskDraft): string {
   if (draft.title.trim() === "") return "Write the task's title.";
   if (draft.objective.trim() === "") return "Write what to do.";
-  if (draft.after !== "" && !goal.plan.items.some((item) => item.key === draft.after)) return "Pick a task that is in the plan.";
+  if (draft.after !== "" && !afterChoices(goal).some((item) => item.key === draft.after)) return "Pick a task that is in the plan.";
   return "";
 }
 
