@@ -14,6 +14,8 @@ export function recordingCanvas(owner: Owner): Recorded {
   let transform: number[] = [1, 0, 0, 1, 0, 0];
   const record = (name: string, args: unknown[]) => {
     if (name === "setTransform") transform = args as number[];
+    const source = args[0] as { width?: number; height?: number };
+    if (name === "drawImage" && (source.width === 0 || source.height === 0)) throw new DOMException("drawImage of a canvas with no size", "InvalidStateError");
     calls.push({ name, args, transform, alpha: props.globalAlpha, fill: props.fillStyle, stroke: props.strokeStyle, smooth: props.imageSmoothingEnabled });
   };
   const gradient = () => ({ addColorStop: (...args: unknown[]) => record("addColorStop", args) });

@@ -531,6 +531,25 @@ test("a stage that changed size with the scan gets no fade", async () => {
   town.leave();
 });
 
+test("a slow city scanned after an empty scan shows the map", async () => {
+  const town = await moving();
+  slow = SLOW;
+  town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
+  pass(400);
+  slow = 0;
+  await town.rescan({ ...wire, roots: [{ ...wire.roots[0], files: [] }] });
+  Object.assign(town.stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 0, height: 0 } });
+  resized();
+  pass(48);
+  Object.assign(town.stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 1100, height: 800 } });
+  await town.rescan(grown);
+  pass(48);
+  assert.doesNotMatch(town.host.textContent, /Could not scan/);
+  assert.equal(town.stage.hidden, false);
+  assert.equal(drawn(town), 1);
+  town.leave();
+});
+
 test("the old picture is copied only for a fade", async () => {
   const copies = async (town: Town) => {
     const before = made.length;

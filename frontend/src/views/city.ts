@@ -458,7 +458,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   }
 
   function moveFrom(before: City | null, eye: CityCamera): typeof motionRun {
-    if (city === null || before === null || mode !== "map" || document.hidden || !motion() || turning || gesture !== null || !hasMoved(before, city)) return null;
+    if (city === null || before === null || canvas.width === 0 || canvas.height === 0 || mode !== "map" || document.hidden || !motion() || turning || gesture !== null || !hasMoved(before, city)) return null;
     return { from: before, eye, ghost: fullPaint > FADE_OVER_MS ? copyOfCanvas() : null, start: null };
   }
 
