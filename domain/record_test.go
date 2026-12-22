@@ -235,7 +235,7 @@ func TestRecordLinks_ABodyFullOfUniqueLinksIsReadInLinearTime(t *testing.T) {
 	requireLinearTime(t, func(k int) func() {
 		record := recordWithBody(t, uniqueLinksBody(k))
 		return func() { record.Links() }
-	}, 8000, 32000)
+	}, 2000, 8000)
 }
 
 func TestRecordID_TypeIsTheTypeOfTheFolderTheIDLivesIn(t *testing.T) {

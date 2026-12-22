@@ -171,6 +171,7 @@ func (w *Watcher) session(ctx context.Context, model *domain.Notifier) (err erro
 	if err != nil {
 		return err
 	}
+	refreshed := w.Now()
 	needs, after, err := c.needs(ctx)
 	if err != nil {
 		return err
@@ -194,7 +195,6 @@ func (w *Watcher) session(ctx context.Context, model *domain.Notifier) (err erro
 	tick, refreshGap, stale := orDefault(w.Tick, defaultTick), orDefault(w.RefreshGap, defaultRefreshGap), orDefault(w.Stale, defaultStale)
 	ticker := time.NewTicker(tick)
 	defer ticker.Stop()
-	refreshed := w.Now()
 	dirty := false
 	for {
 		w.step(model, needs, prefs)

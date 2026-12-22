@@ -39,6 +39,7 @@ type engine struct {
 	events   chan struct{}
 	commands []sentCommand
 	refuse   int
+	onPrefs  func()
 }
 
 type sentCommand struct {
@@ -110,6 +111,9 @@ func newEngine(t *testing.T) *engine {
 	})
 	mux.HandleFunc("GET /api/v1/snapshot/notify", serve(func() string {
 		e.reads++
+		if e.onPrefs != nil {
+			e.onPrefs()
+		}
 		return e.prefs
 	}))
 	mux.HandleFunc("GET /api/v1/events", func(w http.ResponseWriter, r *http.Request) {
@@ -479,6 +483,30 @@ func TestWatcher_TheChoicesAreReadOnTheTickAndNotOnEveryEvent(t *testing.T) {
 		eventually.Until(t, func() bool { return e.needsReads() > before }, 5*time.Second, 5*time.Millisecond)
 	}
 	require.Equal(t, 1, e.cycles(), "events refresh the needs, the choices wait for the tick")
+}
+
+func TestWatcher_TheRefreshGapCountsFromTheMomentTheNeedsWereRead(t *testing.T) {
+	e := newEngine(t)
+	s, c := start()
+	e.onPrefs = func() { c.advance(time.Second) }
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	w := &shellnotify.Watcher{
+		Find:  func(context.Context) (string, error) { return e.address(), nil },
+		Shell: s, Now: c.now, Tick: time.Hour, RefreshGap: 500 * time.Millisecond, Stale: time.Hour,
+	}
+	go func() {
+		defer close(done)
+		w.Run(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	eventually.Until(t, func() bool { return e.cycles() == 1 }, 5*time.Second, 5*time.Millisecond)
+	before := e.needsReads()
+	e.set("", "")
+	eventually.Until(t, func() bool { return e.needsReads() > before }, 5*time.Second, 5*time.Millisecond)
 }
 
 func (e *engine) needsReads() int {

@@ -9,6 +9,7 @@ import {
   authorLabel, authorOptions, bodySegments, emptyQuery, headerStrip, historyView, isFiltered, listView, nextQuery, recordBody, recordFailedText, refreshDelaysAfter,
   recordsQueryString, recordStatusLabel, recordTypeLabel, revisionSubject, showsStandupNow, snippetParts, standupButton, standupDoneText, standupFollowUp, standupWriter, type StandupResult, titleOf, typeTabs, unreadableText, vaultNotices, vaultProblemKeys, vaultProblemPatternList, vaultProblemText, LIST_LIMIT, type Resolvers, type Segment,
 } from "./recordsmodel.ts";
+import { cpuMillis } from "./testing/cpu.ts";
 
 const entry = (over: Partial<RecordEntry> = {}): RecordEntry => ({
   id: "personas/dinesh/notes/20261127-093000-cache-keys", type: "note", title: "Cache keys", author: "dinesh", item: "", project: "", status: "accepted",
@@ -89,18 +90,15 @@ test("a link that is broken the way the server reads it is text: no close, an em
 
 test("a body full of broken openers is read in linear time", () => {
   const body = `${"[[ ".repeat(400000)}[[last]]`;
-  const started = performance.now();
-
-  const segments = bodySegments(body, [link("last", "decisions/last", "Last")]);
+  const { value: segments, ms } = cpuMillis(() => bodySegments(body, [link("last", "decisions/last", "Last")]));
 
   assert.equal(segments.at(-1)?.kind, "link");
-  assert.ok(performance.now() - started < 1000, "a scan that starts over at every opener takes seconds here");
+  assert.ok(ms < 1000, "a scan that starts over at every opener takes seconds here");
 });
 
 const timed = (body: string, links: { target: string; id: string; title: string }[] = []) => {
-  const started = performance.now();
-  const segments = bodySegments(body, links);
-  return { segments, ms: performance.now() - started };
+  const { value: segments, ms } = cpuMillis(() => bodySegments(body, links));
+  return { segments, ms };
 };
 
 test("openers followed by trailing spaces before the closing brackets are read in linear time, with or without a label", () => {

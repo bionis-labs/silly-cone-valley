@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MARKDOWN_LIMIT, PARAGRAPH_LIMIT, WORK_BUDGET, markdownNodes } from "./markdown.ts";
+import { cpuMillis } from "./testing/cpu.ts";
 import { installPage } from "./testing/pageenv.ts";
 import { TestElement } from "./testing/testdom.ts";
 
@@ -14,9 +15,7 @@ const shape = (nodes: TestElement[]) => nodes.map((node) => node.tag);
 const timed = (source: string): number => {
   let least = Infinity;
   for (let round = 0; round < 3 && least >= 20; round++) {
-    const started = performance.now();
-    render(source);
-    least = Math.min(least, performance.now() - started);
+    least = Math.min(least, cpuMillis(() => render(source)).ms);
   }
   return least;
 };

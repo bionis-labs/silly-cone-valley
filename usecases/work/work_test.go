@@ -1029,12 +1029,9 @@ func TestRestartWaiting_ALaneThatOpensOrARunThatEndsNeverRestartsAGoalTaskButRes
 func TestStart_TwoStartsOfOneTaskAtOnceMakeOneRunAndTheOtherIsRefusedWithoutPreparingAnything(t *testing.T) {
 	r := newRig(t)
 	ready := r.readyTask(t)
-	entered, release := make(chan struct{}), make(chan struct{})
+	entered, release := make(chan struct{}, 1), make(chan struct{})
 	r.source.prepareHook = func() {
-		select {
-		case entered <- struct{}{}:
-		default:
-		}
+		entered <- struct{}{}
 		<-release
 	}
 	first := make(chan error, 1)

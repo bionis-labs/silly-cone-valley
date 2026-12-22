@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { grouped, orderConfirmations, parseConfirmation, parseConfirmationList, parseRequired, rtlRuns, settledLine, sizeLabel, splitText, standalone, type Confirmation } from "./confirmmodel.ts";
 import { confirmationWire } from "./testing/confirmkit.ts";
+import { cpuMillis } from "./testing/cpu.ts";
 
 const confirmation = (extra: Partial<Confirmation> = {}): Confirmation => ({ ...(parseConfirmation(confirmationWire()) as Confirmation), ...extra });
 
@@ -47,9 +48,8 @@ test("hostile marks the engine spelled out stay literal text", () => {
 });
 
 test("a long run of right-to-left text with spaces is read in linear time", () => {
-  const started = performance.now();
-  const runs = rtlRuns(`${"ש ".repeat(50000)}x`);
-  assert.ok(performance.now() - started < 500);
+  const { value: runs, ms } = cpuMillis(() => rtlRuns(`${"ש ".repeat(50000)}x`));
+  assert.ok(ms < 500);
   assert.equal(runs.filter((run) => run.rtl).length, 1);
 });
 
