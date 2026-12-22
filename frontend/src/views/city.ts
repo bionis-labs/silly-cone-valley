@@ -1,4 +1,4 @@
-import { fetchCity, messageOf } from "../api.ts";
+import { fetchCity, fetchCityWork, messageOf } from "../api.ts";
 import { bustUrl } from "../bust.ts";
 import { airMoves, airOf, skyColoursOf } from "../cityair.ts";
 import { drawSky } from "../cityairdraw.ts";
@@ -7,20 +7,24 @@ import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, typ
 import { anchorOf, movedFrame, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
 import { carCount, carsAt, lanesOf, type Car } from "../citylife.ts";
 import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
-import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
+import { layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type CityWire, type Lit } from "../citymodel.ts";
+import { buildingRows, siteLine, sitePeople, type CityWork, type Site } from "../citysites.ts";
+import { followCityWork, needsRescan } from "../citywork.ts";
 import { h } from "../dom.ts";
 import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
 import { skyDueIn } from "../floorsky.ts";
 import { tintOf } from "../floortint.ts";
 import { conditionsOf, outsideOf } from "../floorweather.ts";
-import { bytes, dateTime, tabTitle, visible } from "../format.ts";
+import { dateTime, tabTitle, visible } from "../format.ts";
+import type { AnyEvent } from "../events.ts";
 import { lookOfPersona, showPack } from "../pack.ts";
 import { motionAllowed, nightOn, sitePrefs } from "../prefs.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { openCityFile } from "./cityfile.ts";
 import { goalLinks } from "./citygoals.ts";
-import { alertBox, emptyState, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
+import { cityList } from "./citylist.ts";
+import { alertBox, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
 
 const DRAG_PIXELS = 5;
 const KEY_PAN = 48;
@@ -49,9 +53,27 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const listing = h("section", { class: "city-list", hidden: true, "aria-label": "Folders and busiest files" });
   host.append(crumb, head, loading, problem, notes, links.element, stage, listing);
 
+  const nameOf = (personaId: string) => store.nameOf(personaId);
+  const showList = cityList(listing, {
+    focusFolder: (path) => focusOn(path),
+    openFile: (path, opener) => {
+      const building = city?.buildings.find((candidate) => pathOf(candidate) === path);
+      if (building !== undefined) openFile(building.id, opener);
+    },
+    nameOf,
+  });
+
   const canvasContext = canvas.getContext("2d");
   let city: City | null = null;
-  let scannedAt = "";
+  let wire: CityWire | null = null;
+  let rescanned: CityWire | null = null;
+  let answer: CityWork | null = null;
+  let scan: Promise<CityWire> | null = null;
+  let stale = false;
+  let waiting = false;
+  let sitesShown = "[]";
+  let notesShown = "[]";
+  let whoShown = "";
   let camera: CityCamera = { x: 0, y: 0, k: 1, r: 0 };
   let layout: CityLayout | null = null;
   let picks: Pick[] = [];
@@ -131,6 +153,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       dirty = false;
       lastTick = now;
       paint();
+      commit();
       if (animates() || motionRun !== null) request();
     });
   }
@@ -269,7 +292,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       h("p", { class: "city-popup-name" }, h("bdi", {}, visible(building.name))),
       h("p", { class: "mono city-popup-path" }, h("bdi", {}, visible(pathOf(building)))),
       h("p", { class: "row-meta" }, numbersLine(building, city.days)),
-      h("p", { class: "row-meta" }, "Click to open it."),
+      ...(building.sites.length === 0 ? [] : [h("p", { class: "city-popup-site" }, siteLine(building.sites, nameOf))]),
     );
     const width = popup.offsetWidth || 240;
     const height = popup.offsetHeight || 80;
@@ -331,7 +354,11 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   }
 
   function openFile(id: number, opener: HTMLElement) {
-    if (city !== null) openCityFile(projectId, city.buildings[id], opener);
+    if (city === null) return;
+    const building = city.buildings[id];
+    if (!building.unbuilt) return openCityFile(projectId, building, opener);
+    const task = building.sites.find((site) => site.taskId !== "");
+    if (task !== undefined) window.location.hash = hrefOf.task(task.taskId);
   }
 
   function select(id: number | null) {
@@ -339,8 +366,9 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     schedule();
   }
 
-  function focusOn(district: District) {
-    if (city === null) return;
+  function focusOn(path: string) {
+    const district = city?.districts.find((candidate) => candidate.path === path);
+    if (city === null || district === undefined) return;
     const [best] = topFiles(city, district, 1);
     show("map");
     setCamera(centreOn(city, camera, district.rect.x + district.rect.w / 2, district.rect.y + district.rect.d / 2));
@@ -404,6 +432,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const was = gesture;
     gesture = null;
     if (was === null || city === null) return;
+    window.setTimeout(commit, 0);
     onBlimp();
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (was.kind === "turn" && (was.moved || turning)) turnTo(snapTurn(camera.r));
@@ -423,6 +452,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   canvas.addEventListener("pointercancel", () => {
     gesture = null;
     if (turning) turnTo(snapTurn(camera.r));
+    commit();
   });
   canvas.addEventListener("pointerleave", () => {
     pointer = null;
@@ -490,49 +520,18 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     request();
   }
 
-  function renderList(data: City) {
-    const rows = folderRows(data);
-    const buttons: HTMLButtonElement[] = [];
-    const body = rows.map((district, index) => {
-      const button = h("button", { type: "button", class: "city-folder", tabindex: index === 0 ? 0 : -1, onclick: () => focusOn(district) }, h("bdi", {}, visible(district.depth === 0 ? district.name : district.path)));
-      buttons.push(button);
-      const best = topFiles(data, district, 3);
-      return h(
-        "tr",
-        {},
-        h("th", { scope: "row" }, button),
-        h("td", { class: "num" }, String(district.files)),
-        h("td", { class: "num" }, bytes(district.bytes)),
-        h("td", { class: "num" }, String(district.churn)),
-        h("td", {}, best.length === 0 ? "" : h("ul", { class: "city-top" }, ...best.map((file) => h("li", { class: "mono" }, h("button", { type: "button", class: "quiet city-file-open", onclick: (event: Event) => openFile(file.id, event.currentTarget as HTMLElement) }, h("bdi", {}, visible(file.name))), file.churn > 0 ? ` ${file.churn}` : "")))),
-      );
-    });
-    const roving = (event: KeyboardEvent) => {
-      const at = buttons.indexOf(event.target as HTMLButtonElement);
-      if (at < 0) return;
-      const to = event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : -1;
-      if (to < 0 || to >= buttons.length) return;
-      event.preventDefault();
-      for (const button of buttons) button.tabIndex = -1;
-      buttons[to].tabIndex = 0;
-      buttons[to].focus();
-    };
-    const table = h(
-      "table",
-      { class: "city-table", onkeydown: roving as EventListener },
-      h("caption", {}, `Folders of ${visible(data.name)}, busiest first. Changed lines count the last ${data.days} days.`),
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Folder"), h("th", { scope: "col", class: "num" }, "Files"), h("th", { scope: "col", class: "num" }, "Size"), h("th", { scope: "col", class: "num" }, "Changed lines"), h("th", { scope: "col" }, "Busiest files"))),
-      h("tbody", {}, ...body),
-    );
-    listing.replaceChildren(table);
-  }
-
-  function reframe(before: City | null, next: City) {
-    const held = before === null || selected === null ? null : pathOf(before.buildings[selected]);
-    const found = next.buildings.find((building) => pathOf(building) === held);
+  function reframe(before: City | null, next: City, inPlace: boolean) {
+    const held = before === null || selected === null ? undefined : before.buildings[selected];
+    const found = held === undefined ? undefined : next.buildings.find((building) => pathOf(building) === pathOf(held));
     selected = found?.id ?? null;
     if (before === null) camera = fitCamera(next);
-    else camera = clampCamera(next, found === undefined ? camera : { ...camera, x: found.footprint.x + found.footprint.w / 2, y: found.footprint.y + found.footprint.d / 2 });
+    else if (found === undefined || held === undefined) camera = clampCamera(next, camera);
+    else {
+      const middle = ({ footprint }: Building): [number, number] => [footprint.x + footprint.w / 2, footprint.y + footprint.d / 2];
+      const [x, y] = middle(found);
+      const [wasX, wasY] = inPlace ? middle(held) : [camera.x, camera.y];
+      camera = clampCamera(next, { ...camera, x: camera.x + x - wasX, y: camera.y + y - wasY });
+    }
   }
 
   function copyOfCity(): HTMLCanvasElement {
@@ -548,38 +547,50 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     return { from: before, eye, ghost: fullPaint > FADE_OVER_MS ? copyOfCity() : null, start: null };
   }
 
-  function render(wire: Awaited<ReturnType<typeof fetchCity>>) {
+  const sitesNow = (): Site[] => answer?.roots.flatMap((root) => root.sites) ?? [];
+
+  const peopleNow = (): string => (city === null ? "" : JSON.stringify(buildingRows(city).map((building) => [siteLine(building.sites, nameOf), sitePeople(building.sites, nameOf)])));
+
+  function render(data: CityWire, inPlace: boolean) {
     arrive();
     const before = city;
     const eye = camera;
-    city = layoutCity(wire);
-    reframe(before, city);
+    const sites = sitesNow();
+    wire = data;
+    rescanned = null;
+    sitesShown = JSON.stringify(sites);
+    city = layoutCity(data, sites);
+    reframe(before, city, inPlace);
     window.clearTimeout(moving);
     moving = 0;
     built = null;
+    picks = [];
     lit = [];
-    scannedAt = wire.scanned_at;
     hover = null;
+    whoShown = peopleNow();
+    problem.hidden = true;
     heading.textContent = `City of ${visible(city.name)}`;
     projectLink.textContent = visible(city.name);
     document.title = tabTitle(heading.textContent);
-    purpose.textContent = `Scanned ${dateTime(scannedAt)}`;
-    const files = city.buildings.length;
-    showHeadNumbers(head, [{ label: "Files", value: files }, { label: "Folders", value: city.districts.filter((district) => district.depth > 0).length }]);
-    notes.replaceChildren(
-      ...city.roots.filter((root) => root.truncated).map((root) => h("p", { class: "row-meta" }, `Only the first part of ${visible(root.id)} is drawn: the scan stops at 4000 files.`)),
-      ...city.roots.filter((root) => root.failed).map((root) => alertBox("warning", `${visible(root.id)} could not be read`, root.path)),
-    );
-    if (files === 0) {
+    purpose.textContent = `Scanned ${dateTime(data.scanned_at)}`;
+    const files = city.buildings.filter((building) => !building.unbuilt).length;
+    showHeadNumbers(head, [{ label: "Files", value: files }, { label: "Folders", value: city.districts.filter((district) => district.depth > 0 && district.files > 0).length }]);
+    const unread = JSON.stringify(city.roots.map((root) => [root.id, root.truncated, root.failed]));
+    if (unread !== notesShown) {
+      notesShown = unread;
+      notes.replaceChildren(
+        ...city.roots.filter((root) => root.truncated).map((root) => h("p", { class: "row-meta" }, `Only the first part of ${visible(root.id)} is drawn: the scan stops at 4000 files.`)),
+        ...city.roots.filter((root) => root.failed).map((root) => alertBox("warning", `${visible(root.id)} could not be read`, root.path)),
+      );
+    }
+    showList(city);
+    if (city.buildings.length === 0) {
       stage.hidden = true;
-      listing.replaceChildren(emptyState({ icon: "footprint", title: "Nothing to draw", body: "The scan found no files in this project's roots." }));
       listing.hidden = false;
       toggle.disabled = true;
       watchSky();
       return;
     }
-    renderList(city);
-    loading.hidden = true;
     const next = moveFrom(before, eye);
     const pictured = size;
     if (mode === "map") {
@@ -591,12 +602,43 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     lightUp();
   }
 
+  function commit() {
+    if (!waiting || closed || scan !== null || stale || gesture?.moved || turning || motionRun !== null) return;
+    waiting = false;
+    const data = rescanned ?? wire;
+    if (data === null || (rescanned === null && JSON.stringify(sitesNow()) === sitesShown)) return;
+    render(data, true);
+  }
+
+  const scanOnce = () => (scan ??= fetchCity(projectId).finally(() => (scan = null)));
+
+  async function rescanByItself() {
+    while (stale && !closed) {
+      stale = false;
+      try {
+        rescanned = await scanOnce();
+      } catch {}
+    }
+    commit();
+  }
+
+  function got(next: CityWork) {
+    stale ||= needsRescan(answer, next);
+    answer = next;
+    waiting = true;
+    if (scan !== null) return;
+    if (stale) void rescanByItself();
+    else commit();
+  }
+
   async function load() {
     rescan.disabled = true;
     problem.hidden = true;
+    if (scan === null) stale = false;
     try {
-      const wire = await fetchCity(projectId);
-      if (!closed) render(wire);
+      const data = await scanOnce();
+      loading.hidden = true;
+      if (!closed) render(data, false);
     } catch (error) {
       problem.replaceChildren(alertBox("danger", "Could not scan the project", messageOf(error)));
       problem.hidden = false;
@@ -604,7 +646,16 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       loading.hidden = true;
       rescan.disabled = false;
     }
+    if (stale) void rescanByItself();
+    else commit();
   }
+
+  const concerns = (event: AnyEvent): boolean => {
+    if (event.type === "tool.completed") return store.taskOfRun(event.data.run_id)?.project_id === projectId;
+    if (!event.type.startsWith("task.") && !event.type.startsWith("goal.")) return false;
+    const { project_id, task_id, goal_id } = event.data as { project_id?: string; task_id?: string; goal_id?: string };
+    return (project_id ?? store.taskById(task_id ?? "")?.project_id ?? store.goals?.find((goal) => goal.id === goal_id)?.project_id) === projectId;
+  };
 
   toggle.addEventListener("click", () => {
     arrive();
@@ -613,14 +664,35 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   rescan.addEventListener("click", () => {
     loading.hidden = false;
     void load();
+    asker.poke();
   });
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(stage);
   let weatherShown = outside()?.kind;
   follow();
+  let couldAsk = store.can("snapshot.city_work");
+  const asker = followCityWork({
+    ask: () => fetchCityWork(projectId),
+    now: () => performance.now(),
+    later: (run, ms) => {
+      const timer = window.setTimeout(run, ms);
+      return () => window.clearTimeout(timer);
+    },
+    open: () => !closed && !document.hidden && store.can("snapshot.city_work"),
+    got,
+  });
+  const unheard = store.onEvent((event) => concerns(event) && asker.poke());
   const unsubscribe = store.subscribe(() => {
     lightUp();
     follow();
+    if (!couldAsk && store.can("snapshot.city_work")) asker.poke();
+    couldAsk = store.can("snapshot.city_work");
+    const who = peopleNow();
+    if (who !== whoShown && city !== null) {
+      whoShown = who;
+      showList(city);
+      schedule();
+    }
     const kind = outside()?.kind;
     if (kind === weatherShown) return;
     weatherShown = kind;
@@ -629,7 +701,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const unfollowWeather = store.followWeather();
   const wakeUp = () => {
     if (document.hidden) arrive();
-    else schedule();
+    else {
+      schedule();
+      asker.poke();
+    }
     watchSky();
   };
   const restyle = () => {
@@ -640,10 +715,14 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", schedule);
   document.addEventListener("visibilitychange", wakeUp);
+  window.addEventListener("focus", asker.poke);
   void load();
   return () => {
     closed = true;
     document.removeEventListener("visibilitychange", wakeUp);
+    window.removeEventListener("focus", asker.poke);
+    asker.stop();
+    unheard();
     window.clearTimeout(wake);
     window.clearTimeout(moving);
     window.clearTimeout(skyWake);

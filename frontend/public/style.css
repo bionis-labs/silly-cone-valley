@@ -2610,6 +2610,8 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .city-table th, .city-table td { padding: 0.5rem 0.75rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--border); }
 .city-table th[scope="row"] { font-weight: 500; }
 .city-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+.city-now + .city-table { margin-top: 1.5rem; }
+.city-now th { overflow-wrap: anywhere; }
 .city-folder { font-family: var(--mono); text-align: start; overflow-wrap: anywhere; }
 .city-top { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.125rem; }
 
@@ -2839,3 +2841,4 @@ button.person-row { width: 100%; font: inherit; text-align: start; cursor: point
 .city-file-panel .share-image { max-width: 100%; max-height: min(70dvh, 48rem); }
 .city-file-panel .share-pre { max-height: min(70dvh, 48rem); overflow: auto; }
 .city-top .city-file-open { min-height: 0; padding-block: 0; font: inherit; }
+.city-now .city-file-open { min-height: 1.5rem; padding: 0; font: inherit; text-align: start; }

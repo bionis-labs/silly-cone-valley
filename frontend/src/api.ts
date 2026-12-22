@@ -1,5 +1,6 @@
 import type { DeliveryStage, DeliveryTarget } from "./deliverymodel.ts";
 import type { CityWire } from "./citymodel.ts";
+import { parseCityWork, type CityWork } from "./citysites.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { Consult, ReviewChoice } from "./events.ts";
 import type { ReviewLevel } from "./reviewmodel.ts";
@@ -811,6 +812,10 @@ export const removePhone = (fingerprint: string) => guarded<{ removed: number }>
 
 export async function fetchCity(project: string): Promise<CityWire> {
   return (await send(`/api/v1/snapshot/city?${new URLSearchParams({ project })}`)).json();
+}
+
+export async function fetchCityWork(project: string): Promise<CityWork | null> {
+  return parseCityWork(await (await send(`/api/v1/snapshot/city-work?${new URLSearchParams({ project })}`)).json());
 }
 
 export async function fetchCityFile(project: string, root: string, path: string): Promise<unknown> {

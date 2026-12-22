@@ -361,7 +361,7 @@ function build(b: Building): Shape {
     const part = { x0: x + Math.max(0, x0), y0: y + Math.max(0, y0), x1: x + Math.min(w, x1), y1: y + Math.min(d, y1), z0: GROUND + z0 * rise, z1: GROUND + z1 * rise, tone, windows };
     if (part.x1 > part.x0 && part.y1 > part.y0 && part.z1 > part.z0) parts.push(part);
   };
-  builders[kind]({ w, d, cx: Math.floor(w / 2), cy: Math.floor(d / 2), room, H: codeHeight(b.size, room), kb: b.size / 1024, v: seed % 5, box });
+  builders[kind]({ w, d, cx: Math.floor(w / 2), cy: Math.floor(d / 2), room, H: codeHeight(b.finished ?? b.size, room), kb: (b.finished ?? b.size) / 1024, v: seed % 5, box });
   return { kind, parts, top: parts.reduce((high, part) => Math.max(high, part.z1), GROUND), seed };
 }
 

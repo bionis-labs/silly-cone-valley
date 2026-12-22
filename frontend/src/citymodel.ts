@@ -1,4 +1,5 @@
 import { hash32, mixed, shapeOf } from "./cityshape.ts";
+import type { Site } from "./citysites.ts";
 import { bytes } from "./format.ts";
 import type { ActivityMark } from "./floordoing.ts";
 
@@ -8,7 +9,7 @@ export type CityWire = { project: string; name: string; days: number; scanned_at
 
 export type Rect = { x: number; y: number; w: number; d: number };
 export type District = { id: number; path: string; name: string; root: string; depth: number; rect: Rect; files: number; bytes: number; churn: number };
-export type Building = { id: number; root: string; path: string; name: string; folder: string; rect: Rect; footprint: Rect; size: number; churn: number; district: number; rise?: number };
+export type Building = { id: number; root: string; path: string; name: string; folder: string; rect: Rect; footprint: Rect; size: number; churn: number; district: number; sites: readonly Site[]; unbuilt?: true; finished?: number; rise?: number };
 export type RootInfo = { id: string; kind: "repository" | "folder"; path: string; branch: string; truncated: boolean; failed: boolean; files: number };
 export type City = { name: string; days: number; world: { w: number; d: number }; roots: RootInfo[]; districts: District[]; buildings: Building[]; tallest: number; bare?: true };
 
@@ -22,7 +23,7 @@ const LONE_SHARE = 0.6;
 const LEAST_SHARE = 0.25;
 const LEAST_THICKNESS = 0.8;
 
-type Node = { name: string; path: string; root: string; depth: number; children: Map<string, Node>; file: { size: number; churn: number } | null };
+type Node = { name: string; path: string; root: string; depth: number; children: Map<string, Node>; file: Pick<Building, "size" | "churn" | "sites" | "unbuilt" | "finished"> | null };
 
 const folderNode = (name: string, path: string, root: string, depth: number): Node => ({ name, path, root, depth, children: new Map(), file: null });
 
@@ -30,7 +31,43 @@ export const weightOf = (size: number): number => 1 + Math.sqrt(Math.max(size, 0
 
 const byName = (a: Node, b: Node): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-function build(wire: CityWire): { top: Node; roots: RootInfo[] } {
+function lotOf(root: Node, path: string): Node | null {
+  const parts = path.split("/");
+  let at = root;
+  let depth = 0;
+  for (; depth < parts.length; depth++) {
+    const next = at.children.get(parts[depth]);
+    if (next === undefined) break;
+    at = next;
+    if (at.file !== null) return depth === parts.length - 1 ? at : null;
+  }
+  if (depth === parts.length) return null;
+  for (const part of parts.slice(depth)) {
+    const next = folderNode(part, `${at.path}/${part}`, at.root, at.depth + 1);
+    at.children.set(part, next);
+    at = next;
+  }
+  return at;
+}
+
+const scanned = (root: Node, path: string): boolean => path.split("/").reduce<Node | undefined>((at, part) => at?.children.get(part), root)?.file != null;
+
+function buildOn(root: Node, sites: readonly Site[]) {
+  const byPath = new Map<string, Site[]>();
+  for (const site of sites) if (site.root === root.root) byPath.set(site.path, [...(byPath.get(site.path) ?? []), site]);
+  for (const [path, here] of [...byPath].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    const standing = here.find((site) => site.change !== "deleted");
+    const lot = standing === undefined && !scanned(root, path) ? null : lotOf(root, path);
+    if (lot === null) continue;
+    if (lot.file === null) lot.file = { size: standing!.size, churn: 0, sites: here, unbuilt: true };
+    else {
+      const grown = here.every((site) => site.phase === "done") && here[0].change === "changed";
+      lot.file = { ...lot.file, sites: here, ...(grown ? { finished: here[0].size } : {}) };
+    }
+  }
+}
+
+function build(wire: CityWire, sites: readonly Site[]): { top: Node; roots: RootInfo[] } {
   const top = folderNode("", "", "", -1);
   const roots: RootInfo[] = [];
   for (const root of wire.roots) {
@@ -47,10 +84,11 @@ function build(wire: CityWire): { top: Node; roots: RootInfo[] } {
           next = folderNode(part, `${at.path}/${part}`, root.id, at.depth + 1);
           at.children.set(part, next);
         }
-        if (last) next.file = { size, churn };
+        if (last) next.file = { size, churn, sites: [] };
         at = next;
       }
     }
+    buildOn(node, sites);
   }
   return { top, roots };
 }
@@ -162,7 +200,7 @@ function place(whole: Weighed, area: number): Pick<City, "world" | "districts" |
   const settle = ({ node, split: within }: Weighed, rect: Rect, parent: number) => {
     if (node.file !== null) {
       const folder = node.path.split("/").slice(1, -1).join("/");
-      buildings.push({ id: buildings.length, root: node.root, path: node.path.split("/").slice(1).join("/"), name: node.name, folder, rect, footprint: footprintOf(rect, node.file.size), size: node.file.size, churn: node.file.churn, district: parent });
+      buildings.push({ id: buildings.length, root: node.root, path: node.path.split("/").slice(1).join("/"), name: node.name, folder, rect, footprint: footprintOf(rect, node.file.size), district: parent, ...node.file });
       return;
     }
     const plot = inset(rect, node.depth <= 1 ? 2 : 1);
@@ -180,8 +218,8 @@ function place(whole: Weighed, area: number): Pick<City, "world" | "districts" |
   return { world, districts, buildings };
 }
 
-export function layoutCity(wire: CityWire): City {
-  const { top, roots } = build(wire);
+export function layoutCity(wire: CityWire, sites: readonly Site[] = []): City {
+  const { top, roots } = build(wire, sites);
   const whole = weigh(top);
   let area = up(whole.raw, 1.25) * AREA_PER_WEIGHT * 1.45;
   let laid = place(whole, area);
@@ -191,7 +229,7 @@ export function layoutCity(wire: CityWire): City {
   }
   const { world, districts, buildings } = laid;
   const parentOf = new Map(districts.map((district) => [district.path, district]));
-  for (const building of buildings) {
+  for (const building of buildings.filter((building) => !building.unbuilt)) {
     let path = `${building.root}${building.folder === "" ? "" : `/${building.folder}`}`;
     for (;;) {
       const district = parentOf.get(path);
@@ -212,10 +250,10 @@ export const pathOf = (building: Building): string => `${building.root}/${buildi
 
 export function topFiles(city: City, district: District, count: number): Building[] {
   const inside = (building: Building) => `${building.root}${building.folder === "" ? "" : `/${building.folder}`}` === district.path || `${building.root}/${building.folder}`.startsWith(`${district.path}/`);
-  return city.buildings.filter(inside).sort((a, b) => b.churn - a.churn || b.size - a.size || (a.path < b.path ? -1 : 1)).slice(0, count);
+  return city.buildings.filter((building) => !building.unbuilt && inside(building)).sort((a, b) => b.churn - a.churn || b.size - a.size || (a.path < b.path ? -1 : 1)).slice(0, count);
 }
 
-export const folderRows = (city: City): District[] => city.districts.filter((district) => district.depth === 1 || (district.depth === 0 && district.files > 0 && !city.districts.some((other) => other.root === district.root && other.depth === 1))).sort((a, b) => (a.root === b.root ? b.churn - a.churn || (a.path < b.path ? -1 : 1) : a.root < b.root ? -1 : 1));
+export const folderRows = (city: City): District[] => city.districts.filter((district) => district.files > 0 && (district.depth === 1 || (district.depth === 0 && !city.districts.some((other) => other.root === district.root && other.depth === 1 && other.files > 0)))).sort((a, b) => (a.root === b.root ? b.churn - a.churn || (a.path < b.path ? -1 : 1) : a.root < b.root ? -1 : 1));
 
 export const LIT_MS = 8000;
 
@@ -241,13 +279,14 @@ export function litOf(city: City, seen: Seen[], now: number, allow: (runId: stri
     const stem = cut ? mark.name.slice(0, -1) : mark.name;
     const matches = city.buildings.filter((building) => (cut ? building.name.startsWith(stem) : building.name === stem));
     if (matches.length > 4) continue;
-    for (const building of matches) lit.push({ building: building.id, runId: mark.runId, until: mark.at + LIT_MS });
+    for (const building of matches.filter((building) => building.sites.length === 0)) lit.push({ building: building.id, runId: mark.runId, until: mark.at + LIT_MS });
   }
   return lit;
 }
 
 export const litDue = (lit: Lit[]): number | null => (lit.length === 0 ? null : Math.min(...lit.map((entry) => entry.until)));
 
-export const numbersLine = (building: Building, days: number): string => `${bytes(building.size)}, ${building.churn === 0 ? "no changes" : `${building.churn} changed ${building.churn === 1 ? "line" : "lines"}`} in ${days} days`;
+export const numbersLine = (building: Building, days: number): string =>
+  building.unbuilt ? bytes(building.size) : `${bytes(building.finished ?? building.size)}, ${building.churn === 0 ? "no changes" : `${building.churn} changed ${building.churn === 1 ? "line" : "lines"}`} in ${days} days`;
 
 export const SQUASH_RATIO = 0.5;

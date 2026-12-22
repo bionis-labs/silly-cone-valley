@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { FADE_OVER_MS, MOVE_MS } from "../citymove.ts";
 import { sitePrefs } from "../prefs.ts";
 import { Store } from "../store.ts";
-import { installPage } from "../testing/pageenv.ts";
+import { holdAnswer, installPage } from "../testing/pageenv.ts";
 import { recordingCanvas, type Recorded } from "../testing/recording.ts";
 import { TestElement } from "../testing/testdom.ts";
 
@@ -85,9 +85,17 @@ const wire = {
 
 const busier = { ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.map(([path, size]) => [path, size, 4000]) }] };
 
+type Answer = { status: number; body: unknown };
+let workAnswer: Answer = { status: 200, body: { project: "p", roots: [] } };
+
 async function city(start = wire, store = new Store()) {
   let answer = start;
-  page.reset({ "/api/v1/snapshot/city-file": () => ({ status: 200, body: {} }), "/api/v1/snapshot/city": () => ({ status: 200, body: answer }) });
+  let scanStatus = 200;
+  page.reset({
+    "/api/v1/snapshot/city-file": () => ({ status: 200, body: {} }),
+    "/api/v1/snapshot/city-work": () => workAnswer,
+    "/api/v1/snapshot/city": () => ({ status: scanStatus, body: answer }),
+  });
   made.length = 0;
   timers.clear();
   frames.clear();
@@ -121,7 +129,11 @@ async function city(start = wire, store = new Store()) {
     pass(48);
     return opened()[before] ?? null;
   };
-  return { shown, host, leave, paints, lastPicture, picture, rescan, opened, pick, stage };
+  const disk = (next: typeof wire, status = 200) => {
+    answer = next;
+    scanStatus = status;
+  };
+  return { shown, host, leave, paints, lastPicture, picture, rescan, opened, pick, stage, disk };
 }
 
 const pointer = (x: number, button = 0) => ({ clientX: x, clientY: 400, button, pointerId: 1, ctrlKey: false });
@@ -967,4 +979,200 @@ test("while a zoom out shows the old picture smaller, no car drives on the bare 
   assert.ok(lamps > 0);
   leave();
   dark = false;
+});
+
+const sited = (path: string, over: Record<string, unknown> = {}) => ({ path, change: "changed", phase: "building", size: 5000, task: "t1", goal: "", persona: "d", ...over });
+const workOn = (commit: string, ...sites: unknown[]): Answer => ({ status: 200, body: { project: "p", roots: [{ id: "repo", commit, truncated: false, sites }] } });
+
+async function sites(first: Answer, capable = true) {
+  Object.assign(page.fake, { hidden: false });
+  reduced = true;
+  workAnswer = first;
+  const store = new Store();
+  if (capable) store.setCapabilities(["snapshot.city_work"]);
+  store.setPersonas([{ id: "d", name: "Dinesh" }, { id: "g", name: "Gilfoyle" }] as never);
+  Object.assign(store, { board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }, { id: "t9", project_id: "other", state: "active", run_id: "r9" }] } });
+  const town = await city(wire, store);
+  const count = (path: string) => page.calls.filter((call) => call.path.split("?")[0] === path).length;
+  const tables = () => town.host.find("table");
+  const now = () => tables().find((table) => table.find("caption")[0].textContent === "Now building");
+  const rows = () => (now() === undefined || now()!.hidden ? [] : now()!.find("tbody")[0].find("tr").map((row) => [...row.find("th"), ...row.find("td")].map((cell) => cell.textContent)));
+  const wait = async (ms = 3100) => {
+    await page.settle();
+    pass(ms);
+    await page.settle();
+    pass(48);
+  };
+  const poked = async (next: Answer) => {
+    workAnswer = next;
+    page.fireWindow("focus");
+    await wait();
+  };
+  const popup = () => town.host.find("div").find((node) => node.className === "city-popup")!;
+  const folder = (path: string) => town.host.find("button").find((button) => button.textContent === path)!;
+  return {
+    ...town,
+    store,
+    rows,
+    now,
+    wait,
+    poked,
+    popup,
+    folder,
+    asked: () => count("/api/v1/snapshot/city-work"),
+    scanned: () => count("/api/v1/snapshot/city"),
+    leave: () => {
+      town.leave();
+      Object.assign(page.fake, { hidden: true });
+      reduced = false;
+      workAnswer = { status: 200, body: { project: "p", roots: [] } };
+    },
+  };
+}
+
+test("an engine without the capability is never asked, and asked once it says it has it", async () => {
+  const town = await sites(workOn("a", sited("d0/f39.go")), false);
+  page.fireWindow("focus");
+  await town.wait(120_000);
+  assert.equal(town.asked(), 0);
+  assert.deepEqual(town.rows(), []);
+  town.store.setCapabilities(["snapshot.city_work"]);
+  await town.wait();
+  assert.equal(town.asked(), 1);
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+test("the list has a Now building table and the popup the same line, with no click hint", async () => {
+  const town = await sites(workOn("a", sited("d0/f39.go"), sited("d1/fresh.go", { change: "added", phase: "checking", persona: "g" }), sited("d2/gone.go", { change: "deleted" })));
+  assert.deepEqual(town.rows(), [["repo/d0/f39.go", "Being changed", "Dinesh"], ["repo/d1/fresh.go", "Being checked", "Gilfoyle"]]);
+  assert.deepEqual(town.now()!.find("thead")[0].find("th").map((cell) => cell.textContent), ["File", "State", "Who"]);
+  assert.equal(town.now()!.find("a")[0].getAttribute("href"), "#/tasks/t1");
+  town.folder("repo/d0").click();
+  pass(48);
+  assert.equal(town.popup().hidden, false);
+  const said = town.popup().find("p").map((line) => line.textContent);
+  assert.equal(said.at(-1), "Dinesh is changing this");
+  assert.ok(!said.includes("Click to open it."));
+  await town.poked(workOn("a", sited("d0/f39.go"), sited("d0/f39.go", { persona: "g", task: "t2" })));
+  assert.equal(town.popup().find("p").at(-1)!.textContent, "Dinesh and Gilfoyle are changing this");
+  assert.deepEqual(town.rows(), [["repo/d0/f39.go", "Being changed", "Dinesh and Gilfoyle"]]);
+  town.leave();
+});
+
+test("a file outside the checkout is not counted and the site table goes away with the sites", async () => {
+  const town = await sites(workOn("a", sited("d0/fresh.go", { change: "added" })));
+  const numbers = () => town.host.find("table")[1].find("tbody")[0].find("td").map((cell) => cell.textContent);
+  const before = numbers();
+  await town.poked(workOn("a"));
+  assert.deepEqual(town.rows(), []);
+  assert.deepEqual(numbers(), before);
+  assert.equal(town.scanned(), 1);
+  town.leave();
+});
+
+test("it asks after an event of this project and on coming back, not for another project or while hidden", async () => {
+  const town = await sites(workOn("a"));
+  await town.wait();
+  const after = async (run: () => void) => {
+    const before = town.asked();
+    run();
+    await town.wait();
+    return town.asked() - before;
+  };
+  const event = (type: string, data: object) => () => town.store.ingest({ seq: 1, type, data, at: "", stream: "" } as never);
+  assert.equal(await after(event("task.ready", { task_id: "t1" })), 1);
+  assert.equal(await after(event("goal.submitted", { goal_id: "g9", project_id: "p", brief: "b" })), 1);
+  assert.equal(await after(event("task.ready", { task_id: "t9" })), 0);
+  assert.equal(await after(event("tool.completed", { run_id: "r1", tool_use_id: "u", is_error: false, size: 0, preview: "" })), 1);
+  assert.equal(await after(event("tool.completed", { run_id: "r9", tool_use_id: "u", is_error: false, size: 0, preview: "" })), 0);
+  assert.equal(await after(() => page.fireWindow("focus")), 1);
+  Object.assign(page.fake, { hidden: true });
+  assert.equal(await after(() => (page.fireWindow("focus"), event("task.ready", { task_id: "t1" })())), 0);
+  Object.assign(page.fake, { hidden: false });
+  assert.equal(await after(() => page.documentListeners.get("visibilitychange")!.forEach((run) => run({}))), 1);
+  town.leave();
+  assert.equal(await after(() => page.fireWindow("focus")), 0);
+});
+
+const landed = { ...wire, roots: [{ ...wire.roots[0], files: [...wire.roots[0].files, ["d1/fresh.go", 5000, 0]] }] };
+
+for (const status of [200, 500]) {
+  test(`a moved commit scans again by itself and applies both together, scan ${status}`, async () => {
+    const town = await sites(workOn("a", sited("d1/fresh.go", { change: "added", phase: "done" })));
+    town.disk(landed, status);
+    const release = holdAnswer("/api/v1/snapshot/city?");
+    await town.poked(workOn("b"));
+    assert.equal(town.rows().length, 1);
+    assert.equal(town.host.find("div").filter((node) => node.className === "skeleton" && !node.hidden).length, 0);
+    await release();
+    pass(48);
+    assert.equal(town.scanned(), 2);
+    assert.deepEqual(town.rows(), []);
+    assert.equal(town.host.find("div").filter((node) => node.className === "alert").length, 0);
+    town.leave();
+  });
+}
+
+test("an answer that comes during a drag waits until the drag ends", async () => {
+  const town = await sites(workOn("a"));
+  town.shown.fire("pointerdown", pointer(500));
+  town.shown.fire("pointermove", pointer(560));
+  await town.poked(workOn("a", sited("d0/f39.go")));
+  assert.deepEqual(town.rows(), []);
+  town.shown.fire("pointerup", pointer(560));
+  await town.wait(48);
+  assert.equal(town.rows().length, 1);
+  town.leave();
+});
+
+test("a failed ask changes nothing and a selected file stays selected by path", async () => {
+  const town = await sites(workOn("a", sited("d0/f39.go")));
+  town.folder("repo/d0").click();
+  pass(48);
+  await town.poked({ status: 500, body: {} });
+  assert.equal(town.rows().length, 1);
+  await town.poked(workOn("a", sited("d0/f39.go"), sited("d0/aa.go", { change: "added", size: 90_000 })));
+  assert.equal(town.rows().length, 2);
+  town.shown.fire("keydown", { key: "Enter" });
+  await page.settle();
+  assert.deepEqual(town.opened(), ["d0/f39.go"]);
+  town.leave();
+});
+
+test("the list is updated in place, so focus and the roving row survive an answer", async () => {
+  const town = await sites(workOn("a", sited("d0/f39.go")));
+  button(town, "Show the list").click();
+  const held = town.folder("repo/d1");
+  held.fire("keydown", { key: "ArrowDown" });
+  town.host.find("table")[1].fire("keydown", { key: "End", target: held, preventDefault: () => {} });
+  const roved = document.activeElement as unknown as TestElement;
+  await town.poked(workOn("a", sited("d0/f39.go"), sited("d1/f1.go")));
+  assert.equal(town.rows().length, 2);
+  assert.equal(document.activeElement, roved);
+  assert.equal((roved as unknown as { tabIndex: number }).tabIndex, 0);
+  assert.equal(town.folder("repo/d1"), held);
+  town.leave();
+});
+
+test("the minute ask runs only while something is being built, in the list too", async () => {
+  const town = await sites(workOn("a", sited("d0/f39.go")));
+  button(town, "Show the list").click();
+  await town.wait(61_000);
+  assert.equal(town.asked(), 2);
+  workAnswer = workOn("a");
+  await town.wait(61_000);
+  const after = town.asked();
+  await town.wait(180_000);
+  assert.equal(town.asked(), after);
+  town.leave();
+});
+
+test("a click on a file that is not in the checkout goes to its task and reads nothing", async () => {
+  const town = await sites(workOn("a", sited("d0/fresh.go", { change: "added", size: 4_000_000 })));
+  window.location.hash = "";
+  for (let y = 100; y <= 700 && window.location.hash === ""; y += 20) for (let x = 100; x <= 1000 && window.location.hash === ""; x += 25) await town.pick([x, y]);
+  assert.equal(window.location.hash, "#/tasks/t1");
+  assert.ok(!town.opened().includes("d0/fresh.go"));
+  town.leave();
 });
