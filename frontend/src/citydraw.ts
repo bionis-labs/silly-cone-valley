@@ -2,7 +2,7 @@ import { behind, itemsOf, orderOf, type Box, type Item } from "./citydepth.ts";
 import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
 import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
-import { hash32, shapeOf, type Tone } from "./cityshape.ts";
+import { hash32, mixed, shapeOf, type Prop, type Tone } from "./cityshape.ts";
 import { darken, lighten, mix } from "./colour.ts";
 import { drawPixelText, textHeight, textWidth } from "./pixeltext.ts";
 
@@ -13,7 +13,6 @@ export type Palette = {
   line: string;
   road: string;
   pave: string;
-  neutral: string;
   tints: [string, string, string];
   toys: string[];
   grass: string;
@@ -21,9 +20,6 @@ export type Palette = {
   trunk: string;
   window: string;
   glow: string;
-  quiet: string;
-  warm: string;
-  hot: string;
 };
 
 type Tri = { top: string; left: string; right: string; glassLeft: string; glassRight: string };
@@ -35,7 +31,16 @@ export type Visible = { index: number; x0: number; y0: number; x1: number; y1: n
 export type Frame = { picks: Pick[]; visible: Visible[]; quarter: number };
 export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[] };
 
-const WINDOW_LIT_NIGHT = 55;
+const FACADES = ["#8d7fb0", "#b57a66", "#7291b8", "#c2a184", "#6fa59b", "#a56f8a", "#8c93a8", "#d0b487"];
+const CROWDED_PROPS = 2000;
+const CLOSE_ZOOM = 2;
+
+export const shareLit = (churn: number): number => (churn <= 0 ? 5 : Math.min(88, 14 + Math.round(Math.log2(1 + churn) * 7.5)));
+
+export function propsShown(zoom: number, props: number): (kind: Prop["kind"]) => boolean {
+  const thinned = zoom < CLOSE_ZOOM && props > CROWDED_PROPS;
+  return (kind) => !thinned || (kind !== "lamp" && kind !== "bush");
+}
 
 const paletteMemo = new Map<string, Palette>();
 
@@ -59,7 +64,6 @@ export function readPalette(style: { getPropertyValue: (name: string) => string 
     line: get("--border-strong", "#748aa6"),
     road,
     pave: night ? mix(road, text, 0.3) : lighten(road, 0.62),
-    neutral: night ? mix(muted, bg, 0.35) : lighten(mix(muted, bg, 0.2), 0.35),
     tints: [primary, accent, mix(primary, accent, 0.5)],
     toys: ["#e8826b", "#e9c46a", "#7bc8a4", "#a99bd6", "#6fb4e8"].map((toy) => mix(toy, primary, night ? 0.18 : 0.12)),
     grass: mix(success, night ? bg : "#ffffff", night ? 0.55 : 0.4),
@@ -67,18 +71,10 @@ export function readPalette(style: { getPropertyValue: (name: string) => string 
     trunk: mix("#7a5638", muted, 0.25),
     window: night ? "#ffd479" : "#ffe7a6",
     glow: "#ffc861",
-    quiet: mix(muted, bg, night ? 0.45 : 0.3),
-    warm: primary,
-    hot: accent,
   };
   if (paletteMemo.size > 8) paletteMemo.clear();
   paletteMemo.set(key, made);
   return made;
-}
-
-export function heatOf(churn: number): number {
-  if (churn <= 0) return 0;
-  return Math.round(Math.min(1, Math.log2(1 + churn) / 14) * 10) / 10;
 }
 
 const triMemo = new Map<string, Tri>();
@@ -107,15 +103,18 @@ function coloursOf(palette: Palette, b: Building): Colours {
   if (known !== undefined) return known;
   const index = hash32(`${b.root}/${b.folder}`) % 3;
   const tint = palette.tints[index];
-  const body = mix(palette.neutral, tint, 0.1 + 0.42 * heatOf(b.churn));
-  const toy = hash32(`${b.root}/${b.path}`);
+  const toy = mixed(hash32(`${b.root}/${b.path}`));
+  const near = mixed(hash32(`${b.root}/${b.folder}`));
+  const facade = (toy >>> 12) % 10 < 6 ? near % FACADES.length : (toy >>> 16) % FACADES.length;
+  const shade = palette.night ? "#1c1830" : "#ffffff";
+  const body = mix(mix(FACADES[facade], tint, 0.14), shade, palette.night ? 0.24 : 0.08);
   const made: Colours = {
     body: triOf(body, palette.night),
     base: triOf(darken(body, 0.16), palette.night),
     roof: triOf(mix(palette.toys[toy % palette.toys.length], body, 0.3), palette.night),
     accent: triOf(palette.toys[(toy >>> 5) % palette.toys.length], palette.night),
-    stone: triOf(palette.neutral, palette.night),
-    trim: triOf(lighten(body, 0.3), palette.night),
+    stone: triOf(mix("#d9cdb8", shade, palette.night ? 0.2 : 0.1), palette.night),
+    trim: triOf(lighten(body, 0.22), palette.night),
   };
   byBuilding.set(b, made);
   return made;
@@ -154,7 +153,7 @@ function quad(ctx: CanvasRenderingContext2D, colour: string, stroke: boolean, a:
   }
 }
 
-type BoxStyle = { tri: Tri; stroke: boolean; windows: boolean; lit: boolean; night: boolean; window: string; seed: number };
+type BoxStyle = { tri: Tri; stroke: boolean; windows: boolean; lit: boolean; night: boolean; window: string; seed: number; share?: number };
 
 function side(ctx: CanvasRenderingContext2D, g: Geo, ax: number, ay: number, bx: number, by: number, z0: number, z1: number, nx: number, ny: number, style: BoxStyle) {
   if (nx * g.s + ny * g.c <= 1e-6) return;
@@ -171,7 +170,7 @@ function side(ctx: CanvasRenderingContext2D, g: Geo, ax: number, ay: number, bx:
   for (let i = 1; i + 1 <= n; i += 2) {
     for (let z = z0 + 1; z + 1 <= z1; z += 2) {
       const pick = (Math.imul(style.seed ^ Math.imul(i + 1, 2654435761) ^ Math.imul(z + 1, 40503) ^ (faceId * 97), 0x9e3779b1) >>> 0) % 100;
-      const on = style.lit || (style.night && pick < WINDOW_LIT_NIGHT);
+      const on = style.lit || (style.night && pick < (style.share ?? 0));
       const path = on ? warm : dark;
       const p = g.px(ax + dx * i, ay + dy * i, z);
       const q = g.px(ax + dx * (i + 1), ay + dy * (i + 1), z);
@@ -270,7 +269,7 @@ function drawSlab(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
 }
 
 function levelOf(scale: number): 0 | 1 | 2 {
-  return scale < 1.4 ? 0 : scale < 2.4 ? 1 : 2;
+  return scale < 1.4 ? 0 : scale < 1.9 ? 1 : 2;
 }
 
 function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: Item, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
@@ -289,7 +288,7 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
     const lit = litSet.has(item.building.id);
     for (const part of shape.parts) {
       const tri = colours[part.tone];
-      drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows: part.windows && level === 2, lit, night: palette.night, window: palette.window, seed: shape.seed });
+      drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows: part.windows && (level === 2 || palette.night), lit, night: palette.night, window: palette.window, seed: shape.seed, share: shareLit(item.building.churn) });
     }
     return;
   }
@@ -297,18 +296,28 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
   const plain = { stroke, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 };
   const x = prop.x;
   const y = prop.y;
-  if (prop.kind === "tree" || prop.kind === "tall") {
-    const trunk = prop.kind === "tall" ? 3 : 1;
-    quad(ctx, palette.grass, stroke, g.px(x + 0.1, y + 0.1, GROUND), g.px(x + 0.9, y + 0.1, GROUND), g.px(x + 0.9, y + 0.9, GROUND), g.px(x + 0.1, y + 0.9, GROUND));
-    drawBox(ctx, g, x + 0.38, y + 0.38, x + 0.62, y + 0.62, GROUND, GROUND + trunk, { ...plain, tri: triOf(palette.trunk, palette.night) });
-    const leaf = triOf((prop.seed >>> 6) % 2 === 0 ? palette.leaf : lighten(palette.leaf, 0.14), palette.night);
-    drawBox(ctx, g, x + 0.08, y + 0.08, x + 0.92, y + 0.92, GROUND + trunk, GROUND + trunk + 1, { ...plain, tri: leaf });
-    drawBox(ctx, g, x + 0.26, y + 0.26, x + 0.74, y + 0.74, GROUND + trunk + 1, GROUND + trunk + 2, { ...plain, tri: leaf });
-  } else if (prop.kind === "pond") {
-    drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 0.2, { ...plain, tri: triOf(mix(palette.tints[1], palette.bg, 0.3), palette.night) });
+  if (prop.kind === "pond") {
+    const water = triOf(palette.night ? "#2c5f92" : "#79c3ea", palette.night).top;
+    const sheet = (x0: number, y0: number, x1: number, y1: number, colour: string) => quad(ctx, colour, stroke, g.px(x0, y0, GROUND + 0.2), g.px(x1, y0, GROUND + 0.2), g.px(x1, y1, GROUND + 0.2), g.px(x0, y1, GROUND + 0.2));
+    drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 0.2, { ...plain, tri: triOf(mix(palette.pave, "#d9cdb8", 0.35), palette.night) });
+    sheet(x + 0.6, y + 0.6, x + prop.w - 0.6, y + prop.d - 0.6, water);
+    sheet(x + 1.2, y + 1.4, x + 2.6, y + 1.8, lighten(water, 0.25));
   } else if (prop.kind === "fountain") {
-    drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.neutral, palette.night) });
-    drawBox(ctx, g, x + 1, y + 1, x + 2, y + 2, GROUND + 1, GROUND + 3, { ...plain, tri: triOf(palette.tints[1], palette.night) });
+    drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 0.7, { ...plain, tri: colours.stone });
+    quad(ctx, palette.night ? "#4b86bd" : "#9ad6f5", stroke, g.px(x + 0.4, y + 0.4, GROUND + 0.7), g.px(x + 2.6, y + 0.4, GROUND + 0.7), g.px(x + 2.6, y + 2.6, GROUND + 0.7), g.px(x + 0.4, y + 2.6, GROUND + 0.7));
+    drawBox(ctx, g, x + 1.2, y + 1.2, x + 1.8, y + 1.8, GROUND + 0.7, GROUND + 3, { ...plain, tri: triOf("#cfeaf8", palette.night) });
+  } else if (prop.kind === "tall") {
+    const leaf = triOf(mix(palette.leaf, "#1f6b55", 0.35), palette.night);
+    drawBox(ctx, g, x + 0.4, y + 0.4, x + 0.6, y + 0.6, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
+    drawBox(ctx, g, x + 0.05, y + 0.05, x + 0.95, y + 0.95, GROUND + 1, GROUND + 2.2, { ...plain, tri: leaf });
+    drawBox(ctx, g, x + 0.2, y + 0.2, x + 0.8, y + 0.8, GROUND + 2.2, GROUND + 3.6, { ...plain, tri: leaf });
+    drawBox(ctx, g, x + 0.36, y + 0.36, x + 0.64, y + 0.64, GROUND + 3.6, GROUND + 5, { ...plain, tri: leaf });
+  } else if (prop.kind === "tree") {
+    quad(ctx, palette.grass, stroke, g.px(x + 0.1, y + 0.1, GROUND), g.px(x + 0.9, y + 0.1, GROUND), g.px(x + 0.9, y + 0.9, GROUND), g.px(x + 0.1, y + 0.9, GROUND));
+    drawBox(ctx, g, x + 0.38, y + 0.38, x + 0.62, y + 0.62, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
+    const leaf = triOf((prop.seed >>> 6) % 2 === 0 ? palette.leaf : lighten(palette.leaf, 0.14), palette.night);
+    drawBox(ctx, g, x + 0.08, y + 0.08, x + 0.92, y + 0.92, GROUND + 1, GROUND + 2, { ...plain, tri: leaf });
+    drawBox(ctx, g, x + 0.26, y + 0.26, x + 0.74, y + 0.74, GROUND + 2, GROUND + 3, { ...plain, tri: leaf });
   } else if (prop.kind === "lamp") {
     drawBox(ctx, g, x + 0.42, y + 0.42, x + 0.58, y + 0.58, GROUND, GROUND + 2, { ...plain, tri: triOf(mix(palette.text, palette.bg, 0.35), palette.night) });
     drawBox(ctx, g, x + 0.3, y + 0.3, x + 0.7, y + 0.7, GROUND + 2, GROUND + 3, { ...plain, tri: triOf(palette.window, palette.night) });
@@ -367,13 +376,14 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
   const items = itemsOf(city);
   const order = orderOf(city, quarter);
   const level = levelOf(layout.scale);
+  const shown = propsShown(layout.cam.k, items.reduce((count, item) => count + (item.prop === null ? 0 : 1), 0));
   const litSet = new Set(scene.lit.map((entry) => entry.building));
   const picks: Pick[] = [];
   const visible: Visible[] = [];
   const pad = 2;
   for (const index of order) {
     const item = items[index];
-    if (item.kind === "prop" && level < 2) continue;
+    if (item.prop !== null && !shown(item.prop.kind)) continue;
     const [x0, y0, x1, y1] = pixelBounds(g, item.box);
     if (x1 < -pad || x0 > layout.w + pad || y1 < -pad || y0 > layout.h + pad) continue;
     paintItem(ctx, g, scene, item, level, litSet);
@@ -405,7 +415,6 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     for (const entry of frame.visible) {
       if (entry.x1 < bx0 || entry.x0 > bx1 || entry.y1 < by0 || entry.y0 > by1) continue;
       const item = items[entry.index];
-      if (item.kind === "prop" && level < 2) continue;
       if (behind(box, item.box, frame.quarter) < 0) paintItem(ctx, g, scene, item, level, litSet);
     }
     ctx.restore();

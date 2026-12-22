@@ -1,4 +1,5 @@
 import { hash32, mixed, shapeOf } from "./cityshape.ts";
+import { bytes } from "./format.ts";
 import type { ActivityMark } from "./floordoing.ts";
 
 export type CityFile = [path: string, size: number, churn: number];
@@ -247,6 +248,6 @@ export function litOf(city: City, seen: Seen[], now: number, allow: (runId: stri
 
 export const litDue = (lit: Lit[]): number | null => (lit.length === 0 ? null : Math.min(...lit.map((entry) => entry.until)));
 
-export const numbersLine = (building: Building, days: number): string => `${building.churn === 0 ? "No changes" : `${building.churn} changed ${building.churn === 1 ? "line" : "lines"}`} in ${days} days`;
+export const numbersLine = (building: Building, days: number): string => `${bytes(building.size)}, ${building.churn === 0 ? "no changes" : `${building.churn} changed ${building.churn === 1 ? "line" : "lines"}`} in ${days} days`;
 
 export const SQUASH_RATIO = 0.5;

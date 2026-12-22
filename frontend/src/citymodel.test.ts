@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { fitCamera, layoutOf, project, unproject, zoomAt, panBy } from "./citycamera.ts";
-import { heatOf, pickAt, readPalette } from "./citydraw.ts";
-import { folderRows, layoutCity, litOf, LIT_MS, pathOf, seenOf, topFiles, weightOf, type CityFile, type CityWire, type Rect } from "./citymodel.ts";
+import { pickAt, readPalette } from "./citydraw.ts";
+import { folderRows, layoutCity, litOf, LIT_MS, numbersLine, pathOf, seenOf, topFiles, weightOf, type CityFile, type CityWire, type Rect } from "./citymodel.ts";
 import { shapeOf } from "./cityshape.ts";
 
 const wire = (files: [string, number, number][], extra: Partial<CityWire["roots"][number]> = {}): CityWire => ({
@@ -232,17 +232,17 @@ test("the nearest building under a point wins and a point on nothing finds none"
   assert.equal(pickAt(picks, 30, 30), null);
 });
 
-test("heat is quiet for untouched files, grows with churn and is quantised so colours repeat", () => {
-  assert.equal(heatOf(0), 0);
-  assert.ok(heatOf(5) < heatOf(5000));
-  assert.equal(heatOf(10 ** 9), 1);
-  assert.equal(heatOf(100), heatOf(101));
-});
-
 test("the palette is the same object for the same tokens and changes with the theme", () => {
   const tokens: Record<string, string> = { "--bg": "#101820", "--primary": "#1668c2", "--accent": "#0092a7" };
   const style = { getPropertyValue: (name: string) => tokens[name] ?? "" };
   assert.equal(readPalette(style, true), readPalette(style, true));
   assert.notEqual(readPalette(style, true), readPalette(style, false));
   assert.equal(readPalette(style, true).night, true);
+});
+
+test("the numbers line starts with the size, then the changed lines", () => {
+  const [busy, one, quiet] = layoutCity(wire([["a.go", 18637, 40], ["b.go", 500, 1], ["c.go", 2048, 0]])).buildings.sort((a, b) => (a.name < b.name ? -1 : 1));
+  assert.equal(numbersLine(busy, 90), "18.2 KB, 40 changed lines in 90 days");
+  assert.equal(numbersLine(one, 90), "500 B, 1 changed line in 90 days");
+  assert.equal(numbersLine(quiet, 90), "2 KB, no changes in 90 days");
 });

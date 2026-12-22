@@ -152,7 +152,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     popup.replaceChildren(
       h("p", { class: "city-popup-name" }, h("bdi", {}, visible(building.name))),
       h("p", { class: "mono city-popup-path" }, h("bdi", {}, visible(pathOf(building)))),
-      h("p", { class: "row-meta" }, numbersLine(building, city.days), ", ", bytes(building.size)),
+      h("p", { class: "row-meta" }, numbersLine(building, city.days)),
       h("p", { class: "row-meta" }, "Click to open it."),
     );
     const width = popup.offsetWidth || 240;

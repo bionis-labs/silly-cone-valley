@@ -185,8 +185,31 @@ test("cars stay on the road, never inside a plot, and drive the same way for the
   assert.notDeepEqual(carsAt(city, 1), carsAt(city, 2));
 });
 
+test("the share of lit windows starts at 5, never falls as change grows and never passes 88", async () => {
+  const { shareLit } = await import("./citydraw.ts");
+  assert.equal(shareLit(0), 5);
+  let last = shareLit(0);
+  for (let churn = 1; churn <= 10 ** 7; churn = Math.ceil(churn * 1.3)) {
+    const share = shareLit(churn);
+    assert.ok(share >= last && share <= 88, `${churn} ${share}`);
+    last = share;
+  }
+  assert.ok(shareLit(5000) > shareLit(5));
+});
+
+test("a big city at full view leaves out lamps and bushes and keeps trees and water", async () => {
+  const { propsShown } = await import("./citydraw.ts");
+  const full = propsShown(1, 2001);
+  for (const kind of ["lamp", "bush"] as const) assert.equal(full(kind), false, kind);
+  for (const kind of ["tree", "tall", "pond", "fountain"] as const) assert.equal(full(kind), true, kind);
+  for (const all of [propsShown(3, 2001), propsShown(1, 2000)]) for (const kind of ["lamp", "bush", "tree", "tall", "pond", "fountain"] as const) assert.equal(all(kind), true, kind);
+});
+
 class FakePath {
-  moveTo() {}
+  drawn = 0;
+  moveTo() {
+    this.drawn += 1;
+  }
   lineTo() {}
   closePath() {}
 }
@@ -229,4 +252,27 @@ test("the whole scene draws at every zoom level, theme and quarter turn without 
       }
     }
   }
+});
+
+test("at night the windows are lit even when the whole city is small on screen", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const city = layoutCity(wire());
+  const layout = layoutOf(city, 200, 150, fitCamera(city));
+  assert.ok(layout.scale < 1.4, `${layout.scale}`);
+  const filled = (night: boolean): boolean => {
+    const palette = readPalette({ getPropertyValue: () => "" }, night);
+    let lit = 0;
+    let style = "";
+    const { context } = fakeContext();
+    const watched = new Proxy(context, {
+      get: (target, name) => (name === "fill" ? (path?: FakePath) => void (style === palette.window && (lit += path?.drawn ?? 0)) : Reflect.get(target, name)),
+      set: (target, name, value) => (name === "fillStyle" && (style = String(value)), Reflect.set(target, name, value)),
+    });
+    renderCity(watched, { city, layout, palette, ratio: 2, lit: [], hover: null, selected: null, cars: [] });
+    return lit > 0;
+  };
+  assert.equal(filled(true), true);
+  assert.equal(filled(false), false);
 });
