@@ -7,7 +7,7 @@ export type Item = { box: Box; kind: "pad" | "building" | "prop"; building: Buil
 const LIFT = 0.866;
 const GRID = 12;
 
-export const PROP_HEIGHT: Record<Prop["kind"], number> = { tree: 3, lamp: 3, bush: 1 };
+export const PROP_HEIGHT: Record<Prop["kind"], number> = { tree: 3, tall: 5, lamp: 3, bush: 1, pond: 0.2, fountain: 3, bench: 1 };
 
 const memo = new WeakMap<City, Item[]>();
 
@@ -19,7 +19,7 @@ export function itemsOf(city: City): Item[] {
     const { rect, footprint } = building;
     items.push({ box: { x0: rect.x, y0: rect.y, x1: rect.x + rect.w, y1: rect.y + rect.d, z0: 0, z1: GROUND }, kind: "pad", building, prop: null });
     items.push({ box: { x0: footprint.x, y0: footprint.y, x1: footprint.x + footprint.w, y1: footprint.y + footprint.d, z0: GROUND, z1: shapeOf(building).top }, kind: "building", building, prop: null });
-    for (const prop of propsOf(building)) items.push({ box: { x0: prop.x, y0: prop.y, x1: prop.x + 1, y1: prop.y + 1, z0: GROUND, z1: GROUND + PROP_HEIGHT[prop.kind] }, kind: "prop", building, prop });
+    for (const prop of propsOf(building)) items.push({ box: { x0: prop.x, y0: prop.y, x1: prop.x + prop.w, y1: prop.y + prop.d, z0: GROUND, z1: GROUND + PROP_HEIGHT[prop.kind] }, kind: "prop", building, prop });
   }
   memo.set(city, items);
   return items;

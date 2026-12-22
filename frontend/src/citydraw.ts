@@ -27,7 +27,7 @@ export type Palette = {
 };
 
 type Tri = { top: string; left: string; right: string; glassLeft: string; glassRight: string };
-type Colours = { body: Tri; base: Tri; roof: Tri; accent: Tri };
+type Colours = Record<Tone, Tri>;
 
 export type Face = { points: [number, number][] };
 export type Pick = { building: number; faces: Face[]; depth: number };
@@ -114,6 +114,8 @@ function coloursOf(palette: Palette, b: Building): Colours {
     base: triOf(darken(body, 0.16), palette.night),
     roof: triOf(mix(palette.toys[toy % palette.toys.length], body, 0.3), palette.night),
     accent: triOf(palette.toys[(toy >>> 5) % palette.toys.length], palette.night),
+    stone: triOf(palette.neutral, palette.night),
+    trim: triOf(lighten(body, 0.3), palette.night),
   };
   byBuilding.set(b, made);
   return made;
@@ -197,8 +199,6 @@ function drawBox(ctx: CanvasRenderingContext2D, g: Geo, x0: number, y0: number, 
   side(ctx, g, x0, y0, x1, y0, z0, z1, 0, -1, style);
   quad(ctx, style.tri.top, style.stroke, g.px(x0, y0, z1), g.px(x1, y0, z1), g.px(x1, y1, z1), g.px(x0, y1, z1));
 }
-
-const toneOf = (colours: Colours, tone: Tone): Tri => colours[tone];
 
 export const anchorOf = (layout: CityLayout, b: Building): [number, number] => project(layout, b.footprint.x + b.footprint.w / 2, b.footprint.y + b.footprint.d / 2, shapeOf(b).top);
 
@@ -288,7 +288,7 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
     const shape = shapeOf(item.building);
     const lit = litSet.has(item.building.id);
     for (const part of shape.parts) {
-      const tri = toneOf(colours, part.tone);
+      const tri = colours[part.tone];
       drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows: part.windows && level === 2, lit, night: palette.night, window: palette.window, seed: shape.seed });
     }
     return;
@@ -297,12 +297,20 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
   const plain = { stroke, windows: false, lit: false, night: palette.night, window: palette.window, seed: 0 };
   const x = prop.x;
   const y = prop.y;
-  if (prop.kind === "tree") {
+  if (prop.kind === "tree" || prop.kind === "tall") {
+    const trunk = prop.kind === "tall" ? 3 : 1;
     quad(ctx, palette.grass, stroke, g.px(x + 0.1, y + 0.1, GROUND), g.px(x + 0.9, y + 0.1, GROUND), g.px(x + 0.9, y + 0.9, GROUND), g.px(x + 0.1, y + 0.9, GROUND));
-    drawBox(ctx, g, x + 0.38, y + 0.38, x + 0.62, y + 0.62, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
+    drawBox(ctx, g, x + 0.38, y + 0.38, x + 0.62, y + 0.62, GROUND, GROUND + trunk, { ...plain, tri: triOf(palette.trunk, palette.night) });
     const leaf = triOf((prop.seed >>> 6) % 2 === 0 ? palette.leaf : lighten(palette.leaf, 0.14), palette.night);
-    drawBox(ctx, g, x + 0.08, y + 0.08, x + 0.92, y + 0.92, GROUND + 1, GROUND + 2, { ...plain, tri: leaf });
-    drawBox(ctx, g, x + 0.26, y + 0.26, x + 0.74, y + 0.74, GROUND + 2, GROUND + 3, { ...plain, tri: leaf });
+    drawBox(ctx, g, x + 0.08, y + 0.08, x + 0.92, y + 0.92, GROUND + trunk, GROUND + trunk + 1, { ...plain, tri: leaf });
+    drawBox(ctx, g, x + 0.26, y + 0.26, x + 0.74, y + 0.74, GROUND + trunk + 1, GROUND + trunk + 2, { ...plain, tri: leaf });
+  } else if (prop.kind === "pond") {
+    drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 0.2, { ...plain, tri: triOf(mix(palette.tints[1], palette.bg, 0.3), palette.night) });
+  } else if (prop.kind === "fountain") {
+    drawBox(ctx, g, x, y, x + prop.w, y + prop.d, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.neutral, palette.night) });
+    drawBox(ctx, g, x + 1, y + 1, x + 2, y + 2, GROUND + 1, GROUND + 3, { ...plain, tri: triOf(palette.tints[1], palette.night) });
+  } else if (prop.kind === "bench") {
+    drawBox(ctx, g, x + 0.1, y + 0.3, x + 0.9, y + 0.7, GROUND, GROUND + 1, { ...plain, tri: triOf(palette.trunk, palette.night) });
   } else if (prop.kind === "lamp") {
     drawBox(ctx, g, x + 0.42, y + 0.42, x + 0.58, y + 0.58, GROUND, GROUND + 2, { ...plain, tri: triOf(mix(palette.text, palette.bg, 0.35), palette.night) });
     drawBox(ctx, g, x + 0.3, y + 0.3, x + 0.7, y + 0.7, GROUND + 2, GROUND + 3, { ...plain, tri: triOf(palette.window, palette.night) });

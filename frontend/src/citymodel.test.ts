@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { fitCamera, layoutOf, project, unproject, zoomAt, panBy } from "./citycamera.ts";
 import { heatOf, pickAt, readPalette } from "./citydraw.ts";
-import { folderRows, heightOf, layoutCity, litOf, LIT_MS, MAX_HEIGHT, seenOf, topFiles, weightOf, type CityWire } from "./citymodel.ts";
+import { folderRows, layoutCity, litOf, LIT_MS, pathOf, seenOf, topFiles, weightOf, type CityFile, type CityWire, type Rect } from "./citymodel.ts";
+import { shapeOf } from "./cityshape.ts";
 
 const wire = (files: [string, number, number][], extra: Partial<CityWire["roots"][number]> = {}): CityWire => ({
   project: "p",
@@ -23,10 +25,79 @@ const sample = (): [string, number, number][] => [
 
 const overlaps = (a: { x: number; y: number; w: number; d: number }, b: { x: number; y: number; w: number; d: number }) => a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.d - 1e-9 && b.y < a.y + a.d - 1e-9;
 
-test("height grows with churn, never below one voxel and never past the cap", () => {
-  assert.equal(heightOf(0), 1);
-  assert.ok(heightOf(10) < heightOf(1000));
-  assert.equal(heightOf(10 ** 12), MAX_HEIGHT);
+const real = (JSON.parse(readFileSync(new URL("./testdata/city_files.json", import.meta.url), "utf8")) as [string, number][]).map(([path, size]): CityFile => [path, size, 0]);
+
+const plan = (list: CityFile[]): Map<string, Rect> => new Map(layoutCity(wire(list)).buildings.map((b) => [pathOf(b), b.rect]));
+
+const moved = (from: Map<string, Rect>, to: Map<string, Rect>): number => {
+  let shared = 0;
+  let changed = 0;
+  for (const [path, a] of from) {
+    const b = to.get(path);
+    if (b === undefined) continue;
+    shared += 1;
+    if (a.x !== b.x || a.y !== b.y || a.w !== b.w || a.d !== b.d) changed += 1;
+  }
+  return changed / shared;
+};
+
+const samples = (count: number, share: (i: number) => number): number[] => Array.from({ length: count }, (_, i) => share(i)).sort((a, b) => a - b);
+
+const median = (sorted: number[]): number => sorted[Math.floor(sorted.length / 2)];
+
+const added = (i: number): CityFile => [real[(i * 31 + 7) % real.length][0].replace(/[^/]+$/, `new_${i}.go`), 500 + ((i * 797) % 14000), 0];
+
+const grown = (i: number, by: number): CityFile[] => {
+  const at = (i * 53 + 11) % real.length;
+  return real.map(([path, size, churn], j): CityFile => [path, j === at ? size + by : size, churn]);
+};
+
+test("the same files give the same city in any order", () => {
+  assert.deepEqual(plan(real), plan([...real].reverse()));
+});
+
+test("one new file moves few buildings", () => {
+  const base = plan(real);
+  const shares = samples(60, (i) => moved(base, plan([...real, added(i)])));
+  assert.ok(median(shares) <= 0.02, `median ${median(shares)}`);
+  assert.ok(shares[shares.length - 1] <= 0.35, `worst ${shares[shares.length - 1]}`);
+});
+
+test("a file that grows by 4 KB moves almost nothing", () => {
+  const base = plan(real);
+  const shares = samples(40, (i) => moved(base, plan(grown(i, 4096))));
+  assert.ok(median(shares) <= 0.005, `median ${median(shares)}`);
+});
+
+test("churn moves nothing and changes no height", () => {
+  const calm = layoutCity(wire(real));
+  const busy = layoutCity(wire(real.map(([path, size], i): CityFile => [path, size, (i * 37) % 5000])));
+  const seen = (city: typeof calm) => city.buildings.map((b) => [b.path, b.rect, shapeOf(b).top]);
+  assert.deepEqual(seen(calm), seen(busy));
+  assert.equal(calm.tallest, busy.tallest);
+});
+
+test("a project with no files, and one with a single file, still lay out", () => {
+  for (const some of [[], [["a.go", 10, 0]]] as CityFile[][]) assert.equal(layoutCity(wire(some)).buildings.length, some.length);
+});
+
+test("every real file gets a lot of its own, inside the world, and no shape is taller than the camera fits", () => {
+  const city = layoutCity(wire(real));
+  assert.equal(city.buildings.length, real.length);
+  for (const b of city.buildings) {
+    assert.ok(b.rect.w > 0 && b.rect.d > 0 && b.footprint.w > 0 && b.footprint.d > 0, b.path);
+    assert.ok(b.rect.x >= 0 && b.rect.y >= 0 && b.rect.x + b.rect.w <= city.world.w && b.rect.y + b.rect.d <= city.world.d, b.path);
+    assert.ok(shapeOf(b).top < city.tallest, b.path);
+  }
+  const cells = new Set<number>();
+  for (const { rect } of city.buildings) {
+    for (let x = rect.x; x < rect.x + rect.w; x++) {
+      for (let y = rect.y; y < rect.y + rect.d; y++) {
+        assert.equal(cells.has(x * city.world.d + y), false);
+        cells.add(x * city.world.d + y);
+      }
+    }
+  }
 });
 
 test("footprint grows with size but a tiny file keeps a building", () => {
@@ -43,20 +114,6 @@ test("every file becomes a building inside the world and no two footprints overl
     assert.ok(building.footprint.y + building.footprint.d <= city.world.d + 1e-6);
   }
   for (const [i, a] of city.buildings.entries()) for (const b of city.buildings.slice(i + 1)) assert.equal(overlaps(a.footprint, b.footprint), false, `${a.path} and ${b.path}`);
-});
-
-test("the layout depends on names and sizes only, so more churn moves nothing", () => {
-  const calm = layoutCity(wire(sample()));
-  const busy = layoutCity(wire(sample().map(([path, size, churn]) => [path, size, churn * 7 + 3] as [string, number, number])));
-  assert.deepEqual(calm.buildings.map((b) => b.footprint), busy.buildings.map((b) => b.footprint));
-  assert.ok(busy.buildings[0].height >= calm.buildings[0].height);
-});
-
-test("the order the scan lists files in does not change the layout", () => {
-  const forward = layoutCity(wire(sample()));
-  const backward = layoutCity(wire(sample().reverse()));
-  const key = (city: typeof forward) => city.buildings.map((b) => [b.path, b.footprint]).sort((a, b) => (a[0] as string).localeCompare(b[0] as string));
-  assert.deepEqual(key(forward), key(backward));
 });
 
 test("a file sits inside the plot of its folder and the folder counts its files", () => {

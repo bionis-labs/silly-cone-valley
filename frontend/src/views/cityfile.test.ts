@@ -8,7 +8,7 @@ import { openCityFile } from "./cityfile.ts";
 
 const page = installPage();
 
-const building = (name: string, path = name): Building => ({ id: 0, root: "repo", path, name, folder: "", rect: { x: 0, y: 0, w: 1, d: 1 }, footprint: { x: 0, y: 0, w: 1, d: 1 }, height: 1, size: 10, churn: 0, district: 0 });
+const building = (name: string, path = name): Building => ({ id: 0, root: "repo", path, name, folder: "", rect: { x: 0, y: 0, w: 1, d: 1 }, footprint: { x: 0, y: 0, w: 1, d: 1 }, size: 10, churn: 0, district: 0 });
 
 const meta = (kind: string, name: string, extra: Record<string, unknown> = {}) => ({ name, kind, media: "x/y", size: 2048, table: false, url: `/city/file?project=p&root=repo&path=${name}`, ...extra });
 

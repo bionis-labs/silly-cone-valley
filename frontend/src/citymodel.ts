@@ -1,3 +1,4 @@
+import { hash32, mixed, shapeOf } from "./cityshape.ts";
 import type { ActivityMark } from "./floordoing.ts";
 
 export type CityFile = [path: string, size: number, churn: number];
@@ -6,27 +7,21 @@ export type CityWire = { project: string; name: string; days: number; scanned_at
 
 export type Rect = { x: number; y: number; w: number; d: number };
 export type District = { id: number; path: string; name: string; root: string; depth: number; rect: Rect; files: number; bytes: number; churn: number };
-export type Building = { id: number; root: string; path: string; name: string; folder: string; rect: Rect; footprint: Rect; height: number; size: number; churn: number; district: number };
+export type Building = { id: number; root: string; path: string; name: string; folder: string; rect: Rect; footprint: Rect; size: number; churn: number; district: number };
 export type RootInfo = { id: string; kind: "repository" | "folder"; path: string; branch: string; truncated: boolean; failed: boolean; files: number };
 export type City = { name: string; days: number; world: { w: number; d: number }; roots: RootInfo[]; districts: District[]; buildings: Building[]; tallest: number };
 
 export const AREA_PER_WEIGHT = 30;
-export const MAX_HEIGHT = 30;
-export const MAX_VOXELS = 22;
-export const MAX_FOOT = 7;
-export const WORLD_ASPECT = 1;
 export const GROUND = 1;
 export const MARGIN = 3;
 export const SLAB_DEPTH = 4;
 export const CROWN_ROOM = 4;
 
-type Node = { name: string; path: string; root: string; depth: number; children: Map<string, Node>; file: { size: number; churn: number } | null; weight: number };
+type Node = { name: string; path: string; root: string; depth: number; children: Map<string, Node>; file: { size: number; churn: number } | null };
 
-const folderNode = (name: string, path: string, root: string, depth: number): Node => ({ name, path, root, depth, children: new Map(), file: null, weight: 0 });
+const folderNode = (name: string, path: string, root: string, depth: number): Node => ({ name, path, root, depth, children: new Map(), file: null });
 
 export const weightOf = (size: number): number => 1 + Math.sqrt(Math.max(size, 0) / 2048);
-
-export const heightOf = (churn: number): number => (churn <= 0 ? 1 : Math.min(MAX_HEIGHT, 1 + Math.round(2.6 * Math.log2(1 + churn))));
 
 const byName = (a: Node, b: Node): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
@@ -55,9 +50,33 @@ function build(wire: CityWire): { top: Node; roots: RootInfo[] } {
   return { top, roots };
 }
 
-function weigh(node: Node): number {
-  node.weight = node.file !== null ? weightOf(node.file.size) : Math.max(1, [...node.children.values()].sort(byName).reduce((sum, child) => sum + weigh(child), 0));
-  return node.weight;
+type Weighed = { node: Node; key: number; raw: number; weight: number; split: Split | null };
+type Split = Weighed | { a: Split; b: Split; raw: number; weight: number };
+
+const up = (weight: number, step: number): number => step ** Math.ceil(Math.log(weight) / Math.log(step) - 1e-9);
+
+function halve(items: Weighed[], bit: number): Split {
+  if (items.length === 1) return items[0];
+  const second = (item: Weighed, index: number): boolean => (bit > 31 ? index >= items.length >> 1 : ((item.key >>> bit) & 1) === 1);
+  const low = items.filter((item, index) => !second(item, index));
+  const high = items.filter(second);
+  if (low.length === 0 || high.length === 0) return halve(items, bit + 1);
+  const a = halve(low, bit + 1);
+  const b = halve(high, bit + 1);
+  const raw = a.raw + b.raw;
+  return { a, b, raw, weight: up(raw, raw > 200 ? 2 : 1.4) };
+}
+
+function weigh(node: Node): Weighed {
+  const key = mixed(hash32(node.path));
+  if (node.file !== null) {
+    const weight = up(weightOf(node.file.size), 1.4);
+    return { node, key, raw: weight, weight, split: null };
+  }
+  const kids = [...node.children.values()].sort(byName).map(weigh);
+  if (kids.length === 0) return { node, key, raw: 1, weight: 1, split: null };
+  const split = halve(kids, 0);
+  return { node, key, raw: split.raw, weight: split.weight, split };
 }
 
 const inset = (r: Rect, by: number): Rect => {
@@ -65,68 +84,56 @@ const inset = (r: Rect, by: number): Rect => {
   return { x: r.x + m, y: r.y + m, w: r.w - 2 * m, d: r.d - 2 * m };
 };
 
-const footprintOf = (plot: Rect): Rect => {
+const footprintOf = (plot: Rect, size: number): Rect => {
   const least = Math.min(plot.w, plot.d);
   const room = inset(plot, least >= 8 ? 2 : least >= 4 ? 1 : 0);
-  const w = Math.min(room.w, MAX_FOOT);
-  const d = Math.min(room.d, MAX_FOOT);
-  return { x: room.x + Math.floor((room.w - w) / 2), y: room.y + Math.floor((room.d - d) / 2), w, d };
+  const most = Math.min(12, 6 + Math.floor(Math.sqrt(size / 1024) * 0.7));
+  const w = Math.min(room.w, most);
+  const d = Math.min(room.d, most);
+  const end = hash32(`${plot.x},${plot.y}`) % 2 === 0;
+  const put = (from: number, span: number, length: number, other: number) => (span > other * 1.7 ? (end ? from : from + span - length) : from + Math.floor((span - length) / 2));
+  return { x: put(room.x, room.w, w, room.d), y: put(room.y, room.d, d, room.w), w, d };
 };
 
-export const voxelsOf = (floors: number, footprint: Rect): number => Math.min(MAX_VOXELS, 2 + Math.round(floors * 0.3), 3 + 2 * Math.min(footprint.w, footprint.d));
-
-export const topOf = (b: Building): number => GROUND + voxelsOf(b.height, b.footprint);
-
-function split(items: Node[], rect: Rect, place: (node: Node, rect: Rect) => void) {
-  if (items.length === 1) return place(items[0], rect);
-  const total = items.reduce((sum, item) => sum + item.weight, 0);
-  let run = 0;
-  let cut = 1;
-  let best = Infinity;
-  for (let i = 1; i < items.length; i++) {
-    run += items[i - 1].weight;
-    const miss = Math.abs(run - total / 2);
-    if (miss < best) {
-      best = miss;
-      cut = i;
-    }
-  }
-  const left = items.slice(0, cut);
-  const share = left.reduce((sum, item) => sum + item.weight, 0) / total;
-  const along = (length: number): number => (length < 2 ? length : Math.min(length - 1, Math.max(1, Math.round(length * share))));
-  if (rect.w >= rect.d) {
-    const first = along(rect.w);
-    split(left, { ...rect, w: first }, place);
-    split(items.slice(cut), { x: rect.x + first, y: rect.y, w: rect.w - first, d: rect.d }, place);
-  } else {
-    const first = along(rect.d);
-    split(left, { ...rect, d: first }, place);
-    split(items.slice(cut), { x: rect.x, y: rect.y + first, w: rect.w, d: rect.d - first }, place);
-  }
+function halves(rect: Rect, a: Split, b: Split): [Rect, Rect] {
+  const wide = rect.w >= rect.d;
+  const long = wide ? rect.w : rect.d;
+  const raw = a.raw + b.raw;
+  const street = raw > 260 && long > 60 ? 3 : raw > 34 && long > 24 ? 2 : 0;
+  const before = street >> 1;
+  const after = street - before;
+  const share = a.weight / (a.weight + b.weight);
+  const cut = long < 2 ? long : Math.min(long - 1 - after, Math.max(1 + before, Math.round(long * share)));
+  if (wide) return [{ ...rect, w: cut - before }, { ...rect, x: rect.x + cut + after, w: rect.w - cut - after }];
+  return [{ ...rect, d: cut - before }, { ...rect, y: rect.y + cut + after, d: rect.d - cut - after }];
 }
 
 export function layoutCity(wire: CityWire): City {
   const { top, roots } = build(wire);
-  const total = weigh(top);
-  const area = Math.max(total, 1) * AREA_PER_WEIGHT * 1.25;
-  const w = Math.ceil(Math.sqrt(area * WORLD_ASPECT));
+  const whole = weigh(top);
+  const area = up(whole.raw, 1.25) * AREA_PER_WEIGHT * 1.45;
+  const w = Math.ceil(Math.sqrt(area));
   const world = { w, d: Math.ceil(area / w) };
   const districts: District[] = [];
   const buildings: Building[] = [];
-  const settle = (node: Node, rect: Rect, parent: number) => {
+  const settle = ({ node, split: within }: Weighed, rect: Rect, parent: number) => {
     if (node.file !== null) {
       const folder = node.path.split("/").slice(1, -1).join("/");
-      buildings.push({ id: buildings.length, root: node.root, path: node.path.split("/").slice(1).join("/"), name: node.name, folder, rect, footprint: footprintOf(rect), height: heightOf(node.file.churn), size: node.file.size, churn: node.file.churn, district: parent });
+      buildings.push({ id: buildings.length, root: node.root, path: node.path.split("/").slice(1).join("/"), name: node.name, folder, rect, footprint: footprintOf(rect, node.file.size), size: node.file.size, churn: node.file.churn, district: parent });
       return;
     }
     const plot = inset(rect, node.depth <= 1 ? 2 : 1);
     const id = districts.length;
     districts.push({ id, path: node.path, name: node.name, root: node.root, depth: node.depth, rect: plot, files: 0, bytes: 0, churn: 0 });
-    const kids = [...node.children.values()].sort(byName);
-    if (kids.length > 0) split(kids, plot, (child, at) => settle(child, at, id));
+    if (within !== null) cut(within, plot, id);
   };
-  const rootNodes = [...top.children.values()].sort(byName);
-  if (rootNodes.length > 0) split(rootNodes, { x: 0, y: 0, w: world.w, d: world.d }, (node, at) => settle(node, at, -1));
+  const cut = (split: Split, rect: Rect, parent: number) => {
+    if ("node" in split) return settle(split, rect, parent);
+    const [first, second] = halves(rect, split.a, split.b);
+    cut(split.a, first, parent);
+    cut(split.b, second, parent);
+  };
+  if (whole.split !== null) cut(whole.split, { x: 0, y: 0, w: world.w, d: world.d }, -1);
   const parentOf = new Map(districts.map((district) => [district.path, district]));
   for (const building of buildings) {
     let path = `${building.root}${building.folder === "" ? "" : `/${building.folder}`}`;
@@ -142,7 +149,7 @@ export function layoutCity(wire: CityWire): City {
       path = path.slice(0, cut);
     }
   }
-  return { name: wire.name, days: wire.days, world, roots, districts, buildings, tallest: buildings.reduce((tall, building) => Math.max(tall, topOf(building)), GROUND + 1) + CROWN_ROOM };
+  return { name: wire.name, days: wire.days, world, roots, districts, buildings, tallest: buildings.reduce((tall, building) => Math.max(tall, shapeOf(building).top), GROUND + 1) + CROWN_ROOM };
 }
 
 export const pathOf = (building: Building): string => `${building.root}/${building.path}`;
