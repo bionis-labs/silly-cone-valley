@@ -110,14 +110,28 @@ func (r chromeRecord) announcedChrome() []string {
 	return slices.DeleteFunc(slices.Clone(r.announced), func(tool string) bool { return !strings.HasPrefix(tool, chromePrefix) })
 }
 
+func usesExtension(tool string) bool {
+	needsNone := []string{chromePrefix + "list_connected_browsers", chromePrefix + "select_browser", chromePrefix + "switch_browser"}
+	return strings.HasPrefix(tool, chromePrefix) && !slices.Contains(needsNone, tool)
+}
+
 func (r chromeRecord) extensionWasNotConnected() bool {
-	needsNoExtension := []string{chromePrefix + "list_connected_browsers", chromePrefix + "select_browser", chromePrefix + "switch_browser"}
 	for _, c := range slices.Backward(r.calls) {
-		if c.done && strings.HasPrefix(c.tool, chromePrefix) && !slices.Contains(needsNoExtension, c.tool) {
+		if c.done && usesExtension(c.tool) {
 			return strings.Contains(c.preview, chromeNotThere)
 		}
 	}
 	return false
+}
+
+func (r chromeRecord) chromeDidWork() bool {
+	return slices.ContainsFunc(r.calls, func(c chromeCall) bool {
+		return c.done && !c.isError && usesExtension(c.tool) && !strings.Contains(c.preview, chromeNotThere)
+	})
+}
+
+func (r chromeRecord) notRun(requests []string) bool {
+	return len(requests) == 0 && r.extensionWasNotConnected()
 }
 
 func (r chromeRecord) String() string {
@@ -218,6 +232,24 @@ func (e *engine) chromeTurn(prompt string) chromeRecord {
 	return recordOf(e.t, body)
 }
 
+func TestChromeRecord_OnlyAnUnreachedPageIsNotRunAndDeniedCallsAreNotChromeWork(t *testing.T) {
+	t.Parallel()
+	navigated := chromeCall{tool: chromePrefix + "navigate", done: true, preview: "Navigated"}
+	denied := chromeCall{tool: chromePrefix + "navigate", done: true, isError: true, preview: "denied"}
+	dropped := chromeCall{tool: chromePrefix + "tabs_close_mcp", done: true, preview: chromeNotThere}
+	listed := chromeCall{tool: chromePrefix + "list_connected_browsers", done: true, preview: "[]"}
+	never := chromeRecord{calls: []chromeCall{dropped, listed}}
+	later := chromeRecord{calls: []chromeCall{navigated, dropped}}
+	refused := chromeRecord{calls: []chromeCall{denied, listed, {tool: "Bash", done: true}}}
+
+	require.True(t, never.notRun(nil))
+	require.False(t, never.chromeDidWork())
+	require.False(t, later.notRun([]string{"/", "/loaded", "/clicked"}))
+	require.True(t, later.chromeDidWork())
+	require.False(t, refused.notRun(nil))
+	require.False(t, refused.chromeDidWork())
+}
+
 func TestRealClaude_APersonaWithChromeOnOpensAPageAndSharesItsScreenshot(t *testing.T) {
 	e := startChromeEngine(t, "off")
 	page := serveChromePage(t)
@@ -229,9 +261,11 @@ func TestRealClaude_APersonaWithChromeOnOpensAPageAndSharesItsScreenshot(t *test
 		"Reply with the code word and nothing else. If a tool says the browser extension is not connected, say so and stop.")
 
 	require.Empty(t, record.cards, "an approval card opened")
-	if record.extensionWasNotConnected() {
+	require.NotEmpty(t, record.announcedChrome(), "the CLI's start list names no Chrome tool although Chrome is on, so the Off test proves nothing from it")
+	if record.notRun(page.requests()) {
 		t.Skip("not run: the Chrome extension is not connected")
 	}
+	require.True(t, record.chromeDidWork(), "no Chrome call that needs the extension succeeded")
 	require.Contains(t, page.requests(), "/loaded", "the page was never loaded")
 	require.Contains(t, page.requests(), "/clicked", "the click never arrived")
 	require.Contains(t, strings.ToLower(record.lastReply()), page.word)
@@ -246,7 +280,6 @@ func TestRealClaude_APersonaWithChromeOnOpensAPageAndSharesItsScreenshot(t *test
 	shot, format, err := image.Decode(bytes.NewReader(data))
 	require.NoError(t, err, "the shared file is not a real image")
 	t.Logf("shared a %s of %v, %d bytes; chrome calls: %v", format, shot.Bounds().Size(), len(data), record.chromeCalls())
-	require.NotEmpty(t, record.announcedChrome(), "the CLI's start list names no Chrome tool although Chrome is on, so the Off test proves nothing from it")
 }
 
 func TestRealClaude_APersonaWithChromeOffHasNoChromeTools(t *testing.T) {
@@ -258,10 +291,11 @@ func TestRealClaude_APersonaWithChromeOffHasNoChromeTools(t *testing.T) {
 		"Only if one of them starts with " + chromePrefix + ", use it to open " + page.url + " and then close that tab. Otherwise call no tool at all.")
 
 	require.Empty(t, record.cards, "an approval card opened")
-	require.Contains(t, record.announced, "Bash", "the CLI reported no tool list at start")
+	require.True(t, slices.Contains(record.announced, "Bash"), "the CLI reported no tool list at start")
 	require.Empty(t, record.announcedChrome(), "the CLI was started with Chrome tools although the persona is Off")
 	require.Empty(t, record.chromeCalls())
 	require.Empty(t, page.requests(), "the page was loaded")
 	require.NotEmpty(t, record.replies)
+	require.NotContains(t, record.lastReply(), chromePrefix+"navigate", "the persona lists a Chrome tool")
 	t.Logf("reply: %q", record.lastReply())
 }

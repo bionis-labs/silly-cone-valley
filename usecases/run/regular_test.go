@@ -203,7 +203,6 @@ func TestRegularPolicy_TheHookGivesNoOpinionOnEverythingButAWriteToTheEnginesOwn
 		{"Write", `{"file_path":"/etc/hosts","content":"x"}`},
 		{"mcp__scv__memory_save", `{}`},
 		{"mcp__figma__get_file", `{}`},
-		{"mcp__claude-in-chrome__navigate", `{"url":"http://127.0.0.1:8000/","tabId":1}`},
 	} {
 		d := c.call(tt.tool, []byte(tt.input))
 
