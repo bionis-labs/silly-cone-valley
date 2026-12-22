@@ -2,6 +2,7 @@ package snooze
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"sync"
 	"time"
@@ -19,11 +20,17 @@ type Service struct {
 	needs func(context.Context) ([]domain.Need, error)
 	slot  domain.StandupSlot
 	now   func() time.Time
+	log   *slog.Logger
 	mu    sync.Mutex
 }
 
 func New(store Store, needs func(context.Context) ([]domain.Need, error), slot domain.StandupSlot, now func() time.Time) *Service {
-	return &Service{store: store, needs: needs, slot: slot, now: now}
+	return &Service{store: store, needs: needs, slot: slot, now: now, log: slog.New(slog.DiscardHandler)}
+}
+
+func (s *Service) WithLogger(log *slog.Logger) *Service {
+	s.log = log
+	return s
 }
 
 func (s *Service) Snooze(ctx context.Context, key, choice string) (time.Time, error) {
@@ -31,6 +38,8 @@ func (s *Service) Snooze(ctx context.Context, key, choice string) (time.Time, er
 	if err != nil {
 		return time.Time{}, err
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	current, err := s.needs(ctx)
 	if err != nil {
 		return time.Time{}, err
@@ -42,8 +51,6 @@ func (s *Service) Snooze(ctx context.Context, key, choice string) (time.Time, er
 	if !domain.Snoozable(current[at].Kind) {
 		return time.Time{}, &domain.ConflictError{Reason: "that cannot be snoozed"}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	now := s.now()
 	until, ok := domain.SnoozeBeforeExpiry(domain.SnoozeUntil(now, picked, s.slot, now.Location()).UTC(), current[at].Expires, now)
 	if !ok {
@@ -53,8 +60,9 @@ func (s *Service) Snooze(ctx context.Context, key, choice string) (time.Time, er
 	if err != nil {
 		return time.Time{}, err
 	}
+	held, ended := held.DropEnded(current, now)
 	next, events := held.Snooze(key, until, now)
-	if err := s.store.SaveSnoozes(ctx, next, events...); err != nil {
+	if err := s.store.SaveSnoozes(ctx, next, append(ended, events...)...); err != nil {
 		return time.Time{}, err
 	}
 	return until, nil
@@ -83,9 +91,18 @@ func (s *Service) Active(ctx context.Context) (domain.Snoozes, error) {
 }
 
 func (s *Service) Visible(ctx context.Context, needs []domain.Need) ([]domain.Need, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	held, err := s.store.Snoozes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return held.Without(needs, s.now()), nil
+	now := s.now()
+	kept, ended := held.DropEnded(needs, now)
+	if len(ended) > 0 {
+		if err := s.store.SaveSnoozes(ctx, kept, ended...); err != nil {
+			s.log.Warn("a snooze whose need is gone could not be dropped", "err", err)
+		}
+	}
+	return kept.Without(needs, now), nil
 }

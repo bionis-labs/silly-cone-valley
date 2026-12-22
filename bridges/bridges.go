@@ -511,7 +511,7 @@ func (w *wiring) thread() error {
 	b.Integrate.WithPublisher(researchPublisher{git: b.Git, projects: store, records: b.Records, histories: store, now: b.Environment.Now})
 	b.Work.WithInputs(researchInputs{records: b.Records, histories: store, runs: b.Run})
 	clock := w.standupClock()
-	b.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return b.allNeeds(ctx) }, slot, clock.Now)
+	b.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return b.allNeeds(ctx) }, slot, clock.Now).WithLogger(w.logger)
 	b.lede = newHostLede(b.Run, store, b.Workspaces, b.Environment, b.Settings.Live, w.logger)
 	b.Standup = standup.New(standup.Sources{Goals: b.Goal, Tasks: b.Task, Runs: b.Run, Roster: b.Roster, Personas: store, Reasons: b.Schedule, Histories: store}, b.Records, clock).WithLogger(w.logger).WithKnowledge(knowledgeTally{b.Knowledge})
 	if !cfg.Standup.NoLede {

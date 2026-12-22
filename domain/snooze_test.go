@@ -234,3 +234,16 @@ func TestSnoozeBeforeExpiry_ACardWithUnderAnHourLeftCannotBeSnoozed(t *testing.T
 	_, ok := domain.SnoozeBeforeExpiry(now.Add(time.Hour), now.Add(time.Hour+time.Second), now)
 	require.True(t, ok)
 }
+
+func TestSnoozes_DropEndedLetsGoOfASnoozeWhoseNeedIsGoneAndSaysSo(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	held := domain.RestoreSnoozes(map[string]time.Time{"goal:g1:plan": now.Add(time.Hour), "ask:a1": now.Add(time.Hour), "ask:over": now.Add(-time.Minute)})
+
+	next, events := held.DropEnded([]domain.Need{{Key: "ask:a1"}}, now)
+
+	require.Equal(t, []domain.Event{domain.NeedWoken{Key: "goal:g1:plan", At: now}}, events)
+	require.Equal(t, map[string]time.Time{"ask:a1": now.Add(time.Hour)}, next.Rows())
+	again, none := next.DropEnded([]domain.Need{{Key: "ask:a1"}}, now)
+	require.Empty(t, none)
+	require.Equal(t, next.Rows(), again.Rows())
+}

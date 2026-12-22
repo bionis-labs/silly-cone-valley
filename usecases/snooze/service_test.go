@@ -2,6 +2,7 @@ package snooze_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -220,4 +221,92 @@ func TestSnooze_ARequestThatExpiresInUnderAnHourIsRefused(t *testing.T) {
 	saved, err := store.Snoozes(t.Context())
 	require.NoError(t, err)
 	require.Empty(t, saved.Rows())
+}
+
+func newReadingService(t *testing.T, needs *[]domain.Need) (*snooze.Service, *memory.Store, *clock) {
+	t.Helper()
+	store, c := memory.NewStore(), &clock{now: start}
+	return snooze.New(store, func(context.Context) ([]domain.Need, error) { return *needs, nil }, domain.StandupOff, c.Now), store, c
+}
+
+func eventNames(t *testing.T, store *memory.Store) []string {
+	t.Helper()
+	entries, err := store.After(t.Context(), 0, 100)
+	require.NoError(t, err)
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Event.EventName())
+	}
+	return names
+}
+
+func TestVisible_ASnoozeEndsWithItsNeedSoTheNextNeedWithTheSameKeyIsShown(t *testing.T) {
+	plan := domain.Need{Key: "goal:g1:plan", Kind: domain.NeedPlan}
+	current := []domain.Need{plan}
+	svc, store, _ := newReadingService(t, &current)
+	_, err := svc.Snooze(t.Context(), plan.Key, "four_hours")
+	require.NoError(t, err)
+
+	shown, err := svc.Visible(t.Context(), nil)
+	require.NoError(t, err)
+	require.Empty(t, shown)
+	active, err := svc.Active(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, active.Rows(), "the snooze went with the plan the owner sent back")
+	require.Equal(t, []string{"need.snoozed", "need.woken"}, eventNames(t, store))
+
+	again, err := svc.Visible(t.Context(), []domain.Need{plan})
+	require.NoError(t, err)
+	require.Equal(t, []domain.Need{plan}, again, "the new plan with the same key is not hidden")
+	require.Equal(t, []string{"need.snoozed", "need.woken"}, eventNames(t, store), "nothing more was written")
+}
+
+func TestVisible_WritesNothingWhileTheSnoozedNeedIsStillThere(t *testing.T) {
+	svc, store, _ := newService(t, approval())
+	_, err := svc.Snooze(t.Context(), "approval:a1", "hour")
+	require.NoError(t, err)
+
+	for range 3 {
+		shown, err := svc.Visible(t.Context(), []domain.Need{approval(), {Key: "ask:b2", Kind: domain.NeedAsk}})
+		require.NoError(t, err)
+		require.Equal(t, []domain.Need{{Key: "ask:b2", Kind: domain.NeedAsk}}, shown)
+	}
+
+	require.Equal(t, []string{"need.snoozed"}, eventNames(t, store))
+}
+
+type failingSave struct{ *memory.Store }
+
+func (failingSave) SaveSnoozes(context.Context, domain.Snoozes, ...domain.Event) error {
+	return errors.New("the disk is full")
+}
+
+func TestVisible_StillFiltersRightWhenTheWriteFails(t *testing.T) {
+	store := memory.NewStore()
+	require.NoError(t, store.SaveSnoozes(t.Context(), domain.RestoreSnoozes(map[string]time.Time{"goal:g1:plan": start.Add(time.Hour), "approval:a1": start.Add(time.Hour)})))
+	c := &clock{now: start}
+	svc := snooze.New(failingSave{store}, func(context.Context) ([]domain.Need, error) { return nil, nil }, domain.StandupOff, c.Now)
+
+	shown, err := svc.Visible(t.Context(), []domain.Need{{Key: "approval:a1"}, {Key: "ask:b2"}})
+
+	require.NoError(t, err)
+	require.Equal(t, []domain.Need{{Key: "ask:b2"}}, shown, "the approval that still waits stays asleep though the plan's snooze could not be dropped")
+}
+
+func TestSnooze_LetsGoOfSnoozesWhoseNeedIsGoneAndSaysSo(t *testing.T) {
+	plan := domain.Need{Key: "goal:g1:plan", Kind: domain.NeedPlan}
+	ask := domain.Need{Key: "ask:b2", Kind: domain.NeedAsk}
+	current := []domain.Need{plan, ask}
+	svc, store, _ := newReadingService(t, &current)
+	_, err := svc.Snooze(t.Context(), plan.Key, "four_hours")
+	require.NoError(t, err)
+	current = []domain.Need{ask}
+
+	later, err := svc.Snooze(t.Context(), ask.Key, "hour")
+
+	require.NoError(t, err)
+	saved, err := store.Snoozes(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, map[string]time.Time{"ask:b2": later}, saved.Rows())
+	require.Equal(t, []string{"need.snoozed", "need.woken", "need.snoozed"}, eventNames(t, store))
 }

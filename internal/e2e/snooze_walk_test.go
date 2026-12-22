@@ -127,3 +127,25 @@ func TestSnoozeWalk_ASnoozeSetInQuietHoursStaysQuietWhenQuietEndsAndPostsWhenThe
 	s.firebase.awaitPushes(t, 1)
 	s.firebase.stillPushes(t, 1)
 }
+
+func TestSnoozeWalk_ASnoozeEndsWithItsNeedSoItCannotHideALaterNeedWithTheSameKey(t *testing.T) {
+	t.Parallel()
+	s := newSnoozeWorld(t)
+	card := s.askForApproval(t)
+	key := "approval:" + card
+	s.snooze(t, key, "four_hours")
+
+	s.a.ok("approval.decide", fmt.Sprintf(`{"approval_id":%q,"decision":"deny","note":""}`, card))
+
+	eventually.Until(t, func() bool {
+		var list struct {
+			Snoozes []struct {
+				Key string `json:"key"`
+			} `json:"snoozes"`
+		}
+		s.a.get("/api/v1/snapshot/snoozes", &list)
+		return len(list.Snoozes) == 0
+	}, time.Minute, 50*time.Millisecond, "the snooze goes with its card")
+	require.NotContains(t, s.a.needs(), key)
+	require.Equal(t, 1, s.w.eventCount(t, "need.woken"))
+}

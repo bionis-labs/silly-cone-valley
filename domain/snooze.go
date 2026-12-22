@@ -2,6 +2,7 @@ package domain
 
 import (
 	"maps"
+	"slices"
 	"time"
 )
 
@@ -90,6 +91,22 @@ func (s Snoozes) Active(now time.Time) map[string]time.Time {
 func (s Snoozes) Hides(key string, now time.Time) bool {
 	until, ok := s.until[key]
 	return ok && until.After(now)
+}
+
+func (s Snoozes) DropEnded(needs []Need, now time.Time) (Snoozes, []Event) {
+	waiting := make(map[string]bool, len(needs))
+	for _, need := range needs {
+		waiting[need.Key] = true
+	}
+	next := Snoozes{until: s.Active(now)}
+	var events []Event
+	for _, key := range slices.Sorted(maps.Keys(next.until)) {
+		if !waiting[key] {
+			delete(next.until, key)
+			events = append(events, NeedWoken{Key: key, At: now})
+		}
+	}
+	return next, events
 }
 
 func (s Snoozes) Without(needs []Need, now time.Time) []Need {
