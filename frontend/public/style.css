@@ -2593,6 +2593,10 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .floor-stage [data-lifted] { visibility: hidden; }
 
 .city-notes { display: grid; gap: 0.5rem; margin-block: 0.5rem; }
+.city-goals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-block: 0.5rem; }
+.city-goals ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.city-goals a { display: inline-block; min-height: 1.5rem; overflow-wrap: anywhere; }
+.city-goals[hidden] { display: none; }
 .city-stage { position: relative; height: clamp(26rem, calc(100dvh - 17rem), 60rem); margin-top: 1rem; overflow: hidden; background: var(--sunken); border: 1px solid var(--border); border-radius: 2px; }
 .city-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .city-popup { position: absolute; z-index: 2; max-width: min(24rem, calc(100% - 1rem)); padding: 0.5rem 0.75rem; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 2px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.3); pointer-events: none; }

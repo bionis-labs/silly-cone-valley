@@ -1,5 +1,7 @@
 import { signFace, signsOf, type Air } from "./cityair.ts";
 import { clearOfSigns, drawAir, drawSign, signBox, type SignBox } from "./cityairdraw.ts";
+import type { Blimp } from "./cityblimp.ts";
+import { drawBlimp } from "./cityblimpdraw.ts";
 import { behind, itemsOf, orderOf, PROP_HEIGHT, type Box, type Item } from "./citydepth.ts";
 import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
@@ -32,7 +34,7 @@ export type Face = { points: [number, number][] };
 export type Pick = { building: number; faces: Face[]; depth: number };
 export type Visible = { index: number; x0: number; y0: number; x1: number; y1: number };
 export type Frame = { picks: Pick[]; visible: Visible[]; quarter: number };
-export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean; air?: Air };
+export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean; air?: Air; blimp?: Blimp | null };
 
 const FACADES = ["#8d7fb0", "#b57a66", "#7291b8", "#c2a184", "#6fa59b", "#a56f8a", "#8c93a8", "#d0b487"];
 const CROWDED_PROPS = 2000;
@@ -436,6 +438,13 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     }
     ctx.restore();
   }
+  const blimp = scene.blimp;
+  if (blimp) {
+    const own = { ...g, px: blimp.px };
+    drawBlimp(ctx, blimp, g.s, g.c, { night: palette.night, primary: palette.tints[0], fin: palette.toys[0], window: palette.window }, (part, colour) =>
+      drawBox(ctx, own, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri: triOf(colour, palette.night), stroke: true, windows: null, lit: false, window: palette.window, seed: 0 }),
+    );
+  }
   if (scene.air !== undefined) drawAir(ctx, city, layout, palette.night, scene.air);
   drawLabels(ctx, g, scene);
   for (const entry of scene.lit) {
@@ -507,6 +516,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
     const y = clearOfSigns(x, Math.round(front[1] + 11), span / 2 + room, textHeight(LABEL_SCALE) / 2 + room, signs);
     if (x < 0 || x > g.w || y < 0 || y > g.h) continue;
     const box = { left: x - span / 2 - room, right: x + span / 2 + room, top: y - textHeight(LABEL_SCALE) / 2 - room, bottom: y + textHeight(LABEL_SCALE) / 2 + room };
+    if (scene.blimp?.screen.some((other) => box.left < other.x1 && box.right > other.x0 && box.top < other.y1 && box.bottom > other.y0)) continue;
     if (taken.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) continue;
     taken.push(box);
     drawPixelText(ctx, label, x, y, LABEL_SCALE, palette.text, palette.bg);

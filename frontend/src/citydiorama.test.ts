@@ -173,9 +173,9 @@ test("cars stay on the road, never inside a plot, and drive the same way for the
   const lanes = lanesOf(city);
   assert.ok(lanes.length > 0);
   for (const seconds of [0, 1.5, 17, 240]) {
-    const cars = carsAt(city, seconds);
+    const cars = carsAt(city, seconds, MAX_CARS);
     assert.ok(cars.length > 0 && cars.length <= MAX_CARS);
-    assert.deepEqual(carsAt(city, seconds), cars);
+    assert.deepEqual(carsAt(city, seconds, MAX_CARS), cars);
     for (const car of cars) {
       for (const b of city.buildings) {
         const apart = car.x1 <= b.rect.x || car.x0 >= b.rect.x + b.rect.w || car.y1 <= b.rect.y || car.y0 >= b.rect.y + b.rect.d;
@@ -183,7 +183,7 @@ test("cars stay on the road, never inside a plot, and drive the same way for the
       }
     }
   }
-  assert.notDeepEqual(carsAt(city, 1), carsAt(city, 2));
+  assert.notDeepEqual(carsAt(city, 1, 3), carsAt(city, 2, 3));
 });
 
 test("the share of lit windows starts at 5, never falls as change grows and never passes 88", async () => {
@@ -244,7 +244,7 @@ test("the whole scene draws at every zoom level, theme and quarter turn without 
       for (const k of [1, 4, 12]) {
         const layout = layoutOf(city, 1200, 800, { ...fitCamera(city, quarter), k });
         const { context, calls } = fakeContext();
-        const scene = { city, layout, palette: readPalette(style, night), ratio: 2, lit: [{ building: 3, runId: "r", until: 1 }], hover: 5, selected: 7, cars: carsAt(city, 4) };
+        const scene = { city, layout, palette: readPalette(style, night), ratio: 2, lit: [{ building: 3, runId: "r", until: 1 }], hover: 5, selected: 7, cars: carsAt(city, 4, MAX_CARS) };
         const frame = renderCity(context, scene);
         renderOverlay(context, scene, frame);
         assert.ok(calls.fills > 10);
@@ -466,4 +466,25 @@ test("a rough picture does not rank the buildings for signs", async () => {
     renderOverlay(fakeContext().context, scene, frame);
     assert.equal(ranked, wanted, `rough ${rough}`);
   }
+});
+
+test("a folder label that would lie on the blimp's screen is left out", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const { blimpAt, placeBlimp } = await import("./cityblimp.ts");
+  const city = layoutCity(wire());
+  const layout = layoutOf(city, 1200, 800, fitCamera(city));
+  const { context } = fakeContext();
+  const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], rough: true };
+  const frame = renderCity(context, scene);
+  const dots = (screen: { x0: number; y0: number; x1: number; y1: number }[]) => {
+    let count = 0;
+    const recording = new Proxy({}, { get: (_, name) => (name === "fillRect" ? () => void (count += 1) : name === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true }) as unknown as CanvasRenderingContext2D;
+    const blimp = { ...placeBlimp(city, layout, blimpAt(city, [{ id: "g", name: "x" }], 0, false)!), parts: [], screen };
+    renderOverlay(recording, { ...scene, blimp }, frame);
+    return count;
+  };
+  assert.ok(dots([]) > 0);
+  assert.equal(dots([{ x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 }]), 0);
 });

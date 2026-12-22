@@ -794,3 +794,107 @@ test("a fade copies the city's cached picture where it was last drawn", async ()
   assert.deepEqual(copied.slice(1), onScreen.slice(1));
   town.leave();
 });
+
+const goalOf = (id: string, brief: string, state = "running") => ({ id, project_id: "p", brief, state });
+
+function tell(store: Store, goals: unknown[], tasks: unknown[] = []) {
+  Object.assign(store, { goals, board: { as_of_seq: 1, projects: [], tasks } });
+  (store as unknown as { changed: () => void }).changed();
+}
+
+async function flying(motionOff = true, goals = [goalOf("g1", "Add exports")], tasks: unknown[] = []) {
+  const town = await under(null, motionOff);
+  tell(town.store, goals, tasks);
+  pass(200);
+  return town;
+}
+
+const nav = (town: Town) => town.host.find("nav")[0];
+const links = (town: Town) => town.host.find("nav").flatMap((node) => node.find("a"));
+const move = (town: Town, [x, y]: [number, number]) => town.shown.fire("pointermove", { clientX: x, clientY: y, button: 0, pointerId: 1 });
+
+function blimpSpot(town: Town): [number, number] {
+  for (let y = 40; y < 760; y += 10) {
+    for (let x = 40; x < 1060; x += 20) {
+      move(town, [x, y]);
+      if (town.shown.style.cursor === "pointer") return [x, y];
+    }
+  }
+  assert.fail("no blimp under the pointer anywhere");
+}
+
+test("the running goals are links that follow the store and are not rebuilt for nothing", async () => {
+  const town = await flying(true, []);
+  assert.equal(nav(town).hidden, true);
+  assert.equal(links(town).length, 0);
+  tell(town.store, [goalOf("g1", "Add exports\nas CSV"), goalOf("g2", "Not yet", "proposed")]);
+  assert.equal(nav(town).hidden, false);
+  assert.deepEqual(links(town).map((link) => [link.textContent, link.getAttribute("href")]), [["Add exports", "#/goals/g1"]]);
+  const [first] = links(town);
+  tell(town.store, [goalOf("g1", "Add exports\nas CSV"), goalOf("g2", "Not yet", "proposed")]);
+  assert.equal(links(town)[0], first);
+  tell(town.store, [goalOf("g1", "Add CSV exports")]);
+  assert.deepEqual(links(town).map((link) => link.textContent), ["Add CSV exports"]);
+  tell(town.store, [goalOf("g1", "Add CSV exports", "shipped")]);
+  assert.equal(nav(town).hidden, true);
+  assert.equal(links(town).length, 0);
+  town.leave();
+});
+
+test("a click on the blimp opens its goal and selects no building", async () => {
+  const town = await flying();
+  (window.location as { hash: string }).hash = "";
+  const at = blimpSpot(town);
+  assert.equal(town.shown.getAttribute("data-hand-state"), "hover-pointer");
+  click(town.shown, at);
+  await page.settle();
+  assert.equal(window.location.hash, "#/goals/g1");
+  assert.deepEqual(town.opened(), []);
+  assert.equal(await selectedAfterEnter(town), null);
+  town.leave();
+});
+
+test("a drag that starts on the blimp does not open the goal", async () => {
+  const town = await flying();
+  (window.location as { hash: string }).hash = "";
+  const [x, y] = blimpSpot(town);
+  town.shown.fire("pointerdown", { ...pointer(x), clientY: y });
+  town.shown.fire("pointermove", { ...pointer(x + 60), clientY: y });
+  town.shown.fire("pointerup", { ...pointer(x + 60), clientY: y });
+  assert.equal(window.location.hash, "");
+  town.leave();
+});
+
+test("there is no building popup under the blimp, and no hand once it is gone", async () => {
+  const town = await flying();
+  const at = blimpSpot(town);
+  pass(48);
+  assert.equal(town.host.find("div").find((node) => node.className === "city-popup")!.hidden, true);
+  tell(town.store, []);
+  pass(48);
+  move(town, at);
+  assert.notEqual(town.shown.style.cursor, "pointer");
+  assert.equal(town.shown.getAttribute("data-hand"), null);
+  town.leave();
+});
+
+test("a running goal keeps the frames coming only with motion on and the map showing", async () => {
+  const town = await flying(false, []);
+  assert.equal(frameCount(town), 0);
+  tell(town.store, [goalOf("g1", "Add exports")]);
+  const count = frameCount(town);
+  assert.ok(count >= 15 && count <= 31, `${count}`);
+  button(town, "Show the list").click();
+  pass(48);
+  assert.equal(frameCount(town), 0);
+  button(town, "Show the map").click();
+  hide();
+  pass(48);
+  assert.equal(frameCount(town), 0);
+  town.leave();
+
+  const still = await flying(true);
+  assert.equal(frameCount(still), 0);
+  assert.equal(frames.size, 0);
+  still.leave();
+});

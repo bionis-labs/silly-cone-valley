@@ -9,7 +9,7 @@ export const CITY_ZOOM_MAX = 14;
 
 const ISO = Math.PI / 4;
 const HALF = Math.SQRT1_2;
-const LIFT = 0.866;
+export const LIFT = 0.866;
 
 export function fitScale(city: City, w: number, h: number): number {
   const span = city.world.w + city.world.d + 2 * MARGIN;

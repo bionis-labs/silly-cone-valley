@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { airOf, signFace, signsOf, signText, skyColoursOf } from "./cityair.ts";
-import { clearOfSigns, signBox, type SignBox } from "./cityairdraw.ts";
+import { clearOfSigns, drawAir, signBox, type SignBox } from "./cityairdraw.ts";
 import { fitCamera, layoutOf, project } from "./citycamera.ts";
 import { layoutCity, pathOf, type City, type CityWire } from "./citymodel.ts";
+import { plain } from "./pixeltext.ts";
 import { shapeOf, type Part, type Shape } from "./cityshape.ts";
 import type { WeatherKind } from "./floorweather.ts";
 
@@ -139,4 +140,24 @@ test("rain and snow veil the city and a storm veils it most", () => {
   assert.ok(airOf(conditions("storm"), 0, true).veil > airOf(conditions("rain"), 0, true).veil);
   assert.ok(airOf(conditions("snow"), 0, true).veil > 0);
   for (const kind of ["clear", "partly_cloudy", "cloudy", "fog"] as const) assert.equal(airOf(conditions(kind), 0, true).veil, 0);
+});
+
+test("accents are dropped from a name and Korean stays whole", () => {
+  assert.equal(plain("Señal de é"), "Senal de e");
+  assert.equal(plain("설정 화면"), "설정 화면");
+});
+
+test("fog is painted once and copied until the size, theme or thickness changes", () => {
+  let painted = 0;
+  const context = () => new Proxy({}, { get: (_, name) => (name === "createRadialGradient" ? () => (painted++, { addColorStop() {} }) : () => {}), set: () => true }) as unknown as CanvasRenderingContext2D;
+  (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: context }) };
+  const city = cityOf(files(6));
+  const frame = (w: number, night: boolean, kind: WeatherKind = "fog") => drawAir(context(), city, layoutOf(city, w, 600, fitCamera(city)), night, airOf(conditions(kind), 0, true));
+  frame(800, false);
+  frame(800, false);
+  assert.equal(painted, 1);
+  frame(900, false);
+  frame(900, true);
+  assert.equal(painted, 3);
+  delete (globalThis as { document?: unknown }).document;
 });

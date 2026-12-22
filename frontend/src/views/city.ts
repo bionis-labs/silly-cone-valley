@@ -2,9 +2,10 @@ import { fetchCity, messageOf } from "../api.ts";
 import { bustUrl } from "../bust.ts";
 import { airMoves, airOf, skyColoursOf } from "../cityair.ts";
 import { drawSky } from "../cityairdraw.ts";
+import { blimpAt, blimpHit, goalLinks, placeBlimp, workOf, type Blimp, type FlownGoal } from "../cityblimp.ts";
 import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
 import { anchorOf, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
-import { carsAt, lanesOf } from "../citylife.ts";
+import { carCount, carsAt, lanesOf } from "../citylife.ts";
 import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
 import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
 import { h } from "../dom.ts";
@@ -39,12 +40,13 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const loading = skeleton(4, "Scanning the project");
   const problem = h("div", { hidden: true });
   const notes = h("div", { class: "city-notes" });
+  const links = goalLinks("city-goals-label");
   const canvas = h("canvas", { class: "city-canvas", tabindex: 0, role: "img", "aria-label": "Map of the project as a city. Enter opens the selected file. The list shows the same data." });
   const popup = h("div", { class: "city-popup", hidden: true });
   const tools = h("div", { class: "city-tools", role: "group", "aria-label": "Camera" });
   const stage = h("section", { class: "city-stage", hidden: true, "aria-label": "City map" }, canvas, popup, tools);
   const listing = h("section", { class: "city-list", hidden: true, "aria-label": "Folders and busiest files" });
-  host.append(crumb, head, loading, problem, notes, stage, listing);
+  host.append(crumb, head, loading, problem, notes, links.element, stage, listing);
 
   const canvasContext = canvas.getContext("2d");
   let city: City | null = null;
@@ -76,13 +78,16 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let motionRun: { from: City; eye: CityCamera; ghost: HTMLCanvasElement | null; start: number | null } | null = null;
   let size = { w: 0, h: 0, ratio: 1 };
   const people = new Map<string, HTMLImageElement>();
+  let work: { goals: FlownGoal[]; working: number } = { goals: [], working: 0 };
+  let blimp: Blimp | null = null;
+  let pointer: [number, number] | null = null;
 
   const night = () => nightOn(sitePrefs.get().theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
   const motion = () => motionAllowed(sitePrefs.get().motion, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   const outside = () => outsideOf(store.weather);
 
-  const animates = () => city !== null && !stage.hidden && !document.hidden && motion() && (lanesOf(city).length > 0 || airMoves(outside()?.kind));
+  const animates = () => city !== null && !stage.hidden && !document.hidden && motion() && (lanesOf(city).length > 0 || work.goals.length > 0 || airMoves(outside()?.kind));
 
   function watchSky() {
     window.clearTimeout(skyWake);
@@ -91,6 +96,30 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       schedule();
       watchSky();
     }, skyDueIn(Date.now()));
+  }
+
+  function onBlimp(): string | null {
+    const at = gesture?.moved ? null : pointer;
+    const hit = at !== null && blimp !== null && blimp.boxes.some((box) => blimpHit(box, ...at)) ? blimp.goal.id : null;
+    if ((hit !== null) === (canvas.getAttribute("data-hand") === "on")) return hit;
+    canvas.style.cursor = hit === null ? "" : "pointer";
+    if (hit === null) {
+      canvas.removeAttribute("data-hand");
+      canvas.removeAttribute("data-hand-state");
+    } else {
+      canvas.setAttribute("data-hand", "on");
+      canvas.setAttribute("data-hand-state", "hover-pointer");
+    }
+    canvas.dispatchEvent(new Event("handstate", { bubbles: true }));
+    return hit;
+  }
+
+  function follow() {
+    const next = workOf(store.goals ?? [], store.tasks, projectId);
+    if (JSON.stringify(next) === JSON.stringify(work)) return;
+    work = next;
+    links.show(work.goals);
+    schedule();
   }
 
   function request() {
@@ -145,10 +174,13 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     shown = view;
     layout = layoutOf(view, size.w, size.h, slide === null ? camera : cameraBetween(slide.eye, camera, since));
     if (slide !== null) built = null;
+    const flight = blimpAt(view, work.goals, performance.now() / 1000, motion());
+    blimp = flight === null ? null : placeBlimp(view, layout, flight);
+    if (onBlimp() !== null) hover = null;
     const rough = turning || slide !== null;
     const conditions = conditionsOf(outside(), Date.now(), motion());
     const air = airOf(conditions, Date.now() / 1000, motion());
-    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough, air };
+    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough, air, blimp };
     const key = [size.w, size.h, size.ratio, camera.r, rough, air.snowy, lit.map((entry) => entry.building).join(",")].join("|");
     const same = built !== null && key === stillKey && palette === stillPalette;
     const moved = drawnAt !== null && (drawnAt.cam.x !== camera.x || drawnAt.cam.y !== camera.y || drawnAt.cam.k !== camera.k);
@@ -189,7 +221,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       canvasContext.globalAlpha = 1;
     }
     canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-    renderOverlay(canvasContext, { ...base, cars: animates() && !stale && motionRun === null ? carsAt(city, performance.now() / 1000) : [] }, built);
+    renderOverlay(canvasContext, { ...base, cars: animates() && !stale && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length)) : [] }, built);
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];
@@ -313,7 +345,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     return [event.clientX - box.left, event.clientY - box.top];
   };
 
-  let gesture: { kind: "pan" | "turn"; x: number; y: number; from: CityCamera; moved: boolean } | null = null;
+  let gesture: { kind: "pan" | "turn"; x: number; y: number; from: CityCamera; moved: boolean; goal: string | null } | null = null;
 
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.addEventListener("pointerdown", (event) => {
@@ -321,13 +353,22 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (city === null || layout === null) return;
     const turn = event.button === 2 || event.ctrlKey;
     if (event.button !== 0 && !turn) return;
-    gesture = { kind: turn ? "turn" : "pan", x: event.clientX, y: event.clientY, from: camera, moved: false };
+    pointer = point(event);
+    gesture = { kind: turn ? "turn" : "pan", x: event.clientX, y: event.clientY, from: camera, moved: false, goal: turn ? null : onBlimp() };
     if (!turn) return;
     cancelAnimationFrame(turnFrame);
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
     if (gesture === null || city === null || layout === null) {
+      pointer = point(event);
+      if (onBlimp() !== null) {
+        if (hover !== null) {
+          hover = null;
+          schedule();
+        }
+        return;
+      }
       if (city === null || moving !== 0 || motionRun !== null) return;
       const [x, y] = point(event);
       const next = pickAt(picks, x, y);
@@ -343,6 +384,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (!gesture.moved) {
       gesture.moved = true;
       hover = null;
+      onBlimp();
       if (gesture.kind === "pan") canvas.setPointerCapture(event.pointerId);
     }
     if (gesture.kind === "turn") {
@@ -356,6 +398,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (was === null || city === null) return;
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (was.kind === "turn" && (was.moved || turning)) turnTo(snapTurn(camera.r));
+    if (!was.moved && was.goal !== null) {
+      window.location.hash = hrefOf.goal(was.goal);
+      return;
+    }
     if (!was.moved && was.kind === "pan") {
       settle();
       paint();
@@ -370,6 +416,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (turning) turnTo(snapTurn(camera.r));
   });
   canvas.addEventListener("pointerleave", () => {
+    pointer = null;
+    onBlimp();
     if (hover !== null && gesture === null) {
       hover = null;
       schedule();
@@ -560,8 +608,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(stage);
   let weatherShown = outside()?.kind;
+  follow();
   const unsubscribe = store.subscribe(() => {
     lightUp();
+    follow();
     const kind = outside()?.kind;
     if (kind === weatherShown) return;
     weatherShown = kind;

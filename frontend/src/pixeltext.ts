@@ -1,6 +1,6 @@
 import { CELL_COLUMNS, GLYPH_COLUMNS, GLYPH_ROWS, glyphOf } from "./monitorfont.ts";
 
-export const plain = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "");
+export const plain = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
 
 export function textWidth(text: string, scale: number): number {
   const { length } = plain(text);

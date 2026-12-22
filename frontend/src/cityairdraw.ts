@@ -137,14 +137,25 @@ function drawSnow(ctx: CanvasRenderingContext2D, w: number, h: number, night: bo
   }
 }
 
-function drawFog(ctx: CanvasRenderingContext2D, w: number, h: number, night: boolean, amount: number) {
-  const fog = night ? "120,138,172" : "222,230,240";
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.scale(w / 2, h / 2);
-  softDisc(ctx, 0.3, 1.25, [[0, `rgba(${fog},0)`], [0.45, `rgba(${fog},${0.4 * amount})`], [1, `rgba(${fog},${0.95 * amount})`]]);
-  ctx.fillRect(-1, -1, 2, 2);
-  ctx.restore();
+const FOG_SHRINK = 4;
+let fogLayer: { key: string; canvas: HTMLCanvasElement } | null = null;
+
+function fogOf(w: number, h: number, night: boolean, amount: number): HTMLCanvasElement {
+  const key = [w, h, night, amount].join("|");
+  if (fogLayer?.key === key) return fogLayer.canvas;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(w / FOG_SHRINK);
+  canvas.height = Math.ceil(h / FOG_SHRINK);
+  const ctx = canvas.getContext("2d");
+  if (ctx !== null) {
+    const fog = night ? "120,138,172" : "222,230,240";
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(canvas.width / 2, canvas.height / 2);
+    softDisc(ctx, 0.3, 1.25, [[0, `rgba(${fog},0)`], [0.45, `rgba(${fog},${0.4 * amount})`], [1, `rgba(${fog},${0.95 * amount})`]]);
+    ctx.fillRect(-1, -1, 2, 2);
+  }
+  fogLayer = { key, canvas };
+  return canvas;
 }
 
 export function drawAir(ctx: CanvasRenderingContext2D, city: City, layout: CityLayout, night: boolean, air: Air) {
@@ -155,7 +166,7 @@ export function drawAir(ctx: CanvasRenderingContext2D, city: City, layout: CityL
   }
   if (air.drops.length > 0) drawRain(ctx, layout.w, layout.h, night, air.drops);
   if (air.flakes.length > 0) drawSnow(ctx, layout.w, layout.h, night, air.flakes);
-  if (air.fog > 0) drawFog(ctx, layout.w, layout.h, night, air.fog);
+  if (air.fog > 0) ctx.drawImage(fogOf(layout.w, layout.h, night, air.fog), 0, 0, layout.w, layout.h);
   ctx.lineWidth = 1;
 }
 
