@@ -73,6 +73,9 @@ func SampleEvents(t testing.TB) []domain.Event {
 		domain.PersonaMemorySet{PersonaID: "celeste", NotesEnabled: true, Proposals: true, At: sampleAt},
 		domain.PersonaSetupSet{PersonaID: "gilfoyle", OwnSetup: true, At: sampleAt},
 		domain.PersonaSetupSet{PersonaID: "gilfoyle", At: sampleAt},
+		domain.PersonaChromeSet{PersonaID: "gilfoyle", Chrome: domain.ChromeOn, At: sampleAt},
+		domain.PersonaChromeSet{PersonaID: "gilfoyle", Chrome: domain.ChromeOff, At: sampleAt},
+		domain.PersonaChromeSet{PersonaID: "gilfoyle", At: sampleAt},
 		domain.PersonaRuntimeSet{PersonaID: "gilfoyle", Runtime: domain.RuntimeCodex, At: sampleAt},
 	}, pendingSamples(), []domain.Event{
 		domain.NoteProposed{ProposalID: "00000000-0000-4000-8000-000000000001", PersonaID: "gilfoyle", RunID: id, Title: "Reviews", Text: "Ask for a failing test first.", At: sampleAt},

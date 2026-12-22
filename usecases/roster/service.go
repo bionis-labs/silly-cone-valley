@@ -76,6 +76,7 @@ type PersonaView struct {
 	NotesMode      string
 	NotesProposals bool
 	OwnSetup       bool
+	Chrome         string
 	Runtime        string
 	GoingHome      bool
 	HostSwapRole   string
@@ -162,7 +163,7 @@ func (s *Service) Rename(ctx context.Context, in RenameInput) (PersonaView, erro
 }
 
 func viewOf(p domain.Persona) PersonaView {
-	return PersonaView{Dismissed: p.Dismissed(), ID: p.ID().String(), Name: p.Name().String(), Role: p.Role().String(), Custom: p.Custom(), Brief: p.Brief().String(), Look: p.Look(), JobTitle: p.JobTitle().String(), DeskProps: p.DeskProps().IDs(), Desk: p.Desk().String(), ModelTier: p.ModelTier().String(), ModelName: p.ModelName().String(), NotesEnabled: p.NotesEnabled(), NotesMode: string(p.NotesMode()), NotesProposals: p.NotesProposed(), OwnSetup: p.OwnSetup(), Runtime: string(p.Runtime()), GoingHome: p.GoingHome(), HostSwapRole: hostSwapRole(p), Suggestions: p.Suggestions()}
+	return PersonaView{Dismissed: p.Dismissed(), ID: p.ID().String(), Name: p.Name().String(), Role: p.Role().String(), Custom: p.Custom(), Brief: p.Brief().String(), Look: p.Look(), JobTitle: p.JobTitle().String(), DeskProps: p.DeskProps().IDs(), Desk: p.Desk().String(), ModelTier: p.ModelTier().String(), ModelName: p.ModelName().String(), NotesEnabled: p.NotesEnabled(), NotesMode: string(p.NotesMode()), NotesProposals: p.NotesProposed(), OwnSetup: p.OwnSetup(), Chrome: string(p.Chrome()), Runtime: string(p.Runtime()), GoingHome: p.GoingHome(), HostSwapRole: hostSwapRole(p), Suggestions: p.Suggestions()}
 }
 
 func hostSwapRole(p domain.Persona) string {

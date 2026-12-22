@@ -18,7 +18,7 @@ func envOf(values map[string]string) func(string) string {
 func TestSettingsFacts_ShowTheValuesTheEngineStartedWith(t *testing.T) {
 	cfg, err := config.Load(envOf(map[string]string{
 		"HOME": "/home/u", "SCV_ROOT": "/data/scv",
-		"SCV_MODEL_BUILDER": "haiku", "SCV_WINDOW_HOST": "150000", "SCV_BREAKERS": "off",
+		"SCV_MODEL_BUILDER": "haiku", "SCV_WINDOW_HOST": "150000", "SCV_BREAKERS": "off", "SCV_CHROME": "on",
 		"SCV_STANDUP_AT": "07:30", "SCV_QUIET_HOURS": "22:00-06:00", "SCV_STANDUP_LEDE": "off", "SCV_LOG_LEVEL": "debug",
 		"SCV_RESEARCH_MEMORY": "on", "SCV_BUILDER_COMPACT": "off", "SCV_CLAUDE_BIN": "/opt/claude/bin/claude", "SCV_MAX_LIVE": "8",
 	}))
@@ -33,7 +33,7 @@ func TestSettingsFacts_ShowTheValuesTheEngineStartedWith(t *testing.T) {
 		"SCV_MODEL_HOST": "opus", "SCV_MODEL_BUILDER": "haiku", "SCV_MODEL_REVIEWER": "opus", "SCV_MODEL_FAST": "haiku", "SCV_MODEL_DEEP": "opus",
 		"SCV_WINDOW_HOST": "150000 tokens", "SCV_WINDOW_BUILDER": "200000 tokens", "SCV_WINDOW_REVIEWER": "The CLI's own window",
 		"SCV_BUILDER_MEMORY": "on", "SCV_REVIEWER_MEMORY": "on", "SCV_RESEARCH_MEMORY": "on", "SCV_BUILDER_COMPACT": "off",
-		"SCV_BREAKERS": "off", "SCV_STANDUP_AT": "07:30", "SCV_QUIET_HOURS": "22:00-06:00", "SCV_STANDUP_LEDE": "off",
+		"SCV_BREAKERS": "off", "SCV_CHROME": "on", "SCV_STANDUP_AT": "07:30", "SCV_QUIET_HOURS": "22:00-06:00", "SCV_STANDUP_LEDE": "off",
 		"SCV_TEAM": "host", "SCV_DEFAULT_RUNTIME": "claude", "SCV_LOG_LEVEL": "debug", "SCV_MAX_LIVE": "8",
 	}, got)
 }
@@ -77,5 +77,5 @@ func TestSettingsFacts_NeverCarryAnEnvironmentValueOutsideTheClosedList(t *testi
 		require.NotEqual(t, "SCV_CLAUDE_BIN", e.Variable)
 		require.NotEqual(t, "SCV_SOMETHING_NEW", e.Variable)
 	}
-	require.Len(t, entries, 20)
+	require.Len(t, entries, 21)
 }

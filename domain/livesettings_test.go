@@ -37,6 +37,8 @@ func TestLiveOverrides_ValuesAreCheckedAndNormalised(t *testing.T) {
 		{domain.LiveMaxLive, "+8", "8"},
 		{domain.LiveMaxLive, "0", "0"},
 		{domain.LiveBreakers, "on", "on"},
+		{domain.LiveChrome, "on", "on"},
+		{domain.LiveChrome, "off", "off"},
 		{domain.LiveModelDeep, "opus[1m]", "opus[1m]"},
 	}
 	for _, c := range cases {
@@ -50,6 +52,7 @@ func TestLiveOverrides_ValuesAreCheckedAndNormalised(t *testing.T) {
 	}{
 		{domain.LiveMaxLive, "-1"}, {domain.LiveMaxLive, "four"}, {domain.LiveMaxLive, ""}, {domain.LiveMaxLive, "99999999999999999999"},
 		{domain.LiveBreakers, "On"}, {domain.LiveBreakers, "true"}, {domain.LiveBreakers, ""},
+		{domain.LiveChrome, "On"}, {domain.LiveChrome, "true"}, {domain.LiveChrome, ""},
 		{domain.LiveModelFast, "-p"}, {domain.LiveModelFast, "opus 4"}, {domain.LiveModelFast, ""},
 	}
 	for _, c := range refused {
@@ -85,4 +88,26 @@ func TestLiveOverrides_AChangeIsOneEventAndTheSameValueAgainIsNone(t *testing.T)
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	require.Empty(t, refused)
 	require.Equal(t, "settings.changed", domain.SettingsChanged{}.EventName())
+}
+
+func TestLiveSettings_ChromeIsOffUntilItIsSetOnAndAResetGoesBack(t *testing.T) {
+	key, err := domain.ParseLiveKey("chrome")
+	require.NoError(t, err)
+	require.Equal(t, domain.LiveChrome, key)
+	on, _, err := domain.LiveOverrides{}.Change(domain.LiveChrome, new("on"), teamAt)
+	require.NoError(t, err)
+	require.False(t, domain.LiveOverrides{}.Apply(domain.LiveSettings{}).Chrome)
+	require.True(t, on.Apply(domain.LiveSettings{}).Chrome)
+	off, _, err := on.Change(domain.LiveChrome, new("off"), teamAt)
+	require.NoError(t, err)
+	require.False(t, off.Apply(domain.LiveSettings{Chrome: true}).Chrome)
+	reset, _, err := on.Change(domain.LiveChrome, nil, teamAt)
+	require.NoError(t, err)
+	require.False(t, reset.Apply(domain.LiveSettings{}).Chrome)
+
+	_, keyErr := domain.ParseLiveKey("colour")
+	_, valueErr := domain.ParseLiveValue("colour", "on")
+	for _, err := range []error{keyErr, valueErr} {
+		require.ErrorContains(t, err, "must be model_fast, model_deep, max_live, breakers, chrome or default_runtime")
+	}
 }

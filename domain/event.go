@@ -135,6 +135,16 @@ func (PersonaSetupSet) EventName() string { return "persona.setup_set" }
 
 func (e PersonaSetupSet) OccurredAt() time.Time { return e.At }
 
+type PersonaChromeSet struct {
+	PersonaID PersonaID
+	Chrome    ChromeChoice
+	At        time.Time
+}
+
+func (PersonaChromeSet) EventName() string { return "persona.chrome_set" }
+
+func (e PersonaChromeSet) OccurredAt() time.Time { return e.At }
+
 type PersonaRuntimeSet struct {
 	PersonaID PersonaID
 	Runtime   RuntimeKind

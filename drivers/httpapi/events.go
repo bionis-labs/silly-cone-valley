@@ -75,6 +75,18 @@ type personaSetupSetData struct {
 	OwnSetup  bool   `json:"own_setup"`
 }
 
+type personaChromeSetData struct {
+	PersonaID string  `json:"persona_id"`
+	Chrome    *string `json:"chrome"`
+}
+
+func chromeRef(choice domain.ChromeChoice) *string {
+	if choice == domain.ChromeDefault {
+		return nil
+	}
+	return new(string(choice))
+}
+
 type personaRuntimeSetData struct {
 	PersonaID string `json:"persona_id"`
 	Runtime   string `json:"runtime"`
@@ -197,6 +209,8 @@ func personaEventData(event domain.Event) (any, bool) {
 		return personaMemorySetData{PersonaID: ev.PersonaID.String(), NotesEnabled: ev.NotesEnabled, Proposals: ev.Proposals}, true
 	case domain.PersonaRuntimeSet:
 		return personaRuntimeSetData{PersonaID: ev.PersonaID.String(), Runtime: string(ev.Runtime)}, true
+	case domain.PersonaChromeSet:
+		return personaChromeSetData{PersonaID: ev.PersonaID.String(), Chrome: chromeRef(ev.Chrome)}, true
 	case domain.PersonaSetupSet:
 		return personaSetupSetData{PersonaID: ev.PersonaID.String(), OwnSetup: ev.OwnSetup}, true
 	case domain.PersonaSendHomePending:

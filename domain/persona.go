@@ -121,6 +121,7 @@ type Persona struct {
 	notesOff     bool
 	notesAsk     bool
 	ownSetup     bool
+	chrome       ChromeChoice
 	runtime      RuntimeKind
 	goingHome    bool
 	hostSwap     Role

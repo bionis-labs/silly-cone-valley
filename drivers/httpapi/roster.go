@@ -64,6 +64,8 @@ type personaDetailDTO struct {
 	NotesMode      string   `json:"notes_mode"`
 	NotesProposals bool     `json:"notes_proposals"`
 	OwnSetup       bool     `json:"own_setup"`
+	Chrome         *string  `json:"chrome"`
+	ChromeEveryone bool     `json:"chrome_everyone"`
 	Runtime        string   `json:"runtime"`
 
 	Progress *progressDTO `json:"progress"`
@@ -108,6 +110,7 @@ func (s *Server) detailOf(ctx context.Context, p roster.PersonaView) personaDeta
 	return personaDetailDTO{
 		Dismissed: p.Dismissed, ID: p.ID, Name: p.Name, Role: p.Role, Custom: p.Custom, Desk: deskRef(domain.DeskID(p.Desk)), Brief: p.Brief, Look: lookDTOOf(p.Look), JobTitle: p.JobTitle, DeskProps: p.DeskProps,
 		ModelTier: tierRef(tier), ModelName: modelRef(name), Model: modelDTO{Effective: effective.Model, Source: string(effective.Source), Setting: effective.Setting.SettingKey()}, NotesEnabled: p.NotesEnabled, NotesMode: p.NotesMode, NotesProposals: p.NotesProposals, OwnSetup: p.OwnSetup, Runtime: p.Runtime,
+		Chrome: chromeRef(domain.ChromeChoice(p.Chrome)), ChromeEveryone: s.opts.Settings.Live().Chrome,
 	}
 }
 

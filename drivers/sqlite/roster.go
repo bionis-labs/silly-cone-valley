@@ -40,17 +40,17 @@ func (s *Store) Snapshot(ctx context.Context) (roster.Snapshot, error) {
 	return snap, nil
 }
 
-const personaColumns = `name, role, brief, look, title, desk_props, conversation, queue, suggestions, dismissed_at, desk, model_tier, notes_off, notes_ask, own_setup, model_name, going_home, host_swap, runtime`
+const personaColumns = `name, role, brief, look, title, desk_props, conversation, queue, suggestions, dismissed_at, desk, model_tier, notes_off, notes_ask, own_setup, model_name, going_home, host_swap, runtime, chrome`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
 func scanPersona(row rowScanner, id string) (domain.Persona, error) {
-	var name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, hostSwap, runtime string
+	var name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, hostSwap, runtime, chrome string
 	var notesOff, notesAsk, ownSetup, goingHome bool
-	if err := row.Scan(&name, &role, &brief, &look, &title, &deskProps, &conversation, &queue, &suggestions, &dismissedAt, &desk, &modelTier, &notesOff, &notesAsk, &ownSetup, &modelName, &goingHome, &hostSwap, &runtime); err != nil {
+	if err := row.Scan(&name, &role, &brief, &look, &title, &deskProps, &conversation, &queue, &suggestions, &dismissedAt, &desk, &modelTier, &notesOff, &notesAsk, &ownSetup, &modelName, &goingHome, &hostSwap, &runtime, &chrome); err != nil {
 		return domain.Persona{}, err
 	}
-	return decodePersona(id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, notesOff, notesAsk, ownSetup, goingHome, hostSwap, runtime)
+	return decodePersona(id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, notesOff, notesAsk, ownSetup, goingHome, hostSwap, runtime, chrome)
 }
 
 func listPersonas(ctx context.Context, tx *sql.Tx) ([]domain.Persona, error) {
@@ -61,12 +61,12 @@ func listPersonas(ctx context.Context, tx *sql.Tx) ([]domain.Persona, error) {
 	defer rows.Close()
 	var personas []domain.Persona
 	for rows.Next() {
-		var id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, hostSwap, runtime string
+		var id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, hostSwap, runtime, chrome string
 		var notesOff, notesAsk, ownSetup, goingHome bool
-		if err := rows.Scan(&id, &name, &role, &brief, &look, &title, &deskProps, &conversation, &queue, &suggestions, &dismissedAt, &desk, &modelTier, &notesOff, &notesAsk, &ownSetup, &modelName, &goingHome, &hostSwap, &runtime); err != nil {
+		if err := rows.Scan(&id, &name, &role, &brief, &look, &title, &deskProps, &conversation, &queue, &suggestions, &dismissedAt, &desk, &modelTier, &notesOff, &notesAsk, &ownSetup, &modelName, &goingHome, &hostSwap, &runtime, &chrome); err != nil {
 			return nil, fmt.Errorf("sqlite: snapshot: scan persona: %w", err)
 		}
-		p, err := decodePersona(id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, notesOff, notesAsk, ownSetup, goingHome, hostSwap, runtime)
+		p, err := decodePersona(id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName, notesOff, notesAsk, ownSetup, goingHome, hostSwap, runtime, chrome)
 		if err != nil {
 			return nil, err
 		}
@@ -206,10 +206,10 @@ func upsertPersona(ctx context.Context, tx *sql.Tx, p domain.Persona) error {
 		return fmt.Errorf("sqlite: save: encode look: %w", err)
 	}
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO personas(id, name, role, brief, look, title, desk_props, conversation, queue, suggestions, dismissed_at, desk, model_tier, notes_off, notes_ask, own_setup, model_name, going_home, host_swap, runtime, position)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM personas))
-		ON CONFLICT(id) DO UPDATE SET name = excluded.name, role = excluded.role, brief = excluded.brief, look = excluded.look, title = excluded.title, desk_props = excluded.desk_props, conversation = excluded.conversation, queue = excluded.queue, suggestions = excluded.suggestions, dismissed_at = excluded.dismissed_at, desk = excluded.desk, model_tier = excluded.model_tier, notes_off = excluded.notes_off, notes_ask = excluded.notes_ask, own_setup = excluded.own_setup, model_name = excluded.model_name, going_home = excluded.going_home, host_swap = excluded.host_swap, runtime = excluded.runtime`,
-		p.ID().String(), p.Name().String(), p.Role().String(), p.Brief().String(), look, p.JobTitle().String(), encodeDeskProps(p.DeskProps()), p.Conversation().String(), queue, suggestions, dismissedAtText(p), p.Desk().String(), p.ModelTier().String(), !p.NotesEnabled(), p.NotesProposed(), p.OwnSetup(), p.ModelName().String(), p.GoingHome(), hostSwapText(p), string(p.Runtime()))
+		INSERT INTO personas(id, name, role, brief, look, title, desk_props, conversation, queue, suggestions, dismissed_at, desk, model_tier, notes_off, notes_ask, own_setup, model_name, going_home, host_swap, runtime, chrome, position)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM personas))
+		ON CONFLICT(id) DO UPDATE SET name = excluded.name, role = excluded.role, brief = excluded.brief, look = excluded.look, title = excluded.title, desk_props = excluded.desk_props, conversation = excluded.conversation, queue = excluded.queue, suggestions = excluded.suggestions, dismissed_at = excluded.dismissed_at, desk = excluded.desk, model_tier = excluded.model_tier, notes_off = excluded.notes_off, notes_ask = excluded.notes_ask, own_setup = excluded.own_setup, model_name = excluded.model_name, going_home = excluded.going_home, host_swap = excluded.host_swap, runtime = excluded.runtime, chrome = excluded.chrome`,
+		p.ID().String(), p.Name().String(), p.Role().String(), p.Brief().String(), look, p.JobTitle().String(), encodeDeskProps(p.DeskProps()), p.Conversation().String(), queue, suggestions, dismissedAtText(p), p.Desk().String(), p.ModelTier().String(), !p.NotesEnabled(), p.NotesProposed(), p.OwnSetup(), p.ModelName().String(), p.GoingHome(), hostSwapText(p), string(p.Runtime()), string(p.Chrome()))
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed: personas.desk") {
 			return fmt.Errorf("sqlite: save: another persona holds the desk of %s: %w", p.ID(), domain.ErrConflict)

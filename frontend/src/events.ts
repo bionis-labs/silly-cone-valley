@@ -15,6 +15,7 @@ const shapes = {
   "persona.memory_set": { persona_id: "string", notes_enabled: "boolean", proposals: "boolean" },
   "persona.runtime_set": { persona_id: "string", runtime: "string" },
   "persona.setup_set": { persona_id: "string", own_setup: "boolean" },
+  "persona.chrome_set": { persona_id: "string", chrome: "string_or_null" },
   "persona.send_home_pending": { persona_id: "string" },
   "persona.send_home_dropped": { persona_id: "string", reason: "string" },
   "persona.host_swap_pending": { persona_id: "string", old_host_role: "string" },

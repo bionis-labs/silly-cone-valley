@@ -49,7 +49,7 @@ func TestSessionArgs_ARegularSessionWithTheOwnersSetupLoadsTheOwnersSettingsAndK
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--permission-prompt-tool", "stdio",
 		"--system-prompt-snapshot", "off",
-		"--model", "opus", "--disallowedTools", toolsOff, "--mcp-config", `{"mcpServers":{"scv":{}}}`, "--autocompact", "100000", "--session-id", "sess-1",
+		"--model", "opus", "--disallowedTools", toolsOff, "--no-chrome", "--mcp-config", `{"mcpServers":{"scv":{}}}`, "--autocompact", "100000", "--session-id", "sess-1",
 	}, sessionArgs(spec, ""))
 	for _, flag := range []string{"--setting-sources", "--strict-mcp-config", "--disable-slash-commands", "--tools", "--settings", "--agents", "--add-dir", "--permission-mode"} {
 		require.NotContains(t, sessionArgs(spec, ""), flag)
@@ -66,7 +66,7 @@ func TestSessionArgs_ARegularSessionWithoutTheOwnersSetupRunsInAutoModeWithTheOw
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--permission-prompt-tool", "stdio",
 		"--system-prompt-snapshot", "off",
-		"--model", "opus", "--disallowedTools", toolsOff, "--permission-mode", "auto", "--settings", `{"disableAllHooks":true}`,
+		"--model", "opus", "--disallowedTools", toolsOff, "--permission-mode", "auto", "--no-chrome", "--settings", `{"disableAllHooks":true}`,
 		"--append-system-prompt-file", "/tmp/scv-prompt-1.md", "--session-id", "sess-1",
 	}, sessionArgs(spec, "/tmp/scv-prompt-1.md"))
 	spec.Resume = true
@@ -101,10 +101,10 @@ func TestSessionArgs_ARegularSessionPassesAnAddDirPerFolderAndTheAgentsItWasGive
 
 	args := sessionArgs(spec, "")
 
-	tail := args[len(args)-12:]
-	require.Equal(t, []string{"--model", "opus", "--disallowedTools", toolsOff, "--add-dir", "/repo/.scv/shared", "--add-dir", "/skills/run-1/.claude/skills", "--agents"}, tail[:9])
-	require.JSONEq(t, agentsJSON(spec.Agents), tail[9])
-	require.Equal(t, []string{"--session-id", "run-1"}, tail[10:])
+	tail := args[len(args)-13:]
+	require.Equal(t, []string{"--model", "opus", "--disallowedTools", toolsOff, "--no-chrome", "--add-dir", "/repo/.scv/shared", "--add-dir", "/skills/run-1/.claude/skills", "--agents"}, tail[:10])
+	require.JSONEq(t, agentsJSON(spec.Agents), tail[10])
+	require.Equal(t, []string{"--session-id", "run-1"}, tail[11:])
 	require.NotContains(t, args, "--permission-mode")
 }
 
@@ -113,7 +113,22 @@ func TestSessionArgs_ARegularSessionWithNoGatewayOrWindowAddsNeitherFlag(t *test
 
 	require.NotContains(t, args, "--mcp-config")
 	require.NotContains(t, args, "--autocompact")
-	require.Equal(t, []string{"--model", "opus", "--disallowedTools", toolsOff, "--session-id", "run-1"}, args[len(args)-6:])
+	require.Equal(t, []string{"--model", "opus", "--disallowedTools", toolsOff, "--no-chrome", "--session-id", "run-1"}, args[len(args)-7:])
+}
+
+func TestSessionArgs_ChromeIsAlwaysSaidOneWayOrTheOtherForARegularSessionAndNeverForAConfinedOne(t *testing.T) {
+	for _, ownSetup := range []bool{true, false} {
+		on := sessionArgs(run.SessionSpec{ID: "run-1", Model: "opus", Regular: true, OwnSetup: ownSetup, Chrome: true}, "")
+		off := sessionArgs(run.SessionSpec{ID: "run-1", Model: "opus", Regular: true, OwnSetup: ownSetup}, "")
+
+		require.Contains(t, on, "--chrome")
+		require.NotContains(t, on, "--no-chrome")
+		require.Contains(t, off, "--no-chrome")
+		require.NotContains(t, off, "--chrome")
+	}
+	confined := sessionArgs(run.SessionSpec{ID: "run-1", Model: "opus", Chrome: true}, "")
+	require.NotContains(t, confined, "--chrome")
+	require.NotContains(t, confined, "--no-chrome")
 }
 
 func TestCompactArgs_StayConfinedBecauseACompactSpecCannotBeRegular(t *testing.T) {

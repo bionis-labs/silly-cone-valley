@@ -37,7 +37,7 @@ func TestSessionArgs_APlainSetupPersonaGetsEveryHiddenNameOffNextToTheHooksSwitc
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--permission-prompt-tool", "stdio",
 		"--system-prompt-snapshot", "off",
-		"--model", "opus", "--disallowedTools", toolsOff, "--permission-mode", "auto", "--settings", args[18],
+		"--model", "opus", "--disallowedTools", toolsOff, "--permission-mode", "auto", "--no-chrome", "--settings", args[19],
 		"--append-system-prompt-file", "/tmp/scv-prompt-1.md", "--session-id", "sess-1",
 	}, args)
 }

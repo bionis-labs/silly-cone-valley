@@ -89,6 +89,7 @@ type Config struct {
 	ReviewerMemory bool
 	ResearchMemory bool
 	Breakers       bool
+	Chrome         bool
 	DefaultRuntime string
 	Standup        Standup
 	MaxLive        int
@@ -271,6 +272,7 @@ func Load(lookup func(string) string) (Config, error) {
 	cfg.ResearchMemory = onOff(getenv, "SCV_RESEARCH_MEMORY", cfg.ResearchMemory, &errs)
 	cfg.BuilderCompact = onOff(getenv, "SCV_BUILDER_COMPACT", cfg.BuilderCompact, &errs)
 	cfg.Breakers = onOff(getenv, "SCV_BREAKERS", cfg.Breakers, &errs)
+	cfg.Chrome = onOff(getenv, "SCV_CHROME", cfg.Chrome, &errs)
 	cfg.Standup = loadStandup(getenv, &errs)
 	cfg.Team = loadTeam(getenv, &errs)
 	cfg.DefaultRuntime = loadDefaultRuntime(getenv, &errs)

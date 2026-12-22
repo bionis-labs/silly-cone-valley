@@ -56,6 +56,11 @@ type personaDeskSetPayload struct {
 	To        string `json:"to"`
 }
 
+type personaChromeSetPayload struct {
+	PersonaID string `json:"persona_id"`
+	Chrome    string `json:"chrome"`
+}
+
 type personaModelSetPayload struct {
 	PersonaID string `json:"persona_id"`
 	From      string `json:"from"`
@@ -164,6 +169,8 @@ func encodePersonaEvent(e domain.Event) (any, bool) {
 		return personaMemorySetPayload{PersonaID: e.PersonaID.String(), NotesEnabled: e.NotesEnabled, Proposals: e.Proposals}, true
 	case domain.PersonaRuntimeSet:
 		return personaRuntimeSetPayload{PersonaID: e.PersonaID.String(), Runtime: string(e.Runtime)}, true
+	case domain.PersonaChromeSet:
+		return personaChromeSetPayload{PersonaID: e.PersonaID.String(), Chrome: string(e.Chrome)}, true
 	case domain.PersonaSetupSet:
 		return personaSetupSetPayload{PersonaID: e.PersonaID.String(), OwnSetup: e.OwnSetup}, true
 	case domain.PersonaSendHomePending:
@@ -206,6 +213,7 @@ var personaDecoders = map[string]decoder{
 	"persona.model_set":         decodeModelSet,
 	"persona.memory_set":        decodeMemorySet,
 	"persona.setup_set":         decodeSetupSet,
+	"persona.chrome_set":        decodeChromeSet,
 	"persona.runtime_set":       decodeRuntimeSet,
 	"persona.send_home_pending": decodeSendHomePending,
 	"persona.send_home_dropped": decodeSendHomeDropped,
@@ -390,6 +398,24 @@ func decodeModelSet(payload string, at time.Time) (domain.Event, error) {
 		return nil, err
 	}
 	return domain.PersonaModelSet{PersonaID: id, From: from, To: to, FromName: domain.RestoreModelName(p.FromModel), Name: domain.RestoreModelName(p.Model), At: at}, nil
+}
+
+func decodeChromeSet(payload string, at time.Time) (domain.Event, error) {
+	var p personaChromeSetPayload
+	if err := json.Unmarshal([]byte(payload), &p); err != nil {
+		return nil, err
+	}
+	id, err := domain.ParsePersonaID(p.PersonaID)
+	if err != nil {
+		return nil, err
+	}
+	choice := domain.ChromeDefault
+	if p.Chrome != "" {
+		if choice, err = domain.ParseChromeChoice(p.Chrome); err != nil {
+			return nil, err
+		}
+	}
+	return domain.PersonaChromeSet{PersonaID: id, Chrome: choice, At: at}, nil
 }
 
 func decodeMemorySet(payload string, at time.Time) (domain.Event, error) {

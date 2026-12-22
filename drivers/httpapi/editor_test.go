@@ -18,11 +18,13 @@ type detailShape struct {
 		Source    string `json:"source"`
 		Setting   string `json:"setting"`
 	} `json:"model"`
-	Runtime        string `json:"runtime"`
-	NotesEnabled   bool   `json:"notes_enabled"`
-	NotesMode      string `json:"notes_mode"`
-	NotesProposals bool   `json:"notes_proposals"`
-	OwnSetup       bool   `json:"own_setup"`
+	Runtime        string  `json:"runtime"`
+	NotesEnabled   bool    `json:"notes_enabled"`
+	NotesMode      string  `json:"notes_mode"`
+	NotesProposals bool    `json:"notes_proposals"`
+	OwnSetup       bool    `json:"own_setup"`
+	Chrome         *string `json:"chrome"`
+	ChromeEveryone bool    `json:"chrome_everyone"`
 }
 
 func (h *harness) detail(t *testing.T, id string) detailShape {
@@ -136,6 +138,39 @@ func TestPersonaSetSetup_TurnsTheOwnersClaudeSetupOnAndOffForAPackPersonaAndNeed
 	_, _, _ = h.refusal(t, "persona.set_setup", `{"persona_id":"nobody","own_setup":true}`, http.StatusNotFound)
 }
 
+func TestPersonaSetChrome_TakesOnOffAndNullAndNeedsTheKey(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	require.Nil(t, h.detail(t, "gilfoyle").Chrome, "a persona starts on the default")
+	for _, value := range []string{"on", "off"} {
+		resp := h.send(t, "persona.set_chrome", `{"persona_id":"gilfoyle","chrome":"`+value+`"}`)
+
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, &value, decode[commandResult[detailShape]](t, resp).Result.Chrome)
+		require.Equal(t, &value, h.detail(t, "gilfoyle").Chrome)
+	}
+	require.Equal(t, http.StatusOK, h.send(t, "persona.set_chrome", `{"persona_id":"gilfoyle","chrome":null}`).StatusCode)
+	require.Nil(t, h.detail(t, "gilfoyle").Chrome)
+	for _, payload := range []string{`{"persona_id":"gilfoyle"}`, `{"persona_id":"gilfoyle","chrome":"maybe"}`, `{"persona_id":"gilfoyle","chrome":""}`, `{"persona_id":"gilfoyle","chrome":true}`} {
+		code, message, field := h.refusal(t, "persona.set_chrome", payload, http.StatusBadRequest)
+		require.Equal(t, "invalid", code, payload)
+		require.Equal(t, "chrome", field, payload)
+		require.NotEmpty(t, message, payload)
+	}
+	_, _, _ = h.refusal(t, "persona.set_chrome", `{"persona_id":"nobody","chrome":"on"}`, http.StatusNotFound)
+}
+
+func TestPersonaSnapshot_ShowsTheChromeSettingForEveryoneAsItIsNow(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	require.False(t, h.detail(t, "gilfoyle").ChromeEveryone)
+
+	require.Equal(t, http.StatusOK, h.send(t, "settings.set", `{"key":"chrome","value":"on"}`).StatusCode)
+
+	require.True(t, h.detail(t, "gilfoyle").ChromeEveryone)
+	require.Nil(t, h.detail(t, "gilfoyle").Chrome)
+}
+
 func TestPersonaSetRuntime_SwitchesBetweenClaudeAndCodexAndRefusesAnythingElse(t *testing.T) {
 	h := start(t)
 	h.login(t)
@@ -228,13 +263,14 @@ func TestEditorCommands_AreListedAsCapabilitiesAndNeedTheSameGuardsAsEveryComman
 	got := decode[struct {
 		Capabilities []string `json:"capabilities"`
 	}](t, h.do(t, http.MethodGet, "/api/v1/hello", "", nil))
-	for _, name := range []string{"persona.set_model", "persona.set_memory", "persona.set_setup"} {
+	for _, name := range []string{"persona.set_model", "persona.set_memory", "persona.set_setup", "persona.set_chrome"} {
 		require.Contains(t, got.Capabilities, name)
 	}
 	payloads := map[string]string{
 		"persona.set_model":  `{"persona_id":"richard","tier":"fast"}`,
 		"persona.set_memory": `{"persona_id":"richard","notes_enabled":false}`,
 		"persona.set_setup":  `{"persona_id":"richard","own_setup":true}`,
+		"persona.set_chrome": `{"persona_id":"richard","chrome":"on"}`,
 	}
 
 	for kind, payload := range payloads {
@@ -249,6 +285,7 @@ func TestEditorCommands_AreListedAsCapabilitiesAndNeedTheSameGuardsAsEveryComman
 	require.Nil(t, h.detail(t, "richard").ModelTier)
 	require.True(t, h.detail(t, "richard").NotesEnabled)
 	require.False(t, h.detail(t, "richard").OwnSetup)
+	require.Nil(t, h.detail(t, "richard").Chrome)
 }
 
 func TestEditorCommands_NeedTheSession(t *testing.T) {

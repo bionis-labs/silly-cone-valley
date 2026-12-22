@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -35,6 +36,7 @@ var closedList = []string{
 	"SCV_WINDOW_HOST", "SCV_WINDOW_BUILDER", "SCV_WINDOW_REVIEWER",
 	"SCV_BUILDER_MEMORY", "SCV_REVIEWER_MEMORY", "SCV_RESEARCH_MEMORY", "SCV_BUILDER_COMPACT",
 	"SCV_BREAKERS",
+	"SCV_CHROME",
 	"SCV_STANDUP_AT", "SCV_QUIET_HOURS", "SCV_STANDUP_LEDE",
 	"SCV_MAX_LIVE",
 	"SCV_TEAM", "SCV_DEFAULT_RUNTIME",
@@ -63,7 +65,7 @@ func TestEntries_StateEveryValueTheWayTheOwnerWouldSetIt(t *testing.T) {
 	}{
 		{"the defaults", func(*settings.Facts) {}, map[string]string{
 			"SCV_MODEL_HOST": "opus", "SCV_MODEL_FAST": "haiku", "SCV_WINDOW_HOST": "The CLI's own window", "SCV_WINDOW_BUILDER": "200000 tokens",
-			"SCV_BUILDER_MEMORY": "on", "SCV_RESEARCH_MEMORY": "off", "SCV_BREAKERS": "on",
+			"SCV_BUILDER_MEMORY": "on", "SCV_RESEARCH_MEMORY": "off", "SCV_BREAKERS": "on", "SCV_CHROME": "off",
 			"SCV_STANDUP_AT": "09:00", "SCV_QUIET_HOURS": "none", "SCV_STANDUP_LEDE": "on", "SCV_TEAM": "host", "SCV_LOG_LEVEL": "info",
 			"SCV_MAX_LIVE": "no limit",
 		}},
@@ -72,13 +74,14 @@ func TestEntries_StateEveryValueTheWayTheOwnerWouldSetIt(t *testing.T) {
 			f.Windows.Host = 150000
 			f.BuilderMemory, f.ReviewerMemory, f.ResearchMemory, f.BuilderCompact = false, false, true, false
 			f.Breakers = false
+			f.Chrome = true
 			f.Standup = settings.Standup{At: 7*60 + 5, NoLede: true, Quiet: true, QuietFrom: 22 * 60, QuietTo: 6*60 + 30}
 			f.Team = "full"
 			f.LogLevel = "DEBUG"
 			f.MaxLive = 6
 		}, map[string]string{
 			"SCV_MODEL_HOST": "sonnet", "SCV_WINDOW_HOST": "150000 tokens", "SCV_BUILDER_MEMORY": "off", "SCV_REVIEWER_MEMORY": "off",
-			"SCV_RESEARCH_MEMORY": "on", "SCV_BUILDER_COMPACT": "off", "SCV_BREAKERS": "off",
+			"SCV_RESEARCH_MEMORY": "on", "SCV_BUILDER_COMPACT": "off", "SCV_BREAKERS": "off", "SCV_CHROME": "on",
 			"SCV_STANDUP_AT": "07:05", "SCV_QUIET_HOURS": "22:00-06:30", "SCV_STANDUP_LEDE": "off", "SCV_TEAM": "full", "SCV_LOG_LEVEL": "debug",
 			"SCV_MAX_LIVE": "6",
 		}},
@@ -96,4 +99,14 @@ func TestEntries_StateEveryValueTheWayTheOwnerWouldSetIt(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEntries_ChromeIsAnEditableBrowserSettingAfterSafety(t *testing.T) {
+	entries := settings.New(defaults(), nil).Entries()
+
+	at := slices.IndexFunc(entries, func(e settings.Entry) bool { return e.Key == "chrome" })
+
+	require.Positive(t, at)
+	require.Equal(t, "Safety", entries[at-1].Group)
+	require.Equal(t, settings.Entry{Group: "Browser", Key: "chrome", Label: "Use my Chrome", Value: "off", Variable: "SCV_CHROME", Source: settings.FromDefault, Editable: true, Input: "off"}, entries[at])
 }

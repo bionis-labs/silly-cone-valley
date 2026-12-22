@@ -51,7 +51,7 @@ type settingsSetPayload struct {
 }
 
 var settingsCommands = map[string]commandSpec{
-	"settings.set": spec(`{"key": "model_fast|model_deep|max_live|breakers", "value": "the value as its variable takes it, or null to use the environment or the default"}`, bound((*Server).setSetting)),
+	"settings.set": spec(`{"key": "model_fast|model_deep|max_live|breakers|chrome", "value": "the value as its variable takes it, or null to use the environment or the default"}`, bound((*Server).setSetting)),
 }
 
 func (s *Server) setSetting(ctx context.Context, p settingsSetPayload) (any, error) {

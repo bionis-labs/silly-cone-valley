@@ -176,6 +176,28 @@ func (s *Service) SetOwnSetup(ctx context.Context, personaID string, on bool) (P
 	return viewOf(next), nil
 }
 
+func (s *Service) SetChrome(ctx context.Context, personaID string, choice *string) (PersonaView, error) {
+	id, err := domain.ParsePersonaID(personaID)
+	if err != nil {
+		return PersonaView{}, err
+	}
+	parsed := domain.ChromeDefault
+	if choice != nil {
+		if parsed, err = domain.ParseChromeChoice(*choice); err != nil {
+			return PersonaView{}, err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next, err := s.repo.UpdatePersona(ctx, id, func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+		return p.SetChrome(parsed, s.now())
+	})
+	if err != nil {
+		return PersonaView{}, refused(err)
+	}
+	return viewOf(next), nil
+}
+
 func (s *Service) SetRuntimeAll(ctx context.Context, runtime string) (int, error) {
 	kind, err := domain.ParseRuntimeKind(runtime)
 	if err != nil {

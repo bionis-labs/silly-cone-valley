@@ -118,6 +118,11 @@ func regularSessionArgs(spec run.SessionSpec, promptFile string) []string {
 	if !spec.OwnSetup {
 		args = append(args, "--permission-mode", plainPermissionMode)
 	}
+	if spec.Chrome {
+		args = append(args, "--chrome")
+	} else {
+		args = append(args, "--no-chrome")
+	}
 	if settings := launchSettings(spec); settings != "" {
 		args = append(args, "--settings", settings)
 	}

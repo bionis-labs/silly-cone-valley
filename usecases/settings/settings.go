@@ -44,6 +44,7 @@ type Facts struct {
 	ResearchMemory bool
 	BuilderCompact bool
 	Breakers       bool
+	Chrome         bool
 	DefaultRuntime string
 	Standup        Standup
 	Team           string
@@ -123,6 +124,7 @@ func baseOf(f Facts) domain.LiveSettings {
 		},
 		MaxLive:    f.MaxLive,
 		NoBreakers: !f.Breakers,
+		Chrome:     f.Chrome,
 
 		DefaultRuntime: runtimeOf(f.DefaultRuntime),
 	}
@@ -255,6 +257,8 @@ func inputOf(key domain.LiveKey, live domain.LiveSettings) (string, bool) {
 		return strconv.Itoa(live.MaxLive), true
 	case domain.LiveBreakers:
 		return onOff(!live.NoBreakers), true
+	case domain.LiveChrome:
+		return onOff(live.Chrome), true
 	case domain.LiveDefaultRuntime:
 		return string(live.DefaultRuntime), true
 	}
@@ -276,6 +280,7 @@ func entries(f Facts, live domain.LiveSettings) []Entry {
 		{Group: "Memory", Key: "memory_research", Label: "Research memory", Value: onOff(f.ResearchMemory), Variable: "SCV_RESEARCH_MEMORY"},
 		{Group: "Memory", Key: "compact_builder", Label: "Builder compaction", Value: onOff(f.BuilderCompact), Variable: "SCV_BUILDER_COMPACT"},
 		{Group: "Safety", Key: "breakers", Label: "Circuit breakers", Value: onOff(!live.NoBreakers), Variable: "SCV_BREAKERS"},
+		{Group: "Browser", Key: "chrome", Label: "Use my Chrome", Value: onOff(live.Chrome), Variable: "SCV_CHROME"},
 		{Group: "Standup", Key: "standup_at", Label: "Standup time", Value: standupAt(f.Standup), Variable: "SCV_STANDUP_AT"},
 		{Group: "Standup", Key: "quiet_hours", Label: "Quiet hours", Value: quietHours(f.Standup), Variable: "SCV_QUIET_HOURS"},
 		{Group: "Standup", Key: "standup_lede", Label: "Host lede", Value: onOff(!f.Standup.NoLede), Variable: "SCV_STANDUP_LEDE"},

@@ -268,6 +268,7 @@ func (s *Service) specFor(ctx context.Context, a *actor, r domain.Run, resume bo
 		spec.Regular, spec.InPlace = true, task.InPlace
 		spec.OwnSetup = p.OwnSetup()
 		spec.Kind, spec.Model = p.Runtime(), s.sessionModel(ctx, p, r.Model())
+		spec.Chrome = p.Runtime() == domain.RuntimeClaude && p.Chrome().Allowed(s.settings.Live().Chrome)
 		spec.Env = slices.Concat(task.Env, s.colourEnv(ctx))
 		var committed []domain.RootPlace
 		if task.ForTask {
@@ -276,6 +277,9 @@ func (s *Service) specFor(ctx context.Context, a *actor, r domain.Run, resume bo
 		spec.Prompt = domain.SessionPrompt(p, r.ID(), s.guidanceOf(ctx, r, p, task.Roots), committed) + "\n\n" + domain.SessionToolsGuidance(task.Gateway) + s.teamGuidance(ctx, task.Gateway, p.Role())
 		if a.owner {
 			spec.Prompt += "\n\n" + domain.ConversationGuidance
+		}
+		if spec.Chrome {
+			spec.Prompt += "\n\n" + domain.ChromeGuidance
 		}
 		spec.AddDirs = slices.Compact(slices.DeleteFunc(append(slices.Clone(task.AddDirs), a.skillsDir, a.knowledgeDir), func(dir string) bool { return dir == "" }))
 		spec.Excludes = task.Excludes

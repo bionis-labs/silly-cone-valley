@@ -45,6 +45,7 @@ type SessionSpec struct {
 	Regular      bool
 	InPlace      bool
 	OwnSetup     bool
+	Chrome       bool
 	Prompt       string
 	AddDirs      []string
 	Allowed      []string

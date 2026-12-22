@@ -145,6 +145,7 @@ var accountCommands = map[string]commandSpec{
 	"persona.set_model":        spec(`{"persona_id": "...", "tier": "fast|deep" or null (the key is needed)}`, bound((*Server).setModel)),
 	"persona.set_memory":       spec(`{"persona_id": "...", "notes_enabled": true|false, "notes_proposals": true|false (either or both)}`, bound((*Server).setMemory)),
 	"persona.set_setup":        spec(`{"persona_id": "...", "own_setup": true|false}`, bound((*Server).setSetup)),
+	"persona.set_chrome":       spec(`{"persona_id": "...", "chrome": "on|off" or null (the key is needed)}`, bound((*Server).setChrome)),
 	"team.set_runtime":         spec(`{"runtime": "claude"|"codex"|"antigravity"}`, bound((*Server).setRuntimeAll)),
 	"persona.set_runtime":      spec(`{"persona_id": "...", "runtime": "claude"|"codex"|"antigravity"}`, bound((*Server).setRuntime)),
 	"thread.send":              spec(`{"persona_id": "...", "text": "..."}`, bound((*Server).sendToThread)),
@@ -417,6 +418,26 @@ func (s *Server) setSetup(ctx context.Context, p setSetupPayload) (any, error) {
 		return nil, &domain.ValidationError{Field: "own_setup", Reason: "Send own_setup, true or false."}
 	}
 	view, err := s.opts.Roster.SetOwnSetup(ctx, p.PersonaID, *p.OwnSetup)
+	if err != nil {
+		return nil, err
+	}
+	return s.detailOf(ctx, view), nil
+}
+
+type setChromePayload struct {
+	PersonaID string         `json:"persona_id"`
+	Chrome    jsontext.Value `json:"chrome"`
+}
+
+func (s *Server) setChrome(ctx context.Context, p setChromePayload) (any, error) {
+	if len(bytes.TrimSpace(p.Chrome)) == 0 {
+		return nil, &domain.ValidationError{Field: "chrome", Reason: "Send chrome, on, off or null. Null follows the setting for everyone."}
+	}
+	choice, err := nullableText(p.Chrome, "chrome", "Chrome must be on, off or null.")
+	if err != nil {
+		return nil, err
+	}
+	view, err := s.opts.Roster.SetChrome(ctx, p.PersonaID, choice)
 	if err != nil {
 		return nil, err
 	}

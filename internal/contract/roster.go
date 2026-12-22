@@ -3,6 +3,7 @@ package contract
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -69,7 +70,7 @@ func Roster(t *testing.T, newStore StoreFactory) {
 	t.Run("a queue of messages is kept in order and emptied as they are delivered", func(t *testing.T) { queueRoundTrip(t, newStore(t)) })
 
 	t.Run("updating a persona applies the change and its events together or not at all", func(t *testing.T) { updatePersona(t, newStore(t)) })
-	t.Run("a custom persona keeps its access, brief and changed role", func(t *testing.T) { customRoundTrip(t, newStore(t)) })
+	keptChoiceCases(t, newStore)
 	lookCases(t, newStore)
 	deskDressCases(t, newStore)
 	updatingSeveral(t, newStore)
@@ -886,6 +887,49 @@ func editorRoundTrip(t *testing.T, s Store) {
 	got, err = s.Get(t.Context(), host.ID())
 	require.NoError(t, err)
 	require.Equal(t, kept, got)
+}
+
+func keptChoiceCases(t *testing.T, newStore StoreFactory) {
+	t.Run("a custom persona keeps its access, brief and changed role", func(t *testing.T) { customRoundTrip(t, newStore(t)) })
+	t.Run("a persona keeps its Chrome choice through other updates, a dismissal and a rehire", func(t *testing.T) { chromeChoiceRoundTrip(t, newStore(t)) })
+}
+
+func chromeChoiceRoundTrip(t *testing.T, s Store) {
+	at := time.Date(2026, time.December, 22, 9, 0, 0, 0, time.UTC)
+	host, builder := domain.Cast()[0], domain.Cast()[1]
+	require.NoError(t, s.Seed(t.Context(), []domain.Persona{host, builder}))
+	apply := func(change func(domain.Persona) (domain.Persona, []domain.Event, error)) domain.Persona {
+		p, err := s.UpdatePersona(t.Context(), builder.ID(), change)
+		require.NoError(t, err)
+		return p
+	}
+	for _, choice := range []domain.ChromeChoice{domain.ChromeOn, domain.ChromeOff, domain.ChromeDefault, domain.ChromeOn} {
+		set := apply(func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+			return p.SetChrome(choice, at)
+		})
+		require.Equal(t, choice, set.Chrome())
+		renamed := apply(func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+			next, events := p.Rename(domainName(t, "Dinesh "+string(choice)), at)
+			return next, events, nil
+		})
+		require.Equal(t, choice, renamed.Chrome(), "other updates keep the Chrome choice")
+		apply(func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+			next, events := p.GoHome(at)
+			return next, events, nil
+		})
+		snap, err := s.Snapshot(t.Context())
+		require.NoError(t, err)
+		require.Len(t, snap.Dismissed, 1)
+		require.Equal(t, choice, snap.Dismissed[0].Chrome(), "a persona sent home keeps it")
+		back := apply(func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+			next, events := p.Rehire(at)
+			return next, events, nil
+		})
+		require.Equal(t, choice, back.Chrome(), "a persona hired back keeps it")
+		got, err := s.Get(t.Context(), builder.ID())
+		require.NoError(t, err)
+		require.Equal(t, back, got)
+	}
 }
 
 func deskDressCases(t *testing.T, newStore StoreFactory) {

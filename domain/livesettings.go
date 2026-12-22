@@ -11,6 +11,7 @@ type LiveSettings struct {
 	Models     ModelTable
 	MaxLive    int
 	NoBreakers bool
+	Chrome     bool
 
 	DefaultRuntime RuntimeKind
 }
@@ -22,17 +23,18 @@ const (
 	LiveModelDeep LiveKey = "model_deep"
 	LiveMaxLive   LiveKey = "max_live"
 	LiveBreakers  LiveKey = "breakers"
+	LiveChrome    LiveKey = "chrome"
 
 	LiveDefaultRuntime LiveKey = "default_runtime"
 )
 
-var liveKeys = []LiveKey{LiveModelFast, LiveModelDeep, LiveMaxLive, LiveBreakers, LiveDefaultRuntime}
+var liveKeys = []LiveKey{LiveModelFast, LiveModelDeep, LiveMaxLive, LiveBreakers, LiveChrome, LiveDefaultRuntime}
 
 func ParseLiveKey(s string) (LiveKey, error) {
 	if key := LiveKey(s); slices.Contains(liveKeys, key) {
 		return key, nil
 	}
-	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers or default_runtime")
+	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers, chrome or default_runtime")
 }
 
 func ParseLiveValue(key LiveKey, raw string) (string, error) {
@@ -46,7 +48,7 @@ func ParseLiveValue(key LiveKey, raw string) (string, error) {
 			return "", invalid("value", "must be 0 (no limit) or a whole number of runs")
 		}
 		return strconv.Itoa(runs), nil
-	case LiveBreakers:
+	case LiveBreakers, LiveChrome:
 		if raw != "on" && raw != "off" {
 			return "", invalid("value", "must be on or off")
 		}
@@ -55,7 +57,7 @@ func ParseLiveValue(key LiveKey, raw string) (string, error) {
 		kind, err := ParseRuntimeKind(raw)
 		return string(kind), err
 	}
-	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers or default_runtime")
+	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers, chrome or default_runtime")
 }
 
 type LiveOverrides struct{ values map[LiveKey]string }
@@ -143,6 +145,9 @@ func (o LiveOverrides) Apply(base LiveSettings) LiveSettings {
 	}
 	if breakers, ok := o.values[LiveBreakers]; ok {
 		base.NoBreakers = breakers == "off"
+	}
+	if chrome, ok := o.values[LiveChrome]; ok {
+		base.Chrome = chrome == "on"
 	}
 	return base
 }
