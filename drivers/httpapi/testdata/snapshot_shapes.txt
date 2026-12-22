@@ -65,6 +65,17 @@ board .tasks[].title string
 board .tasks[].waiting string
 board .tasks[].waiting_needs_you bool
 board .tasks[].work_type string
+city work .project string
+city work .roots[].commit string
+city work .roots[].id string
+city work .roots[].sites[].change string
+city work .roots[].sites[].goal string
+city work .roots[].sites[].path string
+city work .roots[].sites[].persona string
+city work .roots[].sites[].phase string
+city work .roots[].sites[].size number
+city work .roots[].sites[].task string
+city work .roots[].truncated bool
 confirmations .as_of_seq number
 confirmations .open[] empty
 confirmations .recent[].approval_id string

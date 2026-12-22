@@ -31,6 +31,7 @@ type gitFake struct {
 	mu          sync.Mutex
 	head        domain.GitHash
 	headErr     error
+	dirtyErr    error
 	prefix      string
 	committed   map[[2]domain.GitHash][]city.Change
 	uncommitted map[string][]city.Change
@@ -47,6 +48,9 @@ func (g *gitFake) Uncommitted(ctx context.Context, dir string, base domain.GitHa
 	if g.stuck {
 		<-ctx.Done()
 		return nil, ctx.Err()
+	}
+	if dir == "/work/repo" && g.dirtyErr != nil {
+		return nil, g.dirtyErr
 	}
 	got, ok := g.uncommitted[dir]
 	if !ok && base != g.head {
@@ -377,17 +381,25 @@ func TestWorkOf_AWorktreeThatIsGoneLeavesTheOthers(t *testing.T) {
 }
 
 func TestWorkOf_ACheckoutThatCannotBeReadKeepsTheOpenSitesAndNoFlags(t *testing.T) {
-	w := newWorld(t)
-	w.task(taskIn{id: "t1", state: domain.TaskStateActive})
-	w.task(taskIn{id: "t2", state: domain.TaskStateDone})
-	w.git.uncommitted[worktree("t1")] = []city.Change{change("open.go", domain.ChangeAdded, 1)}
-	w.committed("base", "work-t2", change("done.go", domain.ChangeAdded, 1))
-	w.git.headErr = errors.New("not a repository")
+	for name, broken := range map[string]func(*gitFake){
+		"no head":            func(g *gitFake) { g.headErr = errors.New("not a repository") },
+		"no working changes": func(g *gitFake) { g.dirtyErr = errors.New("the index is broken") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.task(taskIn{id: "t1", state: domain.TaskStateActive})
+			w.task(taskIn{id: "t2", state: domain.TaskStateDone})
+			w.git.uncommitted[worktree("t1")] = []city.Change{change("open.go", domain.ChangeAdded, 1)}
+			w.committed("base", "work-t2", change("done.go", domain.ChangeAdded, 1))
+			w.checkout("base")
+			broken(w.git)
 
-	root := w.roots()[0]
+			root := w.roots()[0]
 
-	require.Empty(t, root.Commit)
-	require.Equal(t, []string{"open.go"}, paths(root.Sites))
+			require.Empty(t, root.Commit)
+			require.Equal(t, []string{"open.go"}, paths(root.Sites))
+		})
+	}
 }
 
 func TestWorkOf_TheCheckoutsCommitIsTheOneItIsOn(t *testing.T) {

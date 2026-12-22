@@ -61,6 +61,7 @@ var turns = map[string]func(f *fake, text string){
 	"floordemo":        func(f *fake, text string) { f.floorTurn(text) },
 	"floorsilent":      func(f *fake, text string) { f.floorTurn(text) },
 	"roots":            func(f *fake, text string) { f.rootsTurn(text) },
+	"site":             func(f *fake, text string) { f.siteTurn(text) },
 	"folders":          func(f *fake, text string) { f.foldersTurn(text) },
 	"documents":        func(f *fake, text string) { f.documentsTurn(text) },
 	"roles":            func(f *fake, text string) { f.rolesTurn(text) },
@@ -159,7 +160,7 @@ func (f *fake) runTurn(text string) {
 
 func readsReviews(scenario string) bool {
 	switch scenario {
-	case "floordemo", "floorsilent", "roots", "folders", "documents", "roles", "levels", "consults", "research", "inputs", "kinds", "autoapprove", "web", "warroom":
+	case "floordemo", "floorsilent", "roots", "folders", "documents", "roles", "levels", "consults", "research", "inputs", "kinds", "autoapprove", "web", "warroom", "site":
 		return true
 	}
 	return strings.HasPrefix(scenario, "review")

@@ -997,6 +997,7 @@ func TestSnapshotShapes_AreTheOnesTheClientTypesDescribe(t *testing.T) {
 	require.Equal(t, http.StatusOK, h.goalCommand(t, "goal.ship", ready.ID).StatusCode)
 	collect("goal shipped", "/api/v1/snapshot/goal/"+ready.ID)
 	collect("confirmations", "/api/v1/snapshot/confirmations")
+	collect("city work", "/api/v1/snapshot/city-work?project="+project.ID)
 	slices.Sort(lines)
 	got := strings.Join(slices.Compact(lines), "\n") + "\n"
 	if *update {

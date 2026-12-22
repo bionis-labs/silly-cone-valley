@@ -100,10 +100,8 @@ func (s *Service) WorkOf(ctx context.Context, id domain.ProjectID) ([]RootWork, 
 			out.Sites, out.Truncated = s.folderSites(ctx, root, here)
 		} else {
 			out.Sites = s.worktreeSites(ctx, root, here)
-			head, err := s.repositories.HeadOf(ctx, root.Repository().String())
-			if err == nil {
-				out.Commit = head.String()
-				out.Sites = append(out.Sites, s.flags(ctx, root, head, finished, out.Sites)...)
+			if head, flags, err := s.checkout(ctx, root, finished, out.Sites); err == nil {
+				out.Commit, out.Sites = head.String(), append(out.Sites, flags...)
 			}
 		}
 		if len(out.Sites) > MaxSites {
@@ -291,19 +289,20 @@ type unitFiles struct {
 	moved  map[string]bool
 }
 
-func (s *Service) flags(ctx context.Context, root domain.Root, head domain.GitHash, finished []landed, open []Site) []Site {
-	if len(finished) == 0 {
-		return nil
-	}
+func (s *Service) checkout(ctx context.Context, root domain.Root, finished []landed, open []Site) (domain.GitHash, []Site, error) {
 	dir := root.Repository().String()
+	head, err := s.repositories.HeadOf(ctx, dir)
+	if err != nil {
+		return head, nil, err
+	}
 	units := make([]unitFiles, len(finished))
 	each(len(finished), func(i int) { units[i] = s.unitFiles(ctx, dir, root.ID(), head, finished[i]) })
 	if !slices.ContainsFunc(units, func(u unitFiles) bool { return len(u.files) > 0 }) {
-		return nil
+		return head, nil, nil
 	}
 	uncommitted, err := s.repositories.Uncommitted(ctx, dir, head)
 	if err != nil {
-		return nil
+		return head, nil, err
 	}
 	skip := map[string]bool{}
 	for _, c := range uncommitted {
@@ -332,7 +331,7 @@ func (s *Service) flags(ctx context.Context, root domain.Root, head domain.GitHa
 			sites = append(sites, site)
 		}
 	}
-	return sites
+	return head, sites, nil
 }
 
 func (s *Service) unitFiles(ctx context.Context, dir string, root domain.RootID, head domain.GitHash, unit landed) unitFiles {

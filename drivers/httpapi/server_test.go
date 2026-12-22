@@ -29,6 +29,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/sshfile"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
 	"github.com/bionis-labs/silly-cone-valley/usecases/finished"
@@ -218,6 +219,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 		Goal: stubs.goals, Integrate: stubs.integrate, Schedule: stubs.schedule, Thread: threadSvc, Suggestions: ideas, Memory: memorySvc, Proposals: proposalSvc, Asks: asksSvc, Shares: sharesSvc, Uploads: sharefs.Uploads{Dir: uploadDir}, Progress: progress.New(store, askPlaces{}, time.Now), Records: recordsSvc, Knowledge: knowledgeSvc, Standup: standup.New(standups, standups, stubEnv{}), Room: roomSvc, AlwaysBlue: alwaysBlue, NotifyPrefs: notifyPrefsForTests(), Skills: skillRig.svc, Recheck: stubs.recheck, Update: updateForTests(), PullWatch: watch, Finished: finishedGoals,
 		UI: fs.FS(ui), Token: launchToken, Logger: slog.New(slog.DiscardHandler),
 	}
+	opts.City = city.New(store, cityRepositories{}, folderfs.New(), time.Now).WithWork(store, nil)
 	pushRig := newPushRig(phoneKeys, &opts)
 	opts.Push = pushRig.service
 	clock := &snoozeClock{now: time.Now()}
@@ -508,4 +510,23 @@ func TestSession_TheOldestIsEvictedSoNewWindowsAlwaysConnect(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	require.Equal(t, http.StatusOK, h.do(t, http.MethodGet, "/api/v1/snapshot/roster", "", nil).StatusCode)
+}
+
+const cityCheckout = "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+
+type cityRepositories struct{ city.Repositories }
+
+func (cityRepositories) HeadOf(context.Context, string) (domain.GitHash, error) {
+	return domain.ParseGitHash(cityCheckout)
+}
+
+func (cityRepositories) Uncommitted(context.Context, string, domain.GitHash) ([]city.Change, error) {
+	return nil, nil
+}
+
+func (cityRepositories) Committed(_ context.Context, _ string, _, head domain.GitHash) ([]city.Change, error) {
+	if head.String() == cityCheckout {
+		return nil, nil
+	}
+	return []city.Change{{Path: "internal/limit.go", Kind: domain.ChangeModified, Size: 12}}, nil
 }

@@ -156,6 +156,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/github", s.authenticated(http.HandlerFunc(s.githubSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/update", s.authenticated(http.HandlerFunc(s.updateSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/city", s.authenticated(http.HandlerFunc(s.citySnapshot)))
+	mux.Handle("GET /api/v1/snapshot/city-work", s.authenticated(http.HandlerFunc(s.cityWorkSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/city-file", s.authenticated(http.HandlerFunc(s.cityFileSnapshot)))
 	mux.Handle("GET /city/file", s.authenticated(http.HandlerFunc(s.cityFileContent)))
 	mux.Handle("GET /api/v1/snapshot/folders", s.authenticated(http.HandlerFunc(s.foldersSnapshot)))
