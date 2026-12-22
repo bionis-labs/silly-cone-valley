@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -22,7 +23,7 @@ func TestSessionArgs_AConfinedLaunchIsByteForByteWhatItWasBeforeTheRegularSessio
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--permission-prompt-tool", "stdio", "--permission-mode", "default",
 		"--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-		"--system-prompt-snapshot", "off",
+		"--system-prompt-snapshot", "off", "--no-chrome",
 		"--model", "sonnet", "--tools", "Read,Bash", "--mcp-config", `{"mcpServers":{}}`, "--autocompact", "200000",
 		"--session-id", "sess-1",
 	}, sessionArgs(spec, ""))
@@ -116,19 +117,31 @@ func TestSessionArgs_ARegularSessionWithNoGatewayOrWindowAddsNeitherFlag(t *test
 	require.Equal(t, []string{"--model", "opus", "--disallowedTools", toolsOff, "--no-chrome", "--session-id", "run-1"}, args[len(args)-7:])
 }
 
-func TestSessionArgs_ChromeIsAlwaysSaidOneWayOrTheOtherForARegularSessionAndNeverForAConfinedOne(t *testing.T) {
-	for _, ownSetup := range []bool{true, false} {
-		on := sessionArgs(run.SessionSpec{ID: "run-1", Model: "opus", Regular: true, OwnSetup: ownSetup, Chrome: true}, "")
-		off := sessionArgs(run.SessionSpec{ID: "run-1", Model: "opus", Regular: true, OwnSetup: ownSetup}, "")
-
-		require.Contains(t, on, "--chrome")
-		require.NotContains(t, on, "--no-chrome")
-		require.Contains(t, off, "--no-chrome")
-		require.NotContains(t, off, "--chrome")
+func TestTurnArgs_EveryTurnLaunchSaysChromeExactlyOneWayAndOnlyARegularSessionMayHaveIt(t *testing.T) {
+	regular := run.SessionSpec{ID: "run-1", Model: "opus", Regular: true}
+	ownSetup := run.SessionSpec{ID: "run-1", Model: "opus", Regular: true, OwnSetup: true}
+	withChrome := func(spec run.SessionSpec) run.SessionSpec {
+		spec.Chrome = true
+		return spec
 	}
-	confined := sessionArgs(run.SessionSpec{ID: "run-1", Model: "opus", Chrome: true}, "")
-	require.NotContains(t, confined, "--chrome")
-	require.NotContains(t, confined, "--no-chrome")
+	confined := run.SessionSpec{ID: "run-1", Model: "opus"}
+	for name, launch := range map[string]struct {
+		args []string
+		flag string
+	}{
+		"regular with Chrome":            {sessionArgs(withChrome(regular), ""), "--chrome"},
+		"regular without":                {sessionArgs(regular, ""), "--no-chrome"},
+		"own setup with Chrome":          {sessionArgs(withChrome(ownSetup), ""), "--chrome"},
+		"own setup without":              {sessionArgs(ownSetup, ""), "--no-chrome"},
+		"confined":                       {sessionArgs(confined, ""), "--no-chrome"},
+		"confined that asks for Chrome":  {sessionArgs(withChrome(confined), ""), "--no-chrome"},
+		"compaction":                     {compactArgs(run.CompactSpec{Session: "s", Model: "haiku"}), "--no-chrome"},
+		"the check that a model answers": {modelCheckArgs("haiku"), "--no-chrome"},
+	} {
+		said := slices.DeleteFunc(slices.Clone(launch.args), func(arg string) bool { return arg != "--chrome" && arg != "--no-chrome" })
+
+		require.Equal(t, []string{launch.flag}, said, name)
+	}
 }
 
 func TestCompactArgs_StayConfinedBecauseACompactSpecCannotBeRegular(t *testing.T) {

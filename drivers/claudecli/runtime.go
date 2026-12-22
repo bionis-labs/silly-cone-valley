@@ -84,7 +84,7 @@ func baseArgs() []string {
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--permission-prompt-tool", "stdio", "--permission-mode", "default",
 		"--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-		"--system-prompt-snapshot", "off",
+		"--system-prompt-snapshot", "off", "--no-chrome",
 	}
 }
 

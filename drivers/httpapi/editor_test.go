@@ -155,7 +155,11 @@ func TestPersonaSetChrome_TakesOnOffAndNullAndNeedsTheKey(t *testing.T) {
 		code, message, field := h.refusal(t, "persona.set_chrome", payload, http.StatusBadRequest)
 		require.Equal(t, "invalid", code, payload)
 		require.Equal(t, "chrome", field, payload)
-		require.NotEmpty(t, message, payload)
+		want := "Chrome must be on, off or null."
+		if payload == `{"persona_id":"gilfoyle"}` {
+			want = "Send chrome, on, off or null. Null follows the setting for everyone."
+		}
+		require.Equal(t, "chrome: "+want, message, payload)
 	}
 	_, _, _ = h.refusal(t, "persona.set_chrome", `{"persona_id":"nobody","chrome":"on"}`, http.StatusNotFound)
 }

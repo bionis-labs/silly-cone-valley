@@ -33,7 +33,7 @@ func TestParseChromeChoice_TakesOnAndOffAndNothingElse(t *testing.T) {
 	}
 	for _, raw := range []string{"", "On", "default", "maybe"} {
 		_, err := domain.ParseChromeChoice(raw)
-		require.ErrorContains(t, err, "must be on or off", raw)
+		require.ErrorContains(t, err, "Chrome must be on, off or null.", raw)
 	}
 }
 

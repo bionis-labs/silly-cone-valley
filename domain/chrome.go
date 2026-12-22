@@ -16,7 +16,7 @@ func ParseChromeChoice(raw string) (ChromeChoice, error) {
 	if choice := ChromeChoice(raw); choice == ChromeOn || choice == ChromeOff {
 		return choice, nil
 	}
-	return ChromeDefault, invalid("chrome", "must be on or off")
+	return ChromeDefault, invalid("chrome", "Chrome must be on, off or null.")
 }
 
 func (c ChromeChoice) Allowed(everyone bool) bool {

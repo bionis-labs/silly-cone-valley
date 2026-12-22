@@ -123,27 +123,27 @@ func (s *Service) resumeClaimed(ctx context.Context, stored domain.Run) (*actor,
 	if err != nil {
 		return nil, RunView{}, err
 	}
-	persona, err := s.repo.Get(ctx, stored.PersonaID())
-	if err != nil {
+	if _, err := s.onTheFloor(ctx, stored.PersonaID()); err != nil {
 		return nil, RunView{}, err
-	}
-	if persona.Dismissed() {
-		return nil, RunView{}, notOnTheFloor(persona)
 	}
 	startAt, err := s.slot(stored.PersonaID())
 	if err != nil {
 		return nil, RunView{}, err
 	}
-	a, view, err := s.resume(ctx, resuming, persona, startAt)
+	a, view, err := s.resume(ctx, resuming, startAt)
 	if err != nil {
 		s.unreserve(stored.PersonaID())
 	}
 	return a, view, err
 }
 
-func (s *Service) resume(ctx context.Context, r domain.Run, persona domain.Persona, startAt time.Time) (*actor, RunView, error) {
+func (s *Service) resume(ctx context.Context, r domain.Run, startAt time.Time) (*actor, RunView, error) {
 	defer s.wg.Done()
 	if err := s.waitUntil(ctx, startAt); err != nil {
+		return nil, RunView{}, err
+	}
+	persona, err := s.onTheFloor(ctx, r.PersonaID())
+	if err != nil {
 		return nil, RunView{}, err
 	}
 	if err := s.repo.SaveRun(ctx, r); err != nil {
@@ -182,6 +182,17 @@ func (s *Service) resume(ctx context.Context, r domain.Run, persona domain.Perso
 		a.requestDrain()
 	}
 	return a, view, nil
+}
+
+func (s *Service) onTheFloor(ctx context.Context, id domain.PersonaID) (domain.Persona, error) {
+	persona, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return domain.Persona{}, err
+	}
+	if persona.Dismissed() {
+		return domain.Persona{}, notOnTheFloor(persona)
+	}
+	return persona, nil
 }
 
 func (s *Service) resumeFailed(r domain.Run, cause error) error {

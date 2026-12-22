@@ -30,6 +30,8 @@ const (
 
 var liveKeys = []LiveKey{LiveModelFast, LiveModelDeep, LiveMaxLive, LiveBreakers, LiveChrome, LiveDefaultRuntime}
 
+func LiveKeys() []LiveKey { return slices.Clone(liveKeys) }
+
 func ParseLiveKey(s string) (LiveKey, error) {
 	if key := LiveKey(s); slices.Contains(liveKeys, key) {
 		return key, nil

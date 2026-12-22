@@ -142,12 +142,9 @@ func (s *Service) begin(ctx context.Context, persona domain.PersonaID, startAt t
 		return nil, RunView{}, conflictOf(ErrRunBusy, "run %s is already live or starting", runID)
 	}
 	defer s.unclaim(runID)
-	chosen, err := s.repo.Get(ctx, persona)
+	chosen, err := s.onTheFloor(ctx, persona)
 	if err != nil {
 		return nil, RunView{}, err
-	}
-	if chosen.Dismissed() {
-		return nil, RunView{}, notOnTheFloor(chosen)
 	}
 	if plan.expect != nil && !plan.expect.holds(chosen) {
 		return nil, RunView{}, conflictOf(ErrPersonaChanged, "%s changed while the run was starting", persona)

@@ -29,6 +29,10 @@ type probeResult struct {
 	APIStatus int  `json:"api_error_status"`
 }
 
+func modelCheckArgs(model string) []string {
+	return []string{"-p", "--model", model, "--output-format", "json", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--no-chrome", "reply ok"}
+}
+
 func (r *Runtime) ModelAvailable(ctx context.Context, model string) (bool, error) {
 	r.models.mu.Lock()
 	defer r.models.mu.Unlock()
@@ -37,7 +41,7 @@ func (r *Runtime) ModelAvailable(ctx context.Context, model string) (bool, error
 	}
 	ctx, cancel := context.WithTimeout(ctx, modelProbeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, r.binary, "-p", "--model", model, "--output-format", "json", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "reply ok")
+	cmd := exec.CommandContext(ctx, r.binary, modelCheckArgs(model)...)
 	cmd.Dir, cmd.Env = r.probeDir, r.environment(nil)
 	cmd.SysProcAttr = groupAttrs()
 	cmd.Cancel = func() error { killGroup(cmd.Process); return nil }

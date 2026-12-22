@@ -13,7 +13,7 @@ import (
 func compactArgs(spec run.CompactSpec) []string {
 	return []string{
 		"-p", "/compact", "--output-format", "stream-json", "--verbose", "--resume", spec.Session, "--model", spec.Model,
-		"--setting-sources", "", "--strict-mcp-config", "--tools", "", "--permission-mode", "default",
+		"--setting-sources", "", "--strict-mcp-config", "--tools", "", "--permission-mode", "default", "--no-chrome",
 	}
 }
 

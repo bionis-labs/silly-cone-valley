@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"net/http"
+	"strings"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/settings"
@@ -50,8 +51,16 @@ type settingsSetPayload struct {
 	Value jsontext.Value `json:"value"`
 }
 
+func liveKeyChoices() string {
+	var keys []string
+	for _, key := range domain.LiveKeys() {
+		keys = append(keys, string(key))
+	}
+	return strings.Join(keys, "|")
+}
+
 var settingsCommands = map[string]commandSpec{
-	"settings.set": spec(`{"key": "model_fast|model_deep|max_live|breakers|chrome", "value": "the value as its variable takes it, or null to use the environment or the default"}`, bound((*Server).setSetting)),
+	"settings.set": spec(`{"key": "`+liveKeyChoices()+`", "value": "the value as its variable takes it, or null to use the environment or the default"}`, bound((*Server).setSetting)),
 }
 
 func (s *Server) setSetting(ctx context.Context, p settingsSetPayload) (any, error) {
