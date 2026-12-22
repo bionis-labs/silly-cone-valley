@@ -1,5 +1,7 @@
 import { fetchCity, messageOf } from "../api.ts";
 import { bustUrl } from "../bust.ts";
+import { airMoves, airOf, skyColoursOf } from "../cityair.ts";
+import { drawSky } from "../cityairdraw.ts";
 import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
 import { anchorOf, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
 import { carsAt, lanesOf } from "../citylife.ts";
@@ -7,6 +9,9 @@ import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } f
 import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
 import { h } from "../dom.ts";
 import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
+import { skyDueIn } from "../floorsky.ts";
+import { tintOf } from "../floortint.ts";
+import { conditionsOf, outsideOf } from "../floorweather.ts";
 import { bytes, dateTime, tabTitle, visible } from "../format.ts";
 import { lookOfPersona, showPack } from "../pack.ts";
 import { motionAllowed, nightOn, sitePrefs } from "../prefs.ts";
@@ -56,6 +61,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let wake = 0;
   let dirty = true;
   let lastTick = 0;
+  let skyWake = 0;
+  let placed: [number, number, number, number] = [0, 0, 0, 0];
   const still = document.createElement("canvas");
   let stillKey = "";
   let stillPalette: Palette | null = null;
@@ -73,7 +80,18 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const night = () => nightOn(sitePrefs.get().theme, window.matchMedia("(prefers-color-scheme: dark)").matches);
   const motion = () => motionAllowed(sitePrefs.get().motion, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  const animates = () => city !== null && mode === "map" && !document.hidden && motion() && lanesOf(city).length > 0;
+  const outside = () => outsideOf(store.weather);
+
+  const animates = () => city !== null && mode === "map" && !document.hidden && motion() && (lanesOf(city).length > 0 || airMoves(outside()?.kind));
+
+  function watchSky() {
+    window.clearTimeout(skyWake);
+    if (stage.hidden || document.hidden) return;
+    skyWake = window.setTimeout(() => {
+      schedule();
+      watchSky();
+    }, skyDueIn(Date.now()));
+  }
 
   function request() {
     if (frame !== 0 || closed) return;
@@ -128,8 +146,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     layout = layoutOf(view, size.w, size.h, slide === null ? camera : cameraBetween(slide.eye, camera, since));
     if (slide !== null) built = null;
     const rough = turning || slide !== null;
-    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough };
-    const key = [size.w, size.h, size.ratio, camera.r, rough, lit.map((entry) => entry.building).join(",")].join("|");
+    const conditions = conditionsOf(outside(), Date.now(), motion());
+    const air = airOf(conditions, Date.now() / 1000, motion());
+    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough, air };
+    const key = [size.w, size.h, size.ratio, camera.r, rough, air.snowy, lit.map((entry) => entry.building).join(",")].join("|");
     const same = built !== null && key === stillKey && palette === stillPalette;
     const moved = drawnAt !== null && (drawnAt.cam.x !== camera.x || drawnAt.cam.y !== camera.y || drawnAt.cam.k !== camera.k);
     const stale = same && moved && moving !== 0;
@@ -148,12 +168,20 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (built === null || drawnAt === null) return;
     canvasContext.setTransform(1, 0, 0, 1, 0, 0);
     canvasContext.clearRect(0, 0, canvas.width, canvas.height);
+    canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
+    const prefs = sitePrefs.get();
+    drawSky(canvasContext, size.w, size.h, skyColoursOf(Date.now(), palette.night, conditions?.kind ?? null, tintOf(prefs.primary, prefs.accent).primary));
+    canvasContext.setTransform(1, 0, 0, 1, 0, 0);
     if (stale) {
       const grown = layout.scale / drawnAt.scale;
       const [x, y] = project(layout, 0, 0, 0);
       const [wasX, wasY] = project(drawnAt, 0, 0, 0);
-      canvasContext.drawImage(still, (x - wasX * grown) * size.ratio, (y - wasY * grown) * size.ratio, still.width * grown, still.height * grown);
-    } else canvasContext.drawImage(still, 0, 0);
+      placed = [(x - wasX * grown) * size.ratio, (y - wasY * grown) * size.ratio, still.width * grown, still.height * grown];
+      canvasContext.drawImage(still, ...placed);
+    } else {
+      placed = [0, 0, still.width, still.height];
+      canvasContext.drawImage(still, 0, 0);
+    }
     if (motionRun !== null) motionRun.start ??= performance.now();
     if (motionRun?.ghost) {
       canvasContext.globalAlpha = 1 - eased(since);
@@ -401,6 +429,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       resize();
       schedule();
     }
+    watchSky();
     request();
   }
 
@@ -449,17 +478,17 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     else camera = clampCamera(next, found === undefined ? camera : { ...camera, x: found.footprint.x + found.footprint.w / 2, y: found.footprint.y + found.footprint.d / 2 });
   }
 
-  function copyOfCanvas(): HTMLCanvasElement {
+  function copyOfCity(): HTMLCanvasElement {
     const copy = document.createElement("canvas");
     copy.width = canvas.width;
     copy.height = canvas.height;
-    copy.getContext("2d")?.drawImage(canvas, 0, 0);
+    copy.getContext("2d")?.drawImage(still, ...placed);
     return copy;
   }
 
   function moveFrom(before: City | null, eye: CityCamera): typeof motionRun {
     if (city === null || before === null || canvas.width === 0 || canvas.height === 0 || mode !== "map" || document.hidden || !motion() || turning || gesture !== null || !hasMoved(before, city)) return null;
-    return { from: before, eye, ghost: fullPaint > FADE_OVER_MS ? copyOfCanvas() : null, start: null };
+    return { from: before, eye, ghost: fullPaint > FADE_OVER_MS ? copyOfCity() : null, start: null };
   }
 
   function render(wire: Awaited<ReturnType<typeof fetchCity>>) {
@@ -529,10 +558,19 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   });
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(stage);
-  const unsubscribe = store.subscribe(lightUp);
+  let weatherShown = outside()?.kind;
+  const unsubscribe = store.subscribe(() => {
+    lightUp();
+    const kind = outside()?.kind;
+    if (kind === weatherShown) return;
+    weatherShown = kind;
+    schedule();
+  });
+  const unfollowWeather = store.followWeather();
   const wakeUp = () => {
     if (document.hidden) arrive();
-    else if (animates()) request();
+    else schedule();
+    watchSky();
   };
   const restyle = () => {
     arrive();
@@ -548,10 +586,12 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     document.removeEventListener("visibilitychange", wakeUp);
     window.clearTimeout(wake);
     window.clearTimeout(moving);
+    window.clearTimeout(skyWake);
     cancelAnimationFrame(frame);
     cancelAnimationFrame(turnFrame);
     observer?.disconnect();
     unsubscribe();
+    unfollowWeather();
     unwatch();
     scheme.removeEventListener("change", schedule);
   };

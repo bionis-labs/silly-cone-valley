@@ -143,6 +143,7 @@ export class Store {
   setCapabilities(capabilities: string[]) {
     this.capabilities = capabilities;
     this.changed();
+    if (this.weatherFollowers > 0) void this.refreshWeather();
   }
 
   can(capability: string) {

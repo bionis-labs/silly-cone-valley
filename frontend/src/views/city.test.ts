@@ -52,6 +52,10 @@ Object.assign(globalThis, {
 let slow = 0;
 const SLOW = FADE_OVER_MS + 1;
 performance.now = () => (clock += slow);
+Date.now = () => new Date(2026, 0, 1, 12, 0, 1).getTime();
+const SKY_WAIT = 599_000;
+const soon = () => [...timers.values()].filter((timer) => timer.due - clock < 60_000).length;
+const skyTimers = () => [...timers.values()].filter((timer) => timer.due - clock > SKY_WAIT - 60_000).length;
 let resized = () => {};
 (globalThis as any).ResizeObserver = class {
   constructor(run: () => void) {
@@ -81,7 +85,7 @@ const wire = {
 
 const busier = { ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.map(([path, size]) => [path, size, 4000]) }] };
 
-async function city(start = wire) {
+async function city(start = wire, store = new Store()) {
   let answer = start;
   page.reset({ "/api/v1/snapshot/city-file": () => ({ status: 200, body: {} }), "/api/v1/snapshot/city": () => ({ status: 200, body: answer }) });
   made.length = 0;
@@ -90,7 +94,7 @@ async function city(start = wire) {
   const { mountCity } = await import("./city.ts");
   const host = new TestElement("div", page.fake);
   page.body.append(host);
-  const leave = mountCity(host as unknown as HTMLElement, new Store(), "p");
+  const leave = mountCity(host as unknown as HTMLElement, store, "p");
   await page.settle();
   const shown = host.querySelector("canvas") as unknown as Recorded & { box: unknown };
   const still = made.find((canvas) => canvas !== (shown as unknown))!;
@@ -349,7 +353,7 @@ function assertStopped(town: Awaited<ReturnType<typeof city>>) {
   const before = town.paints().length;
   pass(200);
   assert.equal(town.paints().length, before);
-  assert.equal(timers.size, 0);
+  assert.equal(soon(), 0);
 }
 
 async function arrived() {
@@ -648,3 +652,100 @@ for (const motionOff of [false, true]) {
     reduced = false;
   });
 }
+
+const hamlet = { ...wire, roots: [{ ...wire.roots[0], files: [["a.go", 100, 0]] }] };
+
+async function under(kind: string | null, motionOff = false) {
+  reduced = motionOff;
+  Object.assign(page.fake, { hidden: false });
+  const store = new Store();
+  store.weather = { set: kind !== null, place: kind === null ? "" : "Testville", outside: kind === null ? null : { kind, temp_c: 8, place: "Testville" } };
+  const town = await city(hamlet, store);
+  pass(200);
+  return { ...town, store, leave: () => (town.leave(), Object.assign(page.fake, { hidden: true }), (reduced = false)) };
+}
+
+const frameCount = (town: Town) => {
+  const before = town.shown.calls.filter((call) => call.name === "clearRect").length;
+  pass(1000);
+  return town.shown.calls.filter((call) => call.name === "clearRect").length - before;
+};
+
+test("with no weather place set only the sky's next step is waited for", async () => {
+  const town = await under(null);
+  assert.equal(frameCount(town), 0);
+  assert.equal(frames.size, 0);
+  assert.deepEqual([...timers.values()].map((timer) => Math.round((timer.due - clock) / 1000)), [598]);
+  assert.equal((town.store as unknown as { weatherTimer?: number }).weatherTimer, undefined);
+  town.leave();
+  assert.equal(timers.size, 0);
+});
+
+test("rain, snow and cloud shadows keep the frames coming at no more than 30 a second", async () => {
+  for (const kind of ["rain", "storm", "snow", "cloudy"]) {
+    const town = await under(kind);
+    const count = frameCount(town);
+    assert.ok(count >= 15 && count <= 31, `${kind} ${count}`);
+    hide();
+    pass(48);
+    assert.equal(skyTimers(), 0, kind);
+    assert.equal(frameCount(town), 0, kind);
+    town.leave();
+  }
+});
+
+test("clear sky, fog, and any weather with motion off are drawn still", async () => {
+  for (const [kind, motionOff] of [["clear", false], ["fog", false], ["rain", true], ["snow", true]] as const) {
+    const town = await under(kind, motionOff);
+    assert.equal(frameCount(town), 0, kind);
+    assert.equal(frames.size, 0, kind);
+    assert.equal(skyTimers(), 1, kind);
+    town.leave();
+  }
+});
+
+test("the sky's timer stops with the list and comes back with the map", async () => {
+  const town = await under(null);
+  button(town, "Show the list").click();
+  assert.equal(skyTimers(), 0);
+  button(town, "Show the map").click();
+  assert.equal(skyTimers(), 1);
+  town.leave();
+});
+
+test("the sky lies under the city's picture and takes its next colours when the step comes", async () => {
+  const town = await under(null);
+  const names = () => town.lastPicture().map((call) => call.name);
+  assert.ok(names().indexOf("createLinearGradient") >= 0 && names().indexOf("createLinearGradient") < names().indexOf("drawImage"));
+  const before = town.shown.calls.length;
+  pass(SKY_WAIT + 100);
+  assert.ok(town.shown.calls.length > before);
+  assert.equal(skyTimers(), 1);
+  town.leave();
+});
+
+test("new weather repaints the map, and snow repaints the roofs", async () => {
+  const town = await under("clear");
+  const before = town.paints().length;
+  town.store.weather = { set: true, place: "Testville", outside: { kind: "snow", temp_c: -2, place: "Testville" } };
+  (town.store as unknown as { changed: () => void }).changed();
+  pass(200);
+  assert.equal(town.paints().length, before + 1);
+  town.leave();
+});
+
+test("weather is asked for once the engine says it has it, also on a page that opened first", async () => {
+  Object.assign(page.fake, { hidden: false });
+  const store = new Store();
+  const town = await city(hamlet, store);
+  const asked = () => page.calls.filter((call) => call.path.startsWith("/api/v1/snapshot/weather")).length;
+  assert.equal(asked(), 0);
+  store.setCapabilities(["snapshot.weather"]);
+  await page.settle();
+  assert.equal(asked(), 1);
+  town.leave();
+  store.setCapabilities(["snapshot.weather"]);
+  await page.settle();
+  assert.equal(asked(), 1);
+  Object.assign(page.fake, { hidden: true });
+});

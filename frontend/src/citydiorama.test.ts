@@ -419,3 +419,34 @@ test("by night a one-box tree is as dark as the shaded side of a full one", asyn
   assert.ok(trees.length > 0);
   assert.ok(trees.every((style) => brightness(style) <= brightness(lighten(darken(palette.leaf, 0.4), 0.26))), trees.join(" "));
 });
+
+const filled = async (options: { night?: boolean; rough?: boolean; snow?: boolean }, colour: string) => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { airOf } = await import("./cityair.ts");
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const city = layoutCity(wire());
+  let style = "";
+  let count = 0;
+  const context = new Proxy(fakeContext().context, {
+    get: (target, name) => (name === "fill" ? () => void (style === colour && (count += 1)) : Reflect.get(target, name)),
+    set: (target, name, value) => (name === "fillStyle" && (style = String(value)), Reflect.set(target, name, value)),
+  });
+  const air = airOf(options.snow ? { kind: "snow", drift: 0, flash: false } : null, 0, false);
+  renderCity(context, { city, layout: layoutOf(city, 1200, 800, { ...fitCamera(city), k: 3 }), palette: readPalette({ getPropertyValue: () => "" }, options.night ?? false), ratio: 2, lit: [], hover: null, selected: null, cars: [], rough: options.rough, air });
+  return count;
+};
+
+test("towers carry plain boards by day and dark ones by night, and none in a rough picture", async () => {
+  assert.ok((await filled({}, "#f6f0e2")) > 0);
+  assert.equal(await filled({}, "#0b0e1d"), 0);
+  assert.ok((await filled({ night: true }, "#0b0e1d")) > 0);
+  assert.equal(await filled({ rough: true }, "#f6f0e2"), 0);
+});
+
+test("snow lies on the roofs, also in a rough picture", async () => {
+  const snow = lighten("#eef3fb", 0.24);
+  assert.equal(await filled({}, snow), 0);
+  assert.ok((await filled({ snow: true }, snow)) > 90);
+  assert.ok((await filled({ snow: true, rough: true }, snow)) > 90);
+});

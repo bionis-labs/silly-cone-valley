@@ -1,9 +1,12 @@
+import { signFace, signsOf, type Air } from "./cityair.ts";
+import { drawAir, drawSign, signBox, type SignBox } from "./cityairdraw.ts";
 import { behind, itemsOf, orderOf, PROP_HEIGHT, type Box, type Item } from "./citydepth.ts";
 import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
 import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
 import { hash32, mixed, shapeOf, type Prop, type Tone } from "./cityshape.ts";
 import { darken, lighten, mix } from "./colour.ts";
+import { visible } from "./format.ts";
 import { drawPixelText, textHeight, textWidth } from "./pixeltext.ts";
 
 export type Palette = {
@@ -29,11 +32,12 @@ export type Face = { points: [number, number][] };
 export type Pick = { building: number; faces: Face[]; depth: number };
 export type Visible = { index: number; x0: number; y0: number; x1: number; y1: number };
 export type Frame = { picks: Pick[]; visible: Visible[]; quarter: number };
-export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean };
+export type Scene = { city: City; layout: CityLayout; palette: Palette; ratio: number; lit: Lit[]; hover: number | null; selected: number | null; cars: Car[]; rough?: boolean; air?: Air };
 
 const FACADES = ["#8d7fb0", "#b57a66", "#7291b8", "#c2a184", "#6fa59b", "#a56f8a", "#8c93a8", "#d0b487"];
 const CROWDED_PROPS = 2000;
 const CLOSE_ZOOM = 2;
+const SNOW_DEPTH = 0.35;
 
 export const shareLit = (churn: number): number => (churn <= 0 ? 5 : Math.min(88, 14 + Math.round(Math.log2(1 + churn) * 7.5)));
 
@@ -272,6 +276,12 @@ function levelOf(scale: number): 0 | 1 | 2 {
   return scale < 1.4 ? 0 : scale < 1.9 ? 1 : 2;
 }
 
+function signOf(g: Geo, scene: Scene, building: Building): SignBox | null {
+  if (scene.rough || !signsOf(scene.city).includes(building.id)) return null;
+  const face = signFace(shapeOf(building), g.s, g.c);
+  return face === null ? null : signBox(g.px, g.ratio, face, visible(building.name));
+}
+
 function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: Item, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
   const { palette } = scene;
   const colours = coloursOf(palette, item.building);
@@ -290,7 +300,10 @@ function paintItem(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, item: It
       const tri = colours[part.tone];
       const windows = part.windows && !scene.rough && (level === 2 || palette.night) ? shareLit(item.building.churn) : null;
       drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z0, part.z1, { tri, stroke, windows, lit, window: palette.window, seed: shape.seed });
+      if (scene.air?.snowy) drawBox(ctx, g, part.x0, part.y0, part.x1, part.y1, part.z1, part.z1 + SNOW_DEPTH, { tri: triOf(palette.night ? "#9fabc9" : "#eef3fb", palette.night), stroke: false, windows: null, lit: false, window: palette.window, seed: 0 });
     }
+    const sign = signOf(g, scene, item.building);
+    if (sign !== null) drawSign(ctx, sign, g.ratio, palette.night, shape.seed);
     return;
   }
   const prop = item.prop!;
@@ -423,6 +436,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     }
     ctx.restore();
   }
+  if (scene.air !== undefined) drawAir(ctx, city, layout, palette.night, scene.air);
   drawLabels(ctx, g, scene);
   for (const entry of scene.lit) {
     const b = city.buildings[entry.building];
@@ -479,6 +493,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
   const { city, palette } = scene;
   const taken: { left: number; right: number; top: number; bottom: number }[] = [];
   const room = LABEL_SCALE * 2;
+  const signs = signsOf(city).flatMap((id) => signOf(g, scene, city.buildings[id]) ?? []);
   for (const district of city.districts) {
     if (district.depth > 1 || district.files === 0 || taken.length >= 30) continue;
     const r = district.rect;
@@ -489,7 +504,11 @@ function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
     if (width < span * 1.6 + 24) continue;
     const front = corners.reduce((best, p) => (p[1] > best[1] ? p : best), corners[0]);
     const x = Math.round(front[0]);
-    const y = Math.round(front[1] + 11);
+    let y = Math.round(front[1] + 11);
+    const half = textHeight(LABEL_SCALE) / 2 + room;
+    for (const sign of [...signs].sort((a, b) => a.top - b.top)) {
+      if (x - span / 2 - room < sign.left + sign.wide && x + span / 2 + room > sign.left && y - half < sign.top + sign.tall && y + half > sign.top) y = Math.ceil(sign.top + sign.tall + half);
+    }
     if (x < 0 || x > g.w || y < 0 || y > g.h) continue;
     const box = { left: x - span / 2 - room, right: x + span / 2 + room, top: y - textHeight(LABEL_SCALE) / 2 - room, bottom: y + textHeight(LABEL_SCALE) / 2 + room };
     if (taken.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) continue;

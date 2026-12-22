@@ -32,7 +32,7 @@ const CLOUD_SHAPES: readonly (readonly [number, number][])[] = [
 const CLOUD_LEVELS = [1.1, 2.4, 3.6, 1.8, 3.0];
 const BOLT: readonly [number, number][] = [[0, 0], [-1, 2], [1, 4], [-1, 6], [0, 8]];
 
-const grey = (colour: string, kind: WeatherKind | null): string => {
+export const grey = (colour: string, kind: WeatherKind | null): string => {
   const entry = kind === null ? undefined : GREY[kind];
   return entry === undefined ? colour : mix(colour, entry[0], entry[1]);
 };
