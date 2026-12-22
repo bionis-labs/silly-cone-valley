@@ -43,6 +43,9 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   let busy = false;
   let closed = false;
   let seenRevision = store.editRevision;
+  let seenEpoch = store.epoch;
+  let shownTier = "default";
+  let shownModelName = "";
   let latest = 0;
 
   const loading = h("p", { class: "hint", role: "status" }, "Reading this persona's settings.");
@@ -235,22 +238,46 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     paintNotes();
   }
 
+  function adopt(next: PersonaDetail, overwrite = false) {
+    latest++;
+    const replaced = overwrite || detail === null || detail.runtime !== next.runtime;
+    detail = next;
+    paintOptions();
+    const nextTier = choiceOfModel(next.model_tier, next.model_name);
+    const nextName = next.model_name ?? "";
+    if (replaced || tier.value === shownTier) tier.value = nextTier;
+    if (replaced || modelName.value === shownModelName) modelName.value = nextName;
+    shownTier = nextTier;
+    shownModelName = nextName;
+    onTier(next.model_tier, next.model_name ?? null);
+  }
+
+  function refresh() {
+    if (!busy && !closed && (store.editRevision !== seenRevision || store.epoch !== seenEpoch)) void load(true);
+  }
+
+  function settle(focus: HTMLElement) {
+    busy = false;
+    paint();
+    focus.focus({ preventScroll: true });
+    refresh();
+  }
+
   async function load(announceIt: boolean) {
     const mine = ++latest;
+    seenRevision = store.editRevision;
+    seenEpoch = store.epoch;
     retry.hidden = true;
     loadProblem.hidden = true;
     try {
       const fresh = await fetchPersona(personaId);
       if (closed || mine !== latest) return;
-      detail = fresh;
-      paintOptions();
-      tier.value = choiceOfModel(fresh.model_tier, fresh.model_name);
-      modelName.value = fresh.model_name ?? "";
-      onTier(fresh.model_tier, fresh.model_name ?? null);
+      const changed = detail !== null && JSON.stringify(detail) !== JSON.stringify(fresh);
+      adopt(fresh);
       loading.hidden = true;
       body.hidden = false;
       paint();
-      if (announceIt) announce(`The settings of ${name()} changed.`);
+      if (announceIt && changed) announce(`The settings of ${name()} changed.`);
     } catch (error) {
       if (closed || mine !== latest) return;
       if (isSessionEnded(error)) return onEnded(error);
@@ -273,11 +300,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     try {
       const saved = await setPersonaModel(personaId, chosen);
       if (closed) return;
-      detail = saved;
-      paintOptions();
-      tier.value = choiceOfModel(saved.model_tier, saved.model_name);
-      modelName.value = saved.model_name ?? "";
-      onTier(saved.model_tier, saved.model_name ?? null);
+      adopt(saved, true);
       tierStatus.textContent = tierSavedText(name(), saved.model);
       toast(tierStatus.textContent);
       tierStatus.textContent = "";
@@ -290,9 +313,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
       if (picked === "named") focus = modelName;
       else tier.value = choiceOfModel(detail.model_tier, detail.model_name);
     }
-    busy = false;
-    paint();
-    focus.focus({ preventScroll: true });
+    settle(focus);
   }
 
   async function saveRuntime() {
@@ -302,8 +323,9 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     runtimeProblem.hidden = true;
     paint();
     try {
-      detail = await setPersonaRuntime(personaId, wanted);
+      const saved = await setPersonaRuntime(personaId, wanted);
       if (closed) return;
+      adopt(saved);
       toast(`${name()} runs on ${runtimeLabel(wanted)} from the next run.`);
     } catch (error) {
       if (closed) return;
@@ -311,9 +333,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
       runtimeProblem.textContent = planFailure(error, messageOf);
       runtimeProblem.hidden = false;
     }
-    busy = false;
-    paint();
-    runtime.focus({ preventScroll: true });
+    settle(runtime);
   }
 
   async function saveChrome() {
@@ -323,18 +343,17 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     chromeProblem.hidden = true;
     paint();
     try {
-      detail = await setPersonaChrome(personaId, wanted);
+      const saved = await setPersonaChrome(personaId, wanted);
       if (closed) return;
-      toast(chromeSavedText(name(), detail.chrome));
+      adopt(saved);
+      toast(chromeSavedText(name(), saved));
     } catch (error) {
       if (closed) return;
       if (isSessionEnded(error)) return onEnded(error);
       chromeProblem.textContent = planFailure(error, messageOf);
       chromeProblem.hidden = false;
     }
-    busy = false;
-    paint();
-    chrome.focus({ preventScroll: true });
+    settle(chrome);
   }
 
   async function saveSetup() {
@@ -345,9 +364,10 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     setupStatus.textContent = "Saving.";
     paint();
     try {
-      detail = await setPersonaSetup(personaId, wanted);
+      const saved = await setPersonaSetup(personaId, wanted);
       if (closed) return;
-      setupStatus.textContent = setupSavedText(name(), detail.own_setup);
+      adopt(saved);
+      setupStatus.textContent = setupSavedText(name(), saved.own_setup);
       toast(setupStatus.textContent);
       setupStatus.textContent = "";
     } catch (error) {
@@ -357,9 +377,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
       setupProblem.textContent = planFailure(error, messageOf);
       setupProblem.hidden = false;
     }
-    busy = false;
-    paint();
-    setup.focus({ preventScroll: true });
+    settle(setup);
   }
 
   async function saveNotes() {
@@ -370,9 +388,10 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     notesStatus.textContent = "Saving.";
     paint();
     try {
-      detail = await setPersonaMemory(personaId, wanted);
+      const saved = await setPersonaMemory(personaId, wanted);
       if (closed) return;
-      notesStatus.textContent = notesSavedText(name(), detail.notes_enabled);
+      adopt(saved);
+      notesStatus.textContent = notesSavedText(name(), saved.notes_enabled);
       toast(notesStatus.textContent);
       notesStatus.textContent = "";
     } catch (error) {
@@ -382,9 +401,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
       notesProblem.textContent = planFailure(error, messageOf);
       notesProblem.hidden = false;
     }
-    busy = false;
-    paint();
-    notes.focus({ preventScroll: true });
+    settle(notes);
   }
 
   async function saveProposals() {
@@ -395,9 +412,10 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     notesStatus.textContent = "Saving.";
     paint();
     try {
-      detail = await setPersonaNoteProposals(personaId, wanted);
+      const saved = await setPersonaNoteProposals(personaId, wanted);
       if (closed) return;
-      notesStatus.textContent = proposalsSavedText(name(), detail.notes_proposals);
+      adopt(saved);
+      notesStatus.textContent = proposalsSavedText(name(), saved.notes_proposals);
       toast(notesStatus.textContent);
       notesStatus.textContent = "";
     } catch (error) {
@@ -407,9 +425,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
       notesProblem.textContent = planFailure(error, messageOf);
       notesProblem.hidden = false;
     }
-    busy = false;
-    paint();
-    proposals.focus({ preventScroll: true });
+    settle(proposals);
   }
 
   tier.addEventListener("change", () => {
@@ -438,15 +454,8 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     render(current) {
       persona = current;
       skills.render(current);
-      if (detail !== null) {
-        paint();
-        if (!busy && store.editRevision !== seenRevision) {
-          seenRevision = store.editRevision;
-          void load(true);
-        }
-      } else {
-        seenRevision = store.editRevision;
-      }
+      if (detail !== null) paint();
+      refresh();
     },
     setSettings(next) {
       settings = next;

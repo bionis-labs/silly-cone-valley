@@ -104,3 +104,19 @@ export function installPage() {
   };
   return page;
 }
+
+export function holdAnswer(match: string): () => Promise<void> {
+  const real = globalThis.fetch;
+  let release = () => {};
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).includes(match)) return real(input, init);
+    globalThis.fetch = real;
+    const answer = await real(input, init);
+    await new Promise<void>((resolve) => (release = resolve));
+    return answer;
+  };
+  return async () => {
+    release();
+    for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 1));
+  };
+}

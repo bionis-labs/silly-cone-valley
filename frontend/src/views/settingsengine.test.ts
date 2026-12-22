@@ -6,7 +6,7 @@ import { Store } from "../store.ts";
 import { boardOf, deskOf, noLane, okClaude } from "../testing/floorkit.ts";
 import { engineSettings, notifySnapshot } from "../testing/settingskit.ts";
 import { memoryPrefs } from "../testing/prefskit.ts";
-import { installPage } from "../testing/pageenv.ts";
+import { holdAnswer, installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { mountSettings } from "./settings.ts";
 
@@ -233,7 +233,7 @@ test("Use my Chrome is an on and off choice that sends the chrome key on Save an
   engine.find("button").find((node) => node.getAttribute("id") === "settings-live-chrome-save")!.fire("click");
   await page.settle();
 
-  assert.equal(region.textContent, "Use my Chrome is on from now on. No restart needed.");
+  assert.equal(region.textContent, "Use my Chrome is on from each persona's next run.");
   const reset = sectionOf(host, "settings-engine").find("button").find((node) => node.getAttribute("id") === "settings-live-chrome-reset")!;
   assert.equal(reset.getAttribute("aria-label"), "Reset use my Chrome");
   server.answer = { entries: engineSettings.entries };
@@ -449,4 +449,117 @@ test("Save is the primary button of a live setting and its field, Save and Reset
   assert.equal(save.parent!.className, "actions");
   assert.equal(save.parent!.parent!.className, "live-setting");
   assert.deepEqual(save.parent!.children.map((node) => (node as TestElement).getAttribute("id")), ["settings-live-model_fast", "settings-live-model_fast-save", "settings-live-model_fast-reset"]);
+});
+
+const at = "2026-12-03T10:00:00Z";
+const changedKey = (store: Store, key: string, seq = 1) => store.ingest({ seq, type: "settings.changed", v: 1, at, data: { key, from: null, to: "x" } } as never);
+const withValue = (key: string, value: string, from = engineSettings) => ({ entries: from.entries.map((entry) => (entry.key === key ? { ...entry, value, input: value, source: "settings" as const } : entry)) });
+const settingsReads = () => page.calls.filter((call) => call.path === "/api/v1/snapshot/settings").length;
+const liveField = (host: TestElement, key: string) => sectionOf(host, "settings-engine").byId(`settings-live-${key}`) as unknown as TestElement & { value: string; disabled: boolean };
+const resync = (store: Store) => store.load(deskOf([], server.lane, server.runtime), null, { board: boardOf([]), usage: {} as never, goals: [] });
+const live = async () => {
+  const opened = open();
+  opened.store.setCapabilities(["settings.set"]);
+  await page.settle();
+  return opened;
+};
+
+test("a setting changed in another window shows on an open Settings screen, whichever live key it is", async () => {
+  for (const [key, value] of [["chrome", "on"], ["model_fast", "claude-haiku-4-5"]]) {
+    const { host, store } = await live();
+    server.settings = () => ({ status: 200, body: withValue(key, value) });
+    const before = settingsReads();
+    changedKey(store, key);
+    await page.settle();
+
+    assert.equal(liveField(host, key).value, value);
+    assert.equal((liveField(host, `${key}-reset`)).disabled, false);
+    assert.match(factsOf(sectionOf(host, "settings-engine"))[engineSettings.entries.find((entry) => entry.key === key)!.label], /Saved here/);
+    assert.equal(settingsReads(), before + 1);
+  }
+});
+
+test("after a resync an open Settings screen reads the live settings again, once", async () => {
+  const { host, store } = await live();
+  server.settings = () => ({ status: 200, body: withValue("chrome", "on") });
+  const before = settingsReads();
+  resync(store);
+  await page.settle();
+
+  assert.equal(liveField(host, "chrome").value, "on");
+  assert.equal(settingsReads(), before + 1);
+});
+
+test("a reread keeps a typed value, a picked value and the keyboard focus", async () => {
+  const { host, store } = await live();
+  const typed = liveField(host, "model_fast");
+  typed.value = "claude-haiku-4-5";
+  typed.fire("input");
+  const picked = liveField(host, "breakers");
+  picked.value = "off";
+  picked.fire("change");
+  typed.focus();
+  server.settings = () => ({ status: 200, body: withValue("chrome", "on") });
+  changedKey(store, "chrome");
+  await page.settle();
+
+  assert.equal(liveField(host, "model_fast").value, "claude-haiku-4-5");
+  assert.equal(liveField(host, "breakers").value, "off");
+  assert.equal(liveField(host, "chrome").value, "on");
+  assert.equal(fake.activeElement, liveField(host, "model_fast"));
+});
+
+test("a reread that was out when a save answered does not put the old value back", async () => {
+  const { host, store } = await live();
+  const releaseRead = holdAnswer("snapshot/settings");
+  changedKey(store, "model_fast");
+  const field = liveField(host, "chrome");
+  field.value = "on";
+  field.fire("change");
+  server.answer = withValue("chrome", "on");
+  server.settings = () => ({ status: 200, body: withValue("chrome", "on") });
+  liveField(host, "chrome-save").fire("click");
+  await page.settle();
+  await releaseRead();
+
+  assert.equal(liveField(host, "chrome").value, "on");
+  assert.equal(liveField(host, "chrome-save").disabled, true);
+});
+
+test("a change that lands while a save is out is read once the save ends", async () => {
+  const { host, store } = await live();
+  const field = liveField(host, "chrome");
+  field.value = "on";
+  field.fire("change");
+  server.answer = withValue("chrome", "on");
+  const releaseSave = holdAnswer("/api/v1/commands");
+  liveField(host, "chrome-save").fire("click");
+  await page.settle();
+  server.settings = () => ({ status: 200, body: withValue("model_fast", "sonnet", withValue("chrome", "on")) });
+  changedKey(store, "model_fast");
+  await page.settle();
+  await releaseSave();
+
+  assert.equal(liveField(host, "model_fast").value, "sonnet");
+  assert.equal(liveField(host, "chrome").value, "on");
+});
+
+test("opened before the capabilities arrive, the live controls enable when they do", async () => {
+  const { host, store } = open();
+  await page.settle();
+  assert.equal(liveField(host, "chrome").disabled, true);
+  store.setCapabilities(["settings.set"]);
+
+  assert.equal(liveField(host, "chrome").disabled, false);
+  assert.equal(liveField(host, "model_fast").disabled, false);
+});
+
+test("a failed reread keeps the screen and says so", async () => {
+  const { host, store } = await live();
+  server.settings = () => ({ status: 500, body: { error: { code: "internal", message: "no" } } });
+  changedKey(store, "chrome");
+  await page.settle();
+
+  assert.equal(liveField(host, "chrome").value, "off");
+  assert.ok(button(host, "Try again") && !button(host, "Try again")!.hidden);
 });

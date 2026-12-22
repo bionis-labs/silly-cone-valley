@@ -129,3 +129,15 @@ test("without the capability the Phones section stays hidden and nothing is aske
   assert.equal(page.calls.some((call) => call.path.includes("/snapshot/phones")), false);
   screen.stop();
 });
+
+test("the phone's settings follow a change made in another window", async () => {
+  const { screen, node, store } = open();
+  store.subscribe(screen.render);
+  await page.settle();
+  page.answers["/api/v1/snapshot/settings"] = () => ({ status: 200, body: { entries: engineSettings.entries.map((entry) => (entry.key === "chrome" ? { ...entry, value: "on", input: "on", source: "settings" } : entry)) } });
+  store.ingest({ seq: 1, type: "settings.changed", v: 1, at: "2026-12-03T10:00:00Z", data: { key: "chrome", from: null, to: "on" } } as never);
+  await page.settle();
+
+  assert.equal((node.byId("settings-live-chrome") as unknown as { value: string }).value, "on");
+  screen.stop();
+});

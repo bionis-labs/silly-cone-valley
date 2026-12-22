@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { EngineSettings, Persona, PersonaDetail } from "../api.ts";
 import { Store } from "../store.ts";
 import { boardOf, deskOf } from "../testing/floorkit.ts";
-import { installPage } from "../testing/pageenv.ts";
+import { holdAnswer, installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { createPersonaSettings } from "./personasettings.ts";
 
@@ -425,7 +425,7 @@ test("choosing On, Off and Default sends persona.set_chrome with on, off and nul
   await page.settle();
   const select = part(root, "settings-chrome");
 
-  for (const [value, saved, said] of [["on", "on", "Dinesh uses your Chrome from their next run."], ["off", "off", "Dinesh stops using your Chrome from their next run."], ["", null, "Dinesh follows the default from their next run."]] as const) {
+  for (const [value, saved, said] of [["on", "on", "From the next run, Dinesh can use your Chrome."], ["off", "off", "From the next run, Dinesh works without your Chrome."], ["", null, "From the next run, Dinesh follows the default (off)."]] as const) {
     server.detail = detailOf(dinesh, { chrome: saved });
     select.value = value;
     select.fire("change");
@@ -495,5 +495,116 @@ test("a Chrome change from another window, for this persona or for everyone, rel
   await page.settle();
   assert.equal(labelsOf(root)[0][1], "Default (on)");
   assert.equal(part(root, "settings-chrome").value, "off");
+  editor.close();
+});
+
+const at = "2026-12-03T10:00:00Z";
+const chromeSet = (seq: number) => ({ seq, type: "persona.chrome_set", v: 1, at, data: { persona_id: "dinesh", chrome: "on" } }) as never;
+const everyoneSet = (seq: number) => ({ seq, type: "settings.changed", v: 1, at, data: { key: "chrome", from: "off", to: "on" } }) as never;
+const reads = () => page.calls.filter((call) => call.path.startsWith("/api/v1/snapshot/persona/")).length;
+const resync = (store: Store) => store.load(deskOf([]), null, { board: boardOf([]), usage: {} as never, goals: [] });
+const followed = async (persona: Persona = dinesh) => {
+  const opened = open(persona, { capabilities: chromeCapable });
+  await page.settle();
+  opened.store.subscribe(() => opened.editor.render(persona));
+  return { ...opened, select: part(opened.root, "settings-chrome") };
+};
+
+test("following the default says which default, from the engine's answer", async () => {
+  const { select, editor } = await followed();
+  server.detail = detailOf(dinesh, { chrome_everyone: true });
+  select.value = "";
+  select.fire("change");
+  await page.settle();
+  assert.equal(region.textContent, "From the next run, Dinesh follows the default (on).");
+  editor.close();
+});
+
+test("a read that was out when a save answered does not put the old value back", async () => {
+  const { store, select, editor } = await followed();
+  server.detail = detailOf(dinesh, { chrome: "on" });
+  const releaseRead = holdAnswer("snapshot/persona");
+  store.ingest(chromeSet(1));
+  server.detail = detailOf(dinesh, { chrome: "off" });
+  select.value = "off";
+  select.fire("change");
+  await page.settle();
+  await releaseRead();
+
+  assert.equal(select.value, "off");
+  assert.equal(select.disabled, false);
+  editor.close();
+});
+
+test("a change that lands while a save is out is read once the save ends, and only once", async () => {
+  const { store, select, root, editor } = await followed();
+  const releaseSave = holdAnswer("/api/v1/commands");
+  select.value = "";
+  select.fire("change");
+  await page.settle();
+  server.detail = detailOf(dinesh, { chrome_everyone: true });
+  store.ingest(everyoneSet(1));
+  const before = reads();
+  await releaseSave();
+
+  assert.equal(labelsOf(root)[0][1], "Default (on)");
+  assert.equal(reads(), before + 1);
+  editor.close();
+});
+
+test("a change that lands during the first read is not lost", async () => {
+  page.reset({ "/api/v1/snapshot/persona/": () => ({ status: 200, body: server.detail }) });
+  server.detail = detailOf(dinesh);
+  const store = new Store();
+  store.setPersonas([dinesh]);
+  store.setCapabilities(chromeCapable);
+  const releaseRead = holdAnswer("snapshot/persona");
+  const editor = createPersonaSettings(store, "dinesh", () => {});
+  editor.render(dinesh);
+  store.subscribe(() => editor.render(dinesh));
+  server.detail = detailOf(dinesh, { chrome: "on" });
+  store.ingest(chromeSet(1));
+  await page.settle();
+  await releaseRead();
+
+  assert.equal(part(editor.node as unknown as TestElement, "settings-chrome").value, "on");
+  editor.close();
+});
+
+test("after a resync an open persona page reads the engine's value again, once", async () => {
+  const { store, select, root, editor } = await followed();
+  server.detail = detailOf(dinesh, { chrome: "on", chrome_everyone: true });
+  const before = reads();
+  resync(store);
+  await page.settle();
+
+  assert.equal(select.value, "on");
+  assert.equal(labelsOf(root)[0][1], "Default (on)");
+  assert.equal(reads(), before + 1);
+  editor.close();
+});
+
+test("a reread keeps a model choice and name the owner has not saved", async () => {
+  const { store, select, root, editor } = await followed();
+  choose(root, "named");
+  part(root, "settings-model-name").value = "claude-opus-5";
+  part(root, "settings-model-name").fire("input");
+  server.detail = detailOf(dinesh, { chrome: "on" });
+  store.ingest(chromeSet(1));
+  await page.settle();
+
+  assert.equal(select.value, "on");
+  assert.equal(part(root, "settings-tier").value, "named");
+  assert.equal(part(root, "settings-model-name").value, "claude-opus-5");
+  assert.equal(part(root, "settings-tier-save").disabled, false);
+  editor.close();
+});
+
+test("a reread still follows a model the owner has not touched", async () => {
+  const { store, root, editor } = await followed();
+  server.detail = detailOf(dinesh, { model_tier: "deep" });
+  store.ingest(chromeSet(1));
+  await page.settle();
+  assert.equal(part(root, "settings-tier").value, "deep");
   editor.close();
 });

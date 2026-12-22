@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { RuntimeCheck, RuntimeState, Lane } from "./api.ts";
-import { autoApprovalText, liveSettingHint, liveValueProblem, movedEveryoneText, runtimeProgram, engineGroups, laneFacts, laneLine, notKnownYet, signInCovered } from "./settingsmodel.ts";
+import { autoApprovalText, liveSettingHint, liveResetText, liveSavedText, liveValueProblem, movedEveryoneText, runtimeProgram, engineGroups, laneFacts, laneLine, notKnownYet, signInCovered } from "./settingsmodel.ts";
 import { boardOf, deskOf, noLane, okClaude } from "./testing/floorkit.ts";
 import { engineSettings } from "./testing/settingskit.ts";
 
@@ -126,4 +126,12 @@ test("Use my Chrome takes on or off and carries no hint", () => {
   assert.equal(liveValueProblem("chrome", "off"), "");
   assert.equal(liveValueProblem("chrome", "maybe"), "Choose on or off.");
   assert.equal(liveSettingHint("chrome"), "");
+});
+
+test("Use my Chrome applies from each persona's next run, the other settings from now on", () => {
+  const entry = (key: string, label: string, value: string) => ({ group: "g", key, label, value, variable: "SCV_X", source: "settings" as const });
+  assert.equal(liveSavedText(entry("chrome", "Use my Chrome", "on")), "Use my Chrome is on from each persona's next run.");
+  assert.equal(liveSavedText(entry("chrome", "Use my Chrome", "off")), "Use my Chrome is off from each persona's next run.");
+  assert.equal(liveSavedText(entry("max_live", "Live runs at once", "4")), "Live runs at once is 4 from now on. No restart needed.");
+  assert.equal(liveResetText(entry("chrome", "Use my Chrome", "off")), "Use my Chrome is back to off, the app's default.");
 });

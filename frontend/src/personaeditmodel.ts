@@ -1,4 +1,4 @@
-import type { ChromeChoice, ModelOption, EffectiveModel, EngineSettings, ModelTier } from "./api.ts";
+import type { ModelOption, EffectiveModel, EngineSettings, ModelTier, PersonaDetail } from "./api.ts";
 import { factsOfRole } from "./profilemodel.ts";
 
 export type TierChoice = "default" | ModelTier | "named";
@@ -118,9 +118,9 @@ export const chromeChoices = (everyone: boolean): { value: "" | "on" | "off"; la
   { value: "off", label: "Off" },
 ];
 
-export const chromeSavedText = (name: string, chrome: ChromeChoice): string => {
-  if (chrome === null) return `${name} follows the default from their next run.`;
-  return chrome === "on" ? `${name} uses your Chrome from their next run.` : `${name} stops using your Chrome from their next run.`;
+export const chromeSavedText = (name: string, saved: Pick<PersonaDetail, "chrome" | "chrome_everyone">): string => {
+  if (saved.chrome === null) return `From the next run, ${name} follows the default (${saved.chrome_everyone ? "on" : "off"}).`;
+  return saved.chrome === "on" ? `From the next run, ${name} can use your Chrome.` : `From the next run, ${name} works without your Chrome.`;
 };
 
 export const noSetupCapability = "This engine cannot change whether a persona uses your Claude setup.";

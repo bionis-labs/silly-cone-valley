@@ -49,6 +49,7 @@ export class Store {
   metrics: Metrics | null = null;
   board: Board | null = null;
   editRevision = 0;
+  settingsRevision = 0;
   usage: Usage | null = null;
   weather: WeatherWire | null = null;
   github: GithubWire | null = null;
@@ -1171,8 +1172,9 @@ export class Store {
     if (event.type.startsWith("confirmation.")) return this.refreshConfirmationsSoon();
     if (event.type === "progress.set") return this.ingestProgress(event);
     if (event.type === "owner.look_set") return this.setOwnerLook(event.data.look);
-    if (event.type === "settings.changed" && event.data.key === "chrome") {
-      this.editRevision++;
+    if (event.type === "settings.changed") {
+      this.settingsRevision++;
+      if (event.data.key === "chrome") this.editRevision++;
       return this.changed();
     }
     this.ingestWork(event);

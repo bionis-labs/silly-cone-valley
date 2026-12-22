@@ -116,7 +116,8 @@ export const liveSettingHint = (key: string): string => (key === "breakers" ? "O
 export const movedEveryoneText = (runtime: string, moved: number): string =>
   moved === 0 ? `Everyone already uses ${runtimeLabel(runtime)}.` : `${moved} ${moved === 1 ? "person uses" : "people use"} ${runtimeLabel(runtime)} now.`;
 
-export const liveSavedText = (entry: EngineSetting): string => `${entry.label} is ${entry.value} from now on. No restart needed.`;
+export const liveSavedText = (entry: EngineSetting): string =>
+  entry.key === "chrome" ? `${entry.label} is ${entry.value} from each persona's next run.` : `${entry.label} is ${entry.value} from now on. No restart needed.`;
 
 export const liveResetText = (entry: EngineSetting): string =>
   `${entry.label} is back to ${entry.value}, ${entry.source === "environment" ? `from ${entry.variable}` : "the app's default"}.`;
