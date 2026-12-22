@@ -4,7 +4,7 @@ import { airMoves, airOf, skyColoursOf } from "../cityair.ts";
 import { drawSky } from "../cityairdraw.ts";
 import { blimpAt, blimpUnder, placeBlimp, workOf, type Blimp, type FlownGoal } from "../cityblimp.ts";
 import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
-import { anchorOf, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
+import { anchorOf, movedFrame, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
 import { carCount, carsAt, lanesOf } from "../citylife.ts";
 import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
 import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
@@ -222,7 +222,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       canvasContext.globalAlpha = 1;
     }
     canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-    renderOverlay(canvasContext, { ...base, cars: animates() && !stale && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [] }, built);
+    renderOverlay(canvasContext, { ...base, cars: animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [] }, stale ? movedFrame(built, drawnAt, layout) : built);
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];

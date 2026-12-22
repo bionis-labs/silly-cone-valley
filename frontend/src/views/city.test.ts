@@ -924,3 +924,21 @@ test("a running goal keeps the frames coming only with motion on and the map sho
   assert.equal(frames.size, 0);
   still.leave();
 });
+
+for (const zooms of [1, 4]) {
+  test(`cars stay while the picture is stale after ${zooms} zoom steps`, async () => {
+    dark = true;
+    const { shown, leave, lastPicture } = await moving();
+    for (let i = 1; i < zooms; i++) {
+      shown.fire("keydown", { key: "+" });
+      pass(400);
+    }
+    shown.fire("keydown", { key: "+" });
+    pass(48);
+    const calls = lastPicture();
+    assert.ok(copy(calls)[2] !== 1100, "the picture is stale");
+    assert.ok(calls.some((call) => call.name === "fill" && call.fill === "#fff3c4"));
+    leave();
+    dark = false;
+  });
+}

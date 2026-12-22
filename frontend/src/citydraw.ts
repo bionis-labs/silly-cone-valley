@@ -415,27 +415,41 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
 
 const CARS_OVER_CITY_BELOW = 2;
 const CAR_TALL_PX = 4;
+const HEADLIGHT_REACH = 9;
+const HIDDEN_CAR = 0.55;
 const CAR_RIM = "#141a2e";
 const CAR_PAINT = ["#d3342a", "#1b58c9", "#7a2fb0"];
 const TAXI = "#e8a300";
 const HEADLIGHT = "#fff3c4";
 const TAILLIGHT = "#ff5d6c";
 
-function drawCar(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, palette: Palette) {
+function drawBody(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, palette: Palette) {
   const tri = triOf(car.warm ? TAXI : CAR_PAINT[car.tone % CAR_PAINT.length], palette.night);
   const plain = { stroke: false, windows: null, lit: false, window: palette.window, seed: 0 };
   drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { ...plain, stroke: true, tri: triOf(CAR_RIM, false) });
   drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { ...plain, tri });
-  if (!palette.night) return;
+}
+
+function drawLights(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, glow: boolean) {
   const [dx, dy] = car.ahead;
   const end = (way: number) => g.px((car.x0 + car.x1) / 2 + (way * dx * (car.x1 - car.x0)) / 2, (car.y0 + car.y1) / 2 + (way * dy * (car.y1 - car.y0)) / 2, tall / 2);
-  for (const [way, radius, colour] of [[1, 9, rgba(HEADLIGHT, 0.28)], [1, 2.5, HEADLIGHT], [-1, 1.8, TAILLIGHT]] as const) {
+  for (const [way, radius, colour] of [[1, HEADLIGHT_REACH, rgba(HEADLIGHT, 0.28)], [1, 2.5, HEADLIGHT], [-1, 1.8, TAILLIGHT]] as const) {
+    if (!glow && radius === HEADLIGHT_REACH) continue;
     const [x, y] = end(way);
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, 2 * Math.PI);
     ctx.fillStyle = colour;
     ctx.fill();
   }
+}
+
+export function movedFrame(frame: Frame, from: CityLayout, to: CityLayout): Frame {
+  const grown = to.scale / from.scale;
+  const [x, y] = project(to, 0, 0, 0);
+  const [wasX, wasY] = project(from, 0, 0, 0);
+  const dx = x - wasX * grown;
+  const dy = y - wasY * grown;
+  return { ...frame, visible: frame.visible.map((entry) => ({ index: entry.index, x0: entry.x0 * grown + dx, y0: entry.y0 * grown + dy, x1: entry.x1 * grown + dx, y1: entry.y1 * grown + dy })) };
 }
 
 export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame: Frame) {
@@ -452,18 +466,25 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     const box: Box = { x0: car.x0, y0: car.y0, x1: car.x1, y1: car.y1, z0: 0, z1: tall };
     const [bx0, by0, bx1, by1] = pixelBounds(g, box);
     if (bx1 < 0 || bx0 > layout.w || by1 < 0 || by0 > layout.h) continue;
-    drawCar(ctx, g, car, tall, palette);
+    drawBody(ctx, g, car, tall, palette);
+    if (palette.night) drawLights(ctx, g, car, tall, true);
     if (overCity) continue;
+    const reach = palette.night ? HEADLIGHT_REACH + 1 : 1;
+    const [left, top, right, bottom] = [bx0 - reach, by0 - reach, bx1 + reach, by1 + reach];
     ctx.save();
     ctx.beginPath();
-    ctx.rect(bx0 - 1, by0 - 1, bx1 - bx0 + 2, by1 - by0 + 2);
+    ctx.rect(left, top, right - left, bottom - top);
     ctx.clip();
     for (const entry of frame.visible) {
-      if (entry.x1 < bx0 || entry.x0 > bx1 || entry.y1 < by0 || entry.y0 > by1) continue;
+      if (entry.x1 < left || entry.x0 > right || entry.y1 < top || entry.y0 > bottom) continue;
       const item = items[entry.index];
       if (behind(box, item.box, frame.quarter) < 0) paintItem(ctx, g, scene, item, level, litSet);
     }
     ctx.restore();
+    ctx.globalAlpha = HIDDEN_CAR;
+    drawBody(ctx, g, car, tall, { ...palette, night: false });
+    if (palette.night) drawLights(ctx, g, car, tall, false);
+    ctx.globalAlpha = 1;
   }
   const blimp = scene.blimp;
   if (blimp) {

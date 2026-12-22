@@ -518,3 +518,86 @@ test("far out a car is drawn over the city so that it is seen, and close up a ne
   assert.ok(near.scale >= 2, `${near.scale}`);
   assert.ok(near.clips > 0);
 });
+
+async function carPainting(night: boolean, k: number) {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = layoutCity(wire());
+  const layout = layoutOf(city, 1200, 800, { ...fitCamera(city), k });
+  const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, night), ratio: 2, lit: [], hover: null, selected: null, cars: [] as ReturnType<typeof carsAt>, rough: true };
+  const frame = renderCity(fakeContext().context, scene);
+  const log: { name: string; args: number[]; alpha: number; fill: unknown }[] = [];
+  const target: Record<string, unknown> = {};
+  const context = new Proxy(target, {
+    get: (_, name: string) => (name === "createRadialGradient" ? () => ({ addColorStop() {} }) : name in target ? target[name] : (...args: number[]) => void log.push({ name, args, alpha: Number(target.globalAlpha ?? 1), fill: target.fillStyle })),
+    set: (_, name: string, value) => ((target[name] = value), true),
+  }) as unknown as CanvasRenderingContext2D;
+  renderOverlay(context, { ...scene, cars: carsAt(city, 4, 3, layout.scale) }, frame);
+  return { log, scale: layout.scale };
+}
+
+test("close up, all a car paints lies inside what is painted again for the buildings in front of it", async () => {
+  const { log, scale } = await carPainting(true, 4);
+  assert.ok(scale >= 2, `${scale}`);
+  let painted: number[][] = [];
+  let repainted = 0;
+  for (const { name, args, alpha } of log) {
+    if (name === "moveTo" || name === "lineTo") painted.push([args[0], args[1], 0]);
+    if (name === "arc") painted.push([args[0], args[1], args[2]]);
+    if (name === "rect") {
+      const [left, top, wide, tall] = args;
+      for (const [x, y, r] of painted) assert.ok(x - r >= left && x + r <= left + wide && y - r >= top && y + r <= top + tall, `${x},${y} r${r} outside ${args}`);
+      repainted += 1;
+    }
+    if (name === "restore" || (name === "fill" && alpha < 1)) painted = [];
+    if (name === "rect") painted = [];
+  }
+  assert.ok(repainted > 0);
+});
+
+test("close up, a hidden car shows faintly through what hides it, and far out nothing is faint", async () => {
+  const faint = (log: Awaited<ReturnType<typeof carPainting>>["log"]) => log.filter((call) => call.name === "fill" && call.alpha < 1);
+  for (const night of [false, true]) {
+    const near = faint((await carPainting(night, 4)).log);
+    assert.ok(near.length > 0);
+    assert.ok(near.every((call) => call.alpha >= 0.25 && call.alpha <= 0.6));
+    const far = await carPainting(night, 0.2);
+    assert.ok(far.scale < 2, `${far.scale}`);
+    assert.equal(faint(far.log).length, 0);
+  }
+});
+
+test("a hidden car keeps its daytime paint at night, so that it still reads", async () => {
+  const paint = async (night: boolean) => (await carPainting(night, 4)).log.filter((call) => call.name === "fill" && call.alpha < 1 && call.fill !== "#fff3c4" && call.fill !== "#ff5d6c").map((call) => call.fill);
+  assert.deepEqual(await paint(true), await paint(false));
+});
+
+test("at night a hidden car keeps its two small lamps and loses the glow", async () => {
+  const { log } = await carPainting(true, 4);
+  const radii = log.filter((call) => call.name === "arc" && call.alpha < 1).map((call) => call.args[2]);
+  assert.ok(radii.length > 0);
+  assert.ok(radii.every((radius) => radius < 3), `${radii}`);
+  assert.equal((await carPainting(false, 4)).log.filter((call) => call.name === "arc").length, 0);
+});
+
+test("a picture moved for a new camera has its buildings where a fresh one puts them", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { movedFrame, readPalette, renderCity } = await import("./citydraw.ts");
+  const city = layoutCity(wire());
+  const palette = readPalette({ getPropertyValue: () => "" }, false);
+  const at = (k: number, x: number) => layoutOf(city, 1200, 800, { ...fitCamera(city), k, x: fitCamera(city).x + x });
+  const drawn = (layout: ReturnType<typeof at>) => renderCity(fakeContext().context, { city, layout, palette, ratio: 2, lit: [], hover: null, selected: null, cars: [], rough: true });
+  const was = at(3, 0);
+  const now = at(4.2, 5);
+  const moved = new Map(movedFrame(drawn(was), was, now).visible.map((entry) => [entry.index, entry]));
+  let compared = 0;
+  for (const fresh of drawn(now).visible) {
+    const entry = moved.get(fresh.index);
+    if (entry === undefined) continue;
+    compared += 1;
+    for (const side of ["x0", "y0", "x1", "y1"] as const) assert.ok(Math.abs(entry[side] - fresh[side]) <= 2, `${side} ${entry[side]} ${fresh[side]}`);
+  }
+  assert.ok(compared > 20, `${compared}`);
+});
