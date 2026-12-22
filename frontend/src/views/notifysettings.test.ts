@@ -258,3 +258,16 @@ test("Morning brief is a kind of its own, on by default, and turning it off is s
   await page.settle();
   assert.deepEqual(sent().at(-1), { type: "notify.set", payload: { disabled: ["github", "brief"], quiet: "" } });
 });
+
+test("Suggested goals and Notes to accept are kinds of their own, on by default, and turning them off is sent", async () => {
+  const { host } = open();
+  await page.settle();
+  for (const [kind, words] of [["suggestion", "Suggested goals"], ["note", "Notes to accept"]]) {
+    const label = host.find("label").find((node) => node.getAttribute("for") === `notify-kind-${kind}`)!;
+    assert.equal(label.textContent, words);
+    assert.equal(checked(input(host, `notify-kind-${kind}`)), true);
+    tick(input(host, `notify-kind-${kind}`), false);
+    await page.settle();
+  }
+  assert.deepEqual(sent().at(-1), { type: "notify.set", payload: { disabled: ["suggestion", "note"], quiet: "" } });
+});

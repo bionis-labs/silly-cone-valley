@@ -1,4 +1,4 @@
-import type { Approval, Board, RuntimeCheck, Desk, FirstRunState, Goal, HireNeed, Lane, Persona, Project, Room, Root, Run, Task, Usage } from "../api.ts";
+import type { Approval, Board, RuntimeCheck, Desk, FirstRunState, Goal, GoalSuggestion, HireNeed, Lane, NoteProposal, Persona, Project, Room, Root, Run, Task, Usage } from "../api.ts";
 import type { DoneMark, FloorInput } from "../floormodel.ts";
 import { goalsNeedingYou, noAutoApproval, tasksNeedingYou } from "../goalmodel.ts";
 import { defaultAutoApproval } from "../holdmodel.ts";
@@ -49,7 +49,7 @@ export const rootAt = (path: string, branch: string, id = "r"): Root => ({ id, k
 export const projectAt = (id: string, name: string, ...roots: Root[]): Project => ({ id, name, auto_approval: defaultAutoApproval, last_check: null, roots });
 export const boardOf = (tasks: Task[]): Board => ({ as_of_seq: 1, projects: [projectAt("p", "Demo", rootAt("/r", "main"))], tasks });
 
-export type World = { roster: Persona[]; runs: Run[]; tasks: Task[]; goals: Goal[]; rooms: Room[]; hires: HireNeed[]; lane: Lane | null; now: number; done: DoneMark[]; usage: Usage | null; progress: ProgressFacts };
+export type World = { roster: Persona[]; runs: Run[]; tasks: Task[]; goals: Goal[]; rooms: Room[]; hires: HireNeed[]; suggestions: GoalSuggestion[]; notes: NoteProposal[]; lane: Lane | null; now: number; done: DoneMark[]; usage: Usage | null; progress: ProgressFacts };
 
 export function inputOf(world: Partial<World> & { roster: Persona[] }): FloorInput {
   const runs = world.runs ?? [];
@@ -64,6 +64,8 @@ export function inputOf(world: Partial<World> & { roster: Persona[] }): FloorInp
     tasksWaiting: tasksNeedingYou(tasks),
     goalsWaiting: goalsNeedingYou(goals, tasks),
     hiresWaiting: world.hires ?? [],
+    suggestionsWaiting: (world.suggestions ?? []).map((suggestion) => ({ personaId: "erlich", suggestion })),
+    notesWaiting: world.notes ?? [],
     rooms: world.rooms ?? [],
     lane: world.lane ?? null,
     pack: showPack,
@@ -73,6 +75,10 @@ export function inputOf(world: Partial<World> & { roster: Persona[] }): FloorInp
     ...(world.progress ? { progress: world.progress } : {}),
   };
 }
+
+export const note = (id: string, personaId: string, extra: Partial<NoteProposal> = {}): NoteProposal => ({
+  id, persona_id: personaId, run_id: "r", title: `Note ${id}`, text: "t", state: "pending", proposed_at: "2026-12-01T12:00:00Z", decided_at: null, record_id: "", reason: "", ...extra,
+});
 
 export const room = (id: string, extra: Partial<Room> = {}): Room => ({
   id, state: "open", kind: "owner", task_id: "", other_task_id: "", goal_id: "", project_id: "", attempt: 0,

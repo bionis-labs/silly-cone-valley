@@ -841,3 +841,47 @@ test("a snoozed need whose words are blank is listed under the notification's se
   assert.equal(entry.label, entry.need.detail);
   assert.notEqual(entry.label, "");
 });
+
+const suggested = (id: string, brief: string, seq: number) => event("persona.goal_suggested", { persona_id: "erlich", suggestion_id: id, brief, from: "dinesh", project_id: "p" }, seq);
+const resolved = (id: string, seq: number) => event("persona.suggestion_resolved", { persona_id: "erlich", suggestion_id: id, outcome: "dismissed", goal_id: "" }, seq);
+const waitingSuggestions = (store: Store) => store.suggestionsWaiting.map(({ personaId, suggestion }) => `${personaId}:${suggestion.id}`);
+
+test("a suggested goal waits from its event until it is resolved, once however often the event arrives", () => {
+  const { store } = needy();
+  const before = store.waitingCount;
+
+  store.ingest(suggested("s1", "Add a logo", 2));
+  store.ingest(suggested("s2", "Write the post", 3));
+  store.ingest(suggested("s2", "Write the post", 4));
+
+  assert.deepEqual(waitingSuggestions(store), ["erlich:s1", "erlich:s2"]);
+  assert.deepEqual(store.suggestionsWaiting[0].suggestion, { id: "s1", brief: "Add a logo", at, from: "dinesh", project_id: "p" });
+  assert.equal(store.waitingCount, before + 2);
+
+  store.ingest(resolved("s1", 5));
+
+  assert.deepEqual(waitingSuggestions(store), ["erlich:s2"]);
+  store.ingest(resolved("s2", 6));
+  store.ingest(resolved("s2", 7));
+  assert.equal("suggestions" in store.personaOf("erlich")!, false);
+  assert.equal(store.waitingCount, before);
+});
+
+test("a pending note waits and a decided one does not, and a snoozed note or suggestion leaves the list and the count", () => {
+  const { store } = needy();
+  const before = store.waitingCount;
+  const note = { id: "n1", persona_id: "erlich", run_id: "r1", title: "Deploys on Friday", text: "x", state: "pending" as const, proposed_at: at, decided_at: null, record_id: "", reason: "" };
+  store.proposals = [note, { ...note, id: "n2", state: "accepted" }];
+  store.ingest(suggested("s1", "Add a logo", 2));
+
+  assert.deepEqual(store.notesWaiting.map(({ id }) => id), ["n1"]);
+  assert.equal(store.waitingCount, before + 2);
+
+  store.ingest(snoozed("note:n1"));
+  store.ingest(snoozed("suggestion:s1"));
+
+  assert.deepEqual(store.notesWaiting, []);
+  assert.deepEqual(store.suggestionsWaiting, []);
+  assert.equal(store.waitingCount, before);
+  assert.deepEqual(store.snoozedNeeds.map(({ need, label }) => [need.key, label]).sort(), [["note:n1", "Deploys on Friday"], ["suggestion:s1", "Add a logo"]]);
+});

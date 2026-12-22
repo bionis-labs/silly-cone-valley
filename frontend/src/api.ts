@@ -12,7 +12,7 @@ import type { PairingWire } from "./pairingmodel.ts";
 import { bulkPayload, payloadOf, type BulkProgress, type BulkResult, type BulkReview, type BulkScope, type GlobalSkills, type SkillDetail, type SkillInfo, type SkillPersona, type SkillRequest, type SkillReview, type SkillsSnapshot } from "./skillsmodel.ts";
 import type { Look } from "./voxel.js";
 
-export type Persona = { id: string; name: string; role: string; custom?: boolean; desk?: string | null; look?: Look; title?: string; props?: string[]; own_setup?: boolean; runtime?: string; going_home?: boolean; host_swap?: { old_host_role: string }; suggestions_waiting?: number; progress?: unknown };
+export type Persona = { id: string; name: string; role: string; custom?: boolean; desk?: string | null; look?: Look; title?: string; props?: string[]; own_setup?: boolean; runtime?: string; going_home?: boolean; host_swap?: { old_host_role: string }; suggestions?: GoalSuggestion[]; progress?: unknown };
 export type ModelTier = "fast" | "deep";
 export type ModelSource = "persona" | "role" | "default";
 export type EffectiveModel = { effective: string; source: ModelSource; setting: string };
@@ -174,6 +174,7 @@ export type Thread = {
   from_seq?: number;
 };
 export type GoalSuggestion = { id: string; brief: string; at: string | null; from?: string; project_id?: string };
+export type SuggestionWaiting = { personaId: string; suggestion: GoalSuggestion };
 export type Memory = {
   persona_id: string;
   notes: { id: string; title: string; text: string; saved_at: string }[];

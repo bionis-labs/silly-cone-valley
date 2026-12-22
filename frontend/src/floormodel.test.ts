@@ -7,7 +7,7 @@ import { clockTime } from "./format.ts";
 import { byAttention, deskHref, deskLine, deskName, deskParts, describeFloor, floorOf, floorSignature, stateWord, waitingText, type Desk, type FloorView } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
 import { Store } from "./store.ts";
-import { approval, boardOf, deskOf, goal, inputOf, noLane, run, task, team, type World, everySeat, spareSeats } from "./testing/floorkit.ts";
+import { approval, boardOf, deskOf, goal, inputOf, noLane, run, task, team, type World, everySeat, spareSeats, note } from "./testing/floorkit.ts";
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 
@@ -559,4 +559,23 @@ test("a person who is not working any more does not show an item as being done r
 
   const working = floor({ runs: [run("r1", "erlich")], tasks: [task("t1", { persona_id: "erlich", run_id: "r1", state: "active" })], progress: factsOf(list) });
   assert.deepEqual(states(working, "erlich"), ["done", "doing", "pending"]);
+});
+
+test("a suggested goal is a need of the host's desk, shown with its own words", () => {
+  const view = floor({ suggestions: [{ id: "s1", brief: "Add a logo\nand more", at: null }] });
+  const erlich = deskOfPersona(view, "erlich");
+
+  assert.deepEqual(erlich.needs, [{ key: "suggestion:s1", text: "Suggests a goal", href: "#/inbox", source: "app", about: "Add a logo" }]);
+  assert.equal(erlich.state.kind, "needs_you");
+  assert.deepEqual(view.you, []);
+  assert.equal(view.waiting, 1);
+});
+
+test("a waiting note sits on the owner's own figure and leaves its author's desk as it was", () => {
+  const view = floor({ notes: [note("n1", "dinesh", { title: "Deploys on Friday" })] });
+
+  assert.deepEqual(view.you, [{ key: "note:n1", text: "A note waits for you to accept", href: "#/inbox", source: "app", about: "Deploys on Friday" }]);
+  assert.equal(deskOfPersona(view, "dinesh").state.kind, "idle");
+  assert.deepEqual(deskOfPersona(view, "dinesh").needs, []);
+  assert.equal(view.waiting, 1);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import type { Board, Desk, Goal, Persona, Room } from "./api.ts";
+import type { Board, Desk, Goal, NoteProposals, Persona, Room } from "./api.ts";
 import { parseAskList } from "./askmodel.ts";
 import { parseConfirmationList } from "./confirmmodel.ts";
 import { confirmationNeedKey, inQuiet, minutesOfDay, needKeyOf, needKinds, needsOf, Notifier, noticeOf, parseQuiet, taskNeedKey, type Need, type NeedKind } from "./notifymodel.ts";
@@ -42,7 +42,7 @@ for (const scenario of scenarios) {
 }
 
 type Shown = { title: string; body: string; href: string };
-type WireCase = { name: string; desk: unknown; board: unknown; goals: { goals: unknown[] }; rooms: { rooms: unknown[] }; roster: { personas: unknown[] }; asks: unknown; confirmations: unknown; needs: string[]; notices: Record<string, Shown>; summary?: Shown };
+type WireCase = { name: string; desk: unknown; board: unknown; goals: { goals: unknown[] }; rooms: { rooms: unknown[] }; roster: { personas: unknown[] }; asks: unknown; confirmations: unknown; proposals?: NoteProposals; needs: string[]; notices: Record<string, Shown>; summary?: Shown };
 
 const wireFile = JSON.parse(readFileSync(new URL("../../domain/testdata/needs_wire.json", import.meta.url), "utf8")) as { secret: string; cases: WireCase[] };
 const wire = wireFile.cases;
@@ -59,6 +59,14 @@ for (const wireCase of wire) {
       assert.ok(!(notice.title + notice.body + notice.href).includes("SECRET"), need.key);
     }
     if (wireCase.summary !== undefined) assert.deepEqual(noticeOf(needs), wireCase.summary);
+  });
+}
+
+for (const wireCase of wire) {
+  test(`what the page counts as waiting is what notifies: ${wireCase.name}`, () => {
+    const store = new Store();
+    load(store, wireCase);
+    assert.equal(store.waitingCount, needsOf(store).filter((need) => need.kind !== "lane").length);
   });
 }
 
@@ -134,6 +142,7 @@ function load(store: Store, fixture: WireCase) {
   store.load(fixture.desk as Desk, null, { board: { projects: [], ...(fixture.board as object) } as Board, usage: {} as never, goals: fixture.goals.goals as Goal[], rooms: { as_of_seq: 0, rooms: fixture.rooms.rooms as Room[] } });
   store.asks = parseAskList(fixture.asks);
   store.confirmations = parseConfirmationList(fixture.confirmations);
+  store.proposals = fixture.proposals?.proposals ?? null;
 }
 
 test("the key of each kind of need is the engine's, built in one place for the notifier, the store and the views", () => {
@@ -144,6 +153,8 @@ test("the key of each kind of need is the engine's, built in one place for the n
   assert.equal(needKeyOf.task("t1"), "task:t1");
   assert.equal(needKeyOf.room("rm1"), "room:rm1");
   assert.equal(needKeyOf.hire("qa"), "hire:qa");
+  assert.equal(needKeyOf.suggestion("s1"), "suggestion:s1");
+  assert.equal(needKeyOf.note("n1"), "note:n1");
 });
 
 test("every key needsOf yields for the Inbox's own kinds is one needKeyOf builds", () => {

@@ -136,6 +136,7 @@ const shapes = {
 } as const;
 
 const optionalShapes = {
+  "persona.goal_suggested": { from: "string", project_id: "string" },
   "run.started": { skills: "skill_refs" },
   "run.init.validated": { note: "string" },
   "run.resumed": { note: "string" },

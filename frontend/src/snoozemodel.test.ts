@@ -56,9 +56,9 @@ test("the toast names the clock time, and the day when it is not today", () => {
   assert.equal(snoozedLine(new Date(2026, 11, 22, 9, 0).toISOString(), now), "Snoozed until tomorrow at 09:00.");
 });
 
-test("every need the engine can snooze is snoozable, and an amendment, a lane, a runtime, GitHub and news are not", () => {
-  for (const key of ["approval:a1", "confirmation:c1", "ask:q1", "goal:g1:plan", "goal:g1:plan_failed", "goal:g1:answered", "goal:g1:ship", "goal:g1:cancel_open", "task:t1", "room:rm1", "hire:qa"]) assert.equal(snoozable(key), true, key);
-  for (const key of ["goal:g1:amendment", "goal:g1", "goal:g1:tasks", "lane:usage_limit", "lane:login", "runtime:claude", "github:pr:1", "done:g1", "brief:2026-12-21", ""]) assert.equal(snoozable(key), false, key);
+test("every need the engine can snooze is snoozable, and a lane, a runtime, GitHub and news are not", () => {
+  for (const key of ["approval:a1", "confirmation:c1", "ask:q1", "goal:g1:plan", "goal:g1:plan_failed", "goal:g1:answered", "goal:g1:ship", "goal:g1:cancel_open", "goal:g1:amendment", "task:t1", "room:rm1", "hire:qa", "suggestion:s1", "note:n1"]) assert.equal(snoozable(key), true, key);
+  for (const key of ["goal:g1", "suggestion:", "note:", "goal:g1:tasks", "lane:usage_limit", "lane:login", "runtime:claude", "github:pr:1", "done:g1", "brief:2026-12-21", ""]) assert.equal(snoozable(key), false, key);
 });
 
 test("a refusal reads as the prefix, then the reason with a capital and one final period", () => {
@@ -74,6 +74,8 @@ test("a snooze button is named for its card, and for the kind of card when the c
   assert.equal(snoozeAriaLabel("confirmation:c1", "  "), "Snooze confirmation");
   assert.equal(snoozeAriaLabel("approval:a1", ""), "Snooze request");
   assert.equal(snoozeAriaLabel("hire:qa", ""), "Snooze hire");
+  assert.equal(snoozeAriaLabel("suggestion:s1", ""), "Snooze goal suggestion");
+  assert.equal(snoozeAriaLabel("note:n1", ""), "Snooze note");
   assert.equal(wakeAriaLabel("Ship the thing"), "Wake now: Ship the thing");
   assert.equal(wakeAriaLabel(""), "Wake now: item");
 });

@@ -5,7 +5,7 @@ import type { Goal, Lane, Persona, Room, Run, Task } from "./api.ts";
 import { byAttention, deskHref, deskLine, deskParts, describeFloor, DONE_MS, floorOf, floorSignature, type DoneMark, type StateKind } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
 import { Store } from "./store.ts";
-import { approval, boardOf, deskOf, goal, room, run, task, everySeat } from "./testing/floorkit.ts";
+import { approval, boardOf, deskOf, goal, room, run, task, everySeat, note } from "./testing/floorkit.ts";
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -96,7 +96,9 @@ function world(seed: number) {
     { paused: true, reason: "login", resumes_at: "2026-11-27T21:40:00Z", detail: "" },
   ] as Lane[]);
   const done: DoneMark[] = Array.from({ length: Math.floor(r() * 7) }, () => ({ taskId: chance(0.15) || tasks.length === 0 ? "ghost" : pick(tasks).id, at: Date.parse("2026-11-27T12:00:00Z") - Math.floor(r() * 90_000) + 10_000, cause: pick(["verified", "pushed"] as const) }));
-  return { personas, goals, tasks, runs, rooms, lane, done };
+  for (const persona of personas) if (persona.role === "host") persona.suggestions = Array.from({ length: Math.floor(r() * 3) }, (_, i) => ({ id: `${persona.id}-s${i}`, brief: `Idea ${i}`, at: null }));
+  const proposals = Array.from({ length: Math.floor(r() * 3) }, (_, i) => note(`n${i}`, pick(owners), { state: pick(["pending", "accepted"] as const) }));
+  return { personas, goals, tasks, runs, rooms, lane, done, proposals };
 }
 
 test("on 3,000 adversarial worlds every desk, need and seat agrees with an oracle written from the plan's tables", () => {
@@ -108,7 +110,9 @@ test("on 3,000 adversarial worlds every desk, need and seat agrees with an oracl
     const store = new Store();
     store.setPersonas(w.personas);
     store.load(deskOf(w.runs, w.lane), null, { board: boardOf(w.tasks), usage: {} as never, goals: w.goals, rooms: { as_of_seq: 1, rooms: w.rooms } });
+    store.proposals = w.proposals;
     const view = floorOf({
+      suggestionsWaiting: store.suggestionsWaiting, notesWaiting: store.notesWaiting,
       roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], cards: store.openCards, tasksWaiting: store.tasksWaiting,
       goalsWaiting: store.goalsWaiting, rooms: store.rooms ?? [], lane: store.desk?.lane ?? null, pack: showPack, now: NOW, done: w.done,
     });
@@ -121,6 +125,8 @@ test("on 3,000 adversarial worlds every desk, need and seat agrees with an oracl
       if (who !== undefined && onRoster.has(who)) owned.set(who, [...(owned.get(who) ?? []), { frozen }]);
       else you++;
     };
+    for (const p of roster) for (const _ of p.suggestions ?? []) own(host, false);
+    for (const _ of w.proposals.filter((proposal) => proposal.state === "pending")) you++;
     for (const c of store.openCards) own(c.run.persona_id, false);
     for (const t of store.tasksWaiting) own(t.persona_id, t.attention === "frozen");
     for (const _ of store.goalsWaiting) own(host, false);

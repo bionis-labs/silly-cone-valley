@@ -1,4 +1,4 @@
-import { fetchShares, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type Task, type Usage } from "./api.ts";
+import { fetchShares, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type SuggestionWaiting, type Task, type Usage } from "./api.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { PushView } from "./pushmodel.ts";
 import { sharedOfTask, type Share } from "./sharemodel.ts";
@@ -16,12 +16,13 @@ import { applyGoalEvent, firstLine, goalIdOf, goalsNeedingYou, tasksNeedingYou, 
 import { currentList, parseProgress, type Progress, type ProgressFacts } from "./progressmodel.ts";
 import { isLive, roomsNeedingYou } from "./roommodel.ts";
 import { Latest } from "./snapshot.ts";
-import { goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestions, withTitle } from "./teammodel.ts";
+import { goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestion, withTitle, withoutSuggestion } from "./teammodel.ts";
 import type { Look } from "./voxel.js";
 import type { SetupFacts } from "./firstrunmodel.ts";
 import { confirmationNeedKey, needKeyOf, needsOf, taskNeedKey, type Need as NotifyNeed } from "./notifymodel.ts";
 import { labelOfKey } from "./needlabel.ts";
 import { hides, nextWakeMs } from "./snoozemodel.ts";
+import { pendingOf } from "./proposalsmodel.ts";
 import { orderConfirmations, unconfirmedCards, type Confirmation, type ConfirmationList } from "./confirmmodel.ts";
 
 const REFRESH_MS = 120;
@@ -325,8 +326,24 @@ export class Store {
     return this.rawHiresWaiting.filter((hire) => !this.isSnoozed(needKeyOf.hire(hire.role)));
   }
 
+  private get rawSuggestionsWaiting(): SuggestionWaiting[] {
+    return this.roster.flatMap((persona) => (persona.suggestions ?? []).map((suggestion) => ({ personaId: persona.id, suggestion })));
+  }
+
+  get suggestionsWaiting(): SuggestionWaiting[] {
+    return this.rawSuggestionsWaiting.filter(({ suggestion }) => !this.isSnoozed(needKeyOf.suggestion(suggestion.id)));
+  }
+
+  private get rawNotesWaiting(): NoteProposal[] {
+    return pendingOf(this.proposals ?? []);
+  }
+
+  get notesWaiting(): NoteProposal[] {
+    return this.rawNotesWaiting.filter((proposal) => !this.isSnoozed(needKeyOf.note(proposal.id)));
+  }
+
   get waitingCount(): number {
-    return unconfirmedCards(this.openCards, this.openConfirmations).length + this.tasksWaiting.length + this.goalsWaiting.length + this.roomsWaiting.length + this.hiresWaiting.length + this.asksWaiting.length + this.openConfirmations.length;
+    return unconfirmedCards(this.openCards, this.openConfirmations).length + this.tasksWaiting.length + this.goalsWaiting.length + this.roomsWaiting.length + this.hiresWaiting.length + this.asksWaiting.length + this.openConfirmations.length + this.suggestionsWaiting.length + this.notesWaiting.length;
   }
 
   get openAsks(): Ask[] {
@@ -469,6 +486,8 @@ export class Store {
       tasksWaiting: this.rawTasksWaiting,
       roomsWaiting: this.rawRoomsWaiting,
       hiresWaiting: this.rawHiresWaiting,
+      suggestionsWaiting: this.rawSuggestionsWaiting,
+      notesWaiting: this.rawNotesWaiting,
       personaOf: (id) => this.personaOf(id),
       rooms: this.rooms,
       desk: null,
@@ -481,6 +500,8 @@ export class Store {
       tasks: this.rawTasksWaiting,
       rooms: this.rooms ?? [],
       hires: this.rawHiresWaiting,
+      suggestions: this.rawSuggestionsWaiting,
+      notes: this.rawNotesWaiting,
       nameOf: (id: string) => this.nameOf(id),
       taskById: (id: string) => this.taskById(id),
     };
@@ -1120,8 +1141,11 @@ export class Store {
       this.restyle(event.data.persona_id, (known) => waitingToHost(known, event.data.old_host_role));
     } else if (event.type === "persona.host_swap_dropped") {
       this.restyle(event.data.persona_id, (known) => waitingToHost(known, null));
-    } else if (event.type === "persona.goal_suggested" || event.type === "persona.suggestion_resolved") {
-      this.restyle(event.data.persona_id, (known) => withSuggestions(known, event.type === "persona.goal_suggested" ? 1 : -1));
+    } else if (event.type === "persona.goal_suggested") {
+      const { persona_id, suggestion_id: id, brief, from, project_id } = event.data;
+      this.restyle(persona_id, (known) => withSuggestion(known, { id, brief, at: event.at, from, project_id }));
+    } else if (event.type === "persona.suggestion_resolved") {
+      this.restyle(event.data.persona_id, (known) => withoutSuggestion(known, event.data.suggestion_id));
     }
   }
 

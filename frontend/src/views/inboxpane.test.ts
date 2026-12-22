@@ -84,7 +84,7 @@ function openNeedy() {
   return { host, store, fold };
 }
 
-test("every card the engine can snooze carries a Snooze button, and no other card, banner or amendment does", async () => {
+test("every card the engine can snooze carries a Snooze button, and no other card or banner does", async () => {
   const { host, store } = openNeedy();
 
   assert.deepEqual(await keysOffered(host), snoozableKeys(store).sort());

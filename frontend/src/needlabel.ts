@@ -1,10 +1,11 @@
-import type { Approval, Goal, HireNeed, Room, Run, Task } from "./api.ts";
+import type { Approval, Goal, GoalSuggestion, HireNeed, NoteProposal, Room, Run, SuggestionWaiting, Task } from "./api.ts";
 import { askLabel, type Ask } from "./askmodel.ts";
 import type { Confirmation } from "./confirmmodel.ts";
 import { visible, askTitle } from "./format.ts";
 import { goalTitle } from "./goalmodel.ts";
 import { hireTitle } from "./hiremodel.ts";
 import { needKeyOf, taskNeedKey } from "./notifymodel.ts";
+import { titleOf } from "./proposalsmodel.ts";
 
 export const goalLabel = (goal: Pick<Goal, "brief">): string => goalTitle(goal.brief);
 
@@ -18,6 +19,10 @@ export function taskLabel(task: Pick<Task, "id" | "title" | "attempts" | "attent
 
 export const hireLabel = hireTitle;
 
+export const suggestionLabel = (suggestion: Pick<GoalSuggestion, "brief">): string => goalTitle(suggestion.brief);
+
+export const noteLabel = titleOf;
+
 export const approvalLabel = (name: string, approval: Pick<Approval, "tool" | "input">): string => askTitle(name, approval.tool, approval.input);
 
 export const confirmationLabel = (confirmation: Pick<Confirmation, "text">): string => visible(confirmation.text).split("\n")[0];
@@ -30,6 +35,8 @@ export type LabelLists = {
   tasks: Task[];
   rooms: Room[];
   hires: HireNeed[];
+  suggestions: SuggestionWaiting[];
+  notes: NoteProposal[];
   nameOf: (personaId: string) => string;
   taskById: (taskId: string) => Task | undefined;
 };
@@ -66,5 +73,13 @@ export function labelOfKey(key: string, lists: LabelLists): string | undefined {
     return task !== undefined && taskNeedKey(task, lists.rooms) === key ? taskLabel(task, lists.rooms) : roomLabel(room);
   }
   if (kind === "hire") return hireLabel(id);
+  if (kind === "suggestion") {
+    const entry = lists.suggestions.find(({ suggestion }) => suggestion.id === id);
+    return entry === undefined ? undefined : suggestionLabel(entry.suggestion);
+  }
+  if (kind === "note") {
+    const proposal = lists.notes.find((candidate) => candidate.id === id);
+    return proposal === undefined ? undefined : noteLabel(proposal);
+  }
   return undefined;
 }

@@ -1,4 +1,4 @@
-import { ApiError, type Persona } from "./api.ts";
+import { ApiError, type GoalSuggestion, type Persona } from "./api.ts";
 import type { AnyEvent } from "./events.ts";
 import { deskSpots, showPack } from "./pack.ts";
 import { roleFacts } from "./profilemodel.ts";
@@ -99,10 +99,15 @@ export function goingHome(persona: Persona, on: boolean): Persona {
   return on ? { ...rest, going_home: true } : rest;
 }
 
-export function withSuggestions(persona: Persona, change: number): Persona {
-  const { suggestions_waiting: previous = 0, ...rest } = persona;
-  const count = Math.max(0, previous + change);
-  return count === 0 ? rest : { ...rest, suggestions_waiting: count };
+export function withSuggestion(persona: Persona, suggestion: GoalSuggestion): Persona {
+  const previous = persona.suggestions ?? [];
+  return previous.some((known) => known.id === suggestion.id) ? persona : { ...persona, suggestions: [...previous, suggestion] };
+}
+
+export function withoutSuggestion(persona: Persona, suggestionId: string): Persona {
+  const { suggestions: previous = [], ...rest } = persona;
+  const left = previous.filter((known) => known.id !== suggestionId);
+  return left.length === 0 ? rest : { ...rest, suggestions: left };
 }
 
 export function waitingToHost(persona: Persona, oldHostRole: string | null): Persona {
@@ -122,7 +127,7 @@ export function pendingOf(persona: Persona, roster: readonly Persona[]): Pending
   if (persona.host_swap !== undefined) {
     const host = roster.find((other) => other.role === "host");
     return {
-      text: host === undefined ? `${persona.name} becomes the host once the host is free.` : `${persona.name} takes over as host from ${host.name} once both are free.${(host.suggestions_waiting ?? 0) > 0 ? ` First accept or dismiss ${host.name}'s goal suggestions.` : ""}`,
+      text: host === undefined ? `${persona.name} becomes the host once the host is free.` : `${persona.name} takes over as host from ${host.name} once both are free.${(host.suggestions?.length ?? 0) > 0 ? ` First accept or dismiss ${host.name}'s goal suggestions.` : ""}`,
       cancel: `Cancel making ${persona.name} the host`,
       cancelled: `${persona.name} will not become the host.`,
     };

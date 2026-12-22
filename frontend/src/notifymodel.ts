@@ -5,7 +5,7 @@ import { standalone, unconfirmedCards, type Confirmation } from "./confirmmodel.
 import type { Store } from "./store.ts";
 import { hrefOf } from "./router.ts";
 
-export const needKinds = ["approval", "ask", "plan", "ship", "task", "room", "hire", "lane", "github", "done", "brief"] as const;
+export const needKinds = ["approval", "ask", "plan", "ship", "task", "room", "hire", "lane", "github", "done", "brief", "suggestion", "note"] as const;
 export type NeedKind = (typeof needKinds)[number];
 export type Need = { key: string; kind: NeedKind; detail: string; href: string };
 export type Notice = { title: string; body: string; href: string; keys?: string[] };
@@ -27,6 +27,8 @@ export const kindChoices: { kind: NeedKind; label: string }[] = [
   { kind: "github", label: "GitHub activity" },
   { kind: "done", label: "Goal updates" },
   { kind: "brief", label: "Morning brief" },
+  { kind: "suggestion", label: "Suggested goals" },
+  { kind: "note", label: "Notes to accept" },
 ];
 
 const titles: Record<NeedKind, string> = {
@@ -41,6 +43,8 @@ const titles: Record<NeedKind, string> = {
   github: "GitHub activity",
   done: "Goal update",
   brief: "Morning brief",
+  suggestion: "A suggested goal",
+  note: "A note to accept",
 };
 
 const counts: Record<NeedKind, [string, string]> = {
@@ -55,9 +59,11 @@ const counts: Record<NeedKind, [string, string]> = {
   github: ["update", "updates"],
   done: ["goal update", "goal updates"],
   brief: ["morning brief", "morning briefs"],
+  suggestion: ["suggested goal", "suggested goals"],
+  note: ["note", "notes"],
 };
 
-type Source = Pick<Store, "openCards" | "openConfirmations" | "tasksWaiting" | "goalsWaiting" | "roomsWaiting" | "hiresWaiting" | "asksWaiting" | "personaOf"> & {
+type Source = Pick<Store, "openCards" | "openConfirmations" | "tasksWaiting" | "goalsWaiting" | "roomsWaiting" | "hiresWaiting" | "asksWaiting" | "suggestionsWaiting" | "notesWaiting" | "personaOf"> & {
   rooms: Room[] | null;
   desk: { lane: Lane } | null;
   blockedRuntimes?: string[];
@@ -78,6 +84,8 @@ export const needKeyOf = {
   task: (taskId: string): string => `task:${taskId}`,
   room: (roomId: string): string => `room:${roomId}`,
   hire: (role: string): string => `hire:${role}`,
+  suggestion: (suggestionId: string): string => `suggestion:${suggestionId}`,
+  note: (proposalId: string): string => `note:${proposalId}`,
 };
 
 export const taskNeedKey = (task: Pick<Task, "id" | "attempts" | "attention" | "waiting_needs_you">, rooms: readonly Room[]): string => {
@@ -130,6 +138,11 @@ export function needsOf(source: Source): Need[] {
   }
   for (const room of source.roomsWaiting) needs.push({ key: needKeyOf.room(room.id), kind: "room", detail: warRoom, href: hrefOf.room(room.id) });
   for (const hire of source.hiresWaiting) needs.push({ key: needKeyOf.hire(hire.role), kind: "hire", detail: "Waiting tasks need someone to be hired.", href: hrefOf.inbox });
+  for (const { suggestion } of source.suggestionsWaiting) needs.push({ key: needKeyOf.suggestion(suggestion.id), kind: "suggestion", detail: "The host suggests a goal.", href: hrefOf.inbox });
+  for (const proposal of source.notesWaiting) {
+    const name = nameOf(proposal.persona_id);
+    needs.push({ key: needKeyOf.note(proposal.id), kind: "note", detail: name === "" ? "A note waits for you to accept." : `${name} has a note for you to accept.`, href: hrefOf.inbox });
+  }
   for (const kind of source.blockedRuntimes ?? []) needs.push({ key: `runtime:${kind}`, kind: "lane", detail: blockedRuntimeNeed(kind), href: hrefOf.settings });
   const lane = source.desk?.lane;
   if (lane?.paused && lane.reason === "usage_limit") needs.push({ key: "lane:usage_limit", kind: "lane", detail: "Work is paused at the usage limit.", href: hrefOf.usage });

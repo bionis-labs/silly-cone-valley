@@ -35,6 +35,7 @@ export const snoozableKeys = (store: Store): string[] => [
   "goal:g3:plan",
   "goal:g4:answered",
   "goal:g5:cancel_open",
+  "goal:g6:amendment",
   "task:t1",
   "room:rm1",
   "hire:builder",

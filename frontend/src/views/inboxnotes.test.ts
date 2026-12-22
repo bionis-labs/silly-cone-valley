@@ -63,12 +63,12 @@ test("with no proposals the section is hidden and the Inbox still says nothing n
   stop();
 });
 
-test("a waiting note stops the Inbox from saying nothing needs you, but it is not counted as a need", () => {
+test("a waiting note stops the Inbox from saying nothing needs you, and it is counted as a need", () => {
   const { root, store, stop } = openInbox([proposal("a")]);
 
   assert.equal(root.find("div").find((node) => node.className.includes("empty-state"))!.hidden, true);
-  assert.equal(store.waitingCount, 0, "a note is not one of the needs the notifications and the Floor count");
-  assert.equal(store.attentionCount, 0);
+  assert.equal(store.waitingCount, 1);
+  assert.equal(store.attentionCount, 1);
   stop();
 });
 

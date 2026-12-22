@@ -48,22 +48,9 @@ test("the pending line names the change, and its Cancel button's name starts wit
 });
 
 test("a swap held by the host's goal suggestions says what the owner has to do first", () => {
-  const swap = pendingOf({ ...celeste, host_swap: { old_host_role: "pm" } }, [{ ...erlich, suggestions_waiting: 2 }, dinesh]);
+  const swap = pendingOf({ ...celeste, host_swap: { old_host_role: "pm" } }, [{ ...erlich, suggestions: [{ id: "s1", brief: "Add a logo", at: null }] }, dinesh]);
 
   assert.equal(swap?.text, "Celeste takes over as host from Erlich once both are free. First accept or dismiss Erlich's goal suggestions.");
-});
-
-test("the store counts the host's goal suggestions from the events and forgets the count at zero", () => {
-  const { store } = storeWith();
-
-  store.ingest(event("persona.goal_suggested", { persona_id: "erlich", suggestion_id: "s1", brief: "Add a logo" }));
-  store.ingest(event("persona.goal_suggested", { persona_id: "erlich", suggestion_id: "s2", brief: "Write the post" }));
-  assert.equal(store.personaOf("erlich")?.suggestions_waiting, 2);
-
-  store.ingest(event("persona.suggestion_resolved", { persona_id: "erlich", suggestion_id: "s1", outcome: "dismissed", goal_id: "" }));
-  store.ingest(event("persona.suggestion_resolved", { persona_id: "erlich", suggestion_id: "s2", outcome: "accepted", goal_id: "g" }));
-  store.ingest(event("persona.suggestion_resolved", { persona_id: "erlich", suggestion_id: "s2", outcome: "accepted", goal_id: "g" }));
-  assert.equal("suggestions_waiting" in store.personaOf("erlich")!, false);
 });
 
 test("the engine applying or refusing a change that waited is said once, and nothing else is", () => {

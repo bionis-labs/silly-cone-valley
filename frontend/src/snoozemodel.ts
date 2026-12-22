@@ -32,7 +32,7 @@ export function snoozedLine(untilIso: string, now: Date): string {
   return `Snoozed until ${tomorrow ? "tomorrow at " : ""}${time}.`;
 }
 
-const snoozableKey = /^(?:(?:approval|confirmation|ask|task|room|hire):.+|goal:.+:(?:plan|plan_failed|answered|ship|cancel_open))$/;
+const snoozableKey = /^(?:(?:approval|confirmation|ask|task|room|hire|suggestion|note):.+|goal:.+:(?:plan|plan_failed|answered|ship|cancel_open|amendment))$/;
 
 export const snoozable = (key: string): boolean => snoozableKey.test(key);
 
@@ -42,7 +42,7 @@ export function refusalLine(prefix: string, reason: string): string {
   return `${prefix}.${sentence}`;
 }
 
-const kindWords: Record<string, string> = { approval: "request", confirmation: "confirmation", ask: "question", goal: "goal", task: "task", room: "war room", hire: "hire" };
+const kindWords: Record<string, string> = { approval: "request", confirmation: "confirmation", ask: "question", goal: "goal", task: "task", room: "war room", hire: "hire", suggestion: "goal suggestion", note: "note" };
 
 export function snoozeAriaLabel(key: string, about: string): string {
   const named = about.trim();

@@ -38,7 +38,6 @@ const sent = () => page.commands().map((call) => JSON.parse(call.body) as { type
 
 test("a need the engine cannot snooze gets no button, and one it can gets a button named Snooze", () => {
   page.reset({});
-  assert.equal(snoozeButton("goal:g1:amendment", { now: () => noon, place: "test", about: () => "" }), null);
   assert.equal(snoozeButton("lane:usage_limit", { now: () => noon, place: "test", about: () => "" }), null);
 
   const { trigger } = mount("approval:a1");

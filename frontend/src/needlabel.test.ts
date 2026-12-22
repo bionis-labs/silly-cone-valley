@@ -48,11 +48,13 @@ test("a key nothing in the lists answers to has no name", () => {
     tasks: [],
     rooms: [],
     hires: [],
+    suggestions: [],
+    notes: [],
     nameOf: () => "",
     taskById: () => undefined,
   };
 
-  for (const key of ["approval:a1", "confirmation:c1", "ask:q1", "goal:g1:ship", "task:t1", "room:r1", "runtime:claude", ""]) assert.equal(labelOfKey(key, lists), undefined, key);
+  for (const key of ["approval:a1", "confirmation:c1", "ask:q1", "goal:g1:ship", "task:t1", "room:r1", "suggestion:s1", "note:n1", "runtime:claude", ""]) assert.equal(labelOfKey(key, lists), undefined, key);
   store.stopSnoozeTimer();
 });
 
