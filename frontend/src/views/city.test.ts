@@ -1688,3 +1688,91 @@ test("no face is drawn over a reader's face", async () => {
   assert.equal(readers.length, names.length);
   for (const [left, top, size] of faces) for (const [, x, y, w, h] of readers) assert.ok(!(left < x + w && left + size > x && top < y + h && top + size > y), `face ${[left, top, size]} over a reader ${[x, y]}`);
 });
+
+test("with two reviewers no one is named or drawn as the inspector", async () => {
+  const town = await onSite({ phase: "checking" }, "live", true);
+  Object.assign(town.store, { board: { as_of_seq: 2, projects: [], tasks: [{ id: "t1", project_id: "p", state: "verifying", run_id: "r1" }] } });
+  town.store.setPersonas([...town.store.roster, { id: "j", name: "Jared", role: "reviewer" } as never]);
+  pass(100);
+  const cells = town.host.find("td").map((cell) => cell.textContent);
+  assert.ok(cells.includes("Being checked"), cells.join("|"));
+  assert.equal(town.faces().length, 1);
+  assert.ok(!town.lastPicture().some((call) => call.fill === "#dfe6ff"), "no inspector's card");
+  town.leave();
+});
+
+test("a face card's pointer passes behind a reader's face, never over it", async () => {
+  const kept = { image: (globalThis as { Image?: unknown }).Image, create: page.fake.createElement };
+  Object.assign(globalThis, { Image: class { complete = true; naturalWidth = 24; width = 24; height = 24; onload = null; src = ""; } });
+  page.fake.createElement = (tag: string) => Object.assign(kept.create(tag), tag === "canvas" ? { toDataURL: () => "data:image/png;base64,x" } : {});
+  const pair = { ...wire, roots: [{ ...wire.roots[0], files: [["a.go", 100, 0], ["r.go", 100, 0]] }] };
+  const store = new Store();
+  store.setCapabilities(["snapshot.city_work"]);
+  store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }] as never);
+  Object.assign(store, {
+    desk: { runs: [{ id: "r1", persona_id: "d", state: "live" }] },
+    board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] },
+    activityMarks: [{ runId: "r1", at: Date.now(), parts: [{ kind: "app", text: "Reading " }, { kind: "model", text: "r.go" }] }],
+  });
+  Object.assign(page.fake, { hidden: false });
+  reduced = true;
+  workAnswer = workOn("a", sited("a.go", { change: "deleted" }));
+  const town = await city(pair as typeof wire, store);
+  pass(200);
+  const picture = town.lastPicture();
+  const reader = picture.findIndex((call) => call.name === "drawImage" && call.args.length === 5);
+  const card = picture.findLastIndex((call) => call.name === "roundRect");
+  town.leave();
+  Object.assign(globalThis, { Image: kept.image });
+  page.fake.createElement = kept.create;
+  Object.assign(page.fake, { hidden: true });
+  reduced = false;
+  workAnswer = { status: 200, body: { project: "p", roots: [] } };
+  assert.ok(card >= 0 && reader > card, `reader ${reader}, last card ${card}`);
+});
+
+test("far out, one person's faces for one task do not crowd each other", async () => {
+  const many = { ...wire, roots: [{ ...wire.roots[0], files: Array.from({ length: 2500 }, (_, i) => [`d${i % 3}/f${String(i).padStart(4, "0")}.go`, 40_000, 0]) }] };
+  Object.assign(page.fake, { hidden: false });
+  reduced = true;
+  workAnswer = workOn("a", ...Array.from({ length: 40 }, (_, i) => sited(`d0/f${String(i * 3).padStart(4, "0")}.go`)));
+  const store = new Store();
+  store.setCapabilities(["snapshot.city_work"]);
+  store.setPersonas([{ id: "d", name: "Dinesh" }] as never);
+  const town = await city(many as typeof wire, store);
+  pass(200);
+  const faces = town.lastPicture().filter((call) => call.name === "roundRect" && call.args[4] === 4).map((call) => call.args as number[]);
+  town.leave();
+  Object.assign(page.fake, { hidden: true });
+  reduced = false;
+  workAnswer = { status: 200, body: { project: "p", roots: [] } };
+  const [size] = [faces[0][2]];
+  const step = size + 8;
+  assert.ok(faces.length > 1, `${faces.length}`);
+  for (const [i, [x, y]] of faces.entries()) for (const [other, z] of faces.slice(i + 1)) assert.ok(Math.hypot(x - other, y - z) > 2 * step, `faces at ${[x, y]} and ${[other, z]}`);
+});
+
+test("a new city forgets the old one's faces before it is painted", async () => {
+  const town = await onSite({}, "live", true);
+  const [[left, top, size]] = town.faces();
+  workAnswer = workOn("a");
+  page.fireWindow("focus");
+  await page.settle();
+  pass(3100);
+  await page.settle();
+  pass(48);
+  workAnswer = workOn("a", sited("a.go"));
+  page.fireWindow("focus");
+  await page.settle();
+  pass(3100);
+  await page.settle();
+  pass(48);
+  assert.equal(town.faces().length, 1);
+  workAnswer = workOn("a");
+  page.fireWindow("focus");
+  pass(3100);
+  await page.settle();
+  town.shown.fire("pointermove", { ...pointer(0), clientX: left + size / 2, clientY: top + size / 2 });
+  assert.equal(town.shown.getAttribute("data-hand"), null);
+  town.leave();
+});

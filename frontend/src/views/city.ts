@@ -14,7 +14,6 @@ import { buildingRows, inspectorOf, leadSite, siteLine, sitePeople, type CityWor
 import { followCityWork, needsRescan } from "../citywork.ts";
 import { h } from "../dom.ts";
 import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
-import { reviewerOf } from "../floormodel.ts";
 import { skyDueIn } from "../floorsky.ts";
 import { tintOf } from "../floortint.ts";
 import { conditionsOf, outsideOf } from "../floorweather.ts";
@@ -128,12 +127,17 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   const lookFor = (personaId: string) => lookOfPersona(showPack, store.bustOf(personaId));
 
+  const soleReviewer = (): string => {
+    const reviewers = store.roster.filter((persona) => persona.role === "reviewer");
+    return reviewers.length === 1 ? reviewers[0].id : "";
+  };
+
   const facts = (): SiteFacts => ({
     live: (taskId) => {
       const run = store.runById(store.taskById(taskId)?.run_id ?? "");
       return run !== undefined && isActive(run);
     },
-    reviewer: reviewerOf(store.roster)?.id ?? "",
+    reviewer: soleReviewer(),
     verifying: (taskId) => store.taskById(taskId)?.state === "verifying",
     outfit: (personaId) => lookFor(personaId).shirt,
   });
@@ -308,13 +312,13 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const cars = animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [];
     renderOverlay(canvasContext, { ...base, cars: stale ? cars.filter(onPicture) : cars }, stale ? movedFrame(built, drawnAt, layout) : built);
     const readers: Area[] = [];
+    const reading: [HTMLImageElement, number, number][] = [];
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];
       if (image === null || !image.complete || image.naturalWidth === 0) continue;
       const [x, y] = anchorOf(layout, building);
-      canvasContext.imageSmoothingEnabled = false;
-      canvasContext.drawImage(image, Math.round(x) - 12, Math.round(y) - 46, 24, 24);
+      reading.push([image, Math.round(x) - 12, Math.round(y) - 46]);
       readers.push({ left: Math.round(x) - 12, top: Math.round(y) - 46, right: Math.round(x) + 12, bottom: Math.round(y) - 22 });
     }
     const headSize = faceSize(at.scale);
@@ -326,6 +330,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     });
     faces = placeFaces(wants, headSize, readers, isFar(at.lift));
     drawFaces(canvasContext, faces, bustOfFace, size.ratio);
+    canvasContext.imageSmoothingEnabled = false;
+    for (const [image, left, top] of reading) canvasContext.drawImage(image, left, top, 24, 24);
     onBlimp();
     placePopup();
   }

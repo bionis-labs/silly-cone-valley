@@ -1027,3 +1027,119 @@ test("the far flag is big enough to be found", async () => {
   renderCity(watched, { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans: planned(city) });
   assert.ok(Math.max(...flag) - Math.min(...flag) >= 14, `${flag}`);
 });
+
+async function armClips(city: ReturnType<typeof layoutCity>, quarter: number) {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const { footprint } = city.buildings.find((building) => building.sites.length > 0)!;
+  const layout = layoutOf(city, 1200, 800, { ...fitCamera(city, quarter), k: 1, x: footprint.x, y: footprint.y });
+  const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans: planned(city), swing: null };
+  const frame = renderCity(fakeContext().context, scene);
+  const clips: [number, number][][] = [];
+  let path: [number, number][] = [];
+  const { context } = fakeContext();
+  const watched = new Proxy(context, {
+    get: (target, name) => {
+      if (name === "beginPath") return () => void (path = []);
+      if (name === "moveTo" || name === "lineTo") return (x: number, y: number) => void path.push([x, y]);
+      if (name === "clip") return (rule?: string) => void (rule === "evenodd" && clips.push(path));
+      return Reflect.get(target, name);
+    },
+  });
+  renderOverlay(watched, scene, frame);
+  return { clips, layout };
+}
+
+test("a tower standing behind a crane never clips its arm, one standing in front does", async () => {
+  const { project } = await import("./citycamera.ts");
+  const city = layoutCity(wire([["a.go", 100, 0], ["b.go", 600_000, 0]]), [worksite("a.go")]);
+  const middle = (path: string) => {
+    const { footprint: f } = city.buildings.find((b) => b.path === path)!;
+    return [f.x + f.w / 2, f.y + f.d / 2] as const;
+  };
+  const seen = new Set<boolean>();
+  for (const quarter of [0, 1, 2, 3]) {
+    const { clips, layout } = await armClips(city, quarter);
+    const nearer = project(layout, ...middle("b.go"), 0)[1] > project(layout, ...middle("a.go"), 0)[1];
+    seen.add(nearer);
+    if (!nearer) assert.equal(clips.length, 0, `quarter ${quarter}: ${clips.length} clips`);
+    else if (clips.length > 0) seen.add(true);
+  }
+  assert.equal(seen.size, 2);
+});
+
+test("the arm is clipped by what a nearer tower really fills, not by the box around it", async () => {
+  const { project } = await import("./citycamera.ts");
+  let tried = 0;
+  for (let n = 0; n < 40; n++) {
+    const city = layoutCity(wire([["a.go", 100, 0], [`b${n}.go`, 600_000, 0]]), [worksite("a.go")]);
+    const tower = city.buildings.find((b) => b.path !== "a.go")!;
+    const { x, y, w, d } = tower.footprint;
+    const { parts, top } = shapeOf(tower);
+    const corners: [number, number][] = [[x + 0.1, y + 0.1], [x + w - 0.1, y + 0.1], [x + w - 0.1, y + d - 0.1], [x + 0.1, y + d - 0.1]];
+    if (parts.some((part) => part.z1 > top - 3 && corners.some(([cx, cy]) => cx >= part.x0 && cx <= part.x1 && cy >= part.y0 && cy <= part.y1))) continue;
+    for (const quarter of [0, 1, 2, 3]) {
+      const { clips, layout } = await armClips(city, quarter);
+      if (clips.length === 0) continue;
+      tried++;
+      const spots = corners.map(([cx, cy]) => project(layout, cx, cy, top));
+      assert.ok(spots.some(([px, py]) => !clips.some((clip) => inPolygon(clip, px, py))), `tower ${n} at quarter ${quarter}`);
+    }
+  }
+  assert.ok(tried > 0);
+});
+
+test("the crane's mast stands in the city picture, under the arm", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const city = layoutCity(wire(), [worksite("app/d0/f0.go")]);
+  const { footprint } = city.buildings.find((b) => b.sites.length > 0)!;
+  const layout = layoutOf(city, 1200, 800, { ...fitCamera(city), k: 6, x: footprint.x, y: footprint.y });
+  const strokes = new Set<string>();
+  const { context } = fakeContext();
+  const watched = new Proxy(context, { set: (target, name, value) => (name === "strokeStyle" && strokes.add(String(value)), Reflect.set(target, name, value)) });
+  renderCity(watched, { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans: planned(city) });
+  assert.ok(strokes.has("#d68a00"));
+});
+
+test("a van parked behind its building is drawn before it, one in front after it", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const { parkingOf } = await import("./citysitedraw.ts");
+  const seen = new Set<boolean>();
+  for (const [path] of files()) {
+    if (seen.size === 2) break;
+    const city = layoutCity(wire(), [worksite(`${path.slice(0, path.lastIndexOf("/"))}/new-${path.slice(path.lastIndexOf("/") + 1)}`, { change: "added" })]);
+    const b = city.buildings.find((building) => building.sites.length > 0)!;
+    for (const quarter of [0, 1, 2, 3]) {
+      const layout = layoutOf(city, 1200, 800, { ...fitCamera(city, quarter), k: 6, x: b.footprint.x, y: b.footprint.y });
+      const parked = parkingOf(layout, b);
+      if (parked === null) continue;
+      const front = parked.side.nx * layout.s + parked.side.ny * layout.c > 1e-6;
+      if (seen.has(front)) continue;
+      const events: string[] = [];
+      const { context } = fakeContext();
+      const watched = new Proxy(context, { set: (target, name, value) => ((name === "fillStyle" || name === "strokeStyle") && events.push(String(value)), Reflect.set(target, name, value)) });
+      renderCity(watched, { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans: planned(city) });
+      const van = events.indexOf(lighten("#123456", 0.24));
+      const frame = events.indexOf(lighten("#d9d3c6", 0.24));
+      if (van < 0 || frame < 0) continue;
+      assert.equal(van > frame, front, `${path} at quarter ${quarter}`);
+      seen.add(front);
+    }
+  }
+  assert.equal(seen.size, 2);
+});
+
+function inPolygon(poly: readonly [number, number][], x: number, y: number): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
