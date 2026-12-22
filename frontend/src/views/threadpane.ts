@@ -26,11 +26,12 @@ import { pixelIcon } from "./ui.ts";
 import { createChips, heldFor, release, saved } from "./givefiles.ts";
 import { createAttach } from "./attach.ts";
 import { messageOf as withItems } from "../dropmodel.ts";
-import { createComposer, followScroll, holdCountdown, holdPosition, holdStopButton, liveReply, plainButton as button, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
+import { createComposer, followScroll, holdCountdown, holdPosition, holdStopButton, liveReply, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
 import { approvedAutomatically, heldUntil, holdTransitions } from "../holdmodel.ts";
 import { conversationFrom, sitePrefs, startConversationAfter } from "../prefs.ts";
 import { runtimeBlocked } from "../runtimemodel.ts";
 import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, showOlderLabel, suggestionsKey, threadSignature, willQueue, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
+import { suggestionBody, suggestionTitle } from "./suggestioncards.ts";
 
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
@@ -354,31 +355,8 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   }
 
   function suggestionCard(g: GoalSuggestion, who: string): HTMLElement {
-    const projects = store.board?.projects ?? [];
-    const select = h("select", { id: `suggestion-project-${g.id}`, "aria-label": "Project for this goal" }, h("option", { value: "" }, "Choose a project"), ...projects.map((p) => h("option", { value: p.id }, p.name)));
-    select.value = chosen.get(g.id) ?? projects.find((p) => p.id === g.project_id)?.id ?? "";
-    const start = button("Start goal", `suggestion-start-${g.id}`, () => void answer(g.id, true, select.value), "primary");
-    const reason = h("span", { class: "hint", id: `suggestion-reason-${g.id}` }, "Choose a project to start it.");
-    const sync = () => {
-      start.disabled = !(answering === "" && select.value !== "" && store.can("suggestion.accept"));
-      reason.hidden = select.value !== "" || projects.length === 0;
-    };
-    sync();
-    select.addEventListener("change", () => {
-      chosen.set(g.id, select.value);
-      sync();
-    });
-    const dismiss = button("Dismiss", `suggestion-dismiss-${g.id}`, () => void answer(g.id, false));
-    dismiss.disabled = answering !== "" || !store.can("suggestion.dismiss");
-    const title = g.from ? `${store.nameOf(g.from)} asks ${who} for work` : `${who} suggests a goal`;
-    const card = h(
-      "div",
-      { class: "thread-card", "data-kind": "suggestion" },
-      h("p", { class: "who" }, title),
-      h("p", { class: "said" }, g.brief),
-      h("div", { class: "actions" }, projects.length === 0 ? h("span", { class: "hint" }, "Add a project first.") : select, start, dismiss, reason),
-    );
-    return fold(`goal:${g.id}`, card, () => `${title}: ${firstLine(g.brief)}`, "li").node;
+    const card = suggestionBody(g, { store, who, prefix: "suggestion", busy: answering !== "", chosen, answer: (accept, projectId) => void answer(g.id, accept, projectId) });
+    return fold(`goal:${g.id}`, card, () => `${suggestionTitle(store, g, who)}: ${firstLine(g.brief)}`, "li").node;
   }
 
   function renderSuggestions(who: string) {

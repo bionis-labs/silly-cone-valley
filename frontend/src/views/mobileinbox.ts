@@ -6,10 +6,13 @@ import { phoneHrefOf, routeHref } from "../mobilemodel.ts";
 import { unconfirmedCards } from "../confirmmodel.ts";
 import { goalLabel, roomLabel, taskLabel } from "../needlabel.ts";
 import { needKeyOf, taskNeedKey } from "../notifymodel.ts";
+import { sectionTitle } from "../proposalsmodel.ts";
 import type { Store } from "../store.ts";
 import { createAskList } from "./asklist.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createHireCards } from "./hirecards.ts";
+import { createNoteCards } from "./notecards.ts";
+import { createSuggestionCards } from "./suggestioncards.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { keepSnoozeFocus, snoozeRow, snoozedFold } from "./snooze.ts";
 import { partiesLine } from "../roommodel.ts";
@@ -35,6 +38,10 @@ export function createMobileInbox(store: Store): MobileInbox {
   const hires = createHireCards(store, () => heading, true);
   const goalsHead = sectionHead("Goals that need you");
   const goalsList = h("ul", { class: "work-list" });
+  const suggestionsHead = sectionHead("Suggested goals");
+  const suggestions = createSuggestionCards(store, { prefix: "phone-suggestion", away: () => heading, phone: true });
+  const notesHead = sectionHead(sectionTitle);
+  const notes = createNoteCards(store, () => heading, "phone-note", "row");
   const roomsHead = sectionHead("War rooms that need you");
   const roomsList = h("ul", { class: "work-list" });
   const tasksHead = sectionHead("Tasks that need you");
@@ -42,7 +49,7 @@ export function createMobileInbox(store: Store): MobileInbox {
   const elsewhere = h("p", { class: "mobile-elsewhere", hidden: true });
   const shownCards = new Map<string, HTMLElement>();
   const snoozed = snoozedFold(store, { away: () => heading });
-  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
+  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, suggestionsHead.head, suggestions.list, notesHead.head, notes.list, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
   const snooze = (place: string, key: string, about: () => string) => snoozeRow(key, { now: () => store.now(), place, about, snoozed: () => heading.focus({ preventScroll: true }) });
 
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
@@ -105,6 +112,12 @@ export function createMobileInbox(store: Store): MobileInbox {
     );
     goalsList.hidden = waitingGoals.length === 0;
     show(goalsHead, "Goals that need you", waitingGoals.length);
+    const suggested = suggestions.render();
+    suggestions.list.hidden = suggested === 0;
+    show(suggestionsHead, "Suggested goals", suggested);
+    const noted = notes.render();
+    notes.list.hidden = noted === 0;
+    show(notesHead, sectionTitle, noted);
     const waitingTasks = store.tasksWaiting;
     const taskLine = (task: Task) => [store.projectNameOf(task.project_id), task.goal_id !== "" ? taskNeedText(task) : ""].filter((part) => part !== "").join(". ");
     paint(tasksList, waitingTasks.map((task) => [task.id, task.title, task.attention, task.goal_id, taskLine(task), taskNeedKey(task, store.rooms ?? [])]), () =>
@@ -120,11 +133,11 @@ export function createMobileInbox(store: Store): MobileInbox {
     );
     roomsList.hidden = waitingRooms.length === 0;
     show(roomsHead, "War rooms that need you", waitingRooms.length);
-    const listed = waitingRooms.length + waitingGoals.length + waitingTasks.length + unconfirmedCards(store.openCards, store.openConfirmations).length + store.openConfirmations.length + store.asksWaiting.length + store.hiresWaiting.length;
+    const listed = waitingRooms.length + waitingGoals.length + waitingTasks.length + unconfirmedCards(store.openCards, store.openConfirmations).length + store.openConfirmations.length + store.asksWaiting.length + store.hiresWaiting.length + suggested + noted;
     const others = Math.max(0, store.attentionCount - listed);
     elsewhere.hidden = others === 0;
     elsewhere.textContent = elsewhereText(others);
-    empty.hidden = store.desk === null || confirming + cards + questions + hiring + waitingRooms.length + waitingGoals.length + waitingTasks.length + others > 0;
+    empty.hidden = store.desk === null || confirming + cards + questions + hiring + waitingRooms.length + waitingGoals.length + waitingTasks.length + suggested + noted + others > 0;
     snoozed.render();
     plainLinks();
   };

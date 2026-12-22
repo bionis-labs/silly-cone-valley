@@ -14,6 +14,7 @@ import { nextOpenHeading } from "./confirmdialog.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createHireCards } from "./hirecards.ts";
 import { createNoteCards } from "./notecards.ts";
+import { createSuggestionCards } from "./suggestioncards.ts";
 import { sectionTitle, toAcceptText } from "../proposalsmodel.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { holdCountdown, holdStopButton, startHoldTicker } from "./shared.ts";
@@ -52,11 +53,13 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
   const lateAsks = createAskList(store, { level: 3, group: false, away: () => heading });
   const goalsHead = sectionHead("Goals that need you");
   const goalsList = h("ul", { class: "rows", "aria-label": "Goals that need you", "data-arrivals": "goals" });
+  const suggestionsHead = sectionHead("Suggested goals", { id: "inbox-suggestions-title" });
+  const suggestionCards = createSuggestionCards(store, { prefix: "inbox-suggestion", away: () => heading, phone: false });
   const hiresHead = sectionHead("People to hire");
   const hireCards = createHireCards(store, () => heading, true);
   const hiresList = hireCards.list;
   const notesHead = sectionHead(sectionTitle, { id: "inbox-notes-title" });
-  const noteCards = createNoteCards(store, () => heading, "inbox-note");
+  const noteCards = createNoteCards(store, () => heading, "inbox-note", "button");
   const notesList = noteCards.list;
   const tasksHead = sectionHead("Tasks that need you");
   const tasksList = h("ul", { class: "rows", "aria-label": "Tasks that need you", "data-arrivals": "tasks" });
@@ -86,6 +89,8 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     lateAsks.element,
     goalsHead.head,
     goalsList,
+    suggestionsHead.head,
+    suggestionCards.list,
     tasksHead.head,
     tasksList,
     hiresHead.head,
@@ -236,6 +241,9 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     }
     goalsList.hidden = waitingGoals.length === 0;
     show(goalsHead, "Goals that need you", waitingGoals.length);
+    const suggested = suggestionCards.render();
+    suggestionCards.list.hidden = suggested === 0;
+    show(suggestionsHead, "Suggested goals", suggested);
     const hires = hireCards.render();
     hiresList.hidden = hires === 0;
     show(hiresHead, "People to hire", hires);
@@ -255,7 +263,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     }
     tasksList.hidden = waitingTasks.length === 0;
     show(tasksHead, "Tasks that need you", waitingTasks.length);
-    empty.hidden = cards.length > 0 || store.ownerAsks.some((ask) => !store.isSnoozed(needKeyOf.ask(ask.id))) || waitingTasks.length > 0 || waitingGoals.length > 0 || hires > 0 || notes > 0 || confirming > 0 || store.roomsWaiting.length > 0 || store.desk === null || store.blockedRuntimes.length > 0;
+    empty.hidden = cards.length > 0 || store.ownerAsks.some((ask) => !store.isSnoozed(needKeyOf.ask(ask.id))) || waitingTasks.length > 0 || waitingGoals.length > 0 || suggested > 0 || hires > 0 || notes > 0 || confirming > 0 || store.roomsWaiting.length > 0 || store.desk === null || store.blockedRuntimes.length > 0;
     loading.hidden = store.desk !== null;
     panes.hidden = cards.length === 0;
     show(requestsHead, "Requests from Claude Code", cards.length);

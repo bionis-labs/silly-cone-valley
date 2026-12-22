@@ -432,3 +432,60 @@ for (const [list, id, change] of phoneRedrawCases.slice(0, 3))
     assert.equal(focused.className, "snooze-button");
     assert.equal(root.contains(focused), true);
   });
+
+const suggesting = { id: "erlich", name: "Erlich", role: "host", suggestions: [{ id: "s1", brief: "Add a logo", at: null, project_id: "p" }] };
+const note = { id: "n1", persona_id: "gilfoyle", run_id: "", title: "Review habit", text: "Ask for a failing test first.", state: "pending" as const, proposed_at: "2026-12-03T10:00:00Z", decided_at: null, record_id: "", reason: "" };
+const shownHeadings = (root: TestElement) => root.find("h2").filter((heading) => !heading.hidden).map((heading) => heading.textContent);
+
+function openBare() {
+  const opened = open({ cards: false, asks: false, confirmations: false, hires: false });
+  opened.store.setCapabilities(["suggestion.accept", "suggestion.dismiss", "memory.accept", "memory.reject"]);
+  return opened;
+}
+
+test("suggested goals and notes are sections with working buttons, and neither counts as something to find elsewhere", async () => {
+  const { store, screen, stop } = openBare();
+  const root = node(screen);
+  store.proposals = [note];
+  store.upsertPersona(suggesting);
+
+  assert.deepEqual(shownHeadings(root), ["Suggested goals (1)", "Notes to accept (1)"]);
+  assert.equal(elsewhereOf(root).hidden, true);
+  assert.equal(emptyOf(root).hidden, true);
+  assert.equal(root.find("div").filter((part) => part.className === "actions snooze-row").length, 2);
+
+  button(root, "Start goal").fire("click");
+  button(root, "Accept").fire("click");
+  await page.settle();
+
+  assert.deepEqual(sent().map((call) => call.type), ["suggestion.accept", "memory.accept"]);
+  stop();
+});
+
+test("a note alone is not an empty Inbox, and its persona link leads nowhere on the phone", () => {
+  const { store, screen, stop } = openBare();
+  const root = node(screen);
+
+  store.proposals = [note];
+  store.upsertPersona({ id: "gilfoyle", name: "Gilfoyle", role: "reviewer" });
+
+  assert.equal(emptyOf(root).hidden, true);
+  assert.equal(root.find("a").length, 0);
+  assert.ok(root.textContent.includes("Gilfoyle proposed this"));
+  stop();
+});
+
+test("a snoozed suggestion and note leave the phone's lists for the fold", () => {
+  const { store, screen, stop } = openBare();
+  const root = node(screen);
+  store.proposals = [note];
+  store.upsertPersona(suggesting);
+
+  store.ingest(snoozedEvent("suggestion:s1"));
+  store.ingest(snoozedEvent("note:n1", 3));
+
+  assert.deepEqual(shownHeadings(root), []);
+  assert.deepEqual(root.find("details")[0]!.find("li").map((row) => row.find("span")[0]!.textContent).sort(), ["Add a logo", "Review habit"]);
+  store.stopSnoozeTimer();
+  stop();
+});

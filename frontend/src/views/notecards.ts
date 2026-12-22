@@ -2,6 +2,8 @@ import { acceptNote, isSessionEnded, messageOf, rejectNote, ApiError, type NoteP
 import { announce, bdi, h } from "../dom.ts";
 import { dateTime } from "../format.ts";
 import { markdownBody } from "../markdown.ts";
+import { noteLabel } from "../needlabel.ts";
+import { needKeyOf } from "../notifymodel.ts";
 import {
   acceptedText,
   decisionFailure,
@@ -14,12 +16,13 @@ import {
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { redraw } from "./hirecommon.ts";
+import { snoozeButton, snoozeRow } from "./snooze.ts";
 
 export type NoteCards = { list: HTMLElement; render: () => number };
 
 type Decision = "accept" | "reject";
 
-export function createNoteCards(store: Store, fallback: () => HTMLElement | null, prefix = "note"): NoteCards {
+export function createNoteCards(store: Store, fallback: () => HTMLElement | null, prefix = "note", snoozing?: "button" | "row"): NoteCards {
   const list = h("ul", { class: "rows note-cards", "aria-label": "Notes to accept" });
   const busy = new Set<string>();
   const errors = new Map<string, string>();
@@ -36,6 +39,12 @@ export function createNoteCards(store: Store, fallback: () => HTMLElement | null
     }
     return key;
   };
+
+  function snooze(proposal: NoteProposal): HTMLElement | null {
+    if (snoozing === undefined) return null;
+    const controls = { now: () => store.now(), place: prefix, about: () => noteLabel(proposal), snoozed: () => fallback()?.focus({ preventScroll: true }) };
+    return (snoozing === "row" ? snoozeRow : snoozeButton)(needKeyOf.note(proposal.id), controls);
+  }
 
   async function decide(proposal: NoteProposal, decision: Decision) {
     if (busy.has(proposal.id)) return;
@@ -94,15 +103,17 @@ export function createNoteCards(store: Store, fallback: () => HTMLElement | null
       h("p", { class: "row-meta" }, h("a", { href: hrefOf.persona(proposal.persona_id), "data-persona-id": proposal.persona_id }, bdi(store.nameOf(proposal.persona_id))), ` proposed this ${dateTime(proposal.proposed_at)}`),
       text,
       h("div", { class: "field" }, h("label", { class: "field-label", for: reasonId }, "Reason for rejecting (optional, one line)"), reason, count),
-      h("div", { class: "actions" }, accept, reject),
+      h("div", { class: "actions" }, accept, reject, snoozing === "button" ? snooze(proposal) : null),
+      snoozing === "row" ? snooze(proposal) : null,
       allowed ? null : h("p", { class: "hint" }, "This engine cannot decide notes."),
       failure === "" ? null : h("p", { class: "field-error", role: "alert" }, failure),
     );
   }
 
   function render(): number {
-    const pending = pendingOf(store.proposals ?? []);
-    const live = new Set(pending.map((proposal) => proposal.id));
+    const all = pendingOf(store.proposals ?? []);
+    const pending = snoozing === undefined ? all : store.notesWaiting;
+    const live = new Set(all.map((proposal) => proposal.id));
     for (const map of [errors, reasons]) for (const id of [...map.keys()]) if (!live.has(id)) map.delete(id);
     const signature = JSON.stringify([pending, store.can("memory.accept"), [...busy], [...errors]]);
     if (signature !== shown) {
