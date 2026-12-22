@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MOVE_MS } from "../citymove.ts";
+import { FADE_OVER_MS, MOVE_MS } from "../citymove.ts";
 import { sitePrefs } from "../prefs.ts";
 import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
@@ -50,6 +50,7 @@ Object.assign(globalThis, {
   },
 });
 let slow = 0;
+const SLOW = FADE_OVER_MS + 1;
 performance.now = () => (clock += slow);
 let resized = () => {};
 (globalThis as any).ResizeObserver = class {
@@ -389,7 +390,7 @@ test("a rescan slides the buildings and stops within the move time", async () =>
 
 test("a rescan of a slow city paints it once and fades the old picture over it", async () => {
   const town = await moving();
-  slow = 40;
+  slow = SLOW;
   town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
   pass(400);
   slow = 0;
@@ -414,7 +415,7 @@ const button = (town: Town, label: string) => town.host.find("button").find((nod
 async function rescanned(fade: boolean) {
   const town = await moving();
   if (fade) {
-    slow = 40;
+    slow = SLOW;
     town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
     pass(400);
     slow = 0;
@@ -501,9 +502,25 @@ for (const [name, change] of [
   });
 }
 
+for (const [cost, layers] of [[66, 1], [67, 2]]) {
+  test(`a city whose full paint took ${cost} ms ${layers === 1 ? "slides" : "fades"}`, async () => {
+    const town = await moving();
+    slow = cost;
+    town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
+    pass(400);
+    slow = 0;
+    const before = town.paints().length;
+    await town.rescan(grown);
+    pass(100);
+    assert.equal(drawn(town), layers);
+    assert.equal(town.paints().length - before > 1, layers === 1);
+    town.leave();
+  });
+}
+
 test("a stage that changed size with the scan gets no fade", async () => {
   const town = await moving();
-  slow = 40;
+  slow = SLOW;
   town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
   pass(400);
   slow = 0;
@@ -526,7 +543,7 @@ test("the old picture is copied only for a fade", async () => {
   slid.leave();
   for (const [motionOff, list] of [[true, false], [false, true]]) {
     const town = await moving(motionOff);
-    slow = 40;
+    slow = SLOW;
     town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
     pass(400);
     slow = 0;
@@ -535,7 +552,7 @@ test("the old picture is copied only for a fade", async () => {
     town.leave();
   }
   const faded = await moving();
-  slow = 40;
+  slow = SLOW;
   faded.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
   pass(400);
   slow = 0;

@@ -2,7 +2,7 @@ import type { CityCamera } from "./citycamera.ts";
 import { pathOf, type Building, type City, type Rect } from "./citymodel.ts";
 
 export const MOVE_MS = 600;
-export const FADE_OVER_MS = 33;
+export const FADE_OVER_MS = 66;
 
 export const eased = (part: number): number => 1 - (1 - Math.min(1, Math.max(0, part))) ** 3;
 
