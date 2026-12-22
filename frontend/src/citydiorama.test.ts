@@ -468,7 +468,7 @@ test("a rough picture does not rank the buildings for signs", async () => {
   }
 });
 
-test("a folder label that would lie on the blimp's screen is left out", async () => {
+test("a folder label that would lie on the blimp's screen moves below it", async () => {
   (globalThis as { Path2D?: unknown }).Path2D = FakePath;
   const { fitCamera, layoutOf } = await import("./citycamera.ts");
   const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
@@ -479,12 +479,42 @@ test("a folder label that would lie on the blimp's screen is left out", async ()
   const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], rough: true };
   const frame = renderCity(context, scene);
   const dots = (screen: { x0: number; y0: number; x1: number; y1: number }[]) => {
-    let count = 0;
-    const recording = new Proxy({}, { get: (_, name) => (name === "fillRect" ? () => void (count += 1) : name === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true }) as unknown as CanvasRenderingContext2D;
+    const tops: number[] = [];
+    const recording = new Proxy({}, { get: (_, name) => (name === "fillRect" ? (_x: number, y: number) => void tops.push(y) : name === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true }) as unknown as CanvasRenderingContext2D;
     const blimp = { ...placeBlimp(city, layout, blimpAt(city, [{ id: "g", name: "x" }], 0, false)!), parts: [], screen };
     renderOverlay(recording, { ...scene, blimp }, frame);
-    return count;
+    return tops;
   };
-  assert.ok(dots([]) > 0);
-  assert.equal(dots([{ x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 }]), 0);
+  const free = dots([]);
+  const bottom = Math.min(...free) + 40;
+  const moved = dots([{ x0: -1e6, y0: bottom - 80, x1: 1e6, y1: bottom }]);
+  assert.equal(moved.length, free.length);
+  assert.ok(Math.min(...moved) >= bottom, `${Math.min(...moved)} above ${bottom}`);
+});
+
+test("far out a car is drawn over the city so that it is seen, and close up a nearer building hides it", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = layoutCity(wire());
+  const drawn = (w: number, h: number, k: number, night: boolean) => {
+    const layout = layoutOf(city, w, h, { ...fitCamera(city), k });
+    const counts = { clips: 0, lamps: 0 };
+    const { context } = fakeContext();
+    const watched = new Proxy(context, {
+      get: (target, name) => (name === "clip" ? () => void (counts.clips += 1) : name === "fill" ? () => void (Reflect.get(target, "fillStyle") === "#fff3c4" && (counts.lamps += 1)) : Reflect.get(target, name)),
+    });
+    const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, night), ratio: 2, lit: [], hover: null, selected: null, cars: [] as ReturnType<typeof carsAt>, rough: true };
+    const frame = renderCity(context, scene);
+    renderOverlay(watched, { ...scene, cars: carsAt(city, 4, 3, layout.scale) }, frame);
+    return { ...counts, scale: layout.scale };
+  };
+  const far = drawn(160, 120, 1, false);
+  assert.ok(far.scale < 2, `${far.scale}`);
+  assert.equal(far.clips, 0);
+  assert.equal(far.lamps, 0);
+  assert.ok(drawn(160, 120, 1, true).lamps >= 3);
+  const near = drawn(1200, 800, 4, false);
+  assert.ok(near.scale >= 2, `${near.scale}`);
+  assert.ok(near.clips > 0);
 });

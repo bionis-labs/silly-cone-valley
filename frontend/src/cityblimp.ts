@@ -4,11 +4,9 @@ import { LIFT, project, type CityLayout } from "./citycamera.ts";
 import type { Box } from "./citydepth.ts";
 import { MARGIN, SQUASH_RATIO, type City } from "./citymodel.ts";
 import { clamp } from "./colour.ts";
-import { h } from "./dom.ts";
-import { shownName } from "./floordoing.ts";
-import { firstLine } from "./goalmodel.ts";
+import { visible } from "./format.ts";
+import { goalTitle } from "./goalmodel.ts";
 import { plain } from "./pixeltext.ts";
-import { hrefOf } from "./router.ts";
 
 export const BLIMP_PASS_S = 60;
 export const TEXT_SCALE = 2;
@@ -31,6 +29,7 @@ const RINGS = [
   [0.82, 1, 0.55],
 ];
 const FADE_PER_PASS = 20;
+const HIT_FADE = 0.5;
 
 export type FlownGoal = { id: string; name: string };
 export type Flight = { goal: FlownGoal; x: number; y: number; z: number };
@@ -61,7 +60,7 @@ export function blimpAt(city: City, goals: readonly FlownGoal[], seconds: number
 export const blimpHit = (box: HitBox, x: number, y: number): boolean => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
 
 export function screenLines(name: string, room: number): string[] {
-  const words = plain(name).split(" ");
+  const words = plain(name).split(/\s+/);
   let first = "";
   while (words.length > 0) {
     const joined = first === "" ? words[0] : `${first} ${words[0]}`;
@@ -69,7 +68,7 @@ export function screenLines(name: string, room: number): string[] {
     first = joined;
     words.shift();
   }
-  if (first === "") {
+  if (first === "" && words.length > 0) {
     const letters = [...words[0]];
     first = letters.slice(0, room).join("");
     words[0] = letters.slice(room).join("");
@@ -176,24 +175,9 @@ export function placeBlimp(city: City, layout: CityLayout, flight: Flight): Blim
 
 export function workOf(goals: readonly Goal[], tasks: readonly Task[], projectId: string): { goals: FlownGoal[]; working: number } {
   return {
-    goals: goals.filter((goal) => goal.project_id === projectId && goal.state === "running").map((goal) => ({ id: goal.id, name: shownName(firstLine(goal.brief)) || "Untitled goal" })),
+    goals: goals.filter((goal) => goal.project_id === projectId && goal.state === "running").map((goal) => ({ id: goal.id, name: visible(goalTitle(goal.brief)) })),
     working: new Set(tasks.filter((task) => task.project_id === projectId && task.state === "active").map((task) => task.persona_id)).size,
   };
 }
 
-export function goalLinks(id: string): { element: HTMLElement; show: (goals: readonly FlownGoal[]) => void } {
-  const label = h("span", { id, class: "row-meta" }, "Running goals");
-  const list = h("ul", {});
-  const element = h("nav", { class: "city-goals", "aria-labelledby": id, hidden: true }, label, list);
-  let shown = "[]";
-  return {
-    element,
-    show(goals) {
-      const next = JSON.stringify(goals);
-      if (next === shown) return;
-      shown = next;
-      element.hidden = goals.length === 0;
-      list.replaceChildren(...goals.map((goal) => h("li", {}, h("a", { href: hrefOf.goal(goal.id) }, h("bdi", {}, goal.name)))));
-    },
-  };
-}
+export const blimpUnder = (blimp: { fade: number; boxes: readonly HitBox[] }, x: number, y: number): boolean => blimp.fade >= HIT_FADE && blimp.boxes.some((box) => blimpHit(box, x, y));

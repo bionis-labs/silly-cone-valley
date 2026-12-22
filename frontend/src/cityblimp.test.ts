@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Goal, Task } from "./api.ts";
-import { BLIMP_PASS_S, blimpAt, blimpHit, placeBlimp, screenLines, workOf, type FlownGoal } from "./cityblimp.ts";
+import { BLIMP_PASS_S, blimpAt, blimpHit, blimpUnder, placeBlimp, screenLines, workOf, type FlownGoal } from "./cityblimp.ts";
 import { fitCamera, layoutOf } from "./citycamera.ts";
 import { carCount, carsAt } from "./citylife.ts";
 import { layoutCity, type City, type CityWire } from "./citymodel.ts";
@@ -90,6 +90,34 @@ test("the goals flown are this project's running ones, and a persona at work cou
     [task("p", "active", "ana"), task("p", "active", "ana"), task("p", "active", "bo"), task("p", "queued", "cy"), task("other", "active", "di")],
     "p",
   );
-  assert.deepEqual(work.goals.map((g) => [g.id, g.name]), [["a", "Add exports"], ["d", "Rewrite the whole onboarding…"], ["e", "Untitled goal"]]);
+  assert.deepEqual(work.goals.map((g) => [g.id, g.name]), [["a", "Add exports"], ["d", "Rewrite the whole onboarding flow from the start"], ["e", "Untitled goal"]]);
   assert.equal(work.working, 2);
+});
+
+test("goals that begin alike are named apart and a hidden bidi mark is spelled out", () => {
+  const goal = (id: string, brief: string) => ({ id, project_id: "p", state: "running", brief }) as unknown as Goal;
+  const names = workOf([goal("a", "Add a settings page for exports as CSV"), goal("b", "Add a settings page for exports as PDF"), goal("c", "Ship \u202ethe fix")], [], "p").goals.map((g) => g.name);
+  assert.notEqual(names[0], names[1]);
+  assert.ok(!names[2].includes("\u202e") && names[2].includes("202E"), names[2]);
+});
+
+test("a blimp that has almost faded out takes no click", () => {
+  const boxes = [{ x0: 0, y0: 0, x1: 10, y1: 10 }];
+  assert.equal(blimpUnder({ fade: 1, boxes }, 5, 5), true);
+  assert.equal(blimpUnder({ fade: 0.5, boxes }, 5, 5), true);
+  assert.equal(blimpUnder({ fade: 0.49, boxes }, 5, 5), false);
+  assert.equal(blimpUnder({ fade: 1, boxes }, 11, 5), false);
+});
+
+test("a name with nothing left to show leaves the screen blank", () => {
+  assert.deepEqual(screenLines("\u0301", 14), [""]);
+  assert.deepEqual(screenLines("", 14), [""]);
+});
+
+test("a car has a smallest size on screen and its world size close up", () => {
+  const sides = (scale: number) => carsAt(city, 12, 14, scale).map((car) => [car.x1 - car.x0, car.y1 - car.y0].sort((a, b) => b - a));
+  for (const [long, wide] of sides(1)) assert.ok(Math.abs(long - 10) < 1e-9 && Math.abs(wide - 6) < 1e-9, `${long} by ${wide}`);
+  for (const [long, wide] of sides(100)) assert.ok(Math.abs(long - 0.8) < 1e-9 && Math.abs(wide - 0.8) < 1e-9, `${long} by ${wide}`);
+  const centres = (scale: number) => carsAt(city, 12, 14, scale).map((car) => [Math.round((car.x0 + car.x1) * 500), Math.round((car.y0 + car.y1) * 500)]);
+  assert.deepEqual(centres(1), centres(100));
 });

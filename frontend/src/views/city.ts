@@ -2,7 +2,7 @@ import { fetchCity, messageOf } from "../api.ts";
 import { bustUrl } from "../bust.ts";
 import { airMoves, airOf, skyColoursOf } from "../cityair.ts";
 import { drawSky } from "../cityairdraw.ts";
-import { blimpAt, blimpHit, goalLinks, placeBlimp, workOf, type Blimp, type FlownGoal } from "../cityblimp.ts";
+import { blimpAt, blimpUnder, placeBlimp, workOf, type Blimp, type FlownGoal } from "../cityblimp.ts";
 import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
 import { anchorOf, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
 import { carCount, carsAt, lanesOf } from "../citylife.ts";
@@ -19,6 +19,7 @@ import { motionAllowed, nightOn, sitePrefs } from "../prefs.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { openCityFile } from "./cityfile.ts";
+import { goalLinks } from "./citygoals.ts";
 import { alertBox, emptyState, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
 
 const DRAG_PIXELS = 5;
@@ -100,7 +101,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function onBlimp(): string | null {
     const at = gesture?.moved ? null : pointer;
-    const hit = at !== null && blimp !== null && blimp.boxes.some((box) => blimpHit(box, ...at)) ? blimp.goal.id : null;
+    const hit = at !== null && blimp !== null && blimpUnder(blimp, ...at) ? blimp.goal.id : null;
     if ((hit !== null) === (canvas.getAttribute("data-hand") === "on")) return hit;
     canvas.style.cursor = hit === null ? "" : "pointer";
     if (hit === null) {
@@ -221,7 +222,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       canvasContext.globalAlpha = 1;
     }
     canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-    renderOverlay(canvasContext, { ...base, cars: animates() && !stale && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length)) : [] }, built);
+    renderOverlay(canvasContext, { ...base, cars: animates() && !stale && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [] }, built);
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];
@@ -360,8 +361,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
+    pointer = point(event);
     if (gesture === null || city === null || layout === null) {
-      pointer = point(event);
       if (onBlimp() !== null) {
         if (hover !== null) {
           hover = null;
@@ -396,6 +397,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const was = gesture;
     gesture = null;
     if (was === null || city === null) return;
+    onBlimp();
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     if (was.kind === "turn" && (was.moved || turning)) turnTo(snapTurn(camera.r));
     if (!was.moved && was.goal !== null) {

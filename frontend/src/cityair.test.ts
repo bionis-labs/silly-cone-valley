@@ -152,12 +152,14 @@ test("fog is painted once and copied until the size, theme or thickness changes"
   const context = () => new Proxy({}, { get: (_, name) => (name === "createRadialGradient" ? () => (painted++, { addColorStop() {} }) : () => {}), set: () => true }) as unknown as CanvasRenderingContext2D;
   (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: context }) };
   const city = cityOf(files(6));
-  const frame = (w: number, night: boolean, kind: WeatherKind = "fog") => drawAir(context(), city, layoutOf(city, w, 600, fitCamera(city)), night, airOf(conditions(kind), 0, true));
+  const frame = (w: number, night: boolean, fog = 1) => drawAir(context(), city, layoutOf(city, w, 600, fitCamera(city)), night, { ...airOf(conditions("fog"), 0, true), fog });
   frame(800, false);
   frame(800, false);
   assert.equal(painted, 1);
   frame(900, false);
   frame(900, true);
   assert.equal(painted, 3);
+  frame(900, true, 0.5);
+  assert.equal(painted, 4);
   delete (globalThis as { document?: unknown }).document;
 });

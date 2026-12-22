@@ -7,7 +7,7 @@ import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
 import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
 import { hash32, mixed, shapeOf, type Prop, type Tone } from "./cityshape.ts";
-import { darken, lighten, mix } from "./colour.ts";
+import { darken, lighten, mix, rgba } from "./colour.ts";
 import { visible } from "./format.ts";
 import { drawPixelText, textHeight, textWidth } from "./pixeltext.ts";
 
@@ -413,6 +413,31 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
   return { picks, visible, quarter };
 }
 
+const CARS_OVER_CITY_BELOW = 2;
+const CAR_TALL_PX = 4;
+const CAR_RIM = "#141a2e";
+const CAR_PAINT = ["#d3342a", "#1b58c9", "#7a2fb0"];
+const TAXI = "#e8a300";
+const HEADLIGHT = "#fff3c4";
+const TAILLIGHT = "#ff5d6c";
+
+function drawCar(ctx: CanvasRenderingContext2D, g: Geo, car: Car, tall: number, palette: Palette) {
+  const tri = triOf(car.warm ? TAXI : CAR_PAINT[car.tone % CAR_PAINT.length], palette.night);
+  const plain = { stroke: false, windows: null, lit: false, window: palette.window, seed: 0 };
+  drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { ...plain, stroke: true, tri: triOf(CAR_RIM, false) });
+  drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, tall, { ...plain, tri });
+  if (!palette.night) return;
+  const [dx, dy] = car.ahead;
+  const end = (way: number) => g.px((car.x0 + car.x1) / 2 + (way * dx * (car.x1 - car.x0)) / 2, (car.y0 + car.y1) / 2 + (way * dy * (car.y1 - car.y0)) / 2, tall / 2);
+  for (const [way, radius, colour] of [[1, 9, rgba(HEADLIGHT, 0.28)], [1, 2.5, HEADLIGHT], [-1, 1.8, TAILLIGHT]] as const) {
+    const [x, y] = end(way);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fillStyle = colour;
+    ctx.fill();
+  }
+}
+
 export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame: Frame) {
   const { city, layout, palette } = scene;
   const g = geoOf(layout, scene.ratio);
@@ -421,12 +446,14 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
   const litSet = new Set(scene.lit.map((entry) => entry.building));
   ctx.lineJoin = "round";
   ctx.lineWidth = 1;
+  const overCity = layout.scale < CARS_OVER_CITY_BELOW;
+  const tall = Math.max(1, CAR_TALL_PX / g.lift);
   for (const car of scene.cars) {
-    const box: Box = { x0: car.x0, y0: car.y0, x1: car.x1, y1: car.y1, z0: 0, z1: 1 };
+    const box: Box = { x0: car.x0, y0: car.y0, x1: car.x1, y1: car.y1, z0: 0, z1: tall };
     const [bx0, by0, bx1, by1] = pixelBounds(g, box);
     if (bx1 < 0 || bx0 > layout.w || by1 < 0 || by0 > layout.h) continue;
-    const tri = triOf(car.warm ? palette.window : palette.tints[car.tone % 3], palette.night);
-    drawBox(ctx, g, car.x0, car.y0, car.x1, car.y1, 0, 1, { tri, stroke: level >= 1, windows: null, lit: false, window: palette.window, seed: 0 });
+    drawCar(ctx, g, car, tall, palette);
+    if (overCity) continue;
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx0 - 1, by0 - 1, bx1 - bx0 + 2, by1 - by0 + 2);
@@ -502,7 +529,9 @@ function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
   const { city, palette } = scene;
   const taken: { left: number; right: number; top: number; bottom: number }[] = [];
   const room = LABEL_SCALE * 2;
-  const signs = scene.rough ? [] : signsOf(city).flatMap((id) => signOf(g, scene, city.buildings[id]) ?? []).sort((a, b) => a.top - b.top);
+  const boards = scene.rough ? [] : signsOf(city).flatMap((id) => signOf(g, scene, city.buildings[id]) ?? []);
+  const screen = (scene.blimp?.screen ?? []).map(({ x0, y0, x1, y1 }) => ({ left: x0, top: y0, wide: x1 - x0, tall: y1 - y0 }));
+  const signs = [...boards, ...screen].sort((a, b) => a.top - b.top);
   for (const district of city.districts) {
     if (district.depth > 1 || district.files === 0 || taken.length >= 30) continue;
     const r = district.rect;
@@ -516,7 +545,6 @@ function drawLabels(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene) {
     const y = clearOfSigns(x, Math.round(front[1] + 11), span / 2 + room, textHeight(LABEL_SCALE) / 2 + room, signs);
     if (x < 0 || x > g.w || y < 0 || y > g.h) continue;
     const box = { left: x - span / 2 - room, right: x + span / 2 + room, top: y - textHeight(LABEL_SCALE) / 2 - room, bottom: y + textHeight(LABEL_SCALE) / 2 + room };
-    if (scene.blimp?.screen.some((other) => box.left < other.x1 && box.right > other.x0 && box.top < other.y1 && box.bottom > other.y0)) continue;
     if (taken.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)) continue;
     taken.push(box);
     drawPixelText(ctx, label, x, y, LABEL_SCALE, palette.text, palette.bg);

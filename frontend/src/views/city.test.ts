@@ -841,6 +841,32 @@ test("the running goals are links that follow the store and are not rebuilt for 
   town.leave();
 });
 
+test("a new goal leaves the links that were there, and the keyboard focus, in place", async () => {
+  const town = await flying(true, [goalOf("g1", "Add exports")]);
+  const [first] = links(town);
+  first.focus();
+  tell(town.store, [goalOf("g0", "Fix the build"), goalOf("g1", "Add exports"), goalOf("g2", "Write the docs")]);
+  assert.deepEqual(links(town).map((link) => link.textContent), ["Fix the build", "Add exports", "Write the docs"]);
+  assert.equal(links(town)[1], first);
+  assert.equal(document.activeElement, first);
+  tell(town.store, [goalOf("g1", "Add exports")]);
+  assert.equal(document.activeElement, first);
+  town.leave();
+});
+
+test("after a drag the hand follows where the pointer ended, not where it started", async () => {
+  const town = await flying();
+  const [x, y] = blimpSpot(town);
+  town.shown.fire("pointerdown", { ...pointer(x), clientY: y });
+  town.shown.fire("pointermove", { ...pointer(5), clientY: 5 });
+  town.shown.fire("pointerup", { ...pointer(5), clientY: 5 });
+  tell(town.store, [goalOf("g1", "Add CSV exports")]);
+  pass(200);
+  assert.equal(town.shown.getAttribute("data-hand"), null);
+  assert.notEqual(town.shown.style.cursor, "pointer");
+  town.leave();
+});
+
 test("a click on the blimp opens its goal and selects no building", async () => {
   const town = await flying();
   (window.location as { hash: string }).hash = "";

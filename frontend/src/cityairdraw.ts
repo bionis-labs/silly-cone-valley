@@ -170,7 +170,7 @@ export function drawAir(ctx: CanvasRenderingContext2D, city: City, layout: CityL
   ctx.lineWidth = 1;
 }
 
-export function clearOfSigns(x: number, y: number, halfWide: number, halfTall: number, signs: SignBox[]): number {
+export function clearOfSigns(x: number, y: number, halfWide: number, halfTall: number, signs: readonly Pick<SignBox, "left" | "top" | "wide" | "tall">[]): number {
   for (const sign of signs) {
     if (x - halfWide < sign.left + sign.wide && x + halfWide > sign.left && y - halfTall < sign.top + sign.tall && y + halfTall > sign.top) y = Math.ceil(sign.top + sign.tall + halfTall);
   }

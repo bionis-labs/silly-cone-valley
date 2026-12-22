@@ -120,6 +120,13 @@ export class TestElement {
     this.children.push(...added);
   }
 
+  insertBefore(node: TestElement, next: Child | null) {
+    node.remove();
+    node.parent = this;
+    node.cut = false;
+    this.children.splice(next === null ? this.children.length : this.children.indexOf(next), 0, node);
+  }
+
   prepend(...nodes: (Child | string)[]) {
     const before = this.children;
     this.children = [];
