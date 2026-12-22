@@ -10,10 +10,11 @@ import { confirmationWire, longRequest } from "../testing/confirmkit.ts";
 import { approval, boardOf, deskOf, run, task } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { needyStore, noon, snoozableKeys, snoozedEvent, wokenEvent } from "../testing/snoozekit.ts";
-import { TestElement } from "../testing/testdom.ts";
+import { installPopovers, TestElement } from "../testing/testdom.ts";
 import { createMobileInbox } from "./mobileinbox.ts";
 
 const page = installPage();
+installPopovers();
 
 type Wire = { as_of_seq: number; open: { id: string }[]; past_deadline: unknown[]; recent: unknown[] };
 const asksWire = JSON.parse(readFileSync(new URL("../testdata/asks_wire.json", import.meta.url), "utf8")) as Wire;

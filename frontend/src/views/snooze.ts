@@ -2,6 +2,7 @@ import { messageOf, snoozeNeed, wakeNeed, type SnoozeChoice } from "../api.ts";
 import { h, keepFocus } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
 import { hrefOf } from "../router.ts";
+import { placeMenu } from "../snoozeplace.ts";
 import { refusalLine, snoozable, snoozeAriaLabel, snoozeChoices, snoozedLine, wakeAriaLabel, wakeLine } from "../snoozemodel.ts";
 import type { SnoozedNeed, Store } from "../store.ts";
 import { toast } from "./ui.ts";
@@ -23,7 +24,7 @@ export function snoozeButton(key: string, controls: SnoozeControls): HTMLElement
     item.addEventListener("click", () => void choose(choice));
     return item;
   });
-  const menu = h("div", { class: "more-list snooze-menu", id: `${id}-menu`, role: "menu", "aria-labelledby": trigger.id, hidden: true }, ...items);
+  const menu = h("div", { class: "more-list snooze-menu", id: `${id}-menu`, role: "menu", popover: "manual", "aria-labelledby": trigger.id, hidden: true }, ...items);
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const wrap = h("div", { class: "snooze" }, trigger, menu, problem);
   let busy = false;
@@ -32,23 +33,50 @@ export function snoozeButton(key: string, controls: SnoozeControls): HTMLElement
     if (!wrap.contains(event.target as Node | null)) close(false);
   };
 
+  const boxOf = (node: HTMLElement) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return { x, y, w: width, h: height };
+  };
+
+  function place() {
+    const anchor = boxOf(trigger);
+    menu.style.minWidth = `max(9rem, ${anchor.w}px)`;
+    const { x, y, side } = placeMenu(anchor, boxOf(menu), { w: window.innerWidth, h: window.innerHeight });
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+    menu.dataset.side = side;
+  }
+
+  function follow() {
+    const anchor = boxOf(trigger);
+    if (anchor.y + anchor.h <= 0 || anchor.y >= window.innerHeight) close(true);
+    else place();
+  }
+
   function open(at: "first" | "last") {
     problem.hidden = true;
     menu.hidden = false;
+    if (typeof menu.showPopover === "function" && !menu.matches(":popover-open")) menu.showPopover();
+    place();
     trigger.setAttribute("aria-expanded", "true");
     document.addEventListener("click", outside);
-    items[at === "first" ? 0 : items.length - 1].focus();
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
+    items[at === "first" ? 0 : items.length - 1].focus({ preventScroll: true });
   }
 
   function close(refocus: boolean) {
+    if (typeof menu.hidePopover === "function" && menu.matches(":popover-open")) menu.hidePopover();
     menu.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
     document.removeEventListener("click", outside);
-    if (refocus) trigger.focus();
+    window.removeEventListener("scroll", follow, true);
+    window.removeEventListener("resize", follow);
+    if (refocus) trigger.focus({ preventScroll: true });
   }
 
   function move(to: number) {
-    items[(to + items.length) % items.length].focus();
+    items[(to + items.length) % items.length].focus({ preventScroll: true });
   }
 
   function leave(event: Event, refocus: boolean) {

@@ -73,6 +73,8 @@ export function installPage() {
     setInterval: (run: () => void) => page.intervals.push(run),
     clearInterval: () => {},
     scrollTo: () => {},
+    innerWidth: 1280,
+    innerHeight: 800,
     ...registry(windowListeners),
     location: {
       hash: "",

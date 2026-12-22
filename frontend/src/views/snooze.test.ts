@@ -9,11 +9,12 @@ import { confirmationWire } from "../testing/confirmkit.ts";
 import { needyStore } from "../testing/snoozekit.ts";
 import { approval, boardOf, deskOf, goal, run, task } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
-import { TestElement } from "../testing/testdom.ts";
+import { installPopovers, TestElement } from "../testing/testdom.ts";
 import { requestCard } from "./request.ts";
 import { snoozeButton, snoozedFold } from "./snooze.ts";
 
 const page = installPage();
+installPopovers();
 
 const noon = new Date(2026, 11, 21, 12, 0).getTime();
 const untilIso = new Date(2026, 11, 21, 13, 0).toISOString();
@@ -79,6 +80,108 @@ test("the button is a menu button, closed at first, and its menu offers 1 hour, 
   assert.equal(menu.hidden, true);
   assert.deepEqual(items().map((item) => item.textContent), ["1 hour", "4 hours", "Tomorrow"]);
   assert.deepEqual(items().map((item) => item.getAttribute("role")), ["menuitem", "menuitem", "menuitem"]);
+});
+
+const viewport = window as unknown as { innerWidth: number; innerHeight: number };
+
+function boxes(mounted: ReturnType<typeof mount>, trigger: { x: number; y: number; width: number; height: number }, menu = { width: 150, height: 120 }) {
+  mounted.trigger.box = trigger;
+  mounted.menu.box = { x: 0, y: 0, ...menu };
+}
+
+test("the menu is a manual popover, shown in the top layer while open and taken out of it when closed", () => {
+  const { trigger, menu, items } = mount("approval:a1");
+  assert.equal(menu.getAttribute("popover"), "manual");
+  assert.equal(menu.matches(":popover-open"), false);
+
+  press(trigger, "Enter");
+  assert.equal(menu.matches(":popover-open"), true);
+
+  press(items()[0], "Escape");
+  assert.equal(menu.matches(":popover-open"), false);
+
+  trigger.fire("click");
+  trigger.fire("click");
+  assert.equal(menu.matches(":popover-open"), false);
+
+  trigger.fire("click");
+  page.clickAnywhere(page.body);
+  assert.equal(menu.matches(":popover-open"), false);
+
+  press(trigger, "Enter");
+  press(items()[0], "Tab");
+  assert.equal(menu.matches(":popover-open"), false);
+});
+
+test("choosing a time takes the menu out of the top layer", async () => {
+  const { trigger, menu, items } = mount("approval:a1");
+  press(trigger, "Enter");
+
+  items()[0].fire("click");
+  await page.settle();
+
+  assert.equal(menu.matches(":popover-open"), false);
+});
+
+test("the menu is placed under the button from the button's rectangle, and above it when the viewport has no room below", () => {
+  viewport.innerWidth = 1000;
+  viewport.innerHeight = 600;
+  const roomy = mount("approval:a1");
+  boxes(roomy, { x: 100, y: 200, width: 80, height: 32 });
+  roomy.trigger.fire("click");
+  assert.deepEqual([roomy.menu.style.left, roomy.menu.style.top, roomy.menu.dataset.side], ["100px", "236px", "below"]);
+
+  const low = mount("approval:a1");
+  boxes(low, { x: 100, y: 500, width: 80, height: 32 });
+  low.trigger.fire("click");
+  assert.deepEqual([low.menu.style.left, low.menu.style.top, low.menu.dataset.side], ["100px", "376px", "above"]);
+});
+
+test("the menu is at least as wide as its button and is kept inside the viewport sideways", () => {
+  viewport.innerWidth = 1000;
+  viewport.innerHeight = 600;
+  const mounted = mount("approval:a1");
+  boxes(mounted, { x: 940, y: 200, width: 300, height: 32 }, { width: 150, height: 120 });
+
+  mounted.trigger.fire("click");
+
+  assert.equal(mounted.menu.style.minWidth, "max(9rem, 300px)");
+  assert.equal(Number.parseFloat(mounted.menu.style.left) + 150 <= 1000 - 8, true);
+});
+
+test("a scroll or a resize while the menu is open puts it back under the button, and neither is listened for once it is closed", () => {
+  viewport.innerWidth = 1000;
+  viewport.innerHeight = 600;
+  const mounted = mount("approval:a1");
+  boxes(mounted, { x: 100, y: 200, width: 80, height: 32 });
+  mounted.trigger.fire("click");
+
+  mounted.trigger.box = { x: 100, y: 120, width: 80, height: 32 };
+  page.fireWindow("scroll");
+  assert.equal(mounted.menu.style.top, "156px");
+
+  mounted.trigger.box = { x: 300, y: 120, width: 80, height: 32 };
+  page.fireWindow("resize");
+  assert.equal(mounted.menu.style.left, "300px");
+
+  mounted.trigger.fire("click");
+  assert.equal(page.listeners(page.windowListeners, "scroll"), 0);
+  assert.equal(page.listeners(page.windowListeners, "resize"), 0);
+});
+
+test("when the page scrolls the button out of the viewport the menu closes and focus stays on the button", () => {
+  viewport.innerWidth = 1000;
+  viewport.innerHeight = 600;
+  const mounted = mount("approval:a1");
+  boxes(mounted, { x: 100, y: 200, width: 80, height: 32 });
+  mounted.trigger.fire("click");
+
+  mounted.trigger.box = { x: 100, y: -80, width: 80, height: 32 };
+  page.fireWindow("scroll");
+
+  assert.equal(mounted.menu.hidden, true);
+  assert.equal(mounted.menu.matches(":popover-open"), false);
+  assert.equal(page.fake.activeElement, mounted.trigger);
 });
 
 test("Enter, Space and ArrowDown open the menu on its first choice", () => {

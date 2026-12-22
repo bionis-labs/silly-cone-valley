@@ -95,6 +95,13 @@ export class TestElement {
     return !this.fire(event.type).defaultPrevented;
   }
 
+  box = { x: 0, y: 0, width: 0, height: 0 };
+
+  getBoundingClientRect() {
+    const { x, y, width, height } = this.box;
+    return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height };
+  }
+
   get offsetWidth(): number {
     return this.owner.sizeOf?.(this).width ?? 0;
   }
@@ -268,6 +275,24 @@ export class TestElement {
   directText(): string[] {
     return this.children.flatMap((child) => (child instanceof TextNode ? [child.data] : []));
   }
+}
+
+export function installPopovers() {
+  const shown = new WeakSet<TestElement>();
+  Object.assign(TestElement.prototype, {
+    showPopover(this: TestElement) {
+      if (!this.attributes.has("popover")) throw new Error("NotSupportedError: the element has no popover attribute");
+      if (!this.isConnected) throw new Error("InvalidStateError: the element is not connected");
+      shown.add(this);
+    },
+    hidePopover(this: TestElement) {
+      shown.delete(this);
+    },
+    matches(this: TestElement, selector: string) {
+      if (selector !== ":popover-open") throw new Error(`the test document only matches :popover-open, got ${selector}`);
+      return shown.has(this);
+    },
+  });
 }
 
 export function installDocument() {
