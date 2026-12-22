@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { MOVE_MS } from "../citymove.ts";
+import { sitePrefs } from "../prefs.ts";
 import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { recordingCanvas, type Recorded } from "../testing/recording.ts";
@@ -42,7 +44,8 @@ Object.assign(globalThis, {
     closePath() {}
   },
 });
-performance.now = () => clock;
+let slow = 0;
+performance.now = () => (clock += slow);
 let resized = () => {};
 (globalThis as any).ResizeObserver = class {
   constructor(run: () => void) {
@@ -85,7 +88,8 @@ async function city(start = wire) {
   await page.settle();
   const shown = host.querySelector("canvas") as unknown as Recorded & { box: unknown };
   const still = made.find((canvas) => canvas !== (shown as unknown))!;
-  Object.assign(host.find("section")[0], { box: { x: 0, y: 0, left: 0, top: 0, width: 1100, height: 800 } });
+  const stage = host.find("section")[0];
+  Object.assign(stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 1100, height: 800 } });
   resized();
   pass(48);
   const paints = () => {
@@ -100,7 +104,14 @@ async function city(start = wire) {
     await page.settle();
   };
   const opened = () => page.calls.filter((call) => call.path.startsWith("/api/v1/snapshot/city-file")).map((call) => new URLSearchParams(call.path.split("?")[1]).get("path"));
-  return { shown, leave, paints, lastPicture, picture, rescan, opened };
+  const pick = async (at: [number, number]) => {
+    const before = opened().length;
+    click(shown, at);
+    await page.settle();
+    pass(48);
+    return opened()[before] ?? null;
+  };
+  return { shown, leave, paints, lastPicture, picture, rescan, opened, pick, stage };
 }
 
 const pointer = (x: number, button = 0) => ({ clientX: x, clientY: 400, button, pointerId: 1, ctrlKey: false });
@@ -230,6 +241,8 @@ test("a rescan with other churn at fit paints the new city once", async () => {
 test("a rescan 32 ms after a zoom paints the new city", async () => {
   dark = true;
   const first = await city(busier);
+  first.shown.fire("keydown", { key: "+" });
+  pass(400);
   const wanted = first.picture();
   first.leave();
 
@@ -249,17 +262,11 @@ function click(shown: Recorded, at: [number, number]) {
   shown.fire("pointerup", event);
 }
 
+const spots: [number, number][] = [];
+for (let x = 200; x <= 900; x += 70) for (let y = 200; y <= 600; y += 50) spots.push([x, y]);
+
 async function movedPoint() {
-  const { shown, leave, opened } = await city();
-  const spots: [number, number][] = [];
-  for (let x = 200; x <= 900; x += 70) for (let y = 200; y <= 600; y += 50) spots.push([x, y]);
-  const pick = async (at: [number, number]) => {
-    const before = opened().length;
-    click(shown, at);
-    await page.settle();
-    pass(48);
-    return opened()[before] ?? null;
-  };
+  const { shown, leave, pick } = await city();
   const was: (string | null)[] = [];
   for (const at of spots) was.push(await pick(at));
   shown.fire("keydown", { key: "+" });
@@ -307,3 +314,180 @@ test("a drag begun during an animated turn ends on the quarter turn", async () =
   };
   assert.equal(await run(64), await run(600));
 });
+
+const grown = { ...wire, roots: [{ ...wire.roots[0], files: [...wire.roots[0].files, ...Array.from({ length: 30 }, (_, i) => [`d3/new${i}.go`, 40000, 0])] }] };
+
+async function moving(motionOff = false) {
+  reduced = motionOff;
+  Object.assign(page.fake, { hidden: false });
+  const town = await city();
+  return { ...town, leave: () => (town.leave(), Object.assign(page.fake, { hidden: true }), (slow = 0), (reduced = false)) };
+}
+
+async function selectOne(town: Awaited<ReturnType<typeof city>>) {
+  for (const at of spots) {
+    const path = await town.pick(at);
+    if (path !== null) return path;
+  }
+  assert.fail("no building to select");
+}
+
+async function selectedAfterEnter(town: Awaited<ReturnType<typeof city>>) {
+  const before = town.opened().length;
+  town.shown.fire("keydown", { key: "Enter" });
+  await page.settle();
+  return town.opened()[before] ?? null;
+}
+
+function assertStopped(town: Awaited<ReturnType<typeof city>>) {
+  const before = town.paints().length;
+  pass(200);
+  assert.equal(town.paints().length, before);
+  assert.equal(timers.size, 0);
+}
+
+async function arrived(act?: (town: Awaited<ReturnType<typeof city>>) => unknown) {
+  const town = await moving(true);
+  await town.rescan(grown);
+  pass(400);
+  act?.(town);
+  pass(400);
+  const picture = town.picture();
+  town.leave();
+  return picture;
+}
+
+test("with motion off a rescan is there at once and keeps the selection on its path", async () => {
+  const town = await moving(true);
+  const path = await selectOne(town);
+  const before = town.paints().length;
+  await town.rescan(grown);
+  pass(48);
+  assert.equal(town.paints().length, before + 1);
+  assert.equal(frames.size, 0);
+  assert.equal(await selectedAfterEnter(town), path);
+  town.leave();
+});
+
+test("a rescan slides the buildings and stops within the move time", async () => {
+  const wanted = await arrived();
+  const town = await moving();
+  const before = town.paints().length;
+  const full = town.paints().at(-1)!;
+  await town.rescan(grown);
+  pass(MOVE_MS + 48);
+  const slid = town.paints().slice(before);
+  assert.ok(slid.length >= 10 && slid.length <= 20, `${slid.length}`);
+  assert.ok(slid.slice(0, -1).every((calls) => calls < full), `${slid} of ${full}`);
+  assertStopped(town);
+  assert.equal(town.picture(), wanted);
+  town.leave();
+});
+
+test("a rescan of a slow city paints it once and fades the old picture over it", async () => {
+  const town = await moving();
+  slow = 40;
+  town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
+  pass(400);
+  slow = 0;
+  const before = town.paints().length;
+  await town.rescan(grown);
+  pass(100);
+  const faded = town.lastPicture().filter((call) => call.name === "drawImage");
+  assert.equal(faded.length, 2);
+  assert.ok(Number(faded[1].alpha) > 0 && Number(faded[1].alpha) < 1, `${faded[1].alpha}`);
+  pass(MOVE_MS);
+  assert.equal(town.paints().length, before + 1);
+  assert.equal(town.lastPicture().filter((call) => call.name === "drawImage").length, 1);
+  assertStopped(town);
+  town.leave();
+});
+
+for (const [name, act] of [
+  ["a key", (town: Awaited<ReturnType<typeof city>>) => town.shown.fire("keydown", { key: "Escape" })],
+  ["a wheel", (town: Awaited<ReturnType<typeof city>>) => town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: 0, deltaMode: 0 })],
+  ["a resize", (town: Awaited<ReturnType<typeof city>>) => (Object.assign(town.stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 1100, height: 801 } }), resized(), pass(16))],
+  ["a theme change", () => sitePrefs.set({ theme: "system" })],
+] as const) {
+  test(`${name} during a slide ends it on the new city`, async () => {
+    const wanted = await arrived(act);
+    const town = await moving();
+    await town.rescan(grown);
+    pass(100);
+    act(town);
+    assert.equal(town.picture(), wanted);
+    pass(48);
+    assertStopped(town);
+    town.leave();
+  });
+}
+
+test("a click during a slide opens what is at that spot in the new city", async () => {
+  const still = await moving(true);
+  await still.rescan(grown);
+  pass(400);
+  const [at, path] = await (async () => {
+    for (const spot of spots) {
+      const found = await still.pick(spot);
+      if (found !== null) return [spot, found] as const;
+    }
+    assert.fail("no building to click");
+  })();
+  still.leave();
+
+  const town = await moving();
+  await town.rescan(grown);
+  pass(100);
+  assert.equal(await town.pick(at), path);
+  town.leave();
+});
+
+test("another scan during a slide shows the new city", async () => {
+  const wanted = await arrived();
+  const town = await moving();
+  await town.rescan(grown);
+  pass(100);
+  await town.rescan(grown);
+  pass(48);
+  assert.equal(town.picture(), wanted);
+  assertStopped(town);
+  town.leave();
+});
+
+test("switching motion off during a slide shows the new city", async () => {
+  const wanted = await arrived();
+  const town = await moving();
+  await town.rescan(grown);
+  pass(100);
+  sitePrefs.set({ motion: "reduced" });
+  pass(48);
+  assert.equal(town.picture(), wanted);
+  assertStopped(town);
+  sitePrefs.set({ motion: "system" });
+  town.leave();
+});
+
+for (const motionOff of [false, true]) {
+  test(`a zoom at the last frame of a turn keeps the turn whole, motion ${motionOff ? "off" : "on"}`, async () => {
+    reduced = motionOff;
+    const want = await city();
+    want.shown.fire("keydown", { key: "e" });
+    pass(600);
+    const wanted = want.picture();
+    want.leave();
+
+    for (let wait = motionOff ? 0 : 208; wait <= (motionOff ? 0 : 304); wait += 16) {
+      const { shown, leave, picture } = await city();
+      shown.fire("keydown", { key: "+" });
+      pass(400);
+      shown.fire("keydown", { key: "e" });
+      pass(wait);
+      shown.fire("keydown", { key: "-" });
+      shown.fire("keydown", { key: "-" });
+      pass(600);
+      assert.equal(picture(), wanted, `after ${wait} ms`);
+      leave();
+    }
+    reduced = false;
+  });
+}

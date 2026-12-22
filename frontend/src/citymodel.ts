@@ -8,7 +8,7 @@ export type CityWire = { project: string; name: string; days: number; scanned_at
 
 export type Rect = { x: number; y: number; w: number; d: number };
 export type District = { id: number; path: string; name: string; root: string; depth: number; rect: Rect; files: number; bytes: number; churn: number };
-export type Building = { id: number; root: string; path: string; name: string; folder: string; rect: Rect; footprint: Rect; size: number; churn: number; district: number };
+export type Building = { id: number; root: string; path: string; name: string; folder: string; rect: Rect; footprint: Rect; size: number; churn: number; district: number; rise?: number };
 export type RootInfo = { id: string; kind: "repository" | "folder"; path: string; branch: string; truncated: boolean; failed: boolean; files: number };
 export type City = { name: string; days: number; world: { w: number; d: number }; roots: RootInfo[]; districts: District[]; buildings: Building[]; tallest: number };
 

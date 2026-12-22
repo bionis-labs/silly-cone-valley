@@ -355,9 +355,10 @@ function build(b: Building): Shape {
   const seed = mixed(hash32(`${b.root}/${b.path}`));
   const kind = kindOf(b);
   const room = Math.min(w, d);
+  const rise = b.rise ?? 1;
   const parts: Part[] = [];
   const box: Draft["box"] = (x0, y0, x1, y1, z0, z1, tone, windows = false) => {
-    const part = { x0: x + Math.max(0, x0), y0: y + Math.max(0, y0), x1: x + Math.min(w, x1), y1: y + Math.min(d, y1), z0: GROUND + z0, z1: GROUND + z1, tone, windows };
+    const part = { x0: x + Math.max(0, x0), y0: y + Math.max(0, y0), x1: x + Math.min(w, x1), y1: y + Math.min(d, y1), z0: GROUND + z0 * rise, z1: GROUND + z1 * rise, tone, windows };
     if (part.x1 > part.x0 && part.y1 > part.y0 && part.z1 > part.z0) parts.push(part);
   };
   builders[kind]({ w, d, cx: Math.floor(w / 2), cy: Math.floor(d / 2), room, H: codeHeight(b.size, room), kb: b.size / 1024, v: seed % 5, box });

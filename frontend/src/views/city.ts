@@ -1,8 +1,9 @@
 import { fetchCity, messageOf } from "../api.ts";
 import { bustUrl } from "../bust.ts";
-import { centreOn, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
+import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
 import { anchorOf, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
 import { carsAt, lanesOf } from "../citylife.ts";
+import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
 import { folderRows, layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type District, type Lit } from "../citymodel.ts";
 import { h } from "../dom.ts";
 import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
@@ -63,6 +64,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let moving = 0;
   let turning = false;
   let turnFrame = 0;
+  let shown: City | null = null;
+  let fullPaint = 0;
+  let motionRun: { from: City; eye: CityCamera; fade: boolean; start: number | null } | null = null;
+  const ghost = document.createElement("canvas");
   let size = { w: 0, h: 0, ratio: 1 };
   const people = new Map<string, HTMLImageElement>();
 
@@ -79,13 +84,24 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       dirty = false;
       lastTick = now;
       paint();
-      if (animates()) request();
+      if (animates() || motionRun !== null) request();
     });
   }
 
   function schedule() {
     dirty = true;
     request();
+  }
+
+  function stop() {
+    if (motionRun !== null && !motionRun.fade) built = null;
+    motionRun = null;
+  }
+
+  function arrive() {
+    if (motionRun === null) return;
+    stop();
+    paint();
   }
 
   function personFor(runId: string): HTMLImageElement | null {
@@ -104,10 +120,17 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function paint() {
     if (city === null || canvasContext === null || size.w === 0) return;
-    layout = layoutOf(city, size.w, size.h, camera);
     const palette = readPalette(getComputedStyle(document.documentElement), night());
-    const base = { city, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough: turning };
-    const key = [size.w, size.h, size.ratio, camera.r, turning, lit.map((entry) => entry.building).join(",")].join("|");
+    const since = motionRun === null || motionRun.start === null ? 0 : (performance.now() - motionRun.start) / MOVE_MS;
+    if (since >= 1 || !motion() || document.hidden || (motionRun?.fade === true && motionRun.start !== null && palette !== stillPalette)) stop();
+    const slide = motionRun?.fade === false ? motionRun : null;
+    const view = slide === null ? city : movedBetween(slide.from, city, since);
+    shown = view;
+    layout = layoutOf(view, size.w, size.h, slide === null ? camera : cameraBetween(slide.eye, camera, since));
+    if (slide !== null) built = null;
+    const rough = turning || slide !== null;
+    const base = { city: view, layout, palette, ratio: size.ratio, lit, hover, selected, cars: [], rough };
+    const key = [size.w, size.h, size.ratio, camera.r, rough, lit.map((entry) => entry.building).join(",")].join("|");
     const same = built !== null && key === stillKey && palette === stillPalette;
     const moved = drawnAt !== null && (drawnAt.cam.x !== camera.x || drawnAt.cam.y !== camera.y || drawnAt.cam.k !== camera.k);
     const stale = same && moved && moving !== 0;
@@ -115,7 +138,9 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       const stillContext = still.getContext("2d");
       if (stillContext === null) return;
       stillContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
+      const began = performance.now();
       built = renderCity(stillContext, base);
+      if (!rough) fullPaint = performance.now() - began;
       stillKey = key;
       stillPalette = palette;
       drawnAt = layout;
@@ -130,11 +155,17 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       const [wasX, wasY] = project(drawnAt, 0, 0, 0);
       canvasContext.drawImage(still, (x - wasX * grown) * size.ratio, (y - wasY * grown) * size.ratio, still.width * grown, still.height * grown);
     } else canvasContext.drawImage(still, 0, 0);
+    if (motionRun !== null) motionRun.start ??= performance.now();
+    if (motionRun?.fade === true) {
+      canvasContext.globalAlpha = 1 - eased(since);
+      canvasContext.drawImage(ghost, 0, 0);
+      canvasContext.globalAlpha = 1;
+    }
     canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
-    renderOverlay(canvasContext, { ...base, cars: animates() && !stale ? carsAt(city, performance.now() / 1000) : [] }, built);
+    renderOverlay(canvasContext, { ...base, cars: animates() && !stale && motionRun === null ? carsAt(city, performance.now() / 1000) : [] }, built);
     for (const entry of lit) {
       const image = personFor(entry.runId);
-      const building = city.buildings[entry.building];
+      const building = view.buildings[entry.building];
       if (image === null || !image.complete || image.naturalWidth === 0) continue;
       const [x, y] = anchorOf(layout, building);
       canvasContext.imageSmoothingEnabled = false;
@@ -152,13 +183,14 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     canvas.height = Math.round(box.height * ratio);
     still.width = canvas.width;
     still.height = canvas.height;
+    motionRun = null;
     built = null;
     schedule();
   }
 
   function shownBuilding(): Building | null {
     const id = hover ?? selected;
-    return city === null || id === null ? null : city.buildings[id];
+    return shown === null || id === null ? null : shown.buildings[id];
   }
 
   function placePopup() {
@@ -180,6 +212,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function setCamera(next: CityCamera) {
     if (city === null) return;
+    arrive();
     window.clearTimeout(moving);
     moving = 0;
     camera = next;
@@ -188,7 +221,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function move(next: CityCamera) {
     if (next.x === camera.x && next.y === camera.y && next.k === camera.k) return;
-    setCamera(next);
+    setCamera({ ...next, r: camera.r });
     moving = window.setTimeout(settle, STILL_MS);
   }
 
@@ -257,6 +290,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   canvas.addEventListener("contextmenu", (event) => event.preventDefault());
   canvas.addEventListener("pointerdown", (event) => {
+    arrive();
     if (city === null || layout === null) return;
     const turn = event.button === 2 || event.ctrlKey;
     if (event.button !== 0 && !turn) return;
@@ -267,7 +301,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   });
   canvas.addEventListener("pointermove", (event) => {
     if (gesture === null || city === null || layout === null) {
-      if (city === null || moving !== 0) return;
+      if (city === null || moving !== 0 || motionRun !== null) return;
       const [x, y] = point(event);
       const next = pickAt(picks, x, y);
       if (next !== hover) {
@@ -317,6 +351,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   canvas.addEventListener(
     "wheel",
     (event) => {
+      arrive();
       if (city === null || layout === null) return;
       event.preventDefault();
       const [x, y] = point(event);
@@ -326,6 +361,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   );
   canvas.addEventListener("dblclick", () => city !== null && setCamera(fitCamera(city, Math.round(camera.r))));
   canvas.addEventListener("keydown", (event) => {
+    arrive();
     if (city === null || layout === null) return;
     const handled = ((): boolean => {
       switch (event.key) {
@@ -347,7 +383,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (handled) event.preventDefault();
   });
 
-  const tool = (label: string, text: string, run: () => void) => h("button", { type: "button", "aria-label": label, title: label, onclick: run }, text);
+  const tool = (label: string, text: string, run: () => void) => h("button", { type: "button", "aria-label": label, title: label, onclick: () => (arrive(), run()) }, text);
   tools.append(
     tool("Turn left", "↶", () => turnTo(Math.round(camera.r) - 1)),
     tool("Turn right", "↷", () => turnTo(Math.round(camera.r) + 1)),
@@ -406,12 +442,36 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     listing.replaceChildren(table);
   }
 
+  function reframe(before: City | null, next: City) {
+    const held = before === null || selected === null ? null : pathOf(before.buildings[selected]);
+    const found = next.buildings.find((building) => pathOf(building) === held);
+    selected = found?.id ?? null;
+    if (before === null) camera = fitCamera(next);
+    else camera = clampCamera(next, found === undefined ? camera : { ...camera, x: found.footprint.x + found.footprint.w / 2, y: found.footprint.y + found.footprint.d / 2 });
+  }
+
+  function startMove(before: City | null, eye: CityCamera, pictured: { w: number; h: number }) {
+    if (city === null || before === null || mode !== "map" || document.hidden || !motion() || turning || gesture !== null || !hasMoved(before, city)) return;
+    const fade = fullPaint > FADE_OVER_MS;
+    if (fade && (pictured.w !== size.w || pictured.h !== size.h)) return;
+    motionRun = { from: before, eye, fade, start: null };
+  }
+
   function render(wire: Awaited<ReturnType<typeof fetchCity>>) {
+    arrive();
+    const before = city;
+    const eye = camera;
+    const pictured = size;
+    ghost.width = canvas.width;
+    ghost.height = canvas.height;
+    if (canvas.width > 0) ghost.getContext("2d")?.drawImage(canvas, 0, 0);
     city = layoutCity(wire);
+    reframe(before, city);
+    window.clearTimeout(moving);
+    moving = 0;
     built = null;
+    lit = [];
     scannedAt = wire.scanned_at;
-    camera = fitCamera(city);
-    selected = null;
     hover = null;
     heading.textContent = `City of ${visible(city.name)}`;
     projectLink.textContent = visible(city.name);
@@ -431,6 +491,12 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       return;
     }
     renderList(city);
+    loading.hidden = true;
+    if (mode === "map") {
+      stage.hidden = false;
+      resize();
+    }
+    startMove(before, eye, pictured);
     show(mode);
     lightUp();
   }
@@ -450,7 +516,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     }
   }
 
-  toggle.addEventListener("click", () => show(mode === "map" ? "list" : "map"));
+  toggle.addEventListener("click", () => {
+    arrive();
+    show(mode === "map" ? "list" : "map");
+  });
   rescan.addEventListener("click", () => {
     loading.hidden = false;
     void load();
@@ -458,7 +527,11 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
   observer?.observe(stage);
   const unsubscribe = store.subscribe(lightUp);
-  const wakeUp = () => animates() && request();
+  const wakeUp = () => {
+    if (document.hidden) arrive();
+    else if (animates()) request();
+  };
+  const unwatch = sitePrefs.subscribe(arrive);
   document.addEventListener("visibilitychange", wakeUp);
   void load();
   return () => {
@@ -470,5 +543,6 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     cancelAnimationFrame(turnFrame);
     observer?.disconnect();
     unsubscribe();
+    unwatch();
   };
 }
