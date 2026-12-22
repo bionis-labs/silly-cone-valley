@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { hides, nextWakeMs, refusalLine, snoozable, snoozeAriaLabel, snoozeChoices, snoozedLine, wakeAriaLabel, wakeLine } from "./snoozemodel.ts";
+
+const goldenFile = JSON.parse(readFileSync(new URL("../../domain/testdata/needs_wire.json", import.meta.url), "utf8")) as { snoozable: { kind: string; snoozable: boolean; keys: string[] }[] };
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -73,4 +76,12 @@ test("a snooze button is named for its card, and for the kind of card when the c
   assert.equal(snoozeAriaLabel("hire:qa", ""), "Snooze hire");
   assert.equal(wakeAriaLabel("Ship the thing"), "Wake now: Ship the thing");
   assert.equal(wakeAriaLabel(""), "Wake now: item");
+});
+
+test("the page agrees with the engine's golden on which kinds of need can be snoozed", () => {
+  assert.ok(goldenFile.snoozable.length > 0);
+  for (const entry of goldenFile.snoozable) {
+    assert.ok(entry.keys.length > 0, entry.kind);
+    for (const key of entry.keys) assert.equal(snoozable(key), entry.snoozable, `${entry.kind}: ${key}`);
+  }
 });

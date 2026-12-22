@@ -43,10 +43,10 @@ func SnoozeUntil(now time.Time, choice SnoozeChoice, slot StandupSlot, loc *time
 
 func Snoozable(kind NeedKind) bool {
 	switch kind {
-	case NeedLane, NeedGitHub, NeedDone, NeedBrief:
-		return false
+	case NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire:
+		return true
 	}
-	return true
+	return false
 }
 
 type Snoozes struct{ until map[string]time.Time }

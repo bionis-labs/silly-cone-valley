@@ -1,6 +1,8 @@
 package domain_test
 
 import (
+	"encoding/json"
+	"os"
 	"testing"
 	"time"
 
@@ -177,11 +179,30 @@ func TestSnoozes_WithoutKeepsOrderAndDropsOnlySnoozedKeys(t *testing.T) {
 	require.Equal(t, []domain.Need{{Key: "a"}, {Key: "b"}, {Key: "c"}, {Key: "d"}}, needs, "the list given is not changed")
 }
 
-func TestSnoozable_ExcludesLaneGitHubDoneAndBrief(t *testing.T) {
-	for _, kind := range []domain.NeedKind{domain.NeedLane, domain.NeedGitHub, domain.NeedDone, domain.NeedBrief} {
-		require.False(t, domain.Snoozable(kind), kind)
+func TestSnoozable_EveryKindOfNeedMatchesTheSharedGolden(t *testing.T) {
+	raw, err := os.ReadFile("testdata/needs_wire.json")
+	require.NoError(t, err)
+	var file struct {
+		Snoozable []struct {
+			Kind      domain.NeedKind `json:"kind"`
+			Snoozable bool            `json:"snoozable"`
+		} `json:"snoozable"`
 	}
-	for _, kind := range []domain.NeedKind{domain.NeedApproval, domain.NeedAsk, domain.NeedPlan, domain.NeedShip, domain.NeedTask, domain.NeedRoom, domain.NeedHire} {
-		require.True(t, domain.Snoozable(kind), kind)
+	require.NoError(t, json.Unmarshal(raw, &file))
+	expected := map[domain.NeedKind]bool{}
+	for _, entry := range file.Snoozable {
+		_, repeated := expected[entry.Kind]
+		require.False(t, repeated, "the golden names %s twice", entry.Kind)
+		expected[entry.Kind] = entry.Snoozable
 	}
+	for _, kind := range domain.NeedKinds {
+		want, listed := expected[kind]
+		require.True(t, listed, "the golden says nothing about the kind %s", kind)
+		require.Equal(t, want, domain.Snoozable(kind), kind)
+	}
+	require.Len(t, expected, len(domain.NeedKinds), "the golden names a kind the engine does not know")
+}
+
+func TestSnoozable_AKindNobodyDecidedOnIsNotSnoozable(t *testing.T) {
+	require.False(t, domain.Snoozable("brand_new"))
 }

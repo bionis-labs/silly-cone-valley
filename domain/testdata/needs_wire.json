@@ -1854,5 +1854,90 @@
     }
    }
   }
+ ],
+ "snoozable": [
+  {
+   "kind": "approval",
+   "snoozable": true,
+   "keys": [
+    "approval:ap1",
+    "confirmation:c1"
+   ]
+  },
+  {
+   "kind": "ask",
+   "snoozable": true,
+   "keys": [
+    "ask:q1"
+   ]
+  },
+  {
+   "kind": "plan",
+   "snoozable": true,
+   "keys": [
+    "goal:g1:plan",
+    "goal:g1:plan_failed",
+    "goal:g1:answered"
+   ]
+  },
+  {
+   "kind": "ship",
+   "snoozable": true,
+   "keys": [
+    "goal:g1:ship"
+   ]
+  },
+  {
+   "kind": "task",
+   "snoozable": true,
+   "keys": [
+    "task:t1",
+    "goal:g1:cancel_open"
+   ]
+  },
+  {
+   "kind": "room",
+   "snoozable": true,
+   "keys": [
+    "room:r1"
+   ]
+  },
+  {
+   "kind": "hire",
+   "snoozable": true,
+   "keys": [
+    "hire:tester"
+   ]
+  },
+  {
+   "kind": "lane",
+   "snoozable": false,
+   "keys": [
+    "lane:usage_limit",
+    "lane:login",
+    "runtime:codex"
+   ]
+  },
+  {
+   "kind": "github",
+   "snoozable": false,
+   "keys": [
+    "github:approved:https://github.com/o/r/pull/7:1"
+   ]
+  },
+  {
+   "kind": "done",
+   "snoozable": false,
+   "keys": [
+    "done:g1"
+   ]
+  },
+  {
+   "kind": "brief",
+   "snoozable": false,
+   "keys": [
+    "brief:2026-12-22"
+   ]
+  }
  ]
 }
