@@ -75,6 +75,8 @@ export type FloorInput = {
 type Cone = { task: TaskRef; reason: string };
 type Pending = { need: Need; frozen: Cone | null };
 
+export const reviewerOf = <T extends { role: string }>(roster: readonly T[]): T | undefined => roster.find((persona) => persona.role === "reviewer");
+
 const order: StateKind[] = ["needs_you", "coned_off", "working", "in_war_room", "done", "in_review", "away", "idle"];
 
 const words: Record<StateKind, string> = {
@@ -220,7 +222,7 @@ function stateOf(persona: Persona, needs: Pending[], input: FloorInput): DeskSta
   if (talking.length > 0) return { kind: "in_war_room", warRoom: roomRefOf(talking[0], persona, input) };
   const reviewing = input.tasks.filter((task) => task.persona_id === persona.id && task.state === "verifying");
   if (reviewing.length > 0) {
-    const reviewer = input.roster.find((candidate) => candidate.role === "reviewer")?.name ?? "";
+    const reviewer = reviewerOf(input.roster)?.name ?? "";
     return { kind: "in_review", task: { id: reviewing[0].id, title: reviewing[0].title }, reviewer, more: reviewing.length - 1 };
   }
   const latest = mine.at(-1);

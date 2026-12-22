@@ -404,3 +404,18 @@ export function propsOf(b: Building): Prop[] {
   propsMemo.set(b, out);
   return out;
 }
+
+export const CRANE_RISE = 11;
+export const APEX = 4;
+
+export function bodyTop(b: Building): number {
+  const least = b.footprint.w * b.footprint.d * 0.25;
+  const wide = shapeOf(b).parts.filter((part) => (part.x1 - part.x0) * (part.y1 - part.y0) >= least);
+  return wide.length === 0 ? shapeOf(b).top : Math.max(...wide.map((part) => part.z1));
+}
+
+export const frameTop = (b: Building): number => GROUND + Math.max(4, Math.min(16, Math.round((bodyTop(b) - GROUND) * 0.6)));
+
+export const roofOf = (b: Building, plan: { frame: boolean } | undefined): number => (plan?.frame ? frameTop(b) : shapeOf(b).top);
+
+export const siteCeiling = (b: Building): number => Math.max(shapeOf(b).top, bodyTop(b)) + CRANE_RISE + APEX;

@@ -1,6 +1,5 @@
 import { GROUND, SQUASH_RATIO, type Building, type City } from "./citymodel.ts";
-import { propsOf, shapeOf, type Prop } from "./cityshape.ts";
-import { siteCeiling } from "./citysitedraw.ts";
+import { propsOf, shapeOf, siteCeiling, type Prop } from "./cityshape.ts";
 
 export type Box = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number };
 export type Item = { box: Box; kind: "pad" | "building" | "prop"; building: Building; prop: Prop | null };

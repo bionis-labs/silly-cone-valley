@@ -6,8 +6,8 @@ import { behind, itemsOf, orderOf, PROP_HEIGHT, type Box, type Item } from "./ci
 import { project, type CityLayout } from "./citycamera.ts";
 import type { Car } from "./citylife.ts";
 import { GROUND, MARGIN, SLAB_DEPTH, SQUASH_RATIO, type Building, type City, type Lit } from "./citymodel.ts";
-import { hash32, mixed, shapeOf, type Prop, type Tone } from "./cityshape.ts";
-import { armBounds, drawArm, drawSite, isFar, mastOf, roofOf, type Pen, type SitePlan } from "./citysitedraw.ts";
+import { hash32, mixed, roofOf, shapeOf, type Prop, type Tone } from "./cityshape.ts";
+import { armBounds, drawArm, drawSite, isFar, mastOf, siteSolids, type Pen, type SitePlan } from "./citysitedraw.ts";
 import { darken, lighten, mix, rgba } from "./colour.ts";
 import { visible } from "./format.ts";
 import { drawPixelText, textHeight, textWidth } from "./pixeltext.ts";
@@ -393,8 +393,13 @@ function pixelBounds(g: Geo, b: Box): [number, number, number, number] {
   return [x0, y0, x1, y1];
 }
 
-function pickFaces(g: Geo, b: Building, top: number): Face[] {
+const standing = (b: Building, top: number): Box => {
   const { x, y, w, d } = b.footprint;
+  return { x0: x, y0: y, x1: x + w, y1: y + d, z0: GROUND, z1: top };
+};
+
+function boxFaces(g: Geo, { x0, y0, x1, y1, z0, z1: top }: Box): Face[] {
+  const [x, y, w, d] = [x0, y0, x1 - x0, y1 - y0];
   const faces: Face[] = [{ points: [g.px(x, y, top), g.px(x + w, y, top), g.px(x + w, y + d, top), g.px(x, y + d, top)] }];
   const sides: [number, number, number, number, number, number][] = [
     [x + w, y, x + w, y + d, 1, 0],
@@ -402,7 +407,7 @@ function pickFaces(g: Geo, b: Building, top: number): Face[] {
     [x, y + d, x + w, y + d, 0, 1],
     [x, y, x + w, y, 0, -1],
   ];
-  for (const [ax, ay, bx, by, nx, ny] of sides) if (nx * g.s + ny * g.c > 1e-6) faces.push({ points: [g.px(ax, ay, GROUND), g.px(bx, by, GROUND), g.px(bx, by, top), g.px(ax, ay, top)] });
+  for (const [ax, ay, bx, by, nx, ny] of sides) if (nx * g.s + ny * g.c > 1e-6) faces.push({ points: [g.px(ax, ay, z0), g.px(bx, by, z0), g.px(bx, by, top), g.px(ax, ay, top)] });
   return faces;
 }
 
@@ -430,7 +435,10 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
     if (x1 < -pad || x0 > layout.w + pad || y1 < -pad || y0 > layout.h + pad) continue;
     paintItem(ctx, g, scene, item, level, litSet);
     visible.push({ index, x0, y0, x1, y1 });
-    if (item.kind === "building") picks.push({ building: item.building.id, faces: pickFaces(g, item.building, roofOf(item.building, scene.plans?.get(item.building.id))), depth: picks.length });
+    if (item.kind !== "building") continue;
+    const plan = scene.plans?.get(item.building.id);
+    const solids = [standing(item.building, roofOf(item.building, plan)), ...(plan === undefined || isFar(g.lift) ? [] : siteSolids(g, item.building, plan))];
+    picks.push({ building: item.building.id, faces: solids.flatMap((box) => boxFaces(g, box)), depth: picks.length });
   }
   return { picks, visible, quarter };
 }
@@ -438,6 +446,7 @@ export function renderCity(ctx: CanvasRenderingContext2D, scene: Scene): Frame {
 const CARS_OVER_CITY_BELOW = 2;
 const CAR_TALL_PX = 4;
 const HEADLIGHT_REACH = 9;
+const HOOK_DROP = 6;
 const HIDDEN_CAR = { day: 0.45, night: 0.6 };
 const CAR_RIM = "#141a2e";
 const CAR_PAINT = ["#d3342a", "#1b58c9", "#7a2fb0"];
@@ -491,11 +500,19 @@ function touching(g: Geo, a: Box, b: Box): boolean {
   });
 }
 
-const solidOf = ({ box, kind, building }: Item): Box => {
-  if (kind !== "building" || building.sites.length === 0) return box;
-  const { x, y, w, d } = building.footprint;
-  return { x0: x, y0: y, x1: x + w, y1: y + d, z0: box.z0, z1: shapeOf(building).top };
-};
+const solidOf = ({ box, kind, building }: Item, scene: Scene): Box => (kind !== "building" || building.sites.length === 0 ? box : standing(building, roofOf(building, scene.plans?.get(building.id))));
+
+const outlineBoxes = (b: Building, plan: SitePlan | undefined): Box[] => (plan?.frame ? [standing(b, roofOf(b, plan))] : shapeOf(b).parts);
+
+function keepBehind(ctx: CanvasRenderingContext2D, g: Geo, box: Box, [left, top, right, bottom]: [number, number, number, number]) {
+  for (const { points } of boxFaces(g, box)) {
+    ctx.beginPath();
+    ctx.rect(left, top, right - left, bottom - top);
+    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    ctx.clip("evenodd");
+  }
+}
 
 function repaintOver(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: Frame, level: 0 | 1 | 2, litSet: ReadonlySet<number>, [left, top, right, bottom]: [number, number, number, number], inFront: (item: Item) => boolean) {
   const items = itemsOf(scene.city);
@@ -511,18 +528,28 @@ function repaintOver(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame:
   ctx.restore();
 }
 
-function drawCranes(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: Frame, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
+function drawCranes(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: Frame) {
   if (scene.plans === undefined || isFar(g.lift)) return;
   const pen = penOf(ctx, g, scene.palette);
+  const items = itemsOf(scene.city);
   for (const [id, plan] of scene.plans) {
     if (plan.crane === "none") continue;
     const b = scene.city.buildings[id];
     const bounds = armBounds(pen, b, plan);
     if (bounds[2] < 0 || bounds[0] > scene.layout.w || bounds[3] < 0 || bounds[1] > scene.layout.h) continue;
-    drawArm(pen, b, plan, scene.swing ?? null);
     const at = mastOf(b, plan, g.s, g.c);
     const column: Box = { x0: at.x - 0.5, y0: at.y - 0.5, x1: at.x + 0.5, y1: at.y + 0.5, z0: GROUND, z1: at.top };
-    repaintOver(ctx, g, scene, frame, level, litSet, bounds, (item) => item.kind === "building" && item.building.id !== id && solidOf(item).z1 > at.top && behind(column, solidOf(item), frame.quarter) < 0);
+    ctx.save();
+    for (const entry of frame.visible) {
+      if (entry.x1 < bounds[0] || entry.x0 > bounds[2] || entry.y1 < bounds[1] || entry.y0 > bounds[3]) continue;
+      const item = items[entry.index];
+      if (item.kind !== "building" || item.building.id === id) continue;
+      const solid = solidOf(item, scene);
+      if (solid.z1 <= at.top - HOOK_DROP || behind(column, solid, frame.quarter) >= 0) continue;
+      for (const box of outlineBoxes(item.building, scene.plans.get(item.building.id))) keepBehind(ctx, g, box, bounds);
+    }
+    drawArm(pen, b, plan, scene.swing ?? null);
+    ctx.restore();
   }
 }
 
@@ -548,7 +575,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     let covered = false;
     repaintOver(ctx, g, scene, frame, level, litSet, [left, top, right, bottom], (item) => {
       if (behind(box, item.box, frame.quarter) >= 0) return false;
-      covered ||= touching(g, box, solidOf(item));
+      covered ||= touching(g, box, solidOf(item, scene));
       return true;
     });
     if (!covered) continue;
@@ -565,7 +592,7 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: Scene, frame
     ctx.globalAlpha = 1;
     ctx.restore();
   }
-  drawCranes(ctx, g, scene, frame, level, litSet);
+  drawCranes(ctx, g, scene, frame);
   const blimp = scene.blimp;
   if (blimp) {
     const own = { ...g, px: blimp.px };

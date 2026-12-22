@@ -1,10 +1,8 @@
-import { frontView, type BustCells } from "./bust.ts";
-import { project, type CityLayout } from "./citycamera.ts";
+import type { Box } from "./citydepth.ts";
 import { GROUND, type Building, type Rect } from "./citymodel.ts";
-import { shapeOf } from "./cityshape.ts";
-import type { Site } from "./citysites.ts";
+import { APEX, bodyTop, CRANE_RISE, frameTop, shapeOf } from "./cityshape.ts";
+import { inspectorOf, leadSite } from "./citysites.ts";
 import { lighten } from "./colour.ts";
-import { charVox, LOOK, type Look } from "./voxel.js";
 
 export type SitePlan = { scaffold: boolean; fence: "none" | "plain" | "striped"; frame: boolean; crane: "none" | "still" | "swinging"; flag: boolean; faces: string[]; inspector: string; van: string };
 export type SiteFacts = { live(taskId: string): boolean; reviewer: string; verifying(taskId: string): boolean; outfit(personaId: string): string };
@@ -18,17 +16,13 @@ export type Pen = {
   night: boolean;
 };
 
-export const CRANE_RISE = 11;
 export const FENCE_YELLOW = "#f2b42c";
 const LEAST_CRANE_PX = 12;
-const APEX = 4;
 const SWING_SECONDS = 12;
 const SWING_REACH = 0.7;
 const HAZARD_DARK = "#2a2438";
 const FLAG = "#2fd07f";
 const DIRT = "#9a6b45";
-
-export const leadSite = (sites: readonly Site[]): Site => sites.find((site) => site.phase !== "done") ?? sites[0];
 
 export function sitePlanOf(b: Building, facts: SiteFacts): SitePlan {
   const site = leadSite(b.sites);
@@ -44,30 +38,18 @@ export function sitePlanOf(b: Building, facts: SiteFacts): SitePlan {
     crane: done || deleting ? "none" : moving ? "swinging" : "still",
     flag: done,
     faces: persona === "" ? [] : [persona],
-    inspector: site.phase === "checking" && facts.verifying(site.taskId) ? facts.reviewer : "",
+    inspector: inspectorOf(b.sites, facts),
     van: persona === "" ? "" : facts.outfit(persona),
   };
 }
 
 export const isFar = (lift: number): boolean => CRANE_RISE * lift < LEAST_CRANE_PX;
 
-function bodyTop(b: Building): number {
-  const least = b.footprint.w * b.footprint.d * 0.25;
-  const wide = shapeOf(b).parts.filter((part) => (part.x1 - part.x0) * (part.y1 - part.y0) >= least);
-  return wide.length === 0 ? shapeOf(b).top : Math.max(...wide.map((part) => part.z1));
-}
-
-const frameTop = (b: Building): number => GROUND + Math.max(4, Math.min(16, Math.round((bodyTop(b) - GROUND) * 0.6)));
-
-export const roofOf = (b: Building, plan: SitePlan | undefined): number => (plan?.frame ? frameTop(b) : shapeOf(b).top);
-
 const centreTop = (b: Building): number => {
   const x = b.footprint.x + b.footprint.w / 2;
   const y = b.footprint.y + b.footprint.d / 2;
   return shapeOf(b).parts.reduce((high, part) => (part.x0 <= x && part.x1 >= x && part.y0 <= y && part.y1 >= y ? Math.max(high, part.z1) : high), GROUND);
 };
-
-export const siteCeiling = (b: Building): number => Math.max(shapeOf(b).top, bodyTop(b)) + CRANE_RISE + APEX;
 
 type Mast = { x: number; y: number; base: number; top: number };
 
@@ -89,7 +71,9 @@ function sidesOf({ rect, footprint: f }: Building): Side[] {
   ];
 }
 
-const towards = (pen: Pen, side: Side): boolean => side.nx * pen.s + side.ny * pen.c > 1e-6;
+type View = { s: number; c: number };
+
+const towards = (pen: View, side: Side): boolean => side.nx * pen.s + side.ny * pen.c > 1e-6;
 
 function around(b: Building, most: number): Rect {
   const [east, west, south, north] = sidesOf(b).map((side) => Math.max(0, Math.min(most, side.margin)));
@@ -214,7 +198,7 @@ type Parking = { side: Side; x0: number; y0: number; x1: number; y1: number; alo
 const VAN_LONG = 3.2;
 const VAN_WIDE = 1.4;
 
-function parkingOf(pen: Pen, b: Building): Parking | null {
+export function parkingOf(pen: View, b: Building): Parking | null {
   const off = 0.55;
   const roomy = sidesOf(b).filter((side) => side.margin >= off + VAN_WIDE && (side.nx !== 0 ? b.rect.d : b.rect.w) >= VAN_LONG);
   const best = roomy.sort((p, q) => Number(towards(pen, q)) - Number(towards(pen, p)) || q.margin - p.margin)[0];
@@ -250,8 +234,8 @@ function flag(pen: Pen, b: Building) {
   const { ctx } = pen;
   const { x, y, w, d } = b.footprint;
   const [fx, fy] = pen.px(x + w / 2, y + d / 2, centreTop(b));
-  const high = Math.max(14, pen.lift * 5);
-  const wide = Math.max(10, pen.lift * 3.2);
+  const high = Math.max(20, pen.lift * 6);
+  const wide = Math.max(15, pen.lift * 4);
   ctx.beginPath();
   ctx.moveTo(fx, fy);
   ctx.lineTo(fx, fy - high);
@@ -295,6 +279,17 @@ export function drawSite(pen: Pen, b: Building, plan: SitePlan, far: boolean, bu
   fence(pen, b, plan, true);
   if (parked !== null && towards(pen, parked.side)) van(pen, plan.van, parked);
   if (plan.flag) flag(pen, b);
+}
+
+export function siteSolids(view: View, b: Building, plan: SitePlan): Box[] {
+  const out: Box[] = [];
+  if (plan.crane !== "none") {
+    const { x, y, base, top } = mastOf(b, plan, view.s, view.c);
+    out.push({ x0: x - 0.8, y0: y - 0.8, x1: x + 0.8, y1: y + 0.8, z0: base, z1: top });
+  }
+  const parked = plan.van === "" ? null : parkingOf(view, b);
+  if (parked !== null) out.push({ x0: parked.x0, y0: parked.y0, x1: parked.x1, y1: parked.y1, z0: GROUND, z1: GROUND + 2 });
+  return out;
 }
 
 const jibOf = (b: Building): number => Math.max(9, Math.min(15, Math.max(b.footprint.w, b.footprint.d) * 1.3));
@@ -357,117 +352,5 @@ export function drawArm(pen: Pen, b: Building, plan: SitePlan, seconds: number |
     ctx.arc(bx, by, Math.max(1.5, pen.lift * 0.35), 0, 2 * Math.PI);
     ctx.fillStyle = "#ff5a46";
     ctx.fill();
-  }
-}
-
-export type Wear = "builder" | "inspector";
-
-export function siteBust(look: Look, wear: Wear): BustCells {
-  const bare = { ...look, acc: look.acc.filter((id) => !LOOK.fun.some(([fun]) => fun === id)) };
-  const top = 16;
-  const cells = frontView(charVox(bare, "work0", 0), 7, top);
-  const [hat, brim, shine] = wear === "builder" ? ["#ffcc2e", "#e29d00", "#fff0a8"] : ["#f4f6fb", "#b9c0d4", "#ffffff"];
-  const row = (z: number, from: number, to: number, colour: string) => {
-    for (let x = 0; x < cells[top - z].length; x++) cells[top - z][x] = x >= from && x <= to ? colour : null;
-  };
-  row(16, 2, 5, hat);
-  row(15, 1, 6, hat);
-  row(14, 0, 7, brim);
-  cells[0][3] = shine;
-  cells[1][3] = shine;
-  if (wear === "inspector") {
-    const board = ["BMMB", "BPPB", "BKKB", "BPPB"];
-    const paint: Record<string, string> = { B: "#9a6433", M: "#8c93a8", P: "#fffdf4", K: "#3a3358" };
-    board.forEach((line, i) => [...line].forEach((key, j) => (cells[cells.length - board.length + i][4 + j] = paint[key] ?? paint.B)));
-  }
-  return cells;
-}
-
-export type Area = { left: number; top: number; right: number; bottom: number };
-export type FaceWant = { building: number; persona: string; inspector: string; task: string; since: string; x: number; y: number };
-export type PlacedFace = { building: number; persona: string; wear: Wear; left: number; top: number; size: number; anchor: [number, number] };
-
-const BORDER = 3;
-const TAIL = 8;
-
-export const faceSize = (scale: number): number => Math.round(Math.max(30, Math.min(56, scale * 7)));
-
-export function faceAnchor(layout: CityLayout, b: Building, plan: SitePlan, size: number): [number, number] {
-  const mast = !isFar(layout.lift) && plan.crane !== "none" ? mastOf(b, plan, layout.s, layout.c) : null;
-  const [cx, cy] = [b.footprint.x + b.footprint.w / 2, b.footprint.y + b.footprint.d / 2];
-  const [x, y] = mast === null ? project(layout, cx, cy, roofOf(b, plan) + 1) : project(layout, mast.x, mast.y, mast.top + APEX + 0.5);
-  const highest = size + 2 * BORDER + TAIL;
-  const [, ground] = project(layout, cx, cy, GROUND);
-  return [x, Math.max(y, Math.min(highest, ground))];
-}
-
-const covers = (a: Area, b: Area): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-
-export function placeFaces(wants: readonly FaceWant[], size: number, readers: readonly Area[]): PlacedFace[] {
-  const taken: (Area & { who: string })[] = readers.map((area) => ({ ...area, who: "" }));
-  const out: PlacedFace[] = [];
-  const step = size + 2 * BORDER + 2;
-  for (const want of [...wants].sort((a, b) => (a.since < b.since ? 1 : a.since > b.since ? -1 : a.building - b.building))) {
-    const heads: [string, Wear][] = [];
-    if (want.persona !== "") heads.push([want.persona, "builder"]);
-    if (want.inspector !== "") heads.push([want.inspector, "inspector"]);
-    if (heads.length === 0) continue;
-    const wide = heads.length * step;
-    const home: Area = { left: want.x - step / 2, top: want.y - TAIL - step, right: want.x - step / 2 + wide, bottom: want.y - TAIL };
-    const shifted = ([dx, dy]: [number, number]): Area => ({ left: home.left + dx, top: home.top + dy, right: home.right + dx, bottom: home.bottom + dy });
-    const blockers = taken.filter((other) => covers(home, other));
-    const who = `${want.persona} ${want.task}`;
-    if (blockers.some((other) => other.who === who)) continue;
-    const across = [0, ...blockers.flatMap((other) => [other.left - home.right, other.right - home.left])];
-    const up = [0, ...blockers.map((other) => other.top - home.bottom)];
-    const moves = across
-      .flatMap((dx) => up.map((dy): [number, number] => [dx, dy]))
-      .filter(([dx, dy]) => Math.hypot(dx, dy) <= step && !taken.some((other) => covers(shifted([dx, dy]), other)))
-      .sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
-    if (moves.length === 0) continue;
-    const spot = shifted(moves[0]);
-    taken.push({ ...spot, who });
-    heads.forEach(([persona, wear], i) => out.push({ building: want.building, persona, wear, left: Math.round(spot.left + i * step + BORDER), top: Math.round(spot.top + BORDER), size, anchor: [want.x, want.y] }));
-  }
-  return out;
-}
-
-export const faceUnder = (faces: readonly PlacedFace[], x: number, y: number): number | null =>
-  faces.findLast((face) => x >= face.left - BORDER && x <= face.left + face.size + BORDER && y >= face.top - BORDER && y <= face.top + face.size + BORDER)?.building ?? null;
-
-export function drawFaces(ctx: CanvasRenderingContext2D, faces: readonly PlacedFace[], cellsOf: (face: PlacedFace) => BustCells, ratio: number) {
-  const snap = (v: number) => Math.round(v * ratio) / ratio;
-  for (const face of faces) {
-    const { left, top, size, anchor } = face;
-    ctx.fillStyle = face.wear === "builder" ? "#fff2dc" : "#dfe6ff";
-    if (face.wear === "builder") {
-      const foot = Math.max(left + 6, Math.min(left + size - 6, anchor[0]));
-      ctx.beginPath();
-      ctx.moveTo(foot - 6, top + size + 1);
-      ctx.lineTo(foot + 6, top + size + 1);
-      ctx.lineTo(anchor[0], Math.max(top + size + TAIL, Math.min(anchor[1], top + size + TAIL + size)));
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.beginPath();
-    ctx.roundRect(left - BORDER, top - BORDER, size + 2 * BORDER, size + 2 * BORDER, 7);
-    ctx.fill();
-    ctx.strokeStyle = "#2a2438";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.roundRect(left, top, size, size, 4);
-    ctx.fillStyle = "#4a4370";
-    ctx.fill();
-    const cells = cellsOf(face);
-    const cell = size / cells.length;
-    const from = left + (size - cell * cells[0].length) / 2;
-    cells.forEach((line, y) =>
-      line.forEach((colour, x) => {
-        if (colour === null) return;
-        ctx.fillStyle = colour;
-        ctx.fillRect(snap(from + x * cell), snap(top + y * cell), snap(from + (x + 1) * cell) - snap(from + x * cell), snap(top + (y + 1) * cell) - snap(top + y * cell));
-      }),
-    );
   }
 }

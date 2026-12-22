@@ -1463,6 +1463,19 @@ for (const [said, lots] of [[["snapshot.city"], 0], [["snapshot.city_work"], 1]]
   });
 }
 
+test("a page closed during its first scan starts no wait", async () => {
+  const release = held("/api/v1/snapshot/city?");
+  const hold = held("/api/v1/snapshot/city-work");
+  const town = await sites(changedSite);
+  town.leave();
+  Object.assign(page.fake, { hidden: false });
+  await release();
+  await page.settle();
+  assert.equal(timers.size, 0);
+  Object.assign(page.fake, { hidden: true });
+  await hold();
+});
+
 test("closing the page clears the opening wait's timer", async () => {
   const release = held("/api/v1/snapshot/city-work");
   const town = await sites(changedSite);
@@ -1627,4 +1640,51 @@ test("the reviewer stands beside the builder only while the task is being verifi
   pass(100);
   assert.equal(town.faces().length, 2);
   town.leave();
+});
+
+test("work the reviewer is checking says by whom in the popup and in the list", async () => {
+  const town = await onSite({ phase: "checking" }, "live", true);
+  const cells = () => town.host.find("td").map((cell) => cell.textContent);
+  assert.ok(cells().includes("Being checked"));
+  Object.assign(town.store, { board: { as_of_seq: 2, projects: [], tasks: [{ id: "t1", project_id: "p", state: "verifying", run_id: "r1" }] } });
+  town.store.setPersonas([...town.store.roster]);
+  pass(100);
+  assert.ok(cells().includes("Being checked by Gilfoyle"), cells().join("|"));
+  const [left, top, size] = town.faces()[0];
+  town.shown.fire("pointermove", { ...pointer(0), clientX: left + size / 2, clientY: top + size / 2 });
+  pass(100);
+  assert.ok(town.popup().textContent!.includes("Dinesh changed this, being checked by Gilfoyle"), town.popup().textContent!);
+  town.leave();
+});
+
+test("no face is drawn over a reader's face", async () => {
+  const kept = { image: (globalThis as { Image?: unknown }).Image, create: page.fake.createElement };
+  Object.assign(globalThis, { Image: class { complete = true; naturalWidth = 24; width = 24; height = 24; onload = null; src = ""; } });
+  page.fake.createElement = (tag: string) => Object.assign(kept.create(tag), tag === "canvas" ? { toDataURL: () => "data:image/png;base64,x" } : {});
+  const names = Array.from({ length: 30 }, (_, i) => `r${i}.go`);
+  const crowd = { ...wire, roots: [{ ...wire.roots[0], files: [["a.go", 100, 0], ...names.map((name) => [name, 100, 0])] }] };
+  const store = new Store();
+  store.setCapabilities(["snapshot.city_work"]);
+  store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }] as never);
+  Object.assign(store, {
+    desk: { runs: [{ id: "r1", persona_id: "d", state: "live" }] },
+    board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] },
+    activityMarks: names.map((name) => ({ runId: "r1", at: Date.now(), parts: [{ kind: "app", text: "Reading " }, { kind: "model", text: name }] })),
+  });
+  Object.assign(page.fake, { hidden: false });
+  reduced = true;
+  workAnswer = workOn("a", sited("a.go", { change: "deleted" }));
+  const town = await city(crowd, store);
+  pass(200);
+  const picture = town.lastPicture();
+  const readers = picture.filter((call) => call.name === "drawImage" && call.args.length === 5).map((call) => call.args as [unknown, number, number, number, number]);
+  const faces = picture.filter((call) => call.name === "roundRect" && call.args[4] === 4).map((call) => call.args as number[]);
+  town.leave();
+  Object.assign(globalThis, { Image: kept.image });
+  page.fake.createElement = kept.create;
+  Object.assign(page.fake, { hidden: true });
+  reduced = false;
+  workAnswer = { status: 200, body: { project: "p", roots: [] } };
+  assert.equal(readers.length, names.length);
+  for (const [left, top, size] of faces) for (const [, x, y, w, h] of readers) assert.ok(!(left < x + w && left + size > x && top < y + h && top + size > y), `face ${[left, top, size]} over a reader ${[x, y]}`);
 });

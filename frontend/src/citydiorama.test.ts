@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { behind, boundsOf, itemsOf, orderOf } from "./citydepth.ts";
-import { craneAngle, FENCE_YELLOW, faceSize, faceUnder, placeFaces, siteBust, sitePlanOf, type FaceWant, type PlacedFace } from "./citysitedraw.ts";
+import { faceSize, faceUnder, placeFaces, siteBust, type FaceWant, type PlacedFace } from "./cityfaces.ts";
+import { craneAngle, FENCE_YELLOW, sitePlanOf } from "./citysitedraw.ts";
 import type { Site } from "./citysites.ts";
 import { carsAt, lanesOf, MAX_CARS } from "./citylife.ts";
 import { GROUND, layoutCity, type Building, type CityWire } from "./citymodel.ts";
 import { darken, lighten } from "./colour.ts";
-import { codeHeight, kindOf, propsOf, shapeOf, type Part } from "./cityshape.ts";
+import { codeHeight, CRANE_RISE, kindOf, propsOf, shapeOf, siteCeiling, type Part } from "./cityshape.ts";
 
 const files = (): [string, number, number][] => {
   const out: [string, number, number][] = [];
@@ -759,17 +760,21 @@ test("the scene draws every plan at every zoom and quarter, moving, still and in
   }
 });
 
-async function sitePaint(k: number, personaId: string) {
+async function sitePaint(k: number, personaId: string, over: Partial<Site> = {}) {
   (globalThis as { Path2D?: unknown }).Path2D = FakePath;
   const { fitCamera, layoutOf } = await import("./citycamera.ts");
   const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
-  const city = layoutCity(wire(), [worksite("app/d0/f0.go", { personaId })]);
+  const city = layoutCity(wire(), [worksite("app/d0/f0.go", { personaId, ...over })]);
   const { footprint } = city.buildings.find((b) => b.sites.length > 0)!;
   const layout = layoutOf(city, 1200, 800, { ...fitCamera(city), k, x: footprint.x, y: footprint.y });
-  const used = { fills: new Set<string>(), strokes: new Set<string>() };
+  const used = { fills: new Set<string>(), strokes: new Set<string>(), order: [] as string[] };
   const { context } = fakeContext();
   const watched = new Proxy(context, {
-    set: (target, name, value) => (name === "fillStyle" ? used.fills.add(String(value)) : name === "strokeStyle" && used.strokes.add(String(value)), Reflect.set(target, name, value)),
+    set: (target, name, value) => {
+      if (name === "fillStyle") used.fills.add(String(value)), used.order.push(String(value));
+      else if (name === "strokeStyle") used.strokes.add(String(value));
+      return Reflect.set(target, name, value);
+    },
   });
   const plans = new Map(city.buildings.filter((b) => b.sites.length > 0).map((b) => [b.id, sitePlanOf(b, siteFacts)]));
   const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans, swing: null };
@@ -787,6 +792,69 @@ test("close up a site has its crane, and below a 12 px crane only a roof in the 
   assert.ok(!far.strokes.has("#d68a00"));
   assert.ok(far.fills.has(lighten("#123456", 0.24)));
   assert.ok((await sitePaint(0.3, "")).fills.has(lighten(FENCE_YELLOW, 0.24)));
+});
+
+test("a changed file wears scaffolding, with its crane's arm and a van in the outfit's colour", async () => {
+  const site = await sitePaint(6, "d", { path: "app/d2/f135.go" });
+  assert.ok(site.strokes.has("#8a5608"), "scaffolding");
+  assert.ok(site.fills.has(lighten("#6b6f85", 0.24)), "crane arm");
+  assert.ok(site.fills.has(lighten("#123456", 0.24)), "van");
+});
+
+test("an added file's fence is closed in front of its frame", async () => {
+  const site = await sitePaint(6, "d", { path: "app/d0/new.go", change: "added" });
+  const post = site.order.indexOf(lighten("#d9d3c6", 0.24));
+  assert.ok(post >= 0 && site.order.lastIndexOf(lighten(FENCE_YELLOW, 0.24)) > post);
+});
+
+test("finished work flies its flag close up and far out", async () => {
+  for (const k of [6, 0.3]) assert.ok((await sitePaint(k, "d", { phase: "done" })).fills.has("#2fd07f"), `${k}`);
+});
+
+test("a site's depth box holds its lot and crane, and its lot has no trees or lamps", () => {
+  const site = () => layoutCity(wire(), [worksite("app/d0/f0.go")]);
+  const id = site().buildings.find((b) => b.sites.length > 0)!.id;
+  assert.ok(propsOf(layoutCity(wire()).buildings[id]).length > 0);
+  const city = site();
+  const b = city.buildings[id];
+  const mine = itemsOf(city).filter((item) => item.building === b);
+  assert.deepEqual(mine.map((item) => item.kind), ["pad", "building"]);
+  const { x, y, w, d } = b.rect;
+  assert.deepEqual(mine[1].box, { x0: x, y0: y, x1: x + w, y1: y + d, z0: GROUND, z1: siteCeiling(b) });
+  assert.ok(siteCeiling(b) >= shapeOf(b).top + CRANE_RISE);
+});
+
+const towered = () =>
+  layoutCity(
+    wire(Array.from({ length: 40 }, (_, i): [string, number, number] => [`app/f${String(i).padStart(2, "0")}.go`, i === 7 ? 700 : 600_000, 0])),
+    [worksite("app/f07.go")],
+  );
+
+async function armBehindTowers() {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const city = towered();
+  const b = city.buildings.find((building) => building.sites.length > 0)!;
+  const seen = { clips: 0, fills: new Set<string>() };
+  for (const quarter of [0, 1, 2, 3]) {
+    const layout = layoutOf(city, 1200, 800, { ...fitCamera(city, quarter), k: 6, x: b.footprint.x, y: b.footprint.y });
+    const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans: planned(city), swing: null };
+    const frame = renderCity(fakeContext().context, scene);
+    const { context } = fakeContext();
+    const watched = new Proxy(context, {
+      get: (target, name) => (name === "clip" ? (rule?: string) => void (rule === "evenodd" && seen.clips++) : Reflect.get(target, name)),
+      set: (target, name, value) => (name === "fillStyle" && seen.fills.add(String(value)), Reflect.set(target, name, value)),
+    });
+    renderOverlay(watched, scene, frame);
+  }
+  return seen;
+}
+
+test("a crane's arm behind a taller building is clipped to stand behind it, and nothing else is painted again", async () => {
+  const seen = await armBehindTowers();
+  assert.ok(seen.clips > 0);
+  assert.ok(seen.fills.size > 0 && seen.fills.size <= 9, [...seen.fills].join(" "));
 });
 
 const want = (building: number, x: number, over: Partial<FaceWant> = {}): FaceWant => ({ building, persona: "d", inspector: "", task: "t1", since: "1", x, y: 300, ...over });
@@ -840,7 +908,33 @@ test("a site's face wears a hard hat in place of a head piece, and the inspector
   assert.ok(builder[0].includes("#ffcc2e") && builder[2].every((cell) => cell !== null));
   const inspector = siteBust(look, "inspector");
   assert.ok(inspector[0].includes("#f4f6fb") && !inspector[0].includes("#ffcc2e"));
-  assert.ok(inspector.flat().includes("#9a6433") && !builder.flat().includes("#9a6433"));
+  assert.ok(!builder.flat().includes("#9a6433"));
+});
+
+test("the inspector holds a white sheet with a brown clip low at the shoulder, clear of mouth and beard", () => {
+  const look = { skin: "#e8c9ae", hair: "#35261f", style: "long", shirt: "#8a2a2e", beard: "#2a1f1a", acc: ["beard"] };
+  const builder = siteBust(look, "builder");
+  const inspector = siteBust(look, "inspector");
+  assert.deepEqual(inspector.slice(3, 7), builder.slice(3, 7));
+  assert.deepEqual(inspector.slice(7).map((row) => row.slice(0, 6)), builder.slice(7).map((row) => row.slice(0, 6)));
+  assert.deepEqual(inspector.slice(7).map((row) => row.slice(6)), [["#9a6433", "#9a6433"], ["#fffdf4", "#fffdf4"], ["#fffdf4", "#fffdf4"]]);
+});
+
+test("every pointer is drawn before the first card, so none runs through a card", async () => {
+  const { drawFaces } = await import("./cityfaces.ts");
+  const calls: string[] = [];
+  const { context } = fakeContext();
+  const watched = new Proxy(context, { get: (target, name) => (name === "closePath" || name === "roundRect" ? () => void calls.push(String(name)) : Reflect.get(target, name)) });
+  drawFaces(watched, placeFaces([want(1, 100), want(2, 100, { persona: "g", since: "2" })], 40, []), () => [["#000000"]], 2);
+  assert.equal(calls.filter((name) => name === "closePath").length, 2);
+  assert.ok(calls.lastIndexOf("closePath") < calls.indexOf("roundRect"), calls.join(" "));
+});
+
+test("far out, one person's faces for one task within three face widths become one on the newest site", () => {
+  const wants = [want(1, 100), want(2, 230, { since: "2" }), want(3, 400, { since: "0" }), want(4, 230, { persona: "g" }), want(5, 100, { task: "t2", since: "0" })];
+  const far = placeFaces(wants, 40, [], true).map((face) => face.building);
+  assert.ok(!far.includes(1) && far.includes(2) && far.includes(3) && far.includes(4) && far.includes(5), `${far}`);
+  assert.ok(placeFaces(wants, 40, []).some((face) => face.building === 1));
 });
 
 test("a crane swings there and back in 12 seconds from its own start, and stands still without a clock", () => {
@@ -869,4 +963,67 @@ test("at night close up a car that nothing stands in front of keeps its lamps un
   renderOverlay(watched, { ...scene, cars: [car] }, frame);
   assert.ok(layout.scale >= 2, `${layout.scale}`);
   assert.equal(faint.length, 0);
+});
+
+test("a click on a site's mast or van selects it", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf, project } = await import("./citycamera.ts");
+  const { pickAt, readPalette, renderCity } = await import("./citydraw.ts");
+  const { mastOf, parkingOf } = await import("./citysitedraw.ts");
+  const city = layoutCity(wire(), [worksite("app/d2/f135.go")]);
+  const b = city.buildings.find((building) => building.sites.length > 0)!;
+  const layout = layoutOf(city, 1200, 800, { ...fitCamera(city), k: 6, x: b.footprint.x, y: b.footprint.y });
+  const plans = planned(city);
+  const frame = renderCity(fakeContext().context, { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans });
+  const mine = frame.picks.filter((pick) => pick.building === b.id);
+  const mast = mastOf(b, plans.get(b.id)!, layout.s, layout.c);
+  assert.equal(pickAt(mine, ...project(layout, mast.x, mast.y, mast.top - 0.5)), b.id, "mast");
+  const van = parkingOf(layout, b)!;
+  assert.equal(pickAt(mine, ...project(layout, (van.x0 + van.x1) / 2, (van.y0 + van.y1) / 2, GROUND + 1.5)), b.id, "van");
+});
+
+test("a car behind a low frame is judged by the frame, not by the height the file will have", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity, renderOverlay } = await import("./citydraw.ts");
+  const files: [string, number, number][] = [["a.go", 600_000, 0]];
+  const built = layoutCity(wire(files));
+  const framed = layoutCity(wire([]), [worksite("a.go", { change: "added", size: 600_000 })]);
+  const { footprint } = built.buildings[0];
+  const hidden = (city: ReturnType<typeof layoutCity>, back: number) => {
+    const layout = layoutOf(city, 1200, 800, fitCamera(city));
+    const scene = { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [] as ReturnType<typeof carsAt>, rough: true, plans: planned(city) };
+    const frame = renderCity(fakeContext().context, scene);
+    const x = footprint.x + footprint.w / 2 - back;
+    const y = footprint.y + footprint.d / 2 - back;
+    let faint = 0;
+    const { context } = fakeContext();
+    const watched = new Proxy(context, { get: (target, name) => (name === "fill" ? () => void (Number(Reflect.get(target, "globalAlpha") ?? 1) < 1 && faint++) : Reflect.get(target, name)) });
+    renderOverlay(watched, { ...scene, cars: [{ x0: x, y0: y, x1: x + 0.6, y1: y + 0.6, ahead: [1, 0], warm: false, tone: 0 }] }, frame);
+    return faint > 0;
+  };
+  assert.deepEqual(framed.buildings[0].footprint, footprint);
+  const distances = Array.from({ length: 60 }, (_, i) => i + 4);
+  assert.ok(distances.some((back) => hidden(built, back) && !hidden(framed, back)));
+});
+
+test("the far flag is big enough to be found", async () => {
+  (globalThis as { Path2D?: unknown }).Path2D = FakePath;
+  const { fitCamera, layoutOf } = await import("./citycamera.ts");
+  const { readPalette, renderCity } = await import("./citydraw.ts");
+  const city = layoutCity(wire(), [worksite("app/d0/f0.go", { phase: "done" })]);
+  const layout = layoutOf(city, 1200, 800, { ...fitCamera(city), k: 0.3 });
+  let path: number[] = [];
+  let flag: number[] = [];
+  const { context } = fakeContext();
+  const watched = new Proxy(context, {
+    get: (target, name) => {
+      if (name === "beginPath") return () => void (path = []);
+      if (name === "moveTo" || name === "lineTo") return (x: number) => void path.push(x);
+      if (name === "fill") return () => void (Reflect.get(target, "fillStyle") === "#2fd07f" && (flag = path));
+      return Reflect.get(target, name);
+    },
+  });
+  renderCity(watched, { city, layout, palette: readPalette({ getPropertyValue: () => "" }, false), ratio: 2, lit: [], hover: null, selected: null, cars: [], plans: planned(city) });
+  assert.ok(Math.max(...flag) - Math.min(...flag) >= 14, `${flag}`);
 });

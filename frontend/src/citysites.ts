@@ -17,29 +17,35 @@ const namesOf = (sites: readonly Site[], nameOf: (id: string) => string): string
 
 const peopleOf = (sites: readonly Site[]): number => new Set(sites.flatMap((site) => (site.personaId === "" ? [] : [site.personaId]))).size;
 
-function leadOf(open: readonly Site[]): Site {
-  const theirs = peopleOf(open) === 1 ? open.filter((site) => site.personaId !== "") : open;
-  return theirs.find((site) => site.phase === "building") ?? theirs[0];
+export function leadSite(sites: readonly Site[]): Site {
+  const open = openOf(sites);
+  return open.find((site) => site.personaId !== "") ?? open[0] ?? sites[0];
 }
 
-export function siteLine(sites: readonly Site[], nameOf: (id: string) => string): string {
+const stillBuilding = (open: readonly Site[]): boolean => (peopleOf(open) > 1 ? open.some((site) => site.phase === "building") : leadSite(open).phase === "building");
+
+export function inspectorOf(sites: readonly Site[], facts: { reviewer: string; verifying(taskId: string): boolean }): string {
+  const open = openOf(sites);
+  if (open.length === 0 || peopleOf(open) === 0 || stillBuilding(open)) return "";
+  return facts.verifying(leadSite(open).taskId) ? facts.reviewer : "";
+}
+
+export function siteLine(sites: readonly Site[], nameOf: (id: string) => string, inspector = ""): string {
   const open = openOf(sites);
   if (open.length === 0) return sites.length === 0 ? "" : DONE;
   const names = namesOf(open, nameOf);
   if (names.length === 0) return verbs.changed[2];
-  const lead = leadOf(open);
-  const [doing, did] = verbs[names.length === 1 ? lead.change : "changed"];
+  const [doing, did] = verbs[names.length === 1 ? leadSite(open).change : "changed"];
   const who = list.format(names);
-  if (lead.phase === "checking") return `${who} ${did} this, being checked`;
+  if (!stillBuilding(open)) return `${who} ${did} this, being checked${inspector === "" ? "" : ` by ${visible(nameOf(inspector))}`}`;
   return `${who} ${names.length === 1 ? "is" : "are"} ${doing} this`;
 }
 
-export function siteState(sites: readonly Site[]): string {
+export function siteState(sites: readonly Site[], checker = ""): string {
   const open = openOf(sites);
   if (open.length === 0) return DONE;
-  const lead = leadOf(open);
-  if (lead.phase === "checking") return "Being checked";
-  return verbs[peopleOf(open) > 1 ? "changed" : lead.change][2];
+  if (!stillBuilding(open)) return checker === "" ? "Being checked" : `Being checked by ${visible(checker)}`;
+  return verbs[peopleOf(open) > 1 ? "changed" : leadSite(open).change][2];
 }
 
 export function sitePeople(sites: readonly Site[], nameOf: (id: string) => string): string {

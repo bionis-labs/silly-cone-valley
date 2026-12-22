@@ -1,12 +1,12 @@
 import { folderRows, pathOf, topFiles, type Building, type City, type District, type Lotless } from "../citymodel.ts";
-import { buildingRows, sitePeople, siteState } from "../citysites.ts";
+import { buildingRows, sitePeople, siteState, type Site } from "../citysites.ts";
 import { h } from "../dom.ts";
 import { bytes, visible } from "../format.ts";
 import { hrefOf } from "../router.ts";
 import { emptyState } from "./ui.ts";
 
 type Row<T> = { element: HTMLElement; fill: (item: T) => void };
-type Actions = { focusFolder: (path: string) => void; openFile: (path: string, opener: HTMLElement) => void; nameOf: (personaId: string) => string };
+type Actions = { focusFolder: (path: string) => void; openFile: (path: string, opener: HTMLElement) => void; nameOf: (personaId: string) => string; checkerOf: (sites: readonly Site[]) => string };
 
 function keyed<T>(parent: HTMLElement, make: () => Row<T>): (items: [string, T][]) => void {
   const rows = new Map<string, Row<T>>();
@@ -55,7 +55,7 @@ export function cityList(listing: HTMLElement, act: Actions): (city: City) => vo
           const name = h("bdi", {}, visible(path));
           file.replaceChildren(!building.unbuilt ? fileButton(() => path, name) : task === "" ? name : h("a", { href: hrefOf.task(task) }, name));
         }
-        say(state, siteState(building.sites));
+        say(state, siteState(building.sites, act.checkerOf(building.sites)));
         say(who, sitePeople(building.sites, act.nameOf));
       },
     };

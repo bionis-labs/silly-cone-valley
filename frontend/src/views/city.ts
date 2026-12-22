@@ -8,11 +8,13 @@ import { anchorOf, movedFrame, pickAt, readPalette, renderCity, renderOverlay, t
 import { carCount, carsAt, lanesOf, type Car } from "../citylife.ts";
 import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
 import { layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type CityWire, type Lit } from "../citymodel.ts";
-import { drawFaces, faceAnchor, faceSize, faceUnder, isFar, leadSite, placeFaces, siteBust, sitePlanOf, type Area, type FaceWant, type PlacedFace, type SiteFacts, type SitePlan } from "../citysitedraw.ts";
-import { buildingRows, siteLine, sitePeople, type CityWork, type Site } from "../citysites.ts";
+import { drawFaces, faceAnchor, faceSize, faceUnder, placeFaces, siteBust, type Area, type FaceWant, type PlacedFace } from "../cityfaces.ts";
+import { isFar, sitePlanOf, type SiteFacts, type SitePlan } from "../citysitedraw.ts";
+import { buildingRows, inspectorOf, leadSite, siteLine, sitePeople, type CityWork, type Site } from "../citysites.ts";
 import { followCityWork, needsRescan } from "../citywork.ts";
 import { h } from "../dom.ts";
 import { dragTurn, snapTurn, wheelFactor } from "../floorcamera.ts";
+import { reviewerOf } from "../floormodel.ts";
 import { skyDueIn } from "../floorsky.ts";
 import { tintOf } from "../floortint.ts";
 import { conditionsOf, outsideOf } from "../floorweather.ts";
@@ -63,6 +65,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       if (building !== undefined) openFile(building.id, opener);
     },
     nameOf,
+    checkerOf: (sites) => checkerOf(sites),
   });
 
   const canvasContext = canvas.getContext("2d");
@@ -125,18 +128,27 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   const lookFor = (personaId: string) => lookOfPersona(showPack, store.bustOf(personaId));
 
+  const facts = (): SiteFacts => ({
+    live: (taskId) => {
+      const run = store.runById(store.taskById(taskId)?.run_id ?? "");
+      return run !== undefined && isActive(run);
+    },
+    reviewer: reviewerOf(store.roster)?.id ?? "",
+    verifying: (taskId) => store.taskById(taskId)?.state === "verifying",
+    outfit: (personaId) => lookFor(personaId).shirt,
+  });
+
   function plansOf(of: City): Map<number, SitePlan> {
-    const facts: SiteFacts = {
-      live: (taskId) => {
-        const run = store.runById(store.taskById(taskId)?.run_id ?? "");
-        return run !== undefined && isActive(run);
-      },
-      reviewer: store.roster.find((persona) => persona.role === "reviewer")?.id ?? "",
-      verifying: (taskId) => store.taskById(taskId)?.state === "verifying",
-      outfit: (personaId) => lookFor(personaId).shirt,
-    };
-    return new Map(of.buildings.filter((building) => building.sites.length > 0).map((building) => [building.id, sitePlanOf(building, facts)]));
+    const known = facts();
+    return new Map(of.buildings.filter((building) => building.sites.length > 0).map((building) => [building.id, sitePlanOf(building, known)]));
   }
+
+  const lineOf = (sites: readonly Site[]): string => siteLine(sites, nameOf, inspectorOf(sites, facts()));
+
+  const checkerOf = (sites: readonly Site[]): string => {
+    const inspector = inspectorOf(sites, facts());
+    return inspector === "" ? "" : nameOf(inspector);
+  };
 
   function bustOfFace({ persona, wear }: PlacedFace): BustCells {
     const look = lookFor(persona);
@@ -312,7 +324,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       const [x, y] = faceAnchor(at, building, plan, headSize);
       return { building: id, persona: plan.faces[0] ?? "", inspector: plan.inspector, task, since: store.taskById(task)?.state_since ?? "", x, y };
     });
-    faces = placeFaces(wants, headSize, readers);
+    faces = placeFaces(wants, headSize, readers, isFar(at.lift));
     drawFaces(canvasContext, faces, bustOfFace, size.ratio);
     onBlimp();
     placePopup();
@@ -348,7 +360,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       h("p", { class: "city-popup-name" }, h("bdi", {}, visible(building.name))),
       h("p", { class: "mono city-popup-path" }, h("bdi", {}, visible(pathOf(building)))),
       h("p", { class: "row-meta" }, numbersLine(building, city.days)),
-      ...(building.sites.length === 0 ? [] : [h("p", { class: "city-popup-site" }, siteLine(building.sites, nameOf))]),
+      ...(building.sites.length === 0 ? [] : [h("p", { class: "city-popup-site" }, lineOf(building.sites))]),
     );
     const width = popup.offsetWidth || 240;
     const height = popup.offsetHeight || 80;
@@ -616,7 +628,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   const sitesNow = (): Site[] => answer?.roots.flatMap((root) => root.sites) ?? [];
 
-  const peopleNow = (): string => (city === null ? "" : JSON.stringify(buildingRows(city).map((building) => [siteLine(building.sites, nameOf), sitePeople(building.sites, nameOf)])));
+  const peopleNow = (): string => (city === null ? "" : JSON.stringify(buildingRows(city).map((building) => [lineOf(building.sites), sitePeople(building.sites, nameOf)])));
 
   function render(data: CityWire, inPlace: boolean) {
     arrive();
@@ -709,7 +721,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     else commit();
   }
 
-  const mayHear = () => answer === null && !unanswered && !document.hidden && (store.capabilities.length === 0 || store.can("snapshot.city_work"));
+  const mayHear = () => !closed && answer === null && !unanswered && !document.hidden && (store.capabilities.length === 0 || store.can("snapshot.city_work"));
 
   async function firstAnswer() {
     if (!mayHear()) return;

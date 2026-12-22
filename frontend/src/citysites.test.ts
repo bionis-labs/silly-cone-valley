@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildingRows, parseCityWork, siteLine, siteState, sitePeople, type Site } from "./citysites.ts";
+import { buildingRows, inspectorOf, leadSite, parseCityWork, siteLine, siteState, sitePeople, type Site } from "./citysites.ts";
 import { sitePlanOf } from "./citysitedraw.ts";
 import { folderRows, layoutCity, litOf, numbersLine, pathOf, topFiles, type City, type CityFile, type CityWire } from "./citymodel.ts";
 import { shapeOf } from "./cityshape.ts";
@@ -195,4 +195,32 @@ test("a site with no person has no face and no van and its crane is still", () =
 test("the newest open site decides, its face alone, and no flag while one is open", () => {
   const sites = [site("src/a.go", { phase: "done", personaId: "x" }), site("src/a.go", { personaId: "e", change: "deleted" }), site("src/a.go")];
   assert.deepEqual(planOf("src/a.go", ...sites), { ...plan, fence: "striped", faces: ["e"], van: "#e" });
+});
+
+const checkers = { reviewer: "r", verifying: (taskId: string) => taskId !== "queued" };
+
+test("the newest open site leads, one with a person before one without", () => {
+  const older = site("a");
+  const newer = site("a", { ...checking, taskId: "t2" });
+  assert.equal(leadSite([site("a", { phase: "done" }), newer, older]), newer);
+  assert.equal(leadSite([site("a", { personaId: "" }), older]), older);
+  assert.equal(line(newer, older), "Dinesh changed this, being checked");
+  assert.equal(siteState([newer, older]), "Being checked");
+});
+
+test("the inspector is named in the line and the state while the leading work is being checked", () => {
+  const sites = [site("a", checking)];
+  assert.equal(inspectorOf(sites, checkers), "r");
+  assert.equal(siteLine(sites, nameOf, "r"), "Dinesh changed this, being checked by Richard");
+  assert.equal(siteLine([site("a", { ...checking, change: "added" })], nameOf, "r"), "Dinesh added this, being checked by Richard");
+  assert.equal(siteLine([...sites, site("a", { ...checking, personaId: "g" })], nameOf, "r"), "Dinesh and Gilfoyle changed this, being checked by Richard");
+  assert.equal(siteState(sites, "Richard"), "Being checked by Richard");
+});
+
+test("nobody inspects work that waits, is being built by one of two people, or has no one", () => {
+  assert.equal(inspectorOf([site("a")], checkers), "");
+  assert.equal(inspectorOf([site("a", { ...checking, taskId: "queued" })], checkers), "");
+  assert.equal(inspectorOf([site("a", checking), site("a", { personaId: "g" })], checkers), "");
+  assert.equal(inspectorOf([site("a", { ...checking, personaId: "" })], checkers), "");
+  assert.equal(inspectorOf([site("a", { phase: "done" })], checkers), "");
 });
