@@ -66,8 +66,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let turnFrame = 0;
   let shown: City | null = null;
   let fullPaint = 0;
-  let motionRun: { from: City; eye: CityCamera; fade: boolean; start: number | null } | null = null;
-  const ghost = document.createElement("canvas");
+  let motionRun: { from: City; eye: CityCamera; ghost: HTMLCanvasElement | null; start: number | null } | null = null;
   let size = { w: 0, h: 0, ratio: 1 };
   const people = new Map<string, HTMLImageElement>();
 
@@ -94,7 +93,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   }
 
   function stop() {
-    if (motionRun !== null && !motionRun.fade) built = null;
+    if (motionRun !== null && motionRun.ghost === null) built = null;
     motionRun = null;
   }
 
@@ -122,8 +121,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (city === null || canvasContext === null || size.w === 0) return;
     const palette = readPalette(getComputedStyle(document.documentElement), night());
     const since = motionRun === null || motionRun.start === null ? 0 : (performance.now() - motionRun.start) / MOVE_MS;
-    if (since >= 1 || !motion() || document.hidden || (motionRun?.fade === true && motionRun.start !== null && palette !== stillPalette)) stop();
-    const slide = motionRun?.fade === false ? motionRun : null;
+    if (since >= 1 || !motion() || document.hidden || (motionRun?.ghost && motionRun.start !== null && palette !== stillPalette)) stop();
+    const slide = motionRun?.ghost === null ? motionRun : null;
     const view = slide === null ? city : movedBetween(slide.from, city, since);
     shown = view;
     layout = layoutOf(view, size.w, size.h, slide === null ? camera : cameraBetween(slide.eye, camera, since));
@@ -156,9 +155,9 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       canvasContext.drawImage(still, (x - wasX * grown) * size.ratio, (y - wasY * grown) * size.ratio, still.width * grown, still.height * grown);
     } else canvasContext.drawImage(still, 0, 0);
     if (motionRun !== null) motionRun.start ??= performance.now();
-    if (motionRun?.fade === true) {
+    if (motionRun?.ghost) {
       canvasContext.globalAlpha = 1 - eased(since);
-      canvasContext.drawImage(ghost, 0, 0);
+      canvasContext.drawImage(motionRun.ghost, 0, 0);
       canvasContext.globalAlpha = 1;
     }
     canvasContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
@@ -450,21 +449,23 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     else camera = clampCamera(next, found === undefined ? camera : { ...camera, x: found.footprint.x + found.footprint.w / 2, y: found.footprint.y + found.footprint.d / 2 });
   }
 
-  function startMove(before: City | null, eye: CityCamera, pictured: { w: number; h: number }) {
-    if (city === null || before === null || mode !== "map" || document.hidden || !motion() || turning || gesture !== null || !hasMoved(before, city)) return;
-    const fade = fullPaint > FADE_OVER_MS;
-    if (fade && (pictured.w !== size.w || pictured.h !== size.h)) return;
-    motionRun = { from: before, eye, fade, start: null };
+  function copyOfCanvas(): HTMLCanvasElement {
+    const copy = document.createElement("canvas");
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    copy.getContext("2d")?.drawImage(canvas, 0, 0);
+    return copy;
+  }
+
+  function moveFrom(before: City | null, eye: CityCamera): typeof motionRun {
+    if (city === null || before === null || mode !== "map" || document.hidden || !motion() || turning || gesture !== null || !hasMoved(before, city)) return null;
+    return { from: before, eye, ghost: fullPaint > FADE_OVER_MS ? copyOfCanvas() : null, start: null };
   }
 
   function render(wire: Awaited<ReturnType<typeof fetchCity>>) {
     arrive();
     const before = city;
     const eye = camera;
-    const pictured = size;
-    ghost.width = canvas.width;
-    ghost.height = canvas.height;
-    if (canvas.width > 0) ghost.getContext("2d")?.drawImage(canvas, 0, 0);
     city = layoutCity(wire);
     reframe(before, city);
     window.clearTimeout(moving);
@@ -492,11 +493,13 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     }
     renderList(city);
     loading.hidden = true;
+    const next = moveFrom(before, eye);
+    const pictured = size;
     if (mode === "map") {
       stage.hidden = false;
       resize();
     }
-    startMove(before, eye, pictured);
+    if (next !== null && (next.ghost === null || pictured === size)) motionRun = next;
     show(mode);
     lightUp();
   }
@@ -531,7 +534,13 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (document.hidden) arrive();
     else if (animates()) request();
   };
-  const unwatch = sitePrefs.subscribe(arrive);
+  const restyle = () => {
+    arrive();
+    schedule();
+  };
+  const unwatch = sitePrefs.subscribe(restyle);
+  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+  scheme.addEventListener("change", schedule);
   document.addEventListener("visibilitychange", wakeUp);
   void load();
   return () => {
@@ -544,5 +553,6 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     observer?.disconnect();
     unsubscribe();
     unwatch();
+    scheme.removeEventListener("change", schedule);
   };
 }

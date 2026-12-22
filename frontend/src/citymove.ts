@@ -32,6 +32,7 @@ export function movedBetween(from: City, to: City, part: number): City {
   const onOldGround = (rect: Rect): Rect => ({ x: rect.x * across, y: rect.y * deep, w: rect.w * across, d: rect.d * deep });
   return {
     ...to,
+    bare: true,
     world: { w: mix(from.world.w, to.world.w, share), d: mix(from.world.d, to.world.d, share) },
     tallest: mix(from.tallest, to.tallest, share),
     districts: to.districts.map((district) => ({ ...district, rect: between(folders.get(district.path)?.rect ?? onOldGround(district.rect), district.rect, share) })),

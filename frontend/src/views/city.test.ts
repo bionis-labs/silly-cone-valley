@@ -16,6 +16,7 @@ const timers = new Map<number, { due: number; run: () => void }>();
 let frames = new Map<number, (now: number) => void>();
 let reduced = false;
 let dark = false;
+const schemeListeners = new Set<() => void>();
 
 const create = page.fake.createElement;
 page.fake.createElement = (tag: string) => {
@@ -27,7 +28,11 @@ page.fake.createElement = (tag: string) => {
 Object.assign(page.fake, { documentElement: new TestElement("html", page.fake), hidden: true });
 Object.assign((globalThis as any).window, {
   devicePixelRatio: 1,
-  matchMedia: (query: string) => ({ matches: query.includes("reduced-motion") ? reduced : dark }),
+  matchMedia: (query: string) => ({
+    matches: query.includes("reduced-motion") ? reduced : dark,
+    addEventListener: (_type: string, run: () => void) => schemeListeners.add(run),
+    removeEventListener: (_type: string, run: () => void) => schemeListeners.delete(run),
+  }),
   setTimeout: (run: () => void, delay: number) => (timers.set(++ids, { due: clock + delay, run }), ids),
   clearTimeout: (id: number) => void timers.delete(id),
 });
@@ -111,7 +116,7 @@ async function city(start = wire) {
     pass(48);
     return opened()[before] ?? null;
   };
-  return { shown, leave, paints, lastPicture, picture, rescan, opened, pick, stage };
+  return { shown, host, leave, paints, lastPicture, picture, rescan, opened, pick, stage };
 }
 
 const pointer = (x: number, button = 0) => ({ clientX: x, clientY: 400, button, pointerId: 1, ctrlKey: false });
@@ -346,11 +351,9 @@ function assertStopped(town: Awaited<ReturnType<typeof city>>) {
   assert.equal(timers.size, 0);
 }
 
-async function arrived(act?: (town: Awaited<ReturnType<typeof city>>) => unknown) {
+async function arrived() {
   const town = await moving(true);
   await town.rescan(grown);
-  pass(400);
-  act?.(town);
   pass(400);
   const picture = town.picture();
   town.leave();
@@ -403,24 +406,142 @@ test("a rescan of a slow city paints it once and fades the old picture over it",
   town.leave();
 });
 
-for (const [name, act] of [
-  ["a key", (town: Awaited<ReturnType<typeof city>>) => town.shown.fire("keydown", { key: "Escape" })],
-  ["a wheel", (town: Awaited<ReturnType<typeof city>>) => town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: 0, deltaMode: 0 })],
-  ["a resize", (town: Awaited<ReturnType<typeof city>>) => (Object.assign(town.stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 1100, height: 801 } }), resized(), pass(16))],
-  ["a theme change", () => sitePrefs.set({ theme: "system" })],
+type Town = Awaited<ReturnType<typeof city>>;
+
+const drawn = (town: Town) => town.lastPicture().filter((call) => call.name === "drawImage").length;
+const button = (town: Town, label: string) => town.host.find("button").find((node) => node.textContent === label || node.getAttribute("aria-label") === label)!;
+
+async function rescanned(fade: boolean) {
+  const town = await moving();
+  if (fade) {
+    slow = 40;
+    town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
+    pass(400);
+    slow = 0;
+  }
+  await town.rescan(grown);
+  return town;
+}
+
+function hide() {
+  Object.assign(page.fake, { hidden: true });
+  for (const listener of page.documentListeners.get("visibilitychange") ?? []) listener({});
+}
+
+const inputs: { name: string; atOnce?: boolean; act: (town: Town) => unknown }[] = [
+  { name: "a zoom key", act: (town) => town.shown.fire("keydown", { key: "+" }) },
+  { name: "a wheel", act: (town) => town.shown.fire("wheel", { clientX: 700, clientY: 300, deltaY: -600, deltaMode: 0 }) },
+  { name: "a change to the night theme", act: () => sitePrefs.set({ theme: "night" }) },
+  { name: "a resize", act: (town) => (Object.assign(town.stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 1100, height: 801 } }), resized()) },
+  { name: "hiding the page", atOnce: true, act: hide },
+  { name: "switching to the list", atOnce: true, act: (town) => button(town, "Show the list").click() },
+  { name: "a tool button", atOnce: true, act: (town) => button(town, "Turn right").click() },
+];
+
+for (const fade of [false, true]) {
+  for (const { name, atOnce, act } of inputs) {
+    test(`${name} during a ${fade ? "fade" : "slide"} ends it on the new city`, async () => {
+      const seen = async (wait: number) => {
+        const town = await rescanned(fade);
+        pass(wait);
+        act(town);
+        if (!atOnce) pass(16);
+        const result = { picture: town.picture(), layers: drawn(town) };
+        pass(MOVE_MS + 400);
+        assertStopped(town);
+        town.leave();
+        sitePrefs.set({ theme: "system" });
+        return result;
+      };
+      const settled = await seen(MOVE_MS + 200);
+      assert.equal(settled.layers, 1);
+      assert.deepEqual(await seen(100), settled);
+    });
+  }
+}
+
+test("leaving the page stops listening for settings and the system theme", async () => {
+  const town = await rescanned(false);
+  pass(100);
+  town.leave();
+  const before = town.paints().length;
+  sitePrefs.set({ theme: "night" });
+  assert.equal(town.paints().length, before);
+  assert.equal(schemeListeners.size, 0);
+  sitePrefs.set({ theme: "system" });
+});
+
+test("a change of the system theme ends a fade", async () => {
+  const town = await rescanned(true);
+  pass(100);
+  assert.equal(drawn(town), 2);
+  dark = true;
+  for (const run of schemeListeners) run();
+  pass(16);
+  assert.equal(drawn(town), 1);
+  town.leave();
+  dark = false;
+});
+
+for (const [name, change] of [
+  ["the theme setting", () => sitePrefs.set({ theme: "night" })],
+  ["the system theme", () => ((dark = true), schemeListeners.forEach((run) => run()))],
 ] as const) {
-  test(`${name} during a slide ends it on the new city`, async () => {
-    const wanted = await arrived(act);
-    const town = await moving();
-    await town.rescan(grown);
-    pass(100);
-    act(town);
-    assert.equal(town.picture(), wanted);
+  test(`with motion off a change of ${name} repaints the map`, async () => {
+    reduced = true;
+    const town = await city();
+    const before = town.picture();
+    change();
     pass(48);
-    assertStopped(town);
+    assert.notEqual(town.picture(), before);
     town.leave();
+    sitePrefs.set({ theme: "system" });
+    reduced = false;
+    dark = false;
   });
 }
+
+test("a stage that changed size with the scan gets no fade", async () => {
+  const town = await moving();
+  slow = 40;
+  town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
+  pass(400);
+  slow = 0;
+  Object.assign(town.stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 1100, height: 801 } });
+  await town.rescan(grown);
+  pass(100);
+  assert.equal(drawn(town), 1);
+  town.leave();
+});
+
+test("the old picture is copied only for a fade", async () => {
+  const copies = async (town: Town) => {
+    const before = made.length;
+    await town.rescan(grown);
+    pass(MOVE_MS + 100);
+    return made.length - before;
+  };
+  const slid = await moving();
+  assert.equal(await copies(slid), 0);
+  slid.leave();
+  for (const [motionOff, list] of [[true, false], [false, true]]) {
+    const town = await moving(motionOff);
+    slow = 40;
+    town.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
+    pass(400);
+    slow = 0;
+    if (list) button(town, "Show the list").click();
+    assert.equal(await copies(town), 0);
+    town.leave();
+  }
+  const faded = await moving();
+  slow = 40;
+  faded.shown.fire("wheel", { clientX: 550, clientY: 400, deltaY: -1, deltaMode: 0 });
+  pass(400);
+  slow = 0;
+  assert.equal(await copies(faded), 1);
+  faded.leave();
+});
 
 test("a click during a slide opens what is at that spot in the new city", async () => {
   const still = await moving(true);

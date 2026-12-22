@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { itemsOf } from "./citydepth.ts";
 import { layoutCity, pathOf, type City, type CityFile } from "./citymodel.ts";
 import { hasMoved, movedBetween } from "./citymove.ts";
 import { shapeOf } from "./cityshape.ts";
@@ -39,6 +40,12 @@ test("nothing stands off the ground on the way", () => {
     const at = movedBetween(a, b, part);
     for (const { rect } of [...at.buildings, ...at.districts]) assert.ok(rect.x + rect.w <= at.world.w + 1e-9 && rect.y + rect.d <= at.world.d + 1e-9, `${part}: ${JSON.stringify(rect)} on ${JSON.stringify(at.world)}`);
   }
+});
+
+test("a city on the way carries no props to sort", () => {
+  const props = (city: City) => itemsOf(city).filter((item) => item.prop !== null).length;
+  assert.equal(props(movedBetween(a, b, 0.5)), 0);
+  assert.ok(props(b) > 0);
 });
 
 test("two cities with nothing shared move without trouble", () => {
