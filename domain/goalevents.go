@@ -186,3 +186,23 @@ type GoalAmended struct {
 func (GoalAmended) EventName() string { return "goal.amended" }
 
 func (e GoalAmended) OccurredAt() time.Time { return e.At }
+
+func GoalStateAfter(e Event) (GoalState, bool) {
+	switch event := e.(type) {
+	case GoalSubmitted, GoalPlanSentBack:
+		return GoalStatePlanning, true
+	case GoalPlanProposed:
+		return GoalStateProposed, true
+	case GoalApproved:
+		return GoalStateRunning, true
+	case GoalAmended:
+		return GoalStateRunning, len(event.Amendment.Add) > 0
+	case GoalReady:
+		return GoalStateReadyToShip, true
+	case GoalShipped, GoalPublished:
+		return GoalStateShipped, true
+	case GoalCancelled:
+		return GoalStateCancelled, true
+	}
+	return "", false
+}

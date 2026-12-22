@@ -25,6 +25,7 @@ type Snapshot struct {
 	Goals    []domain.Goal
 
 	StateSince map[domain.TaskID]time.Time
+	GoalSince  map[domain.GoalID]time.Time
 }
 
 func (s Snapshot) ActiveTaskOfRun(id domain.RunID) (domain.Task, bool) {

@@ -98,3 +98,94 @@ func boardStateTimes(t *testing.T, newStore StoreFactory) {
 	}
 	require.Equal(t, 200, known)
 }
+
+type goalStep func(domain.Goal, time.Time) (domain.Goal, []domain.Event, error)
+
+func goalJourneys(t *testing.T, w workFixture) [][]goalStep {
+	t.Helper()
+	addition, err := domain.ParseAmendment(w.plan(t), map[domain.PlanKey]domain.TaskState{"api": domain.TaskStateDone, "docs": domain.TaskStateDone}, domain.AmendmentInput{Reason: "One more.", Add: []domain.PlanItemInput{{
+		Key: "more", Role: "builder", Size: "S", Contract: domain.ContractInput{Title: "More", Objective: "More of it.", Criteria: []string{"It is there."}},
+		Review: domain.ReviewChoiceInput{Level: "full", Reason: "The whole review."},
+	}}})
+	require.NoError(t, err)
+	moreTask, err := domain.ParseTaskID("7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4aff")
+	require.NoError(t, err)
+
+	propose := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) {
+		return g.Propose(w.plan(t), at)
+	})
+	approve := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) {
+		return g.Approve([]domain.TaskID{taskOne, taskTwo}, at)
+	})
+	amend := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) {
+		return g.Amend(addition, []domain.TaskID{moreTask}, at)
+	})
+	finish := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) {
+		return g.Finish([]domain.GoalTaskOutcome{{State: domain.TaskStateDone}, {State: domain.TaskStateDone}}, at)
+	})
+	fail := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) {
+		return g.PlanFailed("the host did not answer", at)
+	})
+	replan := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) { return g.Replan(at) })
+	sendBack := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) {
+		return g.SendBack("split it", at)
+	})
+	cancel := goalStep(func(g domain.Goal, at time.Time) (domain.Goal, []domain.Event, error) { return g.Cancel(at) })
+
+	return [][]goalStep{
+		{},
+		{fail, replan},
+		{propose},
+		{propose, sendBack, fail},
+		{propose, approve},
+		{propose, approve, amend},
+		{propose, approve, finish},
+		{propose, approve, finish, amend},
+		{cancel},
+	}
+}
+
+func boardGoalStateTimes(t *testing.T, newStore StoreFactory) {
+	s := newStore(t)
+	w := newWork(t)
+	seedProject(t, s, w)
+	journeys := goalJourneys(t, w)
+	for n, journey := range journeys {
+		id := fmt.Sprintf("9c1c2b3a-1d4e-4f50-8a9b-%012x", 0x700+n)
+		submitted := sampleAt.Add(time.Duration(n) * time.Minute)
+		base := w.goal(t, id)
+		goal, events := domain.SubmitGoal(base.ID(), w.project.ID(), base.Brief(), base.RootBases(), submitted)
+		require.NoError(t, s.SaveGoal(t.Context(), goal, events...))
+		for i, step := range journey {
+			_, err := s.UpdateGoal(t.Context(), goal.ID(), func(current domain.Goal) (domain.Goal, []domain.Event, error) {
+				return step(current, submitted.Add(time.Duration(i+1)*time.Hour+time.Duration(n)))
+			})
+			require.NoError(t, err, "journey %d step %d", n, i)
+		}
+	}
+
+	board, err := s.Board(t.Context())
+	require.NoError(t, err)
+	require.Len(t, board.Goals, len(journeys))
+	for _, goal := range board.Goals {
+		history, err := s.GoalHistory(t.Context(), goal.ID(), 0, 100)
+		require.NoError(t, err)
+		var state domain.GoalState
+		var want time.Time
+		for _, entry := range history {
+			if after, ok := domain.GoalStateAfter(entry.Event); ok && after != state {
+				state, want = after, entry.Event.OccurredAt()
+			}
+		}
+		require.Equal(t, goal.State(), state, "goal %s: its history ends in another state", goal.ID())
+		got, listed := board.GoalSince[goal.ID()]
+		require.True(t, listed, "goal %s", goal.ID())
+		require.True(t, want.Equal(got), "goal %s: the board says %s, its history says %s", goal.ID(), got, want)
+	}
+
+	first := board.Goals[0].ID()
+	delete(board.GoalSince, first)
+	again, err := s.Board(t.Context())
+	require.NoError(t, err)
+	require.Contains(t, again.GoalSince, first, "the board is a copy")
+}

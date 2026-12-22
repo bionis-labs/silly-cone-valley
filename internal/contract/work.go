@@ -29,6 +29,7 @@ func Work(t *testing.T, newStore StoreFactory) {
 		"task history holds only that task's events, after a cursor, up to a limit":                                              taskHistoryScopes,
 		"the time of a task's last change of state is the same from either store":                                                taskStateSince,
 		"the board carries each task's time of last change of state, the same as its whole history says":                         boardStateTimes,
+		"the board carries each goal's time of last change of state, the same as its whole history says":                         boardGoalStateTimes,
 		"the board is as of the last event":                                                                                      boardAsOf,
 		"a receipt keeps its evidence, saving it twice records it once":                                                          receiptsAreIdempotent,
 		"receipts are kept per task in the order they were saved":                                                                receiptsPerTask,

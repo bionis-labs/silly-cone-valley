@@ -39,6 +39,9 @@ func appendEvents(ctx context.Context, tx *sql.Tx, events []domain.Event) ([]fee
 		if err := stampStateSince(ctx, tx, e); err != nil {
 			return nil, err
 		}
+		if err := stampGoalStateSince(ctx, tx, e); err != nil {
+			return nil, err
+		}
 		if err := stampAsked(ctx, tx, e, seq); err != nil {
 			return nil, err
 		}
@@ -61,6 +64,18 @@ func stampStateSince(ctx context.Context, tx *sql.Tx, e domain.Event) error {
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE tasks SET state_since = ? WHERE id = ?`, e.OccurredAt().UTC().Format(time.RFC3339Nano), id.String()); err != nil {
 		return fmt.Errorf("sqlite: save: stamp the state of task %s: %w", id, err)
+	}
+	return nil
+}
+
+func stampGoalStateSince(ctx context.Context, tx *sql.Tx, e domain.Event) error {
+	state, changes := domain.GoalStateAfter(e)
+	id, scoped := domain.GoalOf(e)
+	if !scoped || !changes {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE goals SET state_since = ?, since_state = ? WHERE id = ? AND since_state <> ?`, e.OccurredAt().UTC().Format(time.RFC3339Nano), string(state), id.String(), string(state)); err != nil {
+		return fmt.Errorf("sqlite: save: stamp the state of goal %s: %w", id, err)
 	}
 	return nil
 }

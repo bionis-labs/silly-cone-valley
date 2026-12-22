@@ -29,6 +29,22 @@ type scanner struct {
 	read  city.FileData
 }
 
+func (s *scanner) Uncommitted(context.Context, string, domain.GitHash) ([]city.Change, error) {
+	return nil, nil
+}
+
+func (s *scanner) Committed(context.Context, string, domain.GitHash, domain.GitHash) ([]city.Change, error) {
+	return nil, nil
+}
+
+func (s *scanner) Differing(context.Context, string, domain.GitHash) (map[string]bool, error) {
+	return nil, nil
+}
+
+func (s *scanner) HeadOf(context.Context, string) (domain.GitHash, error) {
+	return domain.GitHash{}, nil
+}
+
 func (s *scanner) Tracked(_ context.Context, root string, _ time.Duration, _ int) (city.Scan, error) {
 	s.asked = append(s.asked, root)
 	return s.scan, s.err

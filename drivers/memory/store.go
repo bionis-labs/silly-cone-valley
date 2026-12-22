@@ -214,6 +214,11 @@ func (s *Store) record(events []domain.Event) {
 				s.work.stateSince[id] = e.OccurredAt()
 			}
 		}
+		if state, changes := domain.GoalStateAfter(e); changes {
+			if id, scoped := domain.GoalOf(e); scoped && s.work.goalSince[id].state != state {
+				s.work.goalSince[id] = goalMark{state: state, at: e.OccurredAt()}
+			}
+		}
 		if mark, changes := domain.ProgressAfter(e); changes {
 			s.keepProgress(mark)
 		}

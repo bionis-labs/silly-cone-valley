@@ -10,6 +10,11 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
+type goalMark struct {
+	state domain.GoalState
+	at    time.Time
+}
+
 type workState struct {
 	projects     map[domain.ProjectID]domain.Project
 	projectOrder []domain.ProjectID
@@ -19,6 +24,7 @@ type workState struct {
 	goalOrder    []domain.GoalID
 	receipts     map[domain.TaskID][]domain.Receipt
 	stateSince   map[domain.TaskID]time.Time
+	goalSince    map[domain.GoalID]goalMark
 }
 
 func newWorkState() workState {
@@ -29,6 +35,7 @@ func newWorkState() workState {
 		receipts: map[domain.TaskID][]domain.Receipt{},
 
 		stateSince: map[domain.TaskID]time.Time{},
+		goalSince:  map[domain.GoalID]goalMark{},
 	}
 }
 
@@ -184,7 +191,10 @@ func (s *Store) GoalHistory(_ context.Context, id domain.GoalID, after uint64, l
 func (s *Store) Board(context.Context) (task.Snapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	snap := task.Snapshot{AsOf: uint64(len(s.events)), StateSince: maps.Clone(s.work.stateSince)}
+	snap := task.Snapshot{AsOf: uint64(len(s.events)), StateSince: maps.Clone(s.work.stateSince), GoalSince: map[domain.GoalID]time.Time{}}
+	for id, mark := range s.work.goalSince {
+		snap.GoalSince[id] = mark.at
+	}
 	for _, id := range s.work.projectOrder {
 		snap.Projects = append(snap.Projects, s.work.projects[id])
 	}

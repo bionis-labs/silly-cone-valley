@@ -392,30 +392,34 @@ func (s *Store) Board(ctx context.Context) (task.Snapshot, error) {
 	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(seq), 0) FROM events`).Scan(&asOf); err != nil {
 		return task.Snapshot{}, fmt.Errorf("sqlite: board: read sequence: %w", err)
 	}
-	since, err := queryStateSince(ctx, tx)
+	since, err := queryStateSince[domain.TaskID](ctx, tx, "tasks")
 	if err != nil {
 		return task.Snapshot{}, err
 	}
-	return task.Snapshot{AsOf: asOf, Projects: projects, Tasks: tasks, Goals: goals, StateSince: since}, nil
+	goalSince, err := queryStateSince[domain.GoalID](ctx, tx, "goals")
+	if err != nil {
+		return task.Snapshot{}, err
+	}
+	return task.Snapshot{AsOf: asOf, Projects: projects, Tasks: tasks, Goals: goals, StateSince: since, GoalSince: goalSince}, nil
 }
 
-func queryStateSince(ctx context.Context, q querier) (map[domain.TaskID]time.Time, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, state_since FROM tasks WHERE state_since <> ''`)
+func queryStateSince[ID ~string](ctx context.Context, q querier, table string) (map[ID]time.Time, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, state_since FROM `+table+` WHERE state_since <> ''`)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: query task state times: %w", err)
+		return nil, fmt.Errorf("sqlite: query %s state times: %w", table, err)
 	}
 	defer rows.Close()
-	since := map[domain.TaskID]time.Time{}
+	since := map[ID]time.Time{}
 	for rows.Next() {
 		var id, at string
 		if err := rows.Scan(&id, &at); err != nil {
-			return nil, fmt.Errorf("sqlite: scan task state time: %w", err)
+			return nil, fmt.Errorf("sqlite: scan %s state time: %w", table, err)
 		}
 		parsed, err := time.Parse(time.RFC3339Nano, at)
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: decode task %q state time: %w", id, err)
+			return nil, fmt.Errorf("sqlite: decode %s %q state time: %w", table, id, err)
 		}
-		since[domain.TaskID(id)] = parsed
+		since[ID(id)] = parsed
 	}
 	return since, rows.Err()
 }

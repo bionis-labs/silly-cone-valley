@@ -28,9 +28,10 @@ var errChangesTooLarge = errors.New("gitrepo: the change is too large to list, s
 func cleanPath(raw []byte) string { return strings.ToValidUTF8(string(raw), "\ufffd") }
 
 type rawChange struct {
-	path   string
-	kind   domain.ChangeKind
-	oldOID string
+	name, path       string
+	kind             domain.ChangeKind
+	oldMode, newMode string
+	oldOID, newOID   string
 }
 
 func (g *Git) rawChanges(ctx context.Context, root string, base domain.GitHash, head domain.Subject) ([]rawChange, error) {
@@ -52,7 +53,10 @@ func parseRaw(out []byte) ([]rawChange, error) {
 		if len(meta) != 5 {
 			return nil, fmt.Errorf("gitrepo: unexpected diff-tree entry %q", fields[i])
 		}
-		changes = append(changes, rawChange{path: cleanPath(fields[i+1]), kind: changeKind(meta[4]), oldOID: meta[2]})
+		changes = append(changes, rawChange{
+			name: string(fields[i+1]), path: cleanPath(fields[i+1]), kind: changeKind(meta[4]),
+			oldMode: strings.TrimPrefix(meta[0], ":"), newMode: meta[1], oldOID: meta[2], newOID: meta[3],
+		})
 	}
 	return changes, nil
 }

@@ -39,8 +39,18 @@ type Scan struct {
 	Truncated bool
 }
 
+type Change struct {
+	Path string
+	Kind domain.ChangeKind
+	Size int64
+}
+
 type Repositories interface {
 	Tracked(ctx context.Context, root string, since time.Duration, limit int) (Scan, error)
+	Uncommitted(ctx context.Context, dir string, base domain.GitHash) ([]Change, error)
+	Committed(ctx context.Context, root string, base, head domain.GitHash) ([]Change, error)
+	Differing(ctx context.Context, root string, base domain.GitHash) (map[string]bool, error)
+	HeadOf(ctx context.Context, root string) (domain.GitHash, error)
 }
 
 type Folders interface {
