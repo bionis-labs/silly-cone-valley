@@ -45,7 +45,10 @@ func (s *Service) Snooze(ctx context.Context, key, choice string) (time.Time, er
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	until := domain.SnoozeUntil(now, picked, s.slot, now.Location()).UTC()
+	until, ok := domain.SnoozeBeforeExpiry(domain.SnoozeUntil(now, picked, s.slot, now.Location()).UTC(), current[at].Expires, now)
+	if !ok {
+		return time.Time{}, &domain.ConflictError{Reason: "that request expires too soon to snooze"}
+	}
 	held, err := s.store.Snoozes(ctx)
 	if err != nil {
 		return time.Time{}, err

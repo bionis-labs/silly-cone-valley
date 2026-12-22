@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
@@ -149,7 +150,8 @@ func needFactsOf(desk deskResponse, board boardResponse, goals goalsResponse, ro
 	}
 	for _, run := range desk.Runs {
 		for _, approval := range run.Approvals {
-			facts.Approvals = append(facts.Approvals, domain.NeedApprovalFact{ID: approval.ID, Persona: names[run.PersonaID], Plain: domain.CardIsPlain(domain.ApprovalCause(approval.Reason), approval.Tool, []byte(approval.Input))})
+			expires, _ := time.Parse(time.RFC3339Nano, approval.ExpiresAt)
+			facts.Approvals = append(facts.Approvals, domain.NeedApprovalFact{ID: approval.ID, Persona: names[run.PersonaID], Plain: domain.CardIsPlain(domain.ApprovalCause(approval.Reason), approval.Tool, []byte(approval.Input)), ExpiresAt: expires})
 		}
 	}
 	for _, c := range confirms.Open {

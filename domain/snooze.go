@@ -41,6 +41,22 @@ func SnoozeUntil(now time.Time, choice SnoozeChoice, slot StandupSlot, loc *time
 	return tomorrow
 }
 
+const snoozeExpiryMargin = time.Hour
+
+func SnoozeBeforeExpiry(until, expires, now time.Time) (time.Time, bool) {
+	if expires.IsZero() {
+		return until, true
+	}
+	latest := expires.Add(-snoozeExpiryMargin)
+	if !latest.After(now) {
+		return time.Time{}, false
+	}
+	if until.After(latest) {
+		return latest, true
+	}
+	return until, true
+}
+
 func Snoozable(kind NeedKind) bool {
 	switch kind {
 	case NeedApproval, NeedAsk, NeedPlan, NeedShip, NeedTask, NeedRoom, NeedHire:

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -36,17 +37,19 @@ func ParseNeedKind(raw string) (NeedKind, error) {
 }
 
 type Need struct {
-	Key    string
-	Kind   NeedKind
-	Detail string
-	Href   string
-	Card   string
+	Key     string
+	Kind    NeedKind
+	Detail  string
+	Href    string
+	Card    string
+	Expires time.Time
 }
 
 type NeedApprovalFact struct {
-	ID      string
-	Persona string
-	Plain   bool
+	ID        string
+	Persona   string
+	Plain     bool
+	ExpiresAt time.Time
 }
 
 type NeedConfirmationFact struct {
@@ -202,6 +205,10 @@ func taskDetail(task NeedTaskFact) string {
 func NeedsOf(facts NeedFacts) []Need {
 	var needs []Need
 	needs = append(needs, approvalNeeds(facts.Approvals, facts.Confirmations)...)
+	expiries := map[string]time.Time{}
+	for _, card := range facts.Approvals {
+		expiries[card.ID] = card.ExpiresAt
+	}
 	for _, c := range facts.Confirmations {
 		if c.countedByItsTarget() {
 			continue
@@ -210,7 +217,7 @@ func NeedsOf(facts NeedFacts) []Need {
 		if name := shortName(c.Persona); name != "" {
 			detail = name + "'s push waits for your confirmation."
 		}
-		needs = append(needs, Need{Key: "confirmation:" + c.ID, Kind: NeedApproval, Detail: detail, Href: "#/inbox"})
+		needs = append(needs, Need{Key: "confirmation:" + c.ID, Kind: NeedApproval, Detail: detail, Href: "#/inbox", Expires: expiries[c.Card]})
 	}
 	needs = append(needs, askNeeds(facts.Asks)...)
 	for _, goal := range facts.Goals {
@@ -287,7 +294,7 @@ func approvalNeeds(approvals []NeedApprovalFact, confirmations []NeedConfirmatio
 		if name := shortName(card.Persona); name != "" {
 			detail = name + " is waiting for your approval."
 		}
-		need := Need{Key: "approval:" + card.ID, Kind: NeedApproval, Detail: detail, Href: "#/inbox"}
+		need := Need{Key: "approval:" + card.ID, Kind: NeedApproval, Detail: detail, Href: "#/inbox", Expires: card.ExpiresAt}
 		if card.Plain {
 			need.Card = card.ID
 		}

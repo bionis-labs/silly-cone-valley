@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -99,4 +100,15 @@ func TestNeedFacts_TheBriefFactsOfTheSharedFixtureGiveABriefNeedAndTheWordsTheNo
 			require.ElementsMatch(t, c.Needs, keys)
 		})
 	}
+}
+
+func TestNeedFacts_ACardCarriesWhenItExpires(t *testing.T) {
+	expires := time.Date(2026, 12, 22, 10, 0, 30, 123456789, time.UTC)
+	desk := deskResponse{Runs: []runDTO{{PersonaID: "p1", Approvals: []approvalDTO{{ID: "a1", ExpiresAt: expires.Format(time.RFC3339Nano)}, {ID: "a2"}}}}}
+
+	facts := needFactsOf(desk, boardResponse{}, goalsResponse{}, roomsResponse{}, rosterSnapshotResponse{}, asksResponse{}, confirmationsDTO{})
+
+	require.Len(t, facts.Approvals, 2)
+	require.True(t, expires.Equal(facts.Approvals[0].ExpiresAt))
+	require.True(t, facts.Approvals[1].ExpiresAt.IsZero())
 }

@@ -206,3 +206,31 @@ func TestSnoozable_EveryKindOfNeedMatchesTheSharedGolden(t *testing.T) {
 func TestSnoozable_AKindNobodyDecidedOnIsNotSnoozable(t *testing.T) {
 	require.False(t, domain.Snoozable("brand_new"))
 }
+
+func TestSnoozeBeforeExpiry_NeverWakesLaterThanAnHourBeforeTheCardDies(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	expires := now.Add(3 * time.Hour)
+
+	clamped, ok := domain.SnoozeBeforeExpiry(now.Add(4*time.Hour), expires, now)
+	require.True(t, ok)
+	require.Equal(t, now.Add(2*time.Hour), clamped)
+
+	early, ok := domain.SnoozeBeforeExpiry(now.Add(time.Hour), expires, now)
+	require.True(t, ok)
+	require.Equal(t, now.Add(time.Hour), early)
+
+	none, ok := domain.SnoozeBeforeExpiry(now.Add(4*time.Hour), time.Time{}, now)
+	require.True(t, ok)
+	require.Equal(t, now.Add(4*time.Hour), none, "a need that does not expire is left alone")
+}
+
+func TestSnoozeBeforeExpiry_ACardWithUnderAnHourLeftCannotBeSnoozed(t *testing.T) {
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+
+	for _, left := range []time.Duration{time.Hour, 30 * time.Minute, -time.Minute} {
+		_, ok := domain.SnoozeBeforeExpiry(now.Add(time.Hour), now.Add(left), now)
+		require.False(t, ok, left)
+	}
+	_, ok := domain.SnoozeBeforeExpiry(now.Add(time.Hour), now.Add(time.Hour+time.Second), now)
+	require.True(t, ok)
+}

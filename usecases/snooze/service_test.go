@@ -181,3 +181,43 @@ func TestWake_ShowsItAgainAndASecondWakeIsANoOp(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, entries, 2, "one snoozed and one woken")
 }
+
+func TestSnooze_AnApprovalIsSnoozedNoLaterThanAnHourBeforeItExpires(t *testing.T) {
+	card := domain.Need{Key: "approval:a1", Kind: domain.NeedApproval, Expires: start.Add(3 * time.Hour)}
+	svc, _, _ := newService(t, card)
+
+	until, err := svc.Snooze(t.Context(), "approval:a1", "four_hours")
+
+	require.NoError(t, err)
+	require.Equal(t, start.Add(2*time.Hour), until)
+	active, err := svc.Active(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, map[string]time.Time{"approval:a1": until}, active.Rows())
+}
+
+func TestSnooze_AConfirmationOfACardIsClampedTooAndALongerLifeLeavesTheChoiceAlone(t *testing.T) {
+	confirmation := domain.Need{Key: "confirmation:c1", Kind: domain.NeedApproval, Expires: start.Add(3 * time.Hour)}
+	roomy := domain.Need{Key: "approval:a2", Kind: domain.NeedApproval, Expires: start.Add(24 * time.Hour)}
+	svc, _, _ := newService(t, confirmation, roomy)
+
+	clamped, err := svc.Snooze(t.Context(), "confirmation:c1", "tomorrow")
+	require.NoError(t, err)
+	kept, err := svc.Snooze(t.Context(), "approval:a2", "four_hours")
+	require.NoError(t, err)
+
+	require.Equal(t, start.Add(2*time.Hour), clamped)
+	require.Equal(t, start.Add(4*time.Hour), kept)
+}
+
+func TestSnooze_ARequestThatExpiresInUnderAnHourIsRefused(t *testing.T) {
+	card := domain.Need{Key: "approval:a1", Kind: domain.NeedApproval, Expires: start.Add(30 * time.Minute)}
+	svc, store, _ := newService(t, card)
+
+	_, err := svc.Snooze(t.Context(), "approval:a1", "hour")
+
+	require.ErrorIs(t, err, domain.ErrConflict)
+	require.ErrorContains(t, err, "that request expires too soon to snooze")
+	saved, err := store.Snoozes(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, saved.Rows())
+}

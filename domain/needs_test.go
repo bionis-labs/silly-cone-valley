@@ -199,3 +199,17 @@ func TestNotifier_BriefKindCanBeSwitchedOff(t *testing.T) {
 	_, posted = notifier.Step(now.Add(time.Minute), []domain.Need{brief}, off)
 	require.False(t, posted, "the switch holds a brief back")
 }
+
+func TestNeedsOf_ACardAndItsConfirmationCarryWhenTheCardExpires(t *testing.T) {
+	expires := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	needs := domain.NeedsOf(domain.NeedFacts{
+		Approvals:     []domain.NeedApprovalFact{{ID: "a1", ExpiresAt: expires}, {ID: "a2", ExpiresAt: expires.Add(time.Hour)}},
+		Confirmations: []domain.NeedConfirmationFact{{ID: "c1", Card: "a2", Command: "git.push"}, {ID: "c2", Command: "git.push"}},
+	})
+
+	byKey := map[string]time.Time{}
+	for _, need := range needs {
+		byKey[need.Key] = need.Expires
+	}
+	require.Equal(t, map[string]time.Time{"approval:a1": expires, "confirmation:c1": expires.Add(time.Hour), "confirmation:c2": {}}, byKey)
+}
