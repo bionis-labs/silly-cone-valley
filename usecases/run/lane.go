@@ -194,12 +194,13 @@ type LiveView struct {
 	Count    int
 	Limit    int
 	Personas []domain.PersonaID
+	Updating []domain.RuntimeKind
 }
 
 func (s *Service) Live() LiveView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return LiveView{Count: len(s.personas), Limit: s.settings.Live().MaxLive, Personas: slices.Sorted(maps.Keys(s.personas))}
+	return LiveView{Count: len(s.personas), Limit: s.settings.Live().MaxLive, Personas: slices.Sorted(maps.Keys(s.personas)), Updating: slices.Sorted(maps.Keys(s.replacing))}
 }
 
 func (s *Service) slot(persona domain.PersonaID) (time.Time, error) {

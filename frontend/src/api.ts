@@ -222,7 +222,7 @@ export type RosterSnapshot = { as_of_seq: number; personas: Persona[]; hirable?:
 export type Hello = { engine_version: string; protocol: string; capabilities: string[] };
 export type ErrorCode =
   | "invalid" | "not_found" | "conflict" | "unauthenticated" | "forbidden" | "internal"
-  | "run_busy" | "lane_paused" | "runtime_unusable" | "shutting_down" | "approval_closed" | "unknown_run"
+  | "run_busy" | "being_updated" | "lane_paused" | "runtime_unusable" | "shutting_down" | "approval_closed" | "unknown_run"
   | "workspace_unavailable" | "start_failed" | "standup_unavailable" | "open_unavailable" | "read_only" | "too_large"
   | "base_missing" | "planning_over" | "no_remote" | "nothing_submitted" | "audit_busy" | "audit_stopped";
 

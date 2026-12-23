@@ -40,6 +40,7 @@ func TestWhileUnused_NobodyStartsOnTheHeldCLIAndTheOthersKeepEveryPlace(t *testi
 	r.moveTo(t, "gilfoyle", domain.RuntimeCodex)
 
 	require.True(t, r.svc.WhileUnused(domain.RuntimeCodex, func() {
+		require.Equal(t, []domain.RuntimeKind{domain.RuntimeCodex}, r.svc.Live().Updating)
 		r.moveTo(t, "dinesh", domain.RuntimeCodex)
 		for _, persona := range []string{"gilfoyle", "dinesh"} {
 			_, err := r.startOwned(t.Context(), run.StartInput{PersonaID: persona, Prompt: "hello"})
@@ -53,6 +54,7 @@ func TestWhileUnused_NobodyStartsOnTheHeldCLIAndTheOthersKeepEveryPlace(t *testi
 		require.NoError(t, r.svc.Stop(t.Context(), view.ID))
 	}))
 
+	require.Empty(t, r.svc.Live().Updating)
 	r.goLive(t, "dinesh")
 }
 

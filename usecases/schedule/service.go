@@ -351,7 +351,7 @@ func (s *Service) view(ctx context.Context) (Snapshot, Limits, error) {
 		if !inRun && p.Role() == domain.RoleHost {
 			idleHosts++
 		}
-		snapshot.Personas = append(snapshot.Personas, Persona{ID: p.ID(), Name: p.Name().String(), Role: p.Role(), Busy: inRun || working[p.ID()] || rooms.partied[p.ID()] || p.ChangeWaits()})
+		snapshot.Personas = append(snapshot.Personas, Persona{ID: p.ID(), Name: p.Name().String(), Role: p.Role(), Busy: inRun || slices.Contains(live.Updating, p.Runtime()) || working[p.ID()] || rooms.partied[p.ID()] || p.ChangeWaits()})
 	}
 	snapshot.WaitingReviews = max(0, verifying-reviewing)
 	planningFacts(&snapshot, board.Goals, hosting, idleHosts)

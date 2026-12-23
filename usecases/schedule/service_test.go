@@ -549,6 +549,20 @@ func TestPass_ATaskWhoseCLIIsBeingUpdatedWaitsAndTheTasksAfterItStart(t *testing
 	require.NotContains(t, r.svc.Waiting(t.Context())[first], "could not start")
 }
 
+func TestPass_AFreeBuilderOnAnotherCLIGetsTheTaskWhileOneCLIIsBeingUpdated(t *testing.T) {
+	r := newRig(t)
+	_, err := r.store.UpdatePersona(t.Context(), "dinesh", func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+		return p.SetRuntime(domain.RuntimeCodex, r.clock.Now())
+	})
+	require.NoError(t, err)
+	r.runs.set(func(f *fakeRuns) { f.live.Updating = []domain.RuntimeKind{domain.RuntimeCodex} })
+	id := r.goalTask("first")
+	r.svc.Start()
+	r.idle()
+
+	require.Equal(t, []call{{id.String(), "bighead"}}, r.starter.started())
+}
+
 func TestPass_AnOpenLaneWithAPausedRunServiceAnswerStartsNothingWhenTheLaneIsPaused(t *testing.T) {
 	r := newRig(t)
 	r.goalTask("a")

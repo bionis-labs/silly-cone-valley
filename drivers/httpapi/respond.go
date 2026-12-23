@@ -27,6 +27,7 @@ var runFailures = []struct {
 	status int
 	code   string
 }{
+	{run.ErrBeingUpdated, http.StatusConflict, "being_updated"},
 	{run.ErrRunBusy, http.StatusConflict, "run_busy"},
 	{run.ErrRuntimeUnusable, http.StatusConflict, "runtime_unusable"},
 	{run.ErrLanePaused, http.StatusConflict, "lane_paused"},

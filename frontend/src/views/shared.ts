@@ -31,6 +31,8 @@ export function taskFailure(error: unknown): string {
       return "The commit this task started from is gone from the repository. Cancel the task and create it again.";
     case "run_busy":
       return "That persona already has a live run, or every slot is in use. Try again when one finishes.";
+    case "being_updated":
+      return "The CLI is being updated. Try again in a moment.";
     case "no_remote":
       return noRemoteText;
     case "conflict":
