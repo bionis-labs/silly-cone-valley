@@ -58,3 +58,13 @@ test("Always allow has a warning treatment of its own and the stop shortcut the 
   assert.match(only("button.quiet-warning"), /color: var\(--warning\)/);
   assert.equal(declaration(only("button.floor-details-link[data-danger]"), "color"), "var(--danger)");
 });
+
+test("the open picture stays inside the safe area, and by exactly today's spacing where there is none", () => {
+  const side = (name: string) => `max(1rem, env(safe-area-inset-${name}))`;
+  assert.equal(declaration(only(".lightbox-bar"), "padding"), `max(0.75rem, env(safe-area-inset-top)) ${side("right")} 0.75rem ${side("left")}`);
+  assert.equal(declaration(only(".lightbox-stage"), "padding"), `0 ${side("right")} ${side("bottom")} ${side("left")}`);
+});
+
+test("the page behind the open picture cannot be scrolled", () => {
+  assert.equal(declaration(only("html:has(.lightbox[open])"), "overflow"), "hidden");
+});
