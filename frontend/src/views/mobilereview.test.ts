@@ -5,7 +5,7 @@ import type { Receipt, Review, Task } from "../api.ts";
 import { Store } from "../store.ts";
 import { boardOf, deskOf, task } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
-import type { TestElement } from "../testing/testdom.ts";
+import { TestElement } from "../testing/testdom.ts";
 import { createMobileTask } from "./mobiletask.ts";
 
 const page = installPage();
@@ -42,7 +42,8 @@ const open = async (edit: Partial<Task> = {}, receipts: Receipt[] = [receipt("te
   return { screen, node: screen.node as unknown as TestElement };
 };
 
-const heads = (node: TestElement) => node.find("h2").map((heading) => heading.textContent);
+const seen = (node: TestElement): TestElement[] => (node.hidden ? [] : [node, ...node.children.flatMap((child) => (child instanceof TestElement ? seen(child) : []))]);
+const heads = (node: TestElement) => seen(node).filter((part) => part.tag === "h2").map((heading) => heading.textContent);
 
 test("a task with work to judge shows the review, the checks and what changed", async () => {
   const { screen, node } = await open();
@@ -55,8 +56,7 @@ test("a task with work to judge shows the review, the checks and what changed", 
 
 test("the approve buttons come after the review and the checks and before the diff", async () => {
   const { screen, node } = await open({ goal_id: "" });
-  const order = node
-    .find("*")
+  const order = seen(node)
     .filter((part) => part.tag === "h2" || part.className === "mobile-decide")
     .map((part) => (part.className === "mobile-decide" ? "buttons" : part.textContent));
   assert.deepEqual(order, ["Review", "Checks", "buttons", "What changed"]);

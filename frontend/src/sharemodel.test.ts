@@ -94,6 +94,13 @@ test("the newest share that has a pair gives its first pair", () => {
   assert.deepEqual(labelsOf(pairsForCard([plain, two], ["t1"])), ["t1 first"]);
 });
 
+test("of two shares of the same moment the later id gives the pair", () => {
+  const at = "2026-12-01T00:00:00Z";
+  const shares = [pairShare("s1", "t1", at, "lower"), pairShare("s2", "t1", at, "higher")];
+  assert.deepEqual(labelsOf(pairsForCard(shares, ["t1"])), ["t1 higher"]);
+  assert.deepEqual(labelsOf(pairsForCard([...shares].reverse(), ["t1"])), ["t1 higher"]);
+});
+
 test("a task with no pair, a removed share and a share of plain files add nothing", () => {
   const plain = parseShare({ id: "s9", task_id: "t2", title: "notes", files: [{ n: 1, name: "a.md", kind: "markdown", url: "/shared/s9/1/a.md" }] })!;
   const removed = pairShare("s1", "t1", "2026-12-05T00:00:00Z", "gone", { removed_at: "2026-12-06T00:00:00Z" });

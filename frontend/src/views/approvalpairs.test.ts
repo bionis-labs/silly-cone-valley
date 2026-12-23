@@ -11,6 +11,7 @@ import { TestElement } from "../testing/testdom.ts";
 import { mountGoal } from "./goal.ts";
 import { createMobileGoal } from "./mobilegoal.ts";
 import { createMobileTask } from "./mobiletask.ts";
+import { createCardPairs } from "./beforeafter.ts";
 import { mountTask } from "./task.ts";
 
 const page = installPage();
@@ -21,7 +22,7 @@ const shareOf = (taskId: string, extra: Record<string, unknown> = {}): Share => 
 };
 
 type Opened = { host: TestElement; store: Store; stop: () => void; reload: () => Promise<void>; ship: () => Promise<void> };
-type Place = { name: string; goal: boolean; phone: boolean; href: (id: string) => string; command: (stage: string) => unknown; open: (shares: Share[], taskIds?: string[]) => Promise<Opened> };
+type Place = { name: string; goal: boolean; phone: boolean; href: (id: string) => string; command: (stage: string) => unknown; open: (shares: Share[], taskIds?: string[], busy?: boolean) => Promise<Opened> };
 type Mounted = { stop: () => void; reload: () => void };
 
 const row = (id: string): GoalTaskDetail => ({
@@ -33,9 +34,9 @@ function goalPlace(name: string, phone: boolean, href: (id: string) => string, m
   return {
     name, goal: true, phone, href,
     command: (stage) => ({ type: "goal.ship", payload: { goal_id: "g1", stage } }),
-    async open(shares, taskIds = ["t1", "t2"]) {
+    async open(shares, taskIds = ["t1", "t2"], busy = false) {
       const detail: GoalDetail = {
-        goal: blankGoal("g1", { brief: "Redraw the settings", branch: "scv/goal-g1", state: "ready_to_ship", total: taskIds.length, merged: taskIds.length, tasks: taskIds.map((id) => ({ task_id: id, key: id, title: `Task ${id}`, state: "done", persona_id: "", kind: "code", attempts: 1, attention: "" })) }),
+        goal: blankGoal("g1", { brief: "Redraw the settings", branch: "scv/goal-g1", state: busy ? "running" : "ready_to_ship", total: taskIds.length, merged: taskIds.length, tasks: taskIds.map((id) => ({ task_id: id, key: id, title: `Task ${id}`, state: "done", persona_id: "", kind: "code", attempts: 1, attention: "" })) }),
         tasks: taskIds.map(row),
         ship: { tasks: taskIds.map((id) => ({ task_id: id, title: `Task ${id}`, commit: "c".repeat(40), own: [] })), roots: [], folder_roots: [], checks: [], diff_problem: "", diff: null },
       };
@@ -70,8 +71,8 @@ function taskPlace(name: string, phone: boolean, mount: (host: TestElement, stor
   return {
     name, goal: false, phone, href: () => "",
     command: (stage) => ({ type: "task.approve", payload: { task_id: "t1", stage } }),
-    async open(shares, goalIds) {
-      const body: TaskPage = { task: blankTask("t1", { goal_id: goalIds?.[0] ?? "", state: "verified", attention: "approve", commit: "c".repeat(40), branch: "scv/task-t1" }), receipts: [], events: [], next_after: 0, more: false };
+    async open(shares, goalIds, busy = false) {
+      const body: TaskPage = { task: blankTask("t1", { goal_id: goalIds?.[0] ?? "", ...(busy ? { state: "active", persona_id: "dinesh", run_id: "r1" } : { state: "verified", attention: "approve", commit: "c".repeat(40) }), branch: "scv/task-t1" }), receipts: [], events: [], next_after: 0, more: false };
       page.reset({
         "/api/v1/snapshot/task/t1/review": () => ({ status: 200, body: { commit: "c".repeat(40), files: [], text: "", truncated: false } }),
         "/api/v1/snapshot/task/t1": () => ({ status: 200, body }),
@@ -120,8 +121,14 @@ const places: Place[] = [
   }),
 ];
 
-const cardOf = (host: TestElement) => host.find("section").find((node) => node.className === "ba-card") ?? null;
+const blockOf = (host: TestElement) => host.find("section").find((node) => node.className === "ba-card") ?? null;
+const cardOf = (host: TestElement) => (blockOf(host)?.hidden === false ? blockOf(host) : null);
 const slidersOnCard = (host: TestElement) => (cardOf(host) === null ? [] : rangesIn(cardOf(host)!).map((range) => range.getAttribute("aria-label")!.replace(", before and after", "")));
+const seenText = (node: TestElement): string => (node.hidden ? "" : node.children.map((child) => (child instanceof TestElement ? seenText(child) : child.data)).join(""));
+const ownsPictures = (node: TestElement | null): boolean => node !== null && (node.className === "ba-card" || node.getAttribute("aria-label") === "Before and after" || node.className.includes("task-shares") || ownsPictures(node.parent));
+const controlsIn = (host: TestElement) => host.find("*").filter((node) => ["button", "input", "textarea", "select", "details", "ul"].includes(node.localName) && !ownsPictures(node));
+const plainShare = () => parseShare({ id: "s-notes", task_id: "t1", title: "notes", created_at: "2026-12-05T00:00:00Z", files: [{ n: 1, name: "a.md", kind: "markdown", url: "/shared/s-notes/1/a.md" }] })!;
+const imagesOf = (node: TestElement) => node.find("img");
 const linksOnCard = (host: TestElement) => (cardOf(host)?.find("a") ?? []).map((link) => [link.textContent, link.getAttribute("href")]);
 const pushButtons = (host: TestElement) => host.find("div").filter((node) => node.className === "delivery-steps").flatMap((steps) => steps.find("button"));
 const described = (host: TestElement) => pushButtons(host).map((button) => [button.id, button.textContent, button.disabled, button.className]);
@@ -140,6 +147,20 @@ const remove = async (store: Store, id: string) => {
   store.shareRemoved({ ...store.shareById(id)!, removedAt: "2026-12-10T00:00:00Z" });
   await page.settle();
 };
+
+const scrolls: number[] = [];
+function placedRow(host: TestElement, base: number) {
+  const row = blockOf(host)!.nextElementSibling!;
+  const top = () => {
+    const card = cardOf(host);
+    const figures = card?.find("figure") ?? [];
+    return base + 100 * (card === null ? 0 : rangesIn(card).length) + 30 * figures.filter((figure) => figure.getAttribute("data-shape") !== null).length + 7 * (card?.find("p").length ?? 0);
+  };
+  row.getBoundingClientRect = () => ({ x: 0, y: top(), left: 0, top: top(), right: 100, bottom: top() + 40, width: 100, height: 40 });
+  scrolls.length = 0;
+  Object.assign((globalThis as unknown as { window: object }).window, { scrollBy: (_x: number, y: number) => void scrolls.push(y) });
+  return top;
+}
 
 for (const place of places) {
   const mine = place.goal ? ["t1", "t2"] : ["t1"];
@@ -168,7 +189,7 @@ for (const place of places) {
     return during([plain, shareOf("t1", { id: "s-removed", removed_at: "2026-12-02T00:00:00Z" })], undefined, ({ host }) => {
       assert.ok(pushButtons(host).length > 1);
       assert.equal(cardOf(host), null);
-      assert.ok(!host.textContent.includes("Before and after"));
+      assert.ok(!seenText(host).includes("Before and after"));
     });
   });
 
@@ -236,7 +257,7 @@ for (const place of places) {
       assert.deepEqual(slidersOnCard(host), ["Screen of t1"]);
       await remove(store, "s-t1");
       assert.equal(cardOf(host), null);
-      assert.ok(!host.textContent.includes("Before and after"));
+      assert.ok(!seenText(host).includes("Before and after"));
     }));
 
   test(`${place.name}: once pushed the pairs leave the card`, () =>
@@ -244,6 +265,93 @@ for (const place of places) {
       assert.ok(cardOf(opened.host));
       await opened.ship();
       assert.equal(cardOf(opened.host), null);
+    }));
+
+  for (const busy of [false, true]) {
+    test(`${place.name}: a share touches no button, list or field while the ${place.goal ? "goal" : "task"} is ${busy ? "running" : "waiting for the push"}`, async () => {
+      const opened = await place.open([], undefined, busy);
+      const { host, store } = opened;
+      try {
+        for (const details of host.find("details")) details.setAttribute("open", "");
+        const before = controlsIn(host);
+        const cuts = before.map(cutsOf);
+        assert.ok(before.some((node) => node.localName === "button"));
+        const focused = busy ? before.find((node) => node.localName === "input" || node.localName === "textarea") ?? before[0]! : pushButtons(host)[1]!;
+        focused.focus();
+        for (const share of [plainShare(), shareOf("t1")]) {
+          store.shareRemoved(share);
+          await page.settle();
+        }
+        const after = controlsIn(host);
+        assert.equal(after.length, before.length);
+        assert.ok(after.every((node, at) => node === before[at] && node.isConnected), "the same nodes stand");
+        assert.deepEqual(before.map(cutsOf), cuts, "none was taken off the page");
+        assert.ok(host.find("details").every((details) => details.open));
+        assert.equal(page.fake.activeElement, focused);
+      } finally {
+        opened.stop();
+      }
+    });
+  }
+
+  if (place.name !== "task page") {
+    test(`${place.name}: a pair that appears, is read, fails or goes leaves the push buttons where they were`, () =>
+      during([], undefined, async ({ host, store }) => {
+        const top = placedRow(host, 200);
+        const held = async (change: () => unknown) => {
+          const from = top();
+          scrolls.length = 0;
+          await change();
+          await page.settle();
+          assert.notEqual(top(), from);
+          assert.deepEqual(scrolls, [top() - from]);
+        };
+        await held(() => store.shareRemoved(shareOf("t1")));
+        await held(() => loadPictures(cardOf(host)!));
+        await held(() => imagesOf(cardOf(host)!)[0]!.fire("error"));
+        await held(() => remove(store, "s-t1"));
+      }));
+
+    test(`${place.name}: nothing scrolls when the push buttons were out of view`, () =>
+      during([], undefined, async ({ host, store }) => {
+        placedRow(host, 2000);
+        store.shareRemoved(shareOf("t1"));
+        await page.settle();
+        assert.deepEqual(scrolls, []);
+      }));
+  } else {
+    test(`${place.name}: the buttons are in the header, so a pair never scrolls the page`, () =>
+      during([], undefined, async ({ host, store }) => {
+        scrolls.length = 0;
+        Object.assign((globalThis as unknown as { window: object }).window, { scrollBy: (_x: number, y: number) => void scrolls.push(y) });
+        store.shareRemoved(shareOf("t1"));
+        await page.settle();
+        loadPictures(cardOf(host)!);
+        assert.deepEqual(scrolls, []);
+      }));
+  }
+
+  test(`${place.name}: the big picture opened from the card ${place.phone ? "has no Save" : "saves the file of its share"}`, () =>
+    during(shares(), undefined, async ({ host }) => {
+      cardOf(host)!.find("button").find((button) => button.textContent === "Open the after picture")!.click();
+      const dialog = page.body.find("dialog")[0]!;
+      const keep = dialog.find("button").find((button) => button.textContent === "Download") ?? null;
+      assert.equal(keep === null, place.phone);
+      page.calls = [];
+      keep?.click();
+      await page.settle();
+      if (!place.phone) assert.ok(page.calls.some((call) => call.body.includes("s-t1") || call.path.includes("s-t1")), JSON.stringify(page.calls));
+      dialog.remove();
+    }));
+
+  test(`${place.name}: a pair that is replaced or removed gives up its node`, () =>
+    during([shareOf("t1")], undefined, async ({ host, store }) => {
+      const [first] = rangesIn(cardOf(host)!);
+      store.shareRemoved(shareOf("t1", { id: "s-newer", created_at: "2026-12-09T00:00:00Z", files: pairFiles(1, 1, "Newer screen") }));
+      await page.settle();
+      await remove(store, "s-newer");
+      assert.deepEqual(slidersOnCard(host), ["Screen of t1"]);
+      assert.notEqual(rangesIn(cardOf(host)!)[0], first);
     }));
 
   if (!place.goal) {
@@ -275,10 +383,82 @@ for (const place of places) {
       assert.equal(moreButton(host), null);
     }));
 
+  test(`${place.name}: when Show 1 more goes while it has focus, the last pair's title takes it`, () =>
+    during(["t1", "t2", "t3", "t4", "t6"].map((id) => shareOf(id)), six, async ({ host, store }) => {
+      moreButton(host)!.focus();
+      await remove(store, "s-t6");
+      assert.equal(page.fake.activeElement?.textContent, "Task t4");
+    }));
+
+  test(`${place.name}: Show 2 more and the pictures it opens scroll nothing back`, () =>
+    during(six.map((id) => shareOf(id)), six, async ({ host }) => {
+      placedRow(host, 100);
+      moreButton(host)!.click();
+      const opened = blockOf(host)!.find("li").slice(4);
+      for (const item of opened) loadPictures(item);
+      imagesOf(opened[1]!)[0]!.fire("error");
+      assert.deepEqual(scrolls, []);
+    }));
+
   test(`${place.name}: the count behind Show more is the tasks whose pair is not shown`, () =>
     during(["t1", "t2", "t3", "t4", "t6"].map((id) => shareOf(id)), six, async ({ host, store }) => {
       assert.equal(moreButton(host)?.textContent, "Show 1 more");
       await remove(store, "s-t6");
       assert.equal(moreButton(host), null);
     }));
+}
+
+test("phone task: the pair on the card is left out of Before and after, and comes back", async () => {
+  const two = shareOf("t1", { files: [...pairFiles(1, 1, "First screen"), ...pairFiles(3, 2, "Second screen")].map((file) => ({ ...file, url: `/shared/s-t1/${file.n}/${file.name}` })) });
+  const opened = await places[3]!.open([two]);
+  const { host, store } = opened;
+  const section = () => host.find("section").find((node) => node.getAttribute("aria-label") === "Before and after" && node.className !== "ba-card")!;
+  const inSection = () => (section().hidden ? [] : rangesIn(section()).map((range) => range.getAttribute("aria-label")!.replace(", before and after", "")));
+  try {
+    assert.deepEqual(slidersOnCard(host), ["First screen"]);
+    assert.deepEqual(inSection(), ["Second screen"]);
+    const [second] = rangesIn(section());
+    store.shareRemoved(shareOf("t1", { id: "s-newer", created_at: "2026-12-09T00:00:00Z", files: pairFiles(1, 1, "Newer screen") }));
+    await page.settle();
+    assert.deepEqual(slidersOnCard(host), ["Newer screen"]);
+    assert.deepEqual(inSection(), ["First screen", "Second screen"]);
+    assert.ok(rangesIn(section()).includes(second!), "a kept pair keeps its node");
+    await remove(store, "s-t1");
+    assert.equal(section().hidden, true);
+    store.shareRemoved(two);
+    await page.settle();
+    await remove(store, "s-newer");
+    await opened.ship();
+    assert.equal(cardOf(host), null);
+    assert.deepEqual(inSection(), ["First screen", "Second screen"]);
+  } finally {
+    opened.stop();
+  }
+});
+
+test("a card whose pairs have no title gives the focus to the last slider when Show 1 more goes", async () => {
+  page.reset({});
+  const store = new Store();
+  const ids = ["t1", "t2", "t3", "t4", "t5"];
+  store.shares = ids.map((id) => shareOf(id));
+  const block = createCardPairs(store, false);
+  const host = new TestElement("section", page.fake);
+  host.append(block.node as unknown as TestElement);
+  block.show(ids.map((id) => ({ id })));
+  moreButton(host)!.focus();
+  await remove(store, "s-t5");
+  assert.equal(page.fake.activeElement, rangesIn(host)[3]);
+  block.stop();
+  await remove(store, "s-t4");
+  assert.equal(rangesIn(host).length, 4, "a stopped block no longer follows the store");
+});
+
+for (const place of places) {
+  test(`${place.name}: leaving the page ends the card's subscription`, async () => {
+    const opened = await place.open([shareOf("t1")]);
+    opened.stop();
+    const range = rangesIn(cardOf(opened.host)!)[0];
+    await remove(opened.store, "s-t1");
+    assert.equal(rangesIn(blockOf(opened.host)!)[0], range);
+  });
 }

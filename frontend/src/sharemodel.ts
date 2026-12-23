@@ -148,12 +148,12 @@ export function sharedOfTask(shares: readonly Share[], taskId: string): Share[] 
 
 export const CARD_PAIRS = 4;
 
-export type TaskPair = { taskId: string; pair: SharePair };
+export type TaskPair = { taskId: string; shareId: string; pair: SharePair };
 
 export function newestPairs(shares: readonly Share[], taskIds: readonly string[]): TaskPair[] {
   return taskIds.flatMap((taskId) => {
-    const pair = sharedOfTask(shares, taskId).flatMap(pairsOf)[0];
-    return pair === undefined ? [] : [{ taskId, pair }];
+    const found = sharedOfTask(shares, taskId).flatMap((share) => pairsOf(share).map((pair) => ({ taskId, shareId: share.id, pair })));
+    return found.slice(0, 1);
   });
 }
 

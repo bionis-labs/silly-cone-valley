@@ -55,6 +55,12 @@ export class TestElement {
     return this.parent;
   }
 
+  get nextElementSibling(): TestElement | null {
+    const siblings = this.parent?.children.filter((child) => child instanceof TestElement) ?? [];
+    const at = siblings.indexOf(this);
+    return at < 0 ? null : (siblings[at + 1] ?? null);
+  }
+
   get firstElementChild(): TestElement | null {
     return this.children.find((child) => child instanceof TestElement) ?? null;
   }

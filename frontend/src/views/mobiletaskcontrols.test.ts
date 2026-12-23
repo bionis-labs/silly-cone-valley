@@ -125,8 +125,8 @@ test("Cancel task sends task.cancel", async () => {
   screen.stop();
 });
 
-const shareOf = (id: string, at: string, label: string, extra: Record<string, unknown> = {}) => parseShare({ id, task_id: "t1", persona_id: "dinesh", title: label, created_at: at, files: [{ n: 1, name: "notes.md", kind: "markdown", media: "text/markdown", size: 1, hash: "h", table: false, url: `/shared/${id}/1/notes.md` }, ...pairFiles(2, 1, label)], ...extra })!;
-const pairsSection = (node: TestElement) => node.find("section").find((section) => section.getAttribute("aria-label") === "Before and after");
+const shareOf = (id: string, at: string, label: string, extra: Record<string, unknown> = {}) => parseShare({ id, task_id: "t1", persona_id: "dinesh", title: label, created_at: at, files: [{ n: 1, name: "notes.md", kind: "markdown", media: "text/markdown", size: 1, hash: "h", table: false, url: `/shared/${id}/1/notes.md` }, ...pairFiles(2, 1, label).map((file) => ({ ...file, url: `/shared/${id}/${file.n}/${file.name}` }))], ...extra })!;
+const pairsSection = (node: TestElement) => node.find("section").find((section) => section.getAttribute("aria-label") === "Before and after" && !section.hidden);
 
 test("the phone task page shows the task's pairs, newest share first, and no section without one", () => {
   const { screen, node, store } = screenFor([task("t1", { state: "ready" })]);

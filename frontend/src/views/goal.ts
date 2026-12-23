@@ -26,7 +26,7 @@ import { planningNote } from "../threadmodel.ts";
 import { guardNotesBlock, receiptChip } from "./review.ts";
 import { planReview } from "./reviewpick.ts";
 import { runSummaryCard } from "./runsummary.ts";
-import { keepCardPairs } from "./beforeafter.ts";
+import { createCardPairs } from "./beforeafter.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createDungeon } from "./dungeon.ts";
 import { deliverySteps } from "./deliverysteps.ts";
@@ -108,7 +108,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
   const setAlert = persistentAlert(host);
   host.append(root);
   const ship = h("section", { class: "request ship", "aria-label": "Approve the push" });
-  const cardPairs = keepCardPairs("h3");
+  const cards = createCardPairs(store, false);
 
   const stateAnnouncements: Record<string, string> = {
     proposed: "The plan is ready for your approval.",
@@ -567,6 +567,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     const files = card?.diff;
     const reviews = new Map(d.tasks.map((t) => [t.task_id, t.review]));
     const published = new Map(publishedTasks(d.tasks).map((t) => [t.task_id, t.record]));
+    cards.show((card?.tasks ?? []).map((t) => ({ id: t.task_id, link: { title: t.title, href: hrefOf.task(t.task_id) } })));
     const roots = store.rootsOf(goal.project_id);
     const several = roots.length > 1;
     const chipOf = (receipt: Receipt) => receiptChip(receipt, several);
@@ -611,7 +612,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
           );
         }),
       ),
-      cardPairs(store.shares, (card?.tasks ?? []).map((t) => ({ id: t.task_id, link: { title: t.title, href: hrefOf.task(t.task_id) } }))),
+      cards.node,
       h("div", { class: "actions" }, shipSteps(goal, null), cancelControl(goal)),
     ];
     return parts.filter((part): part is HTMLElement => part !== null);
@@ -685,5 +686,6 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     stopGoal();
     stopStore();
     dungeon.destroy();
+    cards.stop();
   };
 }

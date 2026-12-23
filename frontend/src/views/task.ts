@@ -24,7 +24,7 @@ import { guardNotesBlock, reviewBody, reviewSection } from "./review.ts";
 import { checksList, needsReading } from "./checks.ts";
 import { choiceNote, reviewSelect } from "./reviewpick.ts";
 import { deliverySteps } from "./deliverysteps.ts";
-import { keepCardPairs } from "./beforeafter.ts";
+import { createCardPairs } from "./beforeafter.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createActions, folderFileList, kindChip, notDone, personaBusy, pushedPanel, pushList, taskFailure } from "./shared.ts";
 import { createRunBarcode } from "./runbarcode.ts";
@@ -126,7 +126,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   const shared = createTaskShares(store, id);
   const barcode = createRunBarcode(store);
   const approval = h("section", { class: "request", "aria-label": "Approve the push" });
-  const cardPairs = keepCardPairs("h3");
+  const cards = createCardPairs(store, false);
   let approvalParts: HTMLElement[] = [];
   let historyOpen = false;
   const folds = new Map<string, boolean>();
@@ -478,12 +478,13 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       return pushedPanel(task.landings, landNote, (root, link) => openLink(task.id, root, link), new Set(), hasStepsLeft(current) ? deliveryButtons(task, current) : null);
     }
     if (!legalMoves(task).has("approve")) return null;
+    cards.show([{ id: task.id }]);
     approvalParts = visible([
       sectionHead("Ready to push").head,
       h("p", {}, pushIntro(task)),
       pushList(taskPushLines(task, store.rootsOf(task.project_id))),
       guardNotesBlock(own),
-      cardPairs(store.shares, [{ id: task.id }]),
+      cards.node,
     ]);
     return approval;
   }
@@ -700,5 +701,6 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     stopStore();
     knowledge.close();
     shared.close();
+    cards.stop();
   };
 }

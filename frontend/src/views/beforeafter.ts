@@ -1,5 +1,7 @@
+import { saveShareFile } from "../api.ts";
 import { bdi, h, swapChildren } from "../dom.ts";
-import { newestPairs, pairsForCard, pairsOf, urlWith, type Share, type ShareFile, type SharePair, type Side } from "../sharemodel.ts";
+import { newestPairs, pairsForCard, pairsOf, urlWith, type Share, type ShareFile, type SharePair, type Side, type TaskPair } from "../sharemodel.ts";
+import type { Store } from "../store.ts";
 import { openLightbox, type SaveFile } from "./lightbox.ts";
 
 export type PairOptions = { save?: SaveFile | null; around?: (size: () => void, figure: HTMLElement) => void };
@@ -79,16 +81,26 @@ export function beforeAfter(pair: SharePair, { save = null, around = (size) => s
 }
 
 export type Sliders = {
-  set(share: Share): HTMLElement;
+  set(share: Share, without?: readonly string[]): HTMLElement;
   line(share: Share, who: string, attributes: Record<string, string>, head: () => HTMLElement[]): HTMLElement;
 };
 
 export function keepSliders(optionsOf: (share: Share) => PairOptions): Sliders {
   const sets = new Map<string, HTMLElement>();
+  const nodes = new Map<string, HTMLElement>();
   const lines = new Map<string, { node: HTMLElement; who: string }>();
-  const set = (share: Share): HTMLElement => {
-    const kept = sets.get(share.id) ?? h("div", { class: "ba-set" }, ...pairsOf(share).map((pair) => beforeAfter(pair, optionsOf(share))));
+  const set = (share: Share, without: readonly string[] = []): HTMLElement => {
+    const kept = sets.get(share.id) ?? h("div", { class: "ba-set" });
     sets.set(share.id, kept);
+    const wanted = pairsOf(share).filter((pair) => !without.includes(pair.before.url));
+    swapChildren(
+      kept,
+      wanted.map((pair) => {
+        const node = nodes.get(pair.before.url) ?? beforeAfter(pair, optionsOf(share));
+        nodes.set(pair.before.url, node);
+        return node;
+      }),
+    );
     return kept;
   };
   return {
@@ -104,48 +116,71 @@ export function keepSliders(optionsOf: (share: Share) => PairOptions): Sliders {
   };
 }
 
+export function holdBelow(block: Element, change: () => void) {
+  const row = block.nextElementSibling;
+  const before = row?.getBoundingClientRect();
+  change();
+  if (!row || !before || before.bottom <= 0 || before.top >= window.innerHeight) return;
+  const moved = row.getBoundingClientRect().top - before.top;
+  if (moved !== 0) window.scrollBy(0, moved);
+}
+
 export type CardTask = { id: string; link?: { title: string; href: string } };
 
-export function keepCardPairs(heading: "h2" | "h3"): (shares: readonly Share[], tasks: readonly CardTask[]) => HTMLElement | null {
+export type CardPairs = { node: HTMLElement; show(tasks: readonly CardTask[]): void; stop(): void };
+
+export function createCardPairs(store: Store, phone: boolean, beside: (onCard: readonly string[]) => void = () => {}): CardPairs {
   const items = new Map<string, HTMLElement>();
   const list = h("ul", { class: "ba-card-list" });
   const more = h("button", { type: "button", class: "quiet ba-more", id: "ba-more" });
-  const block = h("section", { class: "ba-card", "aria-label": "Before and after" }, h(heading, {}, "Before and after"), list);
+  const node = h("section", { class: "ba-card", "aria-label": "Before and after", hidden: true }, h(phone ? "h2" : "h3", {}, "Before and after"), list);
+  let tasks: readonly CardTask[] = [];
   let opened = false;
-  let latest: { shares: readonly Share[]; tasks: readonly CardTask[] } = { shares: [], tasks: [] };
 
-  const itemOf = (pair: SharePair, task: CardTask) => {
-    const key = pair.before.url;
-    const known = items.get(key);
+  const itemOf = ({ taskId, shareId, pair }: TaskPair, held: boolean) => {
+    const known = items.get(pair.before.url);
     if (known !== undefined) return known;
+    const task = tasks.find((candidate) => candidate.id === taskId)!;
     const link = task.link === undefined ? null : h("a", { class: "row-title ba-task", id: `ba-task-${task.id}`, href: task.link.href }, task.link.title);
-    const node = h("li", {}, link, beforeAfter(pair));
-    items.set(key, node);
-    return node;
+    const slider = beforeAfter(pair, { save: phone ? null : (file) => saveShareFile(shareId, file.n), around: held ? (change) => holdBelow(node, change) : undefined });
+    const item = h("li", {}, link, slider);
+    items.set(pair.before.url, item);
+    return item;
   };
 
-  const paint = (): HTMLElement | null => {
-    const ids = latest.tasks.map((task) => task.id);
-    const card = pairsForCard(latest.shares, ids);
-    const shown = opened ? newestPairs(latest.shares, ids) : card.shown;
-    swapChildren(list, shown.map(({ taskId, pair }) => itemOf(pair, latest.tasks.find((task) => task.id === taskId)!)));
-    if (opened || card.more === 0) more.remove();
-    else {
+  const paint = (asked = false) => {
+    const ids = tasks.map((task) => task.id);
+    const found = newestPairs(store.shares, ids);
+    const card = pairsForCard(store.shares, ids);
+    const shown = opened ? found : card.shown;
+    const moreFocused = document.activeElement === more;
+    swapChildren(list, shown.map((pair) => itemOf(pair, !asked)));
+    if (opened || card.more === 0) {
+      more.remove();
+      const last = list.children[shown.length - 1];
+      if (moreFocused) (last?.querySelector<HTMLElement>("a") ?? last?.querySelector<HTMLElement>("input"))?.focus();
+    } else {
       more.textContent = `Show ${card.more} more`;
-      if (more.parentElement !== block) block.append(more);
+      if (more.parentElement !== node) node.append(more);
     }
-    return shown.length === 0 ? null : block;
+    node.hidden = shown.length === 0;
+    for (const key of items.keys()) if (!found.some(({ pair }) => pair.before.url === key)) items.delete(key);
+    beside(shown.map(({ pair }) => pair.before.url));
   };
 
   more.addEventListener("click", () => {
     opened = true;
     const before = list.children.length;
-    paint();
+    paint(true);
     list.children[before]?.querySelector<HTMLElement>("a")?.focus();
   });
 
-  return (shares, tasks) => {
-    latest = { shares, tasks };
-    return paint();
+  return {
+    node,
+    show(next) {
+      tasks = next;
+      paint();
+    },
+    stop: store.subscribe(() => holdBelow(node, paint)),
   };
 }
