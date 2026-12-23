@@ -1086,6 +1086,16 @@ test("the list has a Now building table and the popup the same line, with no cli
   town.leave();
 });
 
+test("Now building says which root has more changes than it lists, and stops saying it", async () => {
+  const cut = (truncated: boolean): Answer => ({ status: 200, body: { project: "p", roots: [{ id: "repo", commit: "a", truncated, sites: [sited("d0/f39.go")] }] } });
+  const town = await sites(cut(true));
+  const notes = () => town.host.find("section")[1].find("p").map((note) => note.textContent).filter((text) => text.startsWith("Only the first part"));
+  assert.deepEqual(notes(), ["Only the first part of the changes in repo is listed."]);
+  await town.poked(cut(false));
+  assert.deepEqual(notes(), []);
+  town.leave();
+});
+
 test("a file outside the checkout is not counted and the site table goes away with the sites", async () => {
   const town = await sites(workOn("a", sited("d0/fresh.go", { change: "added" })));
   const numbers = () => town.host.find("table")[1].find("tbody")[0].find("td").map((cell) => cell.textContent);

@@ -90,12 +90,12 @@ func (g *gitFake) Read(context.Context, string, string, int) (city.FileData, err
 
 type folderFake map[domain.TaskID]domain.FolderChanges
 
-func (f folderFake) Folder(_ context.Context, t domain.Task, root domain.Root) (domain.RootSubject, error) {
+func (f folderFake) FolderChanges(_ context.Context, t domain.Task, _ domain.Root, _ func(string) bool) (domain.FolderChanges, error) {
 	changes, ok := f[t.ID()]
 	if !ok {
-		return domain.RootSubject{}, errors.New("the list is gone")
+		return domain.FolderChanges{}, errors.New("the list is gone")
 	}
-	return domain.RootSubject{Root: root.ID(), Changes: changes}, nil
+	return changes, nil
 }
 
 type boardFake task.Snapshot

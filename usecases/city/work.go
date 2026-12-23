@@ -53,7 +53,7 @@ type Board interface {
 }
 
 type FolderWork interface {
-	Folder(ctx context.Context, t domain.Task, root domain.Root) (domain.RootSubject, error)
+	FolderChanges(ctx context.Context, t domain.Task, root domain.Root, skip func(path string) bool) (domain.FolderChanges, error)
 }
 
 func (s *Service) WithWork(board Board, folders FolderWork) *Service {
@@ -284,12 +284,12 @@ func (s *Service) folderSites(ctx context.Context, root domain.Root, open []doma
 		phase, _ := phaseOf(t.State())
 		return phase == PhaseDone
 	})
-	subjects := make([]domain.RootSubject, len(open))
+	changed := make([]domain.FolderChanges, len(open))
 	each(len(open), func(i int) {
-		got, err := s.folderWork.Folder(ctx, open[i], root)
+		got, err := s.folderWork.FolderChanges(ctx, open[i], root, Skipped)
 		seen.note(root.ID(), open[i].ID(), err)
 		if err == nil {
-			subjects[i] = got
+			changed[i] = got
 		}
 	})
 	phase := PhaseChecking
@@ -300,7 +300,7 @@ func (s *Service) folderSites(ctx context.Context, root domain.Root, open []doma
 	}
 	sites, truncated, listed := []Site{}, false, map[string]bool{}
 	sizes := map[string]int64{}
-	if slices.ContainsFunc(subjects, func(r domain.RootSubject) bool { return !r.Changes.IsZero() }) {
+	if slices.ContainsFunc(changed, func(c domain.FolderChanges) bool { return !c.IsZero() }) {
 		scan, err := s.folders.Walk(ctx, root.Repository().String(), 0, MaxFiles)
 		seen.note(root.ID(), "", err)
 		if err == nil {
@@ -310,9 +310,9 @@ func (s *Service) folderSites(ctx context.Context, root domain.Root, open []doma
 		}
 	}
 	for i, t := range open {
-		truncated = truncated || subjects[i].Changes.Left > 0
-		for _, c := range subjects[i].Changes.FileChanges() {
-			if Skipped(c.Path) || listed[c.Path] {
+		truncated = truncated || changed[i].Left > 0
+		for _, c := range changed[i].FileChanges() {
+			if listed[c.Path] {
 				continue
 			}
 			listed[c.Path] = true

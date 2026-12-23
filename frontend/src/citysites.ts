@@ -5,7 +5,7 @@ const changes = ["added", "changed", "deleted"] as const;
 const phases = ["building", "checking", "done"] as const;
 
 export type Site = { root: string; path: string; change: (typeof changes)[number]; phase: (typeof phases)[number]; size: number; taskId: string; goalId: string; personaId: string };
-export type CityWork = { roots: { id: string; commit: string; sites: Site[] }[] };
+export type CityWork = { roots: { id: string; commit: string; truncated: boolean; sites: Site[] }[] };
 
 export const DUST_MS = 900;
 
@@ -87,11 +87,11 @@ export function parseCityWork(raw: unknown): CityWork | null {
   if (!Array.isArray(roots)) return null;
   const out: CityWork["roots"] = [];
   for (const entry of roots) {
-    const { id, commit, sites } = fields(entry) ?? {};
-    if (typeof id !== "string" || typeof commit !== "string" || !Array.isArray(sites)) return null;
+    const { id, commit, truncated, sites } = fields(entry) ?? {};
+    if (typeof id !== "string" || typeof commit !== "string" || typeof truncated !== "boolean" || !Array.isArray(sites)) return null;
     const read = sites.map((site) => parseSite(id, site));
     if (!read.every((site) => site !== null)) return null;
-    out.push({ id, commit, sites: read });
+    out.push({ id, commit, truncated, sites: read });
   }
   return { roots: out };
 }

@@ -48,6 +48,10 @@ func (m Manifest) Entries() []ManifestEntry { return slices.Clone(m.entries) }
 
 func (m Manifest) Len() int { return len(m.entries) }
 
+func (m Manifest) Without(skip func(path string) bool) Manifest {
+	return Manifest{entries: slices.DeleteFunc(m.Entries(), func(e ManifestEntry) bool { return skip(e.Path) })}
+}
+
 func (m Manifest) Digest() GitHash {
 	lines := make([]string, 0, len(m.entries))
 	for _, e := range m.entries {

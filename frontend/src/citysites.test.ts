@@ -129,7 +129,7 @@ test("names are shown with hidden characters spelled out", () => {
 
 test("the engine's answer is read into sites that know their root, and anything else is refused", () => {
   const body = { project: "p", roots: [{ id: "repo", commit: "abc", truncated: false, sites: [{ path: "a", change: "added", phase: "checking", size: 3, task: "t", goal: "g", persona: "d" }] }] };
-  assert.deepEqual(parseCityWork(body), { roots: [{ id: "repo", commit: "abc", sites: [{ root: "repo", path: "a", change: "added", phase: "checking", size: 3, taskId: "t", goalId: "g", personaId: "d" }] }] });
+  assert.deepEqual(parseCityWork(body), { roots: [{ id: "repo", commit: "abc", truncated: false, sites: [{ root: "repo", path: "a", change: "added", phase: "checking", size: 3, taskId: "t", goalId: "g", personaId: "d" }] }] });
   const broken = (patch: object) => ({ ...body, roots: [{ ...body.roots[0], sites: [{ ...body.roots[0].sites[0], ...patch }] }] });
   for (const bad of [null, {}, { roots: [{}] }, broken({ change: "moved" }), broken({ phase: "later" }), broken({ size: "3" }), broken({ persona: undefined })]) assert.equal(parseCityWork(bad), null);
 });

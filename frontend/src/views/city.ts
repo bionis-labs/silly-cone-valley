@@ -82,7 +82,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let missed = false;
   let waiting = false;
   let quiet = false;
-  let sitesShown = "[]";
+  let workShown = "[[],[]]";
   let notesShown = "[]";
   let whoShown = "";
   let camera: CityCamera = { x: 0, y: 0, k: 1, r: 0 };
@@ -660,6 +660,10 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   const sitesNow = (): Site[] => answer?.roots.flatMap((root) => root.sites) ?? [];
 
+  const cutNow = (): string[] => answer?.roots.flatMap((root) => (root.truncated ? [root.id] : [])) ?? [];
+
+  const workNow = (): string => JSON.stringify([sitesNow(), cutNow()]);
+
   const peopleNow = (): string => (city === null ? "" : JSON.stringify(buildingRows(city).map((building) => [lineOf(building.sites), sitePeople(building.sites, nameOf)])));
 
   const pathsOf = (moments: readonly Moment[], kind: Moment["kind"]): string[] => moments.flatMap((moment) => (moment.kind === kind ? [moment.path] : []));
@@ -684,10 +688,9 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     arrive();
     const before = city;
     const eye = camera;
-    const sites = sitesNow();
     wire = data;
     rescanned = null;
-    sitesShown = JSON.stringify(sites);
+    workShown = workNow();
     city = laid;
     reframe(before, city, inPlace);
     window.clearTimeout(moving);
@@ -713,7 +716,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
         ...city.roots.filter((root) => root.failed).map((root) => alertBox("warning", `${visible(root.id)} could not be read`, root.path)),
       );
     }
-    showList(city);
+    showList(city, cutNow());
     if (city.buildings.length === 0) {
       effects.calm();
       stage.hidden = true;
@@ -739,7 +742,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     if (!waiting || closed || reading || scan !== null || stale || gesture !== null || turning || motionRun !== null || effects.falling()) return;
     const fell = effects.land();
     const data = rescanned ?? wire;
-    if (data !== null && (rescanned !== null || JSON.stringify(sitesNow()) !== sitesShown) && !apply(data, true, fell)) return;
+    if (data !== null && (rescanned !== null || workNow() !== workShown) && !apply(data, true, fell)) return;
     waiting = false;
     quiet &&= document.hidden;
   }
@@ -868,7 +871,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const who = peopleNow();
     if (who !== whoShown && city !== null) {
       whoShown = who;
-      showList(city);
+      showList(city, cutNow());
       schedule();
     }
     const kind = outside()?.kind;

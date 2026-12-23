@@ -156,12 +156,25 @@ func (s workSource) prepareFolder(ctx context.Context, t domain.Task, root domai
 	return before.Digest(), nil
 }
 
-func (s workSource) Folder(ctx context.Context, t domain.Task, root domain.Root) (domain.RootSubject, error) {
+func (s workSource) folderLists(ctx context.Context, t domain.Task, root domain.Root) (domain.Manifest, domain.Manifest, error) {
 	before, err := s.lists.Kept(t.ID(), root.ID())
 	if err != nil {
-		return domain.RootSubject{}, err
+		return domain.Manifest{}, domain.Manifest{}, err
 	}
 	after, err := folderlist.Walk(ctx, root.Repository())
+	return before, after, err
+}
+
+func (s workSource) FolderChanges(ctx context.Context, t domain.Task, root domain.Root, skip func(path string) bool) (domain.FolderChanges, error) {
+	before, after, err := s.folderLists(ctx, t, root)
+	if err != nil {
+		return domain.FolderChanges{}, err
+	}
+	return before.Without(skip).Diff(after.Without(skip)), nil
+}
+
+func (s workSource) Folder(ctx context.Context, t domain.Task, root domain.Root) (domain.RootSubject, error) {
+	before, after, err := s.folderLists(ctx, t, root)
 	if err != nil {
 		return domain.RootSubject{}, err
 	}

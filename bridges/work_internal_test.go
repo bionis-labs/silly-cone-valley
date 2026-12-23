@@ -1,6 +1,8 @@
 package bridges
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,10 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/drivers/folderfs"
 	"github.com/bionis-labs/silly-cone-valley/drivers/folderlist"
 	"github.com/bionis-labs/silly-cone-valley/drivers/gitrepo"
 	"github.com/bionis-labs/silly-cone-valley/internal/gittest"
+	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/integrate"
+	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
 func git(t *testing.T, dir string, args ...string) string {
@@ -236,4 +241,48 @@ func projectAt(t *testing.T, path string, like domain.Project) domain.Project {
 	t.Helper()
 	moved, _ := domain.AddProject(like.ID(), like.Name(), domain.NewRepositoryRoot(domain.RootIDOf(mustRepository(t, path)), mustRepository(t, path), like.Home().Branch()), time.Time{})
 	return moved
+}
+
+type cityOf struct {
+	project domain.Project
+	task    domain.Task
+}
+
+func (c cityOf) GetProject(context.Context, domain.ProjectID) (domain.Project, error) {
+	return c.project, nil
+}
+
+func (c cityOf) Board(context.Context) (task.Snapshot, error) {
+	return task.Snapshot{Tasks: []domain.Task{c.task}}, nil
+}
+
+func TestWorkSource_ABigInstallInAFolderHidesNoNewFileFromTheCityAndChangesNoDelivery(t *testing.T) {
+	w := newSourceWorld(t)
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	folder, err := domain.ParseRepository(dir)
+	require.NoError(t, err)
+	root := domain.NewFolderRoot(domain.RootIDOf(folder), folder)
+	project, _ := domain.AddProject(w.project.ID(), w.project.Name(), root, domainTime())
+	before, err := w.source.prepareFolder(t.Context(), w.task, root, false)
+	require.NoError(t, err)
+	started, _, err := w.task.Start(w.persona.ID(), "11111111-1111-4111-8111-111111111111", domain.NewPin([]domain.RootCommit{{Root: root.ID(), Commit: before}}), domainTime())
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "node_modules"), 0o755))
+	for i := range domain.MaxListedChanges + 1 {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "node_modules", fmt.Sprintf("%04d.js", i)), []byte("x"), 0o644))
+	}
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "src"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "new.ts"), []byte("new\n"), 0o644))
+	held := cityOf{project: project, task: started}
+
+	got, err := city.New(held, w.git, folderfs.New(), domainTime).WithWork(held, w.source).WorkOf(t.Context(), project.ID())
+
+	require.NoError(t, err)
+	require.Equal(t, []city.Site{{Path: "src/new.ts", Kind: domain.ChangeAdded, Phase: city.PhaseBuilding, Size: 4, Task: started.ID(), Persona: started.Persona()}}, got[0].Sites)
+	require.False(t, got[0].Truncated)
+	delivered, err := w.source.Folder(t.Context(), started, root)
+	require.NoError(t, err)
+	require.Len(t, delivered.Changes.Added, domain.MaxListedChanges)
+	require.Equal(t, 2, delivered.Changes.Left)
 }

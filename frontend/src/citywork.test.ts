@@ -5,7 +5,7 @@ import type { CityWork, Site } from "./citysites.ts";
 import { ASK_EVERY_MS, followCityWork, IDLE_ASK_MS, needsRescan } from "./citywork.ts";
 
 const site = (path: string, over: Partial<Site> = {}): Site => ({ root: "repo", path, change: "changed", phase: "building", size: 1, taskId: "t", goalId: "", personaId: "", ...over });
-const work = (commit: string, ...sites: Site[]): CityWork => ({ roots: [{ id: "repo", commit, sites }] });
+const work = (commit: string, ...sites: Site[]): CityWork => ({ roots: [{ id: "repo", commit, truncated: false, sites }] });
 
 test("a rescan is needed when a commit moves or a folder loses a site, and not otherwise", () => {
   assert.equal(needsRescan(null, work("a")), false);

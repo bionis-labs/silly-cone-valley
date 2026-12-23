@@ -33,7 +33,8 @@ const say = (element: HTMLElement, text: string) => {
 const headed = (...columns: (string | [string, "num"])[]) =>
   h("thead", {}, h("tr", {}, ...columns.map((column) => (typeof column === "string" ? h("th", { scope: "col" }, column) : h("th", { scope: "col", class: column[1] }, column[0])))));
 
-export function cityList(listing: HTMLElement, act: Actions): (city: City) => void {
+export function cityList(listing: HTMLElement, act: Actions): (city: City, cut: readonly string[]) => void {
+  const cutNotes = h("div", { class: "city-notes" });
   const fileButton = (path: () => string, label: HTMLElement) => h("button", { type: "button", class: "quiet city-file-open", onclick: (event: Event) => act.openFile(path(), event.currentTarget as HTMLElement) }, label);
 
   const siteBody = h("tbody", {});
@@ -123,14 +124,16 @@ export function cityList(listing: HTMLElement, act: Actions): (city: City) => vo
     for (const button of buttons) button.tabIndex = button === roved ? 0 : -1;
   }
 
-  return (city) => {
+  return (city, cut) => {
     if (city.buildings.length === 0) {
       if (empty.parentElement !== listing) listing.replaceChildren(empty);
       return;
     }
     const held = document.activeElement as HTMLElement | null;
     const at = held === null ? -1 : [...listing.querySelectorAll<HTMLElement>("button, a[href]")].indexOf(held);
-    if (siteTable.parentElement !== listing) listing.replaceChildren(siteTable, folderTable);
+    if (siteTable.parentElement !== listing) listing.replaceChildren(siteTable, cutNotes, folderTable);
+    cutNotes.replaceChildren(...cut.map((root) => h("p", { class: "row-meta" }, `Only the first part of the changes in ${visible(root)} is listed.`)));
+    cutNotes.hidden = cut.length === 0;
     fill(city);
     if (at < 0 || held === null || document.activeElement === held) return;
     const controls = listing.querySelectorAll<HTMLElement>("button, a[href]");
