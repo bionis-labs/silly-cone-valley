@@ -93,6 +93,7 @@ export class Store {
   private asksTimer: number | undefined;
   private sharesTimer: number | undefined;
   shares: Share[] = [];
+  sharesListed = false;
   snoozes = new Map<string, string>();
   snoozesRead = false;
   private snoozeTimer: number | undefined;
@@ -471,6 +472,7 @@ export class Store {
       if (list === null || !this.shareRequests.accept(ticket, list.asOfSeq)) return;
       const gone = this.shares.filter((share) => share.removedAt !== null && !list.shares.some((known) => known.id === share.id));
       this.shares = [...list.shares, ...gone];
+      this.sharesListed = true;
       this.changed();
     } catch {
       return;

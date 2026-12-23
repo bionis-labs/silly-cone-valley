@@ -28,11 +28,16 @@ export function createMobileTask(store: Store, id: string): MobileTask {
   const body = h("div", { class: "mobile-goal-body" });
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), problem, body);
 
-  const sliders = keepSliders(() => ({ around: (change) => holdBelow(cards.node, change) }));
+  let arriving = false;
+  const sliders = keepSliders(() => {
+    const opening = !arriving;
+    return { around: (change) => holdBelow(cards.node, change, opening) };
+  });
   const compared = h("div", { class: "ba-shares" });
   const comparison = h("section", { class: "panel", "aria-label": "Before and after" }, sectionHead("Before and after").head, compared);
 
-  const cards = createCardPairs(store, true, (onCard) => {
+  const cards = createCardPairs(store, true, (onCard, arrived) => {
+    arriving = arrived;
     const sets = store.sharesOfTask(id).map((share) => sliders.set(share, onCard)).filter((set) => set.children.length > 0);
     swapChildren(compared, sets);
     comparison.hidden = sets.length === 0;

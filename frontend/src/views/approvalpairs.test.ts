@@ -21,6 +21,8 @@ const shareOf = (taskId: string, extra: Record<string, unknown> = {}): Share => 
   return parseShare({ id, task_id: taskId, title: taskId, created_at: "2026-12-01T00:00:00Z", files: pairFiles(1, 1, `Screen of ${taskId}`).map((file) => ({ ...file, url: `/shared/${id}/${file.n}/${file.name}` })), ...extra })!;
 };
 
+const rawShare = (taskId: string) => ({ id: `s-${taskId}`, task_id: taskId, title: taskId, created_at: "2026-12-01T00:00:00Z", files: pairFiles(1, 1, `Screen of ${taskId}`).map((file) => ({ ...file, url: `/shared/s-${taskId}/${file.n}/${file.name}` })) });
+
 type Opened = { host: TestElement; store: Store; stop: () => void; reload: () => Promise<void>; ship: () => Promise<void> };
 type Place = { name: string; goal: boolean; phone: boolean; href: (id: string) => string; command: (stage: string) => unknown; open: (shares: Share[], taskIds?: string[], busy?: boolean) => Promise<Opened> };
 type Mounted = { stop: () => void; reload: () => void };
@@ -47,6 +49,7 @@ function goalPlace(name: string, phone: boolean, href: (id: string) => string, m
       const store = new Store();
       store.goals = [detail.goal];
       store.shares = shares;
+      store.sharesListed = listed;
       const listeners: ((goalId: string) => void)[] = [];
       store.onGoalActivity = (listener) => (listeners.push(listener), () => {});
       const host = new TestElement("section", page.fake);
@@ -81,6 +84,7 @@ function taskPlace(name: string, phone: boolean, mount: (host: TestElement, stor
       const store = new Store();
       store.board = boardOf([body.task]);
       store.shares = shares;
+      store.sharesListed = listed;
       const listeners: ((taskId: string) => void)[] = [];
       store.onTaskEvent = (listener) => (listeners.push(listener), () => {});
       const host = new TestElement("section", page.fake);
@@ -148,6 +152,8 @@ const remove = async (store: Store, id: string) => {
   await page.settle();
 };
 
+let listed = true;
+const scrollTo = (y: number) => void Object.assign((globalThis as unknown as { window: object }).window, { scrollY: y });
 const scrolls: number[] = [];
 function placedRow(host: TestElement, base: number) {
   const row = blockOf(host)!.nextElementSibling!;
@@ -158,6 +164,7 @@ function placedRow(host: TestElement, base: number) {
   };
   row.getBoundingClientRect = () => ({ x: 0, y: top(), left: 0, top: top(), right: 100, bottom: top() + 40, width: 100, height: 40 });
   scrolls.length = 0;
+  scrollTo(0);
   Object.assign((globalThis as unknown as { window: object }).window, { scrollBy: (_x: number, y: number) => void scrolls.push(y) });
   return top;
 }
@@ -331,6 +338,56 @@ for (const place of places) {
       }));
   }
 
+  if (place.name !== "task page") {
+    test(`${place.name}: the pictures of the pairs it opened with leave the page at its top`, () =>
+      during(shares(), undefined, ({ host }) => {
+        const top = placedRow(host, 200);
+        const from = top();
+        loadPictures(cardOf(host)!);
+        imagesOf(cardOf(host)!)[0]!.fire("error");
+        assert.notEqual(top(), from);
+        assert.deepEqual(scrolls, []);
+      }));
+
+    test(`${place.name}: once the reader has scrolled, those pictures hold the push buttons`, () =>
+      during(shares(), undefined, ({ host }) => {
+        const top = placedRow(host, 200);
+        scrollTo(50);
+        for (const change of [() => loadPictures(cardOf(host)!), () => imagesOf(cardOf(host)!)[0]!.fire("error")]) {
+          const from = top();
+          scrolls.length = 0;
+          change();
+          assert.ok(scrolls.length > 0);
+          assert.equal(scrolls.reduce((sum, by) => sum + by, 0), top() - from);
+        }
+      }));
+
+    test(`${place.name}: a first list of shares that arrives after the page is up counts as opening`, async () => {
+      listed = false;
+      const opened = await place.open([]);
+      listed = true;
+      const { host, store } = opened;
+      try {
+        const top = placedRow(host, 200);
+        const from = top();
+        page.answers["/api/v1/snapshot/shares"] = () => ({ status: 200, body: { as_of_seq: 9, shares: mine.map((id) => rawShare(id)) } });
+        await store.refreshShares();
+        await page.settle();
+        loadPictures(cardOf(host)!);
+        assert.notEqual(top(), from);
+        assert.deepEqual(scrolls, []);
+        const second = top();
+        store.shareRemoved(shareOf("t1", { id: "s-late", created_at: "2026-12-09T00:00:00Z", files: pairFiles(1, 1, "Late screen") }));
+        await page.settle();
+        loadPictures(cardOf(host)!);
+        assert.equal(scrolls.reduce((sum, by) => sum + by, 0), top() - second, "a pair shared after the list holds");
+        assert.ok(scrolls.length > 0);
+      } finally {
+        opened.stop();
+      }
+    });
+  }
+
   test(`${place.name}: the big picture opened from the card ${place.phone ? "has no Save" : "saves the file of its share"}`, () =>
     during(shares(), undefined, async ({ host }) => {
       cardOf(host)!.find("button").find((button) => button.textContent === "Open the after picture")!.click();
@@ -369,10 +426,12 @@ for (const place of places) {
       assert.equal(moreButton(host)?.textContent, "Show 2 more");
       const [first] = rangesIn(cardOf(host)!);
       const cuts = cutsOf(first!);
+      moreButton(host)!.focus();
       moreButton(host)!.click();
       assert.deepEqual(slidersOnCard(host), six.map((id) => `Screen of ${id}`));
       assert.equal(moreButton(host), null);
       assert.equal(page.fake.activeElement?.textContent, "Task t5", "focus goes to the first pair that opened");
+      assert.equal(cardOf(host)!.find("a").at(-1)!.focusOptions.length, 0, "focus moves once");
       await repaint(opened);
       assert.equal(slidersOnCard(host).length, 6, "what was opened stays open");
       assert.equal(moreButton(host), null);
@@ -462,3 +521,68 @@ for (const place of places) {
     assert.equal(rangesIn(blockOf(opened.host)!)[0], range);
   });
 }
+
+for (const [state, extra] of [["running", { state: "active", persona_id: "dinesh", run_id: "r1", attention: "" }], ["done", { state: "done", attention: "" }]] as const) {
+  test(`phone task ${state}: with no card the pictures of Before and after scroll nothing`, async () => {
+    const opened = await places[3]!.open([shareOf("t1")], undefined, true);
+    const { host, store } = opened;
+    try {
+      store.board = boardOf([blankTask("t1", { goal_id: "", branch: "scv/task-t1", ...extra })]);
+      await opened.reload();
+      assert.equal(cardOf(host), null);
+      let at = 100;
+      const row = blockOf(host)!.nextElementSibling;
+      if (row !== null) row.getBoundingClientRect = () => ((at += 10), { x: 0, y: at, left: 0, top: at, right: 100, bottom: at + 40, width: 100, height: 40 });
+      assert.ok(state === "done" || row !== null);
+      scrolls.length = 0;
+      Object.assign((globalThis as unknown as { window: object }).window, { scrollBy: (_x: number, y: number) => void scrolls.push(y) });
+      const section = () => host.find("section").find((node) => node.getAttribute("aria-label") === "Before and after" && node.className !== "ba-card")!;
+      for (const y of [0, 300]) {
+        scrollTo(y);
+        store.shareRemoved(shareOf("t1", { id: `s-${y}`, created_at: `2026-12-0${y === 0 ? 7 : 8}T00:00:00Z`, files: pairFiles(1, 1, `Screen at ${y}`).map((file) => ({ ...file, url: `/shared/s-${y}/${file.n}/${file.name}` })) }));
+        await page.settle();
+        loadPictures(section());
+        imagesOf(section())[0]!.fire("error");
+      }
+      assert.deepEqual(scrolls, []);
+    } finally {
+      opened.stop();
+    }
+  });
+}
+
+test("notices that leave the shares alone measure nothing", async () => {
+  page.reset({});
+  const store = new Store();
+  store.shares = [shareOf("t1")];
+  const block = createCardPairs(store, false);
+  const host = new TestElement("section", page.fake);
+  const row = new TestElement("div", page.fake);
+  host.append(block.node as unknown as TestElement, row);
+  block.show([{ id: "t1" }]);
+  let measured = 0;
+  row.getBoundingClientRect = () => ((measured += 1), { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
+  for (let i = 0; i < 10; i++) store.setPersonas(team(`q${i}\tNew\tbuilder`));
+  assert.equal(measured, 0);
+  block.stop();
+});
+
+test("phone task: the pictures of a pair that arrives in Before and after hold the buttons at the top too", async () => {
+  const opened = await places[3]!.open([]);
+  const { host, store } = opened;
+  try {
+    const row = blockOf(host)!.nextElementSibling!;
+    const section = () => host.find("section").find((node) => node.getAttribute("aria-label") === "Before and after" && node.className !== "ba-card")!;
+    const top = () => 200 + 30 * (section()?.find("figure").filter((figure) => figure.getAttribute("data-shape") !== null).length ?? 0);
+    row.getBoundingClientRect = () => ({ x: 0, y: top(), left: 0, top: top(), right: 100, bottom: top() + 40, width: 100, height: 40 });
+    scrollTo(0);
+    Object.assign((globalThis as unknown as { window: object }).window, { scrollBy: (_x: number, y: number) => void scrolls.push(y) });
+    store.shareRemoved(shareOf("t1", { files: [...pairFiles(1, 1, "First screen"), ...pairFiles(3, 2, "Second screen")].map((file) => ({ ...file, url: `/shared/s-t1/${file.n}/${file.name}` })) }));
+    await page.settle();
+    scrolls.length = 0;
+    loadPictures(section());
+    assert.deepEqual(scrolls, [30]);
+  } finally {
+    opened.stop();
+  }
+});

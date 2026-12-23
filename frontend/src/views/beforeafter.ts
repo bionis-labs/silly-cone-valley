@@ -116,11 +116,13 @@ export function keepSliders(optionsOf: (share: Share) => PairOptions): Sliders {
   };
 }
 
-export function holdBelow(block: Element, change: () => void) {
+export function holdBelow(block: HTMLElement, change: () => void, opening = false) {
+  if (opening && window.scrollY === 0) return change();
+  const stood = !block.hidden;
   const row = block.nextElementSibling;
   const before = row?.getBoundingClientRect();
   change();
-  if (!row || !before || before.bottom <= 0 || before.top >= window.innerHeight) return;
+  if (!row || !before || (!stood && block.hidden) || before.bottom <= 0 || before.top >= window.innerHeight) return;
   const moved = row.getBoundingClientRect().top - before.top;
   if (moved !== 0) window.scrollBy(0, moved);
 }
@@ -129,49 +131,52 @@ export type CardTask = { id: string; link?: { title: string; href: string } };
 
 export type CardPairs = { node: HTMLElement; show(tasks: readonly CardTask[]): void; stop(): void };
 
-export function createCardPairs(store: Store, phone: boolean, beside: (onCard: readonly string[]) => void = () => {}): CardPairs {
+export function createCardPairs(store: Store, phone: boolean, beside: (onCard: readonly string[], arrived: boolean) => void = () => {}): CardPairs {
   const items = new Map<string, HTMLElement>();
   const list = h("ul", { class: "ba-card-list" });
   const more = h("button", { type: "button", class: "quiet ba-more", id: "ba-more" });
   const node = h("section", { class: "ba-card", "aria-label": "Before and after", hidden: true }, h(phone ? "h2" : "h3", {}, "Before and after"), list);
   let tasks: readonly CardTask[] = [];
   let opened = false;
+  let painted = store.shares;
+  let listed = store.sharesListed;
 
-  const itemOf = ({ taskId, shareId, pair }: TaskPair, held: boolean) => {
+  const itemOf = ({ taskId, shareId, pair }: TaskPair, arrived: boolean, asked: boolean) => {
     const known = items.get(pair.before.url);
     if (known !== undefined) return known;
     const task = tasks.find((candidate) => candidate.id === taskId)!;
     const link = task.link === undefined ? null : h("a", { class: "row-title ba-task", id: `ba-task-${task.id}`, href: task.link.href }, task.link.title);
-    const slider = beforeAfter(pair, { save: phone ? null : (file) => saveShareFile(shareId, file.n), around: held ? (change) => holdBelow(node, change) : undefined });
+    const slider = beforeAfter(pair, { save: phone ? null : (file) => saveShareFile(shareId, file.n), around: asked ? undefined : (change) => holdBelow(node, change, !arrived) });
     const item = h("li", {}, link, slider);
     items.set(pair.before.url, item);
     return item;
   };
 
-  const paint = (asked = false) => {
+  const paint = (arrived = false, asked = false) => {
+    painted = store.shares;
     const ids = tasks.map((task) => task.id);
     const found = newestPairs(store.shares, ids);
     const card = pairsForCard(store.shares, ids);
     const shown = opened ? found : card.shown;
     const moreFocused = document.activeElement === more;
-    swapChildren(list, shown.map((pair) => itemOf(pair, !asked)));
+    swapChildren(list, shown.map((pair) => itemOf(pair, arrived, asked)));
     if (opened || card.more === 0) {
       more.remove();
       const last = list.children[shown.length - 1];
-      if (moreFocused) (last?.querySelector<HTMLElement>("a") ?? last?.querySelector<HTMLElement>("input"))?.focus();
+      if (moreFocused && !asked) (last?.querySelector<HTMLElement>("a") ?? last?.querySelector<HTMLElement>("input"))?.focus();
     } else {
       more.textContent = `Show ${card.more} more`;
       if (more.parentElement !== node) node.append(more);
     }
     node.hidden = shown.length === 0;
     for (const key of items.keys()) if (!found.some(({ pair }) => pair.before.url === key)) items.delete(key);
-    beside(shown.map(({ pair }) => pair.before.url));
+    beside(shown.map(({ pair }) => pair.before.url), arrived);
   };
 
   more.addEventListener("click", () => {
     opened = true;
     const before = list.children.length;
-    paint(true);
+    paint(false, true);
     list.children[before]?.querySelector<HTMLElement>("a")?.focus();
   });
 
@@ -181,6 +186,11 @@ export function createCardPairs(store: Store, phone: boolean, beside: (onCard: r
       tasks = next;
       paint();
     },
-    stop: store.subscribe(() => holdBelow(node, paint)),
+    stop: store.subscribe(() => {
+      if (store.shares === painted) return;
+      const arrived = listed;
+      listed = store.sharesListed;
+      holdBelow(node, () => paint(arrived), !arrived);
+    }),
   };
 }
