@@ -146,6 +146,22 @@ export function sharedOfTask(shares: readonly Share[], taskId: string): Share[] 
   return shares.filter((share) => share.taskId === taskId && share.removedAt === null).sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1));
 }
 
+export const CARD_PAIRS = 4;
+
+export type TaskPair = { taskId: string; pair: SharePair };
+
+export function newestPairs(shares: readonly Share[], taskIds: readonly string[]): TaskPair[] {
+  return taskIds.flatMap((taskId) => {
+    const pair = sharedOfTask(shares, taskId).flatMap(pairsOf)[0];
+    return pair === undefined ? [] : [{ taskId, pair }];
+  });
+}
+
+export function pairsForCard(shares: readonly Share[], taskIds: readonly string[]): { shown: TaskPair[]; more: number } {
+  const found = newestPairs(shares, taskIds);
+  return { shown: found.slice(0, CARD_PAIRS), more: Math.max(0, found.length - CARD_PAIRS) };
+}
+
 export function imageRefUrl(runId: string, address: string): string | null {
   const path = address.trim();
   if (runId === "" || path === "" || path.length > 1024 || /^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//") || path.startsWith("\\\\") || /\p{Cc}/u.test(path)) return null;

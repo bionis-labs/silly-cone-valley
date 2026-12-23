@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cellsOfLine, imageRefUrl, linesOf, pairsOf, parseShare, parseShareList, pillMeta, plainFilesOf, sharedOfTask, sizeText, tableRows, viewOf, type Share } from "./sharemodel.ts";
+import { CARD_PAIRS, cellsOfLine, imageRefUrl, linesOf, pairsForCard, pairsOf, parseShare, parseShareList, pillMeta, plainFilesOf, sharedOfTask, sizeText, tableRows, viewOf, type Share } from "./sharemodel.ts";
 import { pairFiles, sideFile } from "./testing/pairs.ts";
 
 const file = (n: number, name: string, kind: string, extra: Record<string, unknown> = {}) => ({ n, name, kind, media: "x/y", size: 1500, hash: "h", table: false, url: `/shared/s1/${n}/${name}`, ...extra });
@@ -76,4 +76,35 @@ test("the pill counts a before and after pair as a pair", () => {
   assert.equal(pillMeta(shareOf(pairFiles(1, 1, "A").map((f) => ({ ...f, size: 600_000 })))), "1 before and after pair, 1.2 MB");
   assert.equal(pillMeta(shareOf([file(1, "a.md", "markdown", { size: 600_000 }), ...pairFiles(2, 1, "A").map((f) => ({ ...f, size: 600_000 })), ...pairFiles(4, 2, "B").map((f) => ({ ...f, size: 600_000 }))])), "1 file and 2 before and after pairs, 3 MB");
   assert.equal(pillMeta(shareOf([file(1, "a.md", "markdown"), file(2, "b.md", "markdown"), ...pairFiles(3, 1, "A")])), "2 files and 1 before and after pair, 803 KB");
+});
+
+const pairShare = (id: string, taskId: string, createdAt: string, label: string, extra: Record<string, unknown> = {}) =>
+  parseShare({ id, task_id: taskId, title: label, created_at: createdAt, files: pairFiles(1, 1, label).map((file) => ({ ...file, url: `/shared/${id}/${file.n}/${file.name}` })), ...extra })!;
+const labelsOf = (found: { shown: { taskId: string; pair: { label: string } }[] }) => found.shown.map(({ taskId, pair }) => `${taskId} ${pair.label}`);
+
+test("a card takes the newest pair of each task in the order of the plan", () => {
+  const shares = [pairShare("s3", "t2", "2026-12-03T00:00:00Z", "two new"), pairShare("s1", "t1", "2026-12-05T00:00:00Z", "one"), pairShare("s2", "t2", "2026-12-02T00:00:00Z", "two old")];
+  assert.deepEqual(labelsOf(pairsForCard(shares, ["t1", "t2"])), ["t1 one", "t2 two new"]);
+  assert.deepEqual(labelsOf(pairsForCard(shares, ["t2", "t1"])), ["t2 two new", "t1 one"]);
+});
+
+test("the newest share that has a pair gives its first pair", () => {
+  const plain = parseShare({ id: "s9", task_id: "t1", title: "notes", created_at: "2026-12-09T00:00:00Z", files: [{ n: 1, name: "a.md", kind: "markdown", url: "/shared/s9/1/a.md" }] })!;
+  const two = parseShare({ id: "s2", task_id: "t1", created_at: "2026-12-02T00:00:00Z", files: [...pairFiles(3, 2, "second"), ...pairFiles(1, 1, "first")] })!;
+  assert.deepEqual(labelsOf(pairsForCard([plain, two], ["t1"])), ["t1 first"]);
+});
+
+test("a task with no pair, a removed share and a share of plain files add nothing", () => {
+  const plain = parseShare({ id: "s9", task_id: "t2", title: "notes", files: [{ n: 1, name: "a.md", kind: "markdown", url: "/shared/s9/1/a.md" }] })!;
+  const removed = pairShare("s1", "t1", "2026-12-05T00:00:00Z", "gone", { removed_at: "2026-12-06T00:00:00Z" });
+  assert.deepEqual(pairsForCard([plain, removed], ["t1", "t2", "t3"]), { shown: [], more: 0 });
+  assert.deepEqual(labelsOf(pairsForCard([removed, pairShare("s0", "t1", "2026-12-01T00:00:00Z", "before the removed one")], ["t1"])), ["t1 before the removed one"]);
+});
+
+test("a card shows four tasks and counts the rest", () => {
+  const ids = ["t1", "t2", "t3", "t4", "t5", "t6"];
+  const found = pairsForCard(ids.map((id) => pairShare(`s-${id}`, id, "2026-12-01T00:00:00Z", id)), [...ids, "t7"]);
+  assert.equal(CARD_PAIRS, 4);
+  assert.deepEqual(found.shown.map((entry) => entry.taskId), ["t1", "t2", "t3", "t4"]);
+  assert.equal(found.more, 2);
 });

@@ -1,5 +1,5 @@
 import { bdi, h, swapChildren } from "../dom.ts";
-import { pairsOf, urlWith, type Share, type ShareFile, type SharePair, type Side } from "../sharemodel.ts";
+import { newestPairs, pairsForCard, pairsOf, urlWith, type Share, type ShareFile, type SharePair, type Side } from "../sharemodel.ts";
 import { openLightbox, type SaveFile } from "./lightbox.ts";
 
 export type PairOptions = { save?: SaveFile | null; around?: (size: () => void, figure: HTMLElement) => void };
@@ -101,5 +101,51 @@ export function keepSliders(optionsOf: (share: Share) => PairOptions): Sliders {
       lines.set(share.id, { node, who });
       return node;
     },
+  };
+}
+
+export type CardTask = { id: string; link?: { title: string; href: string } };
+
+export function keepCardPairs(heading: "h2" | "h3"): (shares: readonly Share[], tasks: readonly CardTask[]) => HTMLElement | null {
+  const items = new Map<string, HTMLElement>();
+  const list = h("ul", { class: "ba-card-list" });
+  const more = h("button", { type: "button", class: "quiet ba-more", id: "ba-more" });
+  const block = h("section", { class: "ba-card", "aria-label": "Before and after" }, h(heading, {}, "Before and after"), list);
+  let opened = false;
+  let latest: { shares: readonly Share[]; tasks: readonly CardTask[] } = { shares: [], tasks: [] };
+
+  const itemOf = (pair: SharePair, task: CardTask) => {
+    const key = pair.before.url;
+    const known = items.get(key);
+    if (known !== undefined) return known;
+    const link = task.link === undefined ? null : h("a", { class: "row-title ba-task", id: `ba-task-${task.id}`, href: task.link.href }, task.link.title);
+    const node = h("li", {}, link, beforeAfter(pair));
+    items.set(key, node);
+    return node;
+  };
+
+  const paint = (): HTMLElement | null => {
+    const ids = latest.tasks.map((task) => task.id);
+    const card = pairsForCard(latest.shares, ids);
+    const shown = opened ? newestPairs(latest.shares, ids) : card.shown;
+    swapChildren(list, shown.map(({ taskId, pair }) => itemOf(pair, latest.tasks.find((task) => task.id === taskId)!)));
+    if (opened || card.more === 0) more.remove();
+    else {
+      more.textContent = `Show ${card.more} more`;
+      if (more.parentElement !== block) block.append(more);
+    }
+    return shown.length === 0 ? null : block;
+  };
+
+  more.addEventListener("click", () => {
+    opened = true;
+    const before = list.children.length;
+    paint();
+    list.children[before]?.querySelector<HTMLElement>("a")?.focus();
+  });
+
+  return (shares, tasks) => {
+    latest = { shares, tasks };
+    return paint();
   };
 }

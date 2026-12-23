@@ -1,7 +1,8 @@
 import { amendGoal, approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, isGone, messageOf, replanGoal, sendBackGoal, shipGoal, stopAutoApproval, type Goal, type GoalDetail, type PullRequestInfo } from "../api.ts";
-import { chip, h, type Child } from "../dom.ts";
+import { chip, h, swapChildren, type Child } from "../dom.ts";
 import { cancelQuestion, countText, goalStateLabel, goalStateTone, goalTaskStateLabel, goalTitle, shipIntro } from "../goalmodel.ts";
 import { heldUntil } from "../holdmodel.ts";
+import { newestPairs } from "../sharemodel.ts";
 import { briefInput, briefProblem, canDropTask, canEditBrief, dropInput } from "../amendmentmodel.ts";
 import { amendmentPanel } from "./amendmentpanel.ts";
 import { addTaskPanel } from "./addtask.ts";
@@ -10,6 +11,7 @@ import { routeHref } from "../mobilemodel.ts";
 import { planStartText, pushedLinesOf, pushLines, shipPushText } from "../rootsmodel.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
+import { keepCardPairs } from "./beforeafter.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { deliverySteps } from "./deliverysteps.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLanding, stageOfLandings, stageStatus } from "../deliverymodel.ts";
@@ -28,6 +30,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
   const body = h("div", { class: "mobile-goal-body" });
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), problem, body);
   const loads = new Latest();
+  const cardPairs = keepCardPairs("h2");
   let detail: GoalDetail | null = null;
   let pulls: PullRequestInfo[] = [];
   let missing = false;
@@ -38,6 +41,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
   let briefDraft = "";
   let planPoll: number | undefined;
   let lastKey = "";
+  let shownPairs = "";
 
   const showProblem = (text: string) => {
     problem.textContent = text;
@@ -196,6 +200,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
       goal.ship_failure ? h("p", { class: "banner", role: "alert" }, `The engine could not push this by itself: ${goal.ship_failure}`) : null,
       pushList(pushLines(store.rootsOf(goal.project_id), card?.roots ?? [], goal.branch)),
       files ? h("dl", { class: "mobile-facts" }, h("dt", {}, "Files changed"), h("dd", {}, String(files.total)), h("dt", {}, "Added"), h("dd", {}, `+${files.added}`), h("dt", {}, "Removed"), h("dd", {}, `−${files.removed}`)) : null,
+      cardPairs(store.shares, (card?.tasks ?? []).map((task) => ({ id: task.task_id, link: { title: task.title, href: routeHref("task", task.task_id) } }))),
       h(
         "div",
         { class: "actions mobile-decide" },
@@ -293,19 +298,22 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
       return;
     }
     const goal = detail.goal;
+    shownPairs = pairsKey();
     heading.textContent = goalTitle(goal.brief);
-    body.replaceChildren(
+    swapChildren(body, [
       h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, store.projectNameOf(goal.project_id))),
       ...(goal.brief.trim() === goalTitle(goal.brief) ? [] : [h("p", { class: "mobile-brief" }, goal.brief)]),
-      ...panelsOf(detail).filter((part): part is string | Node => part !== null && part !== undefined),
-    );
+      ...panelsOf(detail).filter((part): part is HTMLElement => typeof part === "object" && part !== null),
+    ]);
   }
 
   const stopTicker = startHoldTicker(node);
   const unfollow = store.onGoalActivity((goalId) => {
     if (goalId === id) void load();
   });
+  const pairsKey = () => (detail?.goal.state === "ready_to_ship" ? newestPairs(store.shares, detail.goal.tasks.map((task) => task.task_id)).map(({ pair }) => pair.before.url).join() : "");
   const unsubscribe = store.subscribe(() => {
+    if (detail !== null && pairsKey() !== shownPairs) render();
     const current = store.goalById(id);
     const key = current === undefined ? "" : `${current.state}:${current.answered}:${current.total}:${current.merged}`;
     if (key !== lastKey) {

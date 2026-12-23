@@ -175,8 +175,25 @@ test("the side words stand on a solid ground with a light edge", () => {
   assert.match(ruleOf(".ba-word"), /border: 1px solid rgb\(255 255 255 \/ [\d.]+\);.*background: #06040e;/);
 });
 
-test("on the phone the open buttons' words start at the picture's edge, on touch targets as large as before", () => {
-  assert.match(ruleOf("html[data-mobile] .ba-actions"), /margin-inline-start: calc\(-0\.375rem - 1px\)/);
+test("the open buttons' words start at the picture's edge, on touch targets as large as before", () => {
+  assert.match(ruleOf(".ba-actions"), /margin-inline-start: calc\(-0\.375rem - 1px\)/);
+});
+
+test("on a push card four pictures stay low enough to keep the buttons near", () => {
+  assert.match(ruleOf('.ba-card li .ba[data-shape="one"] .ba-frame'), /width: min\(100%, var\(--natural\), 34dvh \* var\(--ratio\)\)/);
+  assert.match(ruleOf(".ba-card .ba .ba-side"), /34dvh \* var\(--ratio\)/);
+  const weight = (selector: string) => (selector.match(/\.[a-z-]+|\[[^\]]+\]/g) ?? []).length * 100 + (selector.match(/(^| )[a-z]+/g) ?? []).length;
+  const card = '.ba-card li .ba[data-shape="one"] .ba-frame';
+  const phone = 'html[data-mobile] .ba[data-shape="one"] .ba-frame';
+  assert.ok(weight(card) >= weight(phone) && css.indexOf(`\n${card} {`) > css.indexOf(`\n${phone} {`), "the card's height cap beats the phone's width rule");
+  assert.match(ruleOf("html[data-mobile] .ba-task"), /min-height: 2\.75rem/);
+  assert.match(ruleOf(".ba-card-list"), /minmax\(min\(100%, max\(20rem, 40%\)\), 1fr\)/);
+});
+
+test("on a push card the caption is no wider than its picture, and Show more starts at the picture's edge", () => {
+  assert.match(ruleOf('.ba-card .ba[data-shape="one"]'), /max-width: max\(22rem, min\(var\(--natural\), 34dvh \* var\(--ratio\)\)\)/);
+  assert.match(ruleOf('.ba-card .ba[data-shape="apart"]'), /max-width: none/);
+  assert.match(ruleOf(".ba-more"), /padding-inline: 0\.375rem; margin-inline-start: calc\(-0\.375rem - 1px\)/);
 });
 
 test("pictures standing apart are in the page in the order they are seen", () => {

@@ -2,7 +2,7 @@ import { approveTask, fetchReview, fetchTask, messageOf, moveTask, recheckTask, 
 import { legalMoves, stageOf, stageTitle, startChoices } from "../board.ts";
 import { chip, h, swapChildren } from "../dom.ts";
 import { pairsOf } from "../sharemodel.ts";
-import { keepSliders } from "./beforeafter.ts";
+import { keepCardPairs, keepSliders } from "./beforeafter.ts";
 import { splitReceipts, taskNeedText } from "../goalmodel.ts";
 import { routeHref } from "../mobilemodel.ts";
 import { defaultDiffMode, type DiffMode } from "../redlinemodel.ts";
@@ -30,6 +30,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), problem, body);
 
   const sliders = keepSliders(() => ({}));
+  const cardPairs = keepCardPairs("h2");
   const compared = h("div", { class: "ba-shares" });
   const comparison = h("section", { class: "panel", "aria-label": "Before and after" }, sectionHead("Before and after").head, compared);
 
@@ -177,6 +178,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
       if (task.commit !== "") void loadEvidence(task);
     }
     const split = splitReceipts(receipts, task.commit, task.delivery);
+    const approving = task.goal_id === "" && (task.attention === "approve" || task.state === "verified");
     const parts: (HTMLElement | null)[] = [
       h("p", { class: "chips" }, chip(stageTitle(stageOf(task)), toneOf(task)), h("span", { class: "work-line" }, [store.projectNameOf(task.project_id), who].filter((part) => part !== "").join(" · "))),
       need === "" ? null : h("p", { class: "mobile-note" }, need),
@@ -190,6 +192,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
       comparisonOf(),
       task.commit === "" ? null : reviewSection(split),
       task.commit === "" ? null : checksSection(task, split.own),
+      approving ? cardPairs(store.shares, [{ id: task.id }]) : null,
       intro === "" ? null : h("p", { class: "mobile-note" }, intro),
       buttons.length === 0 ? null : h("div", { class: "mobile-decide" }, ...buttons),
       task.commit === ""

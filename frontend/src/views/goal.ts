@@ -4,7 +4,7 @@ import {
 } from "../api.ts";
 import { reviewFacts } from "../board.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
-import { announce, bdi, chip, clippedChip, h, type Child, iconChip, keepFocus, persistentAlert } from "../dom.ts";
+import { announce, bdi, chip, clippedChip, h, type Child, iconChip, keepFocus, persistentAlert, swapChildren } from "../dom.ts";
 import { dungeonOf, endsPublished, type RoomView } from "../dungeonstate.ts";
 import { decodeEvents } from "../events.ts";
 import { approvedLine, approveAndHire, articled, canApproveAndHire, hireButtonLabel, hirePlanOf, hirePreview, needsOf, roleNoun, type HirePlan } from "../hiremodel.ts";
@@ -26,6 +26,7 @@ import { planningNote } from "../threadmodel.ts";
 import { guardNotesBlock, receiptChip } from "./review.ts";
 import { planReview } from "./reviewpick.ts";
 import { runSummaryCard } from "./runsummary.ts";
+import { keepCardPairs } from "./beforeafter.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createDungeon } from "./dungeon.ts";
 import { deliverySteps } from "./deliverysteps.ts";
@@ -106,6 +107,8 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
   const root = h("div", { class: "goal" });
   const setAlert = persistentAlert(host);
   host.append(root);
+  const ship = h("section", { class: "request ship", "aria-label": "Approve the push" });
+  const cardPairs = keepCardPairs("h3");
 
   const stateAnnouncements: Record<string, string> = {
     proposed: "The plan is ready for your approval.",
@@ -559,7 +562,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     return hasStepsLeft(current) ? shipSteps(goal, current) : null;
   }
 
-  function shipPanel(goal: Goal, d: GoalDetail): HTMLElement {
+  function shipParts(goal: Goal, d: GoalDetail): HTMLElement[] {
     const card = d.ship;
     const files = card?.diff;
     const reviews = new Map(d.tasks.map((t) => [t.task_id, t.review]));
@@ -567,9 +570,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     const roots = store.rootsOf(goal.project_id);
     const several = roots.length > 1;
     const chipOf = (receipt: Receipt) => receiptChip(receipt, several);
-    return h(
-      "section",
-      { class: "request ship", "aria-label": "Approve the push" },
+    const parts: (HTMLElement | null)[] = [
       h("h2", {}, "Ready to push"),
       h("p", {}, shipIntro(d.tasks), " ", branchName(goal.branch), ". ", hasResearch(d.tasks) ? "Research tasks are published to Records and are not on the branch. " : "", shipPushText(card?.roots ?? []), card && card.folder_roots.length > 0 ? ` ${inPlaceText(card.folder_roots)}` : ""),
       goal.pull_request ? h("p", {}, `The work is pushed to the pull request ${goal.pull_request}.`) : null,
@@ -610,8 +611,10 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
           );
         }),
       ),
+      cardPairs(store.shares, (card?.tasks ?? []).map((t) => ({ id: t.task_id, link: { title: t.title, href: hrefOf.task(t.task_id) } }))),
       h("div", { class: "actions" }, shipSteps(goal, null), cancelControl(goal)),
-    );
+    ];
+    return parts.filter((part): part is HTMLElement => part !== null);
   }
 
   function render() {
@@ -646,7 +649,8 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     const map = mapPanel(goal, detail);
     if (goal.state === "planning") panels.push(planningPanel(goal), map);
     if (goal.state === "proposed") panels.push(map, ...planCard(goal));
-    if (goal.state === "ready_to_ship") panels.push(shipPanel(goal, detail));
+    const toShip = goal.state === "ready_to_ship" ? shipParts(goal, detail) : [];
+    if (toShip.length > 0) panels.push(ship);
     if (goal.state === "shipped" && goal.published) panels.push(publishedPanel(recordLinks(detail.tasks), publishedDoneText(goal.folder_roots, publishedTasks(detail.tasks).length > 0), goal.folder_roots.length > 0 ? "Done" : "Published"));
     if (goal.state === "shipped" && !goal.published) panels.push(pushedPanel(goal.landings, shipNote, (root, link) => openGoalLink(goal.id, root, link), new Set(pulls.map((info) => info.root)), pullRequestActions(pulls, pullControls(goal.id)), shippedSteps(goal), pushedSummary(detail, summary !== null)));
     if (goal.state === "running" || goal.state === "ready_to_ship") panels.push(amendmentPanel(goal, { act: (label, work, done, classes, buttonId) => act(label, work, done, { id: buttonId, classes }), panelClass: "request hold", noteClass: "objective" }), briefPanel(goal));
@@ -654,8 +658,9 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     if (goal.state === "cancelled" && goal.answered) panels.push(answerPanel(goal));
     if (goal.state === "ready_to_ship" || goal.state === "shipped" || goal.state === "cancelled") panels.push(map, tasksPanel(goal, detail.tasks));
     panels.push(addTaskPanel(goal, store.roster.map((persona) => persona.role), { act: (label, work, done, classes, buttonId) => act(label, work, done, { id: buttonId, classes }), panelClass: "panel" }));
-    keepFocus(root, () => root.replaceChildren(
-      ...[
+    keepFocus(root, () => {
+      swapChildren(ship, toShip);
+      swapChildren(root, [
         h("p", { class: "crumb" }, h("a", { href: hrefOf.goals }, "Goals"), ` / ${store.projectNameOf(goal.project_id)}`),
         head,
         h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), approvedAutomatically(goal) && goal.state !== "proposed" ? chip("Approved automatically", "idle") : null, progress.total > 0 ? chip(progressText(progress), "idle") : null),
@@ -664,8 +669,8 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
         goal.state === "cancelled" && goal.problem !== "" ? h("div", { class: "actions" }, act("Cancel again", () => cancelGoal(goal.id), "Cancelling again.", { id: "goal-cancel-again", classes: "danger" })) : null,
         briefBeyondTitle(goal.brief) ? h("section", { "aria-label": "The goal" }, sectionHead("The goal").head, h("p", { class: "brief" }, goal.brief.trim())) : null,
         ...panels,
-      ].filter((node): node is HTMLElement => node !== null),
-    ));
+      ].filter((node): node is HTMLElement => node !== null));
+    });
     if (wasFocused) heading.focus({ preventScroll: true });
   }
 
