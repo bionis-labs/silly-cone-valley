@@ -120,6 +120,40 @@ test("Read the text loads the whole text, shows it as text, and a second press h
   stop();
 });
 
+test("a skill with many files shows its SKILL.md, folds the rest and writes a file's text only when it is opened", async () => {
+  const { host, stop } = open();
+  await page.settle();
+  const files = Array.from({ length: 30 }, (_, i) => ({ path: `parts/f${i}.mjs`, size: 6, script: true, unshown: "", text: `text-${i}\n` }));
+  const detail = detailOf(mine, "The main text\n");
+  server.detail = { ...detail, contents: [...files.slice(0, 5), ...detail.contents, ...files.slice(5)] };
+
+  part(host, "skill-text-my-skill").fire("click");
+  await page.settle();
+  const body = () => part(host, "skill-body-my-skill");
+  assert.match(body().textContent, /The main text/);
+  assert.equal(body().find("details").length, 1, "the other files wait for the fold");
+  const rest = body().find("details")[0];
+  assert.equal(rest.textContent, "30 more files");
+
+  rest.setAttribute("open", "");
+  rest.fire("toggle");
+  rest.fire("toggle");
+  const folds = rest.find("details").filter((node) => node !== rest);
+  assert.equal(folds.length, 30);
+  assert.match(folds[7].textContent, /parts\/f7\.mjs 1 lines, 6 bytes Script: shown as text, never run/);
+  assert.doesNotMatch(body().textContent, /text-7/);
+
+  folds[7].setAttribute("open", "");
+  folds[7].fire("toggle");
+  assert.match(folds[7].textContent, /text-7/);
+  assert.doesNotMatch(body().textContent, /text-8/);
+
+  part(host, "skill-remove-my-skill").fire("click");
+  assert.equal(body().find("details").length, 31, "a repaint of the list keeps what is open");
+  assert.match(body().textContent, /text-7/);
+  stop();
+});
+
 test("a description with a hidden character shows it as <U+XXXX> and a tag stays text", async () => {
   const hostile = skillOf("sneaky", { description: "Use <b>this</b> now\u202e\u200b" });
   const { host, stop } = open({ snapshot: snapshotOf([hostile], [dineshSkills]) });

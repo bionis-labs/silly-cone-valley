@@ -70,6 +70,9 @@ func (s *Service) replaceAll(ctx context.Context, targets []bulkTarget, failed [
 			return
 		}
 		out.Updated = append(out.Updated, ref.Name())
+		if left := got.review.Skipped; len(left) > 0 {
+			s.log.InfoContext(ctx, "skills: files of an updated skill were left out", "skill", ref.Name(), "files", left)
+		}
 	})
 	if err := ctx.Err(); err != nil {
 		return Refreshed{}, err

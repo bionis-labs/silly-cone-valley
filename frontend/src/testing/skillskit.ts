@@ -1,6 +1,6 @@
 import type { CatalogueSkill, GlobalSkill, SkillDetail, SkillInfo, SkillPersona, SkillsSnapshot } from "../skillsmodel.ts";
 
-export const limits = { max_bytes: 16 * 1024 * 1024, max_files: 2000, max_file_bytes: 262144, max_description: 1536 };
+export const limits = { max_bytes: 256 * 1024 * 1024, max_files: 10000, max_file_bytes: 262144, max_description: 1536 };
 
 export const skillOf = (id: string, extra: Partial<SkillInfo> = {}): SkillInfo => ({
   id, description: `Use when ${id} applies.`, source: "shipped", hash: `${id.length.toString(16).padStart(2, "0")}${"ab".repeat(31)}`, size: 1536,

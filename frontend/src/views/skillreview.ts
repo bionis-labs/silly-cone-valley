@@ -2,25 +2,39 @@ import { installSkill, isSessionEnded, messageOf, previewSkill } from "../api.ts
 import { announce, chip, h } from "../dom.ts";
 import { visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
-import { fileCountText, lineCount, reviewOriginText, reviewWarning, sizeText, skillProblem, type SkillDetail, type SkillInfo, type SkillRequest, type SkillReview } from "../skillsmodel.ts";
+import { fileCountText, lineCount, reviewOriginText, reviewWarning, sizeText, skillProblem, type SkillDetail, type SkillInfo, type SkillRequest, type SkillReview, type SkillTextFile } from "../skillsmodel.ts";
 import type { Store } from "../store.ts";
 import { formDialog } from "./formdialog.ts";
 
+const filesInFull = 20;
+
+function nameOf(file: SkillTextFile): (Node | string | null)[] {
+  return [
+    h("code", { class: "mono" }, visible(file.path)),
+    file.unshown === "" ? ` ${lineCount(file.text)} lines, ${file.size} bytes ` : ` ${file.size} bytes `,
+    file.script ? chip(file.unshown === "" ? "Script: shown as text, never run" : "Script: not shown, never run", "warning") : null,
+  ];
+}
+
+function textOf(file: SkillTextFile): HTMLElement {
+  return file.unshown === "" ? h("pre", { class: "skill-text", tabindex: 0 }, visible(file.text)) : h("p", { class: "hint skill-unshown" }, `Kept without showing its text: it ${file.unshown}.`);
+}
+
+function fold(className: string, summary: (Node | string | null)[], fill: () => HTMLElement[]): HTMLElement {
+  const node = h("details", { class: `note-detail ${className}` }, h("summary", {}, h("span", {}, ...summary))) as HTMLDetailsElement;
+  node.addEventListener("toggle", () => {
+    if (node.open && node.children.length === 1) node.append(...fill());
+  });
+  return node;
+}
+
 export function fileBlocks(contents: SkillDetail["contents"], idPrefix: string): HTMLElement[] {
-  return contents.map((file, index) =>
-    h(
-      "div",
-      { class: "skill-file", role: "group", "aria-labelledby": `${idPrefix}-file-${index}` },
-      h(
-        "h4",
-        { id: `${idPrefix}-file-${index}`, class: "skill-file-name" },
-        h("code", { class: "mono" }, visible(file.path)),
-        file.unshown === "" ? ` ${lineCount(file.text)} lines, ${file.size} bytes ` : ` ${file.size} bytes `,
-        file.script ? chip(file.unshown === "" ? "Script: shown as text, never run" : "Script: not shown, never run", "warning") : null,
-      ),
-      file.unshown === "" ? h("pre", { class: "skill-text", tabindex: 0 }, visible(file.text)) : h("p", { class: "hint skill-unshown" }, `Kept without showing its text: it ${file.unshown}.`),
-    ),
-  );
+  const block = (file: SkillTextFile, index: number) =>
+    h("div", { class: "skill-file", role: "group", "aria-labelledby": `${idPrefix}-file-${index}` }, h("h4", { id: `${idPrefix}-file-${index}`, class: "skill-file-name" }, ...nameOf(file)), textOf(file));
+  if (contents.length <= filesInFull) return contents.map(block);
+  const first = contents.filter((file) => file.path === "SKILL.md");
+  const rest = contents.filter((file) => file.path !== "SKILL.md");
+  return [...first.map(block), fold("skill-rest", [`${rest.length} more files`], () => rest.map((file) => fold("skill-file", nameOf(file), () => [textOf(file)])))];
 }
 
 export type PanelOptions = {

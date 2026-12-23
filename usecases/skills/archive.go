@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	MaxArchiveBytes   = 128 << 20
+	MaxArchiveBytes   = 256 << 20
 	maxUnpackedBytes  = 512 << 20
 	maxArchiveEntries = 200000
 	maxFoundFolders   = 300

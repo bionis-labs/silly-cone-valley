@@ -150,10 +150,8 @@ func TestParseSkill_RefusesWhatCannotBeASkillOrIsTooBig(t *testing.T) {
 	for i := range domain.MaxSkillFiles {
 		many = append(many, domain.SkillFileData{Path: fmt.Sprintf("r/f%d.md", i), Data: []byte("x")})
 	}
-	big := []domain.SkillFileData{good}
-	for i := range domain.MaxSkillBytes/domain.MaxSkillFileBytes + 1 {
-		big = append(big, domain.SkillFileData{Path: fmt.Sprintf("r/f%d.md", i), Data: []byte(strings.Repeat("a", domain.MaxSkillFileBytes))})
-	}
+	half := pngOf(domain.MaxSkillBytes / 2)
+	big := []domain.SkillFileData{good, {Path: "r/a.png", Data: half}, {Path: "r/b.png", Data: half}}
 	cases := map[string]struct {
 		files   []domain.SkillFileData
 		problem string
@@ -164,10 +162,11 @@ func TestParseSkill_RefusesWhatCannotBeASkillOrIsTooBig(t *testing.T) {
 		"a SKILL.md that is not text":   {oneFile([]byte{0x89, 'P', 'N', 'G', 0xff}), "not valid UTF-8"},
 		"a SKILL.md with a hidden mark": {oneFile(skillMD("a-b", "x", "ig\u200bnore")), "invisible character (U+200B)"},
 		"a SKILL.md over the cap":       {oneFile(skillMD("a-b", "x", strings.Repeat("a", domain.MaxSkillFileBytes))), "is over 256 KB"},
-		"too many files":                {many, "at most 2000 files"},
-		"too many bytes":                {big, "at most 131072 KB"},
+		"too many files":                {many, "at most 10000 files"},
+		"too many bytes":                {big, "at most 262144 KB"},
 		"two names that differ by case": {[]domain.SkillFileData{good, {Path: "a.md", Data: []byte("1")}, {Path: "A.md", Data: []byte("2")}}, "differ only by letter case"},
 		"a file and a folder":           {[]domain.SkillFileData{good, {Path: "a", Data: []byte("1")}, {Path: "a/b.md", Data: []byte("2")}}, "both a file and a folder"},
+		"a folder, then a file":         {[]domain.SkillFileData{good, {Path: "A/b.md", Data: []byte("1")}, {Path: "a", Data: []byte("2")}}, "both a file and a folder"},
 		"a file named like a folder":    {[]domain.SkillFileData{good, {Path: "a.md", Data: []byte("1")}, {Path: "a.md/b.md", Data: []byte("2")}}, "both a file and a folder"},
 	}
 	for name, tc := range cases {
@@ -218,9 +217,6 @@ func TestParseSkill_AFileTheReviewCannotShowIsLeftOutAndNamedNotRefused(t *testi
 func pngOf(size int) []byte {
 	data := make([]byte, size)
 	copy(data, []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
-	for i := 8; i < size; i++ {
-		data[i] = byte(0x80 + i%64)
-	}
 	return data
 }
 
@@ -254,7 +250,7 @@ func TestParseSkill_AFileTheReviewCannotShowIsKeptAndSaidSo(t *testing.T) {
 	}
 }
 
-func TestParseSkill_AByteOrderMarkAtTheStartOfATextFileIsTextAndOneInsideItIsNot(t *testing.T) {
+func TestParseSkill_AByteOrderMarkAtTheStartOfATextFileIsText(t *testing.T) {
 	good := domain.SkillFileData{Path: "SKILL.md", Data: skillMD("a-b", "x", "body")}
 
 	first, err := domain.ParseSkillIn("", []domain.SkillFileData{good, {Path: "schema.xsd", Data: []byte("\ufeff<a/>")}})
@@ -262,14 +258,42 @@ func TestParseSkill_AByteOrderMarkAtTheStartOfATextFileIsTextAndOneInsideItIsNot
 	require.Empty(t, first.Skipped())
 	require.Empty(t, first.Files()[1].Unshown)
 
-	inside, err := domain.ParseSkillIn("", []domain.SkillFileData{good, {Path: "schema.xsd", Data: []byte("<a/>\ufeff<b/>")}})
-	require.NoError(t, err)
-	require.Len(t, inside.Skipped(), 1)
-	require.Contains(t, inside.Skipped()[0].Reason, "invisible character (U+FEFF)")
-
 	withMark, err := domain.ParseSkillIn("", []domain.SkillFileData{{Path: "SKILL.md", Data: append([]byte("\ufeff"), skillMD("a-b", "x", "body")...)}})
 	require.NoError(t, err)
 	require.Equal(t, "a-b", pkg(withMark).ID().String())
+}
+
+func TestParseSkill_ALoneMarkInsideAFileIsKeptAndARunOfThemIsNot(t *testing.T) {
+	good := domain.SkillFileData{Path: "SKILL.md", Data: skillMD("a-b", "x", "body")}
+	cases := map[string]struct {
+		text   string
+		reason string
+	}{
+		"a byte order mark in a pattern":     {"read(f).replace(/^\ufeff/, '')", ""},
+		"an emoji selector in a pattern":     {"/[\u2600-\u27bf]\ufe0f?/", ""},
+		"an emoji joiner in a pattern":       {"(?:\\p{Emoji}\ufe0f?)\u200d?", ""},
+		"a byte order mark that ends a file": {"a\ufeff", ""},
+		"two byte order marks":               {"a\ufeff\ufeffb", "invisible character (U+FEFF)"},
+		"a byte order mark and a space":      {"a\ufeff\u200bb", "invisible character (U+FEFF)"},
+		"a run of selectors":                 {"a\ufe0f\ufe0fb", "invisible character (U+FE0F)"},
+		"a selector and a tag":               {"a\ufe0f\U000E0041b", "invisible character (U+FE0F)"},
+		"a selector and a joiner":            {"a\ufe0f\u200db", "invisible character (U+FE0F)"},
+		"another lone selector":              {"a\ufe01b", "invisible character (U+FE01)"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, err := domain.ParseSkillIn("", []domain.SkillFileData{good, {Path: "a.mjs", Data: []byte(tc.text)}})
+
+			require.NoError(t, err)
+			if tc.reason == "" {
+				require.Empty(t, got.Skipped())
+				require.Equal(t, tc.text, string(got.Contents()[1].Data))
+				return
+			}
+			require.Len(t, got.Skipped(), 1)
+			require.Contains(t, got.Skipped()[0].Reason, tc.reason)
+		})
+	}
 }
 
 func pkg(p domain.SkillPackage) domain.Skill { return p.Skill }

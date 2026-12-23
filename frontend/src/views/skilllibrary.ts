@@ -1,7 +1,7 @@
 import { fetchSkill, isSessionEnded, messageOf, removeSkill } from "../api.ts";
 import { bdi, chip, h, keepFocus } from "../dom.ts";
 import { shortHash, visible } from "../format.ts";
-import { defaultNote, enabledNames, fileCountText, originText, sizeText, skillProblem, type SkillDetail, type SkillInfo, type SkillsSnapshot } from "../skillsmodel.ts";
+import { defaultNote, enabledNames, fileCountText, originText, sizeText, skillProblem, type SkillInfo, type SkillsSnapshot } from "../skillsmodel.ts";
 import type { Store } from "../store.ts";
 import { fileBlocks } from "./skillreview.ts";
 import { emptyState, sectionHead, titleWithCount, toast } from "./ui.ts";
@@ -26,7 +26,7 @@ export type SkillLibrary = {
 
 export function createSkillLibrary(store: Store, options: { root: HTMLElement; emptyAction: HTMLElement; reload(): Promise<void>; afterRemove(): void }): SkillLibrary {
   let snapshot: SkillsSnapshot | null = null;
-  let opened = new Map<string, SkillDetail | "loading" | "failed">();
+  let opened = new Map<string, HTMLElement[] | "loading" | "failed">();
   let confirming = "";
   let removing = false;
   let closed = false;
@@ -49,7 +49,7 @@ export function createSkillLibrary(store: Store, options: { root: HTMLElement; e
     try {
       const detail = await fetchSkill(skill.id);
       if (closed) return;
-      opened.set(skill.id, detail);
+      opened.set(skill.id, fileBlocks(detail.contents, `skill-view-${skill.id}`));
     } catch (error) {
       if (closed) return;
       if (isSessionEnded(error)) return;
@@ -135,7 +135,7 @@ export function createSkillLibrary(store: Store, options: { root: HTMLElement; e
     const body = h("div", { class: "skill-body", id: `skill-body-${skill.id}`, hidden: shownText === undefined });
     if (shownText === "loading") body.append(h("p", { class: "hint", role: "status" }, "Reading the text."));
     else if (shownText === "failed") body.append(h("p", { class: "field-error", role: "alert" }, "Could not read the text. Try again."));
-    else if (shownText !== undefined) body.append(...fileBlocks(shownText.contents, `skill-view-${skill.id}`));
+    else if (shownText !== undefined) body.append(...shownText);
     return h(
       "li",
       { class: "skill-row", id: `skill-row-${skill.id}` },

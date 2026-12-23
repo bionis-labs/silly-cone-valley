@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,8 +16,8 @@ import (
 
 const (
 	SkillFileName       = "SKILL.md"
-	MaxSkillBytes       = 128 << 20
-	MaxSkillFiles       = 2000
+	MaxSkillBytes       = 256 << 20
+	MaxSkillFiles       = 10000
 	MaxSkillFileBytes   = 256 << 10
 	MaxSkillDescription = 1536
 	maxSkillIDLength    = 64
@@ -60,7 +61,9 @@ type SkillOrigin struct {
 	Reader int
 }
 
-const SkillReaderGeneration = 2
+const SkillReaderGeneration = 3
+
+const byteOrderMark = '\uFEFF'
 
 const (
 	OriginFolder    = "folder"
@@ -141,6 +144,7 @@ func ParseSkillIn(folder string, files []SkillFileData) (SkillPackage, error) {
 	total := 0
 	var kept []SkillFileData
 	var skipped []SkillSkip
+	names := skillNames{files: map[string]string{}, folders: map[string]bool{}}
 	for _, f := range sorted {
 		reason := skillFileProblem(f)
 		if reason == "" && f.Path == SkillFileName {
@@ -154,7 +158,7 @@ func ParseSkillIn(folder string, files []SkillFileData) (SkillPackage, error) {
 			continue
 		}
 		total += len(f.Data)
-		if err := checkSkillClash(kept, f.Path); err != nil {
+		if err := names.add(f.Path); err != nil {
 			return SkillPackage{}, err
 		}
 		kept = append(kept, f)
@@ -252,7 +256,7 @@ func skillUnshown(data []byte) string {
 		return fmt.Sprintf("is over %d KB, the most the review shows of a file", MaxSkillFileBytes>>10)
 	case !utf8.Valid(data):
 		return "is not text (it is not valid UTF-8)"
-	case slices.ContainsFunc([]rune(string(data)), func(r rune) bool { return r != '\n' && r != '\r' && r != '\t' && (r == 0 || unicode.IsControl(r)) }):
+	case bytes.ContainsFunc(data, func(r rune) bool { return r != '\n' && r != '\r' && r != '\t' && (r == 0 || unicode.IsControl(r)) }):
 		return "holds a control character, so it is not plain text"
 	}
 	return ""
@@ -293,26 +297,46 @@ func skillPathProblem(p string) string {
 func skillHiddenTextProblem(data []byte) string {
 	runes := []rune(strings.TrimPrefix(string(data), "\uFEFF"))
 	for i, r := range runes {
-		if hiddenSkillCharacter(r) && !emojiJoint(runes, i) {
+		if hiddenSkillCharacter(r) && !emojiJoint(runes, i) && !loneMark(runes, i) {
 			return fmt.Sprintf("holds an invisible character (U+%04X) that would hide text from your review", r)
 		}
 	}
 	return ""
 }
 
+func loneMark(runes []rune, i int) bool {
+	hidden := func(at int) bool { return at >= 0 && at < len(runes) && hiddenSkillCharacter(runes[at]) }
+	lone := runes[i] == byteOrderMark || runes[i] == emojiSelector || runes[i] == emojiJoiner
+	return lone && !hidden(i-1) && !hidden(i+1)
+}
+
 func hiddenSkillCharacter(r rune) bool {
 	return isBidiControl(r) || isInvisibleFormat(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Cs)
 }
 
-func checkSkillClash(before []SkillFileData, p string) error {
-	for _, other := range before {
-		switch {
-		case strings.EqualFold(other.Path, p):
-			return invalid("files", fmt.Sprintf("%q and %q differ only by letter case", other.Path, p))
-		case strings.HasPrefix(strings.ToLower(p), strings.ToLower(other.Path)+"/"):
-			return invalid("files", fmt.Sprintf("%q is both a file and a folder", other.Path))
-		}
+type skillNames struct {
+	files   map[string]string
+	folders map[string]bool
+}
+
+func (n skillNames) add(p string) error {
+	folded := strings.ToLower(p)
+	if other, ok := n.files[folded]; ok {
+		return invalid("files", fmt.Sprintf("%q and %q differ only by letter case", other, p))
 	}
+	if n.folders[folded] {
+		return invalid("files", fmt.Sprintf("%q is both a file and a folder", p))
+	}
+	for i, c := range folded {
+		if c != '/' {
+			continue
+		}
+		if other, ok := n.files[folded[:i]]; ok {
+			return invalid("files", fmt.Sprintf("%q is both a file and a folder", other))
+		}
+		n.folders[folded[:i]] = true
+	}
+	n.files[folded] = p
 	return nil
 }
 

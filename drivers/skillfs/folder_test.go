@@ -64,8 +64,8 @@ func TestReadFolder_RefusesWhatIsNotAPlainFolderOfPlainFiles(t *testing.T) {
 		manyFiles[fmt.Sprintf("r/f%d.md", i)] = "x"
 	}
 	manyBytes := map[string]string{"SKILL.md": md("my-skill", "mine", "body")}
-	for i := range domain.MaxSkillBytes/domain.MaxSkillFileBytes + 1 {
-		manyBytes[fmt.Sprintf("r/f%d.md", i)] = strings.Repeat("a", domain.MaxSkillFileBytes)
+	for _, name := range []string{"a.png", "b.png"} {
+		manyBytes[name] = strings.Repeat("\x00", domain.MaxSkillBytes/2)
 	}
 	tree := t.TempDir()
 	for i := range 4*domain.MaxSkillFiles + 5 {
@@ -83,9 +83,9 @@ func TestReadFolder_RefusesWhatIsNotAPlainFolderOfPlainFiles(t *testing.T) {
 		"a link to a folder outside": {linkedFolder, "is a link", domain.ErrInvalid},
 		"a link inside the folder":   {linkInside, "is a link", domain.ErrInvalid},
 		"the folder itself a link":   {rootLink, "is a link", domain.ErrInvalid},
-		"more than the file cap":     {skillFolder(t, manyFiles), "more than 2000 files", domain.ErrTooLarge},
-		"more than the byte cap":     {skillFolder(t, manyBytes), "a skill is at most 131072 KB in all", nil},
-		"a tree of folders":          {tree, "more than 8000 entries", domain.ErrTooLarge},
+		"more than the file cap":     {skillFolder(t, manyFiles), "more than 10000 files", domain.ErrTooLarge},
+		"more than the byte cap":     {skillFolder(t, manyBytes), "a skill is at most 262144 KB in all", nil},
+		"a tree of folders":          {tree, "more than 40000 entries", domain.ErrTooLarge},
 		"a file, not a folder":       {file, "not a folder", domain.ErrInvalid},
 		"a folder that is not there": {filepath.Join(t.TempDir(), "nope"), "cannot be opened", domain.ErrInvalid},
 	}
