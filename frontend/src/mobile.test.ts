@@ -85,7 +85,7 @@ test("the notice is a row of its own that takes no room while closed and pushes 
 
 test("every screen's title sits in a row as tall as a corner button and has one size, so it never moves with or without a button", () => {
   const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
-  assert.match(css, /\.mobile-screen > h1, \.mobile-head-row > h1, \.mobile-talk-head > h1, \.mobile-talk-line > h1 \{[^}]*min-height: var\(--touch\)/);
+  assert.match(css, /\.screen-line > h1 \{[^}]*min-height: var\(--touch\)/);
   assert.match(css, /\.mobile-corner \{[^}]*width: var\(--touch\)[^}]*height: var\(--touch\)/);
   assert.doesNotMatch(css, /\.mobile-(talk|run) h1[^{]*\{[^}]*font-size/);
 });

@@ -27,7 +27,8 @@ import { openCityFile } from "./cityfile.ts";
 import { cityEffects } from "./cityfx.ts";
 import { goalLinks } from "./citygoals.ts";
 import { cityList } from "./citylist.ts";
-import { alertBox, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { alertBox, skeleton } from "./ui.ts";
 
 const DRAG_PIXELS = 5;
 const KEY_PAN = 48;
@@ -41,11 +42,9 @@ type Mode = "map" | "list";
 export function mountCity(host: HTMLElement, store: Store, projectId: string): () => void {
   const toggle = h("button", { type: "button" }, "Show the list");
   const rescan = h("button", { type: "button" }, "Scan again");
-  const head = pageHead({ title: "City", purpose: "", actions: [toggle, rescan] });
-  const heading = head.querySelector<HTMLElement>("h1")!;
-  const purpose = head.querySelector<HTMLElement>("p")!;
   const projectLink = h("a", { href: hrefOf.project(projectId) }, store.projectNameOf(projectId));
-  const crumb = h("p", { class: "crumb" }, h("a", { href: hrefOf.projects }, "Projects"), " / ", projectLink);
+  const head = pageHead({ title: "City", kind: "name", crumb: [h("a", { href: hrefOf.projects }, "Projects"), " / ", projectLink], purpose: null, numbers: ["Files", "Folders"], actions: [toggle, rescan] });
+  const { title: heading, purpose } = head;
   const loading = skeleton(4, "Scanning the project");
   const problem = h("div", { hidden: true });
   const notes = h("div", { class: "city-notes" });
@@ -56,7 +55,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const stage = h("section", { class: "city-stage", hidden: true, "aria-label": "City map" }, canvas, popup, tools);
   const listing = h("section", { class: "city-list", hidden: true, "aria-label": "Folders and busiest files" });
   const effects = cityEffects({ store, projectId, playable: () => city !== null && !stage.hidden && mode === "map" && !document.hidden && motion(), wake: () => schedule() });
-  host.append(crumb, head, loading, problem, notes, links.element, effects.line, stage, listing);
+  host.append(...head.nodes, loading, problem, notes, links.element, effects.line, stage, listing);
 
   const nameOf = (personaId: string) => store.nameOf(personaId);
   const showList = cityList(listing, {
@@ -707,7 +706,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     document.title = tabTitle(heading.textContent);
     purpose.textContent = `Scanned ${dateTime(data.scanned_at)}`;
     const files = city.buildings.filter((building) => !building.unbuilt).length;
-    showHeadNumbers(head, [{ label: "Files", value: files }, { label: "Folders", value: city.districts.filter((district) => district.depth > 0 && district.files > 0).length }]);
+    head.showNumbers([{ label: "Files", value: files }, { label: "Folders", value: city.districts.filter((district) => district.depth > 0 && district.files > 0).length }]);
     const unread = JSON.stringify(city.roots.map((root) => [root.id, root.truncated, root.failed]));
     if (unread !== notesShown) {
       notesShown = unread;

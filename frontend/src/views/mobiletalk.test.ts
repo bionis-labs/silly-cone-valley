@@ -153,13 +153,13 @@ test("Profile is an icon button on the heading's row, at the right, not a link u
   assert.ok(!profile.className.includes("mobile-back"));
   assert.equal(profile.parent, node.find("h1")[0]!.parent);
   assert.match(rule(".mobile-corner"), /width: var\(--touch\)[^}]*height: var\(--touch\)/);
-  assert.match(rule(".mobile-talk-line"), /justify-content: space-between/);
+  assert.match(rule(".screen-line"), /justify-content: space-between/);
   screen.stop();
 });
 
 test("a long name does not widen the heading", () => {
   assert.match(rule(".mobile-talk"), /min-width: 0/);
-  assert.match(rule(".mobile-talk h1"), /overflow-wrap: anywhere/);
+  assert.match(rule(".screen-line > h1"), /overflow-wrap: anywhere/);
 });
 
 test("the composer stacks Attach files above Send in one column beside the box", async () => {

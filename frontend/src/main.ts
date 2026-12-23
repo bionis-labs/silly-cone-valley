@@ -69,7 +69,8 @@ import { createVersionChip } from "./views/versionchip";
 import { browserMotion, enterPage, startMotion } from "./views/motion";
 import { playIntro } from "./launchintro";
 import { browserIntro } from "./views/launchintro";
-import { emptyState, pageHead, sectionHead, showCount, showHeadNumbers, toast } from "./views/ui";
+import { pageHead } from "./views/pagehead";
+import { emptyState, sectionHead, showCount, toast } from "./views/ui";
 
 startPrefs();
 startPageHands(browserPageHands());
@@ -110,8 +111,8 @@ const noticeEl = byId("notice");
 const listEl = byId("roster");
 const emptyEl = byId("empty");
 emptyEl.append(emptyState({ icon: "team", title: "No team members yet", body: "Hire from the cast below, or add a persona of your own." }));
-const teamHead = pageHead({ title: "Team", purpose: "Who works for you. Rename, hire, send home, or choose who hosts. Every change is recorded.", numbers: [{ label: "On the floor", value: 0 }, { label: "Available to hire", value: 0 }] });
-byId("team-head").replaceWith(teamHead);
+const teamHead = pageHead({ title: "Team", purpose: "Who works for you. Rename, hire, send home, or choose who hosts. Every change is recorded.", numbers: ["On the floor", "Available to hire"] });
+byId("team-head").replaceWith(teamHead.node);
 const hireHead = sectionHead("Hire", { id: "team-hire-title" });
 hireHead.heading.tabIndex = -1;
 byId("team-hire-head").replaceWith(hireHead.head, h("p", { class: "hint" }, "Hire from the show's cast, or bring back someone you sent home."));
@@ -185,9 +186,9 @@ const sendHome = createSendHome(store, {
     noticeEl.hidden = true;
     store.dismissed(persona.id);
     roster.remove(persona.id);
-    if (!teamEl.hidden) teamHead.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    if (!teamEl.hidden) teamHead.title.focus({ preventScroll: true });
   },
-  hiredBack: () => teamHead.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }),
+  hiredBack: () => teamHead.title.focus({ preventScroll: true }),
   ended: () => connection.end(),
 });
 let alwaysBlue: AlwaysBlueBoard | null = null;
@@ -202,7 +203,7 @@ const roster = createRoster(listEl, emptyEl, rosterHooks);
 store.subscribe(() => {
   roster.showPending(store.roster);
   roster.refreshRecords();
-  showHeadNumbers(teamHead, [{ label: "On the floor", value: store.roster.length }, { label: "Available to hire", value: store.hirable.length }]);
+  teamHead.showNumbers([{ label: "On the floor", value: store.roster.length }, { label: "Available to hire", value: store.hirable.length }]);
 });
 store.say = announce;
 const personaForm = createPersonaForm(store, { ended: () => connection.end() });

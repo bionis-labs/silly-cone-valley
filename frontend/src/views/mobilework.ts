@@ -2,6 +2,7 @@ import { h } from "../dom.ts";
 import { goalRowsOf, routeHref, taskRowsOf, type WorkPart, type WorkRow } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { cornerButton } from "./mobilecorner.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton } from "./ui.ts";
 
 export type MobileWork = { node: HTMLElement; render: () => void; stop: () => void };
@@ -25,7 +26,6 @@ const rowOf = (row: WorkRow): HTMLLIElement =>
   );
 
 export function createMobileWork(store: Store, part: WorkPart): MobileWork {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Work");
   const switcher = h(
     "nav",
     { class: "seg mobile-seg", "aria-label": "Work" },
@@ -38,7 +38,7 @@ export function createMobileWork(store: Store, part: WorkPart): MobileWork {
   const loading = skeleton(3, "Loading the work");
   const empty = emptyState({ icon: part === "goals" ? "goals" : "tasks", title: part === "goals" ? "No open goals." : "No open tasks.", body: part === "goals" ? "Goals you give the host show up here." : "Tasks the team is working on show up here." });
   const list = h("ul", { class: "work-list" });
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-head-row" }, heading, create), switcher, loading, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, screenHead({ title: "Work", action: create }).node, switcher, loading, empty, list);
   let shown = "";
 
   const render = () => {

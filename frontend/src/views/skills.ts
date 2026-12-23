@@ -1,6 +1,7 @@
 import { fetchGlobalSkills, fetchSkills, isSessionEnded, messageOf } from "../api.ts";
 import { announce, h } from "../dom.ts";
-import { alertBox, pageHead, skeleton, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { alertBox, skeleton, toast } from "./ui.ts";
 import { bulkResultText, notRefreshedText, type GlobalSkill, type SkillInfo, type SkillsSnapshot } from "../skillsmodel.ts";
 import type { Store } from "../store.ts";
 import { formDialog } from "./formdialog.ts";
@@ -117,7 +118,7 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
 
   const modal = formDialog("skill-dialog", "Install a skill", true, install.form, install.problem, install.status, install.panel.node);
   host.append(
-    pageHead({ title: "Skills", actions: [bulkControl.node, jump] }),
+    ...pageHead({ title: "Skills", actions: [bulkControl.node, jump] }).nodes,
     loadFailed,
     stale,
     library.problem,

@@ -76,10 +76,12 @@ export class TestElement {
 
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
+    if (name === "disabled") this.disabled = true;
   }
 
   removeAttribute(name: string) {
     this.attributes.delete(name);
+    if (name === "disabled") this.disabled = false;
   }
 
   getAttribute(name: string): string | null {

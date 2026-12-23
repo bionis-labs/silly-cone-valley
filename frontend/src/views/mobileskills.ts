@@ -8,6 +8,7 @@ import { createCatalogue } from "./skillcatalogue.ts";
 import { createSkillGlobals } from "./skillglobals.ts";
 import { createSkillLibrary } from "./skilllibrary.ts";
 import { createReviewFlow } from "./skillreview.ts";
+import { screenHead } from "./pagehead.ts";
 import { alertBox, skeleton, toast } from "./ui.ts";
 
 export type MobileSkills = { node: HTMLElement; render: () => void; stop: () => void };
@@ -19,8 +20,8 @@ export function createMobileSkills(store: Store): MobileSkills {
   let stopped = false;
   let latest = 0;
 
-  const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Skills");
+  const head = screenHead({ title: "Skills", back: { to: "More", href: routeHref("more") } });
+  const heading = head.title;
   const installLink = (id: string) => {
     const button = h("button", { type: "button", class: "primary", id }, "Install a skill") as HTMLButtonElement;
     button.addEventListener("click", () => {
@@ -63,7 +64,7 @@ export function createMobileSkills(store: Store): MobileSkills {
   const node = h(
     "section",
     { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" },
-    h("div", { class: "mobile-talk-head" }, back, heading),
+    head.node,
     install,
     bulkControl.node,
     loadFailed,

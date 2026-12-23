@@ -16,6 +16,7 @@ import { createSuggestionCards } from "./suggestioncards.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { keepSnoozeFocus, snoozeRow, snoozedFold } from "./snooze.ts";
 import { partiesLine } from "../roommodel.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, sectionHead, skeleton, titleWithCount } from "./ui.ts";
 
 export type MobileInbox = { node: HTMLElement; render: () => void; stop: () => void };
@@ -25,7 +26,8 @@ const EXPIRY_REFRESH_MS = 15000;
 const elsewhereText = (count: number): string => `${count} more ${count === 1 ? "needs" : "need"} you. Open the desktop app for ${count === 1 ? "it" : "them"}.`;
 
 export function createMobileInbox(store: Store): MobileInbox {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Inbox");
+  const head = screenHead({ title: "Inbox" });
+  const heading = head.title;
   const loading = skeleton(3, "Loading what needs you");
   const empty = emptyState({ icon: "inbox", title: "Nothing needs you.", body: "Requests, questions, plans and people to hire show up here while they wait for you." });
   const confirmHead = sectionHead("Confirm before it runs");
@@ -49,7 +51,7 @@ export function createMobileInbox(store: Store): MobileInbox {
   const elsewhere = h("p", { class: "mobile-elsewhere", hidden: true });
   const shownCards = new Map<string, HTMLElement>();
   const snoozed = snoozedFold(store, { away: () => heading });
-  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, heading, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, suggestionsHead.head, suggestions.list, notesHead.head, notes.list, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
+  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, head.node, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, suggestionsHead.head, suggestions.list, notesHead.head, notes.list, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
   const snooze = (place: string, key: string, about: () => string) => snoozeRow(key, { now: () => store.now(), place, about, snoozed: () => heading.focus({ preventScroll: true }) });
 
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {

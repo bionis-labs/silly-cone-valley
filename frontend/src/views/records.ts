@@ -19,7 +19,8 @@ import { changesControl } from "./changescontrol.ts";
 import { historyNode } from "./revisionhistory.ts";
 import { recordEditor, type RecordEditor } from "./recordedit.ts";
 import { noSources, sourcesSection, type SourcesState } from "./sources.ts";
-import { alertBox, emptyState, pageHead, skeleton, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { alertBox, emptyState, skeleton, toast } from "./ui.ts";
 
 const REFRESH_MS = 15000;
 const SEARCH_DELAY_MS = 300;
@@ -124,7 +125,7 @@ export function mountRecords(host: HTMLElement, store: Store, writtenBy = ""): (
   const proposedNotes = createRecordsNotes(store, () => host.querySelector<HTMLElement>("h1"));
 
   host.append(
-    head,
+    ...head.nodes,
     standupProblem,
     proposedNotes.node,
     tabs,
@@ -353,13 +354,11 @@ function linkedFrom(detail: RecordDetail): HTMLElement {
 export function mountRecord(host: HTMLElement, store: Store, id: string): () => void {
   const sourceButton = h("button", { type: "button", id: "record-source" }, "Show source");
   const editButton = h("button", { type: "button", id: "record-edit" }, "Edit");
-  const head = pageHead({ title: "Loading…", actions: [sourceButton, editButton] });
-  head.className = "page-head record-head";
-  const title = head.querySelector<HTMLElement>("h1")!;
-  const headActions = head.children[head.children.length - 1] as HTMLElement;
+  const head = pageHead({ title: null, kind: "record", crumb: [h("a", { href: hrefOf.records }, "Records")], actions: [sourceButton, editButton] });
+  const { title, actions: headActions } = head;
   const chips = h("div", { class: "chips" });
   const content = h("div", { class: "record" });
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.records }, "Records")), head, chips, content);
+  host.append(...head.nodes, chips, content);
   window.scrollTo(0, 0);
 
   let detail: RecordDetail | null = null;

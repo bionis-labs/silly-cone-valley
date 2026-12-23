@@ -10,6 +10,7 @@ import { floorViewOf } from "./floorview.ts";
 import { give } from "./givefiles.ts";
 import { drafts } from "./threaddrafts.ts";
 import { cornerButton } from "./mobilecorner.ts";
+import { screenHead } from "./pagehead.ts";
 import { alertBox, emptyState, sectionHead } from "./ui.ts";
 
 export type IncomingDeps = {
@@ -31,16 +32,15 @@ export const realIncomingDeps: IncomingDeps = {
 };
 
 export function createMobileIncoming(store: Store, deps: IncomingDeps = realIncomingDeps): MobileIncoming {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Send to");
   const cancel = cornerButton("close", "Cancel", "incoming-cancel", true);
-  const head = h("div", { class: "mobile-head-row" }, heading, cancel);
+  const head = screenHead({ title: "Send to", action: cancel });
   const preview = h("div", { class: "mobile-incoming-preview", hidden: true });
   const problem = h("div", { hidden: true });
   const list = h("ul", { class: "person-list" });
   const empty = emptyState({ icon: "team", title: "Nobody is on the floor yet.", body: "Hire a persona, then share again." });
   const nothing = emptyState({ icon: "records", title: "Nothing to send.", body: "Share a link or a file from another app." });
   const who = sectionHead("Choose a persona");
-  const node = h("section", { class: "mobile-screen mobile-incoming", "aria-labelledby": "mobile-title" }, head, nothing, preview, problem, who.head, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-incoming", "aria-labelledby": "mobile-title" }, head.node, nothing, preview, problem, who.head, empty, list);
   let busy = false;
   let shown = "";
   let shownShare: Share | null = null;

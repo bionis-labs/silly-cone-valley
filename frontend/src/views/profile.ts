@@ -17,7 +17,8 @@ import { memoryPanel } from "./memory.ts";
 import { createPersonaSettings, type PersonaSettings } from "./personasettings.ts";
 import { createPendingLine } from "./pending.ts";
 import { sectionNav, type NavPart } from "./sectionnav.ts";
-import { emptyState, pageHead, skeleton } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { emptyState, skeleton } from "./ui.ts";
 
 
 function part(id: string, title: string, ...body: (HTMLElement | null)[]) {
@@ -65,12 +66,9 @@ export type ProfileHooks = RenameHooks & { sendHome?: (persona: Persona) => Prom
 export function mountProfile(host: HTMLElement, store: Store, personaId: string, hooks: ProfileHooks, scrollTo?: "memory" | "skills"): () => void {
   const conversationLink = h("a", { class: "link-button quiet", href: hrefOf.persona(personaId) }, "Open conversation");
   const settingsLink = h("a", { class: "link-button quiet", href: hrefOf.settings }, "Engine settings");
-  const head = pageHead({ title: "Profile", purpose: "", actions: [conversationLink, settingsLink] });
-  head.className = "page-head record-head profile-page-head";
-  const title = head.querySelector<HTMLElement>("h1")!;
-  const purpose = head.querySelector<HTMLElement>("p")!;
+  const head = pageHead({ title: null, kind: "name", crumb: [h("a", { href: hrefOf.team }, "Team")], purpose: null, actions: [conversationLink, settingsLink] });
+  const { title, purpose } = head;
   const intro = { set hidden(value: boolean) { conversationLink.hidden = settingsLink.hidden = value; } };
-  head.hidden = true;
   const gone = emptyState({ icon: "team", title: "That persona doesn't exist", body: "It may have been sent home or never added.", action: h("a", { class: "link-button", href: hrefOf.team }, "Back to the team") });
   gone.hidden = true;
   const loading = skeleton(3, "Loading the profile");
@@ -78,7 +76,7 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
   const sections = h("div", { class: "profile-sections" });
   const nav = sectionNav("Profile sections", hrefOf.profile(personaId), profileParts);
   const layout = h("div", { class: "settings-layout profile-layout", hidden: true }, nav.node, sections);
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), head, loading, gone, away.node, layout);
+  host.append(...head.nodes, loading, gone, away.node, layout);
 
   const closers: (() => void)[] = [];
   let refresh: ((persona: Persona) => void) | null = null;
@@ -295,11 +293,10 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     if (persona === undefined) {
       const notYet = store.roster.length === 0;
       const sentHome = !notYet && away.render();
-      head.hidden = notYet;
       loading.hidden = !notYet;
       title.textContent = notYet ? "Loading…" : sentHome ? store.nameOf(personaId) : "Persona not found";
-      purpose.textContent = sentHome ? "Sent home." : "";
-      purpose.hidden = !sentHome;
+      if (sentHome) purpose.textContent = "Sent home.";
+      purpose.hidden = !notYet && !sentHome;
       shownTitle = null;
       gone.hidden = notYet || sentHome;
       layout.hidden = true;
@@ -308,7 +305,6 @@ export function mountProfile(host: HTMLElement, store: Store, personaId: string,
     }
     away.render();
     gone.hidden = true;
-    head.hidden = false;
     loading.hidden = true;
     layout.hidden = false;
     intro.hidden = false;

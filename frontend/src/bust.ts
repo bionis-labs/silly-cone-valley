@@ -87,4 +87,3 @@ export const bustStateOf = (kind: StateKind): BustState => ringOf[kind];
 
 export const personaRing = (thread: { live: boolean; turn_running: boolean }): BustState => (thread.live && thread.turn_running ? "working" : "idle");
 
-export const portraitVisible = (thread: object | null, notFound: boolean): boolean => thread !== null && !notFound;

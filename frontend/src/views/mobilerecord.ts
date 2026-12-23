@@ -7,15 +7,16 @@ import { authorLabel, recordStatusLabel, recordTypeLabel, titleOf, unreadableTex
 import type { Store } from "../store.ts";
 import { changesControl } from "./changescontrol.ts";
 import { historyNode } from "./revisionhistory.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton } from "./ui.ts";
 
 export type MobileRecord = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileRecord(store: Store, id: string, load: (id: string) => Promise<RecordDetail> = fetchRecord): MobileRecord {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Record");
-  const back = h("a", { class: "mobile-back", href: routeHref("records") }, "Back to Records");
+  const head = screenHead({ title: "Record", back: { to: "Records", href: routeHref("records") } });
+  const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, skeleton(3, "Loading the record"));
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
   let detail: RecordDetail | null = null;
   let outcome: "loading" | "failed" | "notfound" = "loading";
   let closed = false;

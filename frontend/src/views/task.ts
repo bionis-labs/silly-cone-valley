@@ -32,7 +32,8 @@ import { runSummaryCard } from "./runsummary.ts";
 import { createEditTaskForm } from "./taskforms.ts";
 import { createTaskKnowledge } from "./taskknowledge.ts";
 import { createTaskShares } from "./taskshares.ts";
-import { moreActions, pageHead, sectionHead, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { moreActions, sectionHead, skeleton, toast } from "./ui.ts";
 
 function visible(children: (HTMLElement | null)[]): HTMLElement[] {
   return children.filter((child): child is HTMLElement => child !== null);
@@ -599,16 +600,30 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   const record = h("div", { class: "record" });
   const main = h("div", { class: "record-main" });
 
+  const waitingHead = (title: string | null) => pageHead({ title, kind: "record", crumb: [h("a", { href: hrefOf.tasks }, "Tasks")] });
+
+  function headOf(task: Task, actions: Child[] = []) {
+    const goal = store.goalById(task.goal_id);
+    return pageHead({
+      title: task.title,
+      kind: "record",
+      crumb: task.goal_id !== "" ? [h("a", { href: hrefOf.goals }, "Goals"), " / ", h("a", { href: hrefOf.goal(task.goal_id) }, goal ? goalTitle(goal.brief) : "Goal")] : [h("a", { href: hrefOf.tasks }, "Tasks"), ` / ${store.projectNameOf(task.project_id)}`],
+      actions,
+    });
+  }
+
   function render() {
     if (editing) return;
     if (missing) {
       setAlert("");
-      root.replaceChildren(h("h1", { tabindex: -1 }, "Task not found"), h("p", { class: "lede" }, "That task does not exist. ", h("a", { href: hrefOf.tasks }, "Open Tasks"), "."));
+      root.replaceChildren(...waitingHead("Task not found").nodes, h("p", { class: "lede" }, "That task does not exist. ", h("a", { href: hrefOf.tasks }, "Open Tasks"), "."));
       return;
     }
     if (!page) {
       setAlert(loadProblem);
-      root.replaceChildren(h("h1", { tabindex: -1 }, loadProblem ? "Could not load the task" : "Loading task…"));
+      const known = store.taskById(id);
+      const head = loadProblem ? waitingHead("Could not load the task") : known ? headOf(known) : waitingHead(null);
+      root.replaceChildren(...head.nodes, ...(loadProblem ? [] : [skeleton(4, "Loading the task")]));
       return;
     }
     const { task } = page;
@@ -632,12 +647,8 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     const several = task.bases.length > 1;
     const history = historyOf(page.events, (personaId) => store.nameOf(personaId));
     const step = nextStep(task, task.attention === "stalled");
-    const head = pageHead({
-      title: task.title,
-      actions: [...step.lead, step.more.length > 0 ? moreActions("More", step.more) : null],
-    });
-    head.className = "page-head record-head";
-    const heading = head.querySelector<HTMLElement>("h1")!;
+    const head = headOf(task, [...step.lead, step.more.length > 0 ? moreActions("More", step.more) : null]);
+    const heading = head.title;
     const wasFocused = document.activeElement?.tagName === "H1";
     const mergeReport = mergePanel(task, history.earlierMerge);
     const merging = task.merge !== "";
@@ -681,10 +692,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       swapChildren(main, mainParts);
       swapChildren(record, [main, side]);
       swapChildren(root, [
-      inGoal
-        ? h("p", { class: "crumb" }, h("a", { href: hrefOf.goals }, "Goals"), " / ", h("a", { href: hrefOf.goal(task.goal_id) }, goal ? goalTitle(goal.brief) : "Goal"))
-        : h("p", { class: "crumb" }, h("a", { href: hrefOf.tasks }, "Tasks"), ` / ${store.projectNameOf(task.project_id)}`),
-      head,
+      ...head.nodes,
       h("p", { class: "chips" }, ...chips),
       record,
       ]);

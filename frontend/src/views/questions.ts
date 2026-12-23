@@ -6,7 +6,8 @@ import type { Store } from "../store.ts";
 import { createAskDialog, type AskDialog } from "./askdialog.ts";
 import { createAskList } from "./asklist.ts";
 import { createConfirmList } from "./confirmlist.ts";
-import { alertBox, emptyState, pageHead, sectionHead, skeleton, titleWithCount } from "./ui.ts";
+import { crumbLine, pageHead } from "./pagehead.ts";
+import { alertBox, emptyState, sectionHead, skeleton, titleWithCount } from "./ui.ts";
 
 const RECENT_SHOWN = 10;
 
@@ -14,7 +15,7 @@ export const emptyQuestionsText = "When someone on your team asks you a question
 
 export function mountQuestions(host: HTMLElement, store: Store): () => void {
   const head = pageHead({ title: "Questions and plans" });
-  const heading = head.querySelector<HTMLElement>("h1")!;
+  const heading = head.title;
   const loading = skeleton(3, "Loading the questions");
   const empty = emptyState({ icon: "inbox", title: "No questions waiting", body: emptyQuestionsText, action: h("a", { class: "link-button", href: hrefOf.inbox }, "Open the Inbox") });
   const open = createAskList(store, { level: 3, group: true, away: () => heading });
@@ -26,7 +27,7 @@ export function mountQuestions(host: HTMLElement, store: Store): () => void {
   const between = createAskList(store, { level: 3, group: false, away: () => heading });
   const recentHead = sectionHead("Decided recently");
   const recent = h("ul", { class: "rows", "aria-label": "Decided recently", "data-arrivals": "decided" });
-  host.append(head, loading, empty, open.element, confirmHead.head, confirms.element, lateHead.head, late.element, betweenHead.head, between.element, recentHead.head, recent);
+  host.append(...head.nodes, loading, empty, open.element, confirmHead.head, confirms.element, lateHead.head, late.element, betweenHead.head, between.element, recentHead.head, recent);
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
     section.head.hidden = section.heading.hidden = count === 0;
     titleWithCount(section.heading, title, count);
@@ -69,7 +70,7 @@ export function mountQuestions(host: HTMLElement, store: Store): () => void {
 }
 
 export function mountQuestion(host: HTMLElement, store: Store, id: string): () => void {
-  const crumb = h("p", { class: "crumb" }, h("a", { href: hrefOf.questions }, "Questions and plans"));
+  const crumb = crumbLine(h("a", { href: hrefOf.questions }, "Questions and plans"));
   const place = h("div", { class: "ask-page" });
   host.append(crumb, place);
   let dialog: AskDialog | null = null;
@@ -87,7 +88,7 @@ export function mountQuestion(host: HTMLElement, store: Store, id: string): () =
       document.title = tabTitle(title);
       keepFocus(place, () =>
         place.replaceChildren(
-          h("h1", { tabindex: -1 }, title),
+          ...pageHead({ title, kind: "record" }).nodes,
           gone
             ? alertBox("warning", "Not found", "The engine has no question or plan with this address. It may have been made in another data folder.", h("a", { href: hrefOf.questions }, "See every open question"))
             : skeleton(3, "Reading it from the engine"),

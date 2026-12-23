@@ -3,12 +3,17 @@ import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { cornerLink } from "./mobilecorner.ts";
 import { createThreadPane } from "./threadpane.ts";
+import { screenHead } from "./pagehead.ts";
 
 export type MobileTalk = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileTalk(store: Store, personaId: string): MobileTalk {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, store.nameOf(personaId));
-  const back = h("a", { class: "mobile-back", href: routeHref("floor") }, "Back to Floor");
+  const head = screenHead({
+    title: store.nameOf(personaId),
+    back: store.hostId() === personaId ? undefined : { to: "Floor", href: routeHref("floor") },
+    action: cornerLink("profile", "Profile", routeHref("person", personaId)),
+  });
+  const heading = head.title;
   const gone = h("p", { class: "mobile-gone", hidden: true }, "That person is not on the floor any more.");
   const pane = createThreadPane(store, personaId, {
     composerId: "mobile-composer",
@@ -17,7 +22,7 @@ export function createMobileTalk(store: Store, personaId: string): MobileTalk {
     mobile: true,
     askHref: routeHref("inbox"),
   });
-  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, ...(store.hostId() === personaId ? [] : [back]), h("div", { class: "mobile-talk-line" }, heading, cornerLink("profile", "Profile", routeHref("person", personaId)))), pane.problem, gone, pane.node);
+  const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, head.node, pane.problem, gone, pane.node);
 
   function render() {
     heading.textContent = store.nameOf(personaId);

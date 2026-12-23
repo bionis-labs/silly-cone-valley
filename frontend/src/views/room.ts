@@ -11,7 +11,8 @@ import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { roomFailure, statementNode } from "./roomstatement.ts";
 import { plainButton } from "./shared.ts";
-import { alertBox, emptyState, pageHead, sectionHead, skeleton, titleWithCount, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { alertBox, emptyState, sectionHead, skeleton, titleWithCount, toast } from "./ui.ts";
 
 const SOON_MS = 150;
 const FALLBACK_POLL_MS = 30000;
@@ -41,7 +42,6 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
   const postKey = onceKey();
   const decideKey = onceKey();
 
-  const crumb = h("p", { class: "crumb" }, h("a", { href: hrefOf.inbox }, "Inbox"));
   const decideOpen = plainButton("Decide", "room-decide-open", () => openDecide(), "");
   decideOpen.hidden = true;
   const closeButton = plainButton("Close the war room", "room-close", () => {
@@ -50,12 +50,9 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
     focusById("room-close-keep");
   }, "quiet-danger");
   closeButton.hidden = true;
-  const head = pageHead({ title: "Loading…", purpose: " ", actions: [decideOpen, closeButton] });
-  head.className = "page-head room-head";
-  const title = head.querySelector<HTMLElement>("h1")!;
-  const purpose = head.querySelector<HTMLElement>("p")!;
   const chips = h("div", { class: "chips" });
-  purpose.parentElement!.append(chips);
+  const head = pageHead({ title: null, kind: "record", crumb: [h("a", { href: hrefOf.inbox }, "Inbox")], purpose: null, actions: [decideOpen, closeButton], under: [chips] });
+  const { title, purpose } = head;
   const loading = skeleton(4, "Loading the war room");
   const loadAlert = h("div", { hidden: true });
   const pageProblem = h("p", { class: "field-error", role: "alert", hidden: true });
@@ -111,7 +108,7 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
 
   const main = h("div", { class: "record-main" }, ending, status, decision, closeBox, decideForm, facts, transcriptHead.head, quiet, transcript, postForm);
   const body = h("div", { class: "record room-body" }, main, side);
-  host.append(crumb, head, loadAlert, pageProblem, loading, gone, body);
+  host.append(...head.nodes, loadAlert, pageProblem, loading, gone, body);
   decideOpen.setAttribute("aria-controls", decideForm.id);
   for (const form of [postForm, decideForm]) form.addEventListener("submit", (event) => event.preventDefault());
 
@@ -337,7 +334,8 @@ export function mountRoom(host: HTMLElement, store: Store, id: string): () => vo
     body.hidden = !present;
     for (const node of [people, links, status, transcript, postForm, transcriptHead.head]) node.hidden = !present;
     if (room === null || missing) {
-      title.textContent = missing ? "War room not found" : loadProblem === "" ? "Loading…" : "Could not load the war room";
+      const known = store.rooms?.find((entry) => entry.id === id)?.topic ?? "Loading…";
+      title.textContent = missing ? "War room not found" : loadProblem === "" ? known : "Could not load the war room";
       purpose.textContent = " ";
       chips.replaceChildren();
       ending.hidden = true;

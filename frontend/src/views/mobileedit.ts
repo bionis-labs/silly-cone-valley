@@ -7,15 +7,16 @@ import { titleOf } from "../recordsmodel.ts";
 import type { Store } from "../store.ts";
 import { recordEditor, type RecordEditor } from "./recordedit.ts";
 import { createEditTaskForm } from "./taskforms.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton, toast } from "./ui.ts";
 
 export type MobileEdit = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileEditTask(store: Store, id: string): MobileEdit {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Task");
-  const back = h("a", { class: "mobile-back", href: routeHref("task", id) }, "Back to the task");
+  const head = screenHead({ title: "Task", back: { to: "the task", href: routeHref("task", id) } });
+  const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" });
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
   let built = false;
 
   const done = () => {
@@ -43,10 +44,10 @@ export function createMobileEditTask(store: Store, id: string): MobileEdit {
 }
 
 export function createMobileEditRecord(store: Store, id: string, load: (id: string) => Promise<RecordDetail> = fetchRecord, save: (edit: RecordEdit, key?: string) => Promise<EditResult> = editRecord): MobileEdit {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Record");
-  const back = h("a", { class: "mobile-back", href: routeHref("record", id) }, "Back to the record");
+  const head = screenHead({ title: "Record", back: { to: "the record", href: routeHref("record", id) } });
+  const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, skeleton(3, "Loading the record"));
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
   let editor: RecordEditor | null = null;
   let stopped = false;
 

@@ -19,7 +19,8 @@ import type { Store } from "../store.ts";
 import { historyNode } from "./revisionhistory.ts";
 import { changesControl } from "./changescontrol.ts";
 import { knowledgeEditor, type KnowledgeEditor } from "./knowledgeedit.ts";
-import { alertBox, emptyState, pageHead, skeleton, switchNode, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { alertBox, emptyState, skeleton, switchNode, toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
 
 const REFRESH_MS = 15000;
@@ -96,7 +97,7 @@ export function mountKnowledge(host: HTMLElement, store: Store, filter: Knowledg
   const notices = h("div", { class: "record-notices" });
   const stateBox = h("div", { class: "records-state", hidden: true });
   const groups = h("div", { class: "knowledge-groups" });
-  host.append(head, slot, authorLine, tabs, chips, form, notices, stateBox, groups);
+  host.append(...head.nodes, slot, authorLine, tabs, chips, form, notices, stateBox, groups);
 
   const place = (): Place | null => placesOf(store).find((candidate) => candidate.id === query.filter.project) ?? null;
 
@@ -290,13 +291,11 @@ export function mountKnowledgeEntry(host: HTMLElement, store: Store, id: string)
   const retireButton = h("button", { type: "button", id: "knowledge-retire", class: "quiet" }, "Retire");
   const restoreButton = h("button", { type: "button", id: "knowledge-restore" }, "Restore");
   const deleteButton = h("button", { type: "button", id: "knowledge-delete", class: "quiet-danger" }, "Delete");
-  const head = pageHead({ title: "Loading…", actions: [editButton, stillRightButton, retireButton, restoreButton, deleteButton] });
-  head.className = "page-head record-head";
-  const title = head.querySelector<HTMLElement>("h1")!;
-  const headActions = head.children[head.children.length - 1] as HTMLElement;
+  const head = pageHead({ title: null, kind: "record", crumb: [h("a", { href: hrefOf.knowledge() }, "Knowledge")], actions: [editButton, stillRightButton, retireButton, restoreButton, deleteButton] });
+  const { title, actions: headActions } = head;
   const chips = h("div", { class: "chips" });
   const content = h("div", { class: "record" });
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.knowledge() }, "Knowledge")), head, chips, content);
+  host.append(...head.nodes, chips, content);
   window.scrollTo(0, 0);
 
   let detail: KnowledgeDetail | null = null;

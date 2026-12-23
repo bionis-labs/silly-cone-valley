@@ -4,6 +4,7 @@ import { routeHref } from "../mobilemodel.ts";
 import { authorLabel, emptyQuery, listView, nextQuery, recordsQueryString, recordTypeLabel, snippetParts, titleOf, typeTabs } from "../recordsmodel.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton } from "./ui.ts";
 
 export type MobileRecords = { node: HTMLElement; render: () => void; stop: () => void };
@@ -11,8 +12,7 @@ export type MobileRecords = { node: HTMLElement; render: () => void; stop: () =>
 const SEARCH_DELAY_MS = 300;
 
 export function createMobileRecords(store: Store, load: (query: string) => Promise<RecordsListing> = fetchRecords): MobileRecords {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Records");
-  const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
+  const head = screenHead({ title: "Records", back: { to: "More", href: routeHref("more") } });
   const search = h("input", { id: "records-search", type: "search", name: "q", autocomplete: "off", "aria-label": "Search records", placeholder: "Words in a title or text" });
   const tabs = h("div", { class: "type-tabs", role: "group", "aria-label": "Type" });
   const summary = h("p", { class: "row-meta", role: "status" });
@@ -21,7 +21,7 @@ export function createMobileRecords(store: Store, load: (query: string) => Promi
   const none = emptyState({ icon: "records", title: "Nothing matches.", body: "Try other words or another type." });
   const failure = h("p", { class: "banner", role: "alert", hidden: true }, "Records could not be loaded.");
   const list = h("ul", { class: "work-list", "aria-label": "Records" });
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), h("form", { role: "search" }, search), tabs, summary, failure, loading, empty, none, list);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head.node, h("form", { role: "search" }, search), tabs, summary, failure, loading, empty, none, list);
 
   const loads = new Latest();
   let query: RecordsQuery = emptyQuery();

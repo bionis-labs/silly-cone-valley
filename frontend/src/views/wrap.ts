@@ -9,7 +9,8 @@ import { tabTitle } from "../format.ts";
 import {
   barsOf, biggestOf, busiestLine, endingLabel, fileNameOf, headNumbers, isQuiet, longestLabel, longestLine, pageHtml, parseWrap, quietText, reviewerLine, roomsSummary, roomTitle, shipmentLine, tokensFrom, triggerLabel, weekTitle, type Wrap,
 } from "../wrapmodel.ts";
-import { alertBox, emptyState, pageHead, sectionHead, showHeadNumbers, skeleton, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { alertBox, emptyState, sectionHead, skeleton, toast } from "./ui.ts";
 
 export type WrapEnv = {
   save: (fileName: string, html: string) => void;
@@ -116,16 +117,16 @@ function blueSection(wrap: Wrap, store: Store): HTMLElement[] {
 }
 
 export function mountWrap(host: HTMLElement, store: Store, week: string, env: WrapEnv = browserWrapEnv()): () => void {
-  const save = h("button", { type: "button", id: "wrap-save", hidden: true }, "Save as page");
-  const head = pageHead({ title: "Weekly wrap", purpose: "\u00a0", actions: [save] });
-  const purpose = head.querySelector<HTMLElement>("p") ?? h("p");
+  const save = h("button", { type: "button", id: "wrap-save", disabled: true }, "Save as page");
+  const head = pageHead({ title: "Weekly wrap", purpose: null, numbers: ["Goals shipped", "Tasks verified", "War rooms"], actions: [save] });
+  const { purpose } = head;
   const previous = h("a", { class: "link-button quiet", id: "wrap-previous", href: hrefOf.wrap(week) }, "Previous week");
   const next = h("a", { class: "link-button quiet", id: "wrap-next", href: hrefOf.wrap(week), hidden: true }, "Next week");
   const weeks = h("nav", { class: "wrap-weeks", "aria-label": "Week", hidden: true }, previous, next);
   const loading = skeleton(4, "Reading the week");
   const problem = h("div", { hidden: true });
   const content = h("div", { class: "wrap-content" });
-  host.append(head, weeks, loading, problem, content);
+  host.append(...head.nodes, weeks, loading, problem, content);
   const latest = new Latest();
   let current: Wrap | null = null;
   let closed = false;
@@ -134,12 +135,12 @@ export function mountWrap(host: HTMLElement, store: Store, week: string, env: Wr
     current = wrap;
     document.title = tabTitle(`Weekly wrap, ${weekTitle(wrap)}`);
     purpose.textContent = weekTitle(wrap);
-    showHeadNumbers(head, headNumbers(wrap));
+    head.showNumbers(headNumbers(wrap));
     previous.setAttribute("href", hrefOf.wrap(wrap.previous));
     next.setAttribute("href", hrefOf.wrap(wrap.next));
     next.hidden = wrap.next === "";
     weeks.hidden = false;
-    save.hidden = false;
+    save.disabled = false;
     const quiet = isQuiet(wrap);
     content.replaceChildren(
       ...(wrap.partial ? [alertBox("warning", "Only part of this week was read", "The event log took too long to read, so these counts may be low.")] : []),

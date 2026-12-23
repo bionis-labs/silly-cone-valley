@@ -14,15 +14,16 @@ import { createPendingLine } from "./pending.ts";
 import { runInPlace } from "./inplace.ts";
 import { createPersonaSettings } from "./personasettings.ts";
 import { createSendHome } from "./sendhome.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, sectionHead } from "./ui.ts";
 
 export type MobilePerson = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobilePerson(store: Store, id: string, rename: typeof renamePersona = renamePersona): MobilePerson {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, store.nameOf(id));
-  const back = h("a", { class: "mobile-back", href: routeHref("talk", id) }, "Back to the conversation");
+  const head = screenHead({ title: store.nameOf(id), back: { to: "the conversation", href: routeHref("talk", id) } });
+  const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" });
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
   const closers: (() => void)[] = [];
   const unfollowUsage = store.followUsage();
   let built: { update: (persona: Persona) => void } | null = null;

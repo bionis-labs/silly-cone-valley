@@ -9,7 +9,8 @@ import type { Store } from "../store.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { createProjectKnowledge } from "./projectknowledge.ts";
 import { createRootsSection } from "./projectroots.ts";
-import { pageHead, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { toast } from "./ui.ts";
 
 const sizeNames: Record<string, string> = { S: "S, small", M: "M, medium", L: "L, large" };
 const kindNames: Record<string, string> = { code: "Code", document: "Document", research: "Research" };
@@ -18,9 +19,8 @@ export function mountProject(host: HTMLElement, store: Store, id: string): () =>
   const attempt = onceKey();
   let saving = false;
   let filled = "";
-  const head = pageHead({ title: "Project", actions: [h("a", { class: "link-button", href: hrefOf.tasksWhere({ project: id }) }, "Tasks"), h("a", { class: "link-button quiet", href: hrefOf.city(id) }, "City view")] });
-  head.className = "page-head record-head project-head";
-  const heading = head.querySelector<HTMLElement>("h1")!;
+  const head = pageHead({ title: "Project", kind: "name", crumb: [h("a", { href: hrefOf.projects }, "Projects")], actions: [h("a", { class: "link-button", href: hrefOf.tasksWhere({ project: id }) }, "Tasks"), h("a", { class: "link-button quiet", href: hrefOf.city(id) }, "City view")] });
+  const heading = head.title;
   const homePath = h("dd", { class: "mono", id: "project-home" });
   const branchValue = h("dd", { class: "mono", id: "project-branch" });
   const branchFact = h("div", {}, h("dt", {}, "Branch"), branchValue);
@@ -66,7 +66,7 @@ export function mountProject(host: HTMLElement, store: Store, id: string): () =>
   const roots = createRootsSection(store, id);
   const knowledge = createProjectKnowledge(store, id);
   const content = h("div", { class: "record project-page" }, h("div", { class: "record-main" }, roots.node, form, knowledge.node), rail);
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.projects }, "Projects")), head, missing, content);
+  host.append(...head.nodes, missing, content);
 
   function projectOf(): Project | undefined {
     return store.board?.projects.find((project) => project.id === id);

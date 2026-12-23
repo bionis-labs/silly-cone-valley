@@ -5,7 +5,8 @@ import { goalStateLabel, goalTitle, goalTitleFull, goalStateTone, needOf, progre
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { createGoalForm } from "./goalform.ts";
-import { emptyState, pageHead, sectionHead, showHeadNumbers, titleWithCount } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { emptyState, sectionHead, titleWithCount } from "./ui.ts";
 
 const SEGMENTS_MAX = 16;
 
@@ -53,7 +54,7 @@ export function mountGoals(host: HTMLElement, store: Store): () => void {
   let allFinished = false;
   const noProjects = h("p", { class: "hint", hidden: true }, "Add a project first, then give it a goal. ", h("a", { href: hrefOf.projects }, "Go to Projects"));
   const toggle = h("button", { type: "button", class: "primary", id: "goal-new", "aria-expanded": "false", "aria-controls": "goal-form" }, "New goal");
-  const head = pageHead({ title: "Goals", actions: [toggle] });
+  const head = pageHead({ title: "Goals", numbers: ["Waiting for you", "Running", "Pushed"], actions: [toggle] });
   const sections = [0, 1, 2].map((index) => ({ ...sectionHead(["Waiting for you", "In progress", "Finished"][index]!, { level: "h2" }), list: h("ul", { class: "rows goal-rows", "aria-label": ["Goals waiting for you", "Goals in progress", "Finished goals"][index], "data-arrivals": "goals" }) }));
   const moreFinished = h("button", { type: "button", class: "quiet list-more", id: "goals-finished-more", hidden: true });
   moreFinished.addEventListener("click", () => {
@@ -94,7 +95,7 @@ export function mountGoals(host: HTMLElement, store: Store): () => void {
     if (signature === shown) return;
     shown = signature;
     const grouped = sectionsOf(goals, store);
-    showHeadNumbers(head, store.goals === null ? [] : [
+    if (store.goals !== null) head.showNumbers([
       { label: "Waiting for you", value: grouped[0]!.goals.length },
       { label: "Running", value: goals.filter((goal) => goal.state === "running").length },
       { label: "Pushed", value: goals.filter((goal) => goal.state === "shipped").length },
@@ -114,7 +115,7 @@ export function mountGoals(host: HTMLElement, store: Store): () => void {
     );
   }
 
-  host.append(head, noProjects, form, ...sections.flatMap((section, index) => (index === 2 ? [section.head, section.list, moreFinished] : [section.head, section.list])), empty);
+  host.append(...head.nodes, noProjects, form, ...sections.flatMap((section, index) => (index === 2 ? [section.head, section.list, moreFinished] : [section.head, section.list])), empty);
   render();
   return store.subscribe(render);
 }

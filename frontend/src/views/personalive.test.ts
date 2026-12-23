@@ -289,7 +289,7 @@ test("the conversation page puts the title under the name as text, and drops it 
   const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh");
   await page.settle();
 
-  const line = () => host.find("p").find((node) => node.className.includes("desk-job-title"))!;
+  const line = () => host.find("p").find((node) => node.className.includes("page-purpose"))!;
   assert.equal(line().hidden, false);
   assert.equal(line().textContent, "<i>Chief of Vibes</i>");
   assert.equal(host.find("i").length, 0);
@@ -341,5 +341,24 @@ test("the conversation size, the kept entries and the notes to accept share one 
   assert.ok(meta.textContent.startsWith("Conversation size: "));
   assert.ok(meta.contains(host.byId("persona-knowledge")));
   assert.ok(meta.contains(host.byId("persona-notes-waiting")));
+  stop();
+});
+
+test("the persona page shows the portrait, name, job title and role it already knows while the conversation loads, and none of them move when it arrives", async () => {
+  page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: threadOf(true) }) });
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder", title: "Chief of Vibes" }]);
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh");
+  const shown = () => {
+    const head = host.find("div").find((node) => node.className === "desk-head")!;
+    return { portrait: !(head.children[0] as TestElement).hidden, name: head.find("h1")[0].textContent, job: head.find("p")[0].textContent, role: head.find("span").find((node) => node.className.startsWith("chip"))!.textContent, meta: !head.find("p")[1].hidden };
+  };
+
+  const loading = shown();
+  await page.settle();
+
+  assert.deepEqual(loading, { portrait: true, name: "Dinesh", job: "Chief of Vibes", role: "builder", meta: true });
+  assert.deepEqual(shown(), loading);
   stop();
 });

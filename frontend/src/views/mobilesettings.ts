@@ -8,12 +8,12 @@ import { createNotifySection } from "./notifysettings.ts";
 import { createPairedPhones } from "./pairedphones.ts";
 import { settingsSection } from "./ui.ts";
 import { createWeatherSection } from "./weathersettings.ts";
+import { screenHead } from "./pagehead.ts";
 
 export type MobileSettings = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileSettings(store: Store): MobileSettings {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Settings");
-  const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
+  const head = screenHead({ title: "Settings", back: { to: "More", href: routeHref("more") } });
   const github = createGithubSection(store);
   const lane = createLaneSection(store);
   const notifications = createNotifySection(null);
@@ -26,7 +26,7 @@ export function createMobileSettings(store: Store): MobileSettings {
   const node = h(
     "section",
     { class: "mobile-screen mobile-settings", "aria-labelledby": "mobile-title" },
-    h("div", { class: "mobile-talk-head" }, back, heading),
+    head.node,
     h("div", { class: "settings-sections" }, github.node, lane.node, notifications.node, weather.node, phones, engine.node),
   );
   void store.refreshGithub();

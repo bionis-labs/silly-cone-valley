@@ -4,7 +4,8 @@ import { noRoomsUsageText, roomsUsageFacts } from "../roommodel.ts";
 import type { Store } from "../store.ts";
 import { highestShare, metersOf, usageColumns, usageRowOf, type Meter } from "../usagemodel.ts";
 import { renderLane } from "./lane.ts";
-import { emptyState, pageHead, pixelIcon, sectionHead, showHeadNumbers, skeleton, titleWithCount } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { emptyState, pixelIcon, sectionHead, skeleton, titleWithCount } from "./ui.ts";
 
 function meterNode(meter: Meter): HTMLElement {
   const fill = meter.known ? h("span", { class: "meter-fill" }) : null;
@@ -20,7 +21,7 @@ function meterNode(meter: Meter): HTMLElement {
 }
 
 export function mountUsage(host: HTMLElement, store: Store): () => void {
-  const head = pageHead({ title: "Usage" });
+  const head = pageHead({ title: "Usage", numbers: ["Highest window, % used", "Limits hit"] });
   const lane = h("div", { class: "banner", hidden: true });
   const loading = skeleton(3, "Loading usage");
   const windowsHead = sectionHead("Windows");
@@ -53,7 +54,7 @@ export function mountUsage(host: HTMLElement, store: Store): () => void {
     windowsHead.head.hidden = summary.hidden = personasHead.head.hidden = roomsHead.head.hidden = rooms.hidden = false;
     summary.textContent = usage.limits === 0 ? "No usage limit was hit since the engine started." : `Usage limits hit since the engine started: ${usage.limits}.`;
     const highest = highestShare(shown);
-    showHeadNumbers(head, [...(highest === null ? [] : [{ label: "Highest window, % used", value: highest }]), { label: "Limits hit", value: usage.limits }]);
+    head.showNumbers([{ label: "Highest window, % used", value: highest }, { label: "Limits hit", value: usage.limits }]);
     titleWithCount(personasHead.heading, "By persona", usage.personas.length);
     personas.replaceChildren(
       h("thead", {}, h("tr", {}, ...usageColumns.map((label) => h("th", { scope: "col" }, label)))),
@@ -77,7 +78,7 @@ export function mountUsage(host: HTMLElement, store: Store): () => void {
     );
   }
 
-  host.append(head, lane, loading, ...body);
+  host.append(...head.nodes, lane, loading, ...body);
   render();
   const unfollowUsage = store.followUsage();
   const stop = store.subscribe(render);

@@ -1,5 +1,5 @@
 import { ApiError, messageOf, newConversation } from "../api.ts";
-import { personaBust, personaRing, portraitVisible } from "../bust.ts";
+import { personaBust, personaRing } from "../bust.ts";
 import { chip, h } from "../dom.ts";
 import { isActive, tabTitle, tokens } from "../format.ts";
 import { pendingOf, toAcceptText } from "../proposalsmodel.ts";
@@ -12,7 +12,8 @@ import { createPersonaKnowledge } from "./personaknowledge.ts";
 import { createProgressLine } from "./progress.ts";
 import { createRunBarcode } from "./runbarcode.ts";
 import { plainButton as button } from "./shared.ts";
-import { emptyState, moreActions, pageHead } from "./ui.ts";
+import { crumbLine, pageHead } from "./pagehead.ts";
+import { emptyState, moreActions } from "./ui.ts";
 import { createSidePane } from "./sidepane.ts";
 import { createThreadPane, liveChip } from "./threadpane.ts";
 import type { Look } from "../voxel.js";
@@ -28,22 +29,18 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
   const links = h("nav", { class: "persona-links", "aria-label": "More about this persona" }, profileLink, tasksLink, recordsLink, runLink);
   const controls = h("div", { class: "persona-menu" });
   const confirmRow = h("div", { class: "actions new-conversation-confirm", hidden: true });
-  const head = pageHead({ title: "", purpose: "", actions: [links, controls] });
-  const title = head.querySelector<HTMLElement>("h1")!;
-  const jobTitle = title.parentElement!.querySelector<HTMLElement>("p")!;
-  jobTitle.className = "page-purpose desk-job-title";
-  jobTitle.hidden = true;
   const personaNow = (): { id: string; look?: Look } => store.bustOf(personaId);
   let portrait = personaBust(personaNow(), "xl", "idle");
   let portraitLook = JSON.stringify(personaNow().look ?? null);
   const chips = h("div", { class: "chips" });
-  const size = h("span", { class: "persona-size" });
+  const size = h("span", { class: "persona-size" }, "Conversation size: ");
   const progress = createProgressLine("persona-progress");
   const barcode = createRunBarcode(store);
   const kept = createPersonaKnowledge(store, personaId);
   const notesWaiting = h("span", { id: "persona-notes-waiting", hidden: true });
-  const meta = h("p", { class: "row-meta persona-meta", hidden: true }, size, kept.node, notesWaiting);
-  title.parentElement?.append(chips, meta);
+  const meta = h("p", { class: "row-meta persona-meta" }, size, kept.node, notesWaiting);
+  const head = pageHead({ title: null, kind: "name", actions: [links, controls], under: [chips, meta] });
+  const { title, purpose: jobTitle } = head;
   const gone = emptyState({ icon: "team", title: "That persona doesn't exist", body: "It may have been sent home or never added.", action: h("a", { class: "link-button", href: hrefOf.team }, "Back to the team") });
   gone.hidden = true;
   const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open, shared) => showFile(open, shared), suggestionsOutside: true });
@@ -111,7 +108,7 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     waitingPill.textContent = `${WAITING} (${waiting})`;
   }
   const away = createAwayNote(store, personaId, () => title.focus({ preventScroll: true }));
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.team }, "Team")), h("div", { class: "desk-head" }, portrait, head), confirmRow, away.node, progress.element, barcode.node, problem, gone, waitingPill, body);
+  host.append(crumbLine(h("a", { href: hrefOf.team }, "Team")), h("div", { class: "desk-head" }, portrait, head.node), confirmRow, away.node, progress.element, barcode.node, problem, gone, waitingPill, body);
 
   let shownControls = "";
   let confirming = false;
@@ -183,16 +180,19 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
       portrait = next;
       portraitLook = lookNow;
     }
-    portrait.hidden = !portraitVisible(thread, pane.notFound);
+    portrait.hidden = pane.notFound;
+    const known = store.personaOf(personaId);
+    const heldTitle = store.titleOf(personaId);
+    jobTitle.textContent = heldTitle;
+    jobTitle.hidden = heldTitle === "";
     if (!thread) {
-      title.textContent = pane.notFound ? "Persona not found" : "Loading…";
+      title.textContent = pane.notFound ? "Persona not found" : (known?.name ?? "Loading…");
+      if (known) chips.replaceChildren(chip(known.role, "idle"));
+      meta.hidden = pane.notFound;
       return;
     }
     const who = store.nameOf(personaId);
     title.textContent = who;
-    const heldTitle = store.titleOf(personaId);
-    jobTitle.textContent = heldTitle;
-    jobTitle.hidden = heldTitle === "";
     document.title = tabTitle(who);
     portrait.setAttribute("data-state", personaRing(thread));
     chips.replaceChildren(chip(thread.role, "idle"), liveChip(thread));
@@ -212,6 +212,7 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
     pane.empty.hidden = pane.empty.hidden || sentHome;
   }
 
+  render();
   return () => {
     asks.stop();
     confirms.stop();

@@ -24,7 +24,8 @@ import { clearedNow } from "../triagemodel.ts";
 import { sitePrefs } from "../prefs.ts";
 import type { AwayWatch } from "../away.ts";
 import { createAwayStrip } from "./awaystrip.ts";
-import { emptyState, pageHead, sectionHead, showHeadNumbers, skeleton, titleWithCount } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { emptyState, sectionHead, skeleton, titleWithCount } from "./ui.ts";
 
 export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | null = null): () => void {
   let selected = "";
@@ -34,8 +35,8 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     modalOpen: () => document.querySelector("dialog[open]") !== null,
     keys: typeof document.addEventListener === "function" ? document : null,
   });
-  const head = pageHead({ title: "Inbox", numbers: [{ label: "Waiting for you", value: store.attentionCount }], actions: [triage.toggle] });
-  const heading = head.querySelector<HTMLElement>("h1")!;
+  const head = pageHead({ title: "Inbox", numbers: ["Waiting for you"], actions: [triage.toggle] });
+  const heading = head.title;
   const claude = h("div", { class: "banner", hidden: true, "data-notice": "claude" });
   const claudeTop = h("div", { class: "inbox-claude" }, claude);
   const claudeFoot = h("div", { class: "inbox-claude" });
@@ -73,7 +74,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
   const welcome = away === null ? null : createAwayStrip(away, store);
   const snoozed = snoozedFold(store, { away: () => heading });
   host.append(
-    head,
+    ...head.nodes,
     ...(welcome === null ? [] : [welcome.element]),
     claudeTop,
     triage.element,
@@ -177,7 +178,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
 
   function renderFigures() {
     const m = store.metrics;
-    showHeadNumbers(head, [{ label: "Waiting for you", value: store.attentionCount }]);
+    head.showNumbers([{ label: "Waiting for you", value: store.attentionCount }]);
     figures.replaceChildren(
       m?.cards_per_agent_hour != null
         ? figure("Requests per agent-hour", perHour(m.cards_per_agent_hour), `${m.cards_opened} asked over ${duration(m.active_seconds)} of run time`)

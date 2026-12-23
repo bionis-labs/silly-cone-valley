@@ -6,7 +6,8 @@ import { autoApprovalText } from "../settingsmodel.ts";
 import type { Store } from "../store.ts";
 import { formDialog } from "./formdialog.ts";
 import { createProjectForm } from "./projectform.ts";
-import { emptyState, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { emptyState, skeleton } from "./ui.ts";
 
 function projectFacts(project: Project, open: number): Child[] {
   const { path, more } = folderParts(project);
@@ -16,7 +17,7 @@ function projectFacts(project: Project, open: number): Child[] {
 export function mountProjects(host: HTMLElement, store: Store): () => void {
   let shown = "";
   const addButton = h("button", { type: "button", class: "primary", id: "projects-add", "aria-haspopup": "dialog" }, "Add a project");
-  const head = pageHead({ title: "Projects", numbers: [], actions: [addButton] });
+  const head = pageHead({ title: "Projects", numbers: ["Projects"], actions: [addButton] });
   const list = h("ul", { class: "rows", "aria-label": "Projects", "data-arrivals": "projects" });
   const loading = skeleton(3, "Loading the projects");
   const emptyAdd = h("button", { type: "button", class: "primary", id: "projects-add-empty", "aria-haspopup": "dialog" }, "Add a project");
@@ -39,7 +40,7 @@ export function mountProjects(host: HTMLElement, store: Store): () => void {
     adding.render();
     addButton.disabled = emptyAdd.disabled = !store.can("project.add");
     const projects = store.board?.projects ?? [];
-    showHeadNumbers(head, store.board === null ? [] : [{ label: "Projects", value: projects.length }]);
+    head.showNumbers([{ label: "Projects", value: store.board === null ? null : projects.length }]);
     const signature = JSON.stringify([projects, store.tasks.map((task) => [task.project_id, task.state])]);
     if (signature !== shown) {
       shown = signature;
@@ -63,7 +64,7 @@ export function mountProjects(host: HTMLElement, store: Store): () => void {
     list.hidden = projects.length === 0;
   }
 
-  host.append(head, loading, empty, list, modal.dialog);
+  host.append(...head.nodes, loading, empty, list, modal.dialog);
   render();
   return store.subscribe(render);
 }

@@ -5,12 +5,12 @@ import { createGoalForm } from "./goalform.ts";
 import { createPersonaForm } from "./personaform.ts";
 import { createRoomForm } from "./roomform.ts";
 import { createTaskForm } from "./taskforms.ts";
+import { screenHead } from "./pagehead.ts";
 
 export type MobileNew = { node: HTMLElement; render: () => void; stop: () => void };
 
-const screenOf = (title: string, back: HTMLElement, ...body: (HTMLElement | null)[]): { node: HTMLElement } => {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, title);
-  return { node: h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), ...body.filter((child): child is HTMLElement => child !== null)) };
+const screenOf = (title: string, back: { to: string; href: string }, ...body: (HTMLElement | null)[]): { node: HTMLElement } => {
+  return { node: h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, screenHead({ title, back }).node, ...body.filter((child): child is HTMLElement => child !== null)) };
 };
 
 const needsProject = (): HTMLElement => h("p", { class: "mobile-note", hidden: true }, "Add a project first. ", h("a", { href: routeHref("projects") }, "Open Projects"));
@@ -20,7 +20,7 @@ const showNeedsProject = (note: HTMLElement, store: Store) => {
 };
 
 export function createMobileNewGoal(store: Store): MobileNew {
-  const back = h("a", { class: "mobile-back", href: routeHref("work", "", "goals") }, "Back to Work");
+  const back = { to: "Work", href: routeHref("work", "", "goals") };
   const note = needsProject();
   const goalForm = createGoalForm(store, {
     prefix: "mobile-goal",
@@ -43,7 +43,7 @@ export function createMobileNewGoal(store: Store): MobileNew {
 }
 
 export function createMobileNewTask(store: Store): MobileNew {
-  const back = h("a", { class: "mobile-back", href: routeHref("work", "", "tasks") }, "Back to Work");
+  const back = { to: "Work", href: routeHref("work", "", "tasks") };
   const note = needsProject();
   const taskForm = createTaskForm(store, {
     onCreated: (task) => {
@@ -65,7 +65,7 @@ export function createMobileNewTask(store: Store): MobileNew {
 }
 
 export function createMobileNewRoom(store: Store): MobileNew {
-  const back = h("a", { class: "mobile-back", href: routeHref("rooms") }, "Back to War rooms");
+  const back = { to: "War rooms", href: routeHref("rooms") };
   const roomForm = createRoomForm(store, {
     personaId: "",
     onOpened: (room) => {
@@ -80,7 +80,7 @@ export function createMobileNewRoom(store: Store): MobileNew {
 }
 
 export function createMobileNewPerson(store: Store): MobileNew {
-  const back = h("a", { class: "mobile-back", href: routeHref("floor") }, "Back to Floor");
+  const back = { to: "Floor", href: routeHref("floor") };
   const personaForm = createPersonaForm(store, {
     ended: () => {},
     heading: false,

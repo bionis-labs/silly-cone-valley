@@ -31,7 +31,8 @@ import { confirmed } from "./confirmdialog.ts";
 import { createDungeon } from "./dungeon.ts";
 import { deliverySteps } from "./deliverysteps.ts";
 import { createActions, fileList, goalFailure, holdCountdown, kindChip, notDone, publishedPanel, pushedPanel, pushList, startHoldTicker } from "./shared.ts";
-import { pageHead, sectionHead, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { sectionHead, skeleton, toast } from "./ui.ts";
 import { pullRequestActions } from "./pullrequests.ts";
 import { webLinks } from "./weblink.ts";
 
@@ -618,31 +619,42 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     return parts.filter((part): part is HTMLElement => part !== null);
   }
 
+  const waitingHead = (title: string | null) => pageHead({ title, kind: "record", crumb: [h("a", { href: hrefOf.goals }, "Goals")] });
+
+  function headOf(goal: Goal) {
+    const title = goalTitle(goal.brief);
+    const progress = progressOf(goal, store.tasks, store.rootsOf(goal.project_id));
+    const head = pageHead({
+      title,
+      kind: "record",
+      crumb: [h("a", { href: hrefOf.goals }, "Goals"), ` / ${store.projectNameOf(goal.project_id)}`],
+      numbers: progress.total > 0 ? [{ label: "Tasks", value: progress.total }, { label: progressMeterLabel(progress).replace("Tasks ", "").replace(/^./, (letter) => letter.toUpperCase()), value: progress.done }] : [],
+    });
+    if (goalTitleFull(goal.brief) !== title) head.title.setAttribute("title", goalTitleFull(goal.brief));
+    return head;
+  }
+
   function render() {
     if (missing) {
       setAlert("");
-      root.replaceChildren(h("h1", { tabindex: -1 }, "Goal not found"), h("p", { class: "lede" }, "That goal does not exist. ", h("a", { href: hrefOf.goals }, "Open Goals"), "."));
+      root.replaceChildren(...waitingHead("Goal not found").nodes, h("p", { class: "lede" }, "That goal does not exist. ", h("a", { href: hrefOf.goals }, "Open Goals"), "."));
       return;
     }
     if (!detail) {
       setAlert(loadProblem);
-      root.replaceChildren(h("h1", { tabindex: -1 }, loadProblem ? "Could not load the goal" : "Loading goal…"));
+      const known = store.goalById(id);
+      const head = loadProblem ? waitingHead("Could not load the goal") : known ? headOf(known) : waitingHead(null);
+      root.replaceChildren(...head.nodes, ...(loadProblem ? [] : [skeleton(4, "Loading the goal")]));
       return;
     }
     shownKey = goalViewKey(store, detail.goal);
     setAlert(state.problem);
     const { goal } = detail;
-    const title = goalTitle(goal.brief);
-    document.title = tabTitle(title);
+    document.title = tabTitle(goalTitle(goal.brief));
     const progress = progressOf(goal, store.tasks, store.rootsOf(goal.project_id));
     const wasFocused = document.activeElement?.tagName === "H1";
-    const head = pageHead({
-      title,
-      numbers: progress.total > 0 ? [{ label: "Tasks", value: progress.total }, { label: progressMeterLabel(progress).replace("Tasks ", "").replace(/^./, (letter) => letter.toUpperCase()), value: progress.done }] : [],
-    });
-    head.className = "page-head goal-head";
-    const heading = head.querySelector<HTMLElement>("h1")!;
-    if (goalTitleFull(goal.brief) !== title) heading.setAttribute("title", goalTitleFull(goal.brief));
+    const head = headOf(goal);
+    const heading = head.title;
     const panels: (HTMLElement | null)[] = [];
     const summary = goal.state === "shipped" && shippedRuns !== null && shippedFor === goal.id ? cardOf(shippedRuns, store.rootsOf(goal.project_id).length) : null;
     if (summary !== null) panels.push(runSummaryCard(store, summary, "How the goal went", "goal-summary-title"));
@@ -662,8 +674,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
     keepFocus(root, () => {
       swapChildren(ship, toShip);
       swapChildren(root, [
-        h("p", { class: "crumb" }, h("a", { href: hrefOf.goals }, "Goals"), ` / ${store.projectNameOf(goal.project_id)}`),
-        head,
+        ...head.nodes,
         h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), approvedAutomatically(goal) && goal.state !== "proposed" ? chip("Approved automatically", "idle") : null, progress.total > 0 ? chip(progressText(progress), "idle") : null),
         approvedAutomatically(goal) ? h("p", { class: "row-meta approval-note" }, goal.auto_approval.note) : null,
         goal.state === "cancelled" ? h("p", { class: "banner", role: "status" }, goal.problem !== "" ? goal.problem : goal.answered ? "You closed this goal after the answer. It is read-only." : "This goal was cancelled. It is read-only.") : null,

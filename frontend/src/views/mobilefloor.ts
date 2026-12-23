@@ -13,6 +13,7 @@ import { createHireList } from "./hirelist.ts";
 import { createPendingList } from "./pending.ts";
 import { stateTones } from "./floorchip.ts";
 import { cornerButton } from "./mobilecorner.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, sectionHead, skeleton } from "./ui.ts";
 
 export type MobileFloor = { node: HTMLElement; render: () => void; stop: () => void };
@@ -32,8 +33,9 @@ const rowOf = (row: PersonRow): HTMLLIElement =>
   );
 
 export function createMobileFloor(store: Store): MobileFloor {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Floor");
   const add = cornerButton("plus", "Add a persona", "mobile-person-new");
+  const head = screenHead({ title: "Floor", action: add });
+  const heading = head.title;
   add.addEventListener("click", () => {
     window.location.hash = routeHref("personnew");
   });
@@ -43,7 +45,7 @@ export function createMobileFloor(store: Store): MobileFloor {
   const loading = skeleton(3, "Loading the team");
   const empty = emptyState({ icon: "team", title: "Nobody is on the floor yet.", body: "People you hire show up here, with what they are doing." });
   const list = h("ul", { class: "person-list" });
-  const node = h("section", { class: "mobile-screen mobile-floor", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-head-row" }, heading, add), pending.element, loading, empty, list, hireHead.head, hires.root);
+  const node = h("section", { class: "mobile-screen mobile-floor", "aria-labelledby": "mobile-title" }, head.node, pending.element, loading, empty, list, hireHead.head, hires.root);
   let shown = "";
   let wakeAt: number | null = null;
   let wake: number | null = null;

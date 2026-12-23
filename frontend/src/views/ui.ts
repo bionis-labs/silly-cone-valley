@@ -18,34 +18,6 @@ export function showCount(element: HTMLElement, count: number, label: string) {
   if (before !== undefined && count > 0) element.dataset.tick = element.dataset.tick === "a" ? "b" : "a";
 }
 
-export type HeadNumber = { readonly label: string; readonly value: number };
-
-export type PageHead = { readonly title: string; readonly purpose?: string; readonly numbers?: readonly HeadNumber[]; readonly actions?: readonly Child[] };
-
-const numberNode = ({ label, value }: HeadNumber, ticked = false): HTMLElement =>
-  h("div", { class: "page-number" }, h("dt", {}, label), h("dd", { "data-tick": ticked }, h("span", { class: "px-number" }, String(value)), pixelDigits(value)));
-
-export function pageHead({ title, purpose, numbers = [], actions = [] }: PageHead): HTMLElement {
-  return h(
-    "header",
-    { class: "page-head" },
-    h("div", { class: "page-head-text" }, h("h1", { tabindex: -1 }, title), purpose === undefined ? null : h("p", { class: "page-purpose" }, purpose)),
-    h("dl", { class: "page-numbers", hidden: numbers.length === 0 }, ...numbers.map((number) => numberNode(number))),
-    actions.length === 0 ? null : h("div", { class: "page-actions" }, ...actions),
-  );
-}
-
-export function showHeadNumbers(head: HTMLElement, numbers: readonly HeadNumber[]) {
-  const list = head.querySelector<HTMLElement>("dl");
-  if (list === null) return;
-  const shown = JSON.stringify(numbers);
-  if (list.dataset.shown === shown) return;
-  const before = new Map((JSON.parse(list.dataset.shown ?? "[]") as HeadNumber[]).map(({ label, value }) => [label, value]));
-  list.dataset.shown = shown;
-  list.replaceChildren(...numbers.map((number) => numberNode(number, (before.get(number.label) ?? number.value) !== number.value)));
-  list.hidden = numbers.length === 0;
-}
-
 export type Step = { readonly label: string; readonly state: "done" | "current" | "next" };
 
 export function stepper(name: string, steps: readonly Step[]): HTMLElement {

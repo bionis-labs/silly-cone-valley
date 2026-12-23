@@ -15,6 +15,7 @@ import { reviewSection } from "./review.ts";
 import { startPlaceText } from "../rootsmodel.ts";
 import { checkWord } from "../reviewmodel.ts";
 import { createActions, notDone, personaBusy, taskFailure } from "./shared.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, sectionHead, toast } from "./ui.ts";
 
 export type MobileTask = { node: HTMLElement; render: () => void; stop: () => void };
@@ -22,11 +23,11 @@ export type MobileTask = { node: HTMLElement; render: () => void; stop: () => vo
 const toneOf = (task: Task): string => (task.waiting_needs_you || task.attention === "approve" || task.state === "verified" ? "signal" : task.state === "active" || task.state === "verifying" ? "live" : "idle");
 
 export function createMobileTask(store: Store, id: string): MobileTask {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Task");
-  const back = h("a", { class: "mobile-back", href: routeHref("work", "", "tasks") }, "Back to Work");
+  const head = screenHead({ title: "Task", back: { to: "Work", href: routeHref("work", "", "tasks") } });
+  const heading = head.title;
   const problem = h("p", { class: "banner", role: "alert", hidden: true });
   const body = h("div", { class: "mobile-goal-body" });
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), problem, body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, problem, body);
 
   let arriving = false;
   const sliders = keepSliders(() => {

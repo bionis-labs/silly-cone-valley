@@ -4,6 +4,7 @@ import { h } from "../dom.ts";
 import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { headNumbers, parseWrap, weekTitle, type Wrap } from "../wrapmodel.ts";
+import { screenHead } from "./pagehead.ts";
 import { alertBox, emptyState, sectionHead, skeleton } from "./ui.ts";
 
 export type LatestStandup = { id: string; title: string; body: string };
@@ -31,8 +32,7 @@ export const realBriefLoaders: BriefLoaders = {
 };
 
 export function createMobileBrief(store: Store, loaders: BriefLoaders = realBriefLoaders): MobileBrief {
-  const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Morning brief");
+  const head = screenHead({ title: "Morning brief", back: { to: "More", href: routeHref("more") } });
   const today = h("p", { class: "hint" });
   const lede = h("blockquote", { class: "mobile-lede", hidden: true });
   const loading = skeleton(4, "Reading the brief");
@@ -45,8 +45,7 @@ export function createMobileBrief(store: Store, loaders: BriefLoaders = realBrie
   const weekFacts = h("dl", { class: "mobile-facts" });
   const weekProblem = h("p", { class: "hint", hidden: true });
   const week = h("div", { hidden: true }, weekHead.head, weekFacts, weekProblem);
-  const head = h("div", { class: "mobile-talk-head" }, back, heading);
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head, today, lede, problem, loading, needsHead.head, needs, inbox, standupBody, week);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head.node, today, lede, problem, loading, needsHead.head, needs, inbox, standupBody, week);
   let closed = false;
   let latest: LatestStandup | null = null;
   let settled = false;

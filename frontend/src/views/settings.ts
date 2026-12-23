@@ -23,7 +23,8 @@ import { createPetSettings } from "./petsettings.ts";
 import { createPhoneSection } from "./phonesettings.ts";
 import { createPushSection } from "./pushsettings.ts";
 import { createWeatherSection } from "./weathersettings.ts";
-import { pageHead, settingsSection, switchSetting } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { settingsSection, switchSetting } from "./ui.ts";
 
 type Control = { sync: (prefs: Prefs) => void };
 
@@ -204,7 +205,7 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
     projects.node,
     settingsSection("settings-footprint", "Footprint", h("p", {}, h("a", { href: hrefOf.footprint }, "See the footprint"))),
   );
-  host.append(pageHead({ title: "Settings" }), h("div", { class: "settings-layout" }, nav.node, sections));
+  host.append(...pageHead({ title: "Settings" }).nodes, h("div", { class: "settings-layout" }, nav.node, sections));
   const unwatch = nav.watch(sections);
   render(prefs.get());
   const renderEngineSide = () => {

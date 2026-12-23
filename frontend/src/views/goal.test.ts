@@ -276,7 +276,7 @@ test("a long first line makes a clamped heading with the whole line in its title
   assert.equal(heading.getAttribute("title"), longLine);
   const section = long.host.find("section").find((node) => node.getAttribute("aria-label") === "The goal")!;
   assert.ok(section.textContent.includes(longLine));
-  assert.equal(long.host.find("header")[0].className, "page-head goal-head");
+  assert.equal(long.host.find("header")[0].className, "page-head");
   long.stop();
 
   const short = await open(detailOf({ state: "running", brief: "Compare the libraries" }, [row("a", { state: "active" })]));
@@ -307,5 +307,22 @@ test("the Pushed panel names the pushed branch in the monospace face", async () 
   const panel = host.find("section").find((node) => node.getAttribute("aria-label") === "Pushed")!;
   assert.deepEqual(panel.find("code").map((node) => [node.className, node.textContent]), [["mono branch-name", "scv/add-a-version-endpoint-9c1c2b3a"]]);
   assert.ok(panel.textContent.includes("Branch scv/add-a-version-endpoint-9c1c2b3a is on origin."));
+  stop();
+});
+
+test("the goal page has its title, project and numbers while it loads, from the goal the list already holds", async () => {
+  const detail = detailOf({ state: "running", brief: "Compare the libraries" }, [row("a", { state: "active" })]);
+  page.reset({ "/api/v1/snapshot/goal/": () => ({ status: 200, body: detail }) });
+  const store = new Store();
+  store.goals = [detail.goal];
+  const host = new TestElement("section", page.fake);
+  const stop = mountGoal(host as unknown as HTMLElement, store, "g1");
+  const head = () => [host.find("p")[0].textContent, host.find("header")[0].textContent];
+
+  const loading = head();
+  await page.settle();
+
+  assert.ok(loading[1].startsWith("Compare the libraries"));
+  assert.deepEqual(head(), loading);
   stop();
 });

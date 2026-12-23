@@ -17,17 +17,18 @@ import { defaultDeliveryTarget, hasStepsLeft, stageOfLanding, stageOfLandings, s
 import { createActions, holdCountdown, notDone, pushList, startHoldTicker } from "./shared.ts";
 import { toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
+import { screenHead } from "./pagehead.ts";
 
 export type MobileGoal = { node: HTMLElement; render: () => void; stop: () => void };
 
 const PLAN_POLL_MS = 3000;
 
 export function createMobileGoal(store: Store, id: string): MobileGoal {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Goal");
-  const back = h("a", { class: "mobile-back", href: routeHref("work", "", "goals") }, "Back to Work");
+  const head = screenHead({ title: "Goal", back: { to: "Work", href: routeHref("work", "", "goals") } });
+  const heading = head.title;
   const problem = h("p", { class: "banner", role: "alert", hidden: true });
   const body = h("div", { class: "mobile-goal-body" });
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), problem, body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, problem, body);
   const loads = new Latest();
   const cards = createCardPairs(store, true);
   let detail: GoalDetail | null = null;

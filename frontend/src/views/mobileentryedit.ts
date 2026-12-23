@@ -5,6 +5,7 @@ import { newDraft, openEdit, presetOf, projectsOf, savedText } from "../knowledg
 import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { knowledgeEditor, type KnowledgeEditor } from "./knowledgeedit.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton, toast } from "./ui.ts";
 
 export type MobileEntryEdit = { node: HTMLElement; render: () => void; stop: () => void };
@@ -13,10 +14,10 @@ type Save = (payload: KnowledgeSave, key: string) => Promise<KnowledgeSaved>;
 
 export function createMobileEntryEdit(store: Store, id: string | null, load: (id: string) => Promise<KnowledgeDetail> = fetchKnowledgeEntry, save: Save = saveKnowledge): MobileEntryEdit {
   const creating = id === null;
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, creating ? "New entry" : "Entry");
-  const back = h("a", { class: "mobile-back", href: creating ? routeHref("knowledge") : routeHref("entry", id) }, creating ? "Back to Knowledge" : "Back to the entry");
+  const head = screenHead({ title: creating ? "New entry" : "Entry", back: creating ? { to: "Knowledge", href: routeHref("knowledge") } : { to: "the entry", href: routeHref("entry", id) } });
+  const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, creating ? null : skeleton(3, "Loading the entry"));
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
   let editor: KnowledgeEditor | null = null;
   let stopped = false;
 

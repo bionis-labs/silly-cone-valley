@@ -1,6 +1,7 @@
 import { h } from "../dom.ts";
 import { routeHref, runRowsOf, type RunRow } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton } from "./ui.ts";
 
 export type MobileRuns = { node: HTMLElement; render: () => void; stop: () => void };
@@ -19,14 +20,13 @@ const rowOf = (row: RunRow): HTMLLIElement =>
   );
 
 export function createMobileRuns(store: Store): MobileRuns {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Runs");
-  const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
+  const head = screenHead({ title: "Runs", back: { to: "More", href: routeHref("more") } });
   const loading = skeleton(4, "Loading runs");
   const empty = emptyState({ icon: "activity", title: "No runs yet.", body: "When someone answers a message or works on a task, the run appears here." });
   const list = h("ul", { class: "work-list" });
   const older = h("button", { type: "button", class: "quiet", hidden: true }, "Show older runs");
   older.addEventListener("click", () => void store.loadRunHistory(true));
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), loading, empty, list, older);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head.node, loading, empty, list, older);
   let shown = "";
   let asked = false;
 

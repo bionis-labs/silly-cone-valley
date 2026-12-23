@@ -1,7 +1,7 @@
 import { h } from "../dom.ts";
 import type { Store } from "../store.ts";
 import { createLookEditor, ownerLook } from "./lookeditor.ts";
-import { pageHead } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
 
 export function mountFigure(host: HTMLElement, store: Store): () => void {
   let shown = JSON.stringify(store.ownerLook);
@@ -14,7 +14,7 @@ export function mountFigure(host: HTMLElement, store: Store): () => void {
     afterSave: () => heading.focus({ preventScroll: true }),
   });
   host.append(
-    pageHead({ title: "Your figure" }),
+    ...pageHead({ title: "Your figure" }).nodes,
     h("section", { class: "panel settings-section profile-section", "aria-labelledby": "figure-look" }, heading, editor.node),
   );
   const stop = store.subscribe(() => {

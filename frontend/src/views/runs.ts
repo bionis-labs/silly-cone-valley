@@ -5,7 +5,8 @@ import { chip, h, keepFocus } from "../dom.ts";
 import { dateTime, isActive, outcomeLabel, sessionText, stateLabel } from "../format.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
-import { emptyState, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { emptyState, skeleton } from "./ui.ts";
 
 const OLDER_PAGE = 50;
 
@@ -53,8 +54,8 @@ export function mountRuns(host: HTMLElement, store: Store): () => void {
   let shownRows = "";
   const claude = h("div", { class: "banner", hidden: true, "data-notice": "claude" });
   const lane = h("div", { class: "banner", hidden: true, "data-notice": "lane" });
-  const head = pageHead({ title: "Activity", numbers: [] });
-  const heading = head.querySelector<HTMLElement>("h1")!;
+  const head = pageHead({ title: "Activity", numbers: ["Live", "Need you"] });
+  const heading = head.title;
   const loading = skeleton(4, "Loading runs");
   const list = h("ul", { class: "rows runs-list", "aria-label": "Runs", "data-arrivals": "runs" });
   const empty = emptyState({ icon: "activity", title: "No runs yet", body: "When someone answers a message or works on a task, the run appears here.", action: h("a", { class: "link-button", href: hrefOf.team }, "Open the team") });
@@ -77,7 +78,7 @@ export function mountRuns(host: HTMLElement, store: Store): () => void {
     empty.hidden = shown.length > 0 || !read;
     list.hidden = shown.length === 0;
     olderRow.hidden = !(store.runHistory?.more ?? false);
-    showHeadNumbers(head, [{ label: "Live", value: store.runs.filter(isActive).length }, { label: "Need you", value: store.runs.filter((run) => run.waiting).length }]);
+    head.showNumbers([{ label: "Live", value: store.runs.filter(isActive).length }, { label: "Need you", value: store.runs.filter((run) => run.waiting).length }]);
     const liveNow = store.runs.map((run) => run.id).join(",");
     if (liveNow !== shownLive && !store.historyBusy) {
       shownLive = liveNow;
@@ -85,7 +86,7 @@ export function mountRuns(host: HTMLElement, store: Store): () => void {
     }
   }
 
-  host.append(head, claude, lane, loading, empty, list);
+  host.append(...head.nodes, claude, lane, loading, empty, list);
   render();
   return store.subscribe(render);
 }

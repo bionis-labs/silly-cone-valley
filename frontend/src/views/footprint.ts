@@ -3,16 +3,17 @@ import { h } from "../dom.ts";
 import type { Store } from "../store.ts";
 import { mountLogCheck } from "./logcheck.ts";
 import { footprintSections } from "./footprintbody.ts";
-import { alertBox, pageHead, showHeadNumbers, skeleton } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { alertBox, skeleton } from "./ui.ts";
 
 export function mountFootprint(host: HTMLElement, store: Store): () => void {
   const body = h("div", { class: "footprint" });
   const problem = h("div", { hidden: true });
   const refresh = h("button", { type: "button" }, "Check again");
   const loading = skeleton(4, "Reading the footprint");
-  const head = pageHead({ title: "Footprint", actions: [refresh] });
+  const head = pageHead({ title: "Footprint", numbers: ["Places checked", "Places not checked"], actions: [refresh] });
   const logCheck = mountLogCheck();
-  host.append(head, problem, loading, body, logCheck.node);
+  host.append(...head.nodes, problem, loading, body, logCheck.node);
   let closed = false;
 
   async function load() {
@@ -31,7 +32,7 @@ export function mountFootprint(host: HTMLElement, store: Store): () => void {
   }
 
   function render(data: Footprint) {
-    showHeadNumbers(head, [{ label: "Places checked", value: data.checked.filter((item) => item.supported).length }, { label: "Places not checked", value: data.unchecked.length }]);
+    head.showNumbers([{ label: "Places checked", value: data.checked.filter((item) => item.supported).length }, { label: "Places not checked", value: data.unchecked.length }]);
     body.replaceChildren(...footprintSections(data, store));
   }
 

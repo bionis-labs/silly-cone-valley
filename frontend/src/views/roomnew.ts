@@ -2,7 +2,7 @@ import { h } from "../dom.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { createRoomForm } from "./roomform.ts";
-import { pageHead } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
 
 export function mountRoomNew(host: HTMLElement, store: Store, personaId: string): () => void {
   let closed = false;
@@ -15,7 +15,7 @@ export function mountRoomNew(host: HTMLElement, store: Store, personaId: string)
       window.location.hash = hrefOf.floor;
     },
   });
-  host.append(h("p", { class: "crumb" }, h("a", { href: hrefOf.inbox }, "Inbox")), pageHead({ title: "Open a war room" }), form);
+  host.append(...pageHead({ title: "Open a war room", crumb: [h("a", { href: hrefOf.inbox }, "Inbox")] }).nodes, form);
   const stop = store.subscribe(fill);
   return () => {
     closed = true;

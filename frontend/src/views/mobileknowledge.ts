@@ -9,6 +9,7 @@ import { routeHref } from "../mobilemodel.ts";
 import { hrefOf, parseKnowledge, type KnowledgeFilter } from "../router.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
+import { screenHead } from "./pagehead.ts";
 import { alertBox, emptyState, skeleton, switchNode } from "./ui.ts";
 
 export type MobileKnowledge = { node: HTMLElement; render: () => void; stop: () => void };
@@ -22,8 +23,7 @@ const filterOf = (query: string | null): KnowledgeFilter => {
 };
 
 export function createMobileKnowledge(store: Store, route: string | null, load: (query: string) => Promise<KnowledgeListing> = fetchKnowledge): MobileKnowledge {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Knowledge");
-  const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
+  const head = screenHead({ title: "Knowledge", back: { to: "More", href: routeHref("more") } });
   const search = h("input", { id: "knowledge-search", type: "search", name: "q", autocomplete: "off", "aria-label": "Search knowledge", placeholder: "Words in a title, a when line or a text" });
   const staleBox = h("input", {}) as HTMLInputElement;
   const retiredBox = h("input", {}) as HTMLInputElement;
@@ -49,7 +49,7 @@ export function createMobileKnowledge(store: Store, route: string | null, load: 
   const node = h(
     "section",
     { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" },
-    h("div", { class: "mobile-talk-head" }, back, heading),
+    head.node,
     add,
     searchForm,
     author,

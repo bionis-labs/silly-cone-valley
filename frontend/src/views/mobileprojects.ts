@@ -4,18 +4,18 @@ import { projectRowsOf, routeHref, type ProjectRow } from "../mobilemodel.ts";
 import { homeLabel } from "../rootsmodel.ts";
 import type { Store } from "../store.ts";
 import { confirmed } from "./confirmdialog.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton, toast } from "./ui.ts";
 
 export type MobileProjects = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileProjects(store: Store): MobileProjects {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Projects");
-  const back = h("a", { class: "mobile-back", href: routeHref("more") }, "Back to More");
+  const head = screenHead({ title: "Projects", back: { to: "More", href: routeHref("more") } });
   const problem = h("p", { class: "banner", role: "alert", hidden: true });
   const loading = skeleton(3, "Loading the projects");
   const empty = emptyState({ icon: "projects", title: "No projects yet.", body: "Add a repository or a folder on the Remote." });
   const list = h("ul", { class: "work-list" });
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), problem, loading, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head.node, problem, loading, empty, list);
   let shown = "";
   let saving = "";
 

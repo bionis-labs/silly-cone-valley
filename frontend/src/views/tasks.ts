@@ -21,7 +21,8 @@ import { createPersonaStrip } from "./personastrip.ts";
 import { startedText } from "../personadrop.ts";
 import { kindChip, taskFailure } from "./shared.ts";
 import { createTaskForm } from "./taskforms.ts";
-import { emptyState, pageHead, sectionHead, showHeadNumbers, titleWithCount, toast } from "./ui.ts";
+import { pageHead } from "./pagehead.ts";
+import { emptyState, sectionHead, titleWithCount, toast } from "./ui.ts";
 
 const factChips = (facts: (Fact | null)[]): HTMLElement[] => facts.flatMap((fact) => (fact === null ? [] : [chip(fact.text, fact.tone)]));
 
@@ -157,7 +158,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
   const problemLine = h("p", { class: "field-error", id: "board-problem", hidden: true });
   const noticeLine = h("p", { class: "hint", id: "board-notice", hidden: true });
   const toggle = h("button", { type: "button", class: "primary", id: "task-new", "aria-expanded": "false", "aria-controls": "task-form" }, "New task");
-  const head = pageHead({ title: "Tasks", actions: [toggle] });
+  const head = pageHead({ title: "Tasks", numbers: ["Needs you", "Working", "Checking", "Ready"], actions: [toggle] });
   const noProjects = h("p", { class: "hint", hidden: true }, "Add a project first, then give it tasks. ", h("a", { href: hrefOf.projects }, "Go to Projects"));
   const board = h("div", { class: "board" });
   const goalViewChoices = (["list", "board"] as const).map((value) => ({ value, input: h("input", { type: "radio", name: "goal-view", id: `goal-view-${value}` }) }));
@@ -555,7 +556,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     claimsText.textContent = claimsToggleLabelOf(store.board?.claims?.length ?? 0, store.board?.claims_too_many ?? false);
     renderClaims();
     const staged = groupByStage(store.tasks);
-    showHeadNumbers(head, [
+    head.showNumbers([
       { label: "Needs you", value: tasksNeedingYou(store.tasks).length },
       { label: "Working", value: staged.working.length },
       { label: "Checking", value: staged.checking.length },
@@ -668,7 +669,7 @@ export function mountTasks(host: HTMLElement, store: Store, prefs: PrefStore = s
     }
   }
 
-  host.append(head, noProjects, form, checkProblem, filterBar, summary, problemLine, noticeLine, claimsPanel, people.node, noMatch, noTasks, goalsSection.head, goalsBox, standaloneSection.head, board, drawer, menu.dialog, strip);
+  host.append(...head.nodes, noProjects, form, checkProblem, filterBar, summary, problemLine, noticeLine, claimsPanel, people.node, noMatch, noTasks, goalsSection.head, goalsBox, standaloneSection.head, board, drawer, menu.dialog, strip);
   board.addEventListener("click", drag.click);
   drawer.addEventListener("toggle", () => {
     applyLayout();

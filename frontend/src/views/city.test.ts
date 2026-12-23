@@ -1892,7 +1892,7 @@ async function party(sitesThen: unknown[] = [], { motionOff = false, earlier = f
     }, { open: 0, all: 0 }).all;
   };
   const middleOfSparks = () => (Math.min(...sparks()) + Math.max(...sparks())) / 2;
-  const files = () => (JSON.parse(town.host.find("dl")[0].dataset.shown!) as { value: number }[])[0].value;
+  const files = () => Number(town.host.find("dl")[0].find("dd")[0].find("span")[0].textContent);
   const change = async (next: Answer) => {
     workAnswer = next;
     pass(3100);

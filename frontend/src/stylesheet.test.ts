@@ -41,7 +41,7 @@ test("the check sees a second rule that changes a property of the first, and let
 
 test("the classes F9 added are used by the views that define them and by no other, and none is a name the app already used", () => {
   const sheet = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
-  const added = ["desk-editor", "desk-field", "desk-title-count", "desk-plate-row", "desk-plate", "desk-prop-list", "desk-head-name", "desk-job-title", "card-job-title", "row-job-title", "floor-details-title", "floor-details-props"];
+  const added = ["desk-editor", "desk-field", "desk-title-count", "desk-plate-row", "desk-plate", "desk-prop-list", "card-job-title", "row-job-title", "floor-details-title", "floor-details-props"];
   const rules = singleClassRules(sheet);
   for (const name of added) assert.equal((rules.get(`.${name}`) ?? []).length <= 1, true, `${name} is defined once`);
 });

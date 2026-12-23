@@ -98,9 +98,9 @@ test("rooms link to the room and decisions to the record", async () => {
 
 test("Save as page hands the whole document to the browser under the week's name and says so once", async () => {
   const { host, stop, saved } = open();
-  assert.equal(host.byId("wrap-save")!.hidden, true);
+  assert.equal(host.byId("wrap-save")!.disabled, true);
   await page.settle();
-  assert.equal(host.byId("wrap-save")!.hidden, false);
+  assert.equal(host.byId("wrap-save")!.disabled, false);
 
   host.byId("wrap-save")!.fire("click");
 
@@ -116,7 +116,7 @@ test("a failed read shows the engine's trouble with a Try again that reads again
   await page.settle();
 
   assert.ok(textOf(host).includes("The week could not be read"));
-  assert.equal(host.byId("wrap-save")!.hidden, true);
+  assert.equal(host.byId("wrap-save")!.disabled, true);
   const calls = page.calls.length;
   host.find("button").find((button) => button.textContent === "Try again")!.fire("click");
   await page.settle();

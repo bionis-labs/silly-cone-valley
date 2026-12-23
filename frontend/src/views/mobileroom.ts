@@ -6,6 +6,7 @@ import { canClose, canDecide, decideLabel, decideSendLabel, endingLine, overrule
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { roomFailure, statementNode } from "./roomstatement.ts";
+import { screenHead } from "./pagehead.ts";
 import { emptyState, sectionHead, skeleton, titleWithCount, toast } from "./ui.ts";
 
 export type MobileRoom = { node: HTMLElement; render: () => void; stop: () => void };
@@ -31,8 +32,8 @@ export function createMobileRoom(store: Store, id: string): MobileRoom {
   const postKey = onceKey();
   const decideKey = onceKey();
 
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "War room");
-  const back = h("a", { class: "mobile-back", href: routeHref("rooms") }, "Back to War rooms");
+  const head = screenHead({ title: "War room", back: { to: "War rooms", href: routeHref("rooms") } });
+  const heading = head.title;
   const chips = h("p", { class: "chips" });
   const why = h("p", { class: "mobile-note" });
   const ending = h("p", { class: "banner", hidden: true });
@@ -71,7 +72,7 @@ export function createMobileRoom(store: Store, id: string): MobileRoom {
   const postForm = h("form", { class: "mobile-part", "aria-label": "Post in the room" }, h("label", { class: "field-label", for: "room-post" }, "Your post"), postText, h("div", { class: "mobile-decide" }, postSend), postProblem);
 
   const body = h("div", { class: "mobile-goal-body", hidden: true }, chips, why, ending, status, people, links, problem, decision, buttons, closeBox, decideForm, facts, transcriptHead.head, quiet, transcript, postForm);
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), loading, gone, body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, loading, gone, body);
   for (const form of [postForm, decideForm]) form.addEventListener("submit", (event) => event.preventDefault());
 
   const show = (target: HTMLElement, text: string) => {

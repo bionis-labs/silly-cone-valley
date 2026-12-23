@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { h } from "../dom.ts";
 import { installPage } from "../testing/pageenv.ts";
 import type { TestElement } from "../testing/testdom.ts";
-import { alertBox, emptyState, moreActions, pageHead, pixelDigits, pixelIcon, sectionHead, showCount, showHeadNumbers, skeleton, stepper, titleWithCount, toast } from "./ui.ts";
+import { alertBox, emptyState, moreActions, pixelDigits, pixelIcon, sectionHead, showCount, skeleton, stepper, titleWithCount, toast } from "./ui.ts";
 
 const page = installPage();
 
@@ -43,17 +43,6 @@ test("the first number a count shows does not tick, so a page load is still", ()
   assert.equal(count.dataset.tick, undefined);
 });
 
-test("a page head has one focusable h1, an optional purpose, numbers as a description list and actions", () => {
-  const head = asTest(pageHead({ title: "Inbox", purpose: "What needs you.", numbers: [{ label: "Waiting", value: 2 }], actions: [h("button", { type: "button" }, "Refresh")] }));
-  assert.equal(head.tag, "header");
-  assert.deepEqual(head.find("h1").map((node) => [node.textContent, node.getAttribute("tabindex")]), [["Inbox", "-1"]]);
-  assert.equal(head.find("p")[0].textContent, "What needs you.");
-  assert.deepEqual(head.find("dt").map((node) => node.textContent), ["Waiting"]);
-  assert.equal(head.find("dd")[0].textContent, "2");
-  assert.equal(head.find("button")[0].textContent, "Refresh");
-  assert.deepEqual(asTest(pageHead({ title: "Bare" })).find("p"), []);
-});
-
 test("a stepper is an ordered list that marks the current step and says which are done", () => {
   const steps = asTest(stepper("Setup steps", [{ label: "Welcome", state: "done" }, { label: "Add a project", state: "current" }, { label: "You are set", state: "next" }]));
   assert.equal(steps.tag, "ol");
@@ -89,19 +78,6 @@ test("a section heading reads its count in words and draws it in pixels, and red
   titleWithCount(heading, "Requests from Claude Code", 0);
   assert.equal(node.textContent, "Requests from Claude Code");
   assert.equal(node.find("svg").length, 0);
-});
-
-test("the numbers of a page head change in place and hide when there are none", () => {
-  const head = pageHead({ title: "Inbox", numbers: [{ label: "Waiting", value: 1 }] });
-  showHeadNumbers(head, [{ label: "Waiting", value: 4 }]);
-  const list = asTest(head).find("dl")[0];
-  assert.equal(list.find("dd")[0].textContent, "4");
-  assert.equal(list.hidden, false);
-  assert.equal(list.find("dd")[0].getAttribute("data-tick"), null, "the first numbers a page shows do not tick");
-  showHeadNumbers(head, [{ label: "Waiting", value: 5 }, { label: "Done", value: 2 }]);
-  assert.deepEqual(list.find("dd").map((dd) => dd.getAttribute("data-tick")), ["", null], "only the number that changed ticks");
-  showHeadNumbers(head, []);
-  assert.equal(list.hidden, true);
 });
 
 const shelf = () => {

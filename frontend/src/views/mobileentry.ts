@@ -15,16 +15,17 @@ import { changesControl } from "./changescontrol.ts";
 import { historyNode } from "./revisionhistory.ts";
 import { alertBox, emptyState, skeleton, toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
+import { screenHead } from "./pagehead.ts";
 
 export type MobileEntry = { node: HTMLElement; render: () => void; stop: () => void };
 
 type Outcome = "loading" | "failed" | "notfound" | "ok";
 
 export function createMobileEntry(store: Store, id: string, load: (id: string) => Promise<KnowledgeDetail> = fetchKnowledgeEntry): MobileEntry {
-  const heading = h("h1", { id: "mobile-title", tabindex: -1 }, "Entry");
-  const back = h("a", { class: "mobile-back", href: routeHref("knowledge") }, "Back to Knowledge");
+  const head = screenHead({ title: "Entry", back: { to: "Knowledge", href: routeHref("knowledge") } });
+  const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, skeleton(3, "Loading the entry"));
-  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, h("div", { class: "mobile-talk-head" }, back, heading), body);
+  const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
   const reasonInput = h("input", { id: "knowledge-retire-reason", type: "text", autocomplete: "off", "aria-label": "Why (optional, one line)" }) as HTMLInputElement;
 
   const loads = new Latest();
