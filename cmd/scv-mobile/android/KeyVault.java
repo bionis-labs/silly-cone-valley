@@ -26,6 +26,7 @@ import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
@@ -64,6 +65,7 @@ public class KeyVault {
     private static final String SWITCH_FRAGMENT = "#switch=";
     private static final String SWITCH_NAME = "&name=";
     private static final String PUSH_BRIDGE = "ScvPush";
+    private static final String BARS_BRIDGE = "scvBars";
 
     private static volatile boolean engineShown;
     private static volatile String engineHost = "";
@@ -84,6 +86,7 @@ public class KeyVault {
     private boolean prompting;
     private long unlockedAt = -1;
     private long leftAt = -1;
+    private Boolean pageLight;
 
     private KeyVault(FragmentActivity activity, WebView webView, WailsBridge bridge) {
         this.activity = activity;
@@ -111,25 +114,33 @@ public class KeyVault {
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backToApp);
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backWhileLocked);
         nativeInit(vault);
-        followSystemBars(activity);
+        vault.followSystemBars();
         vault.guardTheApp();
     }
 
-    private static void followSystemBars(FragmentActivity activity) {
+    private void followSystemBars() {
         activity.registerComponentCallbacks(new ComponentCallbacks() {
             @Override
             public void onConfigurationChanged(Configuration config) {
-                boolean night = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-                WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView())
-                        .setAppearanceLightStatusBars(!night);
-                WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView())
-                        .setAppearanceLightNavigationBars(!night);
+                tintBars(isNight(config));
             }
 
             @Override
             public void onLowMemory() {
             }
         });
+    }
+
+    private void tintBars(boolean night) {
+        boolean pageOnTop = engineShown && !isLocked() && reconnectCover == null;
+        boolean light = pageOnTop && pageLight != null ? pageLight : !night;
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(light);
+        bars.setAppearanceLightNavigationBars(light);
+    }
+
+    private boolean isLocked() {
+        return lockScreen != null && lockScreen.getVisibility() == View.VISIBLE;
     }
 
     public static boolean engineShown() {
@@ -246,11 +257,12 @@ public class KeyVault {
 
     private void showReconnectCover(String text) {
         coverPending = null;
-        if (lockScreen != null && lockScreen.getVisibility() == View.VISIBLE) {
+        if (isLocked()) {
             return;
         }
         reconnectCover = LockScreen.connecting(activity, isNight(), text);
         activity.addContentView(reconnectCover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        tintBars(isNight());
     }
 
     private void hideReconnectCover() {
@@ -261,11 +273,16 @@ public class KeyVault {
         if (reconnectCover != null) {
             ((ViewGroup) reconnectCover.getParent()).removeView(reconnectCover);
             reconnectCover = null;
+            tintBars(isNight());
         }
     }
 
     private boolean isNight() {
-        return (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        return isNight(activity.getResources().getConfiguration());
+    }
+
+    private static boolean isNight(Configuration config) {
+        return (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
     private void load(String url, boolean bridges) {
@@ -275,14 +292,18 @@ public class KeyVault {
                 webView.addJavascriptInterface(new WailsJSBridge(bridge, webView), "wails");
                 webView.removeJavascriptInterface(REMOTES_BRIDGE);
                 webView.removeJavascriptInterface(PUSH_BRIDGE);
+                webView.removeJavascriptInterface(BARS_BRIDGE);
             } else {
                 webView.removeJavascriptInterface("wails");
                 webView.addJavascriptInterface(new RemotePicker(), REMOTES_BRIDGE);
                 webView.addJavascriptInterface(new PushTarget.Bridge(activity), PUSH_BRIDGE);
+                webView.addJavascriptInterface(new PageBars(), BARS_BRIDGE);
             }
             engineShown = !bridges;
             engineHost = bridges ? "" : String.valueOf(Uri.parse(url).getHost());
             backToApp.setEnabled(!bridges);
+            pageLight = null;
+            tintBars(isNight());
             webView.loadUrl(url);
         });
     }
@@ -294,9 +315,18 @@ public class KeyVault {
         }
     }
 
+    private final class PageBars {
+        @JavascriptInterface
+        public void light(boolean on) {
+            activity.runOnUiThread(() -> {
+                pageLight = on;
+                tintBars(isNight());
+            });
+        }
+    }
+
     private void chooseRemote() {
-        boolean locked = lockScreen != null && lockScreen.getVisibility() == View.VISIBLE;
-        if (!engineShown || locked || remotes.length() < 2) {
+        if (!engineShown || isLocked() || remotes.length() < 2) {
             return;
         }
         try {
@@ -443,6 +473,7 @@ public class KeyVault {
         }
         lockScreen = LockScreen.build(activity, isNight(), NAME, UNLOCK, v -> askFingerprint());
         activity.addContentView(lockScreen, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        tintBars(isNight());
         webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         backWhileLocked.setEnabled(true);
     }
@@ -460,6 +491,7 @@ public class KeyVault {
                         unlockedAt = SystemClock.elapsedRealtime();
                         leftAt = -1;
                         lockScreen.setVisibility(View.GONE);
+                        tintBars(isNight());
                         webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                         backWhileLocked.setEnabled(false);
                     }

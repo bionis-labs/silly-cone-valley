@@ -123,10 +123,11 @@ func TestTheGoSideCallsOnlyMethodsTheJavaVaultHas(t *testing.T) {
 	}
 }
 
-func TestTheRemotePickerIsOnlyAskedToOpenAndNeverHandedPageText(t *testing.T) {
+func TestTheVaultsPageBridgesTakeNoTextFromThePage(t *testing.T) {
 	t.Parallel()
 	java := read(t, "android/KeyVault.java")
 	bridge := regexp.MustCompile(`@JavascriptInterface\s+public (\w+) (\w+)\(([^)]*)\)`).FindAllStringSubmatch(java, -1)
-	require.Len(t, bridge, 1)
+	require.Len(t, bridge, 2)
 	require.Equal(t, []string{"void", "pick", ""}, bridge[0][1:])
+	require.Equal(t, []string{"void", "light", "boolean on"}, bridge[1][1:])
 }

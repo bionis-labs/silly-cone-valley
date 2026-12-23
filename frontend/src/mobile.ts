@@ -4,6 +4,7 @@ import { startConnection } from "./connection.ts";
 import { installShareReceiver } from "./incoming.ts";
 import { startRemoteLook } from "./mobilelook.ts";
 import { routeHref } from "./mobilemodel.ts";
+import { startPhoneBars, type BarsWindow } from "./phonebars.ts";
 import { sitePrefs, startPrefs } from "./prefs.ts";
 import { startPushSync, type PushWindow } from "./pushsync.ts";
 import { Store } from "./store.ts";
@@ -14,6 +15,7 @@ installShareReceiver(window, () => {
   window.location.hash = routeHref("incoming");
 });
 startPrefs();
+startPhoneBars(window as BarsWindow, sitePrefs, window.matchMedia("(prefers-color-scheme: dark)"));
 startMotion(document, browserMotion());
 
 const store = new Store();
