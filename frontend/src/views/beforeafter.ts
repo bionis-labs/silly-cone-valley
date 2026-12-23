@@ -117,7 +117,7 @@ export function keepSliders(optionsOf: (share: Share) => PairOptions): Sliders {
 }
 
 export function holdBelow(block: HTMLElement, change: () => void, opening = false) {
-  if (opening && window.scrollY === 0) return change();
+  if (opening && window.scrollY <= 0) return change();
   const stood = !block.hidden;
   const row = block.nextElementSibling;
   const before = row?.getBoundingClientRect();

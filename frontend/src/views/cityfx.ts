@@ -1,14 +1,17 @@
 import { project, unproject, type CityLayout } from "../citycamera.ts";
 import { drawDust, drawShell, drawVeil, dustBounds, dustRoom, shellCost } from "../cityfxdraw.ts";
 import { pathOf, type Building, type City } from "../citymodel.ts";
-import { shapeOf } from "../cityshape.ts";
+import { hash32, mixed, shapeOf } from "../cityshape.ts";
 import { DUST_MS } from "../citysites.ts";
 import { announce, h } from "../dom.ts";
-import { admit, burstsAt, effectText, MOST_BURSTS, shipRuns, SHIP_MS, type Burst, type EffectMark, type Spot } from "../floorcelebrate.ts";
+import { admit, effectText, SHELL_MS, shipRuns, SHIP_MS, type Burst, type EffectMark, type Spot } from "../floorcelebrate.ts";
 import type { Store } from "../store.ts";
 
 const LINE_MS = 8000;
 const SINK_PART = 0.8;
+export const MOST_BURSTS = 12;
+const LAUNCHES = [0, 550, 1050, 1500, 1880, 2240, 2580, 2920, 2920, 3260, 3260, 3600, 3600];
+const SHELL_COLOURS = 6;
 
 type Ship = Extract<EffectMark, { kind: "ship" }>;
 type Topped = { path: string; start: number | null };
@@ -17,6 +20,18 @@ type Standing = { on: City; topped: { entry: Topped; id: number }[]; fallers: nu
 export type Hide = (building: Building, bounds: [number, number, number, number]) => number;
 
 export type CityEffectsEnv = { store: Store; projectId: string; playable(): boolean; wake(): void };
+
+export function burstsAt(marks: readonly Spot[], id: string, ms: number): Burst[] {
+  if (marks.length === 0 || ms < 0 || ms >= SHIP_MS) return [];
+  const over = marks.slice(0, MOST_BURSTS);
+  const seed = hash32(id);
+  return LAUNCHES.flatMap((launch, i): Burst[] => {
+    const age = ms - launch;
+    if (age < 0 || age >= SHELL_MS) return [];
+    const { x, y, z } = over[(seed + i) % over.length];
+    return [{ x, y, z, age, colour: (seed + i) % SHELL_COLOURS, seed: mixed(seed + i) }];
+  });
+}
 
 export function cityEffects({ store, projectId, playable, wake }: CityEffectsEnv) {
   const line = h("p", { class: "city-line", hidden: true });

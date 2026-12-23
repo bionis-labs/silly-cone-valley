@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { fitCamera, layoutOf } from "./citycamera.ts";
 import { drawDust, drawShell, drawVeil, DUST_COLOURS, dustRoom, MOST_PARTICLES, shellCost, SPARK_COLOURS, VEILS } from "./cityfxdraw.ts";
 import { layoutCity } from "./citymodel.ts";
-import { burstsAt, SHIP_MS } from "./floorcelebrate.ts";
+import { SHIP_MS } from "./floorcelebrate.ts";
+import { burstsAt } from "./views/cityfx.ts";
 
 const city = layoutCity({ project: "p", name: "t", days: 90, scanned_at: "", roots: [{ id: "repo", kind: "folder", path: "repo", branch: "", truncated: false, files: [["a.go", 9000, 0]] }] });
 const layout = layoutOf(city, 1200, 800, fitCamera(city));

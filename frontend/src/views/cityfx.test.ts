@@ -5,10 +5,11 @@ import { fitCamera, layoutOf, project } from "../citycamera.ts";
 import { layoutCity, pathOf, type Building, type City } from "../citymodel.ts";
 import { shapeOf } from "../cityshape.ts";
 import { lighten } from "../colour.ts";
+import { SHELL_MS, SHIP_MS } from "../floorcelebrate.ts";
 import type { Site } from "../citysites.ts";
 import type { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
-import { cityEffects } from "./cityfx.ts";
+import { burstsAt, cityEffects, MOST_BURSTS } from "./cityfx.ts";
 import { SPARK_COLOURS } from "../cityfxdraw.ts";
 
 installPage();
@@ -184,4 +185,39 @@ test("an effect whose building is gone before it is first painted is dropped", (
   performance.now = now;
   assert.equal(effects.playing(), false);
   effects.close();
+});
+
+const roofs = (count: number) => Array.from({ length: count }, (_, i) => ({ x: i, y: i * 2, z: 5 }));
+const launches = (count: number, id: string) => {
+  const seen = new Map<number, { at: number; x: number }>();
+  for (let ms = 0; ms < SHIP_MS; ms += 1) for (const burst of burstsAt(roofs(count), id, ms)) if (!seen.has(burst.seed)) seen.set(burst.seed, { at: ms - burst.age, x: burst.x });
+  return [...seen.values()];
+};
+
+test("fireworks are the same for the same event, differ between events and are over at five seconds", () => {
+  assert.deepEqual(burstsAt(roofs(5), "goal.shipped#7", 1234), burstsAt(roofs(5), "goal.shipped#7", 1234));
+  assert.notDeepEqual(burstsAt(roofs(5), "goal.shipped#7", 1234), burstsAt(roofs(5), "goal.shipped#8", 1234));
+  assert.ok(burstsAt(roofs(5), "goal.shipped#7", 1234).length > 0);
+  assert.deepEqual(burstsAt(roofs(5), "goal.shipped#7", SHIP_MS), []);
+  assert.deepEqual(burstsAt(roofs(5), "goal.shipped#7", -1), []);
+  assert.deepEqual(burstsAt([], "goal.shipped#7", 100), []);
+});
+
+test("shells cover every building up to twelve, never flash more than three times a second, and all finish in time", () => {
+  for (const count of [1, 5, 12, 30]) {
+    const shells = launches(count, "goal.shipped#7");
+    assert.equal(new Set(shells.map((shell) => shell.x)).size, Math.min(count, MOST_BURSTS), `${count}`);
+    const flashes = [...new Set(shells.map((shell) => shell.at))].sort((a, b) => a - b);
+    for (let i = 3; i < flashes.length; i++) assert.ok(flashes[i] - flashes[i - 3] > 1000, `${count}: four flashes within a second at ${flashes[i]}`);
+    assert.ok(flashes[0] === 0 && flashes.at(-1)! + SHELL_MS === SHIP_MS, `${count}: ${flashes}`);
+  }
+});
+
+test("usually three to five shells are in the air, and the last second is the fullest", () => {
+  const inAir = (ms: number) => burstsAt(roofs(12), "goal.shipped#7", ms).length;
+  const times = Array.from({ length: 220 }, (_, i) => 1000 + i * 10);
+  assert.ok(times.filter((ms) => inAir(ms) >= 3 && inAir(ms) <= 5).length > times.length * 0.75);
+  const early = Math.max(...Array.from({ length: 300 }, (_, i) => inAir(i * 10)));
+  const late = Math.max(...Array.from({ length: 100 }, (_, i) => inAir(3600 + i * 10)));
+  assert.ok(late > early && late >= 6, `${early} ${late}`);
 });

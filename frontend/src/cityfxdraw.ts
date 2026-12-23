@@ -3,7 +3,7 @@ import { GROUND, SQUASH_RATIO, type Building } from "./citymodel.ts";
 import { bodyTop, hash32, mixed } from "./cityshape.ts";
 import { eased } from "./citymove.ts";
 import type { Moment } from "./citysites.ts";
-import { darken, lighten } from "./colour.ts";
+import { clamp, darken, lighten } from "./colour.ts";
 import { SHELL_MS, SHIP_MS, type Burst } from "./floorcelebrate.ts";
 import { COLOURS } from "./floorconfetti.ts";
 
@@ -148,7 +148,6 @@ export function drawVeil(ctx: CanvasRenderingContext2D, width: number, height: n
 
 const sizeOf = (seed: number): number => 0.65 + share(seed, 0, 8) * 0.5;
 const sparksOf = (seed: number): number => (sizeOf(seed) >= 0.9 ? SPARKS_BIG : SPARKS_SMALL);
-const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
 
 export const shellCost = ({ age, seed }: Burst): number => (age < RISE_MS ? TRAIL : sparksOf(seed) * TAIL.length + (age < RISE_MS + LINGER_MS ? TRAIL : 0));
 

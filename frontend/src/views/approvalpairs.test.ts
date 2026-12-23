@@ -349,6 +349,16 @@ for (const place of places) {
         assert.deepEqual(scrolls, []);
       }));
 
+    test(`${place.name}: a page pulled past its top counts as at its top`, () =>
+      during(shares(), undefined, ({ host }) => {
+        const top = placedRow(host, 200);
+        const from = top();
+        scrollTo(-40);
+        loadPictures(cardOf(host)!);
+        assert.notEqual(top(), from);
+        assert.deepEqual(scrolls, []);
+      }));
+
     test(`${place.name}: once the reader has scrolled, those pictures hold the push buttons`, () =>
       during(shares(), undefined, ({ host }) => {
         const top = placedRow(host, 200);

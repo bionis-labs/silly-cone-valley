@@ -1,4 +1,3 @@
-import { hash32, mixed } from "./cityshape.ts";
 import type { AnyEvent } from "./events.ts";
 import { DRILL_NOTE } from "./floordrill.ts";
 import { shownName } from "./floordoing.ts";
@@ -13,9 +12,6 @@ export const MAX_MARKS = 16;
 export const MAX_SIRENS = 3;
 export const NAME_LIMIT = 40;
 export const SHELL_MS = 1400;
-export const MOST_BURSTS = 12;
-const LAUNCHES = [0, 550, 1050, 1500, 1880, 2240, 2580, 2920, 2920, 3260, 3260, 3600, 3600];
-const SHELL_COLOURS = 6;
 
 export type EffectMark =
   | { kind: "ship"; id: string; at: number; what: "goal" | "task"; name: string; goalId: string; taskId: string }
@@ -93,18 +89,6 @@ export function shipRuns(marks: readonly EffectMark[]): ShipRun[] {
 
 export type Spot = { x: number; y: number; z: number };
 export type Burst = Spot & { age: number; colour: number; seed: number };
-
-export function burstsAt(marks: readonly Spot[], id: string, ms: number): Burst[] {
-  if (marks.length === 0 || ms < 0 || ms >= SHIP_MS) return [];
-  const over = marks.slice(0, MOST_BURSTS);
-  const seed = hash32(id);
-  return LAUNCHES.flatMap((launch, i): Burst[] => {
-    const age = ms - launch;
-    if (age < 0 || age >= SHELL_MS) return [];
-    const { x, y, z } = over[(seed + i) % over.length];
-    return [{ x, y, z, age, colour: (seed + i) % SHELL_COLOURS, seed: mixed(seed + i) }];
-  });
-}
 
 export type Show = {
   ship: { id: string; age: number } | null;

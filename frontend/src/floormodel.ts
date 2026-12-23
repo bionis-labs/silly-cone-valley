@@ -75,7 +75,7 @@ export type FloorInput = {
 type Cone = { task: TaskRef; reason: string };
 type Pending = { need: Need; frozen: Cone | null };
 
-export const reviewerOf = <T extends { role: string }>(roster: readonly T[]): T | undefined => roster.find((persona) => persona.role === "reviewer");
+const reviewerOf = <T extends { role: string }>(roster: readonly T[]): T | undefined => roster.find((persona) => persona.role === "reviewer");
 
 const order: StateKind[] = ["needs_you", "coned_off", "working", "in_war_room", "done", "in_review", "away", "idle"];
 

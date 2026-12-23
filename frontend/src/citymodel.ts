@@ -14,11 +14,11 @@ export type RootInfo = { id: string; kind: "repository" | "folder"; path: string
 export type Lotless = Pick<Building, "root" | "path" | "sites" | "unbuilt">;
 export type City = { lotless: Lotless[]; name: string; days: number; world: { w: number; d: number }; roots: RootInfo[]; districts: District[]; buildings: Building[]; tallest: number; bare?: true };
 
-export const AREA_PER_WEIGHT = 30;
+const AREA_PER_WEIGHT = 30;
 export const GROUND = 1;
 export const MARGIN = 3;
 export const SLAB_DEPTH = 4;
-export const CROWN_ROOM = 4;
+const CROWN_ROOM = 4;
 
 const LONE_SHARE = 0.6;
 const LEAST_SHARE = 0.25;

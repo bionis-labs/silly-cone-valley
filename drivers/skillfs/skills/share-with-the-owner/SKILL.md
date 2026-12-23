@@ -32,7 +32,7 @@ A pair helps when the change shows on a screen. It is your choice, and no task o
 ## What the owner sees
 
 - An image or SVG: shown in the conversation.
-- A before and after pair: one picture with a handle, in the chat. From a task it is also on the task page, and the first pair of the newest share that has one is on the approval card.
+- A before and after pair: in the chat, one picture with a handle, or the two pictures together when their shapes differ. From a task it is also on the task page, and the first pair of the newest share that has one is on the approval card.
 - Markdown and text: shown as text. A CSV or TSV: a table.
 - HTML: a live preview in a sandbox. Scripts, network requests and forms work. The page cannot reach the app, its storage or the engine, so do not build a page that calls the engine.
 - Anything else: a download.
