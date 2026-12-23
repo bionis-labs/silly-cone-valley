@@ -276,6 +276,9 @@ func takesNewWork(persona domain.Persona) error {
 	if _, waits := persona.HostSwap(); waits {
 		return fmt.Errorf("%w: %s becomes the host when they finish, so they take no new task. Cancel the swap to give them one", domain.ErrConflict, persona.Name())
 	}
+	if role, waits := persona.RoleChange(); waits {
+		return fmt.Errorf("%w: %s becomes %s when they finish, so they take no new task. Cancel the change to give them one", domain.ErrConflict, persona.Name(), role.Indefinite())
+	}
 	return nil
 }
 

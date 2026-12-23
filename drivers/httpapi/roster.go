@@ -27,6 +27,7 @@ type personaDTO struct {
 	Runtime     string          `json:"runtime"`
 	GoingHome   bool            `json:"going_home,omitzero"`
 	HostSwap    *hostSwapDTO    `json:"host_swap,omitzero"`
+	NextRole    string          `json:"next_role,omitempty"`
 	Suggestions []suggestionDTO `json:"suggestions,omitempty"`
 	Progress    *progressDTO    `json:"progress"`
 }
@@ -78,7 +79,7 @@ type modelDTO struct {
 }
 
 func dtoOf(p roster.PersonaView) personaDTO {
-	return personaDTO{ID: p.ID, Name: p.Name, Role: p.Role, Custom: p.Custom, Desk: deskRef(domain.DeskID(p.Desk)), Look: lookDTOOf(p.Look), JobTitle: p.JobTitle, DeskProps: p.DeskProps, OwnSetup: p.OwnSetup, Runtime: p.Runtime, GoingHome: p.GoingHome, HostSwap: hostSwapOf(p), Suggestions: suggestionsOf(p.Suggestions)}
+	return personaDTO{ID: p.ID, Name: p.Name, Role: p.Role, Custom: p.Custom, Desk: deskRef(domain.DeskID(p.Desk)), Look: lookDTOOf(p.Look), JobTitle: p.JobTitle, DeskProps: p.DeskProps, OwnSetup: p.OwnSetup, Runtime: p.Runtime, GoingHome: p.GoingHome, HostSwap: hostSwapOf(p), NextRole: p.NextRole, Suggestions: suggestionsOf(p.Suggestions)}
 }
 
 func suggestionsOf(waiting []domain.GoalSuggestion) []suggestionDTO {

@@ -13,7 +13,7 @@ import type { PairingWire } from "./pairingmodel.ts";
 import { bulkPayload, payloadOf, type BulkProgress, type BulkResult, type BulkReview, type BulkScope, type GlobalSkills, type SkillDetail, type SkillInfo, type SkillPersona, type SkillRequest, type SkillReview, type SkillsSnapshot } from "./skillsmodel.ts";
 import type { Look } from "./voxel.js";
 
-export type Persona = { id: string; name: string; role: string; custom?: boolean; desk?: string | null; look?: Look; title?: string; props?: string[]; own_setup?: boolean; runtime?: string; going_home?: boolean; host_swap?: { old_host_role: string }; suggestions?: GoalSuggestion[]; progress?: unknown };
+export type Persona = { id: string; name: string; role: string; custom?: boolean; desk?: string | null; look?: Look; title?: string; props?: string[]; own_setup?: boolean; runtime?: string; going_home?: boolean; host_swap?: { old_host_role: string }; next_role?: string; suggestions?: GoalSuggestion[]; progress?: unknown };
 export type ModelTier = "fast" | "deep";
 export type ModelSource = "persona" | "role" | "default";
 export type EffectiveModel = { effective: string; source: ModelSource; setting: string };
@@ -405,7 +405,7 @@ export async function fetchRunPage(runId: string, after: number): Promise<RunPag
 }
 
 type CommandType =
-  | "persona.rename" | "persona.add" | "persona.hire" | "persona.set_desk" | "persona.swap_desks" | "persona.dismiss" | "persona.cancel_pending" | "persona.make_host" | "persona.set_brief" | "persona.set_look" | "owner.set_look" | "persona.set_title" | "persona.set_props" | "persona.set_model" | "persona.set_memory" | "persona.set_setup" | "persona.set_chrome" | "persona.set_runtime" | "team.set_runtime" | "memory.accept" | "memory.reject" | "persona.new_conversation" | "thread.send" | "suggestion.accept" | "suggestion.dismiss"
+  | "persona.rename" | "persona.add" | "persona.hire" | "persona.set_desk" | "persona.swap_desks" | "persona.dismiss" | "persona.cancel_pending" | "persona.make_host" | "persona.set_role" | "persona.set_brief" | "persona.set_look" | "owner.set_look" | "persona.set_title" | "persona.set_props" | "persona.set_model" | "persona.set_memory" | "persona.set_setup" | "persona.set_chrome" | "persona.set_runtime" | "team.set_runtime" | "memory.accept" | "memory.reject" | "persona.new_conversation" | "thread.send" | "suggestion.accept" | "suggestion.dismiss"
   | "run.send" | "run.interrupt" | "run.stop" | "run.resume" | "approval.decide"
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
@@ -458,6 +458,8 @@ export const cancelPending = (personaId: string, key?: string) => command<Person
 
 
 export const makeHost = (personaId: string, oldHostRole: string, key?: string) => command<HostSwap>("persona.make_host", { persona_id: personaId, old_host_role: oldHostRole }, key);
+
+export const setPersonaRole = (personaId: string, role: string) => command<Persona>("persona.set_role", { persona_id: personaId, role });
 
 export const setPersonaBrief = (personaId: string, brief: string, key?: string) => command<PersonaDetail>("persona.set_brief", { persona_id: personaId, brief }, key);
 

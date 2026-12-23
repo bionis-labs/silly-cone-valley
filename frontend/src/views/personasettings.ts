@@ -1,4 +1,4 @@
-import { type ModelOption, fetchModels, fetchPersona, isSessionEnded, messageOf, setPersonaChrome, setPersonaMemory, setPersonaModel, setPersonaNoteProposals, setPersonaRuntime, setPersonaSetup, type ChromeChoice, type EngineSettings, type ModelChoice, type ModelTier, type Persona, type PersonaDetail } from "../api.ts";
+import { type ModelOption, fetchModels, fetchPersona, isSessionEnded, messageOf, setPersonaChrome, setPersonaMemory, setPersonaModel, setPersonaNoteProposals, setPersonaRole, setPersonaRuntime, setPersonaSetup, type ChromeChoice, type EngineSettings, type ModelChoice, type ModelTier, type Persona, type PersonaDetail } from "../api.ts";
 import { announce, bdi, h } from "../dom.ts";
 import {
   choiceOfModel,
@@ -20,7 +20,7 @@ import { leftWaitingNote, noProposalsCapability, pendingOf, proposalsSavedText, 
 import { hrefOf } from "../router.ts";
 import { runtimeKinds, runtimeLabel } from "../runtimemodel.ts";
 import type { Store } from "../store.ts";
-import { planFailure } from "../teammodel.ts";
+import { addableRoles, changingRole, planFailure, roleChangedText, roleKeptText, roleWaitsText } from "../teammodel.ts";
 import { createPersonaSkills } from "./personaskills.ts";
 import { toast } from "./ui.ts";
 
@@ -136,6 +136,10 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   const setupProblem = h("p", { class: "field-error", id: "settings-setup-problem", role: "alert", hidden: true });
   const claudeSetup = group("settings-setup-group", "Claude setup", h("div", { class: "switch-row" }, setup, setupText), setupBlock, setupProblem, setupStatus);
 
+  const role = h("select", { id: "settings-role" }, ...addableRoles.map((choice) => h("option", { value: choice.value }, choice.label))) as HTMLSelectElement;
+  const roleProblem = h("p", { class: "field-error", id: "settings-role-problem", role: "alert", hidden: true });
+  const roleGroup = group("settings-role-group", "Role", h("div", { class: "field" }, h("label", { class: "field-label", for: "settings-role" }, "Role"), role), roleProblem);
+
   const runtime = h("select", { id: "settings-runtime", "aria-describedby": "settings-runtime-block" }, ...runtimeKinds.map((kind) => h("option", { value: kind }, runtimeLabel(kind)))) as HTMLSelectElement;
   const runtimeBlock = h("p", { class: "hint", id: "settings-runtime-block", hidden: true }, "Changing the runtime is not available.");
   const runtimeProblem = h("p", { class: "field-error", id: "settings-runtime-problem", role: "alert", hidden: true });
@@ -148,7 +152,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
 
   const skills = createPersonaSkills(store, personaId, onEnded);
 
-  const body = h("div", { class: "settings-body", hidden: true }, runtimeGroup.node, claudeSetup.node, chromeGroup.node, model.node, memory.node);
+  const body = h("div", { class: "settings-body", hidden: true }, roleGroup.node, runtimeGroup.node, claudeSetup.node, chromeGroup.node, model.node, memory.node);
   const node = h("div", { class: "persona-settings" }, loading, loadProblem, h("div", { class: "actions" }, retry), body, skills.node);
 
   const name = () => persona?.name ?? personaId;
@@ -212,6 +216,12 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     setupBlock.hidden = allowed;
   }
 
+  function paintRole() {
+    roleGroup.node.hidden = persona === null || persona.role === "host";
+    role.value = persona?.next_role ?? persona?.role ?? "";
+    role.disabled = busy || !store.can("persona.set_role");
+  }
+
   function paintRuntime() {
     if (detail === null) return;
     const allowed = store.can("persona.set_runtime");
@@ -231,6 +241,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
   }
 
   function paint() {
+    paintRole();
     paintRuntime();
     paintSetup();
     paintChrome();
@@ -314,6 +325,32 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
       else tier.value = choiceOfModel(detail.model_tier, detail.model_name);
     }
     settle(focus);
+  }
+
+  async function saveRole() {
+    if (busy || persona === null) return;
+    const wanted = role.value;
+    const before = persona;
+    busy = true;
+    roleProblem.hidden = true;
+    role.disabled = true;
+    try {
+      const saved = await setPersonaRole(personaId, wanted);
+      if (closed) return;
+      const known = store.personaOf(personaId) ?? before;
+      const told = before.next_role === saved.role && known.role === saved.role;
+      persona = changingRole({ ...known, role: saved.role }, saved.next_role ?? null);
+      store.upsertPersona(persona);
+      if (saved.next_role !== undefined) toast(roleWaitsText(name(), saved.next_role));
+      else if (saved.role === before.role) toast(roleKeptText(name(), saved.role));
+      else if (!told) toast(roleChangedText(name(), saved.role));
+    } catch (error) {
+      if (closed) return;
+      if (isSessionEnded(error)) return onEnded(error);
+      roleProblem.textContent = planFailure(error, messageOf);
+      roleProblem.hidden = false;
+    }
+    settle(role);
   }
 
   async function saveRuntime() {
@@ -442,6 +479,7 @@ export function createPersonaSettings(store: Store, personaId: string, onEnded: 
     if (event.key === "Enter" && !tierSave.disabled) void saveTier();
   });
   setup.addEventListener("change", () => void saveSetup());
+  role.addEventListener("change", () => void saveRole());
   runtime.addEventListener("change", () => void saveRuntime());
   chrome.addEventListener("change", () => void saveChrome());
   notes.addEventListener("change", () => void saveNotes());

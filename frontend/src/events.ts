@@ -20,6 +20,8 @@ const shapes = {
   "persona.send_home_dropped": { persona_id: "string", reason: "string" },
   "persona.host_swap_pending": { persona_id: "string", old_host_role: "string" },
   "persona.host_swap_dropped": { persona_id: "string", reason: "string", note: "string" },
+  "persona.role_pending": { persona_id: "string", role: "string" },
+  "persona.role_dropped": { persona_id: "string", reason: "string" },
   "memory.proposed": { proposal_id: "string", persona_id: "string", run_id: "string", title: "string" },
   "memory.accepted": { proposal_id: "string", persona_id: "string", record_id: "string" },
   "memory.rejected": { proposal_id: "string", persona_id: "string", reason: "string" },

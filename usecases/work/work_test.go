@@ -320,6 +320,7 @@ func TestStart_RefusesSomeoneAChangeWaitsForAndLeavesTheTaskReady(t *testing.T) 
 	}{
 		{"going home", func(p domain.Persona) (domain.Persona, []domain.Event) { return p.WaitToGoHome(at) }, "Dinesh goes home when they finish, so they take no new task"},
 		{"waiting to be host", func(p domain.Persona) (domain.Persona, []domain.Event) { return p.WaitToHost(domain.RoleBuilder, at) }, "Dinesh becomes the host when they finish, so they take no new task. Cancel the swap to give them one"},
+		{"changing role", func(p domain.Persona) (domain.Persona, []domain.Event) { return p.WaitForRole(domain.RoleQA, at) }, "Dinesh becomes a QA engineer when they finish, so they take no new task. Cancel the change to give them one"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

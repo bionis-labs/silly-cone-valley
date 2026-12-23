@@ -147,6 +147,13 @@ func (s *Service) Settle(ctx context.Context) {
 	if incoming, pending := domain.PendingHostSwap(snap.Personas); pending {
 		s.settleSwap(ctx, snap, incoming)
 	}
+	for _, p := range snap.Personas {
+		if to, waits := p.RoleChange(); waits {
+			if _, _, err := s.tryRole(ctx, p, to); err != nil {
+				s.log.WarnContext(ctx, "roster: a role change that waits could not be made yet", "persona", p.ID().String(), "error", err)
+			}
+		}
+	}
 	for _, id := range leaving {
 		snap, err := s.repo.Snapshot(ctx)
 		if err != nil {

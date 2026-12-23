@@ -125,6 +125,7 @@ type Persona struct {
 	runtime      RuntimeKind
 	goingHome    bool
 	hostSwap     Role
+	roleChange   Role
 }
 
 type MessageID string
@@ -206,10 +207,11 @@ func (p Persona) GoHome(at time.Time) (Persona, []Event) {
 		return p, nil
 	}
 	p, dropped := p.DropHostSwap(DropSentHome, "", at)
+	p, kept := p.DropRoleChange(DropSentHome, at)
 	p.goingHome = false
 	p.dismissedAt = at.UTC()
 	p.desk = ""
-	return p, append(dropped, PersonaDismissed{PersonaID: p.id, At: at})
+	return p, append(append(dropped, kept...), PersonaDismissed{PersonaID: p.id, At: at})
 }
 
 func (p Persona) Rehire(at time.Time) (Persona, []Event) {
@@ -230,6 +232,7 @@ func (p Persona) ChangeRole(to Role, at time.Time) (Persona, []Event) {
 	}
 	from := p.role
 	p.role = to
+	p.roleChange = ""
 	if to == RoleHost {
 		p.hostSwap = ""
 	}

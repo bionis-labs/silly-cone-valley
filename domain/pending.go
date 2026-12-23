@@ -71,14 +71,15 @@ func (p Persona) GoingHome() bool { return p.goingHome }
 
 func (p Persona) HostSwap() (Role, bool) { return p.hostSwap, p.hostSwap != "" }
 
-func (p Persona) ChangeWaits() bool { return p.goingHome || p.hostSwap != "" }
+func (p Persona) ChangeWaits() bool { return p.goingHome || p.hostSwap != "" || p.roleChange != "" }
 
 func (p Persona) WaitToGoHome(at time.Time) (Persona, []Event) {
 	if p.goingHome || p.Dismissed() {
 		return p, nil
 	}
+	p, dropped := p.DropRoleChange(DropSentHome, at)
 	p.goingHome = true
-	return p, []Event{PersonaSendHomePending{PersonaID: p.id, At: at}}
+	return p, append(dropped, PersonaSendHomePending{PersonaID: p.id, At: at})
 }
 
 func (p Persona) StayOnFloor(reason DropReason, at time.Time) (Persona, []Event) {
@@ -93,8 +94,9 @@ func (p Persona) WaitToHost(oldHostRole Role, at time.Time) (Persona, []Event) {
 	if p.hostSwap == oldHostRole || p.role == RoleHost || p.Dismissed() {
 		return p, nil
 	}
+	p, dropped := p.DropRoleChange(DropMadeHost, at)
 	p.hostSwap = oldHostRole
-	return p, []Event{PersonaHostSwapPending{PersonaID: p.id, OldHostRole: oldHostRole, At: at}}
+	return p, append(dropped, PersonaHostSwapPending{PersonaID: p.id, OldHostRole: oldHostRole, At: at})
 }
 
 func (p Persona) DropHostSwap(reason DropReason, note string, at time.Time) (Persona, []Event) {
@@ -114,7 +116,8 @@ func (p Persona) CancelPending(at time.Time) (Persona, []Event, error) {
 	}
 	p, kept := p.StayOnFloor(DropCancelled, at)
 	p, dropped := p.DropHostSwap(DropCancelled, "", at)
-	return p, append(kept, dropped...), nil
+	p, unchanged := p.DropRoleChange(DropCancelled, at)
+	return p, slices.Concat(kept, dropped, unchanged), nil
 }
 
 func PendingHostSwap(team []Persona) (Persona, bool) {

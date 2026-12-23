@@ -43,6 +43,7 @@ test("the pending line names the change, and its Cancel button's name starts wit
 
   assert.deepEqual(swap, { text: "Celeste takes over as host from Erlich once both are free.", cancel: "Cancel making Celeste the host", cancelled: "Celeste will not become the host." });
   assert.deepEqual(home, { text: "Dinesh goes home when their current work ends.", cancel: "Cancel sending Dinesh home", cancelled: "Dinesh stays on the floor." });
+  assert.deepEqual(pendingOf({ ...dinesh, next_role: "qa" }, roster), { text: "Dinesh becomes QA when their current work ends.", cancel: "Cancel making Dinesh QA", cancelled: "Dinesh stays Builder." });
   assert.equal(pendingOf(dinesh, roster), null);
   assert.equal(pendingOf({ ...celeste, host_swap: { old_host_role: "pm" } }, [dinesh])?.text, "Celeste becomes the host once the host is free.");
 });
@@ -81,6 +82,25 @@ test("the store keeps what waits from the events, clears a swap the moment it ap
   assert.equal("host_swap" in store.personaOf("celeste")!, false);
   assert.equal(store.personaOf("celeste")?.role, "host");
   assert.deepEqual(said, ["Celeste is now the host. Erlich is now PM."]);
+});
+
+test("the store keeps a role that waits, drops it when cancelled and says it once when it happens", () => {
+  const { store, said } = storeWith();
+
+  store.ingest(event("persona.role_pending", { persona_id: "dinesh", role: "qa" }));
+  assert.equal(store.personaOf("dinesh")?.next_role, "qa");
+  assert.equal(store.personaOf("dinesh")?.role, "builder");
+  store.ingest(event("persona.role_dropped", { persona_id: "dinesh", reason: "cancelled" }));
+  assert.equal("next_role" in store.personaOf("dinesh")!, false);
+  assert.deepEqual(said, []);
+
+  store.ingest(event("persona.role_pending", { persona_id: "dinesh", role: "ux" }));
+  store.ingest(event("persona.role_changed", { persona_id: "dinesh", from: "builder", to: "ux" }));
+  store.ingest(event("persona.role_changed", { persona_id: "celeste", from: "pm", to: "qa" }));
+
+  assert.equal(store.personaOf("dinesh")?.role, "ux");
+  assert.equal("next_role" in store.personaOf("dinesh")!, false);
+  assert.deepEqual(said, ["Dinesh is now UX."], "a change that never waited is said by the page that asked for it");
 });
 
 test("someone who waited to go home leaves the store when the engine sends them home, and that is said once", () => {

@@ -510,11 +510,11 @@ func tombstoneRoundTrip(t *testing.T, s Store) {
 }
 
 func pendingRoundTrip(t *testing.T, s Store) {
-	cast := team(t, 3)
+	cast := team(t, 4)
 	for _, p := range cast {
 		create(t, s, p)
 	}
-	leaving, incoming := cast[1].ID(), cast[2].ID()
+	leaving, incoming, changing := cast[1].ID(), cast[2].ID(), cast[3].ID()
 	_, err := s.UpdatePersonas(t.Context(), []domain.PersonaID{leaving, incoming}, func(rows []domain.Persona) ([]domain.Persona, []domain.Event, error) {
 		going, events := rows[0].WaitToGoHome(at)
 		hosting, more := rows[1].WaitToHost(domain.RoleBuilder, at)
@@ -547,7 +547,28 @@ func pendingRoundTrip(t *testing.T, s Store) {
 	require.Equal(t, kept, got)
 	snap, err = s.Snapshot(t.Context())
 	require.NoError(t, err)
-	require.EqualValues(t, 7, snap.AsOf, "three creations, two pending changes, a dismissal and a cancel")
+	require.EqualValues(t, 8, snap.AsOf, "four creations, two pending changes, a dismissal and a cancel")
+
+	waiting, err := s.UpdatePersona(t.Context(), changing, func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+		next, events := p.WaitForRole(domain.RoleQA, at)
+		return next, events, nil
+	})
+	require.NoError(t, err)
+	got, err = s.Get(t.Context(), changing)
+	require.NoError(t, err)
+	require.Equal(t, waiting, got)
+	role, pending = got.RoleChange()
+	require.True(t, pending)
+	require.Equal(t, domain.RoleQA, role)
+	changed, err := s.UpdatePersona(t.Context(), changing, func(p domain.Persona) (domain.Persona, []domain.Event, error) {
+		next, events := p.ChangeRole(domain.RoleQA, at)
+		return next, events, nil
+	})
+	require.NoError(t, err)
+	require.False(t, changed.ChangeWaits())
+	got, err = s.Get(t.Context(), changing)
+	require.NoError(t, err)
+	require.Equal(t, changed, got)
 }
 
 func seedTogether(t *testing.T, s Store) {

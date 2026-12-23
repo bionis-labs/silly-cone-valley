@@ -137,6 +137,7 @@ var accountCommands = map[string]commandSpec{
 	"persona.swap_desks":       spec(`{"a": "...", "b": "..."}`, bound((*Server).swapDesks)),
 	"persona.dismiss":          spec(`{"persona_id": "..."}`, bound((*Server).dismissPersona)),
 	"persona.make_host":        spec(`{"persona_id": "...", "old_host_role": "pm"}`, bound((*Server).makeHost)),
+	"persona.set_role":         spec(`{"persona_id": "...", "role": "builder"}`, bound((*Server).setRole)),
 	"persona.cancel_pending":   spec(`{"persona_id": "..."}`, bound((*Server).cancelPending)),
 	"persona.set_brief":        spec(`{"persona_id": "...", "brief": "..."}`, bound((*Server).setBrief)),
 	"persona.set_look":         spec(`{"persona_id": "...", "look": {"skin": "#rrggbb", "hair": "#rrggbb", "style": "...", "shirt": "#rrggbb"} or null}`, bound((*Server).setLook)),
@@ -342,6 +343,19 @@ func (s *Server) makeHost(ctx context.Context, p makeHostPayload) (any, error) {
 		return nil, err
 	}
 	return makeHostResult{NewHost: dtoOf(change.NewHost), OldHost: dtoOf(change.OldHost), WaitingFor: change.WaitingFor}, nil
+}
+
+type setRolePayload struct {
+	PersonaID string `json:"persona_id"`
+	Role      string `json:"role"`
+}
+
+func (s *Server) setRole(ctx context.Context, p setRolePayload) (any, error) {
+	view, err := s.opts.Roster.SetRole(ctx, p.PersonaID, p.Role)
+	if err != nil {
+		return nil, err
+	}
+	return dtoOf(view), nil
 }
 
 func (s *Server) cancelPending(ctx context.Context, p dismissPayload) (any, error) {

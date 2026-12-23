@@ -249,7 +249,7 @@ func TestPendingChanges_PropertyAnyInterleavingKeepsOneHostAndAtMostOneSwapWaiti
 		for step := range 60 {
 			id := ids[r.IntN(len(ids))]
 			appliedAtOnce := false
-			switch r.IntN(7) {
+			switch r.IntN(8) {
 			case 0:
 				change, err := svc.MakeHost(t.Context(), roster.MakeHostInput{PersonaID: id})
 				appliedAtOnce = err == nil && len(change.WaitingFor) == 0
@@ -268,6 +268,9 @@ func TestPendingChanges_PropertyAnyInterleavingKeepsOneHostAndAtMostOneSwapWaiti
 				kinds := []domain.Engagement{domain.EngagementNone, domain.EngagementInRoom, domain.EngagementModerating, domain.EngagementResumable, domain.EngagementAssigned, domain.EngagementBound}
 				activity.engaged[domain.PersonaID(id)] = kinds[r.IntN(len(kinds))]
 				activity.chatting[domain.PersonaID(id)] = r.IntN(2) == 0
+			case 7:
+				roles := []string{"builder", "qa", "pm", "architect"}
+				_, _ = svc.SetRole(t.Context(), id, roles[r.IntN(len(roles))])
 			}
 			snap, err := store.Snapshot(t.Context())
 			require.NoError(t, err)
@@ -278,14 +281,17 @@ func TestPendingChanges_PropertyAnyInterleavingKeepsOneHostAndAtMostOneSwapWaiti
 					waiting++
 					require.NotEqual(t, domain.RoleHost, p.Role(), "seed %d step %d", seed, step)
 				}
+				if _, changes := p.RoleChange(); changes {
+					_, hosts := p.HostSwap()
+					require.False(t, hosts || p.GoingHome() || p.Role() == domain.RoleHost, "seed %d step %d: a role change waits alone", seed, step)
+				}
 			}
 			require.LessOrEqual(t, waiting, 1, "seed %d step %d", seed, step)
 			if appliedAtOnce {
 				require.Zero(t, waiting, "seed %d step %d: a swap that happened at once replaces the one that waited", seed, step)
 			}
 			for _, p := range snap.Dismissed {
-				_, pending := p.HostSwap()
-				require.False(t, pending || p.GoingHome(), "seed %d step %d: %s is home and still waits", seed, step, p.ID())
+				require.False(t, p.ChangeWaits(), "seed %d step %d: %s is home and still waits", seed, step, p.ID())
 			}
 		}
 		clear(activity.live)
@@ -296,8 +302,7 @@ func TestPendingChanges_PropertyAnyInterleavingKeepsOneHostAndAtMostOneSwapWaiti
 		snap, err := store.Snapshot(t.Context())
 		require.NoError(t, err)
 		for _, p := range snap.Personas {
-			_, pending := p.HostSwap()
-			require.False(t, pending || p.GoingHome(), "seed %d: once everyone is free nothing waits, %s does", seed, p.ID())
+			require.False(t, p.ChangeWaits(), "seed %d: once everyone is free nothing waits, %s does", seed, p.ID())
 		}
 	}
 }

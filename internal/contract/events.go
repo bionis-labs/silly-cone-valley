@@ -117,6 +117,8 @@ func pendingSamples() []domain.Event {
 	return []domain.Event{
 		domain.PersonaSendHomePending{PersonaID: "dinesh", At: sampleAt},
 		domain.PersonaSendHomeDropped{PersonaID: "dinesh", Reason: domain.DropHired, At: sampleAt},
+		domain.PersonaRolePending{PersonaID: "erlich", Role: domain.RoleBuilder, At: sampleAt},
+		domain.PersonaRoleDropped{PersonaID: "erlich", Reason: domain.DropCancelled, At: sampleAt},
 		domain.PersonaHostSwapPending{PersonaID: "celeste", OldHostRole: domain.RoleBuilder, At: sampleAt},
 		domain.PersonaHostSwapDropped{PersonaID: "celeste", Reason: domain.DropRefused, Note: "Celeste is the only pm. Pick pm for Erlich, or add another pm first.", At: sampleAt},
 		domain.PersonaHostSwapDropped{PersonaID: "celeste", Reason: domain.DropCancelled, At: sampleAt},

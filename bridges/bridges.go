@@ -550,6 +550,7 @@ func (w *wiring) thread() error {
 		WithRooms(roomCards{rooms: b.Room, histories: store}).
 		WithAsks(askCards{store: store}).
 		WithShares(shareCards{store})
+	b.Roster.OnArrival(b.Thread.TeamChanged)
 	observers := runObservers{b.Work, b.Review, b.Goal, b.Schedule, b.Recheck, b.Thread, b.lede, b.Room, b.Toolbox}
 	launched := taskRuns{b.Work, b.Review, b.Goal, b.Room, chat}
 	b.Run.WithObserver(observers).WithTaskRuns(launched)

@@ -151,6 +151,16 @@ type personaSendHomeDroppedData struct {
 	Reason    string `json:"reason"`
 }
 
+type personaRolePendingData struct {
+	PersonaID string `json:"persona_id"`
+	Role      string `json:"role"`
+}
+
+type personaRoleDroppedData struct {
+	PersonaID string `json:"persona_id"`
+	Reason    string `json:"reason"`
+}
+
 type personaHostSwapPendingData struct {
 	PersonaID   string `json:"persona_id"`
 	OldHostRole string `json:"old_host_role"`
@@ -217,6 +227,10 @@ func personaEventData(event domain.Event) (any, bool) {
 		return personaSendHomePendingData{PersonaID: ev.PersonaID.String()}, true
 	case domain.PersonaSendHomeDropped:
 		return personaSendHomeDroppedData{PersonaID: ev.PersonaID.String(), Reason: ev.Reason.String()}, true
+	case domain.PersonaRolePending:
+		return personaRolePendingData{PersonaID: ev.PersonaID.String(), Role: ev.Role.String()}, true
+	case domain.PersonaRoleDropped:
+		return personaRoleDroppedData{PersonaID: ev.PersonaID.String(), Reason: ev.Reason.String()}, true
 	case domain.PersonaHostSwapPending:
 		return personaHostSwapPendingData{PersonaID: ev.PersonaID.String(), OldHostRole: ev.OldHostRole.String()}, true
 	case domain.PersonaHostSwapDropped:

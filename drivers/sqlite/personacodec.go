@@ -78,6 +78,16 @@ type personaSendHomeDroppedPayload struct {
 	Reason    string `json:"reason"`
 }
 
+type personaRolePendingPayload struct {
+	PersonaID string `json:"persona_id"`
+	Role      string `json:"role"`
+}
+
+type personaRoleDroppedPayload struct {
+	PersonaID string `json:"persona_id"`
+	Reason    string `json:"reason"`
+}
+
 type personaHostSwapPendingPayload struct {
 	PersonaID   string `json:"persona_id"`
 	OldHostRole string `json:"old_host_role"`
@@ -177,6 +187,10 @@ func encodePersonaEvent(e domain.Event) (any, bool) {
 		return personaSendHomePendingPayload{PersonaID: e.PersonaID.String()}, true
 	case domain.PersonaSendHomeDropped:
 		return personaSendHomeDroppedPayload{PersonaID: e.PersonaID.String(), Reason: e.Reason.String()}, true
+	case domain.PersonaRolePending:
+		return personaRolePendingPayload{PersonaID: e.PersonaID.String(), Role: e.Role.String()}, true
+	case domain.PersonaRoleDropped:
+		return personaRoleDroppedPayload{PersonaID: e.PersonaID.String(), Reason: e.Reason.String()}, true
 	case domain.PersonaHostSwapPending:
 		return personaHostSwapPendingPayload{PersonaID: e.PersonaID.String(), OldHostRole: e.OldHostRole.String()}, true
 	case domain.PersonaHostSwapDropped:
@@ -217,6 +231,8 @@ var personaDecoders = map[string]decoder{
 	"persona.runtime_set":       decodeRuntimeSet,
 	"persona.send_home_pending": decodeSendHomePending,
 	"persona.send_home_dropped": decodeSendHomeDropped,
+	"persona.role_pending":      decodeRolePending,
+	"persona.role_dropped":      decodeRoleDropped,
 	"persona.host_swap_pending": decodeHostSwapPending,
 	"persona.host_swap_dropped": decodeHostSwapDropped,
 	"persona.conversation_started": func(payload string, at time.Time) (domain.Event, error) {
@@ -456,6 +472,38 @@ func decodeSendHomeDropped(payload string, at time.Time) (domain.Event, error) {
 		return nil, err
 	}
 	return domain.PersonaSendHomeDropped{PersonaID: id, Reason: reason, At: at}, nil
+}
+
+func decodeRolePending(payload string, at time.Time) (domain.Event, error) {
+	var p personaRolePendingPayload
+	if err := json.Unmarshal([]byte(payload), &p); err != nil {
+		return nil, err
+	}
+	id, err := domain.ParsePersonaID(p.PersonaID)
+	if err != nil {
+		return nil, err
+	}
+	role, err := domain.ParseRole(p.Role)
+	if err != nil {
+		return nil, err
+	}
+	return domain.PersonaRolePending{PersonaID: id, Role: role, At: at}, nil
+}
+
+func decodeRoleDropped(payload string, at time.Time) (domain.Event, error) {
+	var p personaRoleDroppedPayload
+	if err := json.Unmarshal([]byte(payload), &p); err != nil {
+		return nil, err
+	}
+	id, err := domain.ParsePersonaID(p.PersonaID)
+	if err != nil {
+		return nil, err
+	}
+	reason, err := domain.ParseDropReason(p.Reason)
+	if err != nil {
+		return nil, err
+	}
+	return domain.PersonaRoleDropped{PersonaID: id, Reason: reason, At: at}, nil
 }
 
 func decodeHostSwapPending(payload string, at time.Time) (domain.Event, error) {

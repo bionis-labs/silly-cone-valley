@@ -64,6 +64,8 @@ type Service struct {
 	closed  bool
 	running bool
 	again   bool
+
+	teamChanged time.Time
 }
 
 func New(runs Runs, personas Personas, env Environment) *Service {
@@ -208,6 +210,12 @@ func (s *Service) deliverNow(ctx context.Context, persona domain.Persona, messag
 	if err != nil {
 		return Sent{}, false, err
 	}
+	if held && s.knowsAnOldTeam(live) {
+		if err := s.runs.Stop(ctx, live.ID); err != nil {
+			return Sent{}, false, err
+		}
+		held = false
+	}
 	if !held {
 		return s.startConversation(ctx, persona, message, prompt)
 	}
@@ -222,6 +230,19 @@ func (s *Service) deliverNow(ctx context.Context, persona domain.Persona, messag
 		return Sent{}, false, err
 	}
 	return Sent{MessageID: message.String(), RunID: live.ID, DuringTurn: live.TurnRunning}, true, nil
+}
+
+func (s *Service) TeamChanged() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.teamChanged = s.env.Now()
+}
+
+func (s *Service) knowsAnOldTeam(live run.LiveRun) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idle := live.Chat && !live.TurnRunning && live.State == string(domain.RunStateLive)
+	return idle && live.StartedAt.Before(s.teamChanged)
 }
 
 func (s *Service) startConversation(ctx context.Context, persona domain.Persona, message domain.MessageID, prompt domain.Prompt) (Sent, bool, error) {

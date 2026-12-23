@@ -669,6 +669,9 @@ func TestSnapshot_APersonaAChangeWaitsForGetsNoNewTask(t *testing.T) {
 		"waiting to be host": func(p domain.Persona, at time.Time) (domain.Persona, []domain.Event) {
 			return p.WaitToHost(domain.RoleBuilder, at)
 		},
+		"changing role": func(p domain.Persona, at time.Time) (domain.Persona, []domain.Event) {
+			return p.WaitForRole(domain.RoleQA, at)
+		},
 	}
 	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {

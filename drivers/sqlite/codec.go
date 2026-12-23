@@ -260,7 +260,7 @@ func parsePersonaParts(id, name, role string) (domain.PersonaID, domain.Name, do
 	return personaID, parsedName, parsedRole, nil
 }
 
-func decodePersona(id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName string, notesOff, notesAsk, ownSetup, goingHome bool, hostSwap, runtime, chrome string) (domain.Persona, error) {
+func decodePersona(id, name, role, brief, look, title, deskProps, conversation, queue, suggestions, dismissedAt, desk, modelTier, modelName string, notesOff, notesAsk, ownSetup, goingHome bool, hostSwap, runtime, chrome, roleChange string) (domain.Persona, error) {
 	personaID, parsedName, parsedRole, err := parsePersonaParts(id, name, role)
 	if err != nil {
 		return domain.Persona{}, fmt.Errorf("sqlite: decode persona %q: %w", id, err)
@@ -304,7 +304,7 @@ func decodePersona(id, name, role, brief, look, title, deskProps, conversation, 
 		return domain.Persona{}, fmt.Errorf("sqlite: decode persona %q model tier: %w", id, err)
 	}
 	parsedModel := domain.RestoreModelName(modelName)
-	persona, err := domain.RestorePersona(domain.PersonaSnapshot{ID: personaID, Name: parsedName, Role: parsedRole, Brief: parsedBrief, Look: parsedLook, JobTitle: parsedTitle, DeskProps: parsedProps, Conversation: session, Queue: waiting, Suggestions: suggested, DismissedAt: dismissed.UTC(), Desk: parsedDesk, ModelTier: parsedTier, ModelName: parsedModel, NotesOff: notesOff, NotesAsk: notesAsk, OwnSetup: ownSetup, Chrome: domain.ChromeChoice(chrome), Runtime: domain.RuntimeKind(runtime), GoingHome: goingHome, HostSwap: domain.Role(hostSwap)})
+	persona, err := domain.RestorePersona(domain.PersonaSnapshot{ID: personaID, Name: parsedName, Role: parsedRole, Brief: parsedBrief, Look: parsedLook, JobTitle: parsedTitle, DeskProps: parsedProps, Conversation: session, Queue: waiting, Suggestions: suggested, DismissedAt: dismissed.UTC(), Desk: parsedDesk, ModelTier: parsedTier, ModelName: parsedModel, NotesOff: notesOff, NotesAsk: notesAsk, OwnSetup: ownSetup, Chrome: domain.ChromeChoice(chrome), Runtime: domain.RuntimeKind(runtime), GoingHome: goingHome, HostSwap: domain.Role(hostSwap), RoleChange: domain.Role(roleChange)})
 	if err != nil {
 		return domain.Persona{}, fmt.Errorf("sqlite: decode persona %q: %w", id, err)
 	}

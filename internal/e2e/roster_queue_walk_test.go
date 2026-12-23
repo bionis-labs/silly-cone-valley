@@ -104,6 +104,28 @@ func TestRosterQueueWalk_SendHomeWhileABuilderRunsWaitsAndTheyLeaveWhenTheRunEnd
 	require.True(t, slices.ContainsFunc(list.Hirable, func(h roster.HirableView) bool { return h.ID == builder && h.Dismissed }))
 }
 
+func TestRosterQueueWalk_ABuilderAskedToChangeRoleFinishesTheTaskAsABuilderThenChangesAndGetsNoMoreBuildingWork(t *testing.T) {
+	t.Parallel()
+	f := newFloor(t, []floorTask{{key: "x"}, {key: "y", deps: []string{"x"}}})
+	f.b.Schedule.Kick()
+	builder := f.awaitLive(t, "x").Persona
+
+	waiting, err := f.b.Roster.SetRole(t.Context(), builder, "qa")
+
+	require.NoError(t, err)
+	require.Equal(t, "builder", waiting.Role)
+	require.Equal(t, "qa", waiting.NextRole)
+
+	f.deliver(t, "x", "x.txt")
+
+	eventually.Until(t, func() bool {
+		on, _ := f.persona(t, builder)
+		return on.Role == "qa" && on.NextRole == ""
+	}, time.Minute, 50*time.Millisecond, "the role changes by itself when their work ends")
+	f.awaitState(t, "x", "done")
+	require.NotEqual(t, builder, f.awaitLive(t, "y").Persona, "the next code task goes to a builder")
+}
+
 func TestRosterQueueWalk_SendingTheWaitingHostHomeDropsTheSwapAndCancelKeepsThemOnTheFloorAfterTheirRun(t *testing.T) {
 	t.Parallel()
 	f := newFloor(t, []floorTask{{key: "x"}})

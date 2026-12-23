@@ -608,3 +608,79 @@ test("a reread still follows a model the owner has not touched", async () => {
   assert.equal(part(root, "settings-tier").value, "deep");
   editor.close();
 });
+
+const roleCapable = ["persona.set_model", "persona.set_role"];
+const saidRole = (role: string, next?: string): Answer => ({ status: 200, body: { accepted: true, result: { ...dinesh, role, ...(next === undefined ? {} : { next_role: next }) } } });
+const pickRole = async (root: TestElement, role: string) => {
+  part(root, "settings-role").value = role;
+  part(root, "settings-role").fire("change");
+  await page.settle();
+};
+
+test("the role select offers every role but host, sends exactly persona.set_role and shows the new role at once", async () => {
+  const { root, editor, store } = open(dinesh, { capabilities: roleCapable });
+  await page.settle();
+  const role = part(root, "settings-role");
+  assert.equal(root.find("label").find((label) => label.getAttribute("for") === "settings-role")?.textContent, "Role");
+  const offered = role.find("option").map((option) => option.getAttribute("value"));
+  assert.equal(offered.includes("host"), false);
+  assert.equal(offered.length, 10);
+  assert.equal(role.value, "builder");
+  server.command = () => saidRole("qa");
+
+  await pickRole(root, "qa");
+
+  assert.deepEqual(sent(), [{ type: "persona.set_role", payload: { persona_id: "dinesh", role: "qa" } }]);
+  assert.equal(region.textContent, "Dinesh is now QA.");
+  assert.equal(role.value, "qa");
+  assert.equal(store.personaOf("dinesh")?.role, "qa");
+  assert.equal(fake.activeElement, role, "focus stays on the control");
+  editor.close();
+});
+
+test("a busy persona's new role stays chosen while it waits, and choosing the old one keeps them", async () => {
+  const { root, editor, store } = open(dinesh, { capabilities: roleCapable });
+  await page.settle();
+  server.command = () => saidRole("builder", "qa");
+
+  await pickRole(root, "qa");
+
+  assert.equal(region.textContent, "Dinesh becomes QA when their current work ends.");
+  assert.equal(part(root, "settings-role").value, "qa");
+  assert.equal(store.personaOf("dinesh")?.next_role, "qa");
+  assert.equal(store.personaOf("dinesh")?.role, "builder");
+
+  server.command = () => saidRole("builder");
+  await pickRole(root, "builder");
+
+  assert.equal(region.textContent, "Dinesh stays Builder.");
+  assert.equal(part(root, "settings-role").value, "builder");
+  assert.equal(store.personaOf("dinesh")?.next_role, undefined);
+  editor.close();
+});
+
+test("a refused role goes back to the one they have and says why", async () => {
+  const { root, editor } = open(dinesh, { capabilities: roleCapable });
+  await page.settle();
+  server.command = () => ({ status: 409, body: { error: { code: "conflict", message: "Dinesh is waiting to go home. Cancel that first." } } });
+
+  await pickRole(root, "qa");
+
+  assert.equal(part(root, "settings-role-problem").textContent, "Dinesh is waiting to go home. Cancel that first.");
+  assert.equal(part(root, "settings-role-problem").hidden, false);
+  assert.equal(part(root, "settings-role").value, "builder");
+  assert.equal(part(root, "settings-role").disabled, false);
+  editor.close();
+});
+
+test("the host has no role select, and an engine without the command keeps it off", async () => {
+  const host = open(erlich, { capabilities: roleCapable });
+  await page.settle();
+  assert.equal(host.root.byId("settings-role-group")?.parentElement?.hidden, true);
+  host.editor.close();
+
+  const old = open(dinesh, { capabilities: ["persona.set_model"] });
+  await page.settle();
+  assert.equal(part(old.root, "settings-role").disabled, true);
+  old.editor.close();
+});

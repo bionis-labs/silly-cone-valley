@@ -1,0 +1,1 @@
+ALTER TABLE personas ADD COLUMN role_change TEXT NOT NULL DEFAULT '';

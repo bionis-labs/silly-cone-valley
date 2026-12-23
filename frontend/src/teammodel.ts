@@ -115,6 +115,17 @@ export function waitingToHost(persona: Persona, oldHostRole: string | null): Per
   return oldHostRole === null ? rest : { ...rest, host_swap: { old_host_role: oldHostRole } };
 }
 
+export function changingRole(persona: Persona, role: string | null): Persona {
+  const { next_role: _previous, ...rest } = persona;
+  return role === null ? rest : { ...rest, next_role: role };
+}
+
+export const roleChangedText = (name: string, role: string): string => `${name} is now ${roleTitle(role)}.`;
+
+export const roleKeptText = (name: string, role: string): string => `${name} stays ${roleTitle(role)}.`;
+
+export const roleWaitsText = (name: string, role: string): string => `${name} becomes ${roleTitle(role)} when their current work ends.`;
+
 const listed = (names: readonly string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
 export const swapWaitingText = (names: readonly string[]): string => `The swap is waiting for ${listed(names)} to finish and happens by itself.`;
@@ -133,6 +144,7 @@ export function pendingOf(persona: Persona, roster: readonly Persona[]): Pending
     };
   }
   if (persona.going_home === true) return { text: `${persona.name} goes home when their current work ends.`, cancel: `Cancel sending ${persona.name} home`, cancelled: `${persona.name} stays on the floor.` };
+  if (persona.next_role !== undefined) return { text: roleWaitsText(persona.name, persona.next_role), cancel: `Cancel making ${persona.name} ${roleTitle(persona.next_role)}`, cancelled: roleKeptText(persona.name, persona.role) };
   return null;
 }
 
@@ -142,6 +154,10 @@ export function pendingNote(event: AnyEvent, roster: readonly Persona[]): string
     const incoming = roster.find((persona) => persona.host_swap !== undefined);
     const old = known(event.data.persona_id);
     return incoming === undefined || old === undefined ? null : madeHostText(incoming, old, event.data.to);
+  }
+  if (event.type === "persona.role_changed") {
+    const changed = known(event.data.persona_id);
+    return changed?.next_role === event.data.to ? roleChangedText(changed.name, event.data.to) : null;
   }
   if (event.type === "persona.dismissed") {
     const leaving = known(event.data.persona_id);

@@ -247,6 +247,7 @@ func TestPersonaMakeHost_Refusals(t *testing.T) {
 type pendingShape struct {
 	ID        string `json:"id"`
 	Role      string `json:"role"`
+	NextRole  string `json:"next_role"`
 	GoingHome bool   `json:"going_home"`
 	HostSwap  *struct {
 		OldHostRole string `json:"old_host_role"`
@@ -347,6 +348,46 @@ func TestPersonaDismiss_WaitsForALiveRunAndTheOwnerCanCancelIt(t *testing.T) {
 	require.Equal(t, "Richard was already sent home. Hire them to bring them back.", message)
 	code, _, _ = h.refusal(t, "persona.cancel_pending", `{"persona_id":"nobody"}`, http.StatusNotFound)
 	require.Equal(t, "not_found", code)
+}
+
+func TestPersonaSetRole_ChangesAFreePersonaAtOnceAndABusyOneWhenTheyFinish(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	resp := h.send(t, "persona.set_role", `{"persona_id":"richard","role":"builder"}`)
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "builder", decode[commandResult[pendingShape]](t, resp).Result.Role)
+	require.Equal(t, "builder", h.persona(t, "richard").Role)
+	require.Empty(t, h.pendingOf(t, "richard").NextRole)
+
+	h.startRun(t, "dinesh")
+	resp = h.send(t, "persona.set_role", `{"persona_id":"dinesh","role":"qa"}`)
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	waiting := decode[commandResult[pendingShape]](t, resp).Result
+	require.Equal(t, "builder", waiting.Role)
+	require.Equal(t, "qa", waiting.NextRole)
+	require.Equal(t, "qa", h.pendingOf(t, "dinesh").NextRole)
+
+	cancel := h.send(t, "persona.cancel_pending", `{"persona_id":"dinesh"}`)
+
+	require.Equal(t, http.StatusOK, cancel.StatusCode)
+	require.Empty(t, h.pendingOf(t, "dinesh").NextRole)
+}
+
+func TestPersonaSetRole_Refusals(t *testing.T) {
+	h := start(t)
+	h.login(t)
+
+	_, message, _ := h.refusal(t, "persona.set_role", `{"persona_id":"erlich","role":"builder"}`, http.StatusConflict)
+	require.Equal(t, "Erlich is the host. Make another persona host first.", message)
+	h.refusal(t, "persona.set_role", `{"persona_id":"nobody","role":"builder"}`, http.StatusNotFound)
+	for _, role := range []string{"host", "janitor", ""} {
+		_, _, field := h.refusal(t, "persona.set_role", `{"persona_id":"richard","role":"`+role+`"}`, http.StatusBadRequest)
+		require.Equal(t, "role", field)
+	}
+	require.Equal(t, "architect", h.persona(t, "richard").Role)
 }
 
 func TestPersonaSetBrief_ChangesACustomPersonasBriefOnly(t *testing.T) {

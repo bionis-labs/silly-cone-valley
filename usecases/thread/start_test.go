@@ -3,6 +3,7 @@ package thread_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -167,4 +168,39 @@ func TestSend_ResumeIsRefusedBeforeAnythingAndEveryOtherSlashCommandIsSentAsType
 	require.Equal(t, []string{"/compact"}, r.runs.startedTexts())
 	require.Len(t, r.runs.sentTexts(), 1)
 	require.Contains(t, r.runs.sentTexts()[0], "/review the diff")
+}
+
+func TestSend_AnIdleChatFromBeforeTheTeamChangedEndsAndTheMessageStartsANewSession(t *testing.T) {
+	r := newRig(t)
+	first, err := r.svc.Send(t.Context(), "erlich", "hello")
+	require.NoError(t, err)
+	r.svc.TeamChanged()
+
+	second, err := r.svc.Send(t.Context(), "erlich", "who can build this?")
+
+	require.NoError(t, err)
+	require.False(t, second.Queued)
+	require.NotEqual(t, first.RunID, second.RunID)
+	require.Equal(t, []string{first.RunID}, r.runs.stopped)
+	require.Equal(t, "who can build this?", r.runs.started[1].Prompt)
+	require.Empty(t, r.runs.sent)
+}
+
+func TestSend_AChatIsKeptWhileItRepliesOrWhenItStartedAfterTheTeamChanged(t *testing.T) {
+	r := newRig(t)
+	for name, live := range map[domain.PersonaID]run.LiveRun{
+		"erlich":  {RunView: run.RunView{ID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", State: "live", TurnRunning: true}, Chat: true, TakesMessages: true},
+		"richard": {RunView: run.RunView{ID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", State: "live", StartedAt: r.clock.Now().Add(time.Hour)}, Chat: true, TakesMessages: true},
+		"dinesh":  {RunView: run.RunView{ID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3", State: "live"}, TakesMessages: true},
+	} {
+		r.runs.live[name] = live
+		r.svc.TeamChanged()
+
+		sent, err := r.svc.Send(t.Context(), name.String(), "one more thing")
+
+		require.NoError(t, err)
+		require.Equal(t, live.ID, sent.RunID, name)
+	}
+	require.Empty(t, r.runs.stopped)
+	require.Empty(t, r.runs.started)
 }

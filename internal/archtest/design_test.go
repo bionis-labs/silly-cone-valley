@@ -85,7 +85,7 @@ func receiverName(recv *ast.FieldList) string {
 	return ""
 }
 
-var ownerOnlyPersonaMethods = []string{"ChangeRole", "SetBrief", "SetLook", "SetJobTitle", "SetDeskProps", "Hire", "SendHome", "Rehire", "HirePersona", "DismissPersona", "GoHome", "SetDesk", "SwapDesks", "SetPersonaDesk", "SwapPersonaDesks", "SetModel", "Rename", "SetNotesEnabled", "SetNotes", "SetOwnSetup", "SetChrome", "WaitToGoHome", "StayOnFloor", "WaitToHost", "DropHostSwap", "CancelPending"}
+var ownerOnlyPersonaMethods = []string{"ChangeRole", "SetBrief", "SetLook", "SetJobTitle", "SetDeskProps", "Hire", "SendHome", "Rehire", "HirePersona", "DismissPersona", "GoHome", "SetDesk", "SwapDesks", "SetPersonaDesk", "SwapPersonaDesks", "SetModel", "Rename", "SetNotesEnabled", "SetNotes", "SetOwnSetup", "SetChrome", "WaitToGoHome", "StayOnFloor", "WaitToHost", "SetRole", "WaitForRole", "DropRoleChange", "DropHostSwap", "CancelPending"}
 
 func TestDesign_OnlyTheRosterServiceChangesAPersonasRoleBriefLookModelNotesOrPlaceOnTheFloor(t *testing.T) {
 	t.Parallel()

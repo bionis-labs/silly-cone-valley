@@ -102,7 +102,7 @@ export function createMobilePerson(store: Store, id: string, rename: typeof rena
       section("Name", form.form, renameProblem),
       section("Brief", briefEditor.node),
       section("History", history, latest),
-      section("Settings", h("details", { class: "memory" }, h("summary", {}, "Model, skills and notes"), editor.node)),
+      section("Settings", h("details", { class: "memory" }, h("summary", {}, "Role, model, skills and notes"), editor.node)),
       section("Memory", memory.node),
       section("Team", pendingLine.element, hostNote, h("div", { class: "mobile-decide" }, makeHostButton, sendHomeButton), teamProblem),
     );

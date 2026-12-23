@@ -16,7 +16,7 @@ import { applyGoalEvent, firstLine, goalIdOf, goalsNeedingYou, tasksNeedingYou, 
 import { currentList, parseProgress, type Progress, type ProgressFacts } from "./progressmodel.ts";
 import { isLive, roomsNeedingYou } from "./roommodel.ts";
 import { Latest } from "./snapshot.ts";
-import { goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestion, withTitle, withoutSuggestion } from "./teammodel.ts";
+import { changingRole, goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestion, withTitle, withoutSuggestion } from "./teammodel.ts";
 import type { Look } from "./voxel.js";
 import type { SetupFacts } from "./firstrunmodel.ts";
 import { confirmationNeedKey, needKeyOf, needsOf, taskNeedKey, type Need as NotifyNeed } from "./notifymodel.ts";
@@ -1119,7 +1119,7 @@ export class Store {
     } else if (event.type === "persona.role_changed") {
       this.editRevision++;
       if (event.data.from === "host") for (const persona of this.roster) if (persona.host_swap !== undefined) this.personas.set(persona.id, waitingToHost(persona, null));
-      this.changePersona(event.data.persona_id, { role: event.data.to });
+      this.restyle(event.data.persona_id, (known) => changingRole({ ...known, role: event.data.to }, null));
     } else if (event.type === "persona.model_set" || event.type === "persona.memory_set" || event.type === "persona.chrome_set") {
       this.editRevision++;
       this.changed();
@@ -1151,6 +1151,10 @@ export class Store {
       this.restyle(event.data.persona_id, (known) => waitingToHost(known, event.data.old_host_role));
     } else if (event.type === "persona.host_swap_dropped") {
       this.restyle(event.data.persona_id, (known) => waitingToHost(known, null));
+    } else if (event.type === "persona.role_pending") {
+      this.restyle(event.data.persona_id, (known) => changingRole(known, event.data.role));
+    } else if (event.type === "persona.role_dropped") {
+      this.restyle(event.data.persona_id, (known) => changingRole(known, null));
     } else if (event.type === "persona.goal_suggested") {
       const { persona_id, suggestion_id: id, brief, from, project_id } = event.data;
       this.restyle(persona_id, (known) => withSuggestion(known, { id, brief, at: event.at, from, project_id }));
