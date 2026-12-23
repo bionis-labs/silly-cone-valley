@@ -17,8 +17,9 @@ export function momentsOf(before: City, after: City): Moment[] {
     const path = pathOf(was);
     const is = standing.get(path);
     if (is === undefined) return was.sites.some((site) => site.change === "deleted" && site.phase === "done") ? [{ path, kind: "demolished" }] : [];
-    const raised = was.sites.some((site) => site.phase !== "done" && site.change !== "deleted");
-    return raised && is.sites.length > 0 && is.sites.every((site) => site.phase === "done") ? [{ path, kind: "topped" }] : [];
+    const open = was.sites.filter((site) => site.phase !== "done" && site.change !== "deleted");
+    const finished = open.every((site) => is.sites.some((now) => now.taskId === site.taskId && now.phase === "done"));
+    return open.length > 0 && finished && is.sites.every((site) => site.phase === "done") ? [{ path, kind: "topped" }] : [];
   });
 }
 

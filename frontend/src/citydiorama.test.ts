@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { fitCamera, layoutOf } from "./citycamera.ts";
+import { hideNearer, type Scene } from "./citydraw.ts";
 import { behind, boundsOf, itemsOf, orderOf } from "./citydepth.ts";
 import { faceSize, faceUnder, placeFaces, siteBust, type FaceWant, type PlacedFace } from "./cityfaces.ts";
 import { craneAngle, FENCE_YELLOW, sitePlanOf } from "./citysitedraw.ts";
@@ -1143,3 +1145,41 @@ function inPolygon(poly: readonly [number, number][], x: number, y: number): boo
   }
   return hit;
 }
+
+test("what is nearer hides what it covers, overlaps included, in few clips", () => {
+  const city = layoutCity(wire());
+  const layout = layoutOf(city, 1200, 800, fitCamera(city));
+  const items = itemsOf(city);
+  const frame = { picks: [], quarter: Math.round(layout.cam.r), visible: items.map((_, index) => ({ index, x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 })) };
+  type Ring = [number, number][];
+  const clips: Ring[][] = [];
+  let path: Ring[] = [];
+  const context = {
+    beginPath: () => void (path = []),
+    rect: (x: number, y: number, w: number, h: number) => void path.push([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]),
+    moveTo: (x: number, y: number) => void path.push([[x, y]]),
+    lineTo: (x: number, y: number) => void path.at(-1)!.push([x, y]),
+    closePath() {},
+    clip: () => void clips.push(path),
+  };
+  const inside = (ring: Ring, [px, py]: [number, number]) =>
+    ring.reduce((odd, [x, y], i) => {
+      const [nx, ny] = ring[(i + 1) % ring.length]!;
+      return y > py !== ny > py && px < x + ((py - y) / (ny - y)) * (nx - x) ? !odd : odd;
+    }, false);
+  const back = items.flatMap((item) => (item.kind === "building" ? [item.building] : []))[0]!;
+  hideNearer(context as unknown as CanvasRenderingContext2D, { city, layout, ratio: 1 } as unknown as Scene, frame, back, [0, 0, 1200, 800]);
+  const faces = clips.flatMap((clip) => clip.slice(1));
+  assert.ok(faces.length > 30);
+  assert.ok(clips.length * 4 < faces.length / 3, `${clips.length} clips for ${faces.length / 3} boxes`);
+  let hidden = 0;
+  for (let x = 0.37; x < 1200; x += 11) {
+    for (let y = 0.41; y < 800; y += 11) {
+      const covered = faces.some((ring) => inside(ring, [x, y]));
+      const shows = clips.every((clip) => clip.filter((ring) => inside(ring, [x, y])).length % 2 === 1);
+      assert.equal(shows, !covered, `${x} ${y}`);
+      if (covered) hidden++;
+    }
+  }
+  assert.ok(hidden > 100);
+});

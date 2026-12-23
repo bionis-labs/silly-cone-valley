@@ -114,6 +114,7 @@ export class TestElement {
     const added = nodes.map((node) => (typeof node === "string" ? new TextNode(node) : node));
     for (const node of added)
       if (node instanceof TestElement) {
+        node.remove();
         node.parent = this;
         node.cut = false;
       }

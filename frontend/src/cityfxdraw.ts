@@ -4,23 +4,26 @@ import { bodyTop, hash32, mixed } from "./cityshape.ts";
 import { eased } from "./citymove.ts";
 import type { Moment } from "./citysites.ts";
 import { darken, lighten } from "./colour.ts";
-import { MOST_BURSTS, SHELL_MS, SHIP_MS, type Burst } from "./floorcelebrate.ts";
+import { SHELL_MS, SHIP_MS, type Burst } from "./floorcelebrate.ts";
 import { COLOURS } from "./floorconfetti.ts";
 
 export const MOST_PARTICLES = 600;
 const PLANKS = 14;
 const PUFFS = 16;
 const DUST_EACH = PLANKS + PUFFS;
-const SPARKS = 54;
-const TRAIL = 6;
-const RISE_MS = 350;
-export const FIRE_MOST = Math.ceil(SHELL_MS / ((SHIP_MS - SHELL_MS) / (MOST_BURSTS - 1))) * SPARKS;
+const SPARKS_BIG = 26;
+const SPARKS_SMALL = 18;
+const TAIL = [[0, 1], [0.12, 0.65], [0.24, 0.4]] as const;
+const TRAIL = 10;
+const RISE_MS = 400;
+const LINGER_MS = 300;
+const CLEAR = 2.5;
 
-export const dustRoom = (firing: boolean): number => Math.floor((MOST_PARTICLES - (firing ? FIRE_MOST : 0)) / DUST_EACH);
+export const dustRoom = (sparking: number): number => Math.max(0, Math.floor((MOST_PARTICLES - sparking) / DUST_EACH));
 
-export const SPARK_COLOURS = { day: ["#e3173e", "#e06c00", "#00966f", "#1a6ee0", "#9a32d6", "#cf1577"], night: COLOURS };
+export const SPARK_COLOURS = { day: ["#c4102f", "#c95400", "#0b3fb8", "#7b16a8", "#b3006b", "#8a0f0f"], night: COLOURS };
 export const DUST_COLOURS = { day: ["#8a838f", "#bcb5c0"], night: ["#837c9f", "#c6c0da"] };
-const TIMBER = { day: ["#8a5608", "#e0691c"], night: ["#ffcf7a", "#ff8a3d"] };
+export const TIMBER_COLOURS = { day: ["#8a5608", "#e0691c"], night: ["#ffcf7a", "#ff8a3d"] };
 
 type Tri = readonly [top: string, left: string, right: string];
 
@@ -28,8 +31,8 @@ const triOf = (colour: string): Tri => [lighten(colour, 0.3), colour, darken(col
 const tris = (colours: readonly string[]): Tri[] => colours.map(triOf);
 
 const paints = {
-  day: { spark: tris(SPARK_COLOURS.day), core: tris(SPARK_COLOURS.day.map((colour) => lighten(colour, 0.25))), dust: tris(DUST_COLOURS.day), timber: tris(TIMBER.day) },
-  night: { spark: tris(SPARK_COLOURS.night), core: tris(SPARK_COLOURS.night.map((colour) => lighten(colour, 0.55))), dust: tris(DUST_COLOURS.night), timber: tris(TIMBER.night) },
+  day: { spark: tris(SPARK_COLOURS.day), core: tris(SPARK_COLOURS.day.map((colour) => lighten(colour, 0.25))), dust: tris(DUST_COLOURS.day), timber: tris(TIMBER_COLOURS.day) },
+  night: { spark: tris(SPARK_COLOURS.night), core: tris(SPARK_COLOURS.night.map((colour) => lighten(colour, 0.55))), dust: tris(DUST_COLOURS.night), timber: tris(TIMBER_COLOURS.night) },
 };
 
 const cells = new Float32Array(MOST_PARTICLES * 4);
@@ -78,7 +81,14 @@ function cubes(ctx: CanvasRenderingContext2D, [top, left, right]: Tri) {
 
 const share = (seed: number, i: number, salt: number): number => mixed(seed + i * 31 + salt * 7919) / 4294967296;
 
-export function drawDust(ctx: CanvasRenderingContext2D, layout: CityLayout, b: Building, kind: Moment["kind"], part: number, night: boolean) {
+export function dustBounds(layout: CityLayout, b: Building): [number, number, number, number] {
+  const { x, y, w, d } = b.footprint;
+  const [ox, oy] = project(layout, x + w / 2, y + d / 2, GROUND);
+  const reach = (Math.max(w, d) * 0.8 + 5) * layout.scale + Math.max(12, layout.scale * 4);
+  return [ox - reach, 0, ox + reach, oy + reach];
+}
+
+export function drawDust(ctx: CanvasRenderingContext2D, layout: CityLayout, b: Building, kind: Moment["kind"], part: number, night: boolean, clear: number = GROUND) {
   const { x, y, w, d } = b.footprint;
   const [ox, oy] = project(layout, x + w / 2, y + d / 2, GROUND);
   const { s, c, scale, lift } = layout;
@@ -113,7 +123,7 @@ export function drawDust(ctx: CanvasRenderingContext2D, layout: CityLayout, b: B
   const count = down ? DUST_EACH : PUFFS;
   const spread = eased(part);
   const size = Math.max(down ? 5 : 4, scale * (down ? 1.6 : 1.25)) * (part < 0.3 ? 0.5 + part / 0.6 : 1 - (part - 0.3) * 0.9);
-  const rise = down ? Math.max(5, high * 0.5) : 3;
+  const rise = down ? Math.max(5, high * 0.5, clear - GROUND + 3) : 3;
   for (const tone of [0, 1]) {
     for (let i = tone; i < count; i += 2) {
       const half = size * (0.6 + 0.6 * share(seed, i, 4));
@@ -124,34 +134,58 @@ export function drawDust(ctx: CanvasRenderingContext2D, layout: CityLayout, b: B
   ctx.restore();
 }
 
-const RINGS = [1, 0.66, 0.34];
+export const VEILS = { day: "rgba(255,255,255,0.4)", night: "rgba(4,8,26,0.55)" };
+const DIM_MS = 400;
+const LIFT_MS = 700;
 
-export function drawShell(ctx: CanvasRenderingContext2D, burst: Burst, x: number, y: number, radius: number, night: boolean) {
+export function drawVeil(ctx: CanvasRenderingContext2D, width: number, height: number, ms: number, night: boolean) {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, ms / DIM_MS, (SHIP_MS - ms) / LIFT_MS));
+  ctx.fillStyle = VEILS[night ? "night" : "day"];
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+const sizeOf = (seed: number): number => 0.65 + share(seed, 0, 8) * 0.5;
+const sparksOf = (seed: number): number => (sizeOf(seed) >= 0.9 ? SPARKS_BIG : SPARKS_SMALL);
+const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
+
+export const shellCost = ({ age, seed }: Burst): number => (age < RISE_MS ? TRAIL : sparksOf(seed) * TAIL.length + (age < RISE_MS + LINGER_MS ? TRAIL : 0));
+
+export function drawShell(ctx: CanvasRenderingContext2D, burst: Burst, x: number, y: number, radius: number, night: boolean, width: number) {
   const { age, seed } = burst;
   const tones = paints[night ? "night" : "day"];
-  const toX = x + (share(seed, 0, 1) - 0.5) * radius * 1.6;
-  const toY = Math.max(radius * 0.9, y - radius * 1.3 - share(seed, 0, 2) * radius * 0.5);
+  const r = Math.min(radius * sizeOf(seed), Math.max(24, y / (CLEAR + 1)));
+  const toX = clamp(x + (share(seed, 0, 1) - 0.5) * r * 1.6, r, width - r);
+  const toY = Math.max(r, y - r * (CLEAR + share(seed, 0, 2) * 0.5));
+  const unit = Math.max(night ? 4 : 5, r * (night ? 0.065 : 0.085));
   ctx.save();
-  if (age < RISE_MS) {
-    const climbed = 1 - (1 - age / RISE_MS) ** 2;
+  if (age < RISE_MS + LINGER_MS) {
+    const climbed = 1 - (1 - Math.min(1, age / RISE_MS)) ** 2;
+    const left = Math.max(0, age - RISE_MS) / LINGER_MS;
     for (let i = 0; i < TRAIL; i++) {
-      const at = Math.max(0, climbed - i * 0.07);
-      const half = Math.max(1.5, radius * 0.07 * (1 - i / TRAIL));
+      const at = left + (climbed - left) * (i / (TRAIL - 1));
+      const half = i === TRAIL - 1 && age < RISE_MS ? unit : unit * 0.5;
       put(x + (toX - x) * at, y + (toY - y) * at, half, half);
     }
     cubes(ctx, tones.spark[burst.colour]);
-  } else {
+  }
+  if (age >= RISE_MS) {
     const part = (age - RISE_MS) / (SHELL_MS - RISE_MS);
-    const out = eased(part) * radius;
-    const half = Math.max(1.5, radius * 0.075 * (1 - part * 0.55));
+    const sparks = sparksOf(seed);
     const turn = share(seed, 0, 3) * Math.PI;
-    ctx.globalAlpha = part > 0.6 ? (1 - part) / 0.4 : 1;
+    ctx.globalAlpha = part > 0.65 ? (1 - part) / 0.35 : 1;
     for (const core of [false, true]) {
-      for (let i = 0; i < SPARKS; i++) {
-        const ring = i % RINGS.length;
-        if ((ring === 2) !== core) continue;
-        const angle = turn + ring * 0.2 + ((i - ring) / SPARKS) * Math.PI * 2;
-        put(toX + Math.cos(angle) * out * RINGS[ring], toY + Math.sin(angle) * out * RINGS[ring] * 0.85 + radius * 0.45 * part * part, half, half);
+      for (let i = 0; i < sparks; i++) {
+        if ((i % 3 === 0) !== core) continue;
+        const angle = turn + ((i + share(seed, i, 9) * 0.9) / sparks) * Math.PI * 2;
+        const reach = core ? 0.25 + 0.45 * share(seed, i, 10) : 0.8 + 0.35 * share(seed, i, 10);
+        for (const [lag, small] of TAIL) {
+          const at = Math.max(0, part - lag);
+          const out = (1 - (1 - at) ** 3) * r * reach;
+          const half = unit * small * (core ? 0.8 : 1) * (1 - part * 0.35);
+          put(toX + Math.cos(angle) * out, toY + Math.sin(angle) * out * 0.9 + r * 0.8 * at * at, half, half);
+        }
       }
       cubes(ctx, (core ? tones.core : tones.spark)[burst.colour]);
     }

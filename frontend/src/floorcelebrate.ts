@@ -12,9 +12,9 @@ export const KEEP_MS = 30_000;
 export const MAX_MARKS = 16;
 export const MAX_SIRENS = 3;
 export const NAME_LIMIT = 40;
-export const SHELL_MS = 1300;
+export const SHELL_MS = 1400;
 export const MOST_BURSTS = 12;
-const LEAST_SHELLS = 8;
+const LAUNCHES = [0, 550, 1050, 1500, 1880, 2240, 2580, 2920, 2920, 3260, 3260, 3600, 3600];
 const SHELL_COLOURS = 6;
 
 export type EffectMark =
@@ -97,17 +97,13 @@ export type Burst = Spot & { age: number; colour: number; seed: number };
 export function burstsAt(marks: readonly Spot[], id: string, ms: number): Burst[] {
   if (marks.length === 0 || ms < 0 || ms >= SHIP_MS) return [];
   const over = marks.slice(0, MOST_BURSTS);
-  const shells = Math.max(over.length, LEAST_SHELLS);
-  const gap = (SHIP_MS - SHELL_MS) / (shells - 1);
   const seed = hash32(id);
-  const bursts: Burst[] = [];
-  for (let i = 0; i < shells; i++) {
-    const age = ms - i * gap;
-    if (age < 0 || age >= SHELL_MS) continue;
+  return LAUNCHES.flatMap((launch, i): Burst[] => {
+    const age = ms - launch;
+    if (age < 0 || age >= SHELL_MS) return [];
     const { x, y, z } = over[(seed + i) % over.length];
-    bursts.push({ x, y, z, age, colour: (seed + i) % SHELL_COLOURS, seed: mixed(seed + i) });
-  }
-  return bursts;
+    return [{ x, y, z, age, colour: (seed + i) % SHELL_COLOURS, seed: mixed(seed + i) }];
+  });
 }
 
 export type Show = {

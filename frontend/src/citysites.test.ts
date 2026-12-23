@@ -243,6 +243,14 @@ test("nothing tops out while one site is still open, when it was done already or
   assert.deepEqual(momentsOf(layoutCity(wire(), [site("src/a.go")]), layoutCity(wire())), []);
 });
 
+test("work that was cancelled tops nothing out, even beside work that was done already", () => {
+  const before = layoutCity(wire(), [site("src/a.go", { phase: "done" }), site("src/a.go", { taskId: "t2" })]);
+  assert.deepEqual(momentsOf(before, layoutCity(wire(), [site("src/a.go", { phase: "done" })])), []);
+  const two = layoutCity(wire(), [site("src/a.go"), site("src/a.go", { taskId: "t2" })]);
+  assert.deepEqual(momentsOf(two, layoutCity(wire(), [site("src/a.go", { phase: "done" })])), []);
+  assert.deepEqual(momentsOf(two, layoutCity(wire(), [site("src/a.go", { phase: "done" }), site("src/a.go", { taskId: "t2", phase: "done" })])), [{ path: "repo/src/a.go", kind: "topped" }]);
+});
+
 test("a building with a finished deletion that the scan no longer has is demolished", () => {
   const gone = wire(files.filter(([path]) => path !== "src/c.go"));
   const deleting = (phase: Site["phase"]) => layoutCity(wire(), [site("src/c.go", { change: "deleted", phase })]);

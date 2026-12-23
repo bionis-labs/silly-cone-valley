@@ -4,7 +4,7 @@ import { airMoves, airOf, skyColoursOf } from "../cityair.ts";
 import { drawSky } from "../cityairdraw.ts";
 import { blimpAt, blimpUnder, placeBlimp, workOf, type Blimp, type FlownGoal } from "../cityblimp.ts";
 import { centreOn, clampCamera, fitCamera, layoutOf, panBy, project, zoomAt, type CityCamera, type CityLayout } from "../citycamera.ts";
-import { anchorOf, movedFrame, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
+import { anchorOf, hideNearer, movedFrame, pickAt, readPalette, renderCity, renderOverlay, type Frame, type Palette, type Pick } from "../citydraw.ts";
 import { carCount, carsAt, lanesOf, type Car } from "../citylife.ts";
 import { cameraBetween, eased, FADE_OVER_MS, hasMoved, MOVE_MS, movedBetween } from "../citymove.ts";
 import { layoutCity, litDue, litOf, numbersLine, pathOf, seenOf, topFiles, type Building, type City, type CityWire, type Lit } from "../citymodel.ts";
@@ -249,6 +249,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   function paint() {
     if (city === null || canvasContext === null || size.w === 0) return;
+    effects.tick();
     if (!motion() || document.hidden) {
       effects.calm();
       effects.hurry();
@@ -320,16 +321,18 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       return x >= left && x <= left + wide && y >= top && y <= top + tall;
     };
     const cars = animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [];
-    renderOverlay(canvasContext, { ...base, cars: stale ? cars.filter(onPicture) : cars }, stale ? movedFrame(built, drawnAt, layout) : built);
-    effects.dust(canvasContext, view, layout, palette.night);
+    const over = stale ? movedFrame(built, drawnAt, layout) : built;
+    renderOverlay(canvasContext, { ...base, cars: stale ? cars.filter(onPicture) : cars }, over);
+    const context = canvasContext;
+    effects.dust(context, city, view, layout, palette.night, (building, bounds) => hideNearer(context, base, over, building, bounds));
     const readers: Area[] = [];
-    const reading: [HTMLImageElement, number, number][] = [];
+    const busts: [HTMLImageElement, number, number][] = [];
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];
       if (image === null || !image.complete || image.naturalWidth === 0) continue;
       const [x, y] = anchorOf(layout, building);
-      reading.push([image, Math.round(x) - 12, Math.round(y) - 46]);
+      busts.push([image, Math.round(x) - 12, Math.round(y) - 46]);
       readers.push({ left: Math.round(x) - 12, top: Math.round(y) - 46, right: Math.round(x) + 12, bottom: Math.round(y) - 22 });
     }
     const headSize = faceSize(at.scale);
@@ -342,8 +345,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     faces = placeFaces(wants, headSize, readers, isFar(at.lift));
     drawFaces(canvasContext, faces, bustOfFace, size.ratio);
     canvasContext.imageSmoothingEnabled = false;
-    for (const [image, left, top] of reading) canvasContext.drawImage(image, left, top, 24, 24);
-    effects.fireworks(canvasContext, view, layout, palette.night);
+    for (const [image, left, top] of busts) canvasContext.drawImage(image, left, top, 24, 24);
+    effects.fireworks(canvasContext, layout, palette.night);
     onBlimp();
     placePopup();
   }

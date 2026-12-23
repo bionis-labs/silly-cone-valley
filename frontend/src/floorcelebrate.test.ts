@@ -233,13 +233,21 @@ test("fireworks are the same for the same event, differ between events and are o
   assert.deepEqual(burstsAt([], "goal.shipped#7", 100), []);
 });
 
-test("shells cover every building up to twelve, never more than three a second, and all finish in time", () => {
+test("shells cover every building up to twelve, never flash more than three times a second, and all finish in time", () => {
   for (const count of [1, 5, 12, 30]) {
     const shells = launches(count, "goal.shipped#7");
     assert.equal(new Set(shells.map((shell) => shell.x)).size, Math.min(count, MOST_BURSTS), `${count}`);
-    const times = shells.map((shell) => shell.at).sort((a, b) => a - b);
-    for (let i = 3; i < times.length; i++) assert.ok(times[i] - times[i - 3] > 1000, `${count}: four flashes within a second at ${times[i]}`);
-    assert.ok(times[0] === 0 && times.at(-1)! + SHELL_MS <= SHIP_MS && times.at(-1)! > SHIP_MS / 2, `${count}: ${times}`);
+    const flashes = [...new Set(shells.map((shell) => shell.at))].sort((a, b) => a - b);
+    for (let i = 3; i < flashes.length; i++) assert.ok(flashes[i] - flashes[i - 3] > 1000, `${count}: four flashes within a second at ${flashes[i]}`);
+    assert.ok(flashes[0] === 0 && flashes.at(-1)! + SHELL_MS === SHIP_MS, `${count}: ${flashes}`);
   }
 });
 
+test("usually three to five shells are in the air, and the last second is the fullest", () => {
+  const inAir = (ms: number) => burstsAt(roofs(12), "goal.shipped#7", ms).length;
+  const times = Array.from({ length: 220 }, (_, i) => 1000 + i * 10);
+  assert.ok(times.filter((ms) => inAir(ms) >= 3 && inAir(ms) <= 5).length > times.length * 0.75);
+  const early = Math.max(...Array.from({ length: 300 }, (_, i) => inAir(i * 10)));
+  const late = Math.max(...Array.from({ length: 100 }, (_, i) => inAir(3600 + i * 10)));
+  assert.ok(late > early && late >= 6, `${early} ${late}`);
+});

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DUST_COLOURS, SPARK_COLOURS } from "../cityfxdraw.ts";
+import { DUST_COLOURS, SPARK_COLOURS, TIMBER_COLOURS, VEILS } from "../cityfxdraw.ts";
+import { SHIP_MS } from "../floorcelebrate.ts";
 import { FADE_OVER_MS, MOVE_MS } from "../citymove.ts";
+import { lighten } from "../colour.ts";
 import { sitePrefs } from "../prefs.ts";
 import { Store } from "../store.ts";
 import { goal } from "../testing/floorkit.ts";
@@ -1818,6 +1820,15 @@ async function party(sitesThen: unknown[] = [], { motionOff = false, earlier = f
   };
   const sparks = () => drawn(SPARK_COLOURS.day);
   const dust = () => drawn(DUST_COLOURS.day);
+  const cubes = () => {
+    const faces = [...SPARK_COLOURS.day, ...SPARK_COLOURS.day.map((colour) => lighten(colour, 0.25)), ...DUST_COLOURS.day, ...TIMBER_COLOURS.day];
+    return town.lastPicture().reduce((found, call) => {
+      if (call.name === "beginPath") found.open = 0;
+      else if (call.name === "moveTo") found.open++;
+      else if (call.name === "fill" && faces.includes(call.fill as string)) found.all += found.open;
+      return found;
+    }, { open: 0, all: 0 }).all;
+  };
   const middleOfSparks = () => (Math.min(...sparks()) + Math.max(...sparks())) / 2;
   const files = () => (JSON.parse(town.host.find("dl")[0].dataset.shown!) as { value: number }[])[0].value;
   const change = async (next: Answer) => {
@@ -1834,6 +1845,8 @@ async function party(sitesThen: unknown[] = [], { motionOff = false, earlier = f
     emit,
     ship,
     line,
+    drawn,
+    cubes,
     sparks,
     dust,
     middleOfSparks,
@@ -2093,3 +2106,186 @@ test("with motion off a deleted building is simply gone", async () => {
   town.leave();
 });
 
+
+const crowd = wire.roots[0].files.slice(0, 30).map(([path]) => sited(path as string, { goal: "g1" }));
+
+test("thirty finished buildings during fireworks stay within 600 particles on the page", async () => {
+  const town = await party(crowd);
+  town.ship();
+  pass(100);
+  await town.change(workOn("a", ...crowd.map((site) => ({ ...site, phase: "done" }))));
+  let most = 0;
+  let dusty = 0;
+  for (let frame = 0; frame < 20; frame++) {
+    pass(48);
+    most = Math.max(most, town.cubes());
+    dusty = Math.max(dusty, town.dust().length);
+  }
+  assert.ok(dusty > 0, "some dust is still there");
+  assert.ok(most > 300 && most <= 600, `${most}`);
+  town.leave();
+});
+
+test("only this goal's buildings get its shells", async () => {
+  const middles = [];
+  for (const others of [[], [sited("d2/f89.go", { phase: "done", goal: "g2", task: "t2" })]]) {
+    const town = await party([sited("d0/f0.go", { phase: "done", goal: "g1" }), ...others]);
+    town.ship();
+    pass(1200);
+    middles.push(town.middleOfSparks());
+    town.leave();
+  }
+  assert.equal(middles[1], middles[0]);
+});
+
+test("fireworks follow a slide to a new layout", async () => {
+  const fewer = { ...wire, roots: [{ ...wire.roots[0], files: wire.roots[0].files.filter((_, i) => i % 3 === 2) }] };
+  const at = async (rescan: boolean, ms: number) => {
+    const town = await party([sited("d2/f89.go", { phase: "done", goal: "g1" })]);
+    town.ship();
+    pass(1200);
+    if (rescan) await town.rescan(fewer);
+    pass(ms);
+    const middle = town.middleOfSparks();
+    town.leave();
+    return middle;
+  };
+  const still = await at(false, 32);
+  const sliding = await at(true, 32);
+  const landed = await at(true, 640);
+  const stillLater = await at(false, 640);
+  assert.ok(Math.abs(sliding - still) < 12, `${still} ${sliding}`);
+  assert.ok(Math.abs(landed - stillLater) > 30, `${stillLater} ${landed}`);
+});
+
+test("a second goal shipped three seconds later waits its turn, then plays", async () => {
+  const town = await party([], quiet);
+  town.ship();
+  pass(3000);
+  town.ship();
+  pass(6000);
+  assert.ok(town.sparks().length > 0, "the second is playing after the first ended");
+  pass(1200);
+  assert.equal(town.sparks().length, 0);
+  assert.equal(frames.size, 0);
+  town.leave();
+});
+
+test("a goal shipped while the page is hidden is not played on return", async () => {
+  const town = await party([], quiet);
+  hide();
+  town.ship();
+  pass(500);
+  Object.assign(page.fake, { hidden: false });
+  for (const listener of page.documentListeners.get("visibilitychange") ?? []) listener({});
+  town.store.setPersonas([...town.store.roster]);
+  pass(500);
+  assert.equal(town.line(), "");
+  assert.equal(town.sparks().length, 0);
+  town.leave();
+});
+
+test("a second line has eight seconds of its own, and closing the page stops its timer", async () => {
+  const town = await party([], { motionOff: true, ...quiet });
+  town.ship();
+  pass(5000);
+  town.ship();
+  pass(4000);
+  assert.equal(town.line(), LINE, "the first timer does not end the second line");
+  pass(4100);
+  assert.equal(town.line(), "");
+  town.ship();
+  const element = town.host.find("p").find((node) => node.className === "floor-toast")!;
+  town.leave();
+  pass(9000);
+  assert.equal(element.hidden, false);
+});
+
+test("by night the sparks and the dust take the night colours", async () => {
+  sitePrefs.set({ theme: "night" });
+  const town = await party([sited("a.go")], quiet);
+  town.ship();
+  await town.change(workOn("a", sited("a.go", { phase: "done" })));
+  pass(200);
+  town.ship();
+  pass(2000);
+  assert.ok(town.drawn(SPARK_COLOURS.night).length > 0);
+  assert.equal(town.sparks().length, 0);
+  await town.change(workOn("a", sited("a.go")));
+  await town.change(workOn("a", sited("a.go", { phase: "done" })));
+  pass(100);
+  assert.ok(town.drawn(DUST_COLOURS.night).length > 0);
+  assert.equal(town.dust().length, 0);
+  town.leave();
+  sitePrefs.set({ theme: "system" });
+});
+
+test("topping out draws the planks and poles of the scaffolding", async () => {
+  const town = await party([sited("a.go")], quiet);
+  await town.change(workOn("a", sited("a.go", { phase: "done" })));
+  pass(100);
+  for (const colour of TIMBER_COLOURS.day) assert.ok(town.drawn([colour]).length > 0, colour);
+  town.leave();
+});
+
+const masks = (calls: Recorded["calls"]) => calls.filter((call) => call.name === "clip" && call.args[0] === "evenodd").length;
+
+test("a sinking building is cut at the ground and hidden behind nearer ones, and so is its dust", async () => {
+  const town = await demolishing();
+  pass(200);
+  const calls = town.lastPicture();
+  const sinks = calls.findIndex((call) => call.name === "translate");
+  const ground = calls.slice(0, sinks).findIndex((call, i) => call.name === "clip" && call.args.length === 0 && calls.slice(i - 8, i).filter((c) => (c.name === "moveTo" || c.name === "lineTo") && c.args[1] === 0).length === 2);
+  assert.ok(ground >= 0, "clipped above the ground");
+  assert.ok(masks(calls.slice(ground, sinks)) > 0, "masked behind nearer buildings");
+  const cloud = calls.findIndex((call) => call.name === "fill" && DUST_COLOURS.day.includes(call.fill as string));
+  const since = calls.slice(0, cloud).findLastIndex((call) => call.name === "translate");
+  assert.ok(since >= 0 && masks(calls.slice(calls.slice(0, cloud).findLastIndex((call) => call.name === "restore"), cloud)) > 0, "the cloud is masked too");
+  town.leave();
+});
+
+test("reduced motion turned on in the system during a fall ends it", async () => {
+  const town = await demolishing();
+  pass(200);
+  assert.equal(town.files(), 90);
+  reduced = true;
+  schemeListeners.forEach((run) => run());
+  pass(32);
+  assert.equal(town.files(), 89);
+  assert.equal(town.dust().length, 0);
+  town.leave();
+});
+
+test("the line is on the stage over the map and above the list over the list", async () => {
+  const town = await party([], quiet);
+  town.ship();
+  const stage = town.host.find("section").find((node) => node.className === "city-stage")!;
+  const listing = town.host.find("section").find((node) => node.className === "city-list")!;
+  const line = () => town.host.find("p").find((node) => node.textContent === LINE)!;
+  assert.equal(line().parentElement, stage);
+  assert.equal(line().className, "floor-toast");
+  button(town, "Show the list").click();
+  assert.equal(line().parentElement, town.host);
+  assert.equal(town.host.children.indexOf(line()), town.host.children.indexOf(listing) - 1);
+  assert.equal(line().className, "city-line");
+  button(town, "Show the map").click();
+  assert.equal(line().parentElement, stage);
+  town.leave();
+});
+
+for (const theme of ["day", "night"] as const) {
+  test(`by ${theme} the city is veiled behind the fireworks and cleared after them`, async () => {
+    sitePrefs.set({ theme });
+    const town = await party([], quiet);
+    const veils = () => town.lastPicture().flatMap((call, at) => (call.name === "fillRect" && call.fill === VEILS[theme] ? [at] : []));
+    town.ship();
+    pass(1000);
+    const sparks = town.lastPicture().findIndex((call) => call.name === "fill" && SPARK_COLOURS[theme].includes(call.fill as string));
+    assert.equal(veils().length, 1);
+    assert.ok(veils()[0]! < sparks);
+    pass(SHIP_MS);
+    assert.equal(veils().length, 0);
+    town.leave();
+    sitePrefs.set({ theme: "system" });
+  });
+}

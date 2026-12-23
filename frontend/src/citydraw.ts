@@ -505,12 +505,25 @@ const solidOf = ({ box, kind, building }: Item, scene: Scene): Box => (kind !== 
 
 const outlineBoxes = (b: Building, plan: SitePlan | undefined): Box[] => (plan?.frame ? [standing(b, roofOf(b, plan))] : shapeOf(b).parts);
 
-function keepBehind(ctx: CanvasRenderingContext2D, g: Geo, box: Box, [left, top, right, bottom]: [number, number, number, number]) {
-  for (const { points } of boxFaces(g, box)) {
+function keepBehind(ctx: CanvasRenderingContext2D, g: Geo, boxes: readonly Box[], [left, top, right, bottom]: [number, number, number, number]) {
+  const apart: { spans: [number, number, number, number][]; faces: [number, number][][] }[] = [];
+  for (const box of boxes) {
+    const faces = boxFaces(g, box).map((face) => face.points);
+    const xs = faces.flatMap((points) => points.map(([x]) => x));
+    const ys = faces.flatMap((points) => points.map(([, y]) => y));
+    const span: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    let batch = apart.find((other) => other.spans.every(([x0, y0, x1, y1]) => span[2] < x0 || span[0] > x1 || span[3] < y0 || span[1] > y1));
+    if (batch === undefined) apart.push((batch = { spans: [], faces: [] }));
+    batch.spans.push(span);
+    batch.faces.push(...faces);
+  }
+  for (const { faces } of apart) {
     ctx.beginPath();
     ctx.rect(left, top, right - left, bottom - top);
-    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.closePath();
+    for (const points of faces) {
+      points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.closePath();
+    }
     ctx.clip("evenodd");
   }
 }
@@ -540,6 +553,7 @@ function drawCranes(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: 
     if (bounds[2] < 0 || bounds[0] > scene.layout.w || bounds[3] < 0 || bounds[1] > scene.layout.h) continue;
     const at = mastOf(b, plan, g.s, g.c);
     const column: Box = { x0: at.x - 0.5, y0: at.y - 0.5, x1: at.x + 0.5, y1: at.y + 0.5, z0: GROUND, z1: at.top };
+    const nearer: Box[] = [];
     ctx.save();
     for (const entry of frame.visible) {
       if (entry.x1 < bounds[0] || entry.x0 > bounds[2] || entry.y1 < bounds[1] || entry.y0 > bounds[3]) continue;
@@ -547,11 +561,30 @@ function drawCranes(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: 
       if (item.kind !== "building" || item.building.id === id) continue;
       const solid = solidOf(item, scene);
       if (solid.z1 <= at.top - HOOK_DROP || behind(column, solid, frame.quarter) >= 0) continue;
-      for (const box of outlineBoxes(item.building, scene.plans.get(item.building.id))) keepBehind(ctx, g, box, bounds);
+      nearer.push(...outlineBoxes(item.building, scene.plans.get(item.building.id)));
     }
+    keepBehind(ctx, g, nearer, bounds);
     drawArm(pen, b, plan, scene.swing ?? null);
     ctx.restore();
   }
+}
+
+export function hideNearer(ctx: CanvasRenderingContext2D, scene: Scene, frame: Frame, building: Building, bounds: [number, number, number, number]): number {
+  const g = geoOf(scene.layout, scene.ratio);
+  const items = itemsOf(scene.city);
+  const solid = standing(building, shapeOf(building).top);
+  const [left, top, right, bottom] = bounds;
+  let highest: number = GROUND;
+  const boxes: Box[] = [];
+  for (const other of frame.visible) {
+    if (other.x1 < left || other.x0 > right || other.y1 < top || other.y0 > bottom) continue;
+    const nearer = items[other.index];
+    if (nearer.kind !== "building" || nearer.building.id === building.id || scene.felled?.has(nearer.building.id) || behind(solid, solidOf(nearer, scene), frame.quarter) >= 0) continue;
+    highest = Math.max(highest, shapeOf(nearer.building).top);
+    boxes.push(...outlineBoxes(nearer.building, scene.plans?.get(nearer.building.id)));
+  }
+  keepBehind(ctx, g, boxes, bounds);
+  return highest;
 }
 
 function drawFelled(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: Frame, level: 0 | 1 | 2, litSet: ReadonlySet<number>) {
@@ -576,13 +609,7 @@ function drawFelled(ctx: CanvasRenderingContext2D, g: Geo, scene: Scene, frame: 
     ctx.lineTo(east[0], 0);
     ctx.closePath();
     ctx.clip();
-    const solid = standing(item.building, top);
-    for (const other of frame.visible) {
-      if (other.x1 < entry.x0 || other.x0 > entry.x1 || other.y1 < entry.y0 || other.y0 > entry.y1) continue;
-      const nearer = items[other.index];
-      if (nearer.kind !== "building" || felled.has(nearer.building.id) || behind(solid, solidOf(nearer, scene), frame.quarter) >= 0) continue;
-      for (const box of outlineBoxes(nearer.building, scene.plans?.get(nearer.building.id))) keepBehind(ctx, g, box, [entry.x0, 0, entry.x1, entry.y1]);
-    }
+    hideNearer(ctx, scene, frame, item.building, [entry.x0, 0, entry.x1, entry.y1]);
     ctx.translate(0, sunk * (top - GROUND) * g.lift);
     paintItem(ctx, g, { ...scene, felled: undefined, plans: undefined }, item, level, litSet);
     ctx.restore();
