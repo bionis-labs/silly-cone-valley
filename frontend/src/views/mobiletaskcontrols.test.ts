@@ -160,3 +160,14 @@ test("a slider on the phone task page stays where it was left, and on the page, 
   assert.equal(page.fake.activeElement, range);
   screen.stop();
 });
+
+test("a pair opened full size from the phone task page downloads by link, with nothing saved on the Mac", () => {
+  const { screen, node, store } = screenFor([task("t1", { state: "ready" })]);
+  store.shareRemoved(shareOf("old", "2026-12-10T08:00:00Z", "Older"));
+  screen.render();
+  node.find("button").find((button) => button.textContent === "Open the before picture")!.fire("click");
+  const dialog = page.body.find("dialog").at(-1)!;
+  assert.equal(dialog.find("button").some((button) => button.className === "lightbox-save"), false);
+  assert.ok(dialog.find("a").some((link) => link.className.includes("lightbox-save")));
+  screen.stop();
+});

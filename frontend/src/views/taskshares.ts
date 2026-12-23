@@ -28,7 +28,7 @@ export function createTaskShares(store: Store, taskId: string): TaskShares {
     shown = key;
     const lines = shares.map((share) => {
       const who = store.nameOf(share.personaId);
-      return sliders.line(share, who, { "data-share": share.id }, () => [sharePill(share, who, (opened) => viewer.open(opened, store.nameOf(opened.personaId)))]);
+      return sliders.line(share, who, { class: "share-line", "data-share": share.id }, () => [sharePill(share, who, (opened) => viewer.open(opened, store.nameOf(opened.personaId)))]);
     });
     keepFocus(list, () => swapChildren(list, lines));
   }

@@ -305,6 +305,7 @@ test("Shared with you shows the sliders, keeps them through a new share and drop
   const root = new TestElement("section", page.fake);
   root.append(shared.node as unknown as TestElement);
   assert.equal(rangesIn(root).length, 2);
+  assert.equal(shareLineOf(root).className, "share-line");
   const [range] = rangesIn(root);
   drag(range!, 20);
   const cuts = cutsOf(range!);
@@ -333,4 +334,64 @@ test("a plain file numbered after a pair has its tab after it", async () => {
   await page.settle();
   assert.deepEqual(pane(root).find("button").filter((node) => node.getAttribute("role") === "tab").map((tab) => tab.textContent), ["Menu", "notes.md"]);
   stop();
+});
+
+const boxed = (node: TestElement, y: number) => Object.assign(node, { box: { x: 0, y, width: 600, height: 0 } });
+
+test("a picture arriving in a share that crosses the top edge leaves the words under it where they are", async () => {
+  const { root, stop } = await mounted(paired());
+  const scroller = only(root.find("div"), (node) => node.className === "scroller") as TestElement & { scrollTop: number; scrollHeight: number; clientHeight: number };
+  Object.assign(scroller, { scrollTop: 300, scrollHeight: 2000, clientHeight: 400 });
+  scroller.fire("scroll");
+  boxed(scroller, 100);
+  const [above, below] = root.find("figure");
+  boxed(above!, 60);
+  boxed(below!, 600);
+  page.fake.sizeOf = (node) => ({ width: 0, height: node.getAttribute("data-shape") === null ? 30 : 500 });
+  loadPictures(above!);
+  assert.equal(scroller.scrollTop, 770);
+  loadPictures(below!);
+  assert.equal(scroller.scrollTop, 770);
+  stop();
+});
+
+test("a second share's viewer shows its own pictures", () => {
+  reset();
+  const store = storeWith();
+  const one = (id: string, label: string) => parseShare({ ...shareWire({ id, task_id: "t1", title: label }), files: pairFiles(1, 1, label) })!;
+  store.shares = [one("a", "Menu"), one("b", "Settings")];
+  const shared = createTaskShares(store, "t1");
+  const root = new TestElement("section", page.fake);
+  root.append(shared.node as unknown as TestElement);
+  const viewer = () => root.find("aside")[0]!;
+  const shown: string[] = [];
+  for (const pill of root.find("button").filter((node) => node.className === "share-pill")) {
+    pill.fire("click");
+    shown.push(rangesIn(viewer())[0]!.getAttribute("aria-label")!);
+  }
+  assert.deepEqual(shown.sort(), ["Menu, before and after", "Settings, before and after"]);
+  shared.close();
+});
+
+test("a renamed persona's share line takes the new name", async () => {
+  const { root, store, stop } = await mounted(paired());
+  const [range] = rangesIn(root);
+  store.setPersonas([{ id: "dinesh", name: "Gilfoyle", role: "builder" }]);
+  await page.settle();
+  assert.match(pillOf(shareLineOf(root)).getAttribute("aria-label")!, /^Gilfoyle shared /);
+  assert.equal(rangesIn(root)[0], range);
+  stop();
+});
+
+test("a pair opened full size from Shared with you can be saved", () => {
+  reset();
+  const store = storeWith();
+  store.shares = [parseShare(paired({ task_id: "t1" }))!];
+  const shared = createTaskShares(store, "t1");
+  const root = new TestElement("section", page.fake);
+  root.append(shared.node as unknown as TestElement);
+  only(root.find("button"), (node) => node.textContent === "Open the before picture").fire("click");
+  const dialog = page.body.find("dialog").at(-1)!;
+  assert.equal(only(dialog.find("button"), (node) => node.className === "lightbox-save").textContent, "Download");
+  shared.close();
 });

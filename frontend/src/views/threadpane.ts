@@ -194,10 +194,11 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const frame = minimap === null ? scroller : h("div", { class: "scroll-frame" }, scroller, minimap.node);
   const jump = h("button", { type: "button", class: "jump", hidden: true, "aria-label": "Jump to latest", title: "Jump to latest" }, pixelIcon("arrowDown"));
   const scroll = followScroll(scroller, jump, list);
-  const keepingPlace = (size: () => void) => {
-    const restore = scroll.isFollowing() ? null : holdPosition(scroller, list);
+  const keepingPlace = (size: () => void, figure: HTMLElement) => {
+    const above = !scroll.isFollowing() && figure.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
+    const [top, height] = [scroller.scrollTop, figure.offsetHeight];
     size();
-    restore?.();
+    if (above) scroller.scrollTop = top + figure.offsetHeight - height;
     scroll.stick();
   };
   const sliders = keepSliders((share) => ({ save: phone ? null : (file) => saveShareFile(share.id, file.n), around: keepingPlace }));

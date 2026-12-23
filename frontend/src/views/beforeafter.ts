@@ -2,7 +2,7 @@ import { bdi, h, swapChildren } from "../dom.ts";
 import { pairsOf, urlWith, type Share, type ShareFile, type SharePair, type Side } from "../sharemodel.ts";
 import { openLightbox, type SaveFile } from "./lightbox.ts";
 
-export type PairOptions = { save?: SaveFile | null; around?: (size: () => void) => void };
+export type PairOptions = { save?: SaveFile | null; around?: (size: () => void, figure: HTMLElement) => void };
 
 const SHAPE_SLACK = 0.02;
 const START = 50;
@@ -12,8 +12,9 @@ let made = 0;
 export function beforeAfter(pair: SharePair, { save = null, around = (size) => size() }: PairOptions = {}): HTMLElement {
   made += 1;
   const id = `ba-${made}`;
-  const sides: Side[] = ["after", "before"];
-  const pictures = { before: h("img", { src: pair.before.url, alt: `Before: ${pair.label}` }), after: h("img", { src: pair.after.url, alt: `After: ${pair.label}` }) };
+  const sides: Side[] = ["before", "after"];
+  const picture = (side: Side) => h("img", { loading: "lazy", src: pair[side].url, alt: `${words[side]}: ${pair.label}` });
+  const pictures = { before: picture("before"), after: picture("after") };
   const line = h("span", { class: "ba-line", "aria-hidden": "true" });
   const range = h("input", { type: "range", class: "ba-range", id: `${id}-range`, min: 0, max: 100, step: 1, "aria-label": `${pair.label}, before and after` });
   const frame = h("div", { class: "ba-frame" }, ...sides.map((side) => h("div", { class: "ba-side", "data-side": side }, pictures[side], h("div", { class: "ba-part" }, h("span", { class: "ba-word" }, words[side])))), line, range);
@@ -62,7 +63,7 @@ export function beforeAfter(pair: SharePair, { save = null, around = (size) => s
     buttons[side].remove();
     frame.remove();
     figure.insertBefore(
-      h("p", { class: "field-error", role: "alert" }, "This picture could not be read. ", h("a", { href: urlWith(file.url, "download=1"), download: file.name, "aria-label": `Download the ${side} picture: ${pair.label}` }, "Download")),
+      h("p", { class: "field-error", role: "alert" }, `The ${side} picture could not be read. `, h("a", { href: urlWith(file.url, "download=1"), download: file.name, "aria-label": `Download the ${side} picture: ${pair.label}` }, "Download")),
       caption,
     );
   };
@@ -70,9 +71,9 @@ export function beforeAfter(pair: SharePair, { save = null, around = (size) => s
   for (const side of sides) {
     pictures[side].addEventListener("load", () => {
       read.add(side);
-      if (read.size === sides.length && frame.parentElement !== null) around(size);
+      if (read.size === sides.length && frame.parentElement !== null) around(size, figure);
     });
-    pictures[side].addEventListener("error", () => around(() => failed(side, pair[side])));
+    pictures[side].addEventListener("error", () => around(() => failed(side, pair[side]), figure));
   }
   return figure;
 }

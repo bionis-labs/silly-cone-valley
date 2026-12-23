@@ -8,7 +8,7 @@ import { parseShare } from "../sharemodel.ts";
 import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
-import { cutsOf, drag, pairFiles, rangesIn } from "../testing/pairs.ts";
+import { cutsOf, drag, loadPictures, only, pairFiles, rangesIn } from "../testing/pairs.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
 
 const page = installPage();
@@ -203,5 +203,27 @@ test("on the phone a removed share takes its slider away", async () => {
   const { node, store, screen } = await open([shareItem()]);
   store.shareRemoved({ ...parseShare(sharing())!, removedAt: "2026-12-10T12:00:00Z" });
   assert.equal(rangesIn(node).length, 0);
+  screen.stop();
+});
+
+test("on the phone a pair opened full size downloads by link, with nothing saved on the Mac", async () => {
+  const { node, screen } = await open([shareItem()]);
+  only(node.find("button"), (button) => button.textContent === "Open the before picture").fire("click");
+  const dialog = page.body.find("dialog").at(-1)!;
+  assert.equal(dialog.find("button").some((button) => button.className === "lightbox-save"), false);
+  assert.equal(only(dialog.find("a"), (link) => link.className.includes("lightbox-save")).getAttribute("href"), "/shared/s1/2/before-1.png?download=1");
+  screen.stop();
+});
+
+test("on the phone a picture arriving above the reading place moves the chat with it", async () => {
+  const { node, screen } = await open([shareItem()]);
+  const scroller = only(node.find("div"), (item) => item.className === "scroller") as TestElement & { scrollTop: number; scrollHeight: number; clientHeight: number };
+  Object.assign(scroller, { scrollTop: 300, scrollHeight: 2000, clientHeight: 400, box: { x: 0, y: 100, width: 400, height: 400 } });
+  scroller.fire("scroll");
+  const [figure] = node.find("figure");
+  Object.assign(figure!, { box: { x: 0, y: 60, width: 400, height: 0 } });
+  page.fake.sizeOf = (item) => ({ width: 0, height: item.getAttribute("data-shape") === null ? 30 : 250 });
+  loadPictures(figure!);
+  assert.equal(scroller.scrollTop, 520);
   screen.stop();
 });

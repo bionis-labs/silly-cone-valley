@@ -24,15 +24,15 @@ function mount(options: Parameters<typeof beforeAfter>[1] = {}) {
 
 test("the slider shows two pictures named by side and a range over them at 50", () => {
   const { host, frame } = mount();
-  assert.deepEqual(host.find("img").map((img) => img.getAttribute("alt")).sort(), ["After: Settings, dark", "Before: Settings, dark"]);
-  assert.deepEqual(host.find("img").map((img) => img.getAttribute("src")).sort(), ["/shared/s1/1/before-1.png", "/shared/s1/2/after-1.png"]);
+  assert.deepEqual(host.find("img").map((img) => [img.getAttribute("alt"), img.getAttribute("src"), img.getAttribute("loading")]), [["Before: Settings, dark", "/shared/s1/1/before-1.png", "lazy"], ["After: Settings, dark", "/shared/s1/2/after-1.png", "lazy"]]);
   const [range] = rangesIn(host);
   assert.equal(range!.getAttribute("aria-label"), "Settings, dark, before and after");
   assert.deepEqual([range!.getAttribute("min"), range!.getAttribute("max"), range!.value], ["0", "100", "50"]);
   assert.equal(range!.getAttribute("aria-valuetext"), "50% before");
   assert.equal(frame().style["--wipe"], "50%");
   assert.ok(host.find("figcaption")[0]!.textContent.includes("Settings, dark"));
-  assert.deepEqual(host.find("span").filter((node) => node.className === "ba-word").map((node) => node.textContent).sort(), ["After", "Before"]);
+  const sides = host.find("div").filter((node) => node.className === "ba-side");
+  assert.deepEqual(sides.map((node) => [node.getAttribute("data-side"), only(node.find("span"), (span) => span.className === "ba-word").textContent]), [["before", "Before"], ["after", "After"]]);
 });
 
 test("dragging the handle wipes to that point and says how much is the before picture", () => {
@@ -85,7 +85,7 @@ test("two pictures of different proportions have no handle and stand apart", () 
 test("a picture that cannot be read says so and offers its download, and the other can still be opened", () => {
   const { host } = mount();
   only(host.find("img"), (img) => img.getAttribute("alt")!.startsWith("After")).fire("error");
-  assert.ok(host.textContent.includes("This picture could not be read."));
+  assert.ok(host.textContent.includes("The after picture could not be read."));
   const link = only(host.find("a"), (node) => node.textContent === "Download");
   assert.equal(link.getAttribute("href"), "/shared/s1/2/after-1.png?download=1");
   assert.equal(link.getAttribute("download"), "after-1.png");
@@ -100,10 +100,12 @@ test("each picture opens full size, with the other one a step away", () => {
   const buttons = host.find("button");
   assert.deepEqual(buttons.map((button) => button.textContent), ["Open the before picture", "Open the after picture"]);
   assert.deepEqual(buttons.map((button) => button.getAttribute("aria-label")), ["Open the before picture full size: Settings, dark", "Open the after picture full size: Settings, dark"]);
-  buttons[1]!.fire("click");
-  const dialog = only(page.body.find("dialog"), () => true);
-  assert.equal(only(dialog.find("img"), () => true).getAttribute("src"), "/shared/s1/2/after-1.png");
-  assert.ok(dialog.textContent.includes("(2 of 2)"));
+  for (const [at, src, step] of [[0, "/shared/s1/1/before-1.png", "(1 of 2)"], [1, "/shared/s1/2/after-1.png", "(2 of 2)"]] as const) {
+    buttons[at]!.fire("click");
+    const dialog = page.body.find("dialog").at(-1)!;
+    assert.equal(only(dialog.find("img"), () => true).getAttribute("src"), src);
+    assert.ok(dialog.textContent.includes(step));
+  }
 });
 
 const ruleOf = (selector: string): string => {
@@ -122,9 +124,9 @@ test("a side's word goes when its part is too narrow to hold it", () => {
 });
 
 test("keyboard focus shows on the handle, and forced colours keep the line and that cue", () => {
-  assert.match(ruleOf(".ba-frame:has(.ba-range:focus-visible) .ba-line"), /background: var\(--focus\)/);
-  assert.match(css, /@media \(forced-colors: active\) \{\s*\.ba-line \{[^}]*CanvasText/);
-  assert.match(css, /\n  \.ba-frame:has\(\.ba-range:focus-visible\) \.ba-line \{ background: Highlight; \}/);
+  assert.match(ruleOf(".ba-frame:has(.ba-range:focus-visible) .ba-line::before"), /background: var\(--focus\)/);
+  assert.match(css, /@media \(forced-colors: active\) \{\s*\.ba-line::before \{[^}]*CanvasText/);
+  assert.match(css, /\n  \.ba-frame:has\(\.ba-range:focus-visible\) \.ba-line::before \{ background: Highlight; \}/);
 });
 
 test("a picture that cannot be read also changes the box through the view that keeps its place", () => {
@@ -150,4 +152,39 @@ test("a touch the page takes to scroll puts the handle back where it was", () =>
   assert.equal(range!.value, "80");
   assert.equal(frame().style["--wipe"], "80%");
   assert.equal(range!.getAttribute("aria-valuetext"), "80% before");
+});
+
+test("two unreadable pictures say which is which", () => {
+  const { host } = mount();
+  for (const img of host.find("img")) img.fire("error");
+  assert.deepEqual(host.find("p").map((node) => node.textContent), ["The before picture could not be read. Download", "The after picture could not be read. Download"]);
+});
+
+test("each side is cut from its own edge", () => {
+  assert.match(ruleOf('.ba[data-shape="one"] .ba-side[data-side="before"] img'), /clip-path: inset\(0 calc\(100% - var\(--wipe\)\) 0 0\)/);
+  assert.match(ruleOf('.ba[data-shape="one"] .ba-side[data-side="after"] img'), /clip-path: inset\(0 0 0 var\(--wipe\)\)/);
+});
+
+test("the knob stops at both ends of the picture while the line goes on to the edge", () => {
+  assert.match(ruleOf(".ba-line"), /inset: 0;.*overflow: hidden/);
+  assert.match(ruleOf(".ba-line::before"), /left: clamp\(1px, var\(--wipe\), 100% - 1px\)/);
+  assert.match(ruleOf(".ba-line::after"), /left: clamp\(var\(--knob\) \/ 2, var\(--wipe\), 100% - var\(--knob\) \/ 2\)/);
+});
+
+test("the side words stand on a solid ground with a light edge", () => {
+  assert.match(ruleOf(".ba-word"), /border: 1px solid rgb\(255 255 255 \/ [\d.]+\);.*background: #06040e;/);
+});
+
+test("on the phone the open buttons' words start at the picture's edge, on touch targets as large as before", () => {
+  assert.match(ruleOf("html[data-mobile] .ba-actions"), /margin-inline-start: calc\(-0\.375rem - 1px\)/);
+});
+
+test("pictures standing apart are in the page in the order they are seen", () => {
+  assert.doesNotMatch(css, /\.ba\[data-shape="apart"\][^{]*\{[^}]*(\border:|grid-column:|grid-row:)/);
+});
+
+test("in a low window the viewer keeps the pictures their height and scrolls", () => {
+  assert.match(ruleOf(".share-panel:has(> .ba)"), /flex: 1 0 auto/);
+  assert.match(ruleOf(".share-pane:has(> .share-panel > .ba)"), /overflow-y: auto/);
+  assert.doesNotMatch(ruleOf(".share-panel > .ba"), /min-height: 0|overflow/);
 });
