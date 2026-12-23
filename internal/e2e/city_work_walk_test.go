@@ -198,7 +198,7 @@ func TestCityWorkWalk_ATaskApprovedByItselfIsFlaggedUntilTheCheckoutHasIt(t *tes
 	w.let(t, "build")
 	w.let(t, "review")
 	w.await(t, "verified")
-	require.Equal(t, siteLines("checking", ""), what(w.cityWork(w.project)[0].Sites))
+	require.Equal(t, siteLines("done", ""), what(w.cityWork(w.project)[0].Sites))
 
 	w.a.ok("task.approve", fmt.Sprintf(`{"task_id":%q,"stage":"pushed"}`, w.task.ID))
 	w.await(t, "done")

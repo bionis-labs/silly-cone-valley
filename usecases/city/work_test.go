@@ -233,7 +233,7 @@ func paths(sites []city.Site) []string {
 func TestWorkOf_AnOpenTaskIsASiteInItsWorktree(t *testing.T) {
 	for state, want := range map[domain.TaskState]city.Phase{
 		domain.TaskStateActive: city.PhaseBuilding, domain.TaskStateReady: city.PhaseBuilding, domain.TaskStateChangesRequested: city.PhaseBuilding, domain.TaskStateFrozen: city.PhaseBuilding,
-		domain.TaskStateVerifying: city.PhaseChecking, domain.TaskStateVerified: city.PhaseChecking,
+		domain.TaskStateVerifying: city.PhaseChecking, domain.TaskStateVerified: city.PhaseDone,
 	} {
 		t.Run(string(state), func(t *testing.T) {
 			w := newWorld(t)
@@ -256,6 +256,29 @@ func TestWorkOf_AnOpenTaskIsASiteInItsWorktree(t *testing.T) {
 			require.Empty(t, w.sites())
 		})
 	}
+}
+
+func TestWorkOf_AFolderTaskWhoseChecksPassedIsNoSite(t *testing.T) {
+	folder := func(t *testing.T) *world {
+		w := newWorld(t)
+		w.git.walked = []city.File{{Path: "done.md", Size: 5}, {Path: "open.md", Size: 6}}
+		w.task(taskIn{id: "t1", state: domain.TaskStateVerified})
+		w.folders["t1"] = domain.FolderChanges{Added: []string{"done.md"}, Left: 1}
+		return w
+	}
+	t.Run("alone", func(t *testing.T) {
+		root := folder(t).roots()[1]
+
+		require.Empty(t, root.Sites)
+		require.False(t, root.Truncated)
+	})
+	t.Run("beside an open one, which is then the only one", func(t *testing.T) {
+		w := folder(t)
+		w.task(taskIn{id: "t2", state: domain.TaskStateActive})
+		w.folders["t2"] = domain.FolderChanges{Changed: []string{"open.md"}}
+
+		require.Equal(t, []city.Site{site("open.md", domain.ChangeModified, city.PhaseBuilding, 6, "t2")}, w.roots()[1].Sites)
+	})
 }
 
 func TestWorkOf_ARootInASubfolderIsReadAtThatPlaceInTheWorktree(t *testing.T) {

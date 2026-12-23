@@ -174,8 +174,10 @@ func phaseOf(state domain.TaskState) (Phase, bool) {
 	switch state {
 	case domain.TaskStateActive, domain.TaskStateReady, domain.TaskStateChangesRequested, domain.TaskStateFrozen:
 		return PhaseBuilding, true
-	case domain.TaskStateVerifying, domain.TaskStateVerified:
+	case domain.TaskStateVerifying:
 		return PhaseChecking, true
+	case domain.TaskStateVerified:
+		return PhaseDone, true
 	}
 	return "", false
 }
@@ -278,6 +280,10 @@ func (s *Service) worktreeSites(ctx context.Context, root domain.Root, open []do
 }
 
 func (s *Service) folderSites(ctx context.Context, root domain.Root, open []domain.Task, seen *readings) ([]Site, bool) {
+	open = slices.DeleteFunc(open, func(t domain.Task) bool {
+		phase, _ := phaseOf(t.State())
+		return phase == PhaseDone
+	})
 	subjects := make([]domain.RootSubject, len(open))
 	each(len(open), func(i int) {
 		got, err := s.folderWork.Folder(ctx, open[i], root)
