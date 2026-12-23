@@ -169,3 +169,123 @@ func TestImageMediaOf_OnlyPicturesPass(t *testing.T) {
 	_, ok = domain.ImageMediaOf([]byte("<html></html>"))
 	require.False(t, ok)
 }
+
+func pair(label string) domain.SharePairInput {
+	return domain.SharePairInput{Label: label, Before: domain.ShareFileInput{Name: "old/shot.png", Data: pngBytes}, After: domain.ShareFileInput{Name: "new/shot.png", Data: jpegBytes}}
+}
+
+func TestAddShare_PairsFollowThePlainFilesAndCountAsTwoFilesEach(t *testing.T) {
+	in := domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "shot.png", Data: gifBytes}}, Pairs: []domain.SharePairInput{pair(" Settings, dark "), pair("Settings, dark")}}
+
+	s, events, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh", Run: "r"}, in, shareAt())
+
+	require.NoError(t, err)
+	type got struct {
+		n, pair int
+		side    domain.ShareSide
+		label   string
+		name    string
+	}
+	var files []got
+	for _, f := range s.Files() {
+		files = append(files, got{f.N, f.Pair, f.Side, f.Label, f.Name})
+	}
+	require.Equal(t, []got{
+		{1, 0, "", "", "shot.png"},
+		{2, 1, domain.ShareSideBefore, "Settings, dark", "shot-2.png"},
+		{3, 1, domain.ShareSideAfter, "Settings, dark", "shot-3.png"},
+		{4, 2, domain.ShareSideBefore, "Settings, dark", "shot-4.png"},
+		{5, 2, domain.ShareSideAfter, "Settings, dark", "shot-5.png"},
+	}, files)
+	for n, data := range [][]byte{gifBytes, pngBytes, jpegBytes, pngBytes, jpegBytes} {
+		require.Equal(t, data, in.Data(n+1))
+	}
+	require.Equal(t, s.Files(), events[0].(domain.ShareAdded).Files)
+	require.Equal(t, "Shared 1 file and 2 before and after pairs with the owner.", s.AddedText())
+	back, err := domain.RestoreShare(s.Snapshot())
+	require.NoError(t, err)
+	require.Equal(t, s, back)
+}
+
+func TestAddShare_SaysWhatItSharedForOneAndManyOfEach(t *testing.T) {
+	file := domain.ShareFileInput{Name: "a.txt", Data: []byte("x")}
+	cases := []struct {
+		files, pairs int
+		want         string
+	}{
+		{1, 0, "Shared 1 file with the owner."},
+		{2, 0, "Shared 2 files with the owner."},
+		{0, 1, "Shared 1 before and after pair with the owner."},
+		{0, 2, "Shared 2 before and after pairs with the owner."},
+		{2, 1, "Shared 2 files and 1 before and after pair with the owner."},
+	}
+	for _, c := range cases {
+		in := domain.ShareInput{Title: "t"}
+		for range c.files {
+			in.Files = append(in.Files, file)
+		}
+		for range c.pairs {
+			in.Pairs = append(in.Pairs, pair("p"))
+		}
+
+		s, _, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh"}, in, shareAt())
+
+		require.NoError(t, err)
+		require.Equal(t, c.want, s.AddedText())
+	}
+}
+
+func TestAddShare_RefusesABadPairAndSharesNothing(t *testing.T) {
+	spoil := func(change func(*domain.SharePairInput)) domain.ShareInput {
+		p := pair("Settings, dark")
+		change(&p)
+		return domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "a.txt", Data: []byte("x")}}, Pairs: []domain.SharePairInput{p}}
+	}
+	six := domain.ShareInput{Title: "t"}
+	for range 6 {
+		six.Pairs = append(six.Pairs, pair("p"))
+	}
+	half := domain.ShareFileInput{Name: "h.png", Data: append(bytes.Clone(pngBytes), make([]byte, 9<<20)...)}
+	big := domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{half}, Pairs: []domain.SharePairInput{{Label: "p", Before: half, After: half}}}
+	cases := map[string]struct {
+		in   domain.ShareInput
+		want string
+	}{
+		"six pairs": {six, "must have 1 to 10 files, not 12"},
+		"no before": {spoil(func(p *domain.SharePairInput) { p.Before = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no before picture`},
+		"no after":  {spoil(func(p *domain.SharePairInput) { p.After = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no after picture`},
+		"text": {spoil(func(p *domain.SharePairInput) {
+			p.After = domain.ShareFileInput{Name: "docs/notes.md", Data: []byte("# x")}
+		}), `pairs: "Settings, dark": the after file notes.md is not a PNG, JPEG, GIF or WebP picture`},
+		"an svg": {spoil(func(p *domain.SharePairInput) {
+			p.Before = domain.ShareFileInput{Name: "a.png", Data: []byte("<svg/>")}
+		}), `pairs: "Settings, dark": the before file a.png is not a PNG, JPEG, GIF or WebP picture`},
+		"too big":      {spoil(func(p *domain.SharePairInput) { p.After.Data = make([]byte, domain.MaxShareFileBytes+1) }), `pairs: "Settings, dark": files: shot.png is 10.0 MiB`},
+		"no label":     {spoil(func(p *domain.SharePairInput) { p.Label = "  " }), "label of pair 1: is empty"},
+		"long label":   {spoil(func(p *domain.SharePairInput) { p.Label = strings.Repeat("é", 61) }), "label of pair 1: has 61 characters and at most 60"},
+		"two lines":    {spoil(func(p *domain.SharePairInput) { p.Label = "a\nb" }), "label of pair 1: must be one line"},
+		"over a share": {big, "add up to 27.0 MiB and at most 25.0 MiB"},
+	}
+	for name, c := range cases {
+		s, events, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh"}, c.in, shareAt())
+
+		require.ErrorIs(t, err, domain.ErrInvalid, name)
+		require.Contains(t, err.Error(), c.want, name)
+		require.Empty(t, events, name)
+		require.Empty(t, s.Files(), name)
+	}
+	_, _, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh"}, spoil(func(p *domain.SharePairInput) { p.Label = strings.Repeat("é", 60) }), shareAt())
+	require.NoError(t, err)
+}
+
+func TestRestoreShare_RefusesASideThatDoesNotMatchItsPair(t *testing.T) {
+	for name, f := range map[string]domain.SharedFile{
+		"unknown side":  {N: 1, Kind: domain.ShareKindImage, Pair: 1, Side: "during"},
+		"no side":       {N: 1, Kind: domain.ShareKindImage, Pair: 1},
+		"side, no pair": {N: 1, Kind: domain.ShareKindImage, Side: domain.ShareSideAfter},
+	} {
+		_, err := domain.RestoreShare(domain.ShareSnapshot{ID: shareUUID, Files: []domain.SharedFile{f}})
+
+		require.ErrorIs(t, err, domain.ErrInvalid, name)
+	}
+}

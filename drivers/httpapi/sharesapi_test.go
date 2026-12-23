@@ -72,7 +72,7 @@ func (h *harness) shareFiles(t *testing.T) shareShape {
 	h.plant(t, "page.html", []byte("<script>alert(1)</script>"))
 	h.plant(t, "logo.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`))
 	h.plant(t, "data.bin", []byte{0, 1, 2})
-	text, err := h.shares.Share(t.Context(), "run-1", "Result", "A note", []string{"shot.png", "notes.md", "page.html", "logo.svg", "data.bin"})
+	text, err := h.shares.Share(t.Context(), "run-1", domain.ShareRequest{Title: "Result", Note: "A note", Files: []string{"shot.png", "notes.md", "page.html", "logo.svg", "data.bin"}})
 	require.NoError(t, err)
 	require.Equal(t, "Shared 5 files with the owner.", text)
 	listing := decode[sharesShape](t, h.do(t, http.MethodGet, "/api/v1/snapshot/shares", "", nil))
@@ -268,7 +268,7 @@ func TestShares_ARefusedShareIsAnErrorWithTheCountAndStoresNothing(t *testing.T)
 	h := start(t)
 	h.plant(t, "big.bin", make([]byte, domain.MaxShareFileBytes+1))
 
-	_, err := h.shares.Share(t.Context(), "run-1", "Big", "", []string{"big.bin"})
+	_, err := h.shares.Share(t.Context(), "run-1", domain.ShareRequest{Title: "Big", Files: []string{"big.bin"}})
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	h.login(t)

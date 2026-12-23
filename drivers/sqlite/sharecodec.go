@@ -14,12 +14,15 @@ type sharedFileJSON struct {
 	Size  int    `json:"size"`
 	Hash  string `json:"hash"`
 	Table bool   `json:"table,omitzero"`
+	Pair  int    `json:"pair,omitzero"`
+	Side  string `json:"side,omitzero"`
+	Label string `json:"label,omitzero"`
 }
 
 func sharedFilesOf(files []domain.SharedFile) []sharedFileJSON {
 	out := make([]sharedFileJSON, 0, len(files))
 	for _, f := range files {
-		out = append(out, sharedFileJSON{N: f.N, Name: f.Name, Kind: string(f.Kind), Media: f.Media, Size: f.Size, Hash: f.Hash, Table: f.Table})
+		out = append(out, sharedFileJSON{N: f.N, Name: f.Name, Kind: string(f.Kind), Media: f.Media, Size: f.Size, Hash: f.Hash, Table: f.Table, Pair: f.Pair, Side: string(f.Side), Label: f.Label})
 	}
 	return out
 }
@@ -27,7 +30,7 @@ func sharedFilesOf(files []domain.SharedFile) []sharedFileJSON {
 func sharedFilesFrom(files []sharedFileJSON) []domain.SharedFile {
 	out := make([]domain.SharedFile, 0, len(files))
 	for _, f := range files {
-		out = append(out, domain.SharedFile{N: f.N, Name: f.Name, Kind: domain.ShareKind(f.Kind), Media: f.Media, Size: f.Size, Hash: f.Hash, Table: f.Table})
+		out = append(out, domain.SharedFile{N: f.N, Name: f.Name, Kind: domain.ShareKind(f.Kind), Media: f.Media, Size: f.Size, Hash: f.Hash, Table: f.Table, Pair: f.Pair, Side: domain.ShareSide(f.Side), Label: f.Label})
 	}
 	return out
 }

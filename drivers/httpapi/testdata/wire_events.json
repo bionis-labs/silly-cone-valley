@@ -677,6 +677,32 @@
           "hash": "cd",
           "table": true,
           "url": "/shared/00000000-0000-4000-9000-000000000003/2/t.csv"
+        },
+        {
+          "n": 3,
+          "name": "before.png",
+          "kind": "image",
+          "media": "image/png",
+          "size": 11,
+          "hash": "ef",
+          "table": false,
+          "url": "/shared/00000000-0000-4000-9000-000000000003/3/before.png",
+          "pair": 1,
+          "side": "before",
+          "label": "Settings, dark"
+        },
+        {
+          "n": 4,
+          "name": "after.png",
+          "kind": "image",
+          "media": "image/png",
+          "size": 12,
+          "hash": "01",
+          "table": false,
+          "url": "/shared/00000000-0000-4000-9000-000000000003/4/after.png",
+          "pair": 1,
+          "side": "after",
+          "label": "Settings, dark"
         }
       ]
     }

@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json/v2"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 )
@@ -47,5 +50,37 @@ func (f *fake) shareTurn() {
 		reply = "gateway error: " + err.Error()
 	}
 	f.text(reply)
+	f.result("shared", false, "completed")
+}
+
+func greyPNG(shade uint8) []byte {
+	picture := image.NewGray(image.Rect(0, 0, 320, 200))
+	for i := range picture.Pix {
+		picture.Pix[i] = shade
+	}
+	var out bytes.Buffer
+	_ = png.Encode(&out, picture)
+	return out.Bytes()
+}
+
+func (f *fake) sharePairTurn() {
+	f.init()
+	for name, shade := range map[string]uint8{"before.png": 40, "after.png": 210} {
+		if err := os.WriteFile(name, greyPNG(shade), 0o644); err != nil {
+			f.text("share error: " + err.Error())
+			f.result("share", true, "error")
+			return
+		}
+	}
+	for _, arguments := range []string{
+		`{"title":"Settings","pairs":[{"label":"Settings, dark","before":"before.png","after":"after.png"}]}`,
+		`{"title":"Half","pairs":[{"label":"Settings, dark","before":"before.png"}]}`,
+	} {
+		reply, err := callGateway("owner_share", arguments)
+		if err != nil {
+			reply = "gateway error: " + err.Error()
+		}
+		f.text(reply)
+	}
 	f.result("shared", false, "completed")
 }

@@ -1,12 +1,14 @@
 package shares
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -36,10 +38,10 @@ func (s *Service) WithDownloads(d Downloads) *Service {
 	return s
 }
 
-func (s *Service) Share(ctx context.Context, run domain.RunID, title, note string, paths []string) (string, error) {
+func (s *Service) Share(ctx context.Context, run domain.RunID, in domain.ShareRequest) (string, error) {
 	ctx = context.WithoutCancel(ctx)
-	if len(paths) == 0 || len(paths) > domain.MaxShareFiles {
-		return "", fmt.Errorf("%w: files: must have 1 to %d paths, not %d", domain.ErrInvalid, domain.MaxShareFiles, len(paths))
+	if err := in.CheckCount(); err != nil {
+		return "", err
 	}
 	origin, err := s.places.OriginOf(ctx, run)
 	if err != nil {
@@ -54,13 +56,9 @@ func (s *Service) Share(ctx context.Context, run domain.RunID, title, note strin
 	if err != nil {
 		return "", err
 	}
-	input := domain.ShareInput{Title: title, Note: note}
-	for _, path := range paths {
-		data, err := s.disk.Read(ctx, folders, path)
-		if err != nil {
-			return "", err
-		}
-		input.Files = append(input.Files, domain.ShareFileInput{Name: path, Data: data})
+	input, err := s.read(ctx, folders, in)
+	if err != nil {
+		return "", err
 	}
 	id, err := domain.ParseShareID(s.env.NewID())
 	if err != nil {
@@ -70,9 +68,10 @@ func (s *Service) Share(ctx context.Context, run domain.RunID, title, note strin
 	if err != nil {
 		return "", err
 	}
-	stored := make([]Stored, 0, len(input.Files))
-	for _, f := range share.Files() {
-		stored = append(stored, Stored{Name: f.StoredName(), Data: input.Files[f.N-1].Data})
+	files := share.Files()
+	stored := make([]Stored, 0, len(files))
+	for _, f := range files {
+		stored = append(stored, Stored{Name: f.StoredName(), Data: input.Data(f.N)})
 	}
 	if err := s.disk.Put(ctx, id, stored); err != nil {
 		return "", err
@@ -81,6 +80,34 @@ func (s *Service) Share(ctx context.Context, run domain.RunID, title, note strin
 		return "", errors.Join(err, s.disk.Remove(ctx, id))
 	}
 	return share.AddedText(), nil
+}
+
+func (s *Service) read(ctx context.Context, folders []string, in domain.ShareRequest) (domain.ShareInput, error) {
+	out := domain.ShareInput{Title: in.Title, Note: in.Note}
+	for _, path := range in.Files {
+		data, err := s.disk.Read(ctx, folders, path)
+		if err != nil {
+			return domain.ShareInput{}, err
+		}
+		out.Files = append(out.Files, domain.ShareFileInput{Name: path, Data: data})
+	}
+	for _, p := range in.Pairs {
+		before, beforeErr := s.readSide(ctx, folders, p.Before)
+		after, afterErr := s.readSide(ctx, folders, p.After)
+		if err := cmp.Or(beforeErr, afterErr); err != nil {
+			return domain.ShareInput{}, fmt.Errorf("pairs: %q: %w", strings.TrimSpace(p.Label), err)
+		}
+		out.Pairs = append(out.Pairs, domain.SharePairInput{Label: p.Label, Before: before, After: after})
+	}
+	return out, nil
+}
+
+func (s *Service) readSide(ctx context.Context, folders []string, path string) (domain.ShareFileInput, error) {
+	if path == "" {
+		return domain.ShareFileInput{}, nil
+	}
+	data, err := s.disk.Read(ctx, folders, path)
+	return domain.ShareFileInput{Name: path, Data: data}, err
 }
 
 func (s *Service) Remove(ctx context.Context, id string) (domain.Share, error) {

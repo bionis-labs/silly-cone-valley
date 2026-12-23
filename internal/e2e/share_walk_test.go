@@ -2,9 +2,12 @@ package e2e_test
 
 import (
 	"fmt"
+	"image"
+	"image/png"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,11 +17,14 @@ import (
 )
 
 type walkedShareFile struct {
-	N    int    `json:"n"`
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	Size int    `json:"size"`
-	URL  string `json:"url"`
+	N     int    `json:"n"`
+	Name  string `json:"name"`
+	Kind  string `json:"kind"`
+	Size  int    `json:"size"`
+	URL   string `json:"url"`
+	Pair  int    `json:"pair"`
+	Side  string `json:"side"`
+	Label string `json:"label"`
 }
 
 type walkedShare struct {
@@ -132,4 +138,36 @@ func TestShareWalk_ATaskRunSharesFilesFromItsWorktreeAndTheShareNamesTheTask(t *
 	content, err := f.b.Shares.Content(t.Context(), share.ID, "1", "shot.png")
 	require.NoError(t, err)
 	require.NoError(t, content.Body.Close())
+}
+
+func TestShareWalk_ATaskRunSharesABeforeAndAfterPairAndHalfAPairIsRefused(t *testing.T) {
+	t.Parallel()
+	f := newFloor(t, []floorTask{{key: "x"}})
+	f.b.Schedule.Kick()
+	first := f.awaitLive(t, "x")
+	a := serveAPI(t, f.taskWorld)
+
+	require.NoError(t, f.b.Run.Send(t.Context(), first.Run, "fake:sharepair go"))
+
+	eventually.Until(t, func() bool {
+		texts, _ := f.runTexts(t, first.Run)
+		said := strings.Join(texts, "\n")
+		return strings.Contains(said, "Shared 1 before and after pair with the owner.") && strings.Contains(said, "has no after picture")
+	}, 2*time.Minute, 20*time.Millisecond, "both calls are answered")
+	var listed walkedShares
+	a.get("/api/v1/snapshot/shares?task="+f.tasks["x"].String(), &listed)
+	require.Len(t, listed.Shares, 1, "half a pair shares nothing")
+	files := listed.Shares[0].Files
+	require.Len(t, files, 2)
+	var pictures []image.Config
+	for i, side := range []string{"before", "after"} {
+		require.Equal(t, []any{1, side, "Settings, dark", "image"}, []any{files[i].Pair, files[i].Side, files[i].Label, files[i].Kind})
+		status, body := a.do(http.MethodGet, files[i].URL, "", false)
+		require.Equal(t, http.StatusOK, status, side)
+		picture, err := png.DecodeConfig(strings.NewReader(string(body)))
+		require.NoError(t, err, side)
+		pictures = append(pictures, picture)
+	}
+	require.Equal(t, pictures[0], pictures[1])
+	require.Equal(t, 1, f.eventsNamed(t, "share.added"))
 }

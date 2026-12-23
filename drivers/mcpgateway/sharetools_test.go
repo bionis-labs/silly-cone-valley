@@ -15,15 +15,13 @@ import (
 type stubSharer struct {
 	mu    sync.Mutex
 	runs  []domain.RunID
-	calls [][]string
-	title string
-	note  string
+	calls []domain.ShareRequest
 }
 
-func (s *stubSharer) Share(_ context.Context, run domain.RunID, title, note string, paths []string) (string, error) {
+func (s *stubSharer) Share(_ context.Context, run domain.RunID, in domain.ShareRequest) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.runs, s.calls, s.title, s.note = append(s.runs, run), append(s.calls, paths), title, note
+	s.runs, s.calls = append(s.runs, run), append(s.calls, in)
 	return "Shared 2 files with the owner.", nil
 }
 
@@ -71,9 +69,21 @@ func TestShareTools_ACallReachesTheEngineAsTheRunOfTheTokenAndAnswersAtOnce(t *t
 	require.False(t, isError, text)
 	require.Equal(t, "Shared 2 files with the owner.", text)
 	require.Equal(t, []domain.RunID{"run-7"}, sharer.runs)
-	require.Equal(t, [][]string{{"out/a.png", "/work/b.md"}}, sharer.calls)
-	require.Equal(t, "Result", sharer.title)
-	require.Equal(t, "Two things", sharer.note)
+	require.Equal(t, []domain.ShareRequest{{Title: "Result", Note: "Two things", Files: []string{"out/a.png", "/work/b.md"}}}, sharer.calls)
+}
+
+func TestShareTools_ACallWithOnlyPairsReachesTheEngineEvenWhenASideIsMissing(t *testing.T) {
+	box, client, builder := toolboxRig(t)
+	sharer := &stubSharer{}
+	box.WithShares(sharer)
+	access, err := box.Open(t.Context(), "run-7", builder)
+	require.NoError(t, err)
+
+	_, body := call(client, tokenOf(t, access), "owner_share", `{"title":"t","pairs":[{"label":"Settings","before":"a.png","after":"b.png"},{"label":"Home","before":"c.png"}]}`)
+
+	text, isError := resultText(t, body)
+	require.False(t, isError, text)
+	require.Equal(t, []domain.ShareRequest{{Title: "t", Pairs: []domain.SharePairPaths{{Label: "Settings", Before: "a.png", After: "b.png"}, {Label: "Home", Before: "c.png"}}}}, sharer.calls)
 }
 
 func TestShareTools_AnUnknownFieldNeverReachesTheEngine(t *testing.T) {
@@ -89,4 +99,19 @@ func TestShareTools_AnUnknownFieldNeverReachesTheEngine(t *testing.T) {
 	require.True(t, isError)
 	require.Contains(t, text, "persona_id")
 	require.Empty(t, sharer.runs)
+}
+
+func TestShareTools_TheSchemaAsksForATitleAndTakesUpToFivePairsThatNeedOnlyALabel(t *testing.T) {
+	box, client, builder := toolboxRig(t)
+	box.WithShares(&stubSharer{})
+	access, err := box.Open(t.Context(), "run-7", builder)
+	require.NoError(t, err)
+
+	_, body := client.post(tokenOf(t, access), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+
+	schema := listedTool(t, body, "owner_share")["inputSchema"].(map[string]any)
+	require.Equal(t, []any{"title"}, schema["required"])
+	pairs := schema["properties"].(map[string]any)["pairs"].(map[string]any)
+	require.Equal(t, float64(5), pairs["maxItems"])
+	require.Equal(t, []any{"label"}, pairs["items"].(map[string]any)["required"])
 }

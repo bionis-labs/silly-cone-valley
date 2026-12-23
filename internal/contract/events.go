@@ -381,6 +381,8 @@ func shareSamples(run domain.RunID) []domain.Event {
 	files := []domain.SharedFile{
 		{N: 1, Name: "shot <1>.png", Kind: domain.ShareKindImage, Media: "image/png", Size: 11, Hash: "ab"},
 		{N: 2, Name: "t.csv", Kind: domain.ShareKindText, Media: "text/plain", Size: 4, Hash: "cd", Table: true},
+		{N: 3, Name: "before.png", Kind: domain.ShareKindImage, Media: "image/png", Size: 11, Hash: "ef", Pair: 1, Side: domain.ShareSideBefore, Label: "Settings, dark"},
+		{N: 4, Name: "after.png", Kind: domain.ShareKindImage, Media: "image/png", Size: 12, Hash: "01", Pair: 1, Side: domain.ShareSideAfter, Label: "Settings, dark"},
 	}
 	return []domain.Event{
 		domain.ShareAdded{ShareID: share, PersonaID: "dinesh", RunID: run, TaskID: "task-1", Title: "Result", Note: "Look.", Files: files, At: sampleAt},

@@ -20,6 +20,9 @@ type shareFileDTO struct {
 	Hash  string `json:"hash"`
 	Table bool   `json:"table"`
 	URL   string `json:"url"`
+	Pair  int    `json:"pair,omitzero"`
+	Side  string `json:"side,omitzero"`
+	Label string `json:"label,omitzero"`
 }
 
 type shareDTO struct {
@@ -78,7 +81,7 @@ func shareURL(id domain.ShareID, f domain.SharedFile) string {
 func shareFileDTOsOf(id domain.ShareID, files []domain.SharedFile) []shareFileDTO {
 	out := make([]shareFileDTO, 0, len(files))
 	for _, f := range files {
-		out = append(out, shareFileDTO{N: f.N, Name: f.Name, Kind: string(f.Kind), Media: f.Media, Size: f.Size, Hash: f.Hash, Table: f.Table, URL: shareURL(id, f)})
+		out = append(out, shareFileDTO{N: f.N, Name: f.Name, Kind: string(f.Kind), Media: f.Media, Size: f.Size, Hash: f.Hash, Table: f.Table, URL: shareURL(id, f), Pair: f.Pair, Side: string(f.Side), Label: f.Label})
 	}
 	return out
 }

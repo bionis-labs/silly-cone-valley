@@ -23,6 +23,7 @@ const (
 	MaxShareTitle     = 120
 	MaxShareNote      = 1000
 	MaxShareNameRunes = 80
+	MaxShareLabel     = 60
 
 	shareSniffBytes = 64 << 10
 )
@@ -55,6 +56,13 @@ func ParseShareKind(s string) (ShareKind, error) {
 	return "", invalid("kind", "must be image, svg, markdown, text, html or file")
 }
 
+type ShareSide string
+
+const (
+	ShareSideBefore ShareSide = "before"
+	ShareSideAfter  ShareSide = "after"
+)
+
 type SharedFile struct {
 	N     int
 	Name  string
@@ -63,6 +71,9 @@ type SharedFile struct {
 	Size  int
 	Hash  string
 	Table bool
+	Pair  int
+	Side  ShareSide
+	Label string
 }
 
 func (f SharedFile) StoredName() string { return strconv.Itoa(f.N) + "-" + f.Name }
@@ -76,6 +87,73 @@ type ShareInput struct {
 	Title string
 	Note  string
 	Files []ShareFileInput
+	Pairs []SharePairInput
+}
+
+type SharePairInput struct {
+	Label         string
+	Before, After ShareFileInput
+}
+
+type ShareRequest struct {
+	Title string
+	Note  string
+	Files []string
+	Pairs []SharePairPaths
+}
+
+type SharePairPaths struct {
+	Label  string
+	Before string
+	After  string
+}
+
+func (r ShareRequest) CheckCount() error { return checkShareCount(len(r.Files), len(r.Pairs)) }
+
+func checkShareCount(files, pairs int) error {
+	if n := files + 2*pairs; n == 0 || n > MaxShareFiles {
+		return invalid("files", "must have 1 to "+strconv.Itoa(MaxShareFiles)+" files, not "+strconv.Itoa(n))
+	}
+	return nil
+}
+
+type shareEntry struct {
+	pair  int
+	side  ShareSide
+	label string
+	file  ShareFileInput
+}
+
+func (in ShareInput) entries() []shareEntry {
+	out := make([]shareEntry, 0, len(in.Files)+2*len(in.Pairs))
+	for _, f := range in.Files {
+		out = append(out, shareEntry{file: f})
+	}
+	for i, p := range in.Pairs {
+		label := strings.TrimSpace(p.Label)
+		out = append(out, shareEntry{i + 1, ShareSideBefore, label, p.Before}, shareEntry{i + 1, ShareSideAfter, label, p.After})
+	}
+	return out
+}
+
+func (in ShareInput) Data(n int) []byte { return in.entries()[n-1].file.Data }
+
+func (e shareEntry) parse() (SharedFile, error) {
+	if e.pair == 0 {
+		return ParseShareFile(e.file.Name, e.file.Data)
+	}
+	if e.file.Name == "" {
+		return SharedFile{}, invalid("pairs", strconv.Quote(e.label)+" has no "+string(e.side)+" picture")
+	}
+	file, err := ParseShareFile(e.file.Name, e.file.Data)
+	if err != nil {
+		return SharedFile{}, fmt.Errorf("pairs: %q: %w", e.label, err)
+	}
+	if file.Kind != ShareKindImage {
+		return SharedFile{}, invalid("pairs", strconv.Quote(e.label)+": the "+string(e.side)+" file "+file.Name+" is not a PNG, JPEG, GIF or WebP picture")
+	}
+	file.Pair, file.Side, file.Label = e.pair, e.side, e.label
+	return file, nil
 }
 
 func sizeText(n int) string {
@@ -227,14 +305,19 @@ func AddShare(id ShareID, origin ShareOrigin, in ShareInput, at time.Time) (Shar
 	if title == "" {
 		problems = append(problems, invalid("title", "is empty"))
 	}
-	if len(in.Files) == 0 || len(in.Files) > MaxShareFiles {
-		problems = append(problems, invalid("files", "must have 1 to "+strconv.Itoa(MaxShareFiles)+" files, not "+strconv.Itoa(len(in.Files))))
+	problems = append(problems, checkShareCount(len(in.Files), len(in.Pairs)))
+	for i, p := range in.Pairs {
+		field, label := "label of pair "+strconv.Itoa(i+1), strings.TrimSpace(p.Label)
+		problems = append(problems, checkShareText(field, label, MaxShareLabel, true))
+		if label == "" {
+			problems = append(problems, invalid(field, "is empty"))
+		}
 	}
 	var files []SharedFile
 	var total int
 	taken := map[string]bool{}
-	for _, f := range in.Files {
-		parsed, err := ParseShareFile(f.Name, f.Data)
+	for _, entry := range in.entries() {
+		parsed, err := entry.parse()
 		if err != nil {
 			problems = append(problems, err)
 			continue
@@ -300,10 +383,18 @@ func (s Share) Remove(at time.Time) (Share, []Event) {
 }
 
 func (s Share) AddedText() string {
-	if len(s.files) == 1 {
-		return "Shared 1 file with the owner."
+	pairs := 0
+	for _, f := range s.files {
+		pairs = max(pairs, f.Pair)
 	}
-	return fmt.Sprintf("Shared %d files with the owner.", len(s.files))
+	var shared []string
+	if plain := len(s.files) - 2*pairs; plain > 0 {
+		shared = append(shared, counted(plain, "file"))
+	}
+	if pairs > 0 {
+		shared = append(shared, counted(pairs, "before and after pair"))
+	}
+	return "Shared " + strings.Join(shared, " and ") + " with the owner."
 }
 
 type ShareSnapshot struct {
@@ -330,6 +421,10 @@ func RestoreShare(s ShareSnapshot) (Share, error) {
 		}
 		if f.N != i+1 {
 			return Share{}, invalid("files", "are not numbered in order")
+		}
+		paired := f.Side == ShareSideBefore || f.Side == ShareSideAfter
+		if paired != (f.Pair > 0) || !paired && f.Side != "" {
+			return Share{}, invalid("files", "have a side that does not match the pair")
 		}
 	}
 	return Share{id: s.ID, origin: s.Origin, title: s.Title, note: s.Note, files: slices.Clone(s.Files), createdAt: s.CreatedAt, removedAt: s.RemovedAt}, nil
