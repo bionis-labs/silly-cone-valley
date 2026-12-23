@@ -56,7 +56,7 @@ export function createMobileSkills(store: Store): MobileSkills {
       toast(bulkResultText(result));
       void load();
     },
-    onChange: () => bulkControl.render(snapshot?.personas ?? []),
+    onChange: () => bulkControl.render(snapshot?.personas),
   });
   const bulkControl = createBulkControl(store, bulk);
 
@@ -69,9 +69,9 @@ export function createMobileSkills(store: Store): MobileSkills {
     loadFailed,
     stale,
     library.problem,
-    loading,
     library.empty,
     library.head,
+    loading,
     library.list,
     computer.head,
     computer.box,
@@ -84,13 +84,14 @@ export function createMobileSkills(store: Store): MobileSkills {
   function paint() {
     library.render(snapshot);
     loading.hidden = snapshot !== null || !loadFailed.hidden;
+    if (snapshot === null) library.head.hidden = loading.hidden;
     const behind = snapshot?.not_refreshed ?? [];
     stale.hidden = behind.length === 0;
     if (behind.length > 0) (stale.children[2] as HTMLElement).textContent = notRefreshedText(behind.map((f) => f.name));
     const entries = snapshot?.catalogue ?? [];
     catalogue.head.hidden = catalogue.heading.hidden = catalogue.body.hidden = snapshot === null || entries.length === 0;
     catalogue.render(entries);
-    bulkControl.render(snapshot?.personas ?? []);
+    bulkControl.render(snapshot?.personas);
   }
 
   async function loadGlobals(request: number) {
@@ -136,7 +137,7 @@ export function createMobileSkills(store: Store): MobileSkills {
       install.hidden = !store.can("skill.preview");
       computer.render(globals, globalsProblem);
       catalogue.render(snapshot?.catalogue ?? []);
-      bulkControl.render(snapshot?.personas ?? []);
+      bulkControl.render(snapshot?.personas);
     },
     stop() {
       stopped = true;

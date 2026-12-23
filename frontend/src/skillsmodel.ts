@@ -313,11 +313,11 @@ export type BulkProgress = { phase: "idle" | "previewing" | "installing"; done: 
 
 export const roleCount = Object.keys(plurals).length;
 
-export function floorRoles(personas: SkillPersona[]): string[] {
+export function floorRoles(personas: readonly Pick<SkillPersona, "role">[]): string[] {
   return [...new Set(personas.map((persona) => persona.role))];
 }
 
-export function bulkScopeOptions(personas: SkillPersona[]): { value: "floor" | "all"; label: string }[] {
+export function bulkScopeOptions(personas: readonly Pick<SkillPersona, "role">[]): { value: "floor" | "all"; label: string }[] {
   const floor = floorRoles(personas).length;
   return [
     { value: "floor", label: `Roles on the floor now (${floor})` },

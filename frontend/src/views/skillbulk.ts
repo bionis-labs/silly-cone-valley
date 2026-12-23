@@ -216,7 +216,7 @@ export function createBulk(store: Store, options: { id: string; onDone(result: B
   };
 }
 
-export type BulkControl = { node: HTMLElement; render(personas: SkillPersona[]): void };
+export type BulkControl = { node: HTMLElement; render(personas?: readonly Pick<SkillPersona, "role">[]): void };
 
 export function createBulkControl(store: Store, bulk: Bulk): BulkControl {
   const select = h("select", { id: "skills-bulk-scope", "aria-label": "Roles to install for" }) as HTMLSelectElement;
@@ -225,7 +225,7 @@ export function createBulkControl(store: Store, bulk: Bulk): BulkControl {
   const node = h("div", { class: "bulk-control", role: "group", "aria-label": bulkTitle }, select, button, whole);
   let chosen: "floor" | "all" = "floor";
 
-  function render(personas: SkillPersona[]) {
+  function render(personas: readonly Pick<SkillPersona, "role">[] = store.roster) {
     fillSelect(select, bulkScopeOptions(personas));
     select.value = chosen;
     button.disabled = bulk.busy() || !store.can("skill.preview_recommended");
@@ -237,5 +237,6 @@ export function createBulkControl(store: Store, bulk: Bulk): BulkControl {
   });
   button.addEventListener("click", () => void bulk.start({ scope: chosen }, button));
   whole.addEventListener("click", () => void bulk.start({ scope: "catalogue" }, whole));
+  render();
   return { node, render };
 }

@@ -117,7 +117,7 @@ function blueSection(wrap: Wrap, store: Store): HTMLElement[] {
 
 export function mountWrap(host: HTMLElement, store: Store, week: string, env: WrapEnv = browserWrapEnv()): () => void {
   const save = h("button", { type: "button", id: "wrap-save", hidden: true }, "Save as page");
-  const head = pageHead({ title: "Weekly wrap", purpose: "", actions: [save] });
+  const head = pageHead({ title: "Weekly wrap", purpose: "\u00a0", actions: [save] });
   const purpose = head.querySelector<HTMLElement>("p") ?? h("p");
   const previous = h("a", { class: "link-button quiet", id: "wrap-previous", href: hrefOf.wrap(week) }, "Previous week");
   const next = h("a", { class: "link-button quiet", id: "wrap-next", href: hrefOf.wrap(week), hidden: true }, "Next week");

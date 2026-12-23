@@ -53,6 +53,15 @@ test("one control offers the roles on the floor now and all 11 roles", async () 
   stop();
 });
 
+test("the roles to install for and the Library heading stand while the skills load", async () => {
+  const { host, stop } = open();
+
+  assert.deepEqual(part(host, "skills-bulk-scope").find("option").map((node) => node.textContent), ["Roles on the floor now (2)", "All 11 roles"]);
+  assert.equal(part(host, "skills-library-title").parentElement?.hidden, false);
+  await page.settle();
+  stop();
+});
+
 test("the control is off when the engine cannot preview recommended skills", async () => {
   const { host, stop } = open(["skill.preview"]);
   await page.settle();

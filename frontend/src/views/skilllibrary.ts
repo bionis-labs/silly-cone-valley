@@ -33,7 +33,6 @@ export function createSkillLibrary(store: Store, options: { root: HTMLElement; e
 
   const problem = h("p", { class: "field-error", id: "skills-problem", role: "alert", hidden: true });
   const library = sectionHead("Library", { id: "skills-library-title" });
-  library.head.hidden = true;
   const list = h("ul", { class: "rows skills-list", "aria-label": "Skills in the library", "data-arrivals": "skills" });
   const empty = emptyState({ icon: "skills", title: "The library is empty", body: "Install a skill to give a persona a new habit.", action: options.emptyAction });
   empty.hidden = true;
@@ -160,7 +159,7 @@ export function createSkillLibrary(store: Store, options: { root: HTMLElement; e
     keepFocus(options.root, () => list.replaceChildren(...skills.map(rowOf)));
     list.hidden = skills.length === 0;
     empty.hidden = snapshot === null || skills.length > 0;
-    library.head.hidden = library.heading.hidden = skills.length === 0;
+    library.head.hidden = library.heading.hidden = snapshot !== null && skills.length === 0;
     titleWithCount(library.heading, "Library", skills.length);
   }
 

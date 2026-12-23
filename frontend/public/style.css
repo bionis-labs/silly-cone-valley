@@ -1020,6 +1020,9 @@ html[data-mobile] .ba-task { display: inline-flex; align-items: center; min-heig
 .skill-main > .skill-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .bulk-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
 .bulk-control select { min-width: 0; max-width: 100%; }
+.page-head:has(.bulk-control) .page-head-text { flex-basis: 6rem; }
+.page-head .page-actions:has(.bulk-control) { align-items: center; }
+.page-head .bulk-control select { width: 16rem; }
 .skill-bulk { display: grid; gap: 0.75rem; }
 .skill-bulk h3, .skill-bulk h4, .skill-bulk p { margin: 0; }
 .skill-bulk-bar { width: 100%; }
