@@ -103,7 +103,7 @@ func (s *Service) read(ctx context.Context, folders []string, in domain.ShareReq
 }
 
 func (s *Service) readSide(ctx context.Context, folders []string, path string) (domain.ShareFileInput, error) {
-	if path == "" {
+	if strings.TrimSpace(path) == "" {
 		return domain.ShareFileInput{}, nil
 	}
 	data, err := s.disk.Read(ctx, folders, path)

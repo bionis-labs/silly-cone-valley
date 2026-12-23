@@ -2,7 +2,7 @@ package e2e_test
 
 import (
 	"fmt"
-	"image"
+	"image/color"
 	"image/png"
 	"net/http"
 	"os"
@@ -159,15 +159,14 @@ func TestShareWalk_ATaskRunSharesABeforeAndAfterPairAndHalfAPairIsRefused(t *tes
 	require.Len(t, listed.Shares, 1, "half a pair shares nothing")
 	files := listed.Shares[0].Files
 	require.Len(t, files, 2)
-	var pictures []image.Config
-	for i, side := range []string{"before", "after"} {
+	for i, shade := range []uint8{40, 210} {
+		side := []string{"before", "after"}[i]
 		require.Equal(t, []any{1, side, "Settings, dark", "image"}, []any{files[i].Pair, files[i].Side, files[i].Label, files[i].Kind})
 		status, body := a.do(http.MethodGet, files[i].URL, "", false)
 		require.Equal(t, http.StatusOK, status, side)
-		picture, err := png.DecodeConfig(strings.NewReader(string(body)))
+		picture, err := png.Decode(strings.NewReader(string(body)))
 		require.NoError(t, err, side)
-		pictures = append(pictures, picture)
+		require.Equal(t, color.Gray{Y: shade}, color.GrayModel.Convert(picture.At(0, 0)), side)
 	}
-	require.Equal(t, pictures[0], pictures[1])
 	require.Equal(t, 1, f.eventsNamed(t, "share.added"))
 }

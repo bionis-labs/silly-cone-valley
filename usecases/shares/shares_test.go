@@ -86,6 +86,7 @@ func TestShare_RefusesAndWritesNothing(t *testing.T) {
 		"six pairs":     {six, domain.ErrInvalid, "must have 1 to 10 files, not 12", false},
 		"no before":     {side("", "b/shot.png"), domain.ErrInvalid, `pairs: "Settings, dark" has no before picture`, true},
 		"no after":      {side("a/shot.png", ""), domain.ErrInvalid, `pairs: "Settings, dark" has no after picture`, true},
+		"blank after":   {side("a/shot.png", "   "), domain.ErrInvalid, `pairs: "Settings, dark" has no after picture`, true},
 		"not a picture": {side("a/shot.png", "notes.md"), domain.ErrInvalid, `pairs: "Settings, dark": the after file notes.md is not`, true},
 		"unreadable":    {side("a/shot.png", "gone.png"), domain.ErrNotFound, `pairs: "Settings, dark": not found: gone.png does not exist`, true},
 	}
