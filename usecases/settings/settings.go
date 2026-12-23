@@ -46,6 +46,7 @@ type Facts struct {
 	Breakers       bool
 	Chrome         bool
 	CLIUpdates     bool
+	SkillUpdates   bool
 	DefaultRuntime string
 	Standup        Standup
 	Team           string
@@ -123,10 +124,11 @@ func baseOf(f Facts) domain.LiveSettings {
 			Fast:     setting(f.Models.Fast, "SCV_MODEL_FAST"),
 			Deep:     setting(f.Models.Deep, "SCV_MODEL_DEEP"),
 		},
-		MaxLive:    f.MaxLive,
-		NoBreakers: !f.Breakers,
-		Chrome:     f.Chrome,
-		CLIUpdates: f.CLIUpdates,
+		MaxLive:      f.MaxLive,
+		NoBreakers:   !f.Breakers,
+		Chrome:       f.Chrome,
+		CLIUpdates:   f.CLIUpdates,
+		SkillUpdates: f.SkillUpdates,
 
 		DefaultRuntime: runtimeOf(f.DefaultRuntime),
 	}
@@ -263,6 +265,8 @@ func inputOf(key domain.LiveKey, live domain.LiveSettings) (string, bool) {
 		return onOff(live.Chrome), true
 	case domain.LiveCLIUpdates:
 		return onOff(live.CLIUpdates), true
+	case domain.LiveSkillUpdates:
+		return onOff(live.SkillUpdates), true
 	case domain.LiveDefaultRuntime:
 		return string(live.DefaultRuntime), true
 	}
@@ -286,6 +290,7 @@ func entries(f Facts, live domain.LiveSettings) []Entry {
 		{Group: "Safety", Key: "breakers", Label: "Circuit breakers", Value: onOff(!live.NoBreakers), Variable: "SCV_BREAKERS"},
 		{Group: "Browser", Key: "chrome", Label: "Use my Chrome", Value: onOff(live.Chrome), Variable: "SCV_CHROME"},
 		{Group: "Updates", Key: "cli_updates", Label: "Update CLIs automatically", Value: onOff(live.CLIUpdates), Variable: "SCV_CLI_UPDATES"},
+		{Group: "Updates", Key: "skill_updates", Label: "Update skills automatically", Value: onOff(live.SkillUpdates), Variable: "SCV_SKILL_UPDATES"},
 		{Group: "Standup", Key: "standup_at", Label: "Standup time", Value: standupAt(f.Standup), Variable: "SCV_STANDUP_AT"},
 		{Group: "Standup", Key: "quiet_hours", Label: "Quiet hours", Value: quietHours(f.Standup), Variable: "SCV_QUIET_HOURS"},
 		{Group: "Standup", Key: "standup_lede", Label: "Host lede", Value: onOff(!f.Standup.NoLede), Variable: "SCV_STANDUP_LEDE"},

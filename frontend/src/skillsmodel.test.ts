@@ -203,7 +203,7 @@ test("progress and results read as short sentences", () => {
   assert.deepEqual(bulkPayload({ scope: "all" }), { scope: "all" });
 });
 
-test("a skill that could not be updated is named once, with how many and what happens next", () => {
-  assert.equal(notRefreshedText(["ponytail"]), "One installed skill could not be updated from its source and may be missing files: ponytail. The app tries again each time it starts.");
-  assert.equal(notRefreshedText(["a", "b"]), "2 installed skills could not be updated from their source and may be missing files: a, b. The app tries again each time it starts.");
+test("a skill that could not be updated is named once, with how many and what became of it", () => {
+  assert.equal(notRefreshedText(["ponytail"]), "One installed skill could not be updated from its source and stays as it was: ponytail.");
+  assert.equal(notRefreshedText(["a", "b"]), "2 installed skills could not be updated from their source and stay as they were: a, b.");
 });

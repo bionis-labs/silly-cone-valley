@@ -37,6 +37,7 @@ type originDTO struct {
 	Source  string    `json:"source,omitempty"`
 	Path    string    `json:"path,omitempty"`
 	Commit  string    `json:"commit,omitempty"`
+	Ref     string    `json:"ref,omitempty"`
 	Reader  int       `json:"reader,omitempty"`
 }
 
@@ -254,7 +255,7 @@ func readOrigin(root *os.Root, dir string) (domain.SkillOrigin, string, error) {
 	if err := json.Unmarshal(data, &dto, json.RejectUnknownMembers(true)); err != nil || dto.Version != originVersion {
 		return domain.SkillOrigin{}, "", errors.New("the record is not of this version")
 	}
-	return domain.SkillOrigin{Kind: dto.Kind, Detail: dto.Detail, At: dto.At, Source: dto.Source, Path: dto.Path, Commit: dto.Commit, Reader: dto.Reader}, dto.Hash, nil
+	return domain.SkillOrigin{Kind: dto.Kind, Detail: dto.Detail, At: dto.At, Source: dto.Source, Path: dto.Path, Commit: dto.Commit, Ref: dto.Ref, Reader: dto.Reader}, dto.Hash, nil
 }
 
 func (l *Library) Package(ctx context.Context, id domain.SkillID) (domain.SkillPackage, error) {
@@ -336,7 +337,7 @@ func stage(root *os.Root, pkg domain.SkillPackage, origin domain.SkillOrigin) (s
 	if err := writePackage(root, temp, pkg, 0o600); err != nil {
 		return temp, err
 	}
-	record, err := json.Marshal(originDTO{Version: originVersion, Kind: origin.Kind, Detail: origin.Detail, At: origin.At, Hash: pkg.Hash(), Source: origin.Source, Path: origin.Path, Commit: origin.Commit, Reader: domain.SkillReaderGeneration})
+	record, err := json.Marshal(originDTO{Version: originVersion, Kind: origin.Kind, Detail: origin.Detail, At: origin.At, Hash: pkg.Hash(), Source: origin.Source, Path: origin.Path, Commit: origin.Commit, Ref: origin.Ref, Reader: domain.SkillReaderGeneration})
 	if err != nil {
 		return temp, err
 	}

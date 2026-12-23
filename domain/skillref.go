@@ -64,7 +64,7 @@ func validRefPath(p string) bool {
 }
 
 func ValidCommit(s string) bool {
-	return len(s) == 40 && !strings.ContainsFunc(s, func(r rune) bool { return (r < '0' || r > '9') && (r < 'a' || r > 'f') })
+	return len(s) == CommitLength && !strings.ContainsFunc(s, func(r rune) bool { return (r < '0' || r > '9') && (r < 'a' || r > 'f') })
 }
 
 type CatalogueSkill struct {
@@ -83,9 +83,13 @@ func NewCatalogueSkill(ref SkillRef, userRun bool, description string) (Catalogu
 
 const (
 	SkillArchiveHost = "codeload.github.com"
+	SkillRefsHost    = "github.com"
+	CommitLength     = 40
 	DefaultSkillRef  = "HEAD"
 	maxSkillRefBytes = 200
 )
+
+var SkillRefsHosts = []string{SkillRefsHost}
 
 var SkillArchiveHosts = []string{SkillArchiveHost, "github.com", "raw.githubusercontent.com"}
 
@@ -117,6 +121,10 @@ func (g GithubSkill) Ref() string    { return g.ref }
 
 func (g GithubSkill) ArchiveAddress() (WebAddress, error) {
 	return ParseWebAddress("https://" + SkillArchiveHost + "/" + g.source + "/tar.gz/" + g.ref)
+}
+
+func (g GithubSkill) RefsAddress() (WebAddress, error) {
+	return ParseWebAddress("https://" + SkillRefsHost + "/" + g.source + ".git/info/refs?service=git-upload-pack")
 }
 
 func (g GithubSkill) PinnedCommit() bool { return ValidCommit(g.ref) }

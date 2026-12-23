@@ -40,6 +40,7 @@ func TestLiveOverrides_ValuesAreCheckedAndNormalised(t *testing.T) {
 		{domain.LiveChrome, "on", "on"},
 		{domain.LiveChrome, "off", "off"},
 		{domain.LiveCLIUpdates, "off", "off"},
+		{domain.LiveSkillUpdates, "off", "off"},
 		{domain.LiveModelDeep, "opus[1m]", "opus[1m]"},
 	}
 	for _, c := range cases {
@@ -55,6 +56,7 @@ func TestLiveOverrides_ValuesAreCheckedAndNormalised(t *testing.T) {
 		{domain.LiveBreakers, "On"}, {domain.LiveBreakers, "true"}, {domain.LiveBreakers, ""},
 		{domain.LiveChrome, "On"}, {domain.LiveChrome, "true"}, {domain.LiveChrome, ""},
 		{domain.LiveCLIUpdates, "true"}, {domain.LiveCLIUpdates, ""},
+		{domain.LiveSkillUpdates, "true"}, {domain.LiveSkillUpdates, ""},
 		{domain.LiveModelFast, "-p"}, {domain.LiveModelFast, "opus 4"}, {domain.LiveModelFast, ""},
 	}
 	for _, c := range refused {
@@ -110,7 +112,7 @@ func TestLiveSettings_ChromeIsOffUntilItIsSetOnAndAResetGoesBack(t *testing.T) {
 	_, keyErr := domain.ParseLiveKey("colour")
 	_, valueErr := domain.ParseLiveValue("colour", "on")
 	for _, err := range []error{keyErr, valueErr} {
-		require.ErrorContains(t, err, "must be model_fast, model_deep, max_live, breakers, chrome, cli_updates or default_runtime")
+		require.ErrorContains(t, err, "must be model_fast, model_deep, max_live, breakers, chrome, cli_updates, skill_updates or default_runtime")
 	}
 }
 
@@ -127,4 +129,19 @@ func TestLiveSettings_CLIUpdatesFollowTheSwitchAndAResetGoesBackToTheDefault(t *
 	reset, _, err := off.Change(key, nil, teamAt)
 	require.NoError(t, err)
 	require.True(t, reset.Apply(byDefault).CLIUpdates)
+}
+
+func TestLiveSettings_SkillUpdatesFollowTheSwitchAndAResetGoesBackToTheDefault(t *testing.T) {
+	byDefault := domain.LiveSettings{SkillUpdates: true}
+	key, err := domain.ParseLiveKey("skill_updates")
+	require.NoError(t, err)
+	off, _, err := domain.LiveOverrides{}.Change(key, new("off"), teamAt)
+	require.NoError(t, err)
+	require.False(t, off.Apply(byDefault).SkillUpdates)
+	on, _, err := off.Change(key, new("on"), teamAt)
+	require.NoError(t, err)
+	require.True(t, on.Apply(domain.LiveSettings{}).SkillUpdates)
+	reset, _, err := off.Change(key, nil, teamAt)
+	require.NoError(t, err)
+	require.True(t, reset.Apply(byDefault).SkillUpdates)
 }

@@ -8,11 +8,12 @@ import (
 )
 
 type LiveSettings struct {
-	Models     ModelTable
-	MaxLive    int
-	NoBreakers bool
-	Chrome     bool
-	CLIUpdates bool
+	Models       ModelTable
+	MaxLive      int
+	NoBreakers   bool
+	Chrome       bool
+	CLIUpdates   bool
+	SkillUpdates bool
 
 	DefaultRuntime RuntimeKind
 }
@@ -27,10 +28,11 @@ const (
 	LiveChrome    LiveKey = "chrome"
 
 	LiveCLIUpdates     LiveKey = "cli_updates"
+	LiveSkillUpdates   LiveKey = "skill_updates"
 	LiveDefaultRuntime LiveKey = "default_runtime"
 )
 
-var liveKeys = []LiveKey{LiveModelFast, LiveModelDeep, LiveMaxLive, LiveBreakers, LiveChrome, LiveCLIUpdates, LiveDefaultRuntime}
+var liveKeys = []LiveKey{LiveModelFast, LiveModelDeep, LiveMaxLive, LiveBreakers, LiveChrome, LiveCLIUpdates, LiveSkillUpdates, LiveDefaultRuntime}
 
 func LiveKeys() []LiveKey { return slices.Clone(liveKeys) }
 
@@ -38,7 +40,7 @@ func ParseLiveKey(s string) (LiveKey, error) {
 	if key := LiveKey(s); slices.Contains(liveKeys, key) {
 		return key, nil
 	}
-	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers, chrome, cli_updates or default_runtime")
+	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers, chrome, cli_updates, skill_updates or default_runtime")
 }
 
 func ParseLiveValue(key LiveKey, raw string) (string, error) {
@@ -52,7 +54,7 @@ func ParseLiveValue(key LiveKey, raw string) (string, error) {
 			return "", invalid("value", "must be 0 (no limit) or a whole number of runs")
 		}
 		return strconv.Itoa(runs), nil
-	case LiveBreakers, LiveChrome, LiveCLIUpdates:
+	case LiveBreakers, LiveChrome, LiveCLIUpdates, LiveSkillUpdates:
 		if raw != "on" && raw != "off" {
 			return "", invalid("value", "must be on or off")
 		}
@@ -61,7 +63,7 @@ func ParseLiveValue(key LiveKey, raw string) (string, error) {
 		kind, err := ParseRuntimeKind(raw)
 		return string(kind), err
 	}
-	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers, chrome, cli_updates or default_runtime")
+	return "", invalid("key", "must be model_fast, model_deep, max_live, breakers, chrome, cli_updates, skill_updates or default_runtime")
 }
 
 type LiveOverrides struct{ values map[LiveKey]string }
@@ -155,6 +157,9 @@ func (o LiveOverrides) Apply(base LiveSettings) LiveSettings {
 	}
 	if updates, ok := o.values[LiveCLIUpdates]; ok {
 		base.CLIUpdates = updates == "on"
+	}
+	if updates, ok := o.values[LiveSkillUpdates]; ok {
+		base.SkillUpdates = updates == "on"
 	}
 	return base
 }

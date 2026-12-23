@@ -68,6 +68,9 @@ func (l *fakeLibrary) Package(_ context.Context, id domain.SkillID) (domain.Skil
 	if !ok {
 		return domain.SkillPackage{}, domain.NotFound("skill", id)
 	}
+	if l.modified[id] {
+		return domain.SkillPackage{}, skills.Refused("%s was changed outside the app since it was installed", id)
+	}
 	return pkg, nil
 }
 

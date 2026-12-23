@@ -8,18 +8,21 @@ import (
 
 	"github.com/bionis-labs/silly-cone-valley/config"
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/drivers/httpapi"
 	"github.com/bionis-labs/silly-cone-valley/drivers/skillfs"
 	"github.com/bionis-labs/silly-cone-valley/drivers/webfetch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 	"github.com/bionis-labs/silly-cone-valley/usecases/skills"
 )
 
-func (b *Bridges) refreshSkills() {
+func (b *Bridges) keepSkillsUpdated() {
+	_, err := domain.ParseAppVersion(httpapi.Version)
+	released := err == nil
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		b.Skills.RefreshAtStart(ctx)
+		b.Skills.KeepUpdated(ctx, b.Environment, func() bool { return released && b.Settings.Live().SkillUpdates })
 	}()
 	b.closers = append(b.closers, func() error {
 		cancel()

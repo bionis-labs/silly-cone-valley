@@ -204,8 +204,8 @@ test("only the live settings have a field, Save and Reset; the rest stay read on
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
   assert.deepEqual(engine.find("input").map((node) => node.getAttribute("id")), ["settings-live-model_fast"]);
-  assert.deepEqual(engine.find("select").map((node) => node.getAttribute("id")), ["settings-live-breakers", "settings-live-chrome", "settings-live-cli_updates"]);
-  assert.deepEqual(engine.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Save", "Reset", "Save", "Reset", "Save", "Reset", "Save", "Reset"]);
+  assert.deepEqual(engine.find("select").map((node) => node.getAttribute("id")), ["settings-live-breakers", "settings-live-chrome", "settings-live-cli_updates", "settings-live-skill_updates"]);
+  assert.deepEqual(engine.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Save", "Reset", "Save", "Reset", "Save", "Reset", "Save", "Reset", "Save", "Reset"]);
   assert.ok(engine.find("button").filter((node) => !node.hidden && node.textContent !== "Check again").every(disabled), "nothing changed and nothing saved here yet");
   assert.match(factsOf(engine)["Circuit breakers"], /The app's default\. Change it here or set SCV_BREAKERS\./);
   assert.deepEqual(commandTypes(), []);

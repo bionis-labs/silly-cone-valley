@@ -56,6 +56,7 @@ type SkillOrigin struct {
 	Source string
 	Path   string
 	Commit string
+	Ref    string
 	Reader int
 }
 

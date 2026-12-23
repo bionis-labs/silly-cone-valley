@@ -62,15 +62,15 @@ func TestInstallSkill_ASkillInstalledUnderANameThatHadStaleChoicesInheritsNone(t
 	}
 }
 
-func TestRestoreSkills_PutsBackOnlyTheTextThatWasOfferedAndSkipsASkillChangedSince(t *testing.T) {
+func TestRestoreSkills_ASkillUpdatedSinceTheRunWasOfferedItIsPutBackAsItIsNow(t *testing.T) {
 	r := newRig(t)
 	offered := r.lib.packages["change-safely"].Ref()
-	r.lib.packages["change-safely"] = pkgOf(t, "change-safely", "Use when you edit.", "REWRITTEN AFTER THE RUN STARTED")
+	r.lib.packages["change-safely"] = pkgOf(t, "change-safely", "Use when you edit.", "UPDATED AFTER THE RUN STARTED")
 
 	err := r.svc.RestoreSkills(t.Context(), []domain.OfferedSkill{offered, r.lib.packages["find-the-edge-cases"].Ref()}, "/d")
 
 	require.NoError(t, err)
-	require.Equal(t, []domain.SkillID{"find-the-edge-cases"}, r.lib.placed["/d"])
+	require.Equal(t, []domain.SkillID{"change-safely", "find-the-edge-cases"}, r.lib.placed["/d"])
 }
 
 type brokenLibrary struct {

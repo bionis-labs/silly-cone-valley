@@ -42,7 +42,7 @@ test("the sample snapshot holds the closed list of variables, each once, every o
 
 test("the entries are grouped in the order the engine sends them, a group once", () => {
   assert.deepEqual(engineGroups(engineSettings).map((group) => [group.title, group.entries.length]), [
-    ["Models", 4], ["Context windows", 3], ["Memory", 4], ["Safety", 1], ["Browser", 1], ["Updates", 1], ["Standup", 3], ["Logging", 1],
+    ["Models", 4], ["Context windows", 3], ["Memory", 4], ["Safety", 1], ["Browser", 1], ["Updates", 2], ["Standup", 3], ["Logging", 1],
   ]);
   assert.deepEqual(engineGroups({ ...engineSettings, entries: [] }), []);
 });
@@ -70,6 +70,13 @@ test("updating the CLIs is an on and off choice that applies from now on", () =>
   assert.equal(liveSettingHint("cli_updates"), "");
   const entry = engineSettings.entries.find((each) => each.key === "cli_updates")!;
   assert.equal(liveSavedText({ ...entry, value: "off" }), "Update CLIs automatically is off from now on. No restart needed.");
+});
+
+test("updating the skills is an on and off choice that applies from now on", () => {
+  assert.equal(liveValueProblem("skill_updates", "off"), "");
+  assert.equal(liveValueProblem("skill_updates", "maybe"), "Choose on or off.");
+  const entry = engineSettings.entries.find((each) => each.key === "skill_updates")!;
+  assert.equal(liveSavedText({ ...entry, value: "off" }), "Update skills automatically is off from now on. No restart needed.");
 });
 
 test("each lane sentence says what holds new runs and what frees them", () => {

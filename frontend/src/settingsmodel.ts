@@ -108,7 +108,7 @@ export function sourceText(entry: EngineSetting): string {
   return entry.editable ? `The app's default. Change it here or set ${entry.variable}.` : `The app's default. Set with ${entry.variable}.`;
 }
 
-export const isOnOffSetting = (key: string): boolean => ["breakers", "chrome", "cli_updates"].includes(key);
+export const isOnOffSetting = (key: string): boolean => ["breakers", "chrome", "cli_updates", "skill_updates"].includes(key);
 
 export function liveValueProblem(key: string, text: string): string {
   if (key === "max_live") return /^\d{1,6}$/.test(text) ? "" : "Type 0 for no limit, or a whole number of runs.";

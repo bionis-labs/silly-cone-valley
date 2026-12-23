@@ -116,8 +116,9 @@ func (s *Service) beginBulk(phase string, total int) (func(), error) {
 }
 
 type bulkTarget struct {
-	skill domain.CatalogueSkill
-	roles []domain.Role
+	skill  domain.CatalogueSkill
+	roles  []domain.Role
+	origin domain.SkillOrigin
 }
 
 func (s *Service) rolesOf(ctx context.Context, scope RecommendScope) ([]domain.Role, error) {
@@ -230,6 +231,7 @@ func groupsOf(targets []bulkTarget) []bulkGroup {
 
 type bulkOutcome struct {
 	review Review
+	read   bool
 	err    error
 }
 
@@ -259,14 +261,15 @@ func (s *Service) readGroup(ctx context.Context, targets []bulkTarget, group bul
 			each(i, bulkOutcome{err: err})
 			continue
 		}
-		got, err := s.githubIn(domain.OriginCatalogue, member, data)
+		asked := targets[i].origin
+		got, err := s.githubIn(cmp.Or(asked.Kind, domain.OriginCatalogue), member, data)
 		if err != nil {
-			each(i, bulkOutcome{err: err})
+			each(i, bulkOutcome{read: true, err: err})
 			continue
 		}
-		got.folder, got.named = ref.Name().String(), ref.Name()
+		got.folder, got.named, got.origin.Ref = ref.Name().String(), ref.Name(), asked.Ref
 		review, err := s.finish(got)
-		each(i, bulkOutcome{review: review, err: err})
+		each(i, bulkOutcome{review: review, read: true, err: err})
 	}
 }
 

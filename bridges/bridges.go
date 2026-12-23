@@ -616,7 +616,7 @@ func (b *Bridges) Recover(ctx context.Context) error {
 	b.Goal.StartHolds()
 	b.watchRuntimes()
 	b.CLIUpdates.Start()
-	b.refreshSkills()
+	b.keepSkillsUpdated()
 	b.Thread.Start()
 	b.Daily.StartAfter(b.decisions.caught)
 	return errors.Join(err, b.Asks.Recover(ctx), b.Confirmations.Recover(ctx))

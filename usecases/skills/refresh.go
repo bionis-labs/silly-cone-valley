@@ -1,7 +1,9 @@
 package skills
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -14,43 +16,40 @@ type Refreshed struct {
 	Failed  []BulkFailure
 }
 
-func (s *Service) RefreshAtStart(ctx context.Context) {
-	got, err := s.Refresh(ctx)
-	switch {
-	case err != nil:
-		s.log.WarnContext(ctx, "skills: the installed skills could not be checked against their sources, they stay as they are", "error", err)
-	case len(got.Updated)+len(got.Failed) > 0:
-		s.log.InfoContext(ctx, "skills: installed skills were refreshed from their sources", "updated", len(got.Updated), "failed", len(got.Failed))
-	}
-	for _, f := range got.Failed {
-		s.log.WarnContext(ctx, "skills: an installed skill could not be refreshed and stays as it is", "skill", f.Name, "reason", f.Reason)
-	}
-}
-
 func (s *Service) Refresh(ctx context.Context) (Refreshed, error) {
-	got, err := s.refresh(ctx)
-	if err == nil {
-		s.mu.Lock()
-		s.stale = got.Failed
-		s.mu.Unlock()
+	entries, err := s.library.Entries(ctx)
+	if err != nil {
+		return Refreshed{}, fmt.Errorf("skills: read the library: %w", err)
 	}
-	return got, err
+	var targets []bulkTarget
+	for _, e := range entries {
+		recorded, ok := recordedRef(e)
+		if !ok {
+			continue
+		}
+		ref := recorded
+		if pin, ok := s.pinOf(e); ok && e.Origin.Ref == "" {
+			ref = pin
+		}
+		if behind(e, ref) {
+			targets = append(targets, bulkTarget{skill: domain.CatalogueSkill{Ref: ref}, origin: e.Origin})
+		}
+	}
+	return s.replaceAll(ctx, targets, nil)
 }
 
-func (s *Service) refresh(ctx context.Context) (Refreshed, error) {
-	targets, err := s.refreshTargets(ctx)
-	if err != nil || len(targets) == 0 {
-		return Refreshed{}, err
+func (s *Service) replaceAll(ctx context.Context, targets []bulkTarget, failed []BulkFailure) (Refreshed, error) {
+	out := Refreshed{Failed: failed}
+	if len(targets) > 0 {
+		finish, err := s.beginBulk(PhaseIdle, len(targets))
+		if err != nil {
+			return Refreshed{}, err
+		}
+		defer finish()
 	}
-	finish, err := s.beginBulk(PhaseIdle, len(targets))
-	if err != nil {
-		return Refreshed{}, err
-	}
-	defer finish()
 	var mu sync.Mutex
-	var out Refreshed
 	s.readTargets(ctx, targets, func(i int, got bulkOutcome) {
-		name := targets[i].skill.Ref.Name()
+		ref := targets[i].skill.Ref
 		err := got.err
 		if err == nil {
 			err = s.replaceReviewed(ctx, got.review)
@@ -58,57 +57,60 @@ func (s *Service) refresh(ctx context.Context) (Refreshed, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if err != nil {
-			out.Failed = append(out.Failed, BulkFailure{Name: name, Reason: err.Error()})
+			failure := BulkFailure{Name: ref.Name(), Reason: err.Error()}
+			gone := errors.Is(got.err, domain.ErrNotFound)
+			if got.read && got.err != nil {
+				s.refuse(refusal{commit: ref.Commit(), failure: failure, gone: gone})
+			}
+			if gone {
+				s.log.InfoContext(ctx, "skills: an installed skill is no longer at its source and stays as it is", "skill", ref.Name(), "reason", failure.Reason)
+				return
+			}
+			out.Failed = append(out.Failed, failure)
 			return
 		}
-		out.Updated = append(out.Updated, name)
+		out.Updated = append(out.Updated, ref.Name())
 	})
+	if err := ctx.Err(); err != nil {
+		return Refreshed{}, err
+	}
 	slices.Sort(out.Updated)
+	slices.SortFunc(out.Failed, func(a, b BulkFailure) int { return cmp.Compare(a.Name, b.Name) })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stale = out.Failed
 	return out, nil
 }
 
-func (s *Service) refreshTargets(ctx context.Context) ([]bulkTarget, error) {
-	entries, err := s.library.Entries(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("skills: read the library: %w", err)
-	}
-	var targets []bulkTarget
-	for _, e := range entries {
-		ref, due := s.refreshRef(e)
-		if due {
-			targets = append(targets, bulkTarget{skill: domain.CatalogueSkill{Ref: ref}})
-		}
-	}
-	return targets, nil
-}
-
-func (s *Service) refreshRef(e Entry) (domain.SkillRef, bool) {
+func recordedRef(e Entry) (domain.SkillRef, bool) {
 	o := e.Origin
 	if e.Source != domain.SkillInstalled || e.Damaged != "" || e.Modified || (o.Kind != domain.OriginCatalogue && o.Kind != domain.OriginGithub) {
 		return domain.SkillRef{}, false
 	}
-	recorded, err := domain.ParseSkillRef(e.ID().String(), o.Source, o.Path, o.Commit)
-	if err != nil {
+	ref, err := domain.ParseSkillRef(e.ID().String(), o.Source, o.Path, o.Commit)
+	return ref, err == nil
+}
+
+func (s *Service) pinOf(e Entry) (domain.SkillRef, bool) {
+	if e.Origin.Kind != domain.OriginCatalogue {
 		return domain.SkillRef{}, false
 	}
-	ref := recorded
-	if o.Kind == domain.OriginCatalogue {
-		if i := slices.IndexFunc(s.catalog, func(c domain.CatalogueSkill) bool { return c.Ref.Name() == e.ID() && c.Ref.Commit() != "" }); i >= 0 {
-			ref = s.catalog[i].Ref
-		}
+	i := slices.IndexFunc(s.catalog, func(c domain.CatalogueSkill) bool { return c.Ref.Name() == e.ID() && c.Ref.Commit() != "" })
+	if i < 0 {
+		return domain.SkillRef{}, false
 	}
-	return ref, o.Reader < domain.SkillReaderGeneration || ref.Commit() != o.Commit
+	return s.catalog[i].Ref, true
+}
+
+func behind(e Entry, ref domain.SkillRef) bool {
+	return e.Origin.Reader < domain.SkillReaderGeneration || ref.Commit() != e.Origin.Commit
 }
 
 func (s *Service) replaceReviewed(ctx context.Context, review Review) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	entry, err := s.entry(ctx, review.Package.ID())
-	switch {
-	case err != nil:
+	if _, err := s.library.Package(ctx, review.Package.ID()); err != nil {
 		return err
-	case entry.Source != domain.SkillInstalled || entry.Modified || entry.Damaged != "":
-		return Refused("%s was changed in the library while it was read, so it was left as it is", review.Package.ID())
 	}
 	return s.library.Replace(ctx, review.Package, review.Origin)
 }

@@ -20,7 +20,7 @@ export type SkillPersona = { id: string; name: string; role: string; enabled: st
 export type SkillLimits = { max_bytes: number; max_files: number; max_file_bytes: number; max_description: number };
 export type SkillsSnapshot = { skills: SkillInfo[]; personas: SkillPersona[]; catalogue: CatalogueSkill[]; limits: SkillLimits; not_refreshed?: { name: string; reason: string }[] };
 
-export const notRefreshedText = (names: readonly string[]): string => `${names.length === 1 ? "One installed skill could not be updated from its source" : `${names.length} installed skills could not be updated from their source`} and may be missing files: ${names.join(", ")}. The app tries again each time it starts.`;
+export const notRefreshedText = (names: readonly string[]): string => `${names.length === 1 ? "One installed skill could not be updated from its source and stays as it was" : `${names.length} installed skills could not be updated from their source and stay as they were`}: ${names.join(", ")}.`;
 export type SkillTextFile = SkillFileInfo & { text: string };
 export type SkillDetail = SkillInfo & { contents: SkillTextFile[] };
 export type SkillReview = { skill: SkillDetail | null; skipped: string[]; asked: string; commit: string; choose: string[] };

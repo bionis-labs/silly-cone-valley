@@ -140,12 +140,13 @@ type Service struct {
 	runs    string
 	catalog []domain.CatalogueSkill
 	stale   []BulkFailure
+	refused map[domain.SkillID]refusal
 	now     func() time.Time
 	log     *slog.Logger
 }
 
 func New(library Library, choices Choices, people People, now func() time.Time) *Service {
-	return &Service{library: library, choices: choices, people: people, now: now, log: slog.New(slog.DiscardHandler)}
+	return &Service{library: library, choices: choices, people: people, now: now, refused: map[domain.SkillID]refusal{}, log: slog.New(slog.DiscardHandler)}
 }
 
 func (s *Service) WithFetcher(fetcher Fetcher) *Service {
@@ -545,8 +546,6 @@ func (s *Service) RestoreSkills(ctx context.Context, refs []domain.OfferedSkill,
 		switch {
 		case err != nil:
 			s.log.WarnContext(ctx, "skills: a skill a run was offered could not be read, it is not put back", "skill", ref.ID.String(), "error", err)
-		case pkg.Hash() != ref.Hash:
-			s.log.WarnContext(ctx, "skills: a skill a run was offered has changed since, it is not put back", "skill", ref.ID.String())
 		default:
 			packages = append(packages, pkg)
 		}
@@ -686,6 +685,9 @@ func (s *Service) githubIn(kind string, gh domain.GithubSkill, data []byte) (sou
 		return sourced{}, Refused("GitHub did not say which commit %s is, so nothing was read", gh.Ref())
 	}
 	origin := domain.SkillOrigin{Kind: kind, Detail: gh.Source() + "/" + skillPath + "@" + commit, Source: gh.Source(), Path: skillPath, Commit: commit}
+	if kind == domain.OriginGithub {
+		origin.Ref = gh.Ref()
+	}
 	return sourced{files: extracted.Files, folder: folderOfPath(skillPath, gh.Source()), notes: extracted.Notes, origin: origin}, nil
 }
 
