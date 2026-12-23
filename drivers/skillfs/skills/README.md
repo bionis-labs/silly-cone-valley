@@ -14,7 +14,7 @@ The embedded copy is the source. `domain.ShippedSkillIDs` and the role table in 
 | `keep-what-the-next-one-needs` | `memory_save`, `memory_recall`, `knowledge_save`, `knowledge_retire` | what goes in a note and what in shared knowledge, at which level, read first, retire what is wrong |
 | `speak-in-the-room` | `room_say`, `room_moderate` | one call per turn, the word limits, conceding, a proposal the owner can decide on |
 | `write-the-document` | `work_submit` | every statement true of this checkout, links the engine checks, no placeholder |
-| `share-with-the-owner` | `owner_share` | a file or a table in the reply, one share per thing with a title and a note, what each kind of file looks like to the owner, no secrets |
+| `share-with-the-owner` | `owner_share` | a file or a table in the reply, one share per thing with a title and a note, what each kind of file looks like to the owner, when a before and after pair helps, no secrets |
 | `find-the-edge-cases` | | the empty, the huge, the repeated, the interrupted |
 | `flag-the-risk` | `owner_ask` | clauses that cost money or freedom, in plain words |
 | `change-safely` | `owner_ask`, `work_submit` | reversible, tried where it cannot hurt, in steps |

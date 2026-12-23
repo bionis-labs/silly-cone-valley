@@ -313,6 +313,13 @@ func TestShipped_EveryEmbeddedSkillIsValidNamedLikeItsFolderShortAndOnTheRoleTab
 	require.Equal(t, domain.ShippedSkillIDs(), ids, "the folder, the role table and the README move together")
 }
 
+func TestShipped_TheSharingSkillSaysWhenABeforeAndAfterPairHelps(t *testing.T) {
+	text, err := fs.ReadFile(skillfs.Shipped(), "share-with-the-owner/SKILL.md")
+
+	require.NoError(t, err)
+	require.Contains(t, string(text), "\n## Before and after\n")
+}
+
 func TestDiscardAll_RemovesTheCopiesOfEveryRunFolderAndLeavesTheRestOfThemAlone(t *testing.T) {
 	lib, _ := newLibrary(t, shippedOf(nil))
 	runs := t.TempDir()

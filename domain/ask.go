@@ -846,7 +846,7 @@ func AskGuidance(gateway []string) string {
 		text += " Keep your checklist with " + GatewayToolPrefix + progressToolName + "."
 	}
 	if slices.Contains(gateway, GatewayToolPrefix+"owner_share") {
-		text += " To show the owner a file (a screenshot, a report, a page), call " + GatewayToolPrefix + "owner_share; a short table or text goes in your reply."
+		text += " To show the owner a file (a screenshot, a report, a page), call " + GatewayToolPrefix + "owner_share; a short table or text goes in your reply. For a change the owner can see on a screen, owner_share can also take a before and after pair."
 	}
 	return text + " Wait (blocking) only when nothing useful can be done without the answer."
 }

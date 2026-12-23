@@ -363,9 +363,10 @@ func TestAskGuidance_NamesOnlyTheAskToolsTheRunWasIssuedByTheirFullNames(t *test
 	require.NotContains(t, task, "plan mode")
 	require.NotContains(t, task, "task_progress")
 	require.NotContains(t, task, "owner_share")
+	require.NotContains(t, task, "before and after")
 
 	shared := domain.AskGuidance([]string{"mcp__scv__work_submit", "mcp__scv__owner_ask", "mcp__scv__owner_share"})
-	require.Contains(t, shared, "To show the owner a file (a screenshot, a report, a page), call mcp__scv__owner_share; a short table or text goes in your reply.")
+	require.Contains(t, shared, "To show the owner a file (a screenshot, a report, a page), call mcp__scv__owner_share; a short table or text goes in your reply. For a change the owner can see on a screen, owner_share can also take a before and after pair. Wait (blocking)")
 
 	kept := domain.AskGuidance([]string{"mcp__scv__work_submit", "mcp__scv__owner_ask", "mcp__scv__owner_propose", "mcp__scv__owner_ask_withdraw", "mcp__scv__task_progress"})
 	require.Equal(t, "To ask the owner anything, call mcp__scv__owner_ask: two to five options, the one you recommend marked, a line on what each means. Never ask in your reply text. For a plan, call mcp__scv__owner_propose. Keep your checklist with mcp__scv__task_progress. Wait (blocking) only when nothing useful can be done without the answer.", kept)
