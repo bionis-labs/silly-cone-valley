@@ -37,7 +37,7 @@ test("everything that plays at once stays within 600 particles, and dust gives w
       let sparking = 0;
       for (const burst of bursts) {
         const { context, cubes, seen } = counting();
-        drawShell(context, burst, 600, 500, 90, false, 1200);
+        drawShell(context, burst, 600, 500, 90, false, 1200, 800);
         assert.equal(cubes(), shellCost(burst), `${id} ${ms} ${burst.age}`);
         assert.equal(seen.saves, 0);
         sparking += cubes();
@@ -60,11 +60,11 @@ test("everything that plays at once stays within 600 particles, and dust gives w
   }
 });
 
-function points(ms: number, x: number, y: number, night = false) {
+function points(ms: number, x: number, y: number, night = false, width = 1200, height = 800) {
   const xs: number[] = [];
   const ys: number[] = [];
   const context = new Proxy({} as CanvasRenderingContext2D, { get: (_target, name) => (name === "moveTo" || name === "lineTo" ? (px: number, py: number) => void (xs.push(px), ys.push(py)) : () => {}), set: () => true });
-  for (const burst of burstsAt([{ x: 0, y: 0, z: 0 }], "e", ms).slice(0, 1)) drawShell(context, burst, x, y, 100, night, 1200);
+  for (const burst of burstsAt([{ x: 0, y: 0, z: 0 }], "e", ms).slice(0, 1)) drawShell(context, burst, x, y, 100, night, width, height);
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
 
@@ -108,4 +108,24 @@ test("the veil behind the fireworks comes in and lifts slowly, over the whole ma
       assert.deepEqual(painted, [[VEILS[night ? "night" : "day"], alpha, 0, 0, 1200, 800]], `${ms}`);
     }
   }
+});
+
+test("a shell stays inside the canvas at the sides and at the bottom", () => {
+  for (const [x, y, height] of [[0, 600, 800], [1200, 600, 800], [600, 800, 500], [600, 600, 300]] as const) {
+    for (let ms = 700; ms < 1400; ms += 50) {
+      const { left, right, bottom } = points(ms, x, y, false, 1200, height);
+      assert.ok(left >= 0 && right <= 1200 && bottom <= height, `${x} ${y} ${height} at ${ms}: ${left} ${right} ${bottom}`);
+    }
+  }
+});
+
+test("a demolition's cloud rises to clear what stands nearer", () => {
+  const building = city.buildings[0]!;
+  const top = (clear?: number) => {
+    let highest = Infinity;
+    const context = new Proxy({} as CanvasRenderingContext2D, { get: (_target, name) => (name === "moveTo" || name === "lineTo" ? (_x: number, y: number) => void (highest = Math.min(highest, y)) : () => {}), set: () => true });
+    drawDust(context, layout, building, "demolished", 0.6, false, clear);
+    return highest;
+  };
+  assert.ok(top() - top(60) > 30 * layout.lift, `${top()} ${top(60)} ${layout.lift}`);
 });

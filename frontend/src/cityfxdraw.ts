@@ -152,13 +152,14 @@ const clamp = (value: number, low: number, high: number): number => Math.min(hig
 
 export const shellCost = ({ age, seed }: Burst): number => (age < RISE_MS ? TRAIL : sparksOf(seed) * TAIL.length + (age < RISE_MS + LINGER_MS ? TRAIL : 0));
 
-export function drawShell(ctx: CanvasRenderingContext2D, burst: Burst, x: number, y: number, radius: number, night: boolean, width: number) {
+export function drawShell(ctx: CanvasRenderingContext2D, burst: Burst, x: number, y: number, radius: number, night: boolean, width: number, height: number) {
   const { age, seed } = burst;
   const tones = paints[night ? "night" : "day"];
   const r = Math.min(radius * sizeOf(seed), Math.max(24, y / (CLEAR + 1)));
-  const toX = clamp(x + (share(seed, 0, 1) - 0.5) * r * 1.6, r, width - r);
-  const toY = Math.max(r, y - r * (CLEAR + share(seed, 0, 2) * 0.5));
   const unit = Math.max(night ? 4 : 5, r * (night ? 0.065 : 0.085));
+  const reach = r * 1.15 + unit;
+  const toX = clamp(x + (share(seed, 0, 1) - 0.5) * r * 1.6, reach, width - reach);
+  const toY = clamp(y - r * (CLEAR + share(seed, 0, 2) * 0.5), reach, height - r * 1.85 - unit);
   ctx.save();
   if (age < RISE_MS + LINGER_MS) {
     const climbed = 1 - (1 - Math.min(1, age / RISE_MS)) ** 2;

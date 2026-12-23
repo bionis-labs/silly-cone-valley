@@ -326,13 +326,13 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const context = canvasContext;
     effects.dust(context, city, view, layout, palette.night, (building, bounds) => hideNearer(context, base, over, building, bounds));
     const readers: Area[] = [];
-    const busts: [HTMLImageElement, number, number][] = [];
+    const readerBusts: [HTMLImageElement, number, number][] = [];
     for (const entry of lit) {
       const image = personFor(entry.runId);
       const building = view.buildings[entry.building];
       if (image === null || !image.complete || image.naturalWidth === 0) continue;
       const [x, y] = anchorOf(layout, building);
-      busts.push([image, Math.round(x) - 12, Math.round(y) - 46]);
+      readerBusts.push([image, Math.round(x) - 12, Math.round(y) - 46]);
       readers.push({ left: Math.round(x) - 12, top: Math.round(y) - 46, right: Math.round(x) + 12, bottom: Math.round(y) - 22 });
     }
     const headSize = faceSize(at.scale);
@@ -345,7 +345,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     faces = placeFaces(wants, headSize, readers, isFar(at.lift));
     drawFaces(canvasContext, faces, bustOfFace, size.ratio);
     canvasContext.imageSmoothingEnabled = false;
-    for (const [image, left, top] of busts) canvasContext.drawImage(image, left, top, 24, 24);
+    for (const [image, left, top] of readerBusts) canvasContext.drawImage(image, left, top, 24, 24);
     effects.fireworks(canvasContext, layout, palette.night);
     onBlimp();
     placePopup();

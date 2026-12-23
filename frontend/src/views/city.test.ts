@@ -2289,3 +2289,27 @@ for (const theme of ["day", "night"] as const) {
     sitePrefs.set({ theme: "system" });
   });
 }
+
+for (const [what, after] of [
+  ["one more site of the goal", [sited("d0/f0.go", { phase: "done", goal: "g1" }), sited("d2/f89.go", { phase: "done", goal: "g1" }), sited("d1/f43.go", { phase: "done", goal: "g1" })]],
+  ["one site fewer", [sited("d2/f89.go", { phase: "done", goal: "g1" })]],
+  ["another task's new file", [sited("d0/f0.go", { phase: "done", goal: "g1" }), sited("d2/f89.go", { phase: "done", goal: "g1" }), sited("d1/fresh.go", { change: "added", goal: "g2", task: "t2" })]],
+] as const) {
+  test(`the shells in the air stay over their buildings through ${what}`, async () => {
+    const before = [sited("d0/f0.go", { phase: "done", goal: "g1" }), sited("d2/f89.go", { phase: "done", goal: "g1" })];
+    const at = async (next: readonly unknown[]) => {
+      const town = await party(before);
+      town.ship();
+      pass(100);
+      await town.change(workOn("a", ...next));
+      const xs = town.sparks();
+      town.leave();
+      return xs;
+    };
+    const still = await at(before);
+    const moved = await at(after);
+    assert.ok(still.length > 0);
+    assert.equal(moved.length, still.length);
+    assert.ok(moved.every((x, i) => Math.abs(x - still[i]!) < 12), `${Math.max(...moved.map((x, i) => Math.abs(x - still[i]!)))}`);
+  });
+}
