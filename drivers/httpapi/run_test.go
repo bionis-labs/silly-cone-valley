@@ -2,9 +2,11 @@ package httpapi_test
 
 import (
 	"bufio"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -234,7 +236,15 @@ func TestLive_StreamsDeltasAndEndsWhenTheRunStops(t *testing.T) {
 	h.rt.last().events <- run.Delta{Text: "he"}
 	name, data := readEvent(t, sc)
 	require.Equal(t, "delta", name)
-	require.JSONEq(t, `{"run_id":"`+started.ID+`","text":"he"}`, data)
+	var delta struct {
+		RunID string    `json:"run_id"`
+		Text  string    `json:"text"`
+		At    time.Time `json:"at"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(data), &delta))
+	require.Equal(t, started.ID, delta.RunID)
+	require.Equal(t, "he", delta.Text)
+	require.False(t, delta.At.IsZero())
 
 	require.Equal(t, http.StatusOK, h.send(t, "run.stop", `{"run_id":"`+started.ID+`"}`).StatusCode)
 	for sc.Scan() {

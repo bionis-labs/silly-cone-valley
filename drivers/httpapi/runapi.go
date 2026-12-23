@@ -103,6 +103,7 @@ type metricsResponse struct {
 type deltaData struct {
 	RunID string `json:"run_id"`
 	Text  string `json:"text"`
+	At    string `json:"at"`
 }
 
 func toRunDTO(v run.RunView) runDTO {
@@ -270,7 +271,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) {
 	}
 	defer stop()
 	for delta := range deltas {
-		data, err := json.Marshal(deltaData{RunID: runID, Text: delta.Text})
+		data, err := json.Marshal(deltaData{RunID: runID, Text: delta.Text, At: delta.At.UTC().Format(time.RFC3339Nano)})
 		if err != nil || out.write(fmt.Sprintf("event: delta\ndata: %s\n\n", data)) != nil {
 			return
 		}

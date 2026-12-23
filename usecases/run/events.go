@@ -24,6 +24,7 @@ type Message struct {
 
 type Delta struct {
 	Text string
+	At   time.Time
 }
 
 type ToolRequested struct {

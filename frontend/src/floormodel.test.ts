@@ -349,8 +349,8 @@ test("a streamed text delta that changes no state leaves the signature unchanged
   const read = () => floorSignature(floorOf(inputOf({ roster: store.roster, runs: store.runs, tasks: store.tasks, goals: store.goals ?? [], lane: store.desk?.lane ?? null })));
   const before = read();
 
-  store.appendLive("r1", "Thinking about ");
-  store.appendLive("r1", "the plan.");
+  store.appendLive("r1", "Thinking about ", "2026-12-23T00:00:00Z");
+  store.appendLive("r1", "the plan.", "2026-12-23T00:00:01Z");
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(read(), before);
 
