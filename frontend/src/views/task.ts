@@ -1,7 +1,7 @@
 import { approveTask, fetchTaskPullRequests, isGone, setTaskReview, setTaskConsults, openLink, fetchReview, fetchTask, moveTask, recheckTask, startTask, taskImageUrl, type Goal, type PullRequestInfo, type Receipt, type Review, type Task, type TaskPage } from "../api.ts";
 import { legalMoves, startChoices, workTypeFact } from "../board.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
-import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert } from "../dom.ts";
+import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert, swapChildren } from "../dom.ts";
 import { decodeEvents } from "../events.ts";
 import { attentionLabel, dateTime, lines, tabTitle, taskStateLabel, timeOfDay } from "../format.ts";
 import { goalTitle, goalTaskStateLabel, sentence, taskButton, splitReceipts } from "../goalmodel.ts";
@@ -591,6 +591,9 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     return h("section", { class: "panel", "aria-label": "History" }, fold);
   }
 
+  const record = h("div", { class: "record" });
+  const main = h("div", { class: "record-main" });
+
   function render() {
     if (editing) return;
     if (missing) {
@@ -641,10 +644,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       task.frozen ? h("p", { class: "banner", role: "status" }, `Frozen: ${task.frozen}`) : null,
       merging ? mergeReport : null,
     ];
-    const main = h(
-      "div",
-      { class: "record-main" },
-      ...visible([
+    const mainParts = visible([
         notices.some((notice) => notice !== null) ? h("div", { class: "record-notices" }, ...visible(notices)) : null,
         contractPanel(task),
         pushPanel(task, split.own, card !== null),
@@ -669,17 +669,20 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
         knowledge.node,
         shared.node,
         historyPanel(history.lines, card !== null),
-      ]),
-    );
+    ]);
     const side = h("aside", { class: "record-side", "aria-label": "About this task" }, ...visible([factsPanel(task, goal), planPanel(task, goal)]));
-    keepFocus(root, () => root.replaceChildren(
+    keepFocus(root, () => {
+      swapChildren(main, mainParts);
+      swapChildren(record, [main, side]);
+      swapChildren(root, [
       inGoal
         ? h("p", { class: "crumb" }, h("a", { href: hrefOf.goals }, "Goals"), " / ", h("a", { href: hrefOf.goal(task.goal_id) }, goal ? goalTitle(goal.brief) : "Goal"))
         : h("p", { class: "crumb" }, h("a", { href: hrefOf.tasks }, "Tasks"), ` / ${store.projectNameOf(task.project_id)}`),
       head,
       h("p", { class: "chips" }, ...chips),
-      h("div", { class: "record" }, main, side),
-    ));
+      record,
+      ]);
+    });
     if (wasFocused) heading.focus({ preventScroll: true });
   }
 

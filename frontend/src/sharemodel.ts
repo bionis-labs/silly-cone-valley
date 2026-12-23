@@ -1,7 +1,9 @@
 export type ShareKind = "image" | "svg" | "markdown" | "text" | "html" | "pdf" | "file";
 export type ShareView = "image" | "svg" | "markdown" | "table" | "text" | "html" | "pdf" | "file";
 
-export type ShareFile = { n: number; name: string; kind: ShareKind; media: string; size: number; table: boolean; url: string };
+export type ShareFile = { n: number; name: string; kind: ShareKind; media: string; size: number; table: boolean; url: string; pair?: number; side?: Side; label?: string };
+export type Side = "before" | "after";
+export type SharePair = { n: number; label: string; before: ShareFile; after: ShareFile };
 export type Share = { id: string; personaId: string; runId: string; taskId: string; title: string; note: string; createdAt: string; removedAt: string | null; files: ShareFile[] };
 export type ShareList = { asOfSeq: number; shares: Share[] };
 
@@ -22,7 +24,9 @@ function parseFile(raw: unknown): ShareFile | null {
   if (!isRecord(raw)) return null;
   const kind = kinds.find((candidate) => candidate === raw.kind);
   if (kind === undefined || typeof raw.n !== "number" || text(raw.url) === "") return null;
-  return { n: raw.n, name: text(raw.name), kind, media: text(raw.media), size: typeof raw.size === "number" ? raw.size : 0, table: raw.table === true, url: text(raw.url) };
+  const file: ShareFile = { n: raw.n, name: text(raw.name), kind, media: text(raw.media), size: typeof raw.size === "number" ? raw.size : 0, table: raw.table === true, url: text(raw.url) };
+  const side = raw.side === "before" || raw.side === "after" ? raw.side : undefined;
+  return typeof raw.pair === "number" && side !== undefined ? { ...file, pair: raw.pair, side, label: text(raw.label) } : file;
 }
 
 export const parseSharedFile = (raw: unknown): ShareFile | null => parseFile(isRecord(raw) ? { n: 0, ...raw } : raw);
@@ -64,10 +68,28 @@ export function sizeText(bytes: number): string {
   return `${Math.round(bytes / 100_000) / 10} MB`.replace(".0 ", " ");
 }
 
+export function pairsOf(share: Share): SharePair[] {
+  const numbers = [...new Set(share.files.flatMap((file) => (file.pair === undefined ? [] : [file.pair])))].sort((a, b) => a - b);
+  return numbers.flatMap((n) => {
+    const [before, after, ...more] = share.files.filter((file) => file.pair === n).sort((a, b) => (a.side === b.side ? 0 : a.side === "before" ? -1 : 1));
+    return before?.side === "before" && after?.side === "after" && more.length === 0 ? [{ n, label: before.label || after.label || "", before, after }] : [];
+  });
+}
+
+export function plainFilesOf(share: Share): ShareFile[] {
+  const paired = new Set(pairsOf(share).flatMap((pair) => [pair.before, pair.after]));
+  return share.files.filter((file) => !paired.has(file));
+}
+
+const counted = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
+
 export function pillMeta(share: Share): string {
+  const pairs = pairsOf(share).length;
   const [only] = share.files;
-  if (share.files.length === 1 && only !== undefined) return `${viewWord(only)}, ${sizeText(only.size)}`;
-  return `${share.files.length} files, ${sizeText(share.files.reduce((sum, file) => sum + file.size, 0))}`;
+  if (pairs === 0 && share.files.length === 1 && only !== undefined) return `${viewWord(only)}, ${sizeText(only.size)}`;
+  const plain = share.files.length - pairs * 2;
+  const counts = [plain > 0 ? counted(plain, "file") : "", pairs > 0 ? counted(pairs, "before and after pair") : ""].filter((part) => part !== "").join(" and ");
+  return `${counts}, ${sizeText(share.files.reduce((sum, file) => sum + file.size, 0))}`;
 }
 
 export const pillLabel = (share: Share, who: string): string => `${who} shared ${share.title}. ${pillMeta(share)}. Open`;

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cellsOfLine, imageRefUrl, linesOf, parseShare, parseShareList, pillMeta, sharedOfTask, sizeText, tableRows, viewOf, type Share } from "./sharemodel.ts";
+import { cellsOfLine, imageRefUrl, linesOf, pairsOf, parseShare, parseShareList, pillMeta, plainFilesOf, sharedOfTask, sizeText, tableRows, viewOf, type Share } from "./sharemodel.ts";
+import { pairFiles, sideFile } from "./testing/pairs.ts";
 
 const file = (n: number, name: string, kind: string, extra: Record<string, unknown> = {}) => ({ n, name, kind, media: "x/y", size: 1500, hash: "h", table: false, url: `/shared/s1/${n}/${name}`, ...extra });
 const wire = (files: unknown[], extra: Record<string, unknown> = {}) => ({ id: "s1", persona_id: "dinesh", run_id: "r1", task_id: "", title: "Results", note: "", created_at: "2026-12-10T10:00:00Z", removed_at: null, files, ...extra });
@@ -57,4 +58,22 @@ test("a reply's image address becomes the engine's reference address only for a 
   assert.equal(imageRefUrl("r1", "/tmp/a.png"), "/shared/ref?run=r1&path=%2Ftmp%2Fa.png");
   for (const address of ["https://x.example/a.png", "http://x/a.png", "data:image/png;base64,AA", "javascript:alert(1)", "//host/a.png", "\\\\host\\a.png", "file:///etc/passwd", "", "a\u0000b.png", "x".repeat(2000)]) assert.equal(imageRefUrl("r1", address), null, address);
   assert.equal(imageRefUrl("", "a.png"), null);
+});
+
+test("files that carry a pair number and two sides become one pair, and the rest stay plain files", () => {
+  const share = shareOf([...pairFiles(2, 1, "Settings, dark"), file(1, "notes.md", "markdown"), sideFile(5, 2, "after", "Menu"), sideFile(4, 2, "before", "Menu")]);
+  assert.deepEqual(pairsOf(share).map((pair) => [pair.n, pair.label, pair.before.n, pair.after.n]), [[1, "Settings, dark", 2, 3], [2, "Menu", 4, 5]]);
+  assert.deepEqual(plainFilesOf(share).map((f) => f.n), [1]);
+});
+
+test("a pair with a missing or doubled side is left out, and its pictures show as plain files", () => {
+  const share = shareOf([sideFile(1, 1, "before", "Half"), sideFile(2, 2, "before", "Twice"), sideFile(3, 2, "before", "Twice"), sideFile(4, 2, "after", "Twice"), sideFile(5, 3, "middle" as "after", "Odd")]);
+  assert.deepEqual(pairsOf(share), []);
+  assert.deepEqual(plainFilesOf(share).map((f) => f.n), [1, 2, 3, 4, 5]);
+});
+
+test("the pill counts a before and after pair as a pair", () => {
+  assert.equal(pillMeta(shareOf(pairFiles(1, 1, "A").map((f) => ({ ...f, size: 600_000 })))), "1 before and after pair, 1.2 MB");
+  assert.equal(pillMeta(shareOf([file(1, "a.md", "markdown", { size: 600_000 }), ...pairFiles(2, 1, "A").map((f) => ({ ...f, size: 600_000 })), ...pairFiles(4, 2, "B").map((f) => ({ ...f, size: 600_000 }))])), "1 file and 2 before and after pairs, 3 MB");
+  assert.equal(pillMeta(shareOf([file(1, "a.md", "markdown"), file(2, "b.md", "markdown"), ...pairFiles(3, 1, "A")])), "2 files and 1 before and after pair, 803 KB");
 });

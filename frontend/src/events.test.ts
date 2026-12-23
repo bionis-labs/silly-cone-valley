@@ -92,3 +92,10 @@ test("a war room event with a field of the wrong kind is refused", () => {
   assert.throws(() => decodeEvent({ ...said, data: { ...said.data, refs: null } }), /refs is not a string\[\]/);
 });
 
+
+test("a shared picture's pair, side and label are refused when they are of the wrong kind", () => {
+  const event = golden.find((item) => JSON.stringify(item).includes('"side":"before"'))!;
+  const spoiled = (key: string, value: unknown) => JSON.parse(JSON.stringify(event), (name, found) => (name === key && found !== undefined ? value : found)) as unknown;
+  assert.ok(decodeEvent(event));
+  for (const [key, value] of [["pair", "1"], ["side", 2], ["label", 3]] as const) assert.throws(() => decodeEvent(spoiled(key, value)), TypeError, key);
+});

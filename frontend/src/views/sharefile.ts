@@ -41,7 +41,7 @@ function textBlock(file: ShareFile, source: string, table: boolean): HTMLElement
 
 
 export type Gallery = { pictures: readonly ShareFile[]; save: SaveFile | null };
-export type FilePanel = { show(file: ShareFile, focusLabel?: string): Promise<void>; reset(): void };
+export type FilePanel = { show(file: ShareFile, focusLabel?: string): Promise<void>; leave(): void; reset(): void };
 
 const alone = (file: ShareFile): Gallery => ({ pictures: [file], save: null });
 
@@ -117,6 +117,9 @@ export function createFilePanel(panel: HTMLElement, galleryOf: (file: ShareFile)
 
   return {
     show,
+    leave() {
+      loadId += 1;
+    },
     reset() {
       source = "preview";
       loadId += 1;

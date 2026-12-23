@@ -6,6 +6,8 @@ import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { boardOf, deskOf, goal as blankGoal, run, task as blankTask } from "../testing/floorkit.ts";
+import { cutsOf, drag, pairFiles, rangesIn } from "../testing/pairs.ts";
+import { parseShare } from "../sharemodel.ts";
 import { mountTask } from "./task.ts";
 
 const page = installPage();
@@ -24,7 +26,7 @@ async function open(task: Task, receipts: Receipt[] = [], world: { goal?: Goal; 
   const host = new TestElement("section", page.fake);
   const stop = mountTask(host as unknown as HTMLElement, store, "task-1");
   await page.settle();
-  return { host, stop };
+  return { host, stop, store };
 }
 
 const chips = (host: TestElement) => host.find("span").filter((node) => node.className === "chip").map((node) => node.textContent);
@@ -557,5 +559,23 @@ test("the edit form groups each label with its field, keeps the role in a grid a
   assert.equal(form.find("div").filter((node) => node.className === "field").length, 6);
   assert.equal(form.find("div").filter((node) => node.className === "field-grid").length, 1);
   assert.deepEqual(form.find("button").map((node) => [node.textContent, node.className]), [["Save contract", "primary"], ["Discard changes", "quiet"]]);
+  stop();
+});
+
+test("a slider on the task page stays where it was left, and on the page, when the page draws again", async () => {
+  const { host, store, stop } = await open(researchTask());
+  store.shareRemoved(parseShare({ id: "s1", task_id: "task-1", persona_id: "dinesh", title: "Settings", created_at: "2026-12-10T08:00:00Z", files: pairFiles(1, 1, "Settings, dark") })!);
+  const [range] = rangesIn(host);
+  assert.ok(range, "the task page shows the slider");
+  drag(range, 20);
+  range.focus();
+  const cuts = cutsOf(range);
+  const title = host.find("h1")[0];
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  assert.notEqual(host.find("h1")[0], title, "the page did draw again");
+  assert.equal(rangesIn(host)[0], range);
+  assert.equal(range.value, "20");
+  assert.equal(cutsOf(range), cuts);
+  assert.equal(page.fake.activeElement, range);
   stop();
 });

@@ -95,6 +95,14 @@ function holdScroll(from: Element): () => void {
   };
 }
 
+export function swapChildren(parent: Element, next: readonly Element[]) {
+  const wanted = new Set(next);
+  for (const child of [...parent.children]) if (!wanted.has(child)) child.remove();
+  next.forEach((node, at) => {
+    if (parent.children[at] !== node) parent.insertBefore(node, parent.children[at] ?? null);
+  });
+}
+
 export function keepFocus(root: HTMLElement, update: () => void) {
   const active = document.activeElement;
   const key = active && active !== root && root.contains(active) ? (targetsOf(root).find(({ el }) => el === active)?.key ?? "") : "";

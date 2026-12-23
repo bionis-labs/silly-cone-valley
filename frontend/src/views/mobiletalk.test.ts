@@ -4,9 +4,11 @@ import { test } from "node:test";
 
 import type { Thread, ThreadItem } from "../api.ts";
 import { routeHref } from "../mobilemodel.ts";
+import { parseShare } from "../sharemodel.ts";
 import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
+import { cutsOf, drag, pairFiles, rangesIn } from "../testing/pairs.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
 
 const page = installPage();
@@ -168,4 +170,38 @@ test("the composer stacks Attach files above Send in one column beside the box",
   assert.deepEqual(actions.find("button").map((button) => button.getAttribute("aria-label")), ["Attach files", "Send"]);
   assert.equal(actions.find("input")[0].getAttribute("type"), "file");
   assert.equal(actions.find("input")[0].hidden, true);
+});
+
+const sharing = () => ({ id: "s1", persona_id: "dinesh", run_id: "r1", task_id: "", title: "Settings", note: "", created_at: "2026-12-10T10:00:00Z", removed_at: null, files: [{ n: 1, name: "notes.md", kind: "markdown", media: "text/markdown", size: 2048, hash: "h", table: false, url: "/shared/s1/1/notes.md" }, ...pairFiles(2, 1, "Settings, dark")] });
+const shareItem = () => ({ seq: 2, at: null, run_id: "r1", message_id: "", text: "", kind: "share", goal: null, task: null, room: null, share: sharing() }) as unknown as ThreadItem;
+
+test("on the phone a pair is a slider in the card, and only the other files are download links", async () => {
+  const { node, screen } = await open([shareItem()]);
+  const card = node.find("li").find((item) => item.getAttribute("data-share") === "s1")!;
+  assert.equal(rangesIn(card).length, 1);
+  assert.deepEqual(card.find("a").map((link) => link.textContent), ["notes.md"]);
+  screen.stop();
+});
+
+test("on the phone a slider stays where it was left when a new message arrives", async () => {
+  const { node, store, screen } = await open([shareItem()]);
+  const [range] = rangesIn(node);
+  drag(range!, 20);
+  const cuts = cutsOf(range!);
+  page.answers["/api/v1/snapshot/thread/"] = () => ({ status: 200, body: threadOf([shareItem(), said(3, "persona", "And another thing")]) });
+  store.ingest({ type: "share.added", seq: 100, at: "2026-12-10T12:00:00Z", data: { share_id: "s2", persona_id: "dinesh", run_id: "r1", task_id: "", title: "More", note: "", files: [] } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await page.settle();
+  assert.ok(node.textContent.includes("And another thing"), "the chat did repaint");
+  assert.equal(rangesIn(node)[0], range);
+  assert.equal(range!.value, "20");
+  assert.equal(cutsOf(range!), cuts);
+  screen.stop();
+});
+
+test("on the phone a removed share takes its slider away", async () => {
+  const { node, store, screen } = await open([shareItem()]);
+  store.shareRemoved({ ...parseShare(sharing())!, removedAt: "2026-12-10T12:00:00Z" });
+  assert.equal(rangesIn(node).length, 0);
+  screen.stop();
 });

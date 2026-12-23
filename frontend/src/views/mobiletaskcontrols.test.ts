@@ -6,6 +6,8 @@ import { Store } from "../store.ts";
 import { boardOf, deskOf, run, task, team } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import type { TestElement } from "../testing/testdom.ts";
+import { parseShare } from "../sharemodel.ts";
+import { cutsOf, drag, pairFiles, rangesIn } from "../testing/pairs.ts";
 import { createMobileTask } from "./mobiletask.ts";
 
 const page = installPage();
@@ -24,7 +26,7 @@ const screenFor = (tasks: Task[], runs: Run[] = []) => {
     await page.settle();
   };
   const sent = () => page.commands().map((call) => JSON.parse(String(call.body)));
-  return { screen, node, buttons, press, sent };
+  return { screen, node, buttons, press, sent, store };
 };
 
 test("a ready task offers Edit contract, Start task, Defer and Cancel task, and Defer sends task.defer", async () => {
@@ -120,5 +122,41 @@ test("Cancel task sends task.cancel", async () => {
   const { screen, press, sent } = screenFor([task("t1", { state: "ready" })]);
   await press("Cancel task");
   assert.deepEqual(sent(), [{ type: "task.cancel", payload: { task_id: "t1" } }]);
+  screen.stop();
+});
+
+const shareOf = (id: string, at: string, label: string, extra: Record<string, unknown> = {}) => parseShare({ id, task_id: "t1", persona_id: "dinesh", title: label, created_at: at, files: [{ n: 1, name: "notes.md", kind: "markdown", media: "text/markdown", size: 1, hash: "h", table: false, url: `/shared/${id}/1/notes.md` }, ...pairFiles(2, 1, label)], ...extra })!;
+const pairsSection = (node: TestElement) => node.find("section").find((section) => section.getAttribute("aria-label") === "Before and after");
+
+test("the phone task page shows the task's pairs, newest share first, and no section without one", () => {
+  const { screen, node, store } = screenFor([task("t1", { state: "ready" })]);
+  assert.equal(pairsSection(node), undefined);
+  store.shareRemoved(shareOf("old", "2026-12-10T08:00:00Z", "Older"));
+  store.shareRemoved(shareOf("new", "2026-12-10T09:00:00Z", "Newer"));
+  screen.render();
+  const section = pairsSection(node)!;
+  assert.deepEqual(rangesIn(section).map((range) => range.getAttribute("aria-label")), ["Newer, before and after", "Older, before and after"]);
+  assert.equal(section.find("a").length, 0);
+  store.shareRemoved(shareOf("old", "2026-12-10T08:00:00Z", "Older", { removed_at: "2026-12-10T10:00:00Z" }));
+  store.shareRemoved(shareOf("new", "2026-12-10T09:00:00Z", "Newer", { removed_at: "2026-12-10T10:00:00Z" }));
+  screen.render();
+  assert.equal(pairsSection(node), undefined);
+  screen.stop();
+});
+
+test("a slider on the phone task page stays where it was left, and on the page, when the page draws again", () => {
+  const { screen, node, store } = screenFor([task("t1", { state: "ready" })]);
+  store.shareRemoved(shareOf("old", "2026-12-10T08:00:00Z", "Older"));
+  screen.render();
+  const [range] = rangesIn(node);
+  drag(range!, 20);
+  range!.focus();
+  const cuts = cutsOf(range!);
+  store.shareRemoved(shareOf("new", "2026-12-10T09:00:00Z", "Newer"));
+  screen.render();
+  assert.equal(rangesIn(node)[1], range);
+  assert.equal(range!.value, "20");
+  assert.equal(cutsOf(range!), cuts);
+  assert.equal(page.fake.activeElement, range);
   screen.stop();
 });

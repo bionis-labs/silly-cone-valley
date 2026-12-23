@@ -1,8 +1,9 @@
 import { ApiError, messageOf, removeShare, saveShareFile } from "../api.ts";
 import { h } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
-import { removeWarning, viewOf, type Share, type ShareFile } from "../sharemodel.ts";
+import { pairsOf, plainFilesOf, removeWarning, viewOf, type Share, type ShareFile, type SharePair } from "../sharemodel.ts";
 import type { Store } from "../store.ts";
+import { beforeAfter } from "./beforeafter.ts";
 import { createFilePanel } from "./sharefile.ts";
 import { toast } from "./ui.ts";
 
@@ -15,6 +16,11 @@ export type ShareViewer = {
 };
 
 export type ViewerOptions = { findOpener: (shareId: string) => HTMLElement | null; shown: (open: boolean, title: string) => void };
+
+type Tab = { name: string; at: number } & ({ file: ShareFile; pair?: never } | { pair: SharePair; file?: never });
+
+const tabsOf = (share: Share): Tab[] =>
+  [...plainFilesOf(share).map((file): Tab => ({ name: file.name, at: file.n, file })), ...pairsOf(share).map((pair): Tab => ({ name: pair.label, at: Math.min(pair.before.n, pair.after.n), pair }))].sort((a, b) => a.at - b.at);
 
 export function createShareViewer(store: Store, options: ViewerOptions): ShareViewer {
   const heading = h("h2", { class: "share-title", id: "share-pane-title", tabindex: -1 });
@@ -33,35 +39,43 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
   const content = [h("div", { class: "ask-panel-head" }, heading, h("div", { class: "actions" }, closeButton)), meta, note, tabs, panel, problem, confirmRow, h("div", { class: "actions share-foot" }, removeButton)];
 
   let current: Share | null = null;
+  let entries: Tab[] = [];
+  const compared = new Map<number, HTMLElement>();
   const isPicture = (file: ShareFile) => ["image", "svg"].includes(viewOf(file));
   const filePanel = createFilePanel(panel, (file) => {
     const share = current;
     if (share === null) return { pictures: [file], save: null };
-    return { pictures: share.files.filter(isPicture), save: (picture) => saveShareFile(share.id, picture.n) };
+    return { pictures: plainFilesOf(share).filter(isPicture), save: (picture) => saveShareFile(share.id, picture.n) };
   });
   const attempt = onceKey();
   let busy = false;
 
   async function show(at: number, focusLabel = "") {
-    if (current === null) return;
-    const file = current.files[at];
-    if (file === undefined) return panel.replaceChildren(h("p", { class: "hint" }, "This share has no files."));
+    const share = current;
+    if (share === null) return;
+    const entry = entries[at];
+    if (entry === undefined) return panel.replaceChildren(h("p", { class: "hint" }, "This share has no files."));
     for (const [index, tab] of [...tabs.children].entries()) {
       tab.setAttribute("aria-selected", String(index === at));
       tab.setAttribute("tabindex", index === at ? "0" : "-1");
     }
     panel.setAttribute("aria-labelledby", `share-tab-${at}`);
-    await filePanel.show(file, focusLabel);
+    const { pair, file } = entry;
+    if (pair === undefined) return filePanel.show(file, focusLabel);
+    filePanel.leave();
+    const slider = compared.get(pair.n) ?? beforeAfter(pair, { save: (picture) => saveShareFile(share.id, picture.n) });
+    compared.set(pair.n, slider);
+    panel.replaceChildren(slider);
   }
 
-  function paintTabs(share: Share) {
-    tabs.hidden = share.files.length < 2;
+  function paintTabs() {
+    tabs.hidden = entries.length < 2;
     tabs.replaceChildren(
-      ...share.files.map((file, at) => {
-        const tab = h("button", { type: "button", class: "share-tab", role: "tab", id: `share-tab-${at}`, "aria-controls": "share-panel", "aria-selected": "false", tabindex: -1, title: file.name }, file.name);
+      ...entries.map(({ name }, at) => {
+        const tab = h("button", { type: "button", class: "share-tab", role: "tab", id: `share-tab-${at}`, "aria-controls": "share-panel", "aria-selected": "false", tabindex: -1, title: name }, name);
         tab.addEventListener("click", () => void show(at));
         tab.addEventListener("keydown", (event) => {
-          const last = share.files.length - 1;
+          const last = entries.length - 1;
           const next = event.key === "ArrowRight" ? (at === last ? 0 : at + 1) : event.key === "ArrowLeft" ? (at === 0 ? last : at - 1) : event.key === "Home" ? 0 : event.key === "End" ? last : -1;
           if (next < 0) return;
           event.preventDefault();
@@ -139,12 +153,14 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
       if (current?.id === share.id) return void heading.focus({ preventScroll: true });
       current = share;
       filePanel.reset();
+      compared.clear();
+      entries = tabsOf(share);
       resetConfirm();
       heading.textContent = share.title;
       meta.textContent = `Shared by ${who}`;
       note.textContent = share.note;
       note.hidden = share.note === "";
-      paintTabs(share);
+      paintTabs();
       element.replaceChildren(...content);
       element.hidden = false;
       options.shown(true, share.title);

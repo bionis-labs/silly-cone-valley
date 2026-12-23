@@ -152,7 +152,7 @@ const optionalShapes = {
   "persona.model_set": { from_model: "string", model: "string" },
 } as const;
 
-export type ShareFileRef = { n: number; name: string; kind: string; media: string; size: number; hash: string; table: boolean; url: string };
+export type ShareFileRef = { n: number; name: string; kind: string; media: string; size: number; hash: string; table: boolean; url: string; pair?: number; side?: string; label?: string };
 export type TaskContract = { title: string; objective: string; criteria: string[]; constraints: string[]; scope: string[] };
 export type ChecklistEntry = { criterion: string; met: boolean; evidence: string };
 export type Consult = { role: string; ask: string };
@@ -267,7 +267,10 @@ const checks: Record<keyof Kinds, (value: unknown) => boolean> = {
         typeof file.size === "number" &&
         typeof file.hash === "string" &&
         typeof file.table === "boolean" &&
-        typeof file.url === "string",
+        typeof file.url === "string" &&
+        (file.pair === undefined || typeof file.pair === "number") &&
+        (file.side === undefined || typeof file.side === "string") &&
+        (file.label === undefined || typeof file.label === "string"),
     ),
   progress_items: (value) => Array.isArray(value) && value.every((item) => isRecord(item) && typeof item.text === "string" && typeof item.state === "string"),
   room_trigger: (value) =>

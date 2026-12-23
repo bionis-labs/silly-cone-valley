@@ -7,6 +7,7 @@ import { Store } from "../store.ts";
 import { boardOf, deskOf } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
+import { cutsOf, drag, loadPictures, only, pairFiles, rangesIn } from "../testing/pairs.ts";
 import { mountPersona } from "./persona.ts";
 import { createTaskShares } from "./taskshares.ts";
 
@@ -215,4 +216,121 @@ test("the task page lists its shares newest first and opens one in its own viewe
   pills[0].fire("click");
   assert.equal(root.find("aside")[0].hidden, false);
   shared.close();
+});
+
+const paired = (extra: Record<string, unknown> = {}) => shareWire({ files: [file(1, "notes.md", "markdown"), ...pairFiles(2, 1, "Settings, dark"), ...pairFiles(4, 2, "Menu")], ...extra });
+const shareLineOf = (root: TestElement) => only(root.find("li"), (node) => node.getAttribute("data-share") === "s1");
+const newMessage = async (store: Store) => {
+  store.ingest({ type: "share.added", seq: 100, at: "2026-12-10T12:00:00Z", data: { share_id: "s2", persona_id: "dinesh", run_id: "run-7", task_id: "", title: "More", note: "", files: [] } } as never);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await page.settle();
+};
+
+test("the chat shows a share's sliders under its pill, one a pair", async () => {
+  const { root, stop } = await mounted(paired());
+  const line = shareLineOf(root);
+  assert.equal(pillOf(line).getAttribute("aria-label"), "Dinesh shared Benchmark results. 1 file and 2 before and after pairs, 1.6 MB. Open");
+  assert.deepEqual(rangesIn(line).map((range) => range.getAttribute("aria-label")), ["Settings, dark, before and after", "Menu, before and after"]);
+  stop();
+});
+
+test("a slider left at 20% stays there, and is never taken off the page, when a new message arrives", async () => {
+  const { root, store, stop } = await mounted(paired());
+  const [range] = rangesIn(root);
+  loadPictures(root);
+  drag(range!, 20);
+  range!.focus();
+  const cuts = cutsOf(range!);
+  const replies = root.find("div").filter((node) => node.className.includes("said"))[0];
+  page.answers["/api/v1/snapshot/thread/"] = () => ({ status: 200, body: { ...thread(paired()), items: [...thread(paired()).items, { seq: 9, at: "2026-12-10T10:05:00Z", run_id: "run-7", message_id: "m9", text: "And another thing", kind: "persona", goal: null, task: null }] } });
+  await newMessage(store);
+  assert.ok(root.textContent.includes("And another thing"), "the chat did repaint");
+  assert.notEqual(root.find("div").filter((node) => node.className.includes("said"))[0], replies);
+  assert.equal(rangesIn(root)[0], range);
+  assert.equal(range!.value, "20");
+  assert.equal(cutsOf(range!), cuts);
+  assert.equal(page.fake.activeElement, range);
+  stop();
+});
+
+test("the viewer has a tab a plain file and one a pair, in the order of the numbers, and a pair's tab is its label", async () => {
+  const { root, stop } = await mounted(paired());
+  pillOf(root).fire("click");
+  await page.settle();
+  const viewer = pane(root);
+  const tabs = () => viewer.find("button").filter((node) => node.getAttribute("role") === "tab");
+  assert.deepEqual(tabs().map((tab) => tab.textContent), ["notes.md", "Settings, dark", "Menu"]);
+  tabs()[1]!.fire("click");
+  await page.settle();
+  const [range] = rangesIn(viewer);
+  assert.equal(range!.getAttribute("aria-label"), "Settings, dark, before and after");
+  drag(range!, 30);
+  tabs()[2]!.fire("click");
+  await page.settle();
+  assert.equal(rangesIn(viewer)[0]!.getAttribute("aria-label"), "Menu, before and after");
+  tabs()[1]!.fire("click");
+  await page.settle();
+  assert.equal(rangesIn(viewer)[0], range);
+  stop();
+});
+
+test("a text file still loading does not paint over a pair's tab picked meanwhile", async () => {
+  const { root, stop } = await mounted(paired());
+  pillOf(root).fire("click");
+  const viewer = pane(root);
+  const tabs = viewer.find("button").filter((node) => node.getAttribute("role") === "tab");
+  tabs[1]!.fire("click");
+  await page.settle();
+  assert.equal(rangesIn(viewer).length, 1);
+  assert.equal(viewer.textContent.includes("This file could not be read."), false);
+  stop();
+});
+
+test("a removed share takes its sliders out of the chat", async () => {
+  const { root, store, stop } = await mounted(paired());
+  store.shares = [parseShare(paired())!];
+  assert.equal(rangesIn(root).length, 2);
+  store.ingest({ type: "share.removed", seq: 99, at: "2026-12-10T12:00:00Z", data: { share_id: "s1" } } as never);
+  assert.equal(rangesIn(root).length, 0);
+  assert.ok(root.textContent.includes("was removed"));
+  stop();
+});
+
+test("Shared with you shows the sliders, keeps them through a new share and drops them with a removed one", () => {
+  reset();
+  const store = storeWith();
+  const old = parseShare(paired({ task_id: "t1", created_at: "2026-12-10T08:00:00Z" }))!;
+  store.shares = [old];
+  const shared = createTaskShares(store, "t1");
+  const root = new TestElement("section", page.fake);
+  root.append(shared.node as unknown as TestElement);
+  assert.equal(rangesIn(root).length, 2);
+  const [range] = rangesIn(root);
+  drag(range!, 20);
+  const cuts = cutsOf(range!);
+  store.shareRemoved(parseShare(shareWire({ id: "new", task_id: "t1", title: "Newer", created_at: "2026-12-10T09:00:00Z" }))!);
+  assert.equal(root.find("button").filter((node) => node.className === "share-pill").length, 2);
+  assert.equal(rangesIn(root)[0], range);
+  assert.equal(cutsOf(range!), cuts);
+  store.shareRemoved({ ...old, removedAt: "2026-12-10T12:00:00Z" });
+  assert.equal(rangesIn(root).length, 0);
+  shared.close();
+});
+
+test("a plain picture's full size view steps through the plain pictures only", async () => {
+  const { root, stop } = await mounted(shareWire({ files: [file(1, "chart.png", "image"), ...pairFiles(2, 1, "Menu")] }));
+  pillOf(root).fire("click");
+  await page.settle();
+  only(pane(root).find("button"), (node) => node.className === "share-zoom").fire("click");
+  const dialog = page.body.find("dialog")[0]!;
+  assert.equal(dialog.find("h2")[0]!.textContent, "chart.png");
+  stop();
+});
+
+test("a plain file numbered after a pair has its tab after it", async () => {
+  const { root, stop } = await mounted(shareWire({ files: [...pairFiles(1, 1, "Menu"), file(3, "notes.md", "markdown")] }));
+  pillOf(root).fire("click");
+  await page.settle();
+  assert.deepEqual(pane(root).find("button").filter((node) => node.getAttribute("role") === "tab").map((tab) => tab.textContent), ["Menu", "notes.md"]);
+  stop();
 });

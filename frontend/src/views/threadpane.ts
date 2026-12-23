@@ -1,6 +1,6 @@
-import { ApiError, acceptSuggestion, dismissSuggestion, fetchThread, isGone, messageOf, sendToThread, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
+import { ApiError, acceptSuggestion, dismissSuggestion, fetchThread, isGone, messageOf, saveShareFile, sendToThread, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
 import { markerText, parseAskCard, type Ask } from "../askmodel.ts";
-import { announce, bdi, chip, h, keepFocus, type Child } from "../dom.ts";
+import { announce, bdi, chip, h, keepFocus, swapChildren, type Child } from "../dom.ts";
 import { firstLine, goalStateLabel, goalStateTone, goalTaskStateLabel, progressOf, progressText } from "../goalmodel.ts";
 import { dayKey, dayLabel, fullDateTime, minuteOfDay, verdictLabel } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
@@ -12,7 +12,7 @@ import { createPresenceBust } from "./presencebust.ts";
 import { createShareViewer, type ShareViewer } from "./shareviewer.ts";
 import { drafts } from "./threaddrafts.ts";
 import { createThreadMinimap, type MinimapEntry } from "./threadminimap.ts";
-import { parseShare, removedText, sizeText, type Share } from "../sharemodel.ts";
+import { parseShare, plainFilesOf, removedText, sizeText, type Share } from "../sharemodel.ts";
 import { openerOf, sharePill } from "./sharepill.ts";
 import { webLinks } from "./weblink.ts";
 import { roleWord, roomStateLabel, roomStateTone } from "../roommodel.ts";
@@ -24,6 +24,7 @@ import { callsLine, noteLine, type DetailOf } from "./callsline.ts";
 import { placeCalls, recentRuns, skippedRuns, skippedText, type Anchor } from "../callsline.ts";
 import { pixelIcon } from "./ui.ts";
 import { createChips, heldFor, release, saved } from "./givefiles.ts";
+import { keepSliders, type Sliders } from "./beforeafter.ts";
 import { createAttach } from "./attach.ts";
 import { messageOf as withItems } from "../dropmodel.ts";
 import { createComposer, followScroll, holdCountdown, holdPosition, holdStopButton, liveReply, startHoldTicker, watchLive, type StopHold } from "./shared.ts";
@@ -104,25 +105,23 @@ function askLine(item: Extract<ThreadItem, { kind: "ask" }>, who: string, known:
   return h("li", { class: "step is-ask", "data-state": waiting ? "open" : "closed" }, item.at ? timeNode(item.at) : null, h("span", { class: "line" }, bdi(markerText(card, who, known, nameOf))), " ", action);
 }
 
-function shareLine(raw: unknown, who: string, known: Share | undefined, open: ((share: Share) => void) | null): HTMLElement | null {
+function shareLine(raw: unknown, who: string, known: Share | undefined, open: ((share: Share) => void) | null, sliders: Sliders): HTMLElement | null {
   const parsed = parseShare(raw);
   if (parsed === null) return null;
   const share = known ?? parsed;
   if (share.removedAt !== null) return h("li", { class: "step is-notice share-line", "data-share": share.id, "data-state": "removed", tabindex: -1 }, h("span", { class: "line" }, bdi(removedText(share))));
-  if (open === null) return shareCard(share, who);
-  const pill = sharePill(share, who, open);
-  return h("li", { class: "share-line", "data-share": share.id, "data-state": "open" }, pill);
+  if (open === null) return sliders.line(share, who, { class: "thread-card share-line", "data-share": share.id, "data-state": "open", "data-kind": "share" }, () => shareCard(share, who));
+  return sliders.line(share, who, { class: "share-line", "data-share": share.id, "data-state": "open" }, () => [sharePill(share, who, open)]);
 }
 
-function shareCard(share: Share, who: string): HTMLElement {
-  return h(
-    "li",
-    { class: "thread-card share-line", "data-share": share.id, "data-state": "open", "data-kind": "share" },
+function shareCard(share: Share, who: string): HTMLElement[] {
+  const files = plainFilesOf(share);
+  return [
     h("p", { class: "who" }, `${who} shared`),
     h("p", { class: "card-title" }, bdi(share.title)),
-    share.note === "" ? null : h("p", { class: "said" }, share.note),
-    h("ul", { class: "share-files" }, ...share.files.map((file) => h("li", {}, h("a", { href: `${file.url}?download=1`, download: file.name }, bdi(file.name)), " ", h("span", { class: "row-meta" }, sizeText(file.size))))),
-  );
+    ...(share.note === "" ? [] : [h("p", { class: "said" }, share.note)]),
+    ...(files.length === 0 ? [] : [h("ul", { class: "share-files" }, ...files.map((file) => h("li", {}, h("a", { href: `${file.url}?download=1`, download: file.name }, bdi(file.name)), " ", h("span", { class: "row-meta" }, sizeText(file.size)))))]),
+  ];
 }
 
 function compactionLine(item: ThreadItem): HTMLElement {
@@ -195,6 +194,13 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   const frame = minimap === null ? scroller : h("div", { class: "scroll-frame" }, scroller, minimap.node);
   const jump = h("button", { type: "button", class: "jump", hidden: true, "aria-label": "Jump to latest", title: "Jump to latest" }, pixelIcon("arrowDown"));
   const scroll = followScroll(scroller, jump, list);
+  const keepingPlace = (size: () => void) => {
+    const restore = scroll.isFollowing() ? null : holdPosition(scroller, list);
+    size();
+    restore?.();
+    scroll.stick();
+  };
+  const sliders = keepSliders((share) => ({ save: phone ? null : (file) => saveShareFile(share.id, file.n), around: keepingPlace }));
   const empty = h("p", { class: "empty", hidden: true }, "Nothing here yet. Say hello below.");
   const messageKey = onceKey();
   const attach = createAttach(personaId, { phone, nameOf: () => store.nameOf(personaId) });
@@ -373,7 +379,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     if (item.kind === "task") return taskCard(item, !phone);
     if (item.kind === "room") return roomCard(item, !phone);
     if (item.kind === "ask") return askLine(item, who, store.askById(item.ask.id), options.openAsk, (id) => store.nameOf(id), !phone, phone && options.askHref !== undefined && store.asksWaiting.some((ask) => ask.id === item.ask.id) ? options.askHref : null);
-    if (item.kind === "share") return shareLine(item.share, who, store.shareById(shareIdOf(item.share)), phone ? null : (share) => viewer.open(share, who));
+    if (item.kind === "share") return shareLine(item.share, who, store.shareById(shareIdOf(item.share)), phone ? null : (share) => viewer.open(share, who), sliders);
     if (item.kind === "compaction") return compactionLine(item);
     return messageNode(item, who, phone, item.kind === "owner" || item.kind === "queued" ? ownerFace() : personaFace());
   }
@@ -432,7 +438,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       const nodes = [...placed.flatMap(({ item, node }, index) => [...dividerFor(item.at), ...around(`${index}:true`), node, ...around(`${index}:false`)]), ...around(`${placed.length}:true`), ...around(`${placed.length}:false`)];
       const note = skippedRuns(anchors) > 0 ? [h("li", { class: "calls-note step is-notice" }, skippedText)] : [];
       const restore = scroll.isFollowing() ? null : holdPosition(scroller, list);
-      keepFocus(list, () => list.replaceChildren(...note, ...nodes, pending.node, reply.node));
+      keepFocus(list, () => swapChildren(list, [...note, ...nodes, pending.node, reply.node]));
       restore?.();
       minimap?.update(placed.map(({ item, node }): MinimapEntry => ({ kind: item.kind, runId: item.run_id, node })));
     }

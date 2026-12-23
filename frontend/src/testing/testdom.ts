@@ -33,6 +33,7 @@ export class TestElement {
   children: Child[] = [];
   parent: TestElement | null = null;
   private cut = false;
+  cuts = 0;
   readonly tag: string;
   private readonly owner: Owner;
 
@@ -141,6 +142,7 @@ export class TestElement {
     parent.children = parent.children.filter((child) => child !== this);
     this.parent = null;
     this.cut = true;
+    this.cuts += 1;
     if (this.contains(this.owner.activeElement)) this.owner.activeElement = null;
   }
 
@@ -152,6 +154,7 @@ export class TestElement {
     next.cut = false;
     this.parent = null;
     this.cut = true;
+    this.cuts += 1;
     if (this.contains(this.owner.activeElement)) this.owner.activeElement = null;
   }
 
@@ -162,6 +165,7 @@ export class TestElement {
       if (child instanceof TestElement) {
         child.parent = null;
         child.cut = true;
+        child.cuts += 1;
       }
     this.children = [];
     this.append(...nodes);
