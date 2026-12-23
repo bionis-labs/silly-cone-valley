@@ -137,7 +137,7 @@ func TestSettingsSnapshot_NamesEveryValueAndItsVariable(t *testing.T) {
 
 	got := decode[settingsShape](t, h.do(t, http.MethodGet, "/api/v1/snapshot/settings", "", nil))
 
-	require.Len(t, got.Entries, 21)
+	require.Len(t, got.Entries, 22)
 	for _, e := range got.Entries {
 		require.True(t, strings.HasPrefix(e.Variable, "SCV_"), e.Key)
 		require.NotEmpty(t, e.Value, e.Key)

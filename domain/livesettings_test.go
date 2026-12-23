@@ -39,6 +39,7 @@ func TestLiveOverrides_ValuesAreCheckedAndNormalised(t *testing.T) {
 		{domain.LiveBreakers, "on", "on"},
 		{domain.LiveChrome, "on", "on"},
 		{domain.LiveChrome, "off", "off"},
+		{domain.LiveCLIUpdates, "off", "off"},
 		{domain.LiveModelDeep, "opus[1m]", "opus[1m]"},
 	}
 	for _, c := range cases {
@@ -53,6 +54,7 @@ func TestLiveOverrides_ValuesAreCheckedAndNormalised(t *testing.T) {
 		{domain.LiveMaxLive, "-1"}, {domain.LiveMaxLive, "four"}, {domain.LiveMaxLive, ""}, {domain.LiveMaxLive, "99999999999999999999"},
 		{domain.LiveBreakers, "On"}, {domain.LiveBreakers, "true"}, {domain.LiveBreakers, ""},
 		{domain.LiveChrome, "On"}, {domain.LiveChrome, "true"}, {domain.LiveChrome, ""},
+		{domain.LiveCLIUpdates, "true"}, {domain.LiveCLIUpdates, ""},
 		{domain.LiveModelFast, "-p"}, {domain.LiveModelFast, "opus 4"}, {domain.LiveModelFast, ""},
 	}
 	for _, c := range refused {
@@ -60,7 +62,7 @@ func TestLiveOverrides_ValuesAreCheckedAndNormalised(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrInvalid, "%s %q", c.key, c.raw)
 	}
 	_, err := domain.ParseLiveKey("model_host")
-	require.ErrorIs(t, err, domain.ErrInvalid, "only the four live settings can be changed")
+	require.ErrorIs(t, err, domain.ErrInvalid, "only the live settings can be changed")
 	_, err = domain.NewLiveOverrides(map[string]string{"standup_at": "07:00"})
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	_, err = domain.NewLiveOverrides(map[string]string{"breakers": "maybe"})
@@ -108,6 +110,21 @@ func TestLiveSettings_ChromeIsOffUntilItIsSetOnAndAResetGoesBack(t *testing.T) {
 	_, keyErr := domain.ParseLiveKey("colour")
 	_, valueErr := domain.ParseLiveValue("colour", "on")
 	for _, err := range []error{keyErr, valueErr} {
-		require.ErrorContains(t, err, "must be model_fast, model_deep, max_live, breakers, chrome or default_runtime")
+		require.ErrorContains(t, err, "must be model_fast, model_deep, max_live, breakers, chrome, cli_updates or default_runtime")
 	}
+}
+
+func TestLiveSettings_CLIUpdatesFollowTheSwitchAndAResetGoesBackToTheDefault(t *testing.T) {
+	byDefault := domain.LiveSettings{CLIUpdates: true}
+	key, err := domain.ParseLiveKey("cli_updates")
+	require.NoError(t, err)
+	off, _, err := domain.LiveOverrides{}.Change(key, new("off"), teamAt)
+	require.NoError(t, err)
+	require.False(t, off.Apply(byDefault).CLIUpdates)
+	on, _, err := off.Change(key, new("on"), teamAt)
+	require.NoError(t, err)
+	require.True(t, on.Apply(domain.LiveSettings{}).CLIUpdates)
+	reset, _, err := off.Change(key, nil, teamAt)
+	require.NoError(t, err)
+	require.True(t, reset.Apply(byDefault).CLIUpdates)
 }

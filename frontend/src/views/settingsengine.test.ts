@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { RuntimeCheck, Lane, Project } from "../api.ts";
+import { clockTime } from "../format.ts";
 import { Store } from "../store.ts";
 import { boardOf, deskOf, noLane, okClaude } from "../testing/floorkit.ts";
 import { engineSettings, notifySnapshot } from "../testing/settingskit.ts";
@@ -173,7 +174,7 @@ test("the Engine section shows the snapshot under Set before start, each value w
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
   assert.deepEqual(engine.find("h4").map((node) => node.textContent), []);
-  assert.deepEqual(engine.find("h3").map((node) => node.textContent), ["Claude Code", "Codex", "Antigravity", "Models", "Context windows", "Memory", "Safety", "Browser", "Standup", "Logging"]);
+  assert.deepEqual(engine.find("h3").map((node) => node.textContent), ["Claude Code", "Codex", "Antigravity", "Models", "Context windows", "Memory", "Safety", "Browser", "Updates", "Standup", "Logging"]);
   const facts = factsOf(engine);
   assert.equal(facts["Host model"], "opus Set with SCV_MODEL_HOST.");
   assert.match(facts["Host window"], /^The CLI's own window Set with SCV_WINDOW_HOST\./);
@@ -183,13 +184,28 @@ test("the Engine section shows the snapshot under Set before start, each value w
   assert.equal(page.calls.filter((call) => call.path === "/api/v1/snapshot/settings").length, 1);
 });
 
+test("each CLI shows when it last looked for an update, or why that failed, and no row before the first look", async () => {
+  const at = "2026-12-23T09:01:00Z";
+  const names = (host: TestElement) => sectionOf(host, "settings-engine").find("dt").filter((node) => node.textContent === "Last update check");
+  const before = open().host;
+  await page.settle();
+  assert.equal(names(before).length, 3);
+  assert.ok(names(before).every((node) => node.hidden));
+
+  const { host } = open({ runtime: { ...okClaude, updated_at: at, update_failure: "No network" } });
+  await page.settle();
+  assert.deepEqual(names(host).map((node) => node.hidden), [false, true, true]);
+  const shown = sectionOf(host, "settings-engine").find("dd").filter((node) => !node.hidden && node.textContent!.startsWith("Failed at "));
+  assert.deepEqual(shown.map((node) => node.textContent), [`Failed at ${clockTime(at)}. No network`]);
+});
+
 test("only the live settings have a field, Save and Reset; the rest stay read only and nothing is sent on its own", async () => {
   const { host } = open();
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
   assert.deepEqual(engine.find("input").map((node) => node.getAttribute("id")), ["settings-live-model_fast"]);
-  assert.deepEqual(engine.find("select").map((node) => node.getAttribute("id")), ["settings-live-breakers", "settings-live-chrome"]);
-  assert.deepEqual(engine.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Save", "Reset", "Save", "Reset", "Save", "Reset"]);
+  assert.deepEqual(engine.find("select").map((node) => node.getAttribute("id")), ["settings-live-breakers", "settings-live-chrome", "settings-live-cli_updates"]);
+  assert.deepEqual(engine.find("button").filter((node) => !node.hidden).map((node) => node.textContent), ["Save", "Reset", "Save", "Reset", "Save", "Reset", "Save", "Reset"]);
   assert.ok(engine.find("button").filter((node) => !node.hidden && node.textContent !== "Check again").every(disabled), "nothing changed and nothing saved here yet");
   assert.match(factsOf(engine)["Circuit breakers"], /The app's default\. Change it here or set SCV_BREAKERS\./);
   assert.deepEqual(commandTypes(), []);
@@ -301,7 +317,7 @@ test("Try again reads the snapshot again and replaces the error with the values"
   assert.equal(disabled(retry), true);
   await page.settle();
   const engine = sectionOf(host, "settings-engine");
-  assert.equal(engine.find("dl").length, 10);
+  assert.equal(engine.find("dl").length, 11);
   assert.equal(engine.find("p").find((node) => node.getAttribute("role") === "alert")!.hidden, true);
   assert.equal(retry.hidden, true);
   assert.equal(page.calls.filter((call) => call.path === "/api/v1/snapshot/settings").length, 2);

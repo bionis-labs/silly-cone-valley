@@ -15,6 +15,7 @@ func settingsFacts(cfg config.Config) settings.Facts {
 		BuilderCompact: cfg.BuilderCompact,
 		Breakers:       cfg.Breakers,
 		Chrome:         cfg.Chrome,
+		CLIUpdates:     cfg.CLIUpdates,
 		DefaultRuntime: cfg.DefaultRuntime,
 		Standup:        settings.Standup(cfg.Standup),
 		Team:           string(cfg.Team),

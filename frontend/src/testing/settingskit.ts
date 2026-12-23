@@ -1,6 +1,6 @@
 import type { EngineSetting, EngineSettings } from "../api.ts";
 
-const live = ["model_fast", "model_deep", "max_live", "breakers", "chrome"];
+const live = ["model_fast", "model_deep", "max_live", "breakers", "chrome", "cli_updates"];
 
 const entry = (group: string, key: string, label: string, value: string, variable: string): EngineSetting =>
   live.includes(key) ? { group, key, label, value, variable, source: "default", editable: true, input: value } : { group, key, label, value, variable, source: "default", editable: false };
@@ -20,6 +20,7 @@ export const engineSettings: EngineSettings = {
     entry("Memory", "compact_builder", "Builder compaction", "on", "SCV_BUILDER_COMPACT"),
     entry("Safety", "breakers", "Circuit breakers", "on", "SCV_BREAKERS"),
     entry("Browser", "chrome", "Use my Chrome", "off", "SCV_CHROME"),
+    entry("Updates", "cli_updates", "Update CLIs automatically", "on", "SCV_CLI_UPDATES"),
     entry("Standup", "standup_at", "Standup time", "09:00", "SCV_STANDUP_AT"),
     entry("Standup", "quiet_hours", "Quiet hours", "none", "SCV_QUIET_HOURS"),
     entry("Standup", "standup_lede", "Host lede", "on", "SCV_STANDUP_LEDE"),

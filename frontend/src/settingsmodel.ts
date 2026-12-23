@@ -1,6 +1,6 @@
 import type { RuntimeCheck, Desk, EngineSetting, EngineSettings, Lane, Project } from "./api.ts";
 import { runtimeChoice, runtimeKinds, runtimeLabel, runtimeNotice } from "./runtimemodel.ts";
-import { clockTime } from "./format.ts";
+import { clockTime, visible } from "./format.ts";
 import { modelNameProblem } from "./personaeditmodel.ts";
 import type { FloorView, Motion, Prefs, Theme } from "./prefs.ts";
 
@@ -94,6 +94,12 @@ export function runtimeProgram(runtime: RuntimeCheck | undefined): string {
   return runtime.found === "" ? runtime.path : `${runtime.path}, version ${runtime.found}`;
 }
 
+export function runtimeUpdateText(runtime: RuntimeCheck | undefined): string {
+  if (!runtime?.updated_at) return "";
+  const at = clockTime(runtime.updated_at);
+  return runtime.update_failure ? `Failed at ${at}. ${visible(runtime.update_failure)}` : at;
+}
+
 export const autoApprovalText = (project: Pick<Project, "auto_approval">): string => `Auto-approval ${project.auto_approval.on ? "on" : "off"}`;
 
 export function sourceText(entry: EngineSetting): string {
@@ -102,7 +108,7 @@ export function sourceText(entry: EngineSetting): string {
   return entry.editable ? `The app's default. Change it here or set ${entry.variable}.` : `The app's default. Set with ${entry.variable}.`;
 }
 
-export const isOnOffSetting = (key: string): boolean => key === "breakers" || key === "chrome";
+export const isOnOffSetting = (key: string): boolean => ["breakers", "chrome", "cli_updates"].includes(key);
 
 export function liveValueProblem(key: string, text: string): string {
   if (key === "max_live") return /^\d{1,6}$/.test(text) ? "" : "Type 0 for no limit, or a whole number of runs.";

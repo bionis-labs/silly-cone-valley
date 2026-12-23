@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/cliupdate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/runtimecheck"
 )
@@ -12,6 +13,7 @@ import (
 type RuntimeSource struct {
 	Check   *runtimecheck.Service
 	Models  run.ModelLister
+	Updated func() cliupdate.Status
 	Resolve func(ctx context.Context, name domain.Model, tier domain.ModelTier) string
 }
 
@@ -24,6 +26,9 @@ type runtimeDTO struct {
 	Tested  string `json:"tested"`
 	Path    string `json:"path"`
 	Printed string `json:"printed"`
+
+	UpdatedAt     *string `json:"updated_at"`
+	UpdateFailure string  `json:"update_failure"`
 }
 
 func toRuntimeDTO(c domain.RuntimeCheck) runtimeDTO {
@@ -35,7 +40,12 @@ func (s *Server) runtimeNow(kind domain.RuntimeKind) (runtimeDTO, bool) {
 	if !ok || source.Check == nil {
 		return runtimeDTO{}, false
 	}
-	return toRuntimeDTO(source.Check.Latest()), true
+	dto := toRuntimeDTO(source.Check.Latest())
+	if source.Updated != nil {
+		updated := source.Updated()
+		dto.UpdatedAt, dto.UpdateFailure = instant(updated.At), updated.Failure
+	}
+	return dto, true
 }
 
 func (s *Server) runtimesNow() map[string]runtimeDTO {

@@ -11,6 +11,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/claudecli"
 	"github.com/bionis-labs/silly-cone-valley/drivers/codexcli"
 	"github.com/bionis-labs/silly-cone-valley/drivers/httpapi"
+	"github.com/bionis-labs/silly-cone-valley/usecases/cliupdate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/runtimecheck"
 )
@@ -100,7 +101,9 @@ func (b *Bridges) withProviders(service *run.Service) *run.Service {
 func (b *Bridges) runtimeSources() map[domain.RuntimeKind]httpapi.RuntimeSource {
 	sources := make(map[domain.RuntimeKind]httpapi.RuntimeSource, len(b.runtimes))
 	for _, entry := range b.runtimes {
-		sources[entry.kind] = entry.source
+		source := entry.source
+		source.Updated = func() cliupdate.Status { return b.CLIUpdates.Status(entry.kind) }
+		sources[entry.kind] = source
 	}
 	return sources
 }

@@ -38,6 +38,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
+	"github.com/bionis-labs/silly-cone-valley/usecases/cliupdate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
 	"github.com/bionis-labs/silly-cone-valley/usecases/finished"
@@ -176,6 +177,7 @@ type Bridges struct {
 	Pairing       *pairing.Service
 	Weather       *weather.Service
 	Update        *update.Service
+	CLIUpdates    *cliupdate.Service
 	PullWatch     *pullwatch.Service
 	Finished      *finished.Tracker
 	Push          *push.Service
@@ -558,6 +560,7 @@ func (w *wiring) thread() error {
 		}
 		observers.LaneOpened()
 	})
+	b.CLIUpdates = b.newCLIUpdates(cfg, quietRuntimes{personas: store, activity: rosterActivity{runs: b.Run}, freed: observers.CapChanged}, w.logger)
 	reconsider := b.reconsiderGoal(w.logger)
 	b.Task.AfterCancel(func(ctx context.Context, t domain.Task) {
 		reconsider(ctx, t)
@@ -611,6 +614,7 @@ func (b *Bridges) Recover(ctx context.Context) error {
 	b.startPush()
 	b.Goal.StartHolds()
 	b.watchRuntimes()
+	b.CLIUpdates.Start()
 	b.refreshSkills()
 	b.Thread.Start()
 	b.Daily.StartAfter(b.decisions.caught)
@@ -629,6 +633,7 @@ func (b *Bridges) Lede() standup.Lede { return b.lede }
 func (b *Bridges) DecisionsCaughtUp() <-chan struct{} { return b.decisions.caught }
 
 func (b *Bridges) Drain(ctx context.Context) error {
+	b.CLIUpdates.Close()
 	b.closeRuntimes()
 	b.Pairing.Close()
 	b.pairWire.wait()

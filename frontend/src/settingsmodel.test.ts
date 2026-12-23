@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { RuntimeCheck, RuntimeState, Lane } from "./api.ts";
-import { autoApprovalText, liveSettingHint, liveResetText, liveSavedText, liveValueProblem, movedEveryoneText, runtimeProgram, engineGroups, laneFacts, laneLine, notKnownYet, signInCovered } from "./settingsmodel.ts";
+import { autoApprovalText, liveSettingHint, liveResetText, liveSavedText, liveValueProblem, movedEveryoneText, runtimeProgram, runtimeUpdateText, engineGroups, laneFacts, laneLine, notKnownYet, signInCovered } from "./settingsmodel.ts";
+import { clockTime } from "./format.ts";
 import { boardOf, deskOf, noLane, okClaude } from "./testing/floorkit.ts";
 import { engineSettings } from "./testing/settingskit.ts";
 
@@ -41,7 +42,7 @@ test("the sample snapshot holds the closed list of variables, each once, every o
 
 test("the entries are grouped in the order the engine sends them, a group once", () => {
   assert.deepEqual(engineGroups(engineSettings).map((group) => [group.title, group.entries.length]), [
-    ["Models", 4], ["Context windows", 3], ["Memory", 4], ["Safety", 1], ["Browser", 1], ["Standup", 3], ["Logging", 1],
+    ["Models", 4], ["Context windows", 3], ["Memory", 4], ["Safety", 1], ["Browser", 1], ["Updates", 1], ["Standup", 3], ["Logging", 1],
   ]);
   assert.deepEqual(engineGroups({ ...engineSettings, entries: [] }), []);
 });
@@ -52,6 +53,23 @@ test("the program line says where Claude Code is and which version the check fou
   assert.equal(runtimeProgram(check("missing", { found: "" })), "/usr/local/bin/claude. Not found.");
   assert.equal(runtimeProgram(check("unknown_version", { found: "" })), "/usr/local/bin/claude");
   assert.equal(runtimeProgram(undefined), notKnownYet);
+});
+
+test("the last update check is a time, or the time it failed with the CLI's own reason, and nothing before the first one", () => {
+  const at = "2026-12-23T09:01:00Z";
+  assert.equal(runtimeUpdateText(undefined), "");
+  assert.equal(runtimeUpdateText(okClaude), "");
+  assert.equal(runtimeUpdateText(check("ok", { updated_at: null, update_failure: "" })), "");
+  assert.equal(runtimeUpdateText(check("ok", { updated_at: at, update_failure: "" })), clockTime(at));
+  assert.equal(runtimeUpdateText(check("ok", { updated_at: at, update_failure: "No \u202enetwork" })), `Failed at ${clockTime(at)}. No <U+202E>network`);
+});
+
+test("updating the CLIs is an on and off choice that applies from now on", () => {
+  assert.equal(liveValueProblem("cli_updates", "off"), "");
+  assert.equal(liveValueProblem("cli_updates", "maybe"), "Choose on or off.");
+  assert.equal(liveSettingHint("cli_updates"), "");
+  const entry = engineSettings.entries.find((each) => each.key === "cli_updates")!;
+  assert.equal(liveSavedText({ ...entry, value: "off" }), "Update CLIs automatically is off from now on. No restart needed.");
 });
 
 test("each lane sentence says what holds new runs and what frees them", () => {

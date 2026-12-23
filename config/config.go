@@ -90,6 +90,7 @@ type Config struct {
 	ResearchMemory bool
 	Breakers       bool
 	Chrome         bool
+	CLIUpdates     bool
 	DefaultRuntime string
 	Standup        Standup
 	MaxLive        int
@@ -214,6 +215,7 @@ func Defaults(root, home string) Config {
 		BuilderCompact: true,
 		ReviewerMemory: true,
 		Breakers:       true,
+		CLIUpdates:     true,
 		DefaultRuntime: "claude",
 		Team:           TeamHost,
 		Port:           Port{Remember: true},
@@ -273,6 +275,7 @@ func Load(lookup func(string) string) (Config, error) {
 	cfg.BuilderCompact = onOff(getenv, "SCV_BUILDER_COMPACT", cfg.BuilderCompact, &errs)
 	cfg.Breakers = onOff(getenv, "SCV_BREAKERS", cfg.Breakers, &errs)
 	cfg.Chrome = onOff(getenv, "SCV_CHROME", cfg.Chrome, &errs)
+	cfg.CLIUpdates = onOff(getenv, "SCV_CLI_UPDATES", cfg.CLIUpdates, &errs)
 	cfg.Standup = loadStandup(getenv, &errs)
 	cfg.Team = loadTeam(getenv, &errs)
 	cfg.DefaultRuntime = loadDefaultRuntime(getenv, &errs)

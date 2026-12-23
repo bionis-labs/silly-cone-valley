@@ -2,7 +2,7 @@ import { messageOf, setPersonaRuntime } from "../api.ts";
 import { announce, h } from "../dom.ts";
 import { runtimeReady, runtimeStatus } from "../firstrunmodel.ts";
 import { runtimeInfoOf, runtimeLabel } from "../runtimemodel.ts";
-import { runtimeProgram } from "../settingsmodel.ts";
+import { runtimeProgram, runtimeUpdateText } from "../settingsmodel.ts";
 import type { Store } from "../store.ts";
 import { renderRuntimeBanner } from "./runtime.ts";
 
@@ -13,7 +13,9 @@ export function createRuntimeBlock(store: Store, kind: string, onReady: () => vo
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const useForHost = h("button", { type: "button", hidden: true });
   const program = h("span", { class: "mono" });
-  const programRow = h("dl", { class: "facts", hidden: options.program !== true }, h("dt", {}, `${label} program`), h("dd", {}, program, h("span", { class: "row-meta" }, " Set with ", h("code", {}, runtimeInfoOf(kind).envVar), ". The version is the one the latest check found.")));
+  const updated = h("dd", {});
+  const updatedName = h("dt", {}, "Last update check");
+  const programRow = h("dl", { class: "facts", hidden: options.program !== true }, h("dt", {}, `${label} program`), h("dd", {}, program, h("span", { class: "row-meta" }, " Set with ", h("code", {}, runtimeInfoOf(kind).envVar), ". The version is the one the latest check found.")), updatedName, updated);
   const node = h("div", { class: "setup-runtime", "data-runtime": kind }, h(options.heading ?? "h2", {}, label), status, programRow, notice, h("div", { class: "actions" }, useForHost), problem);
 
   useForHost.addEventListener("click", async () => {
@@ -33,6 +35,9 @@ export function createRuntimeBlock(store: Store, kind: string, onReady: () => vo
     const facts = store.setupFacts;
     status.textContent = runtimeStatus(facts, kind);
     program.textContent = runtimeProgram(store.desk?.runtimes[kind]);
+    const updateText = runtimeUpdateText(store.desk?.runtimes[kind]);
+    updated.textContent = updateText;
+    updated.hidden = updatedName.hidden = updateText === "";
     renderRuntimeBanner(notice, store, kind, onReady, true);
     const hostId = store.hostId();
     const onKind = hostId !== "" && (store.roster.find((persona) => persona.id === hostId)?.runtime || "claude") === kind;
