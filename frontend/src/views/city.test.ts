@@ -21,6 +21,7 @@ let frames = new Map<number, (now: number) => void>();
 let reduced = false;
 let dark = false;
 const schemeListeners = new Set<() => void>();
+const motionListeners = new Set<() => void>();
 
 const create = page.fake.createElement;
 page.fake.createElement = (tag: string) => {
@@ -32,11 +33,14 @@ page.fake.createElement = (tag: string) => {
 Object.assign(page.fake, { documentElement: new TestElement("html", page.fake), hidden: true });
 Object.assign((globalThis as any).window, {
   devicePixelRatio: 1,
-  matchMedia: (query: string) => ({
-    matches: query.includes("reduced-motion") ? reduced : dark,
-    addEventListener: (_type: string, run: () => void) => schemeListeners.add(run),
-    removeEventListener: (_type: string, run: () => void) => schemeListeners.delete(run),
-  }),
+  matchMedia: (query: string) => {
+    const [matches, listeners] = query.includes("reduced-motion") ? [reduced, motionListeners] : [dark, schemeListeners];
+    return {
+      matches,
+      addEventListener: (_type: string, run: () => void) => listeners.add(run),
+      removeEventListener: (_type: string, run: () => void) => listeners.delete(run),
+    };
+  },
   setTimeout: (run: () => void, delay: number) => (timers.set(++ids, { due: clock + delay, run }), ids),
   clearTimeout: (id: number) => void timers.delete(id),
 });
@@ -792,6 +796,23 @@ test("a rescan from one file to none stops the frames and the sky's timer", asyn
   town.leave();
 });
 
+test("the system's reduced motion applies at once in both directions, and the page stops listening when it is left", async () => {
+  const town = await under("rain", true);
+  const change = (next: boolean) => {
+    reduced = next;
+    motionListeners.forEach((run) => run());
+    pass(48);
+  };
+  assert.equal(frameCount(town), 0);
+  change(false);
+  assert.ok(frameCount(town) > 0);
+  change(true);
+  assert.equal(frameCount(town), 0);
+  assert.equal(frames.size, 0);
+  town.leave();
+  assert.equal(motionListeners.size, 0);
+});
+
 test("a fade copies the city's cached picture where it was last drawn", async () => {
   const town = await moving();
   slow = SLOW;
@@ -1118,6 +1139,37 @@ for (const status of [200, 500]) {
     town.leave();
   });
 }
+
+test("a scan after a pull that fails is tried again on the next answer, and only then", async () => {
+  const town = await sites(workOn("a", sited("d1/fresh.go", { change: "added", phase: "done" })));
+  town.disk(landed, 500);
+  await town.poked(workOn("b"));
+  assert.equal(town.scanned(), 2);
+  assert.deepEqual(town.rows(), []);
+  await town.wait(180_000);
+  assert.equal(town.scanned(), 2);
+  town.disk(landed);
+  await town.poked(workOn("b"));
+  assert.equal(town.scanned(), 3);
+  await town.poked(workOn("b"));
+  assert.equal(town.scanned(), 3);
+  town.leave();
+});
+
+test("a press of Scan again that fails too leaves the retry to the next answer", async () => {
+  const town = await sites(workOn("a", sited("d1/fresh.go", { change: "added", phase: "done" })));
+  town.disk(landed, 500);
+  await town.poked(workOn("b"));
+  button(town, "Scan again").click();
+  await town.wait();
+  assert.equal(town.scanned(), 3);
+  town.disk(landed);
+  await town.poked(workOn("b"));
+  assert.equal(town.scanned(), 4);
+  await town.poked(workOn("b"));
+  assert.equal(town.scanned(), 4);
+  town.leave();
+});
 
 test("an answer that comes during a drag waits until the drag ends", async () => {
   const town = await sites(workOn("a"));
@@ -2228,6 +2280,19 @@ test("topping out draws the planks and poles of the scaffolding", async () => {
   town.leave();
 });
 
+test("a scan that empties the project during fireworks ends them and asks for no frame", async () => {
+  const town = await party([], quiet);
+  town.ship();
+  pass(600);
+  assert.ok(town.sparks().length > 0);
+  await town.rescan(nothing);
+  Object.assign(town.stage, { box: { x: 0, y: 0, left: 0, top: 0, width: 0, height: 0 } });
+  resized();
+  pass(200);
+  assert.equal(frames.size, 0);
+  town.leave();
+});
+
 const masks = (calls: Recorded["calls"]) => calls.filter((call) => call.name === "clip" && call.args[0] === "evenodd").length;
 
 test("a sinking building is cut at the ground and hidden behind nearer ones, and so is its dust", async () => {
@@ -2249,7 +2314,7 @@ test("reduced motion turned on in the system during a fall ends it", async () =>
   pass(200);
   assert.equal(town.files(), 90);
   reduced = true;
-  schemeListeners.forEach((run) => run());
+  motionListeners.forEach((run) => run());
   pass(32);
   assert.equal(town.files(), 89);
   assert.equal(town.dust().length, 0);

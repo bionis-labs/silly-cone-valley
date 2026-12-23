@@ -404,8 +404,8 @@ func (s *Service) unitFiles(ctx context.Context, dir string, root domain.RootID,
 		}
 		out.before = cmp.Or(out.before, base)
 		for _, c := range changes {
-			file, seen := out.files[c.Path]
-			if !seen {
+			file, known := out.files[c.Path]
+			if !known {
 				file.existed = c.Kind != domain.ChangeAdded
 			}
 			file.last, file.task = c, t

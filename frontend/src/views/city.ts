@@ -79,6 +79,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   let heard = () => {};
   let unanswered = false;
   let stale = false;
+  let missed = false;
   let waiting = false;
   let quiet = false;
   let sitesShown = "[]";
@@ -277,8 +278,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const key = [size.w, size.h, size.ratio, camera.r, rough, air.snowy, lit.map((entry) => entry.building).join(","), standing, felled === undefined ? "" : [...felled].join(",")].join("|");
     const same = built !== null && key === stillKey && palette === stillPalette;
     const moved = drawnAt !== null && (drawnAt.cam.x !== camera.x || drawnAt.cam.y !== camera.y || drawnAt.cam.k !== camera.k);
-    const stale = same && moved && moving !== 0;
-    if (!same || (moved && !stale)) {
+    const reused = same && moved && moving !== 0;
+    if (!same || (moved && !reused)) {
       const stillContext = still.getContext("2d");
       if (stillContext === null) return;
       stillContext.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
@@ -297,7 +298,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     const prefs = sitePrefs.get();
     drawSky(canvasContext, size.w, size.h, skyColoursOf(Date.now(), palette.night, conditions?.kind ?? null, tintOf(prefs.primary, prefs.accent).primary));
     canvasContext.setTransform(1, 0, 0, 1, 0, 0);
-    if (stale) {
+    if (reused) {
       const grown = layout.scale / drawnAt.scale;
       const [x, y] = project(layout, 0, 0, 0);
       const [wasX, wasY] = project(drawnAt, 0, 0, 0);
@@ -321,8 +322,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
       return x >= left && x <= left + wide && y >= top && y <= top + tall;
     };
     const cars = animates() && motionRun === null ? carsAt(city, performance.now() / 1000, carCount(work.working, lanesOf(city).length), layout.scale) : [];
-    const over = stale ? movedFrame(built, drawnAt, layout) : built;
-    renderOverlay(canvasContext, { ...base, cars: stale ? cars.filter(onPicture) : cars }, over);
+    const over = reused ? movedFrame(built, drawnAt, layout) : built;
+    renderOverlay(canvasContext, { ...base, cars: reused ? cars.filter(onPicture) : cars }, over);
     const context = canvasContext;
     effects.dust(context, city, view, layout, palette.night, (building, bounds) => hideNearer(context, base, over, building, bounds));
     const readers: Area[] = [];
@@ -714,6 +715,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     }
     showList(city);
     if (city.buildings.length === 0) {
+      effects.calm();
       stage.hidden = true;
       listing.hidden = false;
       toggle.disabled = true;
@@ -747,6 +749,7 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     do {
       stale = false;
       data = await fetchCity(projectId);
+      missed = false;
     } while (stale && !closed);
     return data;
   }
@@ -760,12 +763,14 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   async function rescanByItself() {
     try {
       rescanned = await scanNow();
-    } catch {}
+    } catch {
+      missed = true;
+    }
     commit();
   }
 
   function got(next: CityWork) {
-    stale ||= needsRescan(answer, next);
+    stale ||= needsRescan(answer, next) || (missed && scan === null);
     answer = next;
     waiting = true;
     heard();
@@ -891,6 +896,8 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
   const unwatch = sitePrefs.subscribe(restyle);
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", schedule);
+  const calmness = window.matchMedia("(prefers-reduced-motion: reduce)");
+  calmness.addEventListener("change", schedule);
   document.addEventListener("visibilitychange", wakeUp);
   window.addEventListener("focus", asker.resume);
   void load(false);
@@ -912,5 +919,6 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
     unfollowWeather();
     unwatch();
     scheme.removeEventListener("change", schedule);
+    calmness.removeEventListener("change", schedule);
   };
 }
