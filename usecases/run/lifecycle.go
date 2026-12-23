@@ -146,6 +146,9 @@ func (s *Service) resume(ctx context.Context, r domain.Run, startAt time.Time) (
 	if err != nil {
 		return nil, RunView{}, err
 	}
+	if err := s.startsOn(persona, !r.Confined()); err != nil {
+		return nil, RunView{}, err
+	}
 	if err := s.repo.SaveRun(ctx, r); err != nil {
 		return nil, RunView{}, err
 	}

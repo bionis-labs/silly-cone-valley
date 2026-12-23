@@ -165,14 +165,14 @@ func (s *Service) SettingsChanged(key domain.LiveKey) {
 func (s *Service) CanStart(persona domain.PersonaID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.admitLocked(persona, s.env.Now())
+	return s.admitLocked(persona, s.kindOf(persona), s.env.Now())
 }
 
-func (s *Service) admitLocked(persona domain.PersonaID, now time.Time) error {
+func (s *Service) admitLocked(persona domain.PersonaID, kind domain.RuntimeKind, now time.Time) error {
 	if s.draining {
 		return conflictOf(ErrShuttingDown, "the engine is shutting down")
 	}
-	if reason := s.refusalFor(persona); reason != "" {
+	if reason := s.refusalFor(kind); reason != "" {
 		return classedError{message: "conflict: " + reason, kinds: []error{ErrRuntimeUnusable, ErrLanePaused, domain.ErrConflict}}
 	}
 	if paused := s.lane.view(now); paused.Paused {
@@ -180,6 +180,9 @@ func (s *Service) admitLocked(persona domain.PersonaID, now time.Time) error {
 	}
 	if _, busy := s.personas[persona]; busy {
 		return classedError{message: fmt.Sprintf("conflict: %s already has a live run", persona), kinds: []error{ErrPersonaBusy, ErrRunBusy, domain.ErrConflict}}
+	}
+	if s.replacing[kind] {
+		return beingUpdated(kind)
 	}
 	if limit := s.settings.Live().MaxLive; limit > 0 && len(s.personas) >= limit {
 		return conflictOf(ErrRunBusy, "%d runs are already live", len(s.personas))
@@ -203,10 +206,12 @@ func (s *Service) slot(persona domain.PersonaID) (time.Time, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.env.Now()
-	if err := s.admitLocked(persona, now); err != nil {
+	kind := s.kindOf(persona)
+	if err := s.admitLocked(persona, kind, now); err != nil {
 		return time.Time{}, err
 	}
 	s.personas[persona] = nil
+	s.kinds[persona] = kind
 	s.wg.Add(1)
 	startAt := now
 	if s.nextStart.After(startAt) {
@@ -254,11 +259,14 @@ func (s *Service) RuntimeRefusal() string {
 	return first
 }
 
-func (s *Service) refusalFor(persona domain.PersonaID) string {
-	kind := domain.RuntimeClaude
+func (s *Service) kindOf(persona domain.PersonaID) domain.RuntimeKind {
 	if p, err := s.repo.Get(s.ctx, persona); err == nil {
-		kind = p.Runtime()
+		return p.Runtime()
 	}
+	return domain.RuntimeClaude
+}
+
+func (s *Service) refusalFor(kind domain.RuntimeKind) string {
 	provider, ok := s.providerOf(kind)
 	if !ok || provider.Gate == nil {
 		return ""

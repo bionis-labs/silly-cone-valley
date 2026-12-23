@@ -181,6 +181,9 @@ func (s *Service) pass(ctx context.Context) {
 			if start.Resume && errors.Is(err, run.ErrRunBusy) {
 				s.retrySoon()
 			}
+			if errors.Is(err, run.ErrBeingUpdated) {
+				continue
+			}
 			return
 		default:
 			s.fail(ctx, start.Task, verb, err)

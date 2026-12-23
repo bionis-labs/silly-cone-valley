@@ -31,7 +31,7 @@ func New(env []string, dir string) *Updater {
 func (u *Updater) Update(ctx context.Context, binary string) error {
 	out, err := os.CreateTemp("", "scv-cli-update-*")
 	if err != nil {
-		return fmt.Errorf("start the update: %w", err)
+		return fmt.Errorf("The update could not start: %w", err)
 	}
 	defer out.Close()
 	defer os.Remove(out.Name())
@@ -39,7 +39,7 @@ func (u *Updater) Update(ctx context.Context, binary string) error {
 	cmd := exec.Command(binary, "update")
 	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr, cmd.SysProcAttr = u.dir, u.env, out, out, groupAttrs()
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start the update: %w", err)
+		return fmt.Errorf("The update could not start: %w", err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
@@ -57,7 +57,7 @@ func (u *Updater) Update(ctx context.Context, binary string) error {
 	case <-limit.C:
 		killGroup(cmd.Process)
 		<-done
-		return fmt.Errorf("the update did not finish in %s", u.limit)
+		return fmt.Errorf("The update did not finish in %.0f minutes.", u.limit.Minutes())
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	}

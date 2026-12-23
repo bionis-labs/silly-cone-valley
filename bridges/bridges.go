@@ -560,7 +560,7 @@ func (w *wiring) thread() error {
 		}
 		observers.LaneOpened()
 	})
-	b.CLIUpdates = b.newCLIUpdates(cfg, quietRuntimes{personas: store, activity: rosterActivity{runs: b.Run}, freed: observers.CapChanged}, w.logger)
+	b.CLIUpdates = b.newCLIUpdates(cfg, quietRuntimes{runs: b.Run, freed: observers.CapChanged}, w.logger)
 	reconsider := b.reconsiderGoal(w.logger)
 	b.Task.AfterCancel(func(ctx context.Context, t domain.Task) {
 		reconsider(ctx, t)

@@ -1,6 +1,7 @@
 package bridges
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -27,10 +28,6 @@ func TestUpdatable_OnlyAReleasedEngineUpdatesAndNeverACLITheOwnerPinned(t *testi
 	require.Empty(t, kindsOf("0.1.41", map[string]bool{"SCV_CLAUDE_BIN": true, "SCV_CODEX_BIN": true, "SCV_ANTIGRAVITY_BIN": true}))
 }
 
-func quietOf(b *Bridges, store *memory.Store, freed func()) quietRuntimes {
-	return quietRuntimes{personas: store, activity: rosterActivity{runs: b.Run}, freed: freed}
-}
-
 func awaitIdle(t *testing.T, b *Bridges, runID string) {
 	t.Helper()
 	eventually.Until(t, func() bool {
@@ -51,7 +48,7 @@ func TestQuietRuntimes_ClosesAnIdleChatAndAMessageSentMeanwhileIsAnsweredAfterwa
 
 	var state string
 	var queued bool
-	held, err := quietOf(b, store, b.Thread.LaneOpened).WhileQuiet(t.Context(), domain.RuntimeClaude, func() {
+	held, err := quietRuntimes{runs: b.Run, freed: b.Thread.LaneOpened}.WhileQuiet(t.Context(), domain.RuntimeClaude, func() {
 		detail, err := b.Run.Detail(t.Context(), first.RunID, 0, 1)
 		require.NoError(t, err)
 		state = detail.Run.State
@@ -85,7 +82,7 @@ func TestQuietRuntimes_AreNotQuietWhileSomeoneOnThatCLIWorksAndOtherCLIsDoNotCou
 		return on && live.TurnRunning
 	}, 20*time.Second, 20*time.Millisecond, "the reply is under way")
 	freed := 0
-	quiet := quietOf(b, store, func() { freed++ })
+	quiet := quietRuntimes{runs: b.Run, freed: func() { freed++ }}
 
 	held, err := quiet.WhileQuiet(t.Context(), domain.RuntimeClaude, func() { t.Error("ran while Dinesh was working") })
 	require.NoError(t, err)
@@ -102,4 +99,14 @@ func TestQuietRuntimes_AreNotQuietWhileSomeoneOnThatCLIWorksAndOtherCLIsDoNotCou
 	require.Equal(t, 1, freed)
 	require.NoError(t, b.Run.Stop(t.Context(), busy.RunID))
 	require.NoError(t, b.Run.Stop(t.Context(), idle.RunID))
+}
+
+func TestQuietRuntimes_AnEngineThatEndsDuringAnUpdateWakesNobody(t *testing.T) {
+	b := envRecordingBridgesOn(t, memory.NewStore())
+	ctx, cancel := context.WithCancel(t.Context())
+
+	held, err := quietRuntimes{runs: b.Run, freed: func() { t.Error("woke the queue while the update was unfinished") }}.WhileQuiet(ctx, domain.RuntimeCodex, cancel)
+
+	require.NoError(t, err)
+	require.True(t, held)
 }

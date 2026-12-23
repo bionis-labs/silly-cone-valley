@@ -12,6 +12,7 @@ import (
 var (
 	ErrRunBusy         = errors.New("run: no room for another run")
 	ErrPersonaBusy     = errors.New("run: the persona already has a live run")
+	ErrBeingUpdated    = errors.New("run: the CLI is being updated")
 	ErrLanePaused      = errors.New("run: the lane is paused")
 	ErrRuntimeUnusable = errors.New("run: Claude Code cannot be used")
 	ErrShuttingDown    = errors.New("run: the engine is shutting down")

@@ -9,7 +9,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/cliupdater"
 	"github.com/bionis-labs/silly-cone-valley/drivers/httpapi"
 	"github.com/bionis-labs/silly-cone-valley/usecases/cliupdate"
-	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
+	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 )
 
 var pinnedBy = map[domain.RuntimeKind]string{
@@ -36,31 +36,33 @@ func updatable(version string, set map[string]bool, entries []runtimeEntry) []cl
 	return clis
 }
 
-type rosterReader interface {
-	Snapshot(ctx context.Context) (roster.Snapshot, error)
-}
-
 type quietRuntimes struct {
-	personas rosterReader
-	activity rosterActivity
-	freed    func()
+	runs  *run.Service
+	freed func()
 }
 
 func (q quietRuntimes) WhileQuiet(ctx context.Context, kind domain.RuntimeKind, do func()) (bool, error) {
-	snapshot, err := q.personas.Snapshot(ctx)
-	if err != nil {
-		return false, err
-	}
-	var ids []domain.PersonaID
-	for _, p := range snapshot.Personas {
-		if p.Runtime() != kind {
-			continue
-		}
-		if working, err := q.activity.Working(ctx, p.ID()); working || err != nil {
+	var idle []string
+	for _, id := range q.runs.LiveOn(kind) {
+		live, held, err := q.runs.LiveOf(ctx, id)
+		if err != nil {
 			return false, err
 		}
-		ids = append(ids, p.ID())
+		if held && !isIdleChat(live) {
+			return false, nil
+		}
+		if held {
+			idle = append(idle, live.ID)
+		}
 	}
-	defer q.freed()
-	return q.activity.WhileIdle(ctx, ids, func() error { do(); return nil })
+	for _, id := range idle {
+		if err := q.runs.Stop(ctx, id); err != nil {
+			return false, err
+		}
+	}
+	held := q.runs.WhileUnused(kind, do)
+	if held && ctx.Err() == nil {
+		q.freed()
+	}
+	return held, nil
 }

@@ -538,6 +538,17 @@ func TestPass_ALanePausedOrFullPoolErrorEndsThePassWithNoBackoff(t *testing.T) {
 	}
 }
 
+func TestPass_ATaskWhoseCLIIsBeingUpdatedWaitsAndTheTasksAfterItStart(t *testing.T) {
+	r := newRig(t)
+	first, second := r.goalTask("first"), r.goalTask("second")
+	r.starter.fail(first.String(), fmt.Errorf("%w: %w", run.ErrBeingUpdated, run.ErrRunBusy))
+	r.svc.Start()
+	r.idle()
+
+	require.Equal(t, []string{first.String(), second.String()}, r.started())
+	require.NotContains(t, r.svc.Waiting(t.Context())[first], "could not start")
+}
+
 func TestPass_AnOpenLaneWithAPausedRunServiceAnswerStartsNothingWhenTheLaneIsPaused(t *testing.T) {
 	r := newRig(t)
 	r.goalTask("a")

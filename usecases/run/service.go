@@ -35,6 +35,8 @@ type Service struct {
 	mu          sync.Mutex
 	runs        map[domain.RunID]*actor
 	personas    map[domain.PersonaID]*actor
+	kinds       map[domain.PersonaID]domain.RuntimeKind
+	replacing   map[domain.RuntimeKind]bool
 	approvals   map[domain.ApprovalID]*actor
 	claimed     map[domain.RunID]struct{}
 	lane        lane
@@ -52,7 +54,7 @@ func New(repo Repository, runtime Runtime, workspaces Workspaces, env Environmen
 	return &Service{
 		compacting: compacting, stopCompact: stopCompact,
 		repo: repo, runtime: runtime, workspaces: workspaces, env: env, settings: Settings{}.normalized(), ctx: context.Background(),
-		runs: map[domain.RunID]*actor{}, personas: map[domain.PersonaID]*actor{}, approvals: map[domain.ApprovalID]*actor{}, claimed: map[domain.RunID]struct{}{}, windows: map[string]WindowView{}, laneStop: make(chan struct{}),
+		runs: map[domain.RunID]*actor{}, personas: map[domain.PersonaID]*actor{}, kinds: map[domain.PersonaID]domain.RuntimeKind{}, replacing: map[domain.RuntimeKind]bool{}, approvals: map[domain.ApprovalID]*actor{}, claimed: map[domain.RunID]struct{}{}, windows: map[string]WindowView{}, laneStop: make(chan struct{}),
 	}
 }
 
@@ -150,6 +152,9 @@ func (s *Service) begin(ctx context.Context, persona domain.PersonaID, startAt t
 		return nil, RunView{}, conflictOf(ErrPersonaChanged, "%s changed while the run was starting", persona)
 	}
 	regular := plan.task.Regular
+	if err := s.startsOn(chosen, regular); err != nil {
+		return nil, RunView{}, err
+	}
 	model, err := domain.ParseModel(cmp.Or(domain.ChooseRunModel(chosen.ModelName(), chosen.ModelTier(), plan.task.Model, plan.task.ModelPinned, s.settings.Live().Models), s.settings.Model))
 	if err != nil {
 		return nil, RunView{}, err
@@ -612,6 +617,7 @@ func (s *Service) unreserve(persona domain.PersonaID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.personas, persona)
+	delete(s.kinds, persona)
 }
 
 func (s *Service) register(a *actor) (draining bool) {
@@ -627,6 +633,7 @@ func (s *Service) release(a *actor) {
 	defer s.mu.Unlock()
 	delete(s.runs, a.run.ID())
 	delete(s.personas, a.run.PersonaID())
+	delete(s.kinds, a.run.PersonaID())
 	for id, owner := range s.approvals {
 		if owner == a {
 			delete(s.approvals, id)

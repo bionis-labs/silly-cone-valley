@@ -52,7 +52,7 @@ func TestUpdate_AFailureIsTheEndOfWhatTheCLISaidOnOneLine(t *testing.T) {
 	require.ErrorContains(t, err, "the reason")
 	require.LessOrEqual(t, len(err.Error()), tailBytes+len("…"))
 
-	require.ErrorContains(t, New(nil, dir).Update(t.Context(), filepath.Join(dir, "gone")), "start the update")
+	require.ErrorContains(t, New(nil, dir).Update(t.Context(), filepath.Join(dir, "gone")), "The update could not start")
 }
 
 func TestUpdate_StopsAnUpdateAndItsChildrenPastTheLimit(t *testing.T) {
@@ -60,7 +60,7 @@ func TestUpdate_StopsAnUpdateAndItsChildrenPastTheLimit(t *testing.T) {
 	u := New([]string{"PATH=/usr/bin:/bin"}, dir)
 	u.limit = 200 * time.Millisecond
 
-	require.EqualError(t, u.Update(t.Context(), binary), "the update did not finish in 200ms")
+	require.EqualError(t, u.Update(t.Context(), binary), "The update did not finish in 0 minutes.")
 
 	eventually.Never(t, func() bool {
 		_, err := os.Stat(filepath.Join(dir, "late"))

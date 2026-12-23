@@ -131,7 +131,7 @@ func (s *Service) pass() {
 
 func (s *Service) update(cli CLI) {
 	before := cli.Runtime.Latest()
-	at := s.env.Now()
+	at := s.env.Now().Round(0)
 	err := s.updater.Update(s.ctx, before.Binary())
 	if s.ctx.Err() != nil {
 		return
