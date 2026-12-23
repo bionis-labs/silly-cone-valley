@@ -158,6 +158,7 @@ export function followScroll(scroller: HTMLElement, jump: HTMLElement, content?:
 export function watchLive(store: Store) {
   let source: EventSource | null = null;
   let watching = "";
+  let epoch = 0;
   function close() {
     source?.close();
     source = null;
@@ -166,13 +167,15 @@ export function watchLive(store: Store) {
   return {
     watch(runId: string) {
       if (runId === "") return close();
-      if (runId === watching && source && source.readyState !== EventSource.CLOSED) return;
+      if (runId === watching && epoch === store.epoch && source && source.readyState !== EventSource.CLOSED) return;
       source?.close();
       watching = runId;
+      epoch = store.epoch;
       source = new EventSource(`/api/v1/live/${encodeURIComponent(runId)}`);
       source.addEventListener("delta", (message) => {
         try {
-          store.appendLive(runId, (JSON.parse((message as MessageEvent<string>).data) as { text: string }).text);
+          const delta = JSON.parse((message as MessageEvent<string>).data) as { text: string; at: string };
+          store.appendLive(runId, delta.text, delta.at);
         } catch {
           return;
         }

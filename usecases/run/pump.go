@@ -9,6 +9,7 @@ func (a *actor) onEvent(e Event) bool {
 	case Message:
 		a.save(a.run.Said(domain.MessageRole(e.Role), e.Text, a.svc.env.Now()))
 	case Delta:
+		e.At = a.svc.env.Now()
 		a.hub.publish(e)
 	case ToolCompleted:
 		completed := a.run.ToolCompleted(e.ToolUseID, e.IsError, e.Size, e.Output, a.svc.env.Now())

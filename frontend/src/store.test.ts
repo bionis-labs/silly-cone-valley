@@ -12,6 +12,7 @@ import { confirmationWire } from "./testing/confirmkit.ts";
 import { approval, goal as goalOf, projectAt, room, rootAt, run as runOf, task as taskOf } from "./testing/floorkit.ts";
 
 const at = "2026-11-26T12:00:00Z";
+const later = "2099-01-01T00:00:00Z";
 const event = (type: string, data: object, seq = 1) => {
   const decoded = decodeEvent({ seq, type, v: 1, at, data });
   assert.ok(decoded);
@@ -193,7 +194,7 @@ test("live reply text is dropped when the run ends or is interrupted, so a resum
     ["run.ended", { run_id: "r1", outcome: "stopped", exit_code: 0, swept: 0 }],
     ["run.interrupted", { run_id: "r1", reason: "crash" }],
   ] as const) {
-    store.appendLive("r1", "partial reply");
+    store.appendLive("r1", "partial reply", later);
     assert.equal(live(), "partial reply");
     store.ingest(event(type, data));
     assert.equal(live(), "", `${type} clears the partial reply`);
@@ -202,7 +203,7 @@ test("live reply text is dropped when the run ends or is interrupted, so a resum
 
 test("live text of one run is kept when another run ends", () => {
   const store = loaded([], [], true);
-  store.appendLive("r1", "still talking");
+  store.appendLive("r1", "still talking", later);
 
   store.ingest(event("run.ended", { run_id: "r2", outcome: "stopped", exit_code: 0, swept: 0 }));
 

@@ -73,6 +73,7 @@ export class Store {
   private feeds = new Map<string, Feed>();
   private barcodes = new Map<string, Barcode>();
   private liveText = new Map<string, string>();
+  private liveEnded = new Map<string, number>();
   private listeners = new Set<Listener>();
   private taskListeners = new Set<(taskId: string) => void>();
   private goalListeners = new Set<(goalId: string) => void>();
@@ -257,6 +258,7 @@ export class Store {
         this.roomRequests.adopt(work.rooms.as_of_seq);
       }
     }
+    this.liveText.clear();
     this.feeds.clear();
     this.barcodes.clear();
     this.runPersonas.clear();
@@ -764,7 +766,8 @@ export class Store {
     return this.liveText.get(runId) ?? "";
   }
 
-  appendLive(runId: string, text: string) {
+  appendLive(runId: string, text: string, at: string) {
+    if (Date.parse(at) <= (this.liveEnded.get(runId) ?? 0)) return;
     this.liveText.set(runId, this.liveTextOf(runId) + text);
     this.changed();
   }
@@ -1184,6 +1187,7 @@ export class Store {
     if (event.type === "run.turn.completed" && this.usageFollowers > 0) this.refreshUsageSoon();
     if (event.type === "run.turn.completed" && event.data.is_error) void this.refreshLane();
     if (endsLiveText.has(event.type)) {
+      this.liveEnded.set(runId, Date.parse(event.at));
       this.liveText.delete(runId);
     }
     if (event.type === "run.ended" || event.type === "run.started") {

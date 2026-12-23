@@ -186,7 +186,8 @@ func TestPump_AssistantTextIsRecordedAndDeltasAreLiveOnly(t *testing.T) {
 
 	session.emit(run.Delta{Text: "he"}, run.Message{Role: "assistant", Text: "hello there"})
 
-	require.Equal(t, run.Delta{Text: "he"}, <-live)
+	delta := <-live
+	require.Equal(t, "he", delta.Text)
 	var said []string
 	eventually.Until(t, func() bool {
 		said = nil
@@ -198,6 +199,11 @@ func TestPump_AssistantTextIsRecordedAndDeltasAreLiveOnly(t *testing.T) {
 		return len(said) == 2
 	}, 5*time.Second, 5*time.Millisecond)
 	require.Equal(t, []string{"owner: hello", "assistant: hello there"}, said)
+	for _, e := range r.history(t, view.ID) {
+		if m, ok := e.(domain.RunMessage); ok && m.Role == domain.RoleAssistant {
+			require.True(t, delta.At.Before(m.At), "a preview piece is older than the message that replaces it")
+		}
+	}
 	require.NotContains(t, r.names(t, view.ID), "run.delta")
 }
 
