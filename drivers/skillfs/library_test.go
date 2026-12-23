@@ -318,6 +318,8 @@ func TestShipped_TheSharingSkillSaysWhenABeforeAndAfterPairHelps(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Contains(t, string(text), "\n## Before and after\n")
+	require.Contains(t, string(text), "It is your choice, and no task or review waits for one.")
+	require.Regexp(t, `(?m)^description: .*before and after`, string(text))
 }
 
 func TestDiscardAll_RemovesTheCopiesOfEveryRunFolderAndLeavesTheRestOfThemAlone(t *testing.T) {

@@ -1,6 +1,6 @@
 ---
 name: share-with-the-owner
-description: Use when you made something the owner should look at, such as a screenshot, a report, a data file or a generated page, or when you are unsure whether to attach a file or answer in your reply. Covers owner_share and what the owner sees for each kind of file.
+description: Use when you made something the owner should look at, such as a screenshot, a report, a data file or a generated page, when you are about to change something on a screen and may want to show it before and after, or when you are unsure whether to attach a file or answer in your reply. Covers owner_share, before and after pairs, and what the owner sees for each kind of file.
 ---
 
 # Share with the owner
@@ -32,7 +32,7 @@ A pair helps when the change shows on a screen. It is your choice, and no task o
 ## What the owner sees
 
 - An image or SVG: shown in the conversation.
-- A before and after pair: one picture with a handle, in the chat, on the task page and on the approval card.
+- A before and after pair: one picture with a handle, in the chat. From a task it is also on the task page, and the first pair of the newest share is on the approval card.
 - Markdown and text: shown as text. A CSV or TSV: a table.
 - HTML: a live preview in a sandbox. Scripts, network requests and forms work. The page cannot reach the app, its storage or the engine, so do not build a page that calls the engine.
 - Anything else: a download.
