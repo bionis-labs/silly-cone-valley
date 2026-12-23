@@ -348,7 +348,7 @@ func (s *Service) stillHolds(ctx context.Context, id domain.TaskID, runID domain
 func (s *Service) stopLateRun(runID domain.RunID) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ctx), stopGrace)
 	defer cancel()
-	if err := s.runs.Stop(ctx, runID); err != nil {
+	if err := s.runs.Stop(ctx, runID); err != nil && !errors.Is(err, domain.ErrNotFound) && !errors.Is(err, domain.ErrConflict) {
 		s.settings.Logger.Warn("work: a run that started for a task that was stopped meanwhile could not be stopped", "run", runID.String(), "error", err)
 	}
 	s.runs.Close(runID)
@@ -424,10 +424,14 @@ func (s *Service) Stop(ctx context.Context, taskID string) (task.TaskView, error
 	if current.InGoal() {
 		defer s.hold(current.ID())()
 	}
-	if err := s.runs.Stop(ctx, current.Run()); err != nil && !stillStarting(err) {
-		return task.TaskView{}, err
+	stopErr := s.runs.Stop(ctx, current.Run())
+	if stopErr != nil && !stillStarting(stopErr) {
+		return task.TaskView{}, stopErr
 	}
 	s.release(context.WithoutCancel(ctx), current.Run(), domain.ReleaseRunStopped)
+	if stopErr != nil {
+		s.stopLateRun(current.Run())
+	}
 	return task.ViewOfTask(current), nil
 }
 

@@ -1204,6 +1204,20 @@ func TestStop_ARunThatTheRunServiceDoesNotKnowYetBecauseItIsStillStartingStillRe
 	}
 }
 
+func TestStop_ARunThatComesUpWhileItsTaskIsBeingReleasedIsStoppedToo(t *testing.T) {
+	r := newRig(t)
+	goalTask := r.activeGoalTask(t)
+	r.runs.stopErr = run.ErrRunBusy
+	var states []domain.TaskState
+	r.runs.stopHook = func(domain.RunID) { states = append(states, r.stored(t, goalTask.ID()).State()) }
+
+	_, err := r.svc.Stop(t.Context(), goalTask.ID().String())
+
+	require.NoError(t, err)
+	require.Equal(t, []domain.RunID{goalTask.Run(), goalTask.Run()}, r.runs.stopped)
+	require.Equal(t, []domain.TaskState{domain.TaskStateActive, domain.TaskStateDeferred}, states, "the second stop comes after the release, so a start that saw the task active is caught")
+}
+
 func TestStop_AnotherFailureToStopTheRunIsStillAnErrorAndTheTaskStaysActive(t *testing.T) {
 	r := newRig(t)
 	started := r.started(t)
