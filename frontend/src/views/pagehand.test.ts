@@ -156,6 +156,17 @@ test("over the Floor's map, which draws its own hand, the page's hand hides and 
   assert.equal(shown(h)!.state, "point-auto", "when the map's hand is off the page's hand covers it");
 });
 
+test("moving onto a framed preview hides the hand instead of leaving it at the edge, and moving off brings it back", () => {
+  const h = open();
+  const panel = h.add("div");
+  h.fire("pointermove", panel);
+  assert.notEqual(shown(h), null);
+  h.fire("pointerover", h.add("iframe", {}, panel));
+  assert.equal(systemCursor(h), true);
+  h.fire("pointerover", panel);
+  assert.equal(shown(h)!.state, "point-auto");
+});
+
 test("a touch, a pen, leaving the window and a cancelled pointer give the system cursor back; a press that ended outside does not stick", () => {
   const h = open();
   const p = h.add("p");

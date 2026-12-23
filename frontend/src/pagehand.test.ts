@@ -141,6 +141,13 @@ test("while a Board card is dragged the hand grabs, over anything", () => {
   assert.equal(hand(dragging), "grab");
 });
 
+test("over a framed preview the system cursor is back, because the page no longer hears the mouse in there", () => {
+  const panel = body.child("dialog").child("div");
+  assert.equal(hand(panel.child("iframe")), "system");
+  assert.equal(hand(panel.child("iframe"), true), "system");
+  assert.equal(hand(panel), "point-auto");
+});
+
 test("a strip that pans by dragging shows the open hand, and the grabbing hand while pressed", () => {
   const strip = main.child("div", { "data-pan": "" });
   assert.equal(hand(strip), "hand-open");

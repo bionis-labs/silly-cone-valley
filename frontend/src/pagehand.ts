@@ -24,6 +24,7 @@ function spotOf(node: Pointed): Spot | null {
 }
 
 export function pageHand(target: Pointed | null, pressed: boolean, corner = false): PageHand {
+  if (target?.localName === "iframe") return { kind: "system" };
   let spot: Spot | null = null;
   for (let node = target; node !== null; node = node.parentElement) {
     if (node.getAttribute("data-hand") === "on") {
