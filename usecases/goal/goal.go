@@ -52,6 +52,7 @@ type Service struct {
 	ships          Ships
 	opener         task.Opener
 	pulls          PullRequests
+	issues         Issues
 	asks           Asks
 	afterApprove   func(ctx context.Context, a Approval) error
 	afterAmendment func(ctx context.Context, o AmendmentOutcome)
@@ -149,6 +150,11 @@ func (s *Service) WithPullRequests(pulls PullRequests) *Service {
 	return s
 }
 
+func (s *Service) WithIssues(issues Issues) *Service {
+	s.issues = issues
+	return s
+}
+
 func (s *Service) AfterApprove(observe func(ctx context.Context, a Approval) error) *Service {
 	s.afterApprove = observe
 	return s
@@ -211,17 +217,24 @@ func (s *Service) Submit(ctx context.Context, projectID, brief string) (GoalView
 	if err != nil {
 		return GoalView{}, err
 	}
-	return s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{}, "")
+	return s.submitIn(ctx, project, parsed, origin{})
 }
 
-func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, target domain.PullTarget, head domain.GitHash, logs domain.CheckLogs) (GoalView, error) {
+type origin struct {
+	target domain.PullTarget
+	head   domain.GitHash
+	logs   domain.CheckLogs
+	issue  domain.IssueRef
+}
+
+func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, from origin) (GoalView, error) {
 	var rootBases []domain.RootCommit
 	for _, root := range project.Roots() {
 		if root.IsFolder() {
 			continue
 		}
-		base := head
-		if target.IsZero() || root.ID() != target.Root() {
+		base := from.head
+		if from.target.IsZero() || root.ID() != from.target.Root() {
 			var err error
 			if base, err = s.repos.BaseCommit(ctx, root.Repository(), root.Branch()); err != nil {
 				return GoalView{}, fmt.Errorf("%w: %s in %s (%v). Check that the branch exists in the repository, then submit again", ErrBaseUnreadable, root.Branch(), root.Repository(), err)
@@ -241,27 +254,42 @@ func (s *Service) submitIn(ctx context.Context, project domain.Project, brief do
 	for _, other := range board.Goals {
 		taken = append(taken, other.Branch())
 	}
-	submitted, events := domain.SubmitGoalAvoiding(id, project.ID(), brief, rootBases, s.env.Now(), taken)
-	if !target.IsZero() {
-		if submitted, events, err = domain.SubmitGoalOnPullRequest(id, project.ID(), brief, rootBases, target, s.env.Now(), taken); err != nil {
+	var submitted domain.Goal
+	var events []domain.Event
+	switch at := s.env.Now(); {
+	case !from.target.IsZero():
+		if submitted, events, err = domain.SubmitGoalOnPullRequest(id, project.ID(), brief, rootBases, from.target, at, taken); err != nil {
 			return GoalView{}, err
 		}
+	case !from.issue.IsZero():
+		submitted, events = domain.SubmitGoalFromIssue(id, project.ID(), brief, rootBases, from.issue, at, taken)
+	default:
+		submitted, events = domain.SubmitGoalAvoiding(id, project.ID(), brief, rootBases, at, taken)
 	}
-	submitted = submitted.WithCheckLogs(logs)
-	if err := s.saveAndQueue(ctx, submitted, events); err != nil {
+	saved, err := s.saveAndQueue(ctx, submitted.WithCheckLogs(from.logs), events)
+	if err != nil {
 		return GoalView{}, err
 	}
-	return s.view(ctx, submitted)
+	return s.view(ctx, saved)
 }
 
-func (s *Service) saveAndQueue(ctx context.Context, submitted domain.Goal, events []domain.Event) error {
+func (s *Service) saveAndQueue(ctx context.Context, submitted domain.Goal, events []domain.Event) (domain.Goal, error) {
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
+	if !submitted.Issue().IsZero() {
+		board, err := s.store.Board(ctx)
+		if err != nil {
+			return domain.Goal{}, err
+		}
+		if existing, ok := unfinishedOn(board.Goals, submitted.Issue()); ok {
+			return existing, nil
+		}
+	}
 	if err := s.store.SaveGoal(ctx, submitted, events...); err != nil {
-		return err
+		return domain.Goal{}, err
 	}
 	s.queue(submitted.ID())
-	return nil
+	return submitted, nil
 }
 
 func (s *Service) WhileNotPlanning(ctx context.Context, do func() error) (bool, error) {

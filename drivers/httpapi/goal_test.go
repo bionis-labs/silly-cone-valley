@@ -80,6 +80,10 @@ func (stubIntegrationGit) OpenGoalBranch(_ context.Context, _ domain.Branch, rep
 	return repository.String(), nil
 }
 
+func (stubIntegrationGit) Remote(context.Context, domain.Repository) (string, error) {
+	return "", nil
+}
+
 func (stubIntegrationGit) Tip(context.Context, string, domain.Branch) (domain.Subject, error) {
 	return domain.ParseSubject(headCommit, headTree)
 }

@@ -62,7 +62,7 @@ func goalStatusLines(list goal.GoalList) string {
 		if g.State != string(domain.GoalStateRunning) && g.State != string(domain.GoalStateReadyToShip) {
 			continue
 		}
-		fmt.Fprintf(&out, "Goal %s (%s): %s\n", g.ID, g.State, g.Brief)
+		fmt.Fprintf(&out, "Goal %s (%s): %s\n", g.ID, g.State, g.Issue.MarkedBrief(g.Brief))
 		for _, t := range g.Tasks {
 			fmt.Fprintf(&out, "  - %s: %s (%s)\n", t.Key, t.Title, t.State)
 		}

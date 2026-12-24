@@ -461,6 +461,7 @@ func (w *wiring) reviewAndGoal() error {
 		WithShips(b.Integrate).
 		WithOpener(opener.New()).
 		WithPullRequests(w.host).
+		WithIssues(w.host).
 		WithSettings(goal.Settings{Logger: w.logger})
 	if w.o.holds != nil {
 		b.Goal.WithHoldClock(w.o.holds)

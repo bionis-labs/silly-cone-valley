@@ -31,6 +31,7 @@ type DecisionInput struct {
 	Goal       string
 	Project    string
 	Brief      string
+	Issue      domain.IssueRef
 	Rationale  string
 	Host       string
 	Items      []DecisionItem
@@ -56,7 +57,7 @@ func RenderDecision(in DecisionInput) string {
 	} else {
 		fmt.Fprintf(&b, "%s %s proposed it.\n\n", approved, in.Host)
 	}
-	b.WriteString("## Goal\n\n" + quoted(in.Brief) + "\n\n")
+	b.WriteString("## Goal\n\n" + quoted(in.Issue.MarkedBrief(in.Brief)) + "\n\n")
 	b.WriteString("## Why this plan\n\n" + quoted(in.Rationale) + "\n\n")
 	b.WriteString("## Tasks\n")
 	for _, item := range in.Items {

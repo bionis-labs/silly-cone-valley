@@ -82,6 +82,7 @@ type GoalView struct {
 	Published   bool
 	PlanWait    string
 	PullRequest string
+	Issue       domain.IssueRef
 	ShipFailure string
 	Auto        AutoApprovalView
 	Amendment   *AmendmentView
@@ -175,7 +176,7 @@ func viewOf(g domain.Goal, tasks map[domain.TaskID]domain.Task) GoalView {
 	view := GoalView{
 		ID: g.ID().String(), Project: g.ProjectID().String(), Brief: g.Brief().String(), State: string(g.State()), Branch: g.Branch().String(),
 		RootBase: g.RootBase().String(), Problem: g.Problem(), Note: g.SendBackNote(), Answer: g.Answer(), Answered: g.Answered(), Plan: PlanView{Rationale: plan.Rationale(), Items: []PlanItemView{}, TeamNeeds: teamNeedViews(plan)}, Tasks: []TaskProgress{},
-		Landings: task.ViewOfLandings(g.Landings()), ShipRoots: shipRoots(g, tasks), FolderRoots: folderRoots(g, tasks), Published: g.Published(), PullRequest: g.PullTarget().Address(),
+		Landings: task.ViewOfLandings(g.Landings()), ShipRoots: shipRoots(g, tasks), FolderRoots: folderRoots(g, tasks), Published: g.Published(), PullRequest: g.PullTarget().Address(), Issue: g.Issue(),
 		Auto: AutoApprovalView{
 			Checked: g.AutoApprovalCheck().Checked(), Reason: g.AutoApprovalCheck().Reason(), HeldUntil: g.HeldUntil(), ApprovedBy: string(g.ApprovedBy()), Note: g.ApprovalNote(),
 		},

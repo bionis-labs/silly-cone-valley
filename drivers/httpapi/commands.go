@@ -189,7 +189,7 @@ var taskCommands = map[string]commandSpec{
 }
 
 var goalCommands = map[string]commandSpec{
-	"goal.submit":             spec(`{"project_id": "...", "brief": "..."}`, bound((*Server).submitGoal)),
+	"goal.submit":             spec(`{"project_id": "...", "brief": "...", "issue": "https://github.com/owner/repository/issues/12" or omitted}`, bound((*Server).submitGoal)),
 	"goal.approve":            spec(`{"goal_id": "...", "reviews": {"plan item key": "none|light|full"}}`, bound((*Server).approveGoal)),
 	"goal.stop_auto_approval": spec(`{"goal_id": "..."}`, moveGoal((*goal.Service).StopHold)),
 	"goal.send_back":          spec(`{"goal_id": "...", "note": "..."}`, bound((*Server).sendGoalBack)),

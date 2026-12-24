@@ -171,6 +171,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/knowledge/{id...}", s.authenticated(http.HandlerFunc(s.knowledgeEntrySnapshot)))
 	mux.Handle("GET /api/v1/snapshot/knowledge-diff/{id...}", s.authenticated(http.HandlerFunc(s.knowledgeDiffSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/thread/{id}", s.authenticated(http.HandlerFunc(s.threadSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/project/{id}/issues", s.authenticated(http.HandlerFunc(s.issuesSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/goals", s.authenticated(http.HandlerFunc(s.goalsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/goal/{id}", s.authenticated(http.HandlerFunc(s.goalSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/goal-pull-requests/{id}", s.authenticated(http.HandlerFunc(s.goalPullRequests)))

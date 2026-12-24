@@ -84,6 +84,10 @@ type PullRequests interface {
 	FailedChecks(ctx context.Context, address string) ([]domain.PullCheck, error)
 }
 
+type Issues interface {
+	OpenIssues(ctx context.Context, repo string) ([]domain.Issue, error)
+}
+
 type Ships interface {
 	HoldShip(id domain.GoalID) (release func(), ok bool)
 	ShipFailure(id domain.GoalID) string

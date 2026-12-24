@@ -87,9 +87,9 @@ func BuildReviewPrompt(t domain.Task, goal domain.Goal, gate domain.Gate, notes 
 	}
 	switch {
 	case t.InGoal() && t.Kind() == domain.KindResearch:
-		fmt.Fprintf(&b, "\nThis task is one part of a larger goal: %s\n", goal.Brief())
+		fmt.Fprintf(&b, "\nThis task is one part of a larger goal: %s\n", goal.PromptBrief())
 	case t.InGoal():
-		fmt.Fprintf(&b, "\nThis task is one part of a larger goal: %s\nOther tasks of the goal change the same codebase at the same time. %s lists them and the files this task shares with them.\n", goal.Brief(), tool("review_context"))
+		fmt.Fprintf(&b, "\nThis task is one part of a larger goal: %s\nOther tasks of the goal change the same codebase at the same time. %s lists them and the files this task shares with them.\n", goal.PromptBrief(), tool("review_context"))
 	}
 	if len(notes) > 0 {
 		b.WriteString(notesLead)

@@ -60,7 +60,7 @@ func decisionOf(a goal.Approval) records.DecisionInput {
 		})
 	}
 	return records.DecisionInput{
-		Goal: a.Goal.ID, Project: a.Goal.Project, Brief: a.Goal.Brief, Rationale: a.Goal.Plan.Rationale,
+		Goal: a.Goal.ID, Project: a.Goal.Project, Brief: a.Goal.Brief, Issue: a.Goal.Issue, Rationale: a.Goal.Plan.Rationale,
 		Host: a.Host.String(), Items: items, ApprovedAt: a.At, Automatic: automaticNote(a),
 	}
 }

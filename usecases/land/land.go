@@ -11,7 +11,10 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
-const maxBodyRunes = 20000
+const (
+	maxBodyRunes = 20000
+	maxBodyBytes = 60 << 10
+)
 
 type Service struct {
 	repo     Repository
@@ -191,7 +194,11 @@ func BuildBody(t domain.Task, receipts []domain.Receipt, names Names) string {
 
 func BuildGoalBody(g domain.Goal, tasks []domain.Task, receipts map[domain.TaskID][]domain.Receipt, names Names) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\n", g.Brief())
+	if g.Issue().IsZero() {
+		fmt.Fprintf(&b, "%s\n", g.Brief())
+	} else {
+		b.WriteString(domain.FencedBlock(g.Brief().String()))
+	}
 	for i, t := range tasks {
 		fmt.Fprintf(&b, "\nTask %d of %d: %s%s\n", i+1, len(tasks), codeSpan(t.Contract().Title().String()), kindNote(t))
 		fmt.Fprintf(&b, "Checks on %s\n", shortDelivery(t.Delivery()))
@@ -205,6 +212,14 @@ func BuildGoalBody(g domain.Goal, tasks []domain.Task, receipts map[domain.TaskI
 	}
 	fmt.Fprintf(&b, "\nMade in Silly-Cone Valley, goal %s.\n", g.ID())
 	return domain.ClipRunes(b.String(), maxBodyRunes)
+}
+
+func EndBody(body, line string) string {
+	room := maxBodyBytes - len(line) - len("\n\n\n")
+	if len(body) > room {
+		body = strings.ToValidUTF8(body[:room], "")
+	}
+	return strings.TrimRight(body, "\n") + "\n\n" + line + "\n"
 }
 
 func outcomeLine(g domain.Goal, t domain.Task) string {

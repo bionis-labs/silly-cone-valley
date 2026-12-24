@@ -79,7 +79,8 @@ func Prompt(d goal.Detail) string {
 	var b strings.Builder
 	b.WriteString(PromptMarker + "\n")
 	b.WriteString("A goal you planned has finished. Write the owner one short message in this conversation about it, in your own voice. The owner has not seen this note.\n\n")
-	fmt.Fprintf(&b, "Goal: %s\n", domain.ClipRunes(strings.Join(strings.Fields(d.Goal.Brief), " "), maxBriefRunes))
+	brief := domain.ClipRunes(strings.Join(strings.Fields(d.Goal.Brief), " "), maxBriefRunes)
+	fmt.Fprintf(&b, "Goal: %s\n", d.Goal.Issue.MarkedBrief(brief))
 	fmt.Fprintf(&b, "Outcome: %s\n", outcomeOf(d.Goal))
 	writeTasks(&b, d)
 	writeChanges(&b, d.Ship)

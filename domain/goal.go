@@ -65,6 +65,7 @@ type Goal struct {
 	rootBases  []RootCommit
 	pull       PullTarget
 	checkLogs  CheckLogs
+	issue      IssueRef
 	state      GoalState
 	plan       Plan
 	problem    string
@@ -86,8 +87,16 @@ func SubmitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommi
 }
 
 func SubmitGoalAvoiding(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time, taken []Branch) (Goal, []Event) {
-	g := Goal{id: id, branch: goalBranchOf(id, brief, taken), project: project, brief: brief, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
-	return g, []Event{GoalSubmitted{GoalID: id, ProjectID: project, Brief: brief.String(), RootBases: slices.Clone(rootBases), At: at}}
+	return submitGoal(id, project, brief, rootBases, at, goalBranchOf(id, brief.String(), taken), IssueRef{})
+}
+
+func SubmitGoalFromIssue(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, issue IssueRef, at time.Time, taken []Branch) (Goal, []Event) {
+	return submitGoal(id, project, brief, rootBases, at, goalBranchOf(id, "issue "+strconv.Itoa(issue.Number), taken), issue)
+}
+
+func submitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time, branch Branch, issue IssueRef) (Goal, []Event) {
+	g := Goal{id: id, branch: branch, project: project, brief: brief, issue: issue, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
+	return g, []Event{GoalSubmitted{GoalID: id, ProjectID: project, Brief: brief.String(), RootBases: slices.Clone(rootBases), Issue: issue, At: at}}
 }
 
 func SubmitGoalOnPullRequest(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, target PullTarget, at time.Time, taken []Branch) (Goal, []Event, error) {
@@ -157,6 +166,10 @@ func (g Goal) Landings() []RootLanding { return slices.Clone(g.landings) }
 func (g Goal) Branch() Branch { return g.branch }
 
 func (g Goal) PullTarget() PullTarget { return g.pull }
+
+func (g Goal) Issue() IssueRef { return g.issue }
+
+func (g Goal) PromptBrief() string { return g.issue.MarkedBrief(g.brief.String()) }
 
 func (g Goal) CheckLogs() CheckLogs { return g.checkLogs }
 

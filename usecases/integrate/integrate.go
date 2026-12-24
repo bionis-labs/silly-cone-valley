@@ -645,6 +645,13 @@ func (s *Service) reach(ctx context.Context, goal domain.Goal, job shipJob, targ
 		Tip:     func(ctx context.Context) (domain.GitHash, error) { return s.tipOf(ctx, goal, job) },
 		Request: task.LandRequest{Repository: job.root.Repository(), Branch: goal.LandingBranch(rootID), Base: job.root.Branch(), Title: goalTitle(goal), Body: body},
 	}
+	if issue := goal.Issue(); !issue.IsZero() {
+		remote, err := s.git.Remote(ctx, job.root.Repository())
+		if err != nil {
+			return domain.Landing{}, "", fmt.Errorf("read the origin of the root %s: %w", rootID, err)
+		}
+		step.Request.Body = land.EndBody(body, issue.PullLine(remote))
+	}
 	return land.Ladder{Lander: s.lander, Pulls: s.pulls}.Reach(ctx, step, target)
 }
 

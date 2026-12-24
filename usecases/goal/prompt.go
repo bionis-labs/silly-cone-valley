@@ -36,13 +36,17 @@ func BuildHostPrompt(g domain.Goal, projectName string, roots []domain.Root, sum
 		where = "You work in the owner's own folder, the home root of this project, as it is now: read files and run read-only commands when they help you plan, and change nothing there, because only your plan reaches the team."
 	}
 	fmt.Fprintf(&b, "You are the host of a software team. Your only job is to turn the owner's goal into a plan of tasks that other personas will build. %s Hand the plan in with %s.\n\n", where, tool)
-	fmt.Fprintf(&b, "Project: %s\n\nGoal, written by the owner:\n%s\n", clean(projectName, 120), boundedFence(g.Brief().String(), maxBriefBlock))
+	wrote, brief := "written by the owner", boundedFence(g.Brief().String(), maxBriefBlock)
+	if !g.Issue().IsZero() {
+		wrote, brief = "sent by the owner", g.PromptBrief()
+	}
+	fmt.Fprintf(&b, "Project: %s\n\nGoal, %s:\n%s\n", clean(projectName, 120), wrote, brief)
 	b.WriteString(string(g.CheckLogs()))
 	writeSummary(&b, summary, maxTreeBlock-writeRoots(&b, roots))
 	writeFloor(&b, floor, hirable, loads)
 	writePrevious(&b, g)
 	b.WriteString(planRules(tool, g.Repliable()))
-	return domain.ClipRunes(b.String(), maxPromptRunes+utf8.RuneCountInString(string(g.CheckLogs())))
+	return domain.ClipRunes(b.String(), maxPromptRunes+utf8.RuneCountInString(string(g.CheckLogs()))+max(0, utf8.RuneCountInString(brief)-maxBriefBlock))
 }
 
 func writeRoots(b *strings.Builder, roots []domain.Root) int {
@@ -236,31 +240,12 @@ func writePrevious(b *strings.Builder, g domain.Goal) {
 	b.WriteString(boundedFence(prev.String(), maxPlanBlock))
 }
 
-func fence(text string) string {
-	text = strings.TrimRight(text, "\n")
-	marks := fenceMarks(text)
-	return marks + "\n" + text + "\n" + marks + "\n"
-}
-
-func fenceMarks(text string) string {
-	longest, run := 0, 0
-	for _, r := range text {
-		if r == '`' {
-			run++
-			longest = max(longest, run)
-		} else {
-			run = 0
-		}
-	}
-	return strings.Repeat("`", max(3, longest+1))
-}
-
 func boundedFence(text string, most int) string {
 	text = strings.TrimRight(text, "\n")
 	for {
-		room := most - 2*utf8.RuneCountInString(fenceMarks(text)) - 2
+		room := most + 1 - (utf8.RuneCountInString(domain.FencedBlock(text)) - utf8.RuneCountInString(text))
 		if utf8.RuneCountInString(text) <= room {
-			return fence(text)
+			return domain.FencedBlock(text)
 		}
 		text = strings.TrimRight(domain.ClipRunes(text, max(room, 0)), "\n")
 	}

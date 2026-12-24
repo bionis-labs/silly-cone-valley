@@ -103,6 +103,7 @@ goal planning .goal.brief string
 goal planning .goal.cancelled number
 goal planning .goal.folder_roots[] empty
 goal planning .goal.id string
+goal planning .goal.issue null
 goal planning .goal.landings[] empty
 goal planning .goal.merged number
 goal planning .goal.note string
@@ -133,6 +134,7 @@ goal ready .goal.brief string
 goal ready .goal.cancelled number
 goal ready .goal.folder_roots[] empty
 goal ready .goal.id string
+goal ready .goal.issue null
 goal ready .goal.landings[] empty
 goal ready .goal.merged number
 goal ready .goal.note string
@@ -245,6 +247,7 @@ goal shipped .goal.brief string
 goal shipped .goal.cancelled number
 goal shipped .goal.folder_roots[] empty
 goal shipped .goal.id string
+goal shipped .goal.issue null
 goal shipped .goal.landings[].branch string
 goal shipped .goal.landings[].compare string
 goal shipped .goal.landings[].pull_request string
@@ -355,6 +358,7 @@ goals .goals[].brief string
 goals .goals[].cancelled number
 goals .goals[].folder_roots[] empty
 goals .goals[].id string
+goals .goals[].issue null
 goals .goals[].landings[] empty
 goals .goals[].merged number
 goals .goals[].note string

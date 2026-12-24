@@ -69,9 +69,16 @@ type goalDTO struct {
 	Folders     []string      `json:"folder_roots"`
 	PlanWait    string        `json:"plan_wait"`
 	PullRequest string        `json:"pull_request"`
+	Issue       *issueRefDTO  `json:"issue"`
 	ShipFailure string        `json:"ship_failure"`
 	Auto        goalAutoDTO   `json:"auto_approval"`
 	Amendment   *amendmentDTO `json:"amendment"`
+}
+
+type issueRefDTO struct {
+	Address string `json:"address"`
+	Repo    string `json:"repo"`
+	Number  int    `json:"number"`
 }
 
 type droppedTaskDTO struct {
@@ -170,6 +177,7 @@ type shippedDTO struct {
 type submitGoalPayload struct {
 	ProjectID string `json:"project_id"`
 	Brief     string `json:"brief"`
+	Issue     string `json:"issue,omitempty"`
 }
 
 type goalRef struct {
@@ -212,6 +220,9 @@ func toGoalDTO(v goal.GoalView) goalDTO {
 	}
 	for _, item := range v.Plan.Items {
 		dto.Plan.Items = append(dto.Plan.Items, toPlanItemDTO(item))
+	}
+	if !v.Issue.IsZero() {
+		dto.Issue = &issueRefDTO{Address: v.Issue.Address(), Repo: v.Issue.Repo, Number: v.Issue.Number}
 	}
 	if v.Amendment != nil {
 		dto.Amendment = toAmendmentDTO(*v.Amendment)
@@ -258,11 +269,18 @@ func toShipDTO(card *goal.ShipCard) *shipDTO {
 }
 
 func (s *Server) submitGoal(ctx context.Context, p submitGoalPayload) (any, error) {
-	view, err := s.opts.Goal.Submit(ctx, p.ProjectID, p.Brief)
+	view, err := s.submitted(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	return toGoalDTO(view), nil
+}
+
+func (s *Server) submitted(ctx context.Context, p submitGoalPayload) (goal.GoalView, error) {
+	if p.Issue == "" {
+		return s.opts.Goal.Submit(ctx, p.ProjectID, p.Brief)
+	}
+	return s.opts.Goal.SubmitFromIssue(ctx, p.ProjectID, p.Brief, p.Issue)
 }
 
 func (s *Server) goalMove(move func(*goal.Service, context.Context, string) (goal.GoalView, error)) func(context.Context, goalRef) (any, error) {

@@ -31,6 +31,7 @@ func Goals(t *testing.T, newStore StoreFactory) {
 		"a goal whose plan names a kind and a role not yet proposable still loads":       goalWithUnproposablePlanLoads,
 		"a published research task keeps its record and is saved with its event":         publishedTaskRoundTrip,
 		"a published goal is shipped with no landing and keeps none":                     publishedGoalHasNoLanding,
+		"a goal of a GitHub issue keeps the issue, and its event says it":                issueGoalRoundTrips,
 		"goal history holds only that goal's events, after a cursor, up to a limit":      goalHistoryScopes,
 		"a review receipt keeps its verdict, results, evidence and findings exactly":     reviewReceiptsRoundTrip,
 		"a plain receipt keeps its stored form and id next to a review receipt":          plainReceiptsAreUntouched,
@@ -113,6 +114,30 @@ func (w workFixture) pullGoal(t *testing.T) domain.Goal {
 	goal, _, err := domain.SubmitGoalOnPullRequest(goalID, w.project.ID(), brief, []domain.RootCommit{{Root: w.project.Home().ID(), Commit: root}}, target, sampleAt, nil)
 	require.NoError(t, err)
 	return goal.WithCheckLogs("\nLog of the failed check \"test\": résumé <tag>\n\tat line 3\n")
+}
+
+func issueGoalRoundTrips(t *testing.T, newStore StoreFactory) {
+	store := newStore(t)
+	w := newWork(t)
+	seedProject(t, store, w)
+	goalID, err := domain.ParseGoalID(goalOne)
+	require.NoError(t, err)
+	brief, err := domain.ParseBrief("Login breaks")
+	require.NoError(t, err)
+	root, err := domain.ParseGitHash(sampleCommit)
+	require.NoError(t, err)
+	issue := domain.IssueRef{Repo: "Acme/Web", Number: 7}
+	goal, events := domain.SubmitGoalFromIssue(goalID, w.project.ID(), brief, []domain.RootCommit{{Root: w.project.Home().ID(), Commit: root}}, issue, sampleAt, nil)
+
+	require.NoError(t, store.SaveGoal(t.Context(), goal, events...))
+
+	kept, err := store.GetGoal(t.Context(), goalID)
+	require.NoError(t, err)
+	require.Equal(t, issue, kept.Issue())
+	history, err := store.GoalHistory(t.Context(), goalID, 0, 10)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, issue, history[0].Event.(domain.GoalSubmitted).Issue)
 }
 
 func (w workFixture) leftoverGoals(t *testing.T) []domain.Goal {

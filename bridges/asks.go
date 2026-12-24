@@ -86,7 +86,11 @@ func (p askPlaces) Standing(ctx context.Context, origin domain.AskOrigin) (asks.
 		if err != nil {
 			return asks.Standing{}, err
 		}
-		return asks.Standing{Title: g.Brief().String(), Open: g.HostPlans(), Project: g.ProjectID()}, nil
+		title := g.Brief().String()
+		if !g.Issue().IsZero() {
+			title = g.Issue().Subject(title)
+		}
+		return asks.Standing{Title: title, Open: g.HostPlans(), Project: g.ProjectID()}, nil
 	}
 	return asks.Standing{Open: true}, nil
 }

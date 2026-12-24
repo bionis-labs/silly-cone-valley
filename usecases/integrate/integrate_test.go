@@ -78,6 +78,7 @@ const (
 )
 
 type fakeGit struct {
+	remotes    map[string]string
 	mu         sync.Mutex
 	tips       map[string]domain.Subject
 	known      map[domain.GitHash]domain.Subject
@@ -326,6 +327,10 @@ func (o *fakeObserver) seen() []string {
 	return append([]string(nil), o.events...)
 }
 
+func (g *fakeGit) Remote(_ context.Context, repository domain.Repository) (string, error) {
+	return g.remotes[repository.String()], nil
+}
+
 type fakeLander struct {
 	mu     sync.Mutex
 	reqs   []task.LandRequest
@@ -367,6 +372,7 @@ type rig struct {
 	project  domain.Project
 	taken    []domain.Branch
 	pull     domain.PullTarget
+	issue    domain.IssueRef
 }
 
 func newRig(t *testing.T) *rig {
@@ -390,6 +396,9 @@ func (r *rig) runningGoal(t *testing.T, uid string, tasks ...int) domain.Goal {
 	require.NoError(t, err)
 	id := goalID(uid)
 	goal, events := domain.SubmitGoalAvoiding(id, r.project.ID(), brief, r.rootBases(), at, r.taken)
+	if !r.issue.IsZero() {
+		goal, events = domain.SubmitGoalFromIssue(id, r.project.ID(), brief, r.rootBases(), r.issue, at, r.taken)
+	}
 	if !r.pull.IsZero() {
 		goal, events, err = domain.SubmitGoalOnPullRequest(id, r.project.ID(), brief, r.rootBases(), r.pull, at, r.taken)
 		require.NoError(t, err)

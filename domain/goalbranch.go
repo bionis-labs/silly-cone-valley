@@ -46,8 +46,8 @@ func slugOf(text string) string {
 	return strings.Trim(slug, "-")
 }
 
-func goalBranchOf(id GoalID, brief Brief, taken []Branch) Branch {
-	slug := slugOf(brief.String())
+func goalBranchOf(id GoalID, text string, taken []Branch) Branch {
+	slug := slugOf(text)
 	if slug == "" {
 		return id.Branch()
 	}

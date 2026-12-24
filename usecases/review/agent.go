@@ -175,7 +175,7 @@ func (s *Service) Brief(ctx context.Context, id domain.RunID) (Brief, error) {
 		brief.Changed = append(brief.Changed, task.FileStat{Path: c.Path, Kind: c.Kind, Added: c.LinesAdded, Removed: c.LinesGone})
 	}
 	if req.Task.InGoal() {
-		brief.Goal = req.Goal.Brief().String()
+		brief.Goal = req.Goal.PromptBrief()
 	}
 	if req.Task.InGoal() && req.Task.Kind() != domain.KindResearch {
 		brief.Siblings, brief.Overlaps = s.siblingsOf(ctx, sess, changes)

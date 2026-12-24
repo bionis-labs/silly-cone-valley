@@ -20,6 +20,7 @@ type GoalSubmitted struct {
 	Brief      string
 	RootBases  []RootCommit
 	PullTarget PullTarget
+	Issue      IssueRef
 	At         time.Time
 }
 

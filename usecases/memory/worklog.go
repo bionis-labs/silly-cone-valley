@@ -243,7 +243,7 @@ func (w WorkLog) hostEntries(ctx context.Context) ([]LogEntry, error) {
 		if err != nil {
 			return nil, err
 		}
-		subject := domain.FirstLine(g.Brief)
+		subject := g.Issue.Subject(g.Brief)
 		for _, e := range history {
 			entry := func(text string, at domain.Event) {
 				entries = append(entries, LogEntry{At: at.OccurredAt(), Kind: "goal", Subject: subject, Text: text})

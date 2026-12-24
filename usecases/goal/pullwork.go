@@ -82,7 +82,7 @@ func (s *Service) submitOnPullRequest(ctx context.Context, address, brief string
 	if err := s.pulls.FetchCommit(ctx, root.Repository(), target.Branch(), head.HeadCommit); err != nil {
 		return GoalView{}, refused(err)
 	}
-	return s.submitIn(ctx, project, parsed, target, head.HeadCommit, domain.CheckLogsOf(failed))
+	return s.submitIn(ctx, project, parsed, origin{target: target, head: head.HeadCommit, logs: domain.CheckLogsOf(failed)})
 }
 
 func checkWorkable(head domain.PullHead, ref domain.PullRef) error {
