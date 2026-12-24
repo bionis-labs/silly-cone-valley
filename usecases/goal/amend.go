@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,6 +78,11 @@ func (s *Service) Amend(ctx context.Context, id string, in domain.AmendmentInput
 	}
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
+	release, err := s.holdShip(goalID)
+	if err != nil {
+		return GoalView{}, err
+	}
+	defer release()
 	g, err := s.store.GetGoal(ctx, goalID)
 	if err != nil {
 		return GoalView{}, err
@@ -84,6 +90,9 @@ func (s *Service) Amend(ctx context.Context, id string, in domain.AmendmentInput
 	a, err := s.parseAmendment(ctx, g, in)
 	if err != nil {
 		return GoalView{}, err
+	}
+	if _, waiting := g.Amendment(); waiting {
+		return GoalView{}, &domain.ConflictError{Reason: "an amendment of this goal waits to be decided, so decide it first"}
 	}
 	return s.apply(ctx, g, a, domain.ApprovedByOwner, func(g domain.Goal, ids []domain.TaskID, at time.Time) (domain.Goal, []domain.Event, error) {
 		return g.Amend(a, ids, at)
@@ -97,6 +106,11 @@ func (s *Service) ApproveAmendment(ctx context.Context, id string) (GoalView, er
 	}
 	s.lifecycle.Lock()
 	defer s.lifecycle.Unlock()
+	release, err := s.holdShip(goalID)
+	if err != nil {
+		return GoalView{}, err
+	}
+	defer release()
 	g, err := s.store.GetGoal(ctx, goalID)
 	if err != nil {
 		return GoalView{}, err
@@ -180,6 +194,17 @@ func (s *Service) amendmentVerdict(ctx context.Context, g domain.Goal, a domain.
 	return domain.AmendmentApproval(a.Added(), project.AutoApproval(), floor)
 }
 
+func (s *Service) holdShip(id domain.GoalID) (func(), error) {
+	if s.ships == nil {
+		return func() {}, nil
+	}
+	release, ok := s.ships.HoldShip(id)
+	if !ok {
+		return nil, &domain.ConflictError{Reason: "this goal is being pushed right now, wait for the push to finish and change it after"}
+	}
+	return release, nil
+}
+
 type amendMove func(g domain.Goal, ids []domain.TaskID, at time.Time) (domain.Goal, []domain.Event, error)
 
 func (s *Service) apply(ctx context.Context, g domain.Goal, a domain.Amendment, by domain.Approver, move amendMove) (GoalView, error) {
@@ -256,8 +281,11 @@ func (s *Service) createAmendedTasks(ctx context.Context, g domain.Goal, a domai
 	}
 	ids := make([]domain.TaskID, len(added))
 	for i, item := range added {
-		ids[i] = taskIDFor(g.ID(), g.Plan(), item.Key())
-		idOf[item.Key()] = ids[i]
+		id, err := s.unusedTaskID(ctx, g, item.Key())
+		if err != nil {
+			return nil, err
+		}
+		ids[i], idOf[item.Key()] = id, id
 	}
 	for _, item := range inDependencyOrder(added) {
 		if err := s.createTask(ctx, g, item, item.Review(), idOf); err != nil {
@@ -265,6 +293,22 @@ func (s *Service) createAmendedTasks(ctx context.Context, g domain.Goal, a domai
 		}
 	}
 	return ids, nil
+}
+
+func (s *Service) unusedTaskID(ctx context.Context, g domain.Goal, key domain.PlanKey) (domain.TaskID, error) {
+	id := taskIDFor(g.ID(), g.Plan(), key)
+	for n := 2; ; n++ {
+		left, err := s.store.GetTask(ctx, id)
+		switch {
+		case errors.Is(err, domain.ErrNotFound):
+			return id, nil
+		case err != nil:
+			return "", err
+		case left.State() != domain.TaskStateCancelled:
+			return id, nil
+		}
+		id = taskIDFor(g.ID(), g.Plan(), key+domain.PlanKey("\x00"+strconv.Itoa(n)))
+	}
 }
 
 func inDependencyOrder(items []domain.PlanItem) []domain.PlanItem {

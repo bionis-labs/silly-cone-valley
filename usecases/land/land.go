@@ -140,6 +140,13 @@ func (s *Service) claim(id domain.TaskID) bool {
 	return true
 }
 
+func (s *Service) Hold(id domain.TaskID) (release func(), ok bool) {
+	if !s.claim(id) {
+		return nil, false
+	}
+	return func() { s.release(id) }, true
+}
+
 func (s *Service) release(id domain.TaskID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

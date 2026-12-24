@@ -507,7 +507,7 @@ func (w *wiring) thread() error {
 	if err != nil {
 		return err
 	}
-	b.Comments, b.Recheck = linecomments.New(store, b.Task, b.Work, b.Goal), recheck.New(store, b.Verify, b.Integrate, b.Environment).WithLogger(w.logger)
+	b.Comments, b.Recheck = linecomments.New(store, b.Task, b.Work, b.Goal).WithPushes(b.Land), recheck.New(store, b.Verify, b.Integrate, b.Environment).WithLogger(w.logger)
 	log := memory.WorkLog{Tasks: b.Task, Goals: b.Goal, Histories: store, Rooms: b.Room}
 	vault, err := vaultfs.Open(cfg.VaultDir(), vaultfs.Git{PathEnv: pathOf(cfg.Claude.Env), Scratch: cfg.GitScratchDir(), Now: b.Environment.Now, Logger: w.logger})
 	if err != nil {

@@ -110,10 +110,68 @@ func TestTaskComment_AFinishedTaskOfARunningGoalBecomesOneMoreTaskOfIt(t *testin
 	require.Equal(t, got, h.sendComment(t, commentOn(first, commentedCommit, 1)), "the same send again")
 	page := h.goalDetail(t, running.ID)
 	require.Len(t, page.Tasks, 3)
+	sent, err := domain.ParseTaskID(got.TaskID)
+	require.NoError(t, err)
+	stored, err := h.store.GetTask(t.Context(), sent)
+	require.NoError(t, err)
+	require.Equal(t, domain.ChosenByOwner, stored.Review().By())
 	added := page.Goal.Plan.Items[2]
 	require.Equal(t, got.TaskID, added.TaskID)
 	require.Equal(t, "Answer the comments on Task a", added.Title)
 	require.Len(t, added.Criteria, 1)
 	require.Contains(t, added.Criteria[0], "Return the error")
 	require.Equal(t, []string{"a"}, added.DependsOnKeys)
+}
+
+func TestTaskComment_AGoalReadyToShipRunsAgainAndItsOpenPushCardIsClosed(t *testing.T) {
+	h := startConfirming(t)
+	ready := h.readyGoal(t, h.addProject(t).ID)
+	first := ready.Tasks[0].TaskID
+	subject, err := domain.ParseSubject(commentedCommit, headTree)
+	require.NoError(t, err)
+	h.markTask(t, first, func(s *domain.TaskSnapshot) {
+		s.Delivery, err = domain.NewDelivery([]domain.RootSubject{{Root: "repo", Subject: subject}})
+		require.NoError(t, err)
+	})
+	h.park(t, "ship-1", fmt.Sprintf(`{"type":"goal.ship","payload":{"goal_id":%q}}`, ready.ID))
+
+	got := h.sendComment(t, commentOn(first, commentedCommit, 1))
+
+	require.Equal(t, "goal", got.Outcome)
+	require.Equal(t, "running", h.goalDetail(t, ready.ID).Goal.State)
+	require.Empty(t, h.confirmations(t).Open)
+}
+
+func TestTaskComment_AnOpenApprovalOfTheOldCommitIsClosed(t *testing.T) {
+	h := startConfirming(t)
+	created := h.createTask(t, h.addProject(t).ID)
+	h.markVerified(t, created.ID, commentedCommit)
+	h.park(t, "push-1", fmt.Sprintf(`{"type":"task.approve","payload":{"task_id":%q}}`, created.ID))
+	require.Len(t, h.confirmations(t).Open, 1)
+
+	h.sendComment(t, commentOn(created.ID, commentedCommit, 1))
+
+	require.Empty(t, h.confirmations(t).Open)
+}
+
+func TestTaskComment_AGoalWithAChangeWaitingRefusesAndMakesNoTask(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	running := h.runningGoal(t, h.addProject(t).ID)
+	first := running.Tasks[0].TaskID
+	h.markDone(t, first, commentedCommit)
+	id, err := domain.ParseGoalID(running.ID)
+	require.NoError(t, err)
+	_, err = h.floor.goals.ProposeAmendment(t.Context(), id.String(), domain.AmendmentInput{Reason: "One more step.", Add: []domain.PlanItemInput{{
+		Key: "c", Role: "builder", Size: "S",
+		Contract: domain.ContractInput{Title: "Task c", Objective: "do c", Criteria: []string{"c exists"}},
+		Review:   domain.ReviewChoiceInput{Level: "light", Reason: "A small change."},
+	}}})
+	require.NoError(t, err)
+
+	resp := h.send(t, "task.comment", commentOn(first, commentedCommit, 1))
+
+	require.Equal(t, http.StatusConflict, resp.StatusCode)
+	require.Contains(t, decode[failure](t, resp).Error.Message, "waits to be decided")
+	require.Len(t, h.goalDetail(t, running.ID).Tasks, 2)
 }

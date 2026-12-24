@@ -133,11 +133,12 @@ func (t Task) routeWhenDone(g Goal) (CommentRoute, error) {
 
 type OwnerAsk struct {
 	After    int
+	Commit   string
 	Comments []LineComment
 }
 
 func (t Task) OwnerAsk() OwnerAsk {
-	return OwnerAsk{After: t.ask.After, Comments: slices.Clone(t.ask.Comments)}
+	return OwnerAsk{After: t.ask.After, Commit: t.ask.Commit, Comments: slices.Clone(t.ask.Comments)}
 }
 
 func (t Task) OwnerAskWaits() bool { return len(t.ask.Comments) > 0 && t.attempts == t.ask.After }
@@ -153,7 +154,7 @@ func (t Task) SendBack(commit string, comments []LineComment, at time.Time) (Tas
 		return t, nil, ErrOlderCommit
 	}
 	t.state, t.stalled = TaskStateChangesRequested, ""
-	t.ask = OwnerAsk{After: t.attempts, Comments: slices.Clone(comments)}
+	t.ask = OwnerAsk{After: t.attempts, Commit: commit, Comments: slices.Clone(comments)}
 	return t, []Event{TaskSentBack{TaskScope: TaskScope{TaskID: t.id}, Commit: commit, Comments: slices.Clone(comments), At: at}}, nil
 }
 

@@ -36,5 +36,18 @@ func (s *Server) commentTask(ctx context.Context, p taskCommentPayload) (any, er
 	if err != nil {
 		return nil, err
 	}
+	s.shutStaleApprovals(ctx, p.TaskID, sent)
 	return commentedDTO{Outcome: string(sent.Outcome), TaskID: sent.TaskID.String(), GoalID: sent.GoalID.String()}, nil
+}
+
+const approvalOutdated = "you sent comments on this work, so this approval was closed"
+
+func (s *Server) shutStaleApprovals(ctx context.Context, commented string, sent linecomments.Result) {
+	err := s.opts.Confirmations.Shut(ctx, func(c domain.Confirmation) bool {
+		goalID, taskID := confirmationTarget(c)
+		return taskID == commented || sent.Outcome == domain.CommentsToGoal && goalID == sent.GoalID.String()
+	}, approvalOutdated)
+	if err != nil {
+		s.opts.Logger.Warn("httpapi: an approval could not be closed after comments were sent", "task", commented, "error", err)
+	}
 }

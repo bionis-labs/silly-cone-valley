@@ -48,6 +48,6 @@ func (s *Service) viewWithSince(ctx context.Context, t domain.Task) (TaskView, e
 			return TaskView{}, err
 		}
 	}
-	view.CommentsTo = commentsTo(t, goal)
+	view.CommentsTo = s.commentsTo(t, goal)
 	return view, nil
 }

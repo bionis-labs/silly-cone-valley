@@ -185,6 +185,17 @@ func (s *Service) loop() {
 	}
 }
 
+func (s *Service) Merged(address string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, pull := range s.known {
+		if pull.Address == address {
+			return pull.State == domain.PullMerged
+		}
+	}
+	return false
+}
+
 func (s *Service) Poll(ctx context.Context) error {
 	settings, err := s.Settings(ctx)
 	if err != nil {

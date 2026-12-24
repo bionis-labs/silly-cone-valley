@@ -68,3 +68,18 @@ func TestSendBack_AnotherCommitIsRefusedAndNothingStarts(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrOlderCommit)
 	require.Equal(t, 1, r.runs.startCount())
 }
+
+func TestSendBack_ABuilderWhoCannotStartKeepsTheWorkVerifiedAndSaysWhy(t *testing.T) {
+	r := newRig(t)
+	verified := r.verifiedTask(t)
+	builder, err := r.store.Get(t.Context(), verified.Persona())
+	require.NoError(t, err)
+	gone, events := builder.GoHome(at)
+	require.NoError(t, r.store.Save(t.Context(), gone, events...))
+
+	err = r.svc.SendBack(t.Context(), verified.ID(), commitB, ownersComment)
+
+	require.ErrorIs(t, err, domain.ErrConflict)
+	require.ErrorContains(t, err, "is not on the floor")
+	require.Equal(t, domain.TaskStateVerified, r.stored(t, verified.ID()).State())
+}

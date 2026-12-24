@@ -31,6 +31,9 @@ func TestLineCommentsWalk_AVerifiedTaskComesBackWithTheCommentsInItsPromptAndIsA
 	again := w.state(t)
 	var prompt string
 	eventually.Until(t, func() bool {
+		if _, err := w.b.Run.Detail(t.Context(), again.Run, 0, 1); err != nil {
+			return false
+		}
 		texts, _ := w.runTexts(t, again.Run)
 		prompt = strings.Join(texts, "\n")
 		return strings.Contains(prompt, "The owner read your change and wrote these comments.")

@@ -20,6 +20,7 @@ type Environment interface {
 }
 
 type Service struct {
+	pulls       PullStates
 	repo        Repository
 	git         Repositories
 	identity    RepositoryIdentity
@@ -706,7 +707,7 @@ func (s *Service) read(ctx context.Context) (BoardView, Snapshot, error) {
 	}
 	for _, t := range snap.Tasks {
 		taskView := ViewOfTask(t)
-		taskView.CommentsTo = commentsTo(t, goals[t.GoalID()])
+		taskView.CommentsTo = s.commentsTo(t, goals[t.GoalID()])
 		taskView.StateSince = snap.StateSince[t.ID()]
 		view.Tasks = append(view.Tasks, taskView)
 	}
@@ -763,6 +764,11 @@ func ViewsOfReceipts(ctx context.Context, repo Repository, t domain.Task) ([]Rec
 }
 
 var ErrNothingSubmitted = errors.New("task: nothing has been submitted")
+
+func (s *Service) WithPullStates(pulls PullStates) *Service {
+	s.pulls = pulls
+	return s
+}
 
 func (s *Service) Review(ctx context.Context, id string) (ReviewView, error) {
 	taskID, err := domain.ParseTaskID(id)
@@ -891,6 +897,13 @@ func DiffInRoot(text string, root domain.RootID) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {
 		switch {
+		case strings.HasPrefix(line, `diff --git "a/`):
+			line = strings.Replace(line, `"a/`, `"a/`+prefix, 1)
+			lines[i] = strings.Replace(line, `" "b/`, `" "b/`+prefix, 1)
+		case strings.HasPrefix(line, `--- "a/`):
+			lines[i] = `--- "a/` + prefix + strings.TrimPrefix(line, `--- "a/`)
+		case strings.HasPrefix(line, `+++ "b/`):
+			lines[i] = `+++ "b/` + prefix + strings.TrimPrefix(line, `+++ "b/`)
 		case strings.HasPrefix(line, "diff --git a/"):
 			rest := strings.TrimPrefix(line, "diff --git a/")
 			if at := strings.LastIndex(rest, " b/"); at >= 0 {

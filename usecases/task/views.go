@@ -1,6 +1,7 @@
 package task
 
 import (
+	"slices"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -352,10 +353,24 @@ func viewOfReview(review domain.Review) *ReviewReceiptView {
 	return view
 }
 
-func commentsTo(t domain.Task, g domain.Goal) string {
+type PullStates interface {
+	Merged(address string) bool
+}
+
+func (s *Service) commentsTo(t domain.Task, g domain.Goal) string {
 	route, err := t.CommentsRoute(g)
-	if err != nil {
+	if err != nil || route == domain.CommentsToPullRequest && s.allMerged(t, g) {
 		return ""
 	}
 	return string(route)
+}
+
+func (s *Service) allMerged(t domain.Task, g domain.Goal) bool {
+	landings := t.Landings()
+	if t.InGoal() {
+		landings = g.Landings()
+	}
+	return s.pulls != nil && !slices.ContainsFunc(landings, func(l domain.RootLanding) bool {
+		return l.Landing.PullRequest() != "" && !s.pulls.Merged(l.Landing.PullRequest())
+	})
 }

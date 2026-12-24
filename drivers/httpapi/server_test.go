@@ -39,6 +39,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/footprint"
 	"github.com/bionis-labs/silly-cone-valley/usecases/idempotency"
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
+	"github.com/bionis-labs/silly-cone-valley/usecases/land"
 	"github.com/bionis-labs/silly-cone-valley/usecases/linecomments"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
@@ -229,7 +230,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	opts.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return unfiltered(ctx) }, domain.StandupOff, clock.Now)
 	unfiltered = httpapi.UnfilteredNeedsOf(opts)
 	opts.Search = chatsearch.New(store)
-	opts.Comments = linecomments.New(store, taskSvc, workSvc, stubs.goals)
+	opts.Comments = linecomments.New(store, taskSvc, workSvc, stubs.goals).WithPushes(land.New(store, nil, stubEnv{}))
 	go func() { done <- httpapi.Serve(ctx, ln, opts) }()
 	t.Cleanup(func() {
 		cancel()

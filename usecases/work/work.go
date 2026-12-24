@@ -268,16 +268,16 @@ func startable(t domain.Task, project domain.Project) error {
 
 func takesNewWork(persona domain.Persona) error {
 	if persona.Dismissed() {
-		return fmt.Errorf("%w: %s is not on the floor. Hire them back first.", domain.ErrConflict, persona.Name())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s is not on the floor. Hire them back first.", persona.Name())}
 	}
 	if persona.GoingHome() {
-		return fmt.Errorf("%w: %s goes home when they finish, so they take no new task. Keep them on the floor to give them one", domain.ErrConflict, persona.Name())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s goes home when they finish, so they take no new task. Keep them on the floor to give them one", persona.Name())}
 	}
 	if _, waits := persona.HostSwap(); waits {
-		return fmt.Errorf("%w: %s becomes the host when they finish, so they take no new task. Cancel the swap to give them one", domain.ErrConflict, persona.Name())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s becomes the host when they finish, so they take no new task. Cancel the swap to give them one", persona.Name())}
 	}
 	if role, waits := persona.RoleChange(); waits {
-		return fmt.Errorf("%w: %s becomes %s when they finish, so they take no new task. Cancel the change to give them one", domain.ErrConflict, persona.Name(), role.Indefinite())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s becomes %s when they finish, so they take no new task. Cancel the change to give them one", persona.Name(), role.Indefinite())}
 	}
 	return nil
 }
@@ -844,6 +844,17 @@ func (s *Service) triesAgain(t domain.Task) bool {
 }
 
 func (s *Service) SendBack(ctx context.Context, id domain.TaskID, commit string, comments []domain.LineComment) error {
+	current, err := s.store.GetTask(ctx, id)
+	if err != nil {
+		return err
+	}
+	builder, err := s.store.Get(ctx, current.Persona())
+	if err != nil {
+		return err
+	}
+	if err := takesNewWork(builder); err != nil {
+		return err
+	}
 	sent, err := s.store.UpdateTask(ctx, id, func(t domain.Task) (domain.Task, []domain.Event, error) {
 		return t.SendBack(commit, comments, s.env.Now())
 	})

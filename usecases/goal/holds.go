@@ -311,5 +311,10 @@ func (s *Service) fireAmendmentHold(ctx context.Context, id domain.GoalID) error
 	if _, waiting := g.Amendment(); !waiting || !g.Held() || now.Before(g.HeldUntil()) {
 		return nil
 	}
+	release, err := s.holdShip(id)
+	if err != nil {
+		return err
+	}
+	defer release()
 	return s.approveHeldAmendment(ctx, g, now)
 }

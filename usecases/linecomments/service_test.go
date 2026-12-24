@@ -1,7 +1,9 @@
 package linecomments_test
 
 import (
+	"cmp"
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -24,6 +26,7 @@ type world struct {
 	task      domain.Task
 	board     task.Snapshot
 	diff      string
+	commit    string
 	submitted []string
 }
 
@@ -34,8 +37,14 @@ func (w *world) GetGoal(context.Context, domain.GoalID) (domain.Goal, error) {
 func (w *world) Board(context.Context) (task.Snapshot, error) { return w.board, nil }
 
 func (w *world) Review(context.Context, string) (task.ReviewView, error) {
-	return task.ReviewView{Commit: handedIn, Text: w.diff, Truncated: true}, nil
+	return task.ReviewView{Commit: cmp.Or(w.commit, handedIn), Text: w.diff, Truncated: true}, nil
 }
+
+func (w *world) SetReview(context.Context, task.SetReviewInput) (task.TaskView, error) {
+	return task.TaskView{}, nil
+}
+
+func (w *world) Hold(domain.TaskID) (func(), bool) { return func() {}, true }
 
 func (w *world) SendBack(context.Context, domain.TaskID, string, []domain.LineComment) error {
 	return nil
@@ -58,7 +67,7 @@ func (g goals) SubmitOnPullRequest(_ context.Context, address, brief string) (go
 	require.NoError(g.t, err)
 	base, err := domain.ParseGitHash(handedIn)
 	require.NoError(g.t, err)
-	opened, err := domain.RestoreGoal(domain.GoalSnapshot{ID: id, ProjectID: project, Brief: brief, PullAddress: address, PullBranch: "feature", PullRoot: "repo", State: domain.GoalStatePlanning, RootBases: []domain.RootCommit{{Root: "repo", Commit: base}}})
+	opened, err := domain.RestoreGoal(domain.GoalSnapshot{ID: id, ProjectID: project, Brief: brief, PullAddress: address, PullBranch: "feature", PullRoot: domain.RootID(rootOf(address)), State: domain.GoalStatePlanning, RootBases: []domain.RootCommit{{Root: "repo", Commit: base}, {Root: "web", Commit: base}}})
 	require.NoError(g.t, err)
 	g.w.board.Goals = append(g.w.board.Goals, opened)
 	return goal.GoalView{ID: goalID}, nil
@@ -90,7 +99,7 @@ func finished(t *testing.T) domain.Task {
 func newWorld(t *testing.T) (*world, *linecomments.Service) {
 	t.Helper()
 	w := &world{task: finished(t), diff: "--- a/x.go\n+++ b/x.go\n@@ -1 +1 @@\n-old\n+new\n"}
-	return w, linecomments.New(w, w, w, goals{w, t})
+	return w, linecomments.New(w, w, w, goals{w, t}).WithPushes(w)
 }
 
 func comment(line int, side, quote string) linecomments.Input {
@@ -129,4 +138,68 @@ func TestSend_ALineTheDiffDoesNotShowOrShowsOtherwiseIsRefused(t *testing.T) {
 		require.ErrorContains(t, err, c.want, name)
 		require.Empty(t, w.submitted, name)
 	}
+}
+
+func withTwoRepositories(t *testing.T, w *world, otherPull string) {
+	t.Helper()
+	snap := w.task.Snapshot()
+	subject := snap.Delivery.Roots()[0].Subject
+	var err error
+	snap.Delivery, err = domain.NewDelivery([]domain.RootSubject{{Root: "repo", Subject: subject}, {Root: "web", Subject: subject}})
+	require.NoError(t, err)
+	snap.Pin = domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: subject.Commit()}, {Root: "web", Commit: subject.Commit()}})
+	if otherPull != "" {
+		landing, err := domain.ParseLanding(snap.ID.Branch(), true, otherPull, "")
+		require.NoError(t, err)
+		snap.Landings = append(snap.Landings, domain.RootLanding{Root: "web", Landing: landing})
+	}
+	w.task, err = domain.RestoreTask(snap)
+	require.NoError(t, err)
+	w.diff = "--- a/repo/x.go\n+++ b/repo/x.go\n@@ -0,0 +1 @@\n+one\n--- a/web/x.go\n+++ b/web/x.go\n@@ -0,0 +1 @@\n+two\n"
+}
+
+func onBoth(w *world, paths ...string) linecomments.Input {
+	in := linecomments.Input{TaskID: taskID, Commit: w.task.Submitted().Commit().String()}
+	for _, path := range paths {
+		quote := "one"
+		if strings.HasPrefix(path, "web/") {
+			quote = "two"
+		}
+		in.Comments = append(in.Comments, domain.LineComment{Path: path, Side: "new", Line: 1, Quote: quote, Text: "Keep it"})
+	}
+	return in
+}
+
+func TestSend_WithSeveralRepositoriesTheRootOfTheFileNamesThePullRequest(t *testing.T) {
+	const webPull = "https://github.com/o/web/pull/2"
+	for name, c := range map[string]struct {
+		otherPull string
+		paths     []string
+		want      string
+	}{
+		"one with a pull request":    {webPull, []string{"web/x.go"}, ""},
+		"one without":                {"", []string{"web/x.go"}, "there is no pull request for \"web/x.go\" line 1"},
+		"two pull requests together": {webPull, []string{"repo/x.go", "web/x.go"}, "these comments are on two pull requests"},
+	} {
+		w, svc := newWorld(t)
+		withTwoRepositories(t, w, c.otherPull)
+		w.commit = w.task.Submitted().Commit().String()
+
+		_, err := svc.Send(t.Context(), onBoth(w, c.paths...))
+
+		if c.want == "" {
+			require.NoError(t, err, name)
+			require.Equal(t, webPull, w.board.Goals[0].PullTarget().Address(), name)
+			continue
+		}
+		require.ErrorContains(t, err, c.want, name)
+		require.Empty(t, w.submitted, name)
+	}
+}
+
+func rootOf(address string) string {
+	if strings.Contains(address, "/o/web/") {
+		return "web"
+	}
+	return "repo"
 }

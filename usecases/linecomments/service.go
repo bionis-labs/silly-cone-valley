@@ -21,8 +21,13 @@ type Store interface {
 	Board(ctx context.Context) (task.Snapshot, error)
 }
 
-type Diffs interface {
+type Tasks interface {
 	Review(ctx context.Context, id string) (task.ReviewView, error)
+	SetReview(ctx context.Context, in task.SetReviewInput) (task.TaskView, error)
+}
+
+type Pushes interface {
+	Hold(id domain.TaskID) (release func(), ok bool)
 }
 
 type Builder interface {
@@ -36,14 +41,20 @@ type Goals interface {
 
 type Service struct {
 	store   Store
-	diffs   Diffs
+	tasks   Tasks
 	builder Builder
 	goals   Goals
+	pushes  Pushes
 	mu      sync.Mutex
 }
 
-func New(store Store, diffs Diffs, builder Builder, goals Goals) *Service {
-	return &Service{store: store, diffs: diffs, builder: builder, goals: goals}
+func New(store Store, tasks Tasks, builder Builder, goals Goals) *Service {
+	return &Service{store: store, tasks: tasks, builder: builder, goals: goals}
+}
+
+func (s *Service) WithPushes(pushes Pushes) *Service {
+	s.pushes = pushes
+	return s
 }
 
 type Input struct {
@@ -111,16 +122,33 @@ func (s *Service) Send(ctx context.Context, in Input) (Result, error) {
 	case domain.CommentsToPullRequest:
 		return s.onPullRequest(ctx, req)
 	}
+	release, err := s.holdPush(id)
+	if err != nil {
+		return Result{}, err
+	}
+	defer release()
 	if err := s.builder.SendBack(ctx, id, req.commit, comments); err != nil {
 		return Result{}, err
 	}
 	return Result{Outcome: domain.CommentsToTask, TaskID: id}, nil
 }
 
+func (s *Service) holdPush(id domain.TaskID) (func(), error) {
+	if s.pushes == nil {
+		return func() {}, nil
+	}
+	release, ok := s.pushes.Hold(id)
+	if !ok {
+		return nil, &domain.ConflictError{Reason: "this work is being pushed right now, so wait for the push to finish"}
+	}
+	return release, nil
+}
+
 func alreadyOnTask(req sending) bool {
 	switch req.task.State() {
 	case domain.TaskStateChangesRequested, domain.TaskStateActive, domain.TaskStateReady:
-		return req.commit == req.task.Submitted().Commit().String() && slices.Equal(req.task.OwnerAsk().Comments, req.comments)
+		ask := req.task.OwnerAsk()
+		return req.commit == ask.Commit && slices.Equal(ask.Comments, req.comments)
 	}
 	return false
 }
@@ -151,7 +179,7 @@ func (s *Service) alreadyInGoal(ctx context.Context, req sending) (domain.TaskID
 }
 
 func (s *Service) checkLines(ctx context.Context, req sending) error {
-	view, err := s.diffs.Review(ctx, req.task.ID().String())
+	view, err := s.tasks.Review(ctx, req.task.ID().String())
 	if err != nil {
 		return err
 	}
@@ -207,6 +235,9 @@ func (s *Service) addToGoal(ctx context.Context, req sending, key domain.PlanKey
 	added, found := amended.TaskOf(key)
 	if !found {
 		return Result{}, fmt.Errorf("linecomments: the goal %s has no task for the comments", view.ID)
+	}
+	if _, err := s.tasks.SetReview(ctx, task.SetReviewInput{TaskID: added.String(), Level: level.String(), Reason: reviewReason}); err != nil {
+		return Result{}, err
 	}
 	return Result{Outcome: domain.CommentsToGoal, TaskID: added, GoalID: req.goal.ID()}, nil
 }

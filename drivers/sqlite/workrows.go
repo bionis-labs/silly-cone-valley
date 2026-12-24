@@ -111,13 +111,14 @@ func (r taskRow) restore() (domain.Task, error) {
 		if err := json.Unmarshal([]byte(r.ownerComments), &ask); err != nil {
 			return domain.Task{}, err
 		}
-		s.Ask = domain.OwnerAsk{After: ask.After, Comments: lineComments(ask.Comments)}
+		s.Ask = domain.OwnerAsk{After: ask.After, Commit: ask.Commit, Comments: lineComments(ask.Comments)}
 	}
 	return domain.RestoreTask(s)
 }
 
 type ownerAskPayload struct {
 	After    int                  `json:"after"`
+	Commit   string               `json:"commit"`
 	Comments []lineCommentPayload `json:"comments"`
 }
 
@@ -133,7 +134,7 @@ func ownerAskColumn(ask domain.OwnerAsk) (string, error) {
 	if len(ask.Comments) == 0 {
 		return "", nil
 	}
-	data, err := json.Marshal(ownerAskPayload{After: ask.After, Comments: lineCommentPayloads(ask.Comments)})
+	data, err := json.Marshal(ownerAskPayload{After: ask.After, Commit: ask.Commit, Comments: lineCommentPayloads(ask.Comments)})
 	return string(data), err
 }
 

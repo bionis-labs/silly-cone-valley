@@ -488,8 +488,8 @@ func (t Task) SubmitDelivery(run RunID, delivery Delivery, entries []ChecklistEn
 	if !delivery.covers(t.pin) {
 		return t, nil, invalid("delivery", "must name the roots the task started with, in their order")
 	}
-	if len(t.ask.Comments) > 0 && slices.EqualFunc(delivery.roots, t.delivery.roots, func(a, b RootSubject) bool { return a.Subject == b.Subject }) {
-		return t, nil, conflict("nothing new is committed since your last hand-in, so commit a change that answers the owner's comments first")
+	if len(t.ask.Comments) > 0 && delivery.Subject().Commit().String() == t.ask.Commit {
+		return t, nil, conflict("nothing new is committed since the change the owner commented on, so commit a change that answers the comments first")
 	}
 	checklist, err := ParseChecklist(t.contract.criteria, entries)
 	if err != nil {
