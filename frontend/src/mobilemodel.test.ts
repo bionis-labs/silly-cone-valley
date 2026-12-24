@@ -149,3 +149,8 @@ test("the phone reads the search screen and a talk screen opened at a message", 
   assert.deepEqual(parseRoute("#/talk/dinesh?at=12"), { screen: "talk", persona: "dinesh", part: null, item: "12" });
   assert.deepEqual(parseRoute("#/talk/dinesh"), { screen: "talk", persona: "dinesh", part: null, item: null });
 });
+
+test("a talk route that opens at a message is kept for someone who is not on the floor", () => {
+  const route = parseRoute("#/talk/gone?at=12");
+  assert.deepEqual(resolveRoute(route, new Set(["dinesh"])), route);
+});

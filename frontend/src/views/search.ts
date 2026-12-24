@@ -1,5 +1,5 @@
 import { fetchChatSearch } from "../api.ts";
-import { ageAgo, createSearcher, SEARCH_DELAY_MS, whoSaid, type ChatHit, type SearchState } from "../chatsearchmodel.ts";
+import { ageAgo, createSearcher, SEARCH_DELAY_MS, whoSaid, type Asked, type ChatHit, type SearchState } from "../chatsearchmodel.ts";
 import { bust, personaBust } from "../bust.ts";
 import { announce, fillSelect, h, keepFocus } from "../dom.ts";
 import { fullDateTime } from "../format.ts";
@@ -15,15 +15,28 @@ export type SearchPanelOptions = {
   hitHref: (hit: ChatHit) => string;
 };
 
+const remembered = new WeakMap<Store, Asked & { scroll: number }>();
+
+export function lastSearchHref(store: Store): string {
+  const last = remembered.get(store);
+  return hrefOf.search(last?.q, last?.persona);
+}
+
+function keptFor(store: Store, q: string, persona: string) {
+  const last = remembered.get(store);
+  if (last === undefined || last.q.trim() !== q.trim() || last.persona !== persona) return undefined;
+  return last.state.phase === "results" || last.state.phase === "none" ? last : undefined;
+}
+
 export function createSearchPanel(store: Store, options: SearchPanelOptions) {
-  const field = h("input", { id: "chat-search-words", type: "search", name: "q", autocomplete: "off", placeholder: "Words from a message" });
+  const field = h("input", { id: "chat-search-words", type: "search", name: "q", dir: "auto", autocomplete: "off", placeholder: "Words from a message" });
   const person = h("select", { id: "chat-search-person" });
   field.value = options.q;
   let chosen = options.persona;
   const form = h(
     "form",
     { class: "records-filters search-filters", role: "search", "aria-label": "Search chats" },
-    h("div", { class: "filter filter-search" }, h("label", { class: "field-label", for: "chat-search-words" }, "Search"), field),
+    h("div", { class: "filter filter-search" }, h("label", { class: "field-label", for: "chat-search-words" }, "Words"), field),
     h("div", { class: "filter" }, h("label", { class: "field-label", for: "chat-search-person" }, "Person"), person),
   );
   const count = h("p", { class: "row-meta search-count", role: "status" });
@@ -40,11 +53,23 @@ export function createSearchPanel(store: Store, options: SearchPanelOptions) {
   let shownRows = "";
   let shownFailure = "";
   let shownPhase = "";
-  const searcher = createSearcher(fetchChatSearch, (state) => {
-    if (!closed) paint(state);
-  });
+  const kept = keptFor(store, options.q, options.persona);
+  const searcher = createSearcher(
+    fetchChatSearch,
+    (state) => {
+      if (closed) return;
+      if (!state.busy) remembered.set(store, { ...searcher.asked, scroll: 0 });
+      paint(state);
+    },
+    kept && { q: kept.q, persona: kept.persona, state: { ...kept.state, busy: false } },
+  );
 
   const faceOf = (hit: ChatHit) => (hit.role === "owner" ? bust(store.ownerLook ?? showPack.youLook, "sm", "idle") : personaBust(store.everyone.find((persona) => persona.id === hit.persona) ?? { id: hit.persona }, "sm", "idle"));
+
+  const keepScroll = () => {
+    const last = remembered.get(store);
+    if (last !== undefined) last.scroll = window.scrollY;
+  };
 
   const rowOf = (hit: ChatHit): HTMLElement =>
     h(
@@ -52,11 +77,11 @@ export function createSearchPanel(store: Store, options: SearchPanelOptions) {
       {},
       h(
         "a",
-        { class: "search-row", href: options.hitHref(hit) },
+        { class: "search-row", href: options.hitHref(hit), onclick: keepScroll },
         h("span", { class: "search-face", "aria-hidden": "true" }, faceOf(hit)),
         h("span", { class: "search-who" }, whoSaid(hit, (id) => store.nameOf(id))),
         h("time", { class: "row-meta", datetime: hit.at, title: fullDateTime(hit.at) }, ageAgo(hit.at, store.now())),
-        h("span", { class: "search-said" }, ...hit.snippet.map((part) => (part.match ? h("mark", {}, part.text) : part.text))),
+        h("span", { class: "search-said", dir: "auto" }, ...hit.snippet.map((part) => (part.match ? h("mark", {}, part.text) : part.text))),
       ),
     );
 
@@ -74,14 +99,19 @@ export function createSearchPanel(store: Store, options: SearchPanelOptions) {
     }
     list.hidden = phase !== "results";
     count.textContent = phase !== "results" ? "" : next !== "" ? `${results.length}+ results` : results.length === 1 ? "1 result" : `${results.length} results`;
-    more.hidden = phase !== "results" || next === "" || failure !== "";
+    const hideMore = phase !== "results" || next === "" || failure !== "";
+    const losesFocus = hideMore && phase === "results" && document.activeElement === more;
+    const shownCount = list.children.length;
+    more.hidden = hideMore;
     if (state.busy) more.setAttribute("aria-disabled", "true");
     else more.removeAttribute("aria-disabled");
     const rows = phase === "results" ? results : [];
     const key = JSON.stringify([rows.map((hit) => [hit.seq, hit.snippet, store.nameOf(hit.persona), ageAgo(hit.at, store.now())]), store.ownerLook]);
-    if (key === shownRows) return;
-    shownRows = key;
-    keepFocus(list, () => list.replaceChildren(...rows.map(rowOf)));
+    if (key !== shownRows) {
+      shownRows = key;
+      keepFocus(list, () => list.replaceChildren(...rows.map(rowOf)));
+    }
+    if (losesFocus) (failure === "" ? list.children[shownCount]?.querySelector<HTMLElement>("a") : retry)?.focus();
   }
 
   function render() {
@@ -90,20 +120,21 @@ export function createSearchPanel(store: Store, options: SearchPanelOptions) {
     paint(searcher.state);
   }
 
-  function want() {
+  function ask() {
     window.clearTimeout(timer);
-    searcher.want(field.value, chosen);
     replaceHash(hrefOf.search(field.value, chosen));
-  }
-
-  function askNow() {
-    want();
     searcher.ask();
   }
 
+  function askNow() {
+    searcher.want(field.value, chosen);
+    ask();
+  }
+
   field.addEventListener("input", () => {
-    want();
-    timer = window.setTimeout(() => searcher.ask(), SEARCH_DELAY_MS);
+    if (!searcher.want(field.value, chosen)) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(ask, SEARCH_DELAY_MS);
   });
   person.addEventListener("change", () => {
     chosen = person.value;
@@ -120,8 +151,9 @@ export function createSearchPanel(store: Store, options: SearchPanelOptions) {
   more.addEventListener("click", () => searcher.more());
 
   searcher.want(options.q, chosen);
-  searcher.ask();
+  if (kept === undefined) searcher.ask();
   render();
+  if (kept !== undefined) window.setTimeout(() => window.scrollTo(0, kept.scroll), 0);
 
   return {
     nodes: [form, count, failed, looking, idle, nothing, list, more],

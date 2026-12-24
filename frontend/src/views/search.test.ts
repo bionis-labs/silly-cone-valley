@@ -17,10 +17,9 @@ const location = () => (globalThis as unknown as { window: { location: { hash: s
 
 type Answer = { status: number; body: unknown };
 
-function open(answers: (query: URLSearchParams) => Answer, q = "", persona = "") {
+function open(answers: (query: URLSearchParams) => Answer, q = "", persona = "", store = new Store()) {
   addresses.length = 0;
   page.reset({ "/api/v1/snapshot/chat-search": () => answers(new URL(page.calls.at(-1)!.path, "http://engine").searchParams) });
-  const store = new Store();
   store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
   const host = new TestElement("main", page.fake);
   const stop = mountSearch(host as unknown as HTMLElement, store, q, persona);
@@ -121,4 +120,62 @@ test("the phone screen opens results in the talk screen and takes the query from
   screen.stop();
   location().hash = "#/search";
   assert.notEqual(createMobileSearch(store).focus, undefined);
+});
+
+const two = (query: URLSearchParams) => ({ status: 200, body: query.get("before") === null ? { results: [hit(12, "a")], next: "12" } : { results: [hit(3, "b"), hit(2, "c")] } });
+
+test("the address is written with the request, after the pause, and a trailing space asks nothing", async () => {
+  const t = open(two);
+  t.type("alpha");
+  assert.deepEqual(addresses, []);
+  await page.settle();
+  t.type("alpha ");
+  await page.settle();
+  assert.deepEqual(asked(), ["/api/v1/snapshot/chat-search?q=alpha"]);
+  assert.deepEqual(addresses, ["#/search?q=alpha"]);
+  assert.equal(t.field.getAttribute("dir"), "auto");
+  assert.equal(t.rows()[0]!.find("span").find((node) => node.className === "search-said")!.getAttribute("dir"), "auto");
+  t.stop();
+});
+
+test("the count and Show more stay while new words are being asked", async () => {
+  const t = open(two, "alpha");
+  await page.settle();
+  page.gate = new Promise<void>(() => {});
+  page.gatePath = "/api/v1/snapshot/chat-search";
+  t.type("alphabet");
+  await page.settle();
+  assert.ok(t.host.textContent.includes("1+ results"), t.host.textContent);
+  assert.equal(t.button("Show more").hidden, false);
+  t.stop();
+});
+
+test("Show more moves the focus to the first new row when the button is about to hide", async () => {
+  const t = open(two, "alpha");
+  await page.settle();
+  t.button("Show more").focus();
+  t.button("Show more").click();
+  await page.settle();
+  assert.equal(page.fake.activeElement, t.rows()[1]);
+  t.stop();
+});
+
+test("coming back with the same words paints the loaded pages at once and restores the scroll", async () => {
+  const store = new Store();
+  const first = open(two, "alpha", "", store);
+  await page.settle();
+  first.button("Show more").click();
+  await page.settle();
+  const view = window as unknown as { scrollY: number; scrollTo: (x: number, y: number) => void };
+  view.scrollY = 640;
+  first.rows()[2]!.fire("click");
+  first.stop();
+  const scrolled: number[] = [];
+  view.scrollTo = (_x, y) => void scrolled.push(y);
+  const back = open(two, "alpha", "", store);
+  assert.equal(back.rows().length, 3);
+  await page.settle();
+  assert.deepEqual(asked(), []);
+  assert.deepEqual(scrolled, [640]);
+  back.stop();
 });

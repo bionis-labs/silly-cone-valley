@@ -91,7 +91,7 @@ export function routeHref(screen: MobileScreen, persona = "", part: WorkPart = "
   return screen === "inbox" ? "#/inbox" : screen === "more" ? "#/more" : "#/floor";
 }
 
-export const resolveRoute = (route: MobileRoute, known: ReadonlySet<string> | null): MobileRoute => ((route.screen === "talk" || route.screen === "person") && known !== null && !known.has(route.persona ?? "") ? floorRoute : route);
+export const resolveRoute = (route: MobileRoute, known: ReadonlySet<string> | null): MobileRoute => ((route.screen === "person" || (route.screen === "talk" && route.item === null)) && known !== null && !known.has(route.persona ?? "") ? floorRoute : route);
 
 export const rowsOf = (view: FloorView): PersonRow[] =>
   tilesOf(view).map((tile) => ({ id: tile.id, name: tile.name, look: tile.look, state: tile.state, word: tile.word, line: tile.line, needsYou: tile.state === "needs_you", href: routeHref("talk", tile.id) }));

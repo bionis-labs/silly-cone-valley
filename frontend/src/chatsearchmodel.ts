@@ -31,11 +31,13 @@ export function ageAgo(at: string, nowMs: number, locale?: string): string {
   return new Intl.RelativeTimeFormat(locale, { numeric: "always" }).format(-Math.floor(seconds / size), unit);
 }
 
-export function createSearcher(load: ChatLoader, changed: (state: SearchState) => void) {
+export type Asked = { q: string; persona: string; state: SearchState };
+
+export function createSearcher(load: ChatLoader, changed: (state: SearchState) => void, from?: Asked) {
   const idle: SearchState = { phase: "idle", results: [], next: "", failure: "", busy: false };
-  let state = idle;
-  let q = "";
-  let persona = "";
+  let state = from?.state ?? idle;
+  let q = from?.q ?? "";
+  let persona = from?.persona ?? "";
   let generation = 0;
   let pending: "first" | "more" | null = null;
   let running = false;
@@ -70,13 +72,17 @@ export function createSearcher(load: ChatLoader, changed: (state: SearchState) =
     get state() {
       return state;
     },
-    want(nextQ: string, nextPersona: string) {
-      if (nextQ.trim() === q.trim() && nextPersona === persona) return;
+    get asked(): Asked {
+      return { q, persona, state };
+    },
+    want(nextQ: string, nextPersona: string): boolean {
+      if (nextQ.trim() === q.trim() && nextPersona === persona) return false;
       q = nextQ;
       persona = nextPersona;
       generation += 1;
       pending = null;
-      show(q.trim() === "" ? idle : { phase: state.phase === "results" ? "results" : "looking", next: "", failure: "", busy: true });
+      show(q.trim() === "" ? idle : { phase: state.phase === "results" ? "results" : "looking", failure: "", busy: true });
+      return true;
     },
     ask() {
       if (q.trim() === "") return;

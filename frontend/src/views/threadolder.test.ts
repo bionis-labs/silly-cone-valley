@@ -6,6 +6,7 @@ import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { showOlderLabel } from "../threadmodel.ts";
+import { createMobileTalk } from "./mobiletalk.ts";
 import { mountPersona } from "./persona.ts";
 
 const page = installPage();
@@ -232,4 +233,185 @@ test("opening at a message that is gone reads to the start and says so", async (
   assert.equal(server.asked.length, 2);
   assert.ok(host.textContent.includes("That message is not in this chat any more."));
   stop();
+});
+
+const commands = () => ({ status: 200, body: {} });
+
+function openOnPhone(server: Server, at: number) {
+  serve(server);
+  page.answers["/api/v1/commands"] = commands;
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  const screen = createMobileTalk(store, "dinesh", at);
+  screen.render();
+  const host = screen.node as unknown as TestElement;
+  return { host, stop: screen.stop, thread: host.find("div").find((node) => node.className === "thread")! };
+}
+
+function openAt(server: Server, at: number) {
+  serve(server);
+  page.answers["/api/v1/commands"] = commands;
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  const host = new TestElement("section", page.fake);
+  page.fake.activeElement = null;
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh", at);
+  const thread = host.find("div").find((node) => node.className === "thread")!;
+  return { host, stop, store, thread };
+}
+
+const olderPages = (): Server => ({ newest: threadOf([said(100, "newest answer")], "5-100"), pages: { "5-100": threadOf([said(50, "the sought answer")], "2-50"), "2-50": threadOf([said(10, "first answer")]) }, asked: [] });
+const marked = (host: TestElement) => host.find("li").filter((node) => node.getAttribute("data-found") !== null);
+
+async function holdingPages(run: () => Promise<void>) {
+  const real = window.setTimeout;
+  window.setTimeout = ((task: () => void, delay: number) => (delay === 2000 ? 0 : real(task, delay))) as typeof window.setTimeout;
+  await run();
+  window.setTimeout = real;
+}
+
+test("while older pages load for a found message the button is busy and it is said", async () => {
+  const server = olderPages();
+  let release = () => {};
+  serve(server);
+  page.gate = new Promise<void>((resolve) => (release = resolve));
+  page.gatePath = "/api/v1/snapshot/thread/dinesh?before";
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh", 50);
+  await page.settle();
+  assert.equal(olderButton(host).getAttribute("aria-disabled"), "true");
+  assert.ok(page.region.textContent.includes("Reading older conversation."), page.region.textContent);
+  page.gate = null;
+  release();
+  await page.settle();
+  assert.equal(olderButton(host).getAttribute("aria-disabled"), null);
+  stop();
+});
+
+test("the found message takes the focus when the reader has not moved it elsewhere", async () => {
+  let t!: ReturnType<typeof openAt>;
+  await holdingPages(async () => {
+    t = openAt(olderPages(), 50);
+    await page.settle();
+  });
+  assert.equal(marked(t.host)[0]!.getAttribute("tabindex"), "-1");
+  assert.equal(page.fake.activeElement, marked(t.host)[0]);
+  t.stop();
+
+  const busy = olderPages();
+  let release = () => {};
+  serve(busy);
+  page.gate = new Promise<void>((resolve) => (release = resolve));
+  page.gatePath = "/api/v1/snapshot/thread/dinesh?before";
+  const store = new Store();
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh", 50);
+  await page.settle();
+  const box = host.find("textarea")[0]!;
+  box.focus();
+  page.gate = null;
+  release();
+  await page.settle();
+  assert.equal(page.fake.activeElement, box);
+  stop();
+});
+
+test("a reader who scrolls while the pages load is not pulled to the found message", async () => {
+  const server = olderPages();
+  serve(server);
+  let release = () => {};
+  page.gate = new Promise<void>((resolve) => (release = resolve));
+  page.gatePath = "/api/v1/snapshot/thread/dinesh?before";
+  const store = new Store();
+  const host = new TestElement("section", page.fake);
+  page.fake.activeElement = null;
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh", 50);
+  await page.settle();
+  host.find("div").find((node) => node.className === "thread")!.fire("wheel");
+  page.gate = null;
+  release();
+  await holdingPages(() => page.settle());
+  assert.equal(marked(host).length, 1);
+  assert.deepEqual(scrolledTo(host), []);
+  assert.equal(page.fake.activeElement, null);
+  stop();
+});
+
+for (const [name, act] of [
+  ["their wheel", (t: ReturnType<typeof openOnPhone>) => void t.thread.fire("wheel")],
+  ["their touch", (t: ReturnType<typeof openOnPhone>) => void t.thread.fire("touchstart")],
+  ["their pointer", (t: ReturnType<typeof openOnPhone>) => void t.thread.fire("pointerdown")],
+  ["a scroll key", (t: ReturnType<typeof openOnPhone>) => void t.thread.fire("keydown", { key: "PageUp" })],
+  ["sending a message", (t: ReturnType<typeof openOnPhone>) => {
+    t.host.find("textarea")[0]!.value = "hello";
+    t.host.find("textarea")[0]!.fire("keydown", { key: "Enter" });
+  }],
+] as const) {
+  test(`the pin on the found message is dropped on ${name}`, async () => {
+    const resized: (() => void)[] = [];
+    const globals = globalThis as { ResizeObserver?: unknown };
+    globals.ResizeObserver = class {
+      constructor(run: () => void) {
+        resized.push(run);
+      }
+      observe() {}
+      disconnect() {}
+    };
+    let t!: ReturnType<typeof openOnPhone>;
+    await holdingPages(async () => {
+      t = openOnPhone(olderPages(), 50);
+      await page.settle();
+    });
+    delete globals.ResizeObserver;
+    const found = marked(t.host)[0]!;
+    resized.forEach((run) => run());
+    assert.equal(found.scrolled.length, 2, "the pin holds while the reader does nothing");
+    act(t);
+    await page.settle();
+    const before = found.scrolled.length;
+    resized.forEach((run) => run());
+    assert.equal(found.scrolled.length, before);
+    t.stop();
+  });
+}
+
+test("loading for a message stops once an older message than the sought one is loaded", async () => {
+  const server = olderPages();
+  const t = openAt(server, 60);
+  await page.settle();
+  assert.deepEqual(server.asked.map((path) => new URL(path, "http://engine").searchParams.get("before")), [null, "5-100"]);
+  assert.ok(t.host.textContent.includes("That message is not in this chat any more."));
+  t.stop();
+});
+
+test("the phone talk screen opened from a result goes back to Search, and hides the composer of someone sent home", async () => {
+  serve(olderPages());
+  const store = new Store();
+  store.setHirable([{ id: "dinesh", name: "Dinesh", role: "builder", dismissed: true }]);
+  const screen = createMobileTalk(store, "dinesh", 100);
+  screen.render();
+  await page.settle();
+  screen.render();
+  const node = screen.node as unknown as TestElement;
+  const back = node.find("a").find((link) => link.textContent.includes("Back to"))!;
+  assert.equal(back.textContent, "Back to Search");
+  assert.equal(back.getAttribute("href"), "#/search");
+  assert.equal(node.find("form")[0]!.hidden, true);
+  assert.ok(node.textContent.includes("was sent home."));
+  screen.stop();
+});
+
+test("a new conversation clears a chat that was opened at an older message", async () => {
+  const stored = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value) } });
+  const t = openAt(olderPages(), 50);
+  await page.settle();
+  assert.ok(messages(t.host).length > 0);
+  t.host.find("button").find((node) => node.id === "new-conversation")!.click();
+  t.host.find("button").find((node) => node.id === "new-conversation-yes")!.click();
+  await page.settle();
+  assert.deepEqual(messages(t.host), []);
+  t.stop();
 });
