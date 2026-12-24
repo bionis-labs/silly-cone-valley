@@ -274,11 +274,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.Feed = feed.New(store)
 	b.Guard = idempotency.New(store)
 	b.installRuntimes(openRuntimes(ctx, cfg, b.Environment, logger))
-	b.Workspaces = workspacefs.New(cfg.WorkspacesDir())
-	b.Signals = signalfile.New(cfg.SignalsDir(), cfg.SignalCopiesDir())
-	if err := b.Signals.Prepare(); err != nil {
-		logger.WarnContext(ctx, "bridges: the signals folder could not be made ready", "error", err)
-	}
+	b.Workspaces, b.Signals = workspacefs.New(cfg.WorkspacesDir()), newSignals(ctx, cfg, logger)
 	b.Settings = settings.New(settingsFacts(cfg), prefsfile.NewSettings(cfg.SettingsPath(), b.Environment.Now, logger)).WithLog(store, b.Environment.Now).WithLogger(logger)
 	if err := b.Settings.Load(ctx); err != nil {
 		logger.WarnContext(ctx, "bridges: the engine settings file could not be read, the environment and the defaults apply", "error", err)
@@ -323,16 +319,23 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.Folders = folderlisting.New(folderfs.New(), b.Git, cfg.Home)
 	b.City = city.New(store, b.Git, folderfs.New(), b.Environment.Now).WithWork(store, workSource{git: b.Git, lists: folderlist.New(cfg.FolderListsDir())}).WithLogger(logger)
 	b.Wrap = wrap.New(wrap.Sources{Events: store, Goals: b.Goal, Receipts: b.Task, Records: b.Records, Board: b.AlwaysBlue}, b.Environment.Now)
-	team := roster.TeamHost
-	if cfg.Team == config.TeamFull {
-		team = roster.TeamFull
-	}
-	if err := b.Roster.Bootstrap(ctx, team); err != nil {
-		return nil, errors.Join(fmt.Errorf("bridges: bootstrap the roster: %w", err), b.Close())
+	if err := b.bootstrapRoster(ctx, cfg.Team); err != nil {
+		return nil, errors.Join(err, b.Close())
 	}
 	b.startWatches(cfg, store, toolbox, o.push, logger)
 	logger.InfoContext(ctx, "bridges ready")
 	return b, nil
+}
+
+func (b *Bridges) bootstrapRoster(ctx context.Context, seeded config.Team) error {
+	team := roster.TeamHost
+	if seeded == config.TeamFull {
+		team = roster.TeamFull
+	}
+	if err := b.Roster.Bootstrap(ctx, team); err != nil {
+		return fmt.Errorf("bridges: bootstrap the roster: %w", err)
+	}
+	return nil
 }
 
 const (
