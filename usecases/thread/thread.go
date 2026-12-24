@@ -21,6 +21,7 @@ type Runs interface {
 	Start(ctx context.Context, in run.StartInput) (run.RunView, error)
 	Send(ctx context.Context, runID string, text string) error
 	LiveOf(ctx context.Context, persona domain.PersonaID) (run.LiveRun, bool, error)
+	PersonaOf(ctx context.Context, run domain.RunID) (domain.PersonaID, error)
 	Stop(ctx context.Context, runID string) error
 	NewConversation(ctx context.Context, personaID string) error
 }
@@ -50,7 +51,8 @@ type Service struct {
 	asks      Asks
 	shares    Shares
 	schedules Schedules
-	ownerTurn sync.Map
+	turnsMu   sync.Mutex
+	turns     map[domain.PersonaID]turn
 	tickEvery time.Duration
 	log       *slog.Logger
 	ctx       context.Context
@@ -72,7 +74,7 @@ type Service struct {
 
 func New(runs Runs, personas Personas, env Environment) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{runs: runs, personas: personas, env: env, tickEvery: defaultTick, log: slog.New(slog.DiscardHandler), ctx: ctx, cancel: cancel, derived: map[string]runItems{}, firsts: map[string]uint64{}}
+	return &Service{runs: runs, personas: personas, env: env, tickEvery: defaultTick, log: slog.New(slog.DiscardHandler), ctx: ctx, cancel: cancel, derived: map[string]runItems{}, firsts: map[string]uint64{}, turns: map[domain.PersonaID]turn{}}
 }
 
 func (s *Service) WithModels(model func(domain.Role) string) *Service {
@@ -110,6 +112,10 @@ type Sent struct {
 }
 
 func (s *Service) Send(ctx context.Context, personaID, text string) (Sent, error) {
+	return s.send(ctx, personaID, text, byOwner)
+}
+
+func (s *Service) send(ctx context.Context, personaID, text string, by speaker) (Sent, error) {
 	id, err := domain.ParsePersonaID(personaID)
 	if err != nil {
 		return Sent{}, err
@@ -144,7 +150,7 @@ func (s *Service) Send(ctx context.Context, personaID, text string) (Sent, error
 		return Sent{}, err
 	}
 	if len(persona.Queued()) == 0 {
-		sent, delivered, err := s.deliverNow(ctx, persona, message, prompt, false)
+		sent, delivered, err := s.deliverNow(ctx, persona, message, prompt, by)
 		if err != nil {
 			return Sent{}, err
 		}
@@ -183,7 +189,7 @@ func (s *Service) Offer(ctx context.Context, id domain.PersonaID, text string) (
 	if err != nil {
 		return "", false, err
 	}
-	sent, delivered, err := s.deliverNow(ctx, persona, message, prompt, true)
+	sent, delivered, err := s.deliverNow(ctx, persona, message, prompt, byEngine)
 	return domain.RunID(sent.RunID), delivered, err
 }
 
@@ -207,20 +213,13 @@ func (s *Service) lockDelivery(persona domain.PersonaID) (unlock func()) {
 	return mu.Unlock
 }
 
-func (s *Service) OwnerAsked(persona domain.PersonaID) bool {
-	defer s.lockDelivery(persona)()
-	_, owner := s.ownerTurn.Load(persona)
-	return owner
-}
-
-func (s *Service) deliverNow(ctx context.Context, persona domain.Persona, message domain.MessageID, prompt domain.Prompt, handed bool) (Sent, bool, error) {
+func (s *Service) deliverNow(ctx context.Context, persona domain.Persona, message domain.MessageID, prompt domain.Prompt, by speaker) (Sent, bool, error) {
 	sent, delivered, err := s.hand(ctx, persona, message, prompt)
-	switch {
-	case !delivered:
-	case handed || engineWrote(prompt.String()):
-		s.ownerTurn.Delete(persona.ID())
-	case !sent.DuringTurn:
-		s.ownerTurn.Store(persona.ID(), struct{}{})
+	if delivered {
+		if engineWrote(prompt.String()) {
+			by = byEngine
+		}
+		s.noteTurn(persona.ID(), sent.RunID, sent.DuringTurn, by)
 	}
 	return sent, delivered, err
 }
@@ -396,7 +395,7 @@ func (s *Service) drain(ctx context.Context, id domain.PersonaID) {
 			return
 		}
 		next := persona.Queued()[0]
-		sent, delivered, err := s.deliverNow(ctx, persona, next.ID, next.Text, false)
+		sent, delivered, err := s.deliverNow(ctx, persona, next.ID, next.Text, byOwner)
 		if err != nil {
 			s.log.Warn("thread: a queued message could not be delivered", "persona", id.String(), "error", err)
 			return

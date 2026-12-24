@@ -39,3 +39,20 @@ func TestScheduleWords_GiveTheNextRunInTheOwnersTimeOrSayItIsOff(t *testing.T) {
 	off, _ := s.Switch(false, now)
 	require.Equal(t, "Every Friday at 16:00, switched off", off.TimeWords(off.Next(now, santiago), santiago))
 }
+
+func TestScheduleWords_DescribeNamesAChangedRepeatModeAndARemovedProject(t *testing.T) {
+	in := domain.ScheduleInput{Name: "n", Every: 5, Path: "/s/a.jsonl", Rules: []domain.ScheduleRuleInput{{Measure: "count", Op: ">", Number: 1}}, Action: "tell", Instructions: "i"}
+	once, err := domain.ParseSchedule(in)
+	require.NoError(t, err)
+	require.NotContains(t, once.Describe(""), "It runs")
+
+	in.Repeat, in.Pause = "pause", 1
+	paused, err := domain.ParseSchedule(in)
+	require.NoError(t, err)
+	require.Contains(t, paused.Describe(""), "; After running it skips the next check; then tells the host: i")
+
+	in.Action, in.Repeat, in.Pause, in.Project = "goal", "", 0, "5b0b6a3e-9d8b-4a55-9b1a-1d3f0a1c2b10"
+	goal, err := domain.ParseSchedule(in)
+	require.NoError(t, err)
+	require.Contains(t, goal.Describe(""), "then starts a goal in a project that no longer exists: i")
+}

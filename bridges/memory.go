@@ -82,22 +82,18 @@ func (a personaAgent) SuggestGoal(ctx context.Context, brief, project string) (s
 }
 
 func (a personaAgent) projectNamed(ctx context.Context, name string) (domain.ProjectID, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
+	if strings.TrimSpace(name) == "" {
 		return "", nil
 	}
 	board, err := a.projects.Board(ctx)
 	if err != nil {
 		return "", err
 	}
-	names := make([]string, len(board.Projects))
-	for i, p := range board.Projects {
-		if p.ID().String() == name || strings.EqualFold(p.Name().String(), name) {
-			return p.ID(), nil
-		}
-		names[i] = p.Name().String()
+	id, err := domain.PickProject(board.Projects, name)
+	if invalid, ok := errors.AsType[*domain.ValidationError](err); ok {
+		invalid.Reason += ". Leave project out and the owner picks one."
 	}
-	return "", &domain.ValidationError{Field: "project", Reason: "no project is named " + name + ": the projects are " + strings.Join(names, ", ") + ". Leave project out and the owner picks one."}
+	return id, err
 }
 
 type chatRuns struct {
@@ -120,6 +116,10 @@ type projectBoard interface {
 
 func (c chatRuns) agent(persona domain.PersonaID, runID domain.RunID) personaAgent {
 	return personaAgent{persona: persona, run: runID, memory: c.memory, commits: c.commits, suggestions: c.suggest, projects: c.projects}
+}
+
+func (c chatRuns) PersonaOf(ctx context.Context, id domain.RunID) (domain.PersonaID, error) {
+	return c.runs.PersonaOf(ctx, id)
 }
 
 func (c chatRuns) Send(ctx context.Context, runID, text string) error {

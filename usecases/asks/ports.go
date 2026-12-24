@@ -54,8 +54,8 @@ type Places interface {
 type Recipients interface {
 	OnFloor(ctx context.Context, persona domain.PersonaID) (bool, error)
 	LiveOf(ctx context.Context, persona domain.PersonaID) (run.LiveRun, bool, error)
-	SendToRun(ctx context.Context, run domain.RunID, text string) error
-	SendToConversation(ctx context.Context, persona domain.PersonaID, text string) (domain.RunID, error)
+	SendToRun(ctx context.Context, persona domain.PersonaID, run domain.RunID, text string, byOwner bool) error
+	SendToConversation(ctx context.Context, persona domain.PersonaID, text string, byOwner bool) (domain.RunID, error)
 	Colleague(ctx context.Context, persona domain.PersonaID) (Colleague, error)
 	Colleagues(ctx context.Context, role domain.Role) ([]Colleague, error)
 	HandTo(ctx context.Context, persona domain.PersonaID, text string) (domain.RunID, bool, error)

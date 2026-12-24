@@ -63,6 +63,9 @@ func (s ScheduleSpec) RepeatWords() string {
 	case RepeatNoOpenGoal:
 		return "It runs while the rules hold and no goal of this schedule is unfinished."
 	case RepeatPause:
+		if s.watch.Pause == 1 {
+			return "After running it skips the next check."
+		}
 		return "After running it skips the next " + strconv.Itoa(s.watch.Pause) + " checks."
 	}
 	return "It runs once, then again only after the rules have stopped holding."
@@ -82,11 +85,21 @@ func (s ScheduleSpec) WatchWords() []string {
 	return lines
 }
 
+func GoalInWords(project string) string {
+	if project == "" {
+		return "starts a goal in a project that no longer exists"
+	}
+	return "starts a goal in " + project
+}
+
 func (s ScheduleSpec) Describe(projectName string) string {
 	then := "tells the host"
 	if s.action == ActionGoal {
-		then = "starts a goal in " + projectName
+		then = GoalInWords(projectName)
 	}
 	parts := append([]string{"\"" + s.name + "\": " + s.WhenWords()}, s.WatchWords()...)
+	if s.watch != nil && s.watch.Repeat != RepeatOnce {
+		parts = append(parts, strings.TrimSuffix(s.RepeatWords(), "."))
+	}
 	return strings.Join(append(parts, "then "+then+": "+s.instructions), "; ")
 }

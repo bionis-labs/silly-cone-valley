@@ -416,8 +416,9 @@ func (s *Service) deliver(ctx context.Context, a domain.Ask) {
 		return
 	}
 	text := current.AnswerText(domain.AskPlace{In: current.Origin().In, Title: standing.Title, By: s.nameOf(ctx, current.AnsweredBy())}, s.zone())
+	byOwner := current.State() == domain.AskStateAnswered && current.AnsweredBy() == ""
 	if t.route == domain.AskRouteConversation {
-		chat, err := s.to.SendToConversation(ctx, current.PersonaID(), text)
+		chat, err := s.to.SendToConversation(ctx, current.PersonaID(), text, byOwner)
 		if err != nil {
 			s.log.WarnContext(ctx, "asks: an answer could not be sent to the conversation, it waits", "ask", current.ID().String(), "error", err)
 			return
@@ -426,7 +427,7 @@ func (s *Service) deliver(ctx context.Context, a domain.Ask) {
 		return
 	}
 	s.track(current, t.run, t.route)
-	if err := s.to.SendToRun(ctx, t.run, text); err != nil {
+	if err := s.to.SendToRun(ctx, current.PersonaID(), t.run, text, byOwner); err != nil {
 		s.forget(current.ID())
 		s.log.InfoContext(ctx, "asks: an answer could not be sent into the run, it waits", "ask", current.ID().String(), "run", t.run.String(), "error", err)
 	}

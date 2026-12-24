@@ -113,13 +113,13 @@ func (r askRecipients) LiveOf(ctx context.Context, persona domain.PersonaID) (ru
 	return r.runs.LiveOf(ctx, persona)
 }
 
-func (r askRecipients) SendToRun(ctx context.Context, id domain.RunID, text string) error {
-	return r.runs.Send(ctx, id.String(), text)
+func (r askRecipients) SendToRun(ctx context.Context, persona domain.PersonaID, id domain.RunID, text string, byOwner bool) error {
+	_, err := r.threads.Answer(ctx, persona, id, text, byOwner)
+	return err
 }
 
-func (r askRecipients) SendToConversation(ctx context.Context, persona domain.PersonaID, text string) (domain.RunID, error) {
-	sent, err := r.threads.Send(ctx, persona.String(), text)
-	return domain.RunID(sent.RunID), err
+func (r askRecipients) SendToConversation(ctx context.Context, persona domain.PersonaID, text string, byOwner bool) (domain.RunID, error) {
+	return r.threads.Answer(ctx, persona, "", text, byOwner)
 }
 
 func (r askRecipients) Colleague(ctx context.Context, id domain.PersonaID) (asks.Colleague, error) {

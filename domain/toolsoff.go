@@ -53,7 +53,7 @@ func SessionToolsGuidance(gateway []string) string {
 		" There is no plan mode: when you plan before you build, do it in your reply and go on." +
 		" The app schedules work itself and gives you your worktree."
 	if slices.Contains(gateway, GatewayToolPrefix+"schedule_save") {
-		off += " When the owner wants something done later, again and again, or when a file shows something, make it with " + GatewayToolPrefix + "schedule_save; the watch-and-schedule skill says how."
+		off += " When the owner wants something done again and again, or when a file shows something, make it with " + GatewayToolPrefix + "schedule_save; the watch-and-schedule skill says how. Every schedule repeats. For something that happens once, tell the owner it cannot be scheduled yet."
 	}
 	if asks := AskGuidance(gateway); asks != "" {
 		return asks + " " + off

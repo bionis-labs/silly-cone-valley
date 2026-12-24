@@ -121,7 +121,7 @@ func toRunDTO(v run.RunView) runDTO {
 }
 
 func (s *Server) sendToRun(ctx context.Context, p sendPayload) (any, error) {
-	return none{}, s.opts.Run.Send(ctx, p.RunID, p.Text)
+	return none{}, s.opts.Thread.SendToRun(ctx, p.RunID, p.Text)
 }
 
 func (s *Server) interruptRun(ctx context.Context, p runRef) (any, error) {

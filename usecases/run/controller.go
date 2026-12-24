@@ -58,5 +58,5 @@ func (c *controller) judge(ctx context.Context, req ToolRequest) domain.PolicyDe
 		}
 		paths = append(paths, domain.ResolvedPath{Requested: domain.LexicalPath(expanded, a.workspace), Resolved: resolved})
 	}
-	return domain.DecideRegular(call, paths, domain.Scope{Workspace: a.workspace, EngineRoot: settings.EngineRoot})
+	return domain.DecideRegular(call, paths, domain.Scope{Workspace: a.workspace, EngineRoot: settings.EngineRoot, Gateway: a.gateway})
 }
