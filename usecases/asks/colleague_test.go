@@ -1,6 +1,7 @@
 package asks_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -77,6 +78,37 @@ func TestColleagueQuestion_IsHandedToAFreePersonaOfTheRoleWhoseAnswerReachesTheA
 	require.Equal(t, domain.PersonaID("jared"), answered.AnsweredBy())
 	require.Equal(t, []bool{false}, w.runs.saidByOwner(), "a colleague's answer is not the owner's")
 	require.Len(t, w.runs.handOffs(), 1, "a question is handed once")
+}
+
+func TestColleagueQuestion_AnAnswerGivenBeforeTheHandOffIsRecordedStillCounts(t *testing.T) {
+	w := newWorld(t)
+	w.runs.setLive("dinesh", "run-1")
+	jared := w.chat("jared")
+	answered := make(chan error, 1)
+	w.runs.onHand = func(domain.PersonaID) {
+		open, err := w.store.Asks(t.Context(), 0)
+		if err != nil || len(open.Open) != 1 {
+			answered <- fmt.Errorf("%d questions are open: %w", len(open.Open), err)
+			return
+		}
+		replied := make(chan struct{})
+		go func() {
+			_, err := w.svc.AnswerAs(t.Context(), jared, open.Open[0].ID().String(), postgres)
+			answered <- err
+			close(replied)
+		}()
+		select {
+		case <-replied:
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+
+	id := w.askColleague(t, taskRun, toRole(domain.RolePM, true))
+
+	require.NoError(t, <-answered)
+	got, err := w.store.GetAsk(t.Context(), id)
+	require.NoError(t, err)
+	require.Equal(t, domain.PersonaID("jared"), got.AnsweredBy())
 }
 
 func TestColleagueQuestion_WaitsForABusyColleagueAndIsHandedWhenTheyAreFree(t *testing.T) {

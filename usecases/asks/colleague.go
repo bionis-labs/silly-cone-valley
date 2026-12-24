@@ -36,9 +36,11 @@ func (s *Service) AnswerAs(ctx context.Context, run domain.RunID, id string, ans
 	if err != nil {
 		return "", err
 	}
+	s.routing.Lock()
 	answered, err := s.repo.UpdateAsk(ctx, askID, func(a domain.Ask) (domain.Ask, []domain.Event, error) {
 		return a.RespondAs(origin.Persona, answer, s.env.Now())
 	})
+	s.routing.Unlock()
 	if err != nil {
 		return "", err
 	}

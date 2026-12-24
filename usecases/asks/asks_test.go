@@ -94,6 +94,7 @@ type runs struct {
 	refuse  error
 	threads []sent
 	handed  []sent
+	onHand  func(domain.PersonaID)
 	said    func(domain.Event)
 	owners  []bool
 }
@@ -183,8 +184,12 @@ func (r recipients) Board(_ context.Context, marker string) (string, error) {
 
 func (r recipients) HandTo(_ context.Context, persona domain.PersonaID, text string) (domain.RunID, bool, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.handed = append(r.handed, sent{persona.String(), text})
+	onHand := r.onHand
+	r.mu.Unlock()
+	if onHand != nil {
+		onHand(persona)
+	}
 	return domain.RunID("chat-" + persona.String()), true, nil
 }
 
