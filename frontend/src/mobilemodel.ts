@@ -1,5 +1,5 @@
 import type { Goal, Project, Room, Run, Task } from "./api.ts";
-import { parseKnowledge } from "./router.ts";
+import { parseChatAt, parseKnowledge, parseSearch } from "./router.ts";
 import { stageOf, stageTitle } from "./board.ts";
 import type { FloorView, StateKind } from "./floormodel.ts";
 import { dateTime, outcomeLabel, stateLabel } from "./format.ts";
@@ -10,7 +10,7 @@ import type { PixelIcon } from "./pixelart.ts";
 import type { Store } from "./store.ts";
 import type { Look } from "./voxel.js";
 
-export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal" | "task" | "projects" | "runs" | "run" | "knowledge" | "entry" | "entrynew" | "entryedit" | "skills" | "skillnew" | "footprint" | "brief" | "incoming" | "records" | "record" | "person" | "rooms" | "room" | "goalnew" | "tasknew" | "roomnew" | "taskedit" | "recordedit" | "personnew" | "settings";
+export type MobileScreen = "inbox" | "floor" | "talk" | "work" | "more" | "goal" | "task" | "projects" | "runs" | "run" | "knowledge" | "entry" | "entrynew" | "entryedit" | "skills" | "skillnew" | "footprint" | "brief" | "incoming" | "records" | "record" | "person" | "rooms" | "room" | "goalnew" | "tasknew" | "roomnew" | "taskedit" | "recordedit" | "personnew" | "settings" | "search";
 export type WorkPart = "goals" | "tasks";
 export type MobileRoute = { screen: MobileScreen; persona: string | null; part: WorkPart | null; item: string | null };
 export type PersonRow = { id: string; name: string; look: Look; state: StateKind; word: string; line: string; needsYou: boolean; href: string };
@@ -44,6 +44,9 @@ function knowledgeRoute(hash: string): MobileRoute | null {
 export function parseRoute(hash: string): MobileRoute {
   const knowledge = knowledgeRoute(hash);
   if (knowledge !== null) return knowledge;
+  if (parseSearch(hash) !== null) return { screen: "search", persona: null, part: null, item: null };
+  const chat = parseChatAt(hash, "talk");
+  if (chat !== null) return { screen: "talk", persona: chat.id, part: null, item: String(chat.at) };
   const [screen = "", ...rest] = hash.startsWith("#/") ? hash.slice(2).split("/") : [];
   if (screen === "floor") return floorRoute;
   if (screen === "more") return moreRoute;
@@ -73,7 +76,7 @@ export function routeHref(screen: MobileScreen, persona = "", part: WorkPart = "
   if ((screen === "goal" || screen === "task" || screen === "run") && persona !== "") return `#/${screen}/${encodeURIComponent(persona)}`;
   if (screen === "record" && persona !== "") return `#/record/${persona.split("/").map(encodeURIComponent).join("/")}`;
   if (screen === "room" && persona !== "") return `#/room/${encodeURIComponent(persona)}`;
-  if (screen === "projects" || screen === "runs" || screen === "records" || screen === "rooms" || screen === "settings" || screen === "skills" || screen === "knowledge" || screen === "footprint" || screen === "brief" || screen === "incoming") return `#/${screen}`;
+  if (screen === "search" || screen === "projects" || screen === "runs" || screen === "records" || screen === "rooms" || screen === "settings" || screen === "skills" || screen === "knowledge" || screen === "footprint" || screen === "brief" || screen === "incoming") return `#/${screen}`;
   if (screen === "entry" && persona !== "") return `#/knowledge/${persona.split("/").map(encodeURIComponent).join("/")}`;
   if (screen === "entrynew") return "#/new/entry";
   if (screen === "skillnew") return "#/new/skill";
@@ -101,7 +104,7 @@ export const tabsOf = (hostId: string, needs: number, hostName = "Host", loaded 
   { id: "more", label: "More", href: routeHref("more"), count: 0, icon: "more" },
 ];
 
-export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" || route.screen === "person" || route.screen === "personnew" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" || route.screen === "task" || route.screen === "goalnew" || route.screen === "tasknew" || route.screen === "taskedit" ? "work" : route.screen === "projects" || route.screen === "runs" || route.screen === "run" || route.screen === "knowledge" || route.screen === "entry" || route.screen === "entrynew" || route.screen === "entryedit" || route.screen === "skills" || route.screen === "skillnew" || route.screen === "footprint" || route.screen === "brief" || route.screen === "incoming" || route.screen === "records" || route.screen === "record" || route.screen === "rooms" || route.screen === "room" || route.screen === "roomnew" || route.screen === "recordedit" || route.screen === "settings" ? "more" : route.screen);
+export const currentTab = (route: MobileRoute, hostId: string): TabId => (route.screen === "talk" || route.screen === "person" || route.screen === "personnew" ? (hostId !== "" && route.persona === hostId ? "host" : "floor") : route.screen === "goal" || route.screen === "task" || route.screen === "goalnew" || route.screen === "tasknew" || route.screen === "taskedit" ? "work" : route.screen === "projects" || route.screen === "runs" || route.screen === "run" || route.screen === "knowledge" || route.screen === "entry" || route.screen === "entrynew" || route.screen === "entryedit" || route.screen === "skills" || route.screen === "skillnew" || route.screen === "footprint" || route.screen === "brief" || route.screen === "incoming" || route.screen === "search" || route.screen === "records" || route.screen === "record" || route.screen === "rooms" || route.screen === "room" || route.screen === "roomnew" || route.screen === "recordedit" || route.screen === "settings" ? "more" : route.screen);
 
 export const tabCounts = (store: Pick<Store, "attentionCount">): { inbox: number } => ({ inbox: store.attentionCount });
 

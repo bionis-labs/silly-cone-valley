@@ -26,6 +26,7 @@ import { createMobileEntryEdit } from "./mobileentryedit.ts";
 import { createMobileKnowledge } from "./mobileknowledge.ts";
 import { createMobileRun } from "./mobilerun.ts";
 import { createMobileRuns } from "./mobileruns.ts";
+import { createMobileSearch } from "./mobilesearch.ts";
 import { createMobileSettings } from "./mobilesettings.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
 import { createMobileTask } from "./mobiletask.ts";
@@ -33,10 +34,10 @@ import { createMobileWork } from "./mobilework.ts";
 import { createMobileNotice } from "./mobilenotice.ts";
 import { pixelIcon, showCount } from "./ui.ts";
 
-type Screen = { element: HTMLElement; stop: () => void };
+type Screen = { element: HTMLElement; stop: () => void; focus?: () => void };
 type ScreenBuilder = (store: Store, persona: string | null, part: WorkPart | null, item: string | null) => Screen;
 
-type Followed = { node: HTMLElement; render: () => void; stop: () => void };
+type Followed = { node: HTMLElement; render: () => void; stop: () => void; focus?: () => void };
 
 const followed = (build: (store: Store, persona: string | null, part: WorkPart | null, item: string | null) => Followed): ScreenBuilder => (store, persona, part, item) => {
   const view = build(store, persona, part, item);
@@ -44,6 +45,7 @@ const followed = (build: (store: Store, persona: string | null, part: WorkPart |
   const unsubscribe = store.subscribe(view.render);
   return {
     element: view.node,
+    focus: view.focus,
     stop() {
       unsubscribe();
       view.stop();
@@ -51,8 +53,8 @@ const followed = (build: (store: Store, persona: string | null, part: WorkPart |
   };
 };
 
-const talkScreen: ScreenBuilder = (store, persona) => {
-  const talk = createMobileTalk(store, persona ?? "");
+const talkScreen: ScreenBuilder = (store, persona, _part, item) => {
+  const talk = createMobileTalk(store, persona ?? "", item === null ? undefined : Number(item));
   talk.render();
   return { element: talk.node, stop: talk.stop };
 };
@@ -61,6 +63,7 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
   inbox: followed((store) => createMobileInbox(store)),
   floor: followed((store) => createMobileFloor(store)),
   talk: talkScreen,
+  search: followed((store) => createMobileSearch(store)),
   work: followed((store, _persona, part) => createMobileWork(store, part ?? "goals")),
   more: followed((store) => createMobileMore(store)),
   settings: followed((store) => createMobileSettings(store)),
@@ -170,7 +173,10 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
         window.scrollTo(0, 0);
       }
       shown = { key, screen };
-      if (moved && !keepsFocus) screen.element.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+      if (moved && !keepsFocus) {
+        if (screen.focus) screen.focus();
+        else screen.element.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+      }
     }
     showTabs(route);
   };

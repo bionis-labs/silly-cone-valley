@@ -1,3 +1,4 @@
+import { chatSearchQuery, type ChatPage } from "./chatsearchmodel.ts";
 import type { DeliveryStage, DeliveryTarget } from "./deliverymodel.ts";
 import type { CityWire } from "./citymodel.ts";
 import { parseCityWork, type CityWork } from "./citysites.ts";
@@ -689,6 +690,10 @@ export const recheckTask = (taskId: string) => command<Task>("task.recheck", { t
 export async function fetchThread(personaId: string, before = ""): Promise<Thread> {
   const query = before === "" ? "" : `?before=${encodeURIComponent(before)}`;
   return (await send(`/api/v1/snapshot/thread/${encodeURIComponent(personaId)}${query}`)).json();
+}
+
+export async function fetchChatSearch(q: string, persona: string, before: string): Promise<ChatPage> {
+  return (await send(`/api/v1/snapshot/chat-search${chatSearchQuery(q, persona, before)}`)).json();
 }
 
 export const sendToThread = (personaId: string, text: string, key?: string) => command<Sent>("thread.send", { persona_id: personaId, text }, key);

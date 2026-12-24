@@ -7,7 +7,7 @@ import { screenHead } from "./pagehead.ts";
 
 export type MobileTalk = { node: HTMLElement; render: () => void; stop: () => void };
 
-export function createMobileTalk(store: Store, personaId: string): MobileTalk {
+export function createMobileTalk(store: Store, personaId: string, at?: number): MobileTalk {
   const head = screenHead({
     title: store.nameOf(personaId),
     back: store.hostId() === personaId ? undefined : { to: "Floor", href: routeHref("floor") },
@@ -21,6 +21,7 @@ export function createMobileTalk(store: Store, personaId: string): MobileTalk {
     announceHolds: true,
     mobile: true,
     askHref: routeHref("inbox"),
+    at,
   });
   const node = h("section", { class: "mobile-screen mobile-talk", "aria-labelledby": "mobile-title" }, head.node, pane.problem, gone, pane.node);
 

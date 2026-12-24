@@ -142,3 +142,10 @@ test("the Knowledge and Skills routes parse, build back and sit under More", () 
   assert.equal(routeHref("entryedit", "knowledge/p1/api/pg"), "#/edit/entry/knowledge/p1/api/pg");
   for (const screen of ["knowledge", "entry", "entrynew", "entryedit", "skills", "skillnew", "footprint"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "more", screen);
 });
+
+test("the phone reads the search screen and a talk screen opened at a message", () => {
+  assert.equal(parseRoute("#/search?q=alpha").screen, "search");
+  assert.equal(currentTab(parseRoute("#/search"), "erlich"), "more");
+  assert.deepEqual(parseRoute("#/talk/dinesh?at=12"), { screen: "talk", persona: "dinesh", part: null, item: "12" });
+  assert.deepEqual(parseRoute("#/talk/dinesh"), { screen: "talk", persona: "dinesh", part: null, item: null });
+});

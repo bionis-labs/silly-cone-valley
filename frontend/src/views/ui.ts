@@ -35,10 +35,10 @@ export function stepper(name: string, steps: readonly Step[]): HTMLElement {
   );
 }
 
-export type EmptyState = { readonly icon: PixelIcon; readonly title: string; readonly body: string; readonly action?: Child };
+export type EmptyState = { readonly icon: PixelIcon; readonly title: string; readonly body?: string; readonly action?: Child };
 
 export function emptyState({ icon, title, body, action }: EmptyState): HTMLElement {
-  return h("div", { class: "empty-state empty-panel" }, pixelIcon(icon), h("p", { class: "empty-title" }, title), h("p", {}, body), action ?? null);
+  return h("div", { class: "empty-state empty-panel" }, pixelIcon(icon), h("p", { class: "empty-title" }, title), body === undefined ? null : h("p", {}, body), action ?? null);
 }
 
 export function alertBox(tone: "danger" | "warning", title: string, body: string, action?: Child): HTMLElement {

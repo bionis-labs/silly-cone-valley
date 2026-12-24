@@ -190,3 +190,46 @@ test("a card that is no longer in the newest page disappears on the reload, and 
   assert.equal(messages(host).length, 3, "the older page's message and both newest messages stay");
   stop();
 });
+
+const scrolledTo = (host: TestElement) => host.find("li").filter((node) => node.scrolled.length > 0);
+
+test("opening at a message on an older page loads pages until it is there, puts it in the middle and marks it for a moment", async () => {
+  const server: Server = {
+    newest: threadOf([said(100, "newest answer")], "5-100"),
+    pages: { "5-100": threadOf([said(50, "middle answer")], "2-50"), "2-50": threadOf([said(10, "the sought answer", "r3")], "1-10") },
+    asked: [],
+  };
+  serve(server);
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  const host = new TestElement("section", page.fake);
+  const timers: (() => void)[] = [];
+  const real = window.setTimeout;
+  window.setTimeout = ((run: () => void, delay: number) => (delay === 2000 ? timers.push(run) : real(run, delay))) as typeof window.setTimeout;
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh", 10);
+  await page.settle();
+  window.setTimeout = real;
+
+  assert.deepEqual(server.asked.map((path) => new URL(path, "http://engine").searchParams.get("before")), [null, "5-100", "2-50"]);
+  assert.deepEqual(scrolledTo(host).map((node) => node.textContent.includes("the sought answer")), [true]);
+  assert.deepEqual(scrolledTo(host)[0]!.scrolled, [{ block: "center" }]);
+  assert.equal(scrolledTo(host)[0]!.getAttribute("data-found"), "");
+  const marked = scrolledTo(host)[0]!;
+  timers.forEach((run) => run());
+  assert.equal(marked.getAttribute("data-found"), null);
+  stop();
+});
+
+test("opening at a message that is gone reads to the start and says so", async () => {
+  const server: Server = { newest: threadOf([said(100, "newest answer")], "5-100"), pages: { "5-100": threadOf([said(50, "middle answer")]) }, asked: [] };
+  serve(server);
+  const store = new Store();
+  store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
+  const host = new TestElement("section", page.fake);
+  const stop = mountPersona(host as unknown as HTMLElement, store, "dinesh", 10);
+  await page.settle();
+
+  assert.equal(server.asked.length, 2);
+  assert.ok(host.textContent.includes("That message is not in this chat any more."));
+  stop();
+});

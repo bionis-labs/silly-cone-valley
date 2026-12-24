@@ -1,6 +1,6 @@
 import type { PixelIcon } from "./pixelart.ts";
 
-export const PALETTE_GROUPS = ["Recent", "Actions", "Go to", "People", "Projects", "Goals", "Tasks", "Rooms", "Settings"] as const;
+export const PALETTE_GROUPS = ["Recent", "Actions", "Go to", "People", "Projects", "Goals", "Tasks", "Rooms", "Settings", "Chats"] as const;
 export type PaletteGroup = (typeof PALETTE_GROUPS)[number];
 
 export type PaletteItem = {

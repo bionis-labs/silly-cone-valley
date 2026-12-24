@@ -13,7 +13,8 @@ export type Route =
   | { name: "questions" }
   | { name: "question"; id: string }
   | { name: "team" }
-  | { name: "persona"; id: string }
+  | { name: "persona"; id: string; at?: number }
+  | { name: "search"; q: string; persona: string }
   | { name: "profile"; id: string; section?: "memory" | "skills" }
   | { name: "footprint" }
   | { name: "settings" }
@@ -75,7 +76,25 @@ function parseRecords(hash: string): Route | null {
   return { name: "records", author: new URLSearchParams(rest.startsWith("?") ? rest.slice(1) : "").get("author") ?? "" };
 }
 
+export function parseSearch(hash: string): { q: string; persona: string } | null {
+  const found = /^#\/search(?:\?(.*))?$/.exec(hash);
+  if (found === null) return null;
+  const params = new URLSearchParams(found[1] ?? "");
+  return { q: params.get("q") ?? "", persona: params.get("persona") ?? "" };
+}
+
+export function parseChatAt(hash: string, prefix: "team" | "talk"): { id: string; at: number } | null {
+  const [path, query, ...extra] = hash.split("?");
+  const found = new RegExp(`^#/${prefix}/([^/]+)$`).exec(path!);
+  const at = /^at=(\d+)$/.exec(query ?? "");
+  return found === null || at === null || extra.length > 0 ? null : { id: decode(found[1]!), at: Number(at[1]) };
+}
+
 export function parse(hash: string): Route {
+  const search = parseSearch(hash);
+  if (search !== null) return { name: "search", ...search };
+  const chat = parseChatAt(hash, "team");
+  if (chat !== null) return { name: "persona", ...chat };
   const knowledge = parseKnowledge(hash);
   if (knowledge !== null) return knowledge;
   const records = parseRecords(hash);
@@ -151,7 +170,14 @@ export const hrefOf = {
   records: "#/records",
   recordsOf: (author: string) => `#/records?author=${encodeURIComponent(author)}`,
   welcome: (step?: Step) => (step === undefined ? "#/welcome" : `#/welcome/${step}`),
-  persona: (id: string) => `#/team/${encodeURIComponent(id)}`,
+  persona: (id: string, at?: number) => `#/team/${encodeURIComponent(id)}${at === undefined ? "" : `?at=${at}`}`,
+  search: (q = "", persona = "") => {
+    const params = new URLSearchParams();
+    if (q !== "") params.set("q", q);
+    if (persona !== "") params.set("persona", persona);
+    const text = params.toString();
+    return text === "" ? "#/search" : `#/search?${text}`;
+  },
   profile: (id: string, section?: "memory" | "skills") => `#/team/${encodeURIComponent(id)}/profile${section === undefined ? "" : `/${section}`}`,
   run: (id: string) => `#/runs/${encodeURIComponent(id)}`,
   task: (id: string) => `#/tasks/${encodeURIComponent(id)}`,

@@ -153,7 +153,10 @@ export type ThreadPaneOptions = {
   suggestionsOutside?: boolean;
   presence?: boolean;
   dots?: number;
+  at?: number;
 };
+
+const FOUND_MS = 2000;
 
 const anchorOf = (item: ThreadItem): Anchor | null => (item.run_id === "" ? null : { seq: item.seq, runId: item.run_id });
 
@@ -282,6 +285,12 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   let olderCursor = "";
   let olderShown = false;
   let loadingOlder = false;
+  let sought = options.at ?? 0;
+  let found = 0;
+  let jumping = false;
+  if (sought !== 0) scroll.hold();
+  const startOf = () => (options.at === undefined ? conversationFrom(personaId) : Math.min(conversationFrom(personaId), options.at - 1));
+  const holds = (seq: number) => [...history.values()].some((item) => item.seq === seq);
 
   async function load() {
     const ticket = loads.begin();
@@ -293,12 +302,48 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       forgetGone(history, fresh.items, fresh.from_seq);
       remember(history, fresh.items);
       if (!olderShown) olderCursor = fresh.next ?? "";
-      thread = { ...fresh, items: conversationOf(history, fresh.items, conversationFrom(personaId)) };
+      thread = { ...fresh, items: conversationOf(history, fresh.items, startOf()) };
       notFound = false;
     } catch (error) {
       if (!loads.isCurrent(ticket)) return;
       if (isGone(error)) notFound = true;
     }
+    repaint();
+    if (sought !== 0 && thread !== null) await reach();
+  }
+
+  async function reach() {
+    const seq = sought;
+    sought = 0;
+    loadingOlder = true;
+    try {
+      while (!closed && !holds(seq) && olderCursor !== "") {
+        const page = await fetchThread(personaId, olderCursor);
+        remember(history, page.items);
+        olderCursor = page.next ?? "";
+        olderShown = true;
+      }
+      thread = { ...thread!, items: conversationOf(history, thread!.items, startOf()) };
+      if (holds(seq)) {
+        found = seq;
+        jumping = true;
+        window.setTimeout(() => {
+          found = 0;
+          scroll.pin(null);
+          for (const node of list.querySelectorAll("[data-found]")) node.removeAttribute("data-found");
+        }, FOUND_MS);
+      } else {
+        problem.textContent = "That message is not in this chat any more.";
+        problem.hidden = false;
+        scroll.follow();
+      }
+    } catch (error) {
+      problem.textContent = `Could not read older conversation. ${messageOf(error)}`;
+      problem.hidden = false;
+      scroll.follow();
+    }
+    loadingOlder = false;
+    shown = "";
     repaint();
   }
 
@@ -314,7 +359,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       const added = remember(history, page.items);
       olderCursor = page.next ?? "";
       olderShown = true;
-      thread = { ...thread, items: conversationOf(history, thread.items, conversationFrom(personaId)) };
+      thread = { ...thread, items: conversationOf(history, thread.items, startOf()) };
       repaint();
       scroller.scrollTop = topBefore + scroller.scrollHeight - heightBefore;
       announce(olderText(added));
@@ -410,7 +455,14 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     if (signature !== shown) {
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));
-      for (const { item, node } of built) node?.setAttribute("data-key", itemKey(item));
+      let target: HTMLElement | null = null;
+      for (const { item, node } of built) {
+        node?.setAttribute("data-key", itemKey(item));
+        if (node !== null && item.seq === found && (item.kind === "owner" || item.kind === "persona")) {
+          node.setAttribute("data-found", "");
+          target = node;
+        }
+      }
       const placed = built.filter((entry): entry is { item: ThreadItem; node: HTMLElement } => entry.node !== null);
       const anchors = anchorsOf(placed.map(({ item }) => item));
       const recent = recentRuns(anchors);
@@ -441,6 +493,10 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       const restore = scroll.isFollowing() ? null : holdPosition(scroller, list);
       keepFocus(list, () => swapChildren(list, [...note, ...nodes, pending.node, reply.node]));
       restore?.();
+      if (jumping && target !== null) {
+        jumping = false;
+        scroll.pin(() => list.querySelectorAll<HTMLElement>("[data-found]")[0]?.scrollIntoView({ block: "center" }));
+      }
       minimap?.update(placed.map(({ item, node }): MinimapEntry => ({ kind: item.kind, runId: item.run_id, node })));
     }
     viewer.sync();
