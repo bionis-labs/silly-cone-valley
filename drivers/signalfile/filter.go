@@ -27,13 +27,7 @@ func matching(collection *jsonldb.Collection, where string) ([]jsonldb.Doc, erro
 	if err := checkFilter(where); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(where) == "" {
-		return collection.All(), nil
-	}
-	if _, err := new(jsonldb.Collection).Query(where); err != nil {
-		return nil, err
-	}
-	result, err := collection.Query("!!(" + where + ")")
+	result, err := collection.Query(where)
 	if err != nil {
 		return nil, err
 	}
@@ -102,27 +96,40 @@ func clausesOf(where string) ([]clause, error) {
 func clauseEnd(where string, i int) (int, error) {
 	for i < len(where) && strings.IndexByte(" \t()", where[i]) < 0 && !strings.HasPrefix(where[i:], "|=") {
 		if where[i] == '"' {
-			for i++; i < len(where) && where[i] != '"'; i++ {
-				if where[i] == '\\' {
-					i++
-				}
-			}
-			if i >= len(where) {
+			end := quoteEnd(where, i)
+			if end < 0 {
 				return 0, errors.New("a quote is not closed")
 			}
+			i = end
+			continue
 		}
 		i++
 	}
 	return i, nil
 }
 
+func quoteEnd(text string, start int) int {
+	for i := start + 1; i < len(text); i++ {
+		switch text[i] {
+		case '\\':
+			i++
+		case '"':
+			return i + 1
+		}
+	}
+	return -1
+}
+
 func operationOf(text string) (operator, value string) {
 	for _, operator := range operators {
-		inQuote := false
-		for i := range len(text) {
+		for i := 0; i < len(text); i++ {
 			if text[i] == '"' {
-				inQuote = !inQuote
-			} else if !inQuote && strings.HasPrefix(text[i:], operator) {
+				end := quoteEnd(text, i)
+				if end < 0 {
+					break
+				}
+				i = end - 1
+			} else if strings.HasPrefix(text[i:], operator) {
 				return operator, strings.TrimSpace(text[i+len(operator):])
 			}
 		}

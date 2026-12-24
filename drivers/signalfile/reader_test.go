@@ -302,6 +302,8 @@ func TestMeasure_RefusesAFolderAnUnreadableFileAndABadQueryInOneSentence(t *test
 		"bad pattern":       {open, "level=~[", "rules[0].where: is not a query: "},
 		"no value":          {open + "x", "level=", "rules[0].where: is not a query: "},
 		"quote and a slash": {open, `a="b\`, "rules[0].where: is not a query: a quote is not closed"},
+		"costly pattern":    {open, `msg=~"(a{1,30}){1,30}"`, "rules[0].where: is not a query: the pattern costs too much to run"},
+		"costly and quoted": {open, `msg=~"\"!=(a{1,30}){1,30}"`, "rules[0].where: is not a query: the pattern costs too much to run"},
 	} {
 		_, err := f.reader.Measure(t.Context(), tt.file, []domain.ScheduleRule{count(tt.where, 0)}, now)
 
