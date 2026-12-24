@@ -29,6 +29,7 @@ board .tasks[].checklist[] empty
 board .tasks[].checklist[].criterion string
 board .tasks[].checklist[].evidence string
 board .tasks[].checklist[].met bool
+board .tasks[].comments_to string
 board .tasks[].commit string
 board .tasks[].constraints[] empty
 board .tasks[].criteria[].id string
@@ -803,6 +804,7 @@ task .task.branch string
 task .task.checklist[].criterion string
 task .task.checklist[].evidence string
 task .task.checklist[].met bool
+task .task.comments_to string
 task .task.commit string
 task .task.constraints[] empty
 task .task.criteria[].id string

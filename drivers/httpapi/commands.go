@@ -185,6 +185,7 @@ var taskCommands = map[string]commandSpec{
 	"task.stop":                 spec(`{"task_id": "..."}`, bound((*Server).stopTask)),
 	"task.open_link":            spec(`{"task_id": "...", "root": "root id of the landing", "link": "pull_request|compare"}`, bound((*Server).openLink)),
 	"task.approve":              spec(`{"task_id": "...", "stage": "local|pushed|draft_pr|open_pr|merged (optional: the delivery setting of GitHub)"}`, bound((*Server).approveTask)),
+	"task.comment":              spec(`{"task_id": "...", "commit": "the commit the comments were written on", "comments": [{"path": "...", "side": "new|old", "line": 1, "quote": "the line's text, at most 200 characters", "text": "..."}]}`, bound((*Server).commentTask)),
 	"task.recheck":              spec(`{"task_id": "..."}`, bound((*Server).recheckTask)),
 }
 

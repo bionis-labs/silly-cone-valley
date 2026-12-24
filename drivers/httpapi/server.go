@@ -29,6 +29,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/integrate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
 	"github.com/bionis-labs/silly-cone-valley/usecases/land"
+	"github.com/bionis-labs/silly-cone-valley/usecases/linecomments"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
 	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
@@ -105,6 +106,7 @@ type Options struct {
 	Push          *push.Service
 	Snoozes       *snooze.Service
 	Search        *chatsearch.Service
+	Comments      *linecomments.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       Rechecker

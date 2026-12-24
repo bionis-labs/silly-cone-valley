@@ -700,8 +700,13 @@ func (s *Service) read(ctx context.Context) (BoardView, Snapshot, error) {
 	for _, p := range snap.Projects {
 		view.Projects = append(view.Projects, ViewOfProject(p, snap.Goals))
 	}
+	goals := make(map[domain.GoalID]domain.Goal, len(snap.Goals))
+	for _, g := range snap.Goals {
+		goals[g.ID()] = g
+	}
 	for _, t := range snap.Tasks {
 		taskView := ViewOfTask(t)
+		taskView.CommentsTo = commentsTo(t, goals[t.GoalID()])
 		taskView.StateSince = snap.StateSince[t.ID()]
 		view.Tasks = append(view.Tasks, taskView)
 	}
