@@ -40,6 +40,12 @@ func ParsePullReviewBody(verdict PullReviewVerdict, body string) (string, error)
 type PullCheck struct {
 	Name   string
 	Result string
+	Link   string
+	Log    string
+}
+
+func (c PullCheck) Failed() bool {
+	return slices.Contains([]string{"failure", "error", "timed_out", "startup_failure"}, c.Result)
 }
 
 func (c PullCheck) Green() bool {
@@ -93,6 +99,11 @@ func (r PullReading) writeChecks(b *strings.Builder) {
 	}
 	for _, c := range r.Checks {
 		fmt.Fprintf(b, "- %s: %s\n", c.Name, c.Result)
+	}
+	for _, c := range r.Checks {
+		if c.Log != "" {
+			b.WriteString(FrameCheckLog(c.Name, c.Log))
+		}
 	}
 }
 

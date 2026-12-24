@@ -211,10 +211,10 @@ func (s *Service) Submit(ctx context.Context, projectID, brief string) (GoalView
 	if err != nil {
 		return GoalView{}, err
 	}
-	return s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{})
+	return s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{}, "")
 }
 
-func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, target domain.PullTarget, head domain.GitHash) (GoalView, error) {
+func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, target domain.PullTarget, head domain.GitHash, logs domain.CheckLogs) (GoalView, error) {
 	var rootBases []domain.RootCommit
 	for _, root := range project.Roots() {
 		if root.IsFolder() {
@@ -247,6 +247,7 @@ func (s *Service) submitIn(ctx context.Context, project domain.Project, brief do
 			return GoalView{}, err
 		}
 	}
+	submitted = submitted.WithCheckLogs(logs)
 	if err := s.saveAndQueue(ctx, submitted, events); err != nil {
 		return GoalView{}, err
 	}

@@ -17,6 +17,7 @@ type fakePulls struct {
 	headErr  error
 	fetched  []string
 	fetchErr error
+	failed   []domain.PullCheck
 }
 
 func (f *fakePulls) PullRequestHead(context.Context, string) (domain.PullHead, error) {
@@ -26,6 +27,10 @@ func (f *fakePulls) PullRequestHead(context.Context, string) (domain.PullHead, e
 func (f *fakePulls) FetchCommit(_ context.Context, repository domain.Repository, branch domain.Branch, commit domain.GitHash) error {
 	f.fetched = append(f.fetched, repository.String()+" "+branch.String()+" "+commit.String())
 	return f.fetchErr
+}
+
+func (f *fakePulls) FailedChecks(context.Context, string) ([]domain.PullCheck, error) {
+	return f.failed, nil
 }
 
 func (f *fakePulls) PullRequestPhase(context.Context, string) (string, error) { return f.phase, f.err }

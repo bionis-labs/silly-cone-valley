@@ -24,6 +24,10 @@ type stubPulls struct {
 	actions []string
 }
 
+func (*stubPulls) FailedChecks(context.Context, string) ([]domain.PullCheck, error) {
+	return nil, nil
+}
+
 func (p *stubPulls) PullRequestHead(context.Context, string) (domain.PullHead, error) {
 	return domain.PullHead{}, nil
 }

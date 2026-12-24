@@ -85,6 +85,7 @@ type goalRow struct {
 	planAsked                                                        bool
 	branch                                                           string
 	pullAddress, pullBranch, pullRoot                                string
+	checkLogs                                                        string
 	amendment                                                        string
 }
 
@@ -137,6 +138,7 @@ func (r goalRow) restore() (domain.Goal, error) {
 	s.AutoChecked, s.AutoReason, s.ApprovedBy, s.ApprovalNote = r.autoChecked, r.autoReason, domain.Approver(r.approvedBy), r.approvalNote
 	s.Reply, s.PlanAsked, s.Branch = r.reply, r.planAsked, r.branch
 	s.PullAddress, s.PullBranch, s.PullRoot = r.pullAddress, r.pullBranch, domain.RootID(r.pullRoot)
+	s.CheckLogs = domain.CheckLogs(r.checkLogs)
 	if s.HeldUntil, err = parseTimeText(r.heldUntil); err != nil {
 		return domain.Goal{}, err
 	}

@@ -8,6 +8,40 @@ import (
 )
 
 func (s *Service) SubmitOnPullRequest(ctx context.Context, address, brief string) (GoalView, error) {
+	return s.submitOnPullRequest(ctx, address, brief, s.failedChecks(ctx, address))
+}
+
+func (s *Service) FixPullRequest(ctx context.Context, address string) (GoalView, error) {
+	failed := s.failedChecks(ctx, address)
+	return s.submitOnPullRequest(ctx, address, domain.FixBrief(address, failed), failed)
+}
+
+func (s *Service) PullRequestsInWork(ctx context.Context) ([]string, error) {
+	board, err := s.store.Board(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var addresses []string
+	for _, g := range board.Goals {
+		if address := g.PullTarget().Address(); address != "" && !g.State().Terminal() {
+			addresses = append(addresses, address)
+		}
+	}
+	return addresses, nil
+}
+
+func (s *Service) failedChecks(ctx context.Context, address string) []domain.PullCheck {
+	if _, err := domain.ParsePullAddress(address); err != nil || s.pulls == nil {
+		return nil
+	}
+	failed, err := s.pulls.FailedChecks(ctx, address)
+	if err != nil {
+		return nil
+	}
+	return failed
+}
+
+func (s *Service) submitOnPullRequest(ctx context.Context, address, brief string, failed []domain.PullCheck) (GoalView, error) {
 	ref, err := domain.ParsePullAddress(address)
 	if err != nil {
 		return GoalView{}, err
@@ -37,7 +71,7 @@ func (s *Service) SubmitOnPullRequest(ctx context.Context, address, brief string
 	if err := s.pulls.FetchCommit(ctx, root.Repository(), target.Branch(), head.HeadCommit); err != nil {
 		return GoalView{}, refused(err)
 	}
-	return s.submitIn(ctx, project, parsed, target, head.HeadCommit)
+	return s.submitIn(ctx, project, parsed, target, head.HeadCommit, domain.CheckLogsOf(failed))
 }
 
 func checkWorkable(head domain.PullHead, ref domain.PullRef) error {
