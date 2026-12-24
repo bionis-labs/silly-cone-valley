@@ -20,6 +20,7 @@ type GoalSubmitted struct {
 	Brief      string
 	RootBases  []RootCommit
 	PullTarget PullTarget
+	ScheduleID ScheduleID
 	At         time.Time
 }
 

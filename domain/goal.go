@@ -78,6 +78,7 @@ type Goal struct {
 	reply      string
 	planAsked  bool
 	pending    Amendment
+	schedule   ScheduleID
 }
 
 func SubmitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time) (Goal, []Event) {
@@ -87,6 +88,14 @@ func SubmitGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommi
 func SubmitGoalAvoiding(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, at time.Time, taken []Branch) (Goal, []Event) {
 	g := Goal{id: id, branch: goalBranchOf(id, brief, taken), project: project, brief: brief, rootBases: slices.Clone(rootBases), state: GoalStatePlanning}
 	return g, []Event{GoalSubmitted{GoalID: id, ProjectID: project, Brief: brief.String(), RootBases: slices.Clone(rootBases), At: at}}
+}
+
+func SubmitScheduledGoal(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, schedule ScheduleID, at time.Time, taken []Branch) (Goal, []Event) {
+	g, events := SubmitGoalAvoiding(id, project, brief, rootBases, at, taken)
+	g.schedule = schedule
+	submitted := events[0].(GoalSubmitted)
+	submitted.ScheduleID = schedule
+	return g, []Event{submitted}
 }
 
 func SubmitGoalOnPullRequest(id GoalID, project ProjectID, brief Brief, rootBases []RootCommit, target PullTarget, at time.Time, taken []Branch) (Goal, []Event, error) {
@@ -105,6 +114,8 @@ func (g Goal) ID() GoalID { return g.id }
 func (g Goal) ProjectID() ProjectID { return g.project }
 
 func (g Goal) Brief() Brief { return g.brief }
+
+func (g Goal) Schedule() ScheduleID { return g.schedule }
 
 func (g Goal) RootBase() GitHash { return g.RootBaseOf("") }
 
