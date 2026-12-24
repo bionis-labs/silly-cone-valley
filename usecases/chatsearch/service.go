@@ -2,6 +2,7 @@ package chatsearch
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -16,8 +17,9 @@ const (
 )
 
 const (
-	RoleOwner   = "owner"
-	RolePersona = "persona"
+	RoleOwner    = "owner"
+	RolePersona  = "persona"
+	RoleSchedule = "schedule"
 )
 
 type Line struct {
@@ -79,11 +81,15 @@ func (s *Service) Search(ctx context.Context, q Query) (Page, error) {
 		if !onAPage(line) || only != "" && line.Persona != only {
 			return true
 		}
+		result := resultOf(line, words)
+		if result.Role == RoleSchedule && !slices.ContainsFunc(result.Snippet, func(p Part) bool { return p.Match }) {
+			return true
+		}
 		if len(page.Results) == PageSize {
 			page.Next = page.Results[PageSize-1].Seq
 			return false
 		}
-		page.Results = append(page.Results, resultOf(line, words))
+		page.Results = append(page.Results, result)
 		return true
 	})
 	if err != nil {
@@ -106,6 +112,10 @@ func resultOf(l Line, words []string) Result {
 	}
 	if l.Owner {
 		out.Role = RoleOwner
+		if notice, ok := domain.ScheduleNoticeOf(l.Text); ok && l.Room == "" {
+			out.Role = RoleSchedule
+			out.Snippet = snippet(notice.Name+". "+notice.Text+" "+notice.Read, words)
+		}
 	}
 	return out
 }

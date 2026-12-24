@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
 )
 
 func TestToolCompleted_ThePreviewKeepsTheStartOfTheOutputAndHidesWhatLooksLikeASecret(t *testing.T) {
@@ -28,4 +30,20 @@ func TestToolCompleted_ThePreviewKeepsTheStartOfTheOutputAndHidesWhatLooksLikeAS
 	require.Equal(t, "GITHUB_TOKEN: [secret]", got["an environment secret"])
 	long := run.ToolCompleted("t1", false, 5000, string(make([]byte, 5000)), at).Preview
 	require.LessOrEqual(t, len(long), 2048+len("…"))
+}
+
+func TestScheduleSample_HidesSecretsWrittenAsJSON(t *testing.T) {
+	for line, want := range map[string]string{
+		`{"password":"hunter2 abc","n":1}`:           `{"password":"[secret]","n":1}`,
+		`{"apiKey": "a\"b","ok":true}`:               `{"apiKey": "[secret]","ok":true}`,
+		`{"x-api-key":"abc"}`:                        `{"x-api-key":"[secret]"}`,
+		`{"access_token": "abc","level":"error"}`:    `{"access_token": "[secret]","level":"error"}`,
+		`{"authorization":"Basic dXNlcjpwYXNz"}`:     `{"authorization":"[secret]"}`,
+		`{"body":"{\"password\":\"abc\"}","code":5}`: `{"body":"{\"password\":"[secret]"}","code":5}`,
+		`{'password': 'abc', 'code': 5}`:             `{'password': "[secret]", 'code': 5}`,
+		`{"password":"cut in the mid`:                `{"password":"[secret]"`,
+		`{"max_tokens":4096,"level":"error"}`:        `{"max_tokens":4096,"level":"error"}`,
+	} {
+		require.Equal(t, want, domain.ScheduleSample(line, 300), line)
+	}
 }

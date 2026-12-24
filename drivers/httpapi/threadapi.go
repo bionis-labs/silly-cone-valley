@@ -37,7 +37,13 @@ type threadItemDTO struct {
 	Ask       *askCardDTO  `json:"ask"`
 	Share     *shareDTO    `json:"share"`
 
-	Schedule *scheduleCardDTO `json:"schedule,omitzero"`
+	Schedule *scheduleCardDTO   `json:"schedule,omitzero"`
+	Notice   *scheduleNoticeDTO `json:"notice,omitzero"`
+}
+
+type scheduleNoticeDTO struct {
+	Name string `json:"name"`
+	Read string `json:"read,omitempty"`
 }
 
 type scheduleCardDTO struct {
@@ -192,6 +198,9 @@ func toThreadResponse(v thread.View) threadResponse {
 		}
 		if item.Schedule != nil {
 			dto.Schedule = scheduleCardDTOOf(*item.Schedule)
+		}
+		if item.Notice != nil {
+			dto.Notice = &scheduleNoticeDTO{Name: item.Notice.Name, Read: item.Notice.Read}
 		}
 		out.Items = append(out.Items, dto)
 	}

@@ -1,7 +1,9 @@
 package goal_test
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -58,4 +60,30 @@ func TestAmend_ATaskLeftCancelledByACrashIsNotReusedWhenTheSameChangeIsSentAgain
 	require.NoError(t, err)
 	require.NotEqual(t, domain.TaskStateCancelled, r.taskOf(t, "d").State())
 	require.Equal(t, []domain.TaskID{r.taskOf(t, "d").ID()}, r.taskOf(t, "e").Deps())
+}
+
+func TestAmend_TheGoalIsCheckedOnlyAfterItsPushIsFreeAgain(t *testing.T) {
+	r := newAmendRig(t)
+	ships := &fakeShips{held: map[domain.GoalID]bool{}}
+	r.svc.WithShips(slowRelease{ships})
+	free := make(chan bool, 1)
+	r.svc.AfterReadiness(func(_ context.Context, id domain.GoalID) {
+		_, ok := ships.HoldShip(id)
+		free <- ok
+	})
+
+	_, err := r.svc.Amend(t.Context(), r.goalID, domain.AmendmentInput{Reason: "Not needed.", Drop: []string{"c"}})
+
+	require.NoError(t, err)
+	require.True(t, <-free)
+}
+
+type slowRelease struct{ *fakeShips }
+
+func (s slowRelease) HoldShip(id domain.GoalID) (func(), bool) {
+	release, ok := s.fakeShips.HoldShip(id)
+	return func() {
+		time.Sleep(50 * time.Millisecond)
+		release()
+	}, ok
 }

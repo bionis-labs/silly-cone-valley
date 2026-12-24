@@ -1,8 +1,10 @@
 package signalfile
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"regexp/syntax"
 	"strings"
 
@@ -18,7 +20,10 @@ type clause struct {
 	opens bool
 }
 
+var colonPair = regexp.MustCompile(`"(?:\\.|[^"\\])*"|(^|[\s(!]|\|=)([\pL_][\pL\pN_-]*(?:\.[\pL\pN_-]+)*):[ \t]*([!<>~^$]=|=~|[=<>])?`)
+
 func matching(collection *jsonldb.Collection, where string) ([]jsonldb.Doc, error) {
+	where = withoutColons(where)
 	if err := checkFilter(where); err != nil {
 		return nil, err
 	}
@@ -62,6 +67,16 @@ func checkFilter(where string) error {
 		}
 	}
 	return nil
+}
+
+func withoutColons(where string) string {
+	return colonPair.ReplaceAllStringFunc(where, func(found string) string {
+		parts := colonPair.FindStringSubmatch(found)
+		if parts[2] == "" {
+			return found
+		}
+		return parts[1] + parts[2] + cmp.Or(parts[3], "=")
+	})
 }
 
 func clausesOf(where string) ([]clause, error) {

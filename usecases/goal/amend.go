@@ -250,7 +250,15 @@ func (s *Service) readiness(ctx context.Context, id domain.GoalID) {
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
-	s.wg.Go(func() { s.afterReadiness(ctx, id) })
+	s.wg.Go(func() {
+		s.untilReleased()
+		s.afterReadiness(ctx, id)
+	})
+}
+
+func (s *Service) untilReleased() {
+	s.lifecycle.Lock()
+	defer s.lifecycle.Unlock()
 }
 
 func (s *Service) AfterReadiness(check func(ctx context.Context, id domain.GoalID)) *Service {

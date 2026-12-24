@@ -17,14 +17,18 @@ func (h *Host) gh(ctx context.Context, timeout time.Duration, args ...string) (r
 	return h.ghInput(ctx, timeout, "", args...)
 }
 
-func (h *Host) ghInput(ctx context.Context, timeout time.Duration, stdin string, args ...string) (result, error) {
+func (h *Host) ghKeeping(ctx context.Context, timeout time.Duration, keep int, stdin string, args ...string) (result, error) {
 	binary, err := h.lookPath("gh")
 	if err != nil {
 		return result{}, errors.New("githost: gh is not installed")
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return h.command(ctx, "", binary, stdin, args...)
+	return h.run(ctx, keep, "", binary, stdin, args...)
+}
+
+func (h *Host) ghInput(ctx context.Context, timeout time.Duration, stdin string, args ...string) (result, error) {
+	return h.ghKeeping(ctx, timeout, 0, stdin, args...)
 }
 
 func (h *Host) PullRequestPhase(ctx context.Context, address string) (string, error) {

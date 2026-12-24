@@ -125,6 +125,7 @@ const (
 	ItemSchedule = "schedule"
 	ItemTask     = "task"
 	ItemOwner    = "owner"
+	ItemNotice   = "schedule_notice"
 	ItemPersona  = "persona"
 	ItemGoal     = "goal"
 	ItemQueued   = "queued"
@@ -144,6 +145,7 @@ type Item struct {
 	Ask       *AskCard
 	Share     *ShareCard
 	Schedule  *ScheduleCard
+	Notice    *domain.ScheduleNotice
 }
 
 type Suggestion struct {
@@ -549,6 +551,9 @@ func messageItem(seq uint64, runID string, m domain.RunMessage) (Item, bool) {
 	if m.Role == domain.RoleOwner {
 		if EngineWrote(m.Text) {
 			return Item{}, false
+		}
+		if notice, ok := domain.ScheduleNoticeOf(m.Text); ok {
+			return Item{Kind: ItemNotice, Seq: seq, At: m.At, Run: runID, Text: notice.Text, Notice: &notice}, true
 		}
 		kind = ItemOwner
 	}

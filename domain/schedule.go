@@ -225,7 +225,7 @@ func (s Schedule) Edit(spec ScheduleSpec, by ScheduleMaker, at time.Time) (Sched
 	if reflect.DeepEqual(s.spec, spec) {
 		return s, nil
 	}
-	s.spec = spec
+	s.spec, s.madeBy = spec, by
 	return s.fresh(at), []Event{ScheduleSaved{ScheduleID: s.id, Definition: spec.Input(), By: by, At: at}}
 }
 

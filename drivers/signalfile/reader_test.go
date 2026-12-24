@@ -430,3 +430,25 @@ func TestMeasure_ALastLineLongerThanTheWindowIsOneSkippedLine(t *testing.T) {
 		require.Equal(t, 1, got.Skipped)
 	}
 }
+
+func TestMeasure_TakesAColonForAnEqualsSign(t *testing.T) {
+	f := newFixture(t)
+	log := f.write(t, `{"level":"error","error":{"code":500},"url":"http://a:80"}`, `{"level":"error","error":{"code":404},"msg":"code: 500"}`, `{"level":"info"}`)
+	for where, want := range map[string]float64{
+		"error.code: 500":                 1,
+		"error.code:500":                  1,
+		"error.code: >=400":               2,
+		"level: error error.code: 500":    1,
+		"level: info|=error.code: 500":    2,
+		"!(level: error)":                 1,
+		`msg: "code: 500"`:                1,
+		"url=http://a:80":                 1,
+		`level=error msg="code: 500"`:     1,
+		"level:info |= error.code : 1000": 1,
+	} {
+		reading, err := f.reader.Measure(t.Context(), log, []domain.ScheduleRule{count(where, 0)}, now)
+
+		require.NoError(t, err, where)
+		require.InDelta(t, want, reading.Rules[0].Value, 0, where)
+	}
+}
