@@ -69,3 +69,29 @@ func TestPullReadingText_PrintsEachFailedLogBetweenDataMarkers(t *testing.T) {
 	text := domain.PullReading{Checks: []domain.PullCheck{{Name: "test", Result: "failure", Log: "boom"}}}.Text()
 	require.Contains(t, text, domain.FrameCheckLog("test", "boom"))
 }
+
+func TestCleanCheckLog_EndsAtTheLastErrorLineAndLeavesOutTheCleanUp(t *testing.T) {
+	t.Parallel()
+	var b strings.Builder
+	line := func(text string) { b.WriteString("build\tUNKNOWN STEP\t2026-12-24T10:00:00.0000000Z " + text + "\n") }
+	line("##[error]an earlier one")
+	line("compile: flag provided but not defined")
+	line("##[error]Process completed with exit code 2.")
+	for range 200 {
+		line("Cleaning up orphan processes")
+	}
+
+	require.Equal(t, "##[error]an earlier one\ncompile: flag provided but not defined\n##[error]Process completed with exit code 2.", domain.CleanCheckLog(b.String()))
+}
+
+func TestCleanCheckLog_HidesCredentialsInAddressesAndAuthorizationHeaders(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, "https://[secret]@github.com/o/r\nAUTHORIZATION: basic [secret]\nauthorization: token [secret]",
+		domain.CleanCheckLog("https://bot:hunter2@github.com/o/r\nAUTHORIZATION: basic dXNlcjpwdw==\nauthorization: token abc123"))
+}
+
+func TestCleanCheckLog_AModuleAddressWithAVersionIsNotACredential(t *testing.T) {
+	t.Parallel()
+	const kept = "https://proxy.example.com/pkg@v1.2.3 and http://example.com:8080/@scope/x"
+	require.Equal(t, kept, domain.CleanCheckLog(kept))
+}

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,6 +16,18 @@ func ParsePullAddress(s string) (PullRef, error) {
 	}
 	number, _ := strconv.Atoi(m[3])
 	return PullRef{Repo: m[1] + "/" + m[2], Number: number}, nil
+}
+
+func (r PullRef) Key() string {
+	return fmt.Sprintf("https://github.com/%s/pull/%d", strings.ToLower(r.Repo), r.Number)
+}
+
+func PullKey(address string) string {
+	ref, err := ParsePullAddress(address)
+	if err != nil {
+		return address
+	}
+	return ref.Key()
 }
 
 type PullTarget struct {

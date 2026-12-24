@@ -167,3 +167,14 @@ func TestSubmitOnPullRequest_TheHostsFixCarriesTheLogsBesideItsBrief(t *testing.
 	require.Equal(t, "Fix the red check.", stored.Brief().String())
 	require.Contains(t, string(stored.CheckLogs()), "boom")
 }
+
+func TestSubmitOnPullRequest_AGoalInProgressIsFoundWhateverTheLetterCase(t *testing.T) {
+	r := newRig(t)
+	r.onPulls(&fakePulls{head: openOwnPull()})
+	_, err := r.svc.SubmitOnPullRequest(t.Context(), "https://github.com/O/R/pull/12", "Fix it.")
+	require.NoError(t, err)
+
+	_, err = r.svc.SubmitOnPullRequest(t.Context(), workAddress, "Fix it again.")
+
+	require.ErrorContains(t, err, "already has a goal in progress")
+}

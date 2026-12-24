@@ -71,8 +71,9 @@ type pullWorker struct {
 
 func (w pullWorker) SubmitOnPullRequest(ctx context.Context, address, brief string) (goal.GoalView, error) {
 	var view goal.GoalView
-	err := w.watch.HostFix(ctx, address, func(ctx context.Context) (err error) {
-		view, err = w.goals.SubmitOnPullRequest(ctx, address, brief)
+	failed, _ := w.goals.RedChecks(ctx, address)
+	err := w.watch.HostFix(ctx, address, len(failed) > 0, func(ctx context.Context) (err error) {
+		view, err = w.goals.SubmitFix(ctx, address, brief, failed)
 		return err
 	})
 	return view, err

@@ -4,19 +4,24 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 )
 
 type fixedPullSettings struct {
 	settings pullwatch.Settings
 	err      error
+	fixes    domain.PullFixes
 }
 
-func (fixedPullSettings) LoadFixes(context.Context) (domain.PullFixes, error) { return nil, nil }
+func (f fixedPullSettings) LoadFixes(context.Context) (domain.PullFixes, error) {
+	return f.fixes, nil
+}
 
 func (fixedPullSettings) SaveFixes(context.Context, domain.PullFixes) error { return nil }
 
@@ -58,3 +63,26 @@ func TestPullPolicy_SettingsThatCannotBeReadAllowNothing(t *testing.T) {
 	require.False(t, policy.ShipPullRequestWork(t.Context()))
 	require.False(t, policy.PersonasAct(t.Context()))
 }
+
+type redSource struct{ pull domain.PullSight }
+
+func (r redSource) Observe(context.Context) (pullwatch.Observation, error) {
+	return pullwatch.Observation{Login: "me", Pulls: []domain.PullSight{r.pull}}, nil
+}
+
+func TestPullWorker_TheHostIsRefusedOnceTheTriesAreSpent(t *testing.T) {
+	const address = "https://github.com/o/r/pull/12"
+	pull := domain.PullSight{Ref: domain.PullRef{Repo: "o/r", Number: 12}, Address: address, Author: "me", State: domain.PullOpen, Checks: domain.ChecksFailing, Head: "c1"}
+	store := fixedPullSettings{settings: pullwatch.Settings{Watch: true}, fixes: domain.PullFixes{address: {Tries: domain.MaxFixTries, Spent: true}}}
+	watch := pullwatch.New(store, redSource{pull}, nil, stillWatch{})
+	require.NoError(t, watch.Poll(t.Context()))
+
+	_, err := pullWorker{goals: &goal.Service{}, watch: watch}.SubmitOnPullRequest(t.Context(), address, "Fix it.")
+
+	require.ErrorContains(t, err, "Two fixes did not turn the checks green on o/r#12")
+}
+
+type stillWatch struct{}
+
+func (stillWatch) Now() time.Time                       { return time.Unix(0, 0) }
+func (stillWatch) After(time.Duration) <-chan time.Time { return nil }

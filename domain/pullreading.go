@@ -48,6 +48,10 @@ func (c PullCheck) Failed() bool {
 	return slices.Contains([]string{"failure", "error", "timed_out", "startup_failure"}, c.Result)
 }
 
+func (c PullCheck) Red() bool {
+	return c.Failed() || c.Result == "cancelled" || c.Result == "action_required"
+}
+
 func (c PullCheck) Green() bool {
 	return slices.Contains([]string{"success", "neutral", "skipped"}, c.Result)
 }

@@ -3,7 +3,6 @@ package goal
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
@@ -57,5 +56,5 @@ func refused(err error) error {
 	if err == nil {
 		return nil
 	}
-	return fmt.Errorf("%w: %s", domain.ErrConflict, strings.TrimSpace(err.Error()))
+	return &domain.ConflictError{Reason: domain.OneLine(err.Error())}
 }

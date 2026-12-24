@@ -34,7 +34,7 @@ func (s PullSight) OwnRed() bool {
 
 func (f PullFixes) Settle(s PullSight) {
 	if s.Checks == ChecksPassing || s.State != PullOpen {
-		delete(f, s.Address)
+		delete(f, PullKey(s.Address))
 	}
 }
 
@@ -42,7 +42,7 @@ func (f PullFixes) News(s PullSight) (PullEventKind, bool) {
 	if !s.AuthoredByWatcher || s.State != PullOpen || s.Checks != ChecksFailing {
 		return "", false
 	}
-	fix := f[s.Address]
+	fix := f[PullKey(s.Address)]
 	switch {
 	case fix.Tries >= MaxFixTries:
 		return EventFixesSpent, !fix.Spent
@@ -56,24 +56,27 @@ func (f PullFixes) Told(e PullEvent) {
 	if e.Kind != EventChecksFailed && e.Kind != EventFixesSpent {
 		return
 	}
-	fix := f[e.Pull.Address]
+	key := PullKey(e.Pull.Address)
+	fix := f[key]
 	fix.Told = e.Pull.Head
 	fix.Spent = fix.Spent || e.Kind == EventFixesSpent
-	f[e.Pull.Address] = fix
+	f[key] = fix
 }
 
-func (f PullFixes) Spent(address string) bool { return f[address].Tries >= MaxFixTries }
+func (f PullFixes) Spent(address string) bool { return f[PullKey(address)].Tries >= MaxFixTries }
 
 func (f PullFixes) Tried(address string) {
-	fix := f[address]
+	key := PullKey(address)
+	fix := f[key]
 	fix.Tries++
-	f[address] = fix
+	f[key] = fix
 }
 
 func (f PullFixes) Restart(address string) {
-	fix := f[address]
+	key := PullKey(address)
+	fix := f[key]
 	fix.Tries, fix.Spent = 0, false
-	f[address] = fix
+	f[key] = fix
 }
 
 func (f PullFixes) Trim(seen map[string]bool) {
@@ -87,10 +90,24 @@ func (f PullFixes) Trim(seen map[string]bool) {
 	}
 }
 
-func RedPulls(sights []PullSight, fixes PullFixes, hostActs bool, working []string) []RedPull {
+type PullsInWork map[string]bool
+
+func InWork(addresses ...[]string) PullsInWork {
+	work := PullsInWork{}
+	for _, list := range addresses {
+		for _, address := range list {
+			work[PullKey(address)] = true
+		}
+	}
+	return work
+}
+
+func (w PullsInWork) Has(address string) bool { return w[PullKey(address)] }
+
+func RedPulls(sights []PullSight, fixes PullFixes, hostActs bool, working PullsInWork) []RedPull {
 	red := []RedPull{}
 	for _, s := range sights {
-		if !s.OwnRed() || slices.Contains(working, s.Address) {
+		if !s.OwnRed() || working.Has(s.Address) {
 			continue
 		}
 		reason := ""
@@ -102,7 +119,7 @@ func RedPulls(sights []PullSight, fixes PullFixes, hostActs bool, working []stri
 		default:
 			continue
 		}
-		red = append(red, RedPull{Ref: s.Ref, Address: s.Address, Title: s.Title, Tries: fixes[s.Address].Tries, Reason: reason})
+		red = append(red, RedPull{Ref: s.Ref, Address: s.Address, Title: s.Title, Tries: fixes[PullKey(s.Address)].Tries, Reason: reason})
 	}
 	slices.SortFunc(red, func(a, b RedPull) int { return cmp.Compare(a.Address, b.Address) })
 	return red

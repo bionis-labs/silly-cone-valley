@@ -33,8 +33,17 @@ func CleanCheckLog(raw string) string {
 			return r
 		}, ansiSequence.ReplaceAllString(logPrefix.ReplaceAllString(line, ""), ""))
 	}
-	lines = strings.Split(scrubSecrets(strings.Join(lines, "\n")), "\n")
+	lines = strings.Split(scrubSecrets(strings.Join(throughLastError(lines), "\n")), "\n")
 	return lastRunes(strings.Join(lines[max(0, len(lines)-maxCheckLogLines):], "\n"), maxCheckLogRunes)
+}
+
+func throughLastError(lines []string) []string {
+	for i, line := range slices.Backward(lines) {
+		if strings.HasPrefix(line, "##[error]") {
+			return lines[:i+1]
+		}
+	}
+	return lines
 }
 
 func lastRunes(s string, most int) string {

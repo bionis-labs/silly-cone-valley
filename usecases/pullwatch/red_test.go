@@ -107,9 +107,9 @@ func TestHostFix_TwoTriesThenRedSaysSoOnceAndRefusesTheHost(t *testing.T) {
 	green := pull(func(p *domain.PullSight) { p.Head = "c9" })
 	f := start(t, pullwatch.Settings{Watch: true, HostActs: true}, observe(red("c1")), observe(red("c2")), observe(red("c3")), observe(red("c4")), observe(green), observe(red("c5")))
 	polls(t, f.svc, 1)
-	require.NoError(t, f.svc.HostFix(t.Context(), address, submitted))
+	require.NoError(t, f.svc.HostFix(t.Context(), address, false, submitted))
 	polls(t, f.svc, 1)
-	require.NoError(t, f.svc.HostFix(t.Context(), address, submitted))
+	require.NoError(t, f.svc.HostFix(t.Context(), address, false, submitted))
 	polls(t, f.svc, 2)
 
 	require.Equal(t, []domain.PullEventKind{domain.EventChecksFailed, domain.EventChecksFailed, domain.EventFixesSpent}, kinds(t, f.svc))
@@ -118,16 +118,16 @@ func TestHostFix_TwoTriesThenRedSaysSoOnceAndRefusesTheHost(t *testing.T) {
 	require.Contains(t, last, "start no more work on it")
 	require.NotContains(t, last, "the checks failed on")
 	called := false
-	err := f.svc.HostFix(t.Context(), address, func(context.Context) error { called = true; return nil })
+	err := f.svc.HostFix(t.Context(), address, false, func(context.Context) error { called = true; return nil })
 	require.ErrorIs(t, err, domain.ErrConflict)
 	require.ErrorContains(t, err, "Two fixes did not turn the checks green on bionis-labs/scv#7")
 	require.False(t, called)
 
 	polls(t, f.svc, 1)
-	require.NoError(t, f.svc.HostFix(t.Context(), address, submitted), "a fix on a green pull request is never refused")
+	require.NoError(t, f.svc.HostFix(t.Context(), address, false, submitted), "a fix on a green pull request is never refused")
 	require.Zero(t, f.store.kept[address].Tries, "and it is no try")
 	polls(t, f.svc, 1)
-	require.NoError(t, f.svc.HostFix(t.Context(), address, submitted))
+	require.NoError(t, f.svc.HostFix(t.Context(), address, false, submitted))
 }
 
 func TestHostFix_AFixThatWasRefusedIsNoTry(t *testing.T) {
@@ -135,7 +135,7 @@ func TestHostFix_AFixThatWasRefusedIsNoTry(t *testing.T) {
 	f := start(t, pullwatch.Settings{Watch: true, HostActs: true}, observe(red("c1")))
 	polls(t, f.svc, 1)
 	refused := errors.New("already in work")
-	require.ErrorIs(t, f.svc.HostFix(t.Context(), address, func(context.Context) error { return refused }), refused)
+	require.ErrorIs(t, f.svc.HostFix(t.Context(), address, false, func(context.Context) error { return refused }), refused)
 	require.ErrorIs(t, f.svc.OwnerFix(t.Context(), address, func(context.Context) error { return refused }), refused)
 	require.Zero(t, f.store.kept[address].Tries)
 }
@@ -188,4 +188,81 @@ func TestStatus_RedListsTheOwnersRedPullRequestsThatWaitForTheOwner(t *testing.T
 			require.Equal(t, []domain.RedPull{{Ref: c.pull.Ref, Address: address, Title: "Add it", Tries: c.tries, Reason: c.want}}, status.Red)
 		})
 	}
+}
+
+type hooked struct {
+	*scripted
+	during func()
+}
+
+func (h *hooked) Observe(ctx context.Context) (pullwatch.Observation, error) {
+	if h.during != nil {
+		h.during()
+	}
+	return h.scripted.Observe(ctx)
+}
+
+func TestPoll_AFixThatShipsDuringALookIsNotJudgedByThatLook(t *testing.T) {
+	t.Parallel()
+	source := &hooked{scripted: &scripted{seen: []pullwatch.Observation{observe(red("c2")), observe(red("c3"))}}}
+	store := &memory{settings: pullwatch.Settings{Watch: true, HostActs: true}, set: true}
+	store.kept = domain.PullFixes{address: {Tries: 2, Told: "c2"}}
+	work := &inWork{addresses: []string{address}}
+	told := &host{}
+	svc := pullwatch.New(store, source, told, env{}).WithWork(work)
+	source.during = func() { work.addresses = nil }
+
+	polls(t, svc, 1)
+
+	require.Empty(t, told.said())
+	source.during = nil
+	polls(t, svc, 1)
+	require.Equal(t, []domain.PullEventKind{domain.EventFixesSpent}, kinds(t, svc))
+}
+
+func TestStatus_APullRequestInWorkAtTheStartOfTheLastLookStaysOffTheCardsUntilTheNextLook(t *testing.T) {
+	t.Parallel()
+	f := start(t, pullwatch.Settings{Watch: true}, observe(red("c1")))
+	f.work.addresses = []string{address}
+	polls(t, f.svc, 1)
+	f.work.addresses = nil
+
+	status, err := f.svc.Status(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, status.Red)
+
+	polls(t, f.svc, 1)
+	status, err = f.svc.Status(t.Context())
+	require.NoError(t, err)
+	require.Len(t, status.Red, 1)
+}
+
+func TestHostFix_TheLetterCaseOfTheAddressDoesNotGetRoundTheLimit(t *testing.T) {
+	t.Parallel()
+	const other = "https://github.com/Bionis-Labs/SCV/pull/7"
+	f := start(t, pullwatch.Settings{Watch: true, HostActs: true}, observe(red("c1")))
+	polls(t, f.svc, 1)
+	require.NoError(t, f.svc.HostFix(t.Context(), other, false, submitted))
+	require.NoError(t, f.svc.HostFix(t.Context(), address, false, submitted))
+	require.ErrorIs(t, f.svc.HostFix(t.Context(), other, false, submitted), domain.ErrConflict)
+	require.Len(t, f.store.kept, 1)
+
+	f.work.addresses = []string{other}
+	status, err := f.svc.Status(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, status.Red)
+}
+
+func TestHostFix_APullRequestTheWatchHasNotSeenIsCountedAndRefusedByTheChecksJustRead(t *testing.T) {
+	t.Parallel()
+	f := start(t, pullwatch.Settings{HostActs: true})
+	require.NoError(t, f.svc.HostFix(t.Context(), address, false, submitted))
+	require.Zero(t, f.store.kept[address].Tries)
+	require.NoError(t, f.svc.HostFix(t.Context(), address, true, submitted))
+	require.NoError(t, f.svc.HostFix(t.Context(), address, true, submitted))
+
+	err := f.svc.HostFix(t.Context(), address, true, submitted)
+
+	require.ErrorContains(t, err, "Two fixes did not turn the checks green on bionis-labs/scv#7")
+	require.NoError(t, f.svc.HostFix(t.Context(), address, false, submitted))
 }

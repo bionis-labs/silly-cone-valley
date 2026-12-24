@@ -79,7 +79,7 @@ func (h *Host) FailedChecks(ctx context.Context, address string) ([]domain.PullC
 	if err != nil {
 		return nil, err
 	}
-	failed := slices.DeleteFunc(reading.Checks, func(c domain.PullCheck) bool { return !c.Failed() })
+	failed := slices.DeleteFunc(reading.Checks, func(c domain.PullCheck) bool { return !c.Red() })
 	h.readCheckLogs(ctx, ref, failed)
 	return failed, nil
 }
