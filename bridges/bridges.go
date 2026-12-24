@@ -28,6 +28,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/opener"
 	"github.com/bionis-labs/silly-cone-valley/drivers/prefsfile"
 	"github.com/bionis-labs/silly-cone-valley/drivers/sharefs"
+	"github.com/bionis-labs/silly-cone-valley/drivers/signalfile"
 	"github.com/bionis-labs/silly-cone-valley/drivers/sqlite"
 	"github.com/bionis-labs/silly-cone-valley/drivers/system"
 	"github.com/bionis-labs/silly-cone-valley/drivers/vaultfs"
@@ -131,6 +132,7 @@ func compactTasks(cfg config.Config) func(domain.Role) bool {
 
 type Bridges struct {
 	Uploads       sharefs.Uploads
+	Signals       *signalfile.Reader
 	Roster        *roster.Service
 	Run           *run.Service
 	Footprint     *footprint.Service
@@ -273,6 +275,10 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.Guard = idempotency.New(store)
 	b.installRuntimes(openRuntimes(ctx, cfg, b.Environment, logger))
 	b.Workspaces = workspacefs.New(cfg.WorkspacesDir())
+	b.Signals = signalfile.New(cfg.SignalsDir(), cfg.SignalCopiesDir())
+	if err := b.Signals.Prepare(); err != nil {
+		logger.WarnContext(ctx, "bridges: the signals folder could not be made ready", "error", err)
+	}
 	b.Settings = settings.New(settingsFacts(cfg), prefsfile.NewSettings(cfg.SettingsPath(), b.Environment.Now, logger)).WithLog(store, b.Environment.Now).WithLogger(logger)
 	if err := b.Settings.Load(ctx); err != nil {
 		logger.WarnContext(ctx, "bridges: the engine settings file could not be read, the environment and the defaults apply", "error", err)
