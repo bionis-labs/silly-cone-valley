@@ -1,9 +1,9 @@
-import { fetchSchedules, messageOf, removeSchedule, runSchedule, switchSchedule } from "../api.ts";
+import { fetchSchedules, isGone, messageOf, removeSchedule, runSchedule, switchSchedule } from "../api.ts";
 import { announce, bdi, chip, h, keepFocus } from "../dom.ts";
 import { visible } from "../format.ts";
-import { onceKey } from "../idempotency.ts";
+import { onceKey, type AttemptKey } from "../idempotency.ts";
 import { hrefOf } from "../router.ts";
-import { failureText, lastRunWords, matchWords, nextLabel, nextWords, repeatWords, stateChip, type Schedule, type ScheduleList } from "../schedulesmodel.ts";
+import { failureText, lastRunWords, matchWords, nextLabel, nextWords, scheduleGoneText, repeatWords, stateChip, type Schedule, type ScheduleList } from "../schedulesmodel.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { pageHead } from "./pagehead.ts";
@@ -67,7 +67,13 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
   let shown = "";
   const busy = new Set<string>();
   const problems = new Map<string, string>();
-  const runKeys = onceKey();
+  const runKeys = new Map<string, AttemptKey>();
+
+  function runKeyOf(id: string): AttemptKey {
+    const key = runKeys.get(id) ?? onceKey();
+    runKeys.set(id, key);
+    return key;
+  }
 
   async function act(id: string, work: () => Promise<unknown>, done: string) {
     if (busy.has(id)) return;
@@ -78,8 +84,11 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
       await work();
       if (done !== "") toast(done);
     } catch (error) {
-      problems.set(id, messageOf(error));
-      announce(messageOf(error));
+      if (isGone(error)) toast(scheduleGoneText);
+      else {
+        problems.set(id, messageOf(error));
+        announce(messageOf(error));
+      }
     }
     await watch.load();
     busy.delete(id);
@@ -120,8 +129,9 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
     const run = h("button", { type: "button", id: `schedule-run-${id}`, "aria-disabled": waiting, "aria-label": `Run ${name} now` }, "Run now");
     run.addEventListener("click", () =>
       void act(id, async () => {
-        await runSchedule(id, runKeys.for(id));
-        runKeys.done();
+        const key = runKeyOf(id);
+        await runSchedule(id, key.for(id));
+        key.done();
       }, `Ran ${name}.`),
     );
     const edit = h("a", { class: "link-button quiet", id: `schedule-edit-${id}`, href: hrefOf.schedule(id), "aria-label": `Edit ${name}` }, "Edit");
@@ -172,9 +182,12 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
     const nodes =
       data === null
         ? [loadProblem === "" ? skeleton(3, "Loading schedules") : alertBox("danger", "Schedules could not be loaded", loadProblem)]
-        : schedules.length === 0
-          ? [h("div", { class: "empty-state empty-panel" }, pixelIcon("hourglass"), h("p", { class: "empty-title" }, "No schedules yet"), h("a", { class: "link-button primary", id: "schedule-new-empty", href: hrefOf.scheduleNew }, "New schedule"))]
-          : [];
+        : [
+            loadProblem === "" ? null : alertBox("warning", "Schedules could not be refreshed", `What you see may be out of date. ${loadProblem}`),
+            schedules.length === 0
+              ? h("div", { class: "empty-state empty-panel" }, pixelIcon("hourglass"), h("p", { class: "empty-title" }, "No schedules yet"), h("a", { class: "link-button primary", id: "schedule-new-empty", href: hrefOf.scheduleNew }, "New schedule"))
+              : null,
+          ].filter((node) => node !== null);
     create.hidden = data !== null && schedules.length === 0;
     keepFocus(state, () => state.replaceChildren(...nodes));
     state.hidden = nodes.length === 0;

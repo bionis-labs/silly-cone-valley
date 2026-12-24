@@ -83,9 +83,13 @@ export function whenWords(schedule: Pick<ScheduleDefinition, "every" | "days" | 
 export const actionWords = (schedule: Pick<ScheduleDefinition, "action" | "project">, projectName: (id: string) => string): string =>
   schedule.action === "goal" ? `Starts a goal in ${projectName(schedule.project ?? "")}` : "Tells the host";
 
-const amount = (value: number): string => String(Math.round(value * 100) / 100);
+const sized = (measure: ScheduleMeasure, value: number): string => (measure === "silence" ? duration(value) : String(value));
 
-const sized = (measure: ScheduleMeasure, value: number): string => (measure === "silence" ? duration(value) : amount(value));
+function read(rule: ScheduleRule, value: number): string {
+  if (rule.measure === "silence") return duration(value);
+  const short = Math.round(value * 100) / 100;
+  return Math.sign(short - rule.number) === Math.sign(value - rule.number) ? String(short) : String(value);
+}
 
 export function ruleLabel(rule: ScheduleRule): string {
   const where = rule.where ? visible(rule.where) : "";
@@ -104,10 +108,10 @@ export function neededWords(rule: ScheduleRule): string {
 
 export function readingWords(rule: ScheduleRule, reading: RuleReading | undefined): string {
   if (reading === undefined) return `Not read yet, needs ${neededWords(rule)}`;
-  if (reading.holds && reading.value !== null) return `Holds: ${sized(rule.measure, reading.value)}, ${neededWords(rule)}`;
+  if (reading.holds) return reading.value === null ? "Holds: no line yet" : `Holds: ${read(rule, reading.value)}, ${neededWords(rule)}`;
   if (reading.value === null) return `Does not hold: no value, needs ${neededWords(rule)}`;
-  if (rule.measure === "count" && rule.operator === ">=" && reading.value <= rule.number) return `Does not hold: ${amount(reading.value)} of ${amount(rule.number)}`;
-  return `Does not hold: ${sized(rule.measure, reading.value)}, needs ${neededWords(rule)}`;
+  if (rule.measure === "count" && rule.operator === ">=" && reading.value <= rule.number) return `Does not hold: ${read(rule, reading.value)} of ${rule.number}`;
+  return `Does not hold: ${read(rule, reading.value)}, needs ${neededWords(rule)}`;
 }
 
 export function repeatWords(schedule: Pick<ScheduleDefinition, "repeat" | "pause">): string {
@@ -182,6 +186,7 @@ export function draftProblem(draft: ScheduleDraft, part: "all" | "watch" = "all"
   if (!draft.watch) return null;
   if (draft.path.trim() === "") return { field: "path", message: "Choose a .jsonl file." };
   for (const [i, rule] of draft.rules.entries()) {
+    if (readsField(rule.measure) && rule.field.trim() === "") return { field: `rules[${i}].field`, message: "Enter a field." };
     if (readsWithin(rule.measure) && rule.within.trim() !== "" && !whole(rule.within)) return { field: `rules[${i}].within`, message: "Enter whole minutes, or leave it empty." };
     if (rule.number.trim() === "" || !Number.isFinite(Number(rule.number))) return { field: `rules[${i}].number`, message: "Enter a number." };
   }
@@ -219,6 +224,8 @@ export function definitionOf(draft: ScheduleDraft): ScheduleDefinition {
 const fieldPrefix = /^(?:rules\[\d+\]\.)?[a-z_]+: /;
 
 export const failureText = (failure: string): string => visible(failure.replace(fieldPrefix, ""));
+
+export const scheduleGoneText = "This schedule was removed.";
 
 export const problemText = (message: string): string => {
   const text = message.replace(/^invalid: /, "").replace(fieldPrefix, "");

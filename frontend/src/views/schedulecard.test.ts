@@ -49,3 +49,13 @@ test("the state sits on the title line", () => {
 test("on the phone the card has no link to a page the phone does not have", () => {
   assert.deepEqual(show(card, { linked: false }).links, []);
 });
+
+test("a rule that holds is marked so the page can colour it, and one that does not is not", () => {
+  const holds = (value: boolean) => show({ ...card, current: { ...schedule, readings: { rules: [{ value: 4, holds: value }], lines: 4, skipped: 0, holds: value } } }).node.find("span").map((span) => span.getAttribute("data-holds")).filter((mark) => mark !== null);
+  assert.deepEqual(holds(true), ["true"]);
+  assert.deepEqual(holds(false), ["false"]);
+});
+
+test("the switch button is named after its schedule, visible words first", () => {
+  assert.equal(show(card).buttons[0]!.getAttribute("aria-label"), "Turn off Error watch");
+});

@@ -1,4 +1,4 @@
-import { ApiError, acceptSuggestion, dismissSuggestion, fetchThread, isGone, messageOf, saveShareFile, sendToThread, switchSchedule, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
+import { ApiError, acceptSuggestion, dismissSuggestion, fetchSchedules, fetchThread, isGone, messageOf, saveShareFile, sendToThread, switchSchedule, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
 import { markerText, parseAskCard, type Ask } from "../askmodel.ts";
 import { announce, bdi, chip, h, keepFocus, swapChildren, type Child } from "../dom.ts";
 import { firstLine, goalStateLabel, goalStateTone, goalTaskStateLabel, progressOf, progressText } from "../goalmodel.ts";
@@ -34,6 +34,7 @@ import { runtimeBlocked } from "../runtimemodel.ts";
 import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, showOlderLabel, suggestionsKey, threadSignature, willQueue, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
 import { suggestionBody, suggestionTitle } from "./suggestioncards.ts";
 import { scheduleCard } from "./schedulecard.ts";
+import type { Schedule } from "../schedulesmodel.ts";
 
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
@@ -284,11 +285,30 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   let olderShown = false;
   let loadingOlder = false;
 
+  function setCard(scheduleId: string, current: Schedule | null) {
+    const key = `schedule:${scheduleId}`;
+    const held = history.get(key);
+    if (held?.kind !== "schedule") return;
+    const next: ThreadItem = { ...held, schedule: { ...held.schedule, current } };
+    history.set(key, next);
+    if (thread) thread = { ...thread, items: thread.items.map((item) => (itemKey(item) === key ? next : item)) };
+  }
+
+  async function schedulesForOlderCards(fresh: Thread) {
+    const newest = new Set(fresh.items.map(itemKey));
+    const older = [...history].flatMap(([key, item]) => (item.kind === "schedule" && !newest.has(key) ? [item.schedule.id] : []));
+    if (older.length === 0) return null;
+    const list = await fetchSchedules().catch(() => null);
+    return list === null ? null : older.map((id) => ({ id, current: list.schedules.find((schedule) => schedule.id === id) ?? null }));
+  }
+
   async function load() {
     const ticket = loads.begin();
     try {
       const fresh = await fetchThread(personaId);
+      const olderCards = await schedulesForOlderCards(fresh);
       if (!loads.accept(ticket)) return;
+      for (const { id, current } of olderCards ?? []) setCard(id, current);
       const holds = holdTransitions(thread ? goalsOf(thread) : null, goalsOf(fresh));
       if (options.announceHolds && !stopping) for (const line of holds) announce(line);
       forgetGone(history, fresh.items, fresh.from_seq);
@@ -383,10 +403,11 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     repaint();
     let problemText = "";
     try {
-      await switchSchedule(scheduleId, on);
+      setCard(scheduleId, await switchSchedule(scheduleId, on));
       await load();
     } catch (error) {
-      problemText = messageOf(error);
+      if (isGone(error)) setCard(scheduleId, null);
+      else problemText = messageOf(error);
     }
     switching.set(scheduleId, { busy: false, problem: problemText });
     repaint();

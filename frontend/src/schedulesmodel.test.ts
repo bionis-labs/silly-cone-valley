@@ -104,3 +104,23 @@ test("engine sentences drop the field name they start with", () => {
   assert.equal(failureText("path: broken.jsonl is not a file"), "broken.jsonl is not a file");
   assert.equal(failureText("3 goals of this schedule are not finished. Finish or cancel one."), "3 goals of this schedule are not finished. Finish or cancel one.");
 });
+
+test("a silence rule that holds on a file with no lines says it holds", () => {
+  const silence = rule({ measure: "silence", operator: ">", number: 600 });
+  assert.equal(readingWords(silence, { value: null, holds: true }), "Holds: no line yet");
+});
+
+test("rounding never makes a reading contradict what it needs", () => {
+  assert.equal(readingWords(rule({}), { value: 2.996, holds: false }), "Does not hold: 2.996 of 3");
+  assert.equal(readingWords(rule({ measure: "avg", field: "ms", operator: ">=", number: 3 }), { value: 2.996, holds: false }), "Does not hold: 2.996, needs at least 3");
+  assert.equal(readingWords(rule({ measure: "avg", field: "ms", operator: ">", number: 30 }), { value: 30.004, holds: true }), "Holds: 30.004, more than 30");
+  assert.equal(readingWords(rule({ measure: "avg", field: "ms", operator: ">", number: 3.001 }), { value: 3.0014, holds: true }), "Holds: 3.0014, more than 3.001");
+});
+
+test("a measure that reads a field asks for it before anything is sent", () => {
+  const draft = draftOf(null);
+  draft.watch = true;
+  draft.path = "/s/a.jsonl";
+  draft.rules = [{ ...newRule(), measure: "avg" }];
+  assert.deepEqual(draftProblem(draft, "watch"), { field: "rules[0].field", message: "Enter a field." });
+});

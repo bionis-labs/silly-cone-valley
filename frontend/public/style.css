@@ -2947,6 +2947,9 @@ button.quiet.schedule-remove { color: var(--danger); }
 .schedule-form fieldset { margin: 0; min-width: 0; }
 .schedule-form .choices legend { margin-bottom: 0.25rem; }
 .schedule-wide { flex: 1 0 100%; margin: 0; }
+.schedule-changed { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.schedule-changed[hidden] { display: none; }
+.schedule-changed button { margin: 0; }
 .schedule-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.25rem; min-width: 0; }
 .schedule-field > * { margin: 0; }
 .schedule-field.is-time { width: 9rem; }
