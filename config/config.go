@@ -127,6 +127,8 @@ func (c Config) WeatherPath() string { return filepath.Join(c.Root, "weather.jso
 
 func (c Config) PullWatchPath() string { return filepath.Join(c.Root, "github-watch.json") }
 
+func (c Config) PullFixesPath() string { return filepath.Join(c.Root, "github-fixes.json") }
+
 func (c Config) PushDir() string { return filepath.Join(c.Root, "push") }
 
 func (c Config) SettingsPath() string { return filepath.Join(c.Root, "settings.json") }

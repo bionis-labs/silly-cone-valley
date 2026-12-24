@@ -20,6 +20,7 @@ import (
 const me = "zhad"
 
 type memory struct {
+	ledger
 	settings pullwatch.Settings
 	set      bool
 }
@@ -84,7 +85,7 @@ func (e env) Now() time.Time                       { return time.Date(2026, 12, 
 func (e env) After(time.Duration) <-chan time.Time { return e.tick }
 
 func pull(edit func(*domain.PullSight)) domain.PullSight {
-	p := domain.PullSight{Ref: domain.PullRef{Repo: "bionis-labs/scv", Number: 7}, Title: "Add it", Address: "https://github.com/bionis-labs/scv/pull/7", Author: me, State: domain.PullOpen, Checks: domain.ChecksPassing}
+	p := domain.PullSight{Ref: domain.PullRef{Repo: "bionis-labs/scv", Number: 7}, Title: "Add it", Address: "https://github.com/bionis-labs/scv/pull/7", Author: me, Head: "c1", State: domain.PullOpen, Checks: domain.ChecksPassing}
 	if edit != nil {
 		edit(&p)
 	}
@@ -100,19 +101,20 @@ type fixture struct {
 	source *scripted
 	host   *host
 	store  *memory
+	work   *inWork
 	tick   chan time.Time
 }
 
 func start(t *testing.T, settings pullwatch.Settings, seen ...pullwatch.Observation) fixture {
 	t.Helper()
-	f := fixture{source: &scripted{seen: seen}, host: &host{}, store: &memory{settings: settings, set: true}, tick: make(chan time.Time)}
-	f.svc = pullwatch.New(f.store, f.source, f.host, env{f.tick})
+	f := fixture{work: &inWork{}, source: &scripted{seen: seen}, host: &host{}, store: &memory{settings: settings, set: true}, tick: make(chan time.Time)}
+	f.svc = pullwatch.New(f.store, f.source, f.host, env{f.tick}).WithWork(f.work)
 	return f
 }
 
-func TestPoll_TheFirstLookOnlySetsTheBaselineAndTellsNobody(t *testing.T) {
+func TestPoll_TheFirstLookOfAGreenPullRequestOnlySetsTheBaselineAndTellsNobody(t *testing.T) {
 	t.Parallel()
-	f := start(t, pullwatch.Settings{Watch: true}, observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing })))
+	f := start(t, pullwatch.Settings{Watch: true}, observe(pull(nil)))
 	require.NoError(t, f.svc.Poll(t.Context()))
 	require.Empty(t, f.host.said())
 	status, err := f.svc.Status(t.Context())
@@ -250,7 +252,7 @@ func TestStart_TheLoopLooksAgainEveryTickAndStopsOnClose(t *testing.T) {
 func TestFresh_OnlyWhatHappenedInTheLastTenMinutesCountsAndTheFirstLookGivesNothing(t *testing.T) {
 	t.Parallel()
 	clock := fakeclock.New(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
-	source := &scripted{seen: []pullwatch.Observation{observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing })), observe(pull(nil)), observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing }))}}
+	source := &scripted{seen: []pullwatch.Observation{observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksPending })), observe(pull(nil)), observe(pull(func(p *domain.PullSight) { p.Checks = domain.ChecksFailing }))}}
 	svc := pullwatch.New(&memory{settings: pullwatch.Settings{Watch: true}, set: true}, source, &host{}, clock)
 
 	require.NoError(t, svc.Poll(t.Context()))

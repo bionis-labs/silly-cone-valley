@@ -25,6 +25,8 @@ type node struct {
 	IsDraft        bool   `json:"isDraft"`
 	Mergeable      string `json:"mergeable"`
 	ReviewDecision string `json:"reviewDecision"`
+	HeadCommit     string `json:"headRefOid"`
+	Cross          bool   `json:"isCrossRepository"`
 	Repository     struct {
 		NameWithOwner string `json:"nameWithOwner"`
 	} `json:"repository"`
@@ -115,7 +117,7 @@ func sightOf(n node) domain.PullSight {
 	sight := domain.PullSight{
 		Ref: domain.PullRef{Repo: n.Repository.NameWithOwner, Number: n.Number}, Title: n.Title, Address: n.URL, Author: nameOf(n.Author),
 		State: stateOf(n.State), Draft: n.IsDraft, Checks: checksOf(n), Conflicts: n.Mergeable == "CONFLICTING",
-		Talk: n.Comments.TotalCount + n.ReviewThreads.TotalCount,
+		Talk: n.Comments.TotalCount + n.ReviewThreads.TotalCount, Head: n.HeadCommit, Fork: n.Cross,
 	}
 	switch n.ReviewDecision {
 	case "APPROVED":

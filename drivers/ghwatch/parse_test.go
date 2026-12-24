@@ -11,7 +11,7 @@ import (
 
 const answer = `{"data":{
 "authored":{"nodes":[
- {"number":7,"title":"Add the thing","url":"https://github.com/bionis-labs/scv/pull/7","state":"OPEN","isDraft":false,"mergeable":"CONFLICTING","reviewDecision":"CHANGES_REQUESTED",
+ {"number":7,"title":"Add the thing","url":"https://github.com/bionis-labs/scv/pull/7","state":"OPEN","isDraft":false,"mergeable":"CONFLICTING","reviewDecision":"CHANGES_REQUESTED","headRefOid":"abc123","isCrossRepository":true,
   "repository":{"nameWithOwner":"bionis-labs/scv"},"author":{"login":"zhad"},
   "comments":{"totalCount":2,"nodes":[{"createdAt":"2026-12-17T10:00:00Z","author":{"login":"zhad"}}]},
   "reviewThreads":{"totalCount":1,"nodes":[{"comments":{"nodes":[{"createdAt":"2026-12-17T11:00:00Z","author":{"login":"dani"}}]}}]},
@@ -48,6 +48,8 @@ func TestParse_AnAnswerBecomesOneSightPerPullWithEveryReasonItWasFound(t *testin
 	require.True(t, mine.Conflicts)
 	require.Equal(t, 3, mine.Talk)
 	require.Equal(t, "dani", mine.LastVoice)
+	require.Equal(t, "abc123", mine.Head)
+	require.True(t, mine.Fork)
 
 	require.Equal(t, domain.PullMerged, sights[1].State)
 	require.Equal(t, domain.ChecksNone, sights[1].Checks)

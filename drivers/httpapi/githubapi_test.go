@@ -13,6 +13,10 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 )
 
+func (*pullWatchPrefs) LoadFixes(context.Context) (domain.PullFixes, error) { return nil, nil }
+
+func (*pullWatchPrefs) SaveFixes(context.Context, domain.PullFixes) error { return nil }
+
 type pullWatchPrefs struct{ settings pullwatch.Settings }
 
 func (p *pullWatchPrefs) Load(context.Context) (pullwatch.Settings, bool, error) {

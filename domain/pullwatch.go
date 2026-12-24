@@ -52,6 +52,8 @@ type PullSight struct {
 	ReviewRequested   bool
 	Mentioned         bool
 	AuthoredByWatcher bool
+	Head              string
+	Fork              bool
 }
 
 type PullEventKind string
@@ -67,6 +69,7 @@ const (
 	EventConflicts       PullEventKind = "conflicts"
 	EventMerged          PullEventKind = "merged"
 	EventClosed          PullEventKind = "closed"
+	EventFixesSpent      PullEventKind = "fixes_spent"
 )
 
 type PullEvent struct {
@@ -87,9 +90,10 @@ func (e PullEvent) Line() string {
 		EventConflicts:       "a merge conflict appeared on",
 		EventMerged:          "merged",
 		EventClosed:          "closed",
+		EventFixesSpent:      "two fixes did not turn the checks green on",
 	}[e.Kind]
 	subject := fmt.Sprintf("%s %q (%s)", e.Pull.Ref, e.Pull.Title, e.Pull.Address)
-	if e.Actor == "" || e.Kind == EventChecksFailed || e.Kind == EventChecksPassed || e.Kind == EventConflicts {
+	if e.Actor == "" || e.Kind == EventFixesSpent || e.Kind == EventChecksFailed || e.Kind == EventChecksPassed || e.Kind == EventConflicts {
 		return fmt.Sprintf("%s: %s", what, subject)
 	}
 	return fmt.Sprintf("%s %s %s", e.Actor, what, subject)
@@ -134,13 +138,8 @@ func DiffPull(prev *PullSight, next PullSight, me string) []PullEvent {
 			add(EventApproved, next.LastVoice)
 		}
 	}
-	if next.Checks != prev.Checks {
-		switch {
-		case next.Checks == ChecksFailing:
-			add(EventChecksFailed, "")
-		case next.Checks == ChecksPassing && (prev.Checks == ChecksFailing || prev.Checks == ChecksPending):
-			add(EventChecksPassed, "")
-		}
+	if next.Checks == ChecksPassing && (prev.Checks == ChecksFailing || prev.Checks == ChecksPending) {
+		add(EventChecksPassed, "")
 	}
 	if next.Conflicts && !prev.Conflicts {
 		add(EventConflicts, "")

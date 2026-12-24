@@ -19,12 +19,12 @@ type pullWatchDTO struct {
 	Delivery    string `json:"delivery,omitempty"`
 }
 
-type PullWatch struct{ file file }
+type PullWatch struct{ file, fixes file }
 
 var _ pullwatch.Store = (*PullWatch)(nil)
 
-func NewPullWatch(path string, now func() time.Time, log *slog.Logger) *PullWatch {
-	return &PullWatch{file: fileAt(path, "github watch", now, log)}
+func NewPullWatch(path, fixesPath string, now func() time.Time, log *slog.Logger) *PullWatch {
+	return &PullWatch{file: fileAt(path, "github watch", now, log), fixes: fileAt(fixesPath, "github fixes", now, log)}
 }
 
 func (p *PullWatch) Load(ctx context.Context) (pullwatch.Settings, bool, error) {
@@ -45,4 +45,43 @@ func (p *PullWatch) Save(ctx context.Context, settings pullwatch.Settings) error
 		return fmt.Errorf("prefsfile: encode: %w", err)
 	}
 	return p.file.write(ctx, data)
+}
+
+type pullFixDTO struct {
+	Told  string `json:"told,omitempty"`
+	Tries int    `json:"tries,omitempty"`
+	Spent bool   `json:"spent,omitempty"`
+}
+
+type pullFixesDTO struct {
+	Version int                   `json:"version"`
+	Pulls   map[string]pullFixDTO `json:"pulls"`
+}
+
+func (p *PullWatch) LoadFixes(ctx context.Context) (domain.PullFixes, error) {
+	data, found, err := p.fixes.read(ctx)
+	if !found || err != nil {
+		return domain.PullFixes{}, err
+	}
+	var dto pullFixesDTO
+	if err := json.Unmarshal(data, &dto, json.RejectUnknownMembers(true)); err != nil || dto.Version != version {
+		return domain.PullFixes{}, p.fixes.unusable(ctx, "it is not a github fixes file of this version")
+	}
+	fixes := domain.PullFixes{}
+	for address, fix := range dto.Pulls {
+		fixes[address] = domain.PullFix(fix)
+	}
+	return fixes, nil
+}
+
+func (p *PullWatch) SaveFixes(ctx context.Context, fixes domain.PullFixes) error {
+	dto := pullFixesDTO{Version: version, Pulls: map[string]pullFixDTO{}}
+	for address, fix := range fixes {
+		dto.Pulls[address] = pullFixDTO(fix)
+	}
+	data, err := json.Marshal(dto)
+	if err != nil {
+		return fmt.Errorf("prefsfile: encode: %w", err)
+	}
+	return p.fixes.write(ctx, data)
 }

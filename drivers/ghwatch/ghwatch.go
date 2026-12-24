@@ -24,7 +24,7 @@ const (
 
 const query = `
 fragment P on PullRequest {
-  number title url state isDraft mergeable reviewDecision
+  number title url state isDraft mergeable reviewDecision headRefOid isCrossRepository
   repository { nameWithOwner }
   author { login }
   comments(last: 1) { totalCount nodes { createdAt author { login } } }

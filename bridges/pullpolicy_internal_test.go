@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/pullwatch"
 )
 
@@ -14,6 +15,10 @@ type fixedPullSettings struct {
 	settings pullwatch.Settings
 	err      error
 }
+
+func (fixedPullSettings) LoadFixes(context.Context) (domain.PullFixes, error) { return nil, nil }
+
+func (fixedPullSettings) SaveFixes(context.Context, domain.PullFixes) error { return nil }
 
 func (f fixedPullSettings) Load(context.Context) (pullwatch.Settings, bool, error) {
 	return f.settings, true, f.err
