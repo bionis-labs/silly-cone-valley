@@ -139,6 +139,10 @@ type ScheduleWatch struct {
 
 func (w ScheduleWatch) Judge(r ScheduleReading) ScheduleReading {
 	holds := func(rule RuleReading) bool { return rule.Holds }
+	r.Samples = slices.Clone(r.Samples)
+	for i, sample := range r.Samples {
+		r.Samples[i] = validText(sample)
+	}
 	switch {
 	case len(r.Rules) != len(w.Rules):
 		r.Holds = false
@@ -157,7 +161,7 @@ func parseScheduleWatch(in ScheduleInput) (*ScheduleWatch, error) {
 		}
 		return nil, nil
 	}
-	if !filepath.IsAbs(in.Path) || filepath.Clean(in.Path) != in.Path || !strings.HasSuffix(in.Path, scheduleFileSuffix) || strings.ContainsRune(in.Path, 0) {
+	if !filepath.IsAbs(in.Path) || filepath.Clean(in.Path) != in.Path || !strings.HasSuffix(in.Path, scheduleFileSuffix) || strings.ContainsRune(in.Path, 0) || !utf8.ValidString(in.Path) {
 		return nil, invalid("path", "must be a clean absolute path ending in "+scheduleFileSuffix)
 	}
 	if len(in.Rules) < 1 || len(in.Rules) > maxScheduleRules {
@@ -197,7 +201,7 @@ func parseScheduleWatch(in ScheduleInput) (*ScheduleWatch, error) {
 
 func parseScheduleRule(at string, in ScheduleRuleInput) (ScheduleRule, error) {
 	r := ScheduleRule{
-		Measure: ScheduleMeasure(in.Measure), Field: strings.TrimSpace(in.Field), Minus: strings.TrimSpace(in.Minus), Where: strings.TrimSpace(in.Where),
+		Measure: ScheduleMeasure(in.Measure), Field: validText(strings.TrimSpace(in.Field)), Minus: validText(strings.TrimSpace(in.Minus)), Where: validText(strings.TrimSpace(in.Where)),
 		Within: time.Duration(in.Within) * time.Minute, Op: ScheduleOperator(in.Op), Number: in.Number,
 	}
 	switch {

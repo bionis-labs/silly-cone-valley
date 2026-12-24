@@ -7,7 +7,10 @@ import (
 	"time"
 )
 
-const maxEveryMinutes = minutesPerDay
+const (
+	maxEveryMinutes   = minutesPerDay
+	trustedClockAhead = 24 * time.Hour
+)
 
 var scheduleDays = []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 
@@ -73,6 +76,21 @@ func (s Schedule) Due(now time.Time, loc *time.Location) (at time.Time, late tim
 	return at.UTC(), now.Sub(at), true
 }
 
+func (s Schedule) Skipped(now time.Time, loc *time.Location) int {
+	at, late, due := s.Due(now, loc)
+	if !due {
+		return 0
+	}
+	if every := s.spec.trigger.every; every > 0 {
+		return int(late / (time.Duration(every) * time.Minute))
+	}
+	skipped := 0
+	for next := s.spec.trigger.after(at, loc); !next.IsZero() && !next.After(now); next = s.spec.trigger.after(next, loc) {
+		skipped++
+	}
+	return skipped
+}
+
 func (s Schedule) Next(now time.Time, loc *time.Location) time.Time {
 	if !s.on {
 		return time.Time{}
@@ -86,7 +104,11 @@ func (s Schedule) Next(now time.Time, loc *time.Location) time.Time {
 
 func (s Schedule) Settle(now time.Time) (Schedule, bool) {
 	now = stamp(now)
-	if s.spec.trigger.every == 0 || !s.progress.Since.After(now) {
+	tolerated := time.Duration(0)
+	if s.spec.trigger.every == 0 {
+		tolerated = trustedClockAhead
+	}
+	if s.progress.Since.Sub(now) <= tolerated {
 		return s, false
 	}
 	s.progress.Since = now

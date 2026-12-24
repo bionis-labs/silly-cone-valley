@@ -43,6 +43,7 @@ func Schedules(t *testing.T, newStore StoreFactory) {
 		"a new store has no schedules":                                             noSchedules,
 		"a schedule survives storage with everything it learnt between checks":     schedulesRoundTrip,
 		"state between checks is saved without an event":                           scheduleStateHasNoEvent,
+		"text with a broken byte is saved as valid text":                           schedulesTakeBrokenBytes,
 		"updating a schedule is one step and a refusal changes nothing":            scheduleUpdateIsAtomic,
 		"a removed schedule is gone, its event stays and the order of others does": scheduleRemoval,
 		"a goal keeps the schedule that started it":                                goalKeepsItsSchedule,
@@ -82,6 +83,30 @@ func schedulesRoundTrip(t *testing.T, newStore StoreFactory) {
 	require.NoError(t, err)
 	require.Equal(t, []domain.Schedule{watch, daily}, snap.Schedules)
 	require.EqualValues(t, 3, snap.AsOf)
+}
+
+func schedulesTakeBrokenBytes(t *testing.T, newStore StoreFactory) {
+	s := newStore(t)
+	in := sampleScheduleInput()
+	in.Name, in.Instructions = "Caf\xe9", "Read \xff this"
+	in.Rules[0].Where = "who=Jos\xe9"
+	in.Rules[1].Field, in.Rules[1].Minus = "end\xff", "start\xff"
+	saved, events := newSchedule(t, scheduleOne, in)
+	saved, _ = saved.Checked(domain.ScheduleReading{Samples: []string{"Latin-1 \xf1 line", "cut \xc3"}}, false, at)
+	saved = saved.Wait("waiting \xff")
+	require.NoError(t, s.SaveSchedule(t.Context(), saved, events...))
+	failed, events := newSchedule(t, scheduleTwo, sampleDailyInput())
+	failed = failed.Failed("could not read \xff", at)
+	require.NoError(t, s.SaveSchedule(t.Context(), failed, events...))
+
+	snap, err := s.Schedules(t.Context())
+
+	require.NoError(t, err)
+	require.Equal(t, []domain.Schedule{saved, failed}, snap.Schedules)
+	require.Equal(t, []string{"Latin-1 \uFFFD line", "cut \uFFFD"}, snap.Schedules[0].Progress().Reading.Samples)
+	require.Equal(t, "Caf\uFFFD", snap.Schedules[0].Spec().Name())
+	require.Equal(t, "waiting \uFFFD", snap.Schedules[0].Progress().Waiting)
+	require.Equal(t, "could not read \uFFFD", snap.Schedules[1].Progress().Failure)
 }
 
 func scheduleStateHasNoEvent(t *testing.T, newStore StoreFactory) {

@@ -143,6 +143,47 @@ func TestScheduleClock_AnIntervalRunsEveryNMinutesAndStartsAgainAfterTheClockIsS
 	require.Equal(t, back.Add(15*time.Minute), s.Next(back, time.UTC))
 }
 
+func TestScheduleClock_AClockThatWasAYearAheadDoesNotSilenceASchedule(t *testing.T) {
+	loc := zone(t, "America/Santiago")
+	wrong := local(t, loc, "2027-12-21 16:00")
+	now := local(t, loc, "2026-12-21 10:00")
+	ran, _ := atTime(t, "16:00", everyDay, wrong.Add(-24*time.Hour)).Checked(domain.ScheduleReading{}, false, wrong)
+	cases := map[string]domain.Schedule{"at the run": ran, "at the save": atTime(t, "16:00", everyDay, wrong)}
+	for name, s := range cases {
+		s, moved := s.Settle(now)
+
+		require.True(t, moved, name)
+		require.Equal(t, local(t, loc, "2026-12-21 16:00"), s.Next(now, loc).In(loc), name)
+	}
+}
+
+func TestScheduleClock_ASlowPassNeverMovesTheClockBackPastAnEdit(t *testing.T) {
+	loc := zone(t, "Europe/Madrid")
+	started := local(t, loc, "2026-12-21 16:00")
+	edit := parsed(t, func(in *domain.ScheduleInput) {
+		in.Every, in.Time, in.Days, in.Path, in.Rules = 0, "16:01", everyDay, "", nil
+	})
+	edited, _ := atTime(t, "16:00", everyDay, started.Add(-time.Hour)).Edit(edit, domain.ScheduleByOwner, started.Add(90*time.Second))
+
+	checked, _ := edited.Checked(domain.ScheduleReading{}, false, started)
+	failed := edited.Failed("no", started)
+
+	for name, s := range map[string]domain.Schedule{"checked": checked, "failed": failed} {
+		_, _, due := s.Due(started.Add(2*time.Minute), loc)
+		require.False(t, due, name)
+	}
+}
+
+func TestScheduleClock_ALateRunSaysHowManyLaterTimesItSkipped(t *testing.T) {
+	saved := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	daily := atTime(t, "16:00", everyDay, saved)
+
+	require.Zero(t, daily.Skipped(saved, time.UTC), "not due")
+	require.Zero(t, daily.Skipped(saved.Add(5*time.Hour), time.UTC), "due once")
+	require.Equal(t, 3, daily.Skipped(saved.AddDate(0, 0, 3).Add(5*time.Hour), time.UTC))
+	require.Equal(t, 3, every(t, 15, saved).Skipped(saved.Add(time.Hour), time.UTC))
+}
+
 func TestScheduleClock_OnlyTheNamedDaysRun(t *testing.T) {
 	saved := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
 	s := atTime(t, "16:00", []string{"fri"}, saved)

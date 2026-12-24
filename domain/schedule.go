@@ -76,14 +76,14 @@ type ScheduleSpec struct {
 }
 
 func ParseSchedule(in ScheduleInput) (ScheduleSpec, error) {
-	name, err := boundedText("name", in.Name, maxScheduleNameRunes)
+	name, err := boundedText("name", validText(in.Name), maxScheduleNameRunes)
 	if err != nil {
 		return ScheduleSpec{}, err
 	}
 	if strings.ContainsFunc(name, unicode.IsControl) {
 		return ScheduleSpec{}, invalid("name", "is one line")
 	}
-	instructions, err := boundedText("instructions", in.Instructions, maxScheduleInstructionsRunes)
+	instructions, err := boundedText("instructions", validText(in.Instructions), maxScheduleInstructionsRunes)
 	if err != nil {
 		return ScheduleSpec{}, err
 	}
@@ -171,6 +171,15 @@ type Schedule struct {
 
 func stamp(t time.Time) time.Time { return t.UTC().Round(0) }
 
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+func validText(s string) string { return strings.ToValidUTF8(s, "\uFFFD") }
+
 func NewSchedule(id ScheduleID, spec ScheduleSpec, by ScheduleMaker, at time.Time) (Schedule, []Event) {
 	s := Schedule{id: id, spec: spec, madeBy: by, on: true, progress: ScheduleProgress{Since: stamp(at)}}
 	return s, []Event{ScheduleSaved{ScheduleID: id, Definition: spec.Input(), By: by, At: at}}
@@ -238,7 +247,7 @@ func (s Schedule) Remove(at time.Time) []Event {
 
 func (s Schedule) Checked(reading ScheduleReading, openGoal bool, now time.Time) (Schedule, bool) {
 	p := &s.progress
-	p.Since, p.LastCheck, p.Failure = stamp(now), stamp(now), ""
+	p.Since, p.LastCheck, p.Failure = later(p.Since, stamp(now)), stamp(now), ""
 	watch := s.spec.watch
 	if watch == nil {
 		return s, true
@@ -272,13 +281,13 @@ func (s Schedule) Fired(goal GoalID, at time.Time) (Schedule, []Event) {
 }
 
 func (s Schedule) Failed(reason string, now time.Time) Schedule {
-	s.progress.Since, s.progress.LastCheck, s.progress.Failure = stamp(now), stamp(now), reason
+	s.progress.Since, s.progress.LastCheck, s.progress.Failure = later(s.progress.Since, stamp(now)), stamp(now), validText(reason)
 	return s
 }
 
 func (s Schedule) Wait(message string) Schedule {
 	if s.progress.Waiting == "" {
-		s.progress.Waiting = message
+		s.progress.Waiting = validText(message)
 	}
 	return s
 }

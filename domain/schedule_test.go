@@ -63,6 +63,7 @@ func TestParseSchedule_EachRefusalNamesItsField(t *testing.T) {
 		"a time without two digits":  {"time", daily(func(in *domain.ScheduleInput) { in.Time = "9:00" })},
 		"a time past midnight":       {"time", daily(func(in *domain.ScheduleInput) { in.Time = "24:00" })},
 		"a relative path":            {"path", func(in *domain.ScheduleInput) { in.Path = "errors.jsonl" }},
+		"a path with a broken byte":  {"path", func(in *domain.ScheduleInput) { in.Path = "/var/\xff.jsonl" }},
 		"an unclean path":            {"path", func(in *domain.ScheduleInput) { in.Path = "/var/../errors.jsonl" }},
 		"another extension":          {"path", func(in *domain.ScheduleInput) { in.Path = "/var/errors.log" }},
 		"no rules":                   {"rules", func(in *domain.ScheduleInput) { in.Rules = nil }},
