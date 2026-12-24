@@ -397,7 +397,10 @@ func TestHost_AStartThatFailsIsAPlainReasonOnTheGoal(t *testing.T) {
 func TestHost_ASecondAcceptedCallInTheSameRunIsRefused(t *testing.T) {
 	r := newRig(t)
 	second := make(chan error, 1)
+	held := make(chan struct{})
+	r.runs.stopping = held
 	r.runs.script = func(req goal.StartRun) {
+		defer close(held)
 		if _, err := req.Agent.Propose(context.Background(), req.RunID, validPlan()); err != nil {
 			panic(err)
 		}
