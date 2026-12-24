@@ -29,7 +29,7 @@ type IssueList struct {
 	More    bool
 }
 
-func (s *Service) Issues(ctx context.Context, projectID string) (IssueList, error) {
+func (s *Service) IssueRepos(ctx context.Context, projectID string) (IssueList, error) {
 	pid, err := domain.ParseProjectID(projectID)
 	if err != nil {
 		return IssueList{}, err
@@ -39,15 +39,23 @@ func (s *Service) Issues(ctx context.Context, projectID string) (IssueList, erro
 		return IssueList{}, err
 	}
 	list := IssueList{Repos: []RootRepo{}, Issues: []ListedIssue{}}
-	var repos []string
 	for _, root := range project.Roots() {
-		repo, ok := domain.GitHubRepo(s.remoteOf(ctx, root))
-		if !ok {
-			continue
+		if repo, ok := domain.GitHubRepo(s.remoteOf(ctx, root)); ok {
+			list.Repos = append(list.Repos, RootRepo{Root: root.ID().String(), Repo: repo})
 		}
-		list.Repos = append(list.Repos, RootRepo{Root: root.ID().String(), Repo: repo})
-		if !slices.ContainsFunc(repos, func(other string) bool { return strings.EqualFold(other, repo) }) {
-			repos = append(repos, repo)
+	}
+	return list, nil
+}
+
+func (s *Service) Issues(ctx context.Context, projectID string) (IssueList, error) {
+	list, err := s.IssueRepos(ctx, projectID)
+	if err != nil {
+		return IssueList{}, err
+	}
+	var repos []string
+	for _, root := range list.Repos {
+		if !slices.ContainsFunc(repos, func(other string) bool { return strings.EqualFold(other, root.Repo) }) {
+			repos = append(repos, root.Repo)
 		}
 	}
 	var found []domain.Issue
@@ -103,7 +111,9 @@ func (s *Service) SubmitFromIssue(ctx context.Context, projectID, brief, address
 		return GoalView{}, err
 	}
 	if g, ok := unfinishedOn(board.Goals, issue); ok {
-		return s.view(ctx, g)
+		view, err := s.view(ctx, g)
+		view.Existing = true
+		return view, err
 	}
 	return s.submitIn(ctx, project, parsed, origin{issue: issue})
 }

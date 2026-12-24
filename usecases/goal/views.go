@@ -83,6 +83,7 @@ type GoalView struct {
 	PlanWait    string
 	PullRequest string
 	Issue       domain.IssueRef
+	Existing    bool
 	ShipFailure string
 	Auto        AutoApprovalView
 	Amendment   *AmendmentView

@@ -270,7 +270,9 @@ func (s *Service) submitIn(ctx context.Context, project domain.Project, brief do
 	if err != nil {
 		return GoalView{}, err
 	}
-	return s.view(ctx, saved)
+	view, err := s.view(ctx, saved)
+	view.Existing = saved.ID() != submitted.ID()
+	return view, err
 }
 
 func (s *Service) saveAndQueue(ctx context.Context, submitted domain.Goal, events []domain.Event) (domain.Goal, error) {

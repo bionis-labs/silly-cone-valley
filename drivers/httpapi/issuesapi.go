@@ -28,7 +28,11 @@ type issuesResponse struct {
 }
 
 func (s *Server) issuesSnapshot(w http.ResponseWriter, r *http.Request) {
-	list, err := s.opts.Goal.Issues(r.Context(), r.PathValue("id"))
+	read := s.opts.Goal.Issues
+	if r.URL.Query().Get("repos") == "only" {
+		read = s.opts.Goal.IssueRepos
+	}
+	list, err := read(r.Context(), r.PathValue("id"))
 	if err != nil {
 		s.fail(w, r, err)
 		return
