@@ -20,11 +20,11 @@ func ids(names string) []SkillID {
 	return out
 }
 
-var platformSkills = ids("hand-in-your-work ask-the-owner plan-for-the-floor review-with-the-verdict research-with-sources keep-what-the-next-one-needs speak-in-the-room write-the-document find-the-edge-cases flag-the-risk change-safely scv-docs share-with-the-owner")
+var platformSkills = ids("hand-in-your-work ask-the-owner plan-for-the-floor review-with-the-verdict research-with-sources keep-what-the-next-one-needs speak-in-the-room write-the-document find-the-edge-cases flag-the-risk change-safely scv-docs share-with-the-owner watch-and-schedule")
 
 var roleSkills = map[Role]RoleSkills{
 	RoleHost: {
-		Platform: ids("ask-the-owner plan-for-the-floor keep-what-the-next-one-needs speak-in-the-room scv-docs share-with-the-owner"),
+		Platform: ids("ask-the-owner plan-for-the-floor keep-what-the-next-one-needs speak-in-the-room scv-docs share-with-the-owner watch-and-schedule"),
 		Core:     ids("grilling to-tickets principle-sequence-verifiable-units principle-outcome-oriented-execution prioritization-frameworks"),
 		Also:     ids("prioritize-features product-strategy create-prd sprint-plan opportunity-solution-tree outcome-roadmap pre-mortem wayfinder triage domain-modeling grill-me grill-with-docs principle-exhaust-the-design-space interrogate"),
 	},

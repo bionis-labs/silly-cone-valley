@@ -95,6 +95,7 @@ type runs struct {
 	threads []sent
 	handed  []sent
 	said    func(domain.Event)
+	owners  []bool
 }
 
 func (r *runs) LiveOf(_ context.Context, persona domain.PersonaID) (run.LiveRun, bool, error) {
@@ -104,7 +105,7 @@ func (r *runs) LiveOf(_ context.Context, persona domain.PersonaID) (run.LiveRun,
 	return live, ok, nil
 }
 
-func (r *runs) SendToRun(_ context.Context, id domain.RunID, text string) error {
+func (r *runs) SendToRun(_ context.Context, persona domain.PersonaID, id domain.RunID, text string, byOwner bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.refuse != nil {
@@ -112,6 +113,7 @@ func (r *runs) SendToRun(_ context.Context, id domain.RunID, text string) error 
 	}
 	r.said(domain.RunMessage{RunScope: domain.RunScope{RunID: id}, Role: domain.RoleOwner, Text: text, At: noon})
 	r.sent = append(r.sent, sent{id.String(), text})
+	r.owners = append(r.owners, byOwner)
 	return nil
 }
 
@@ -125,16 +127,23 @@ func (r *runs) setLive(persona domain.PersonaID, id domain.RunID) {
 	r.live[persona] = run.LiveRun{RunView: run.RunView{ID: id.String(), PersonaID: persona.String(), State: string(domain.RunStateLive)}}
 }
 
+func (r *runs) saidByOwner() []bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]bool(nil), r.owners...)
+}
+
 func (r *runs) inbox() []sent {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]sent(nil), r.sent...)
 }
 
-func (r *runs) SendToConversation(_ context.Context, persona domain.PersonaID, text string) (domain.RunID, error) {
+func (r *runs) SendToConversation(_ context.Context, persona domain.PersonaID, text string, byOwner bool) (domain.RunID, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.threads = append(r.threads, sent{persona.String(), text})
+	r.owners = append(r.owners, byOwner)
 	return domain.RunID("chat-" + persona.String()), nil
 }
 

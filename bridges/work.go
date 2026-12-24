@@ -439,7 +439,10 @@ func (o runObservers) TurnCompleted(id domain.RunID) {
 	o.room.TurnCompleted(id)
 }
 
-func (o runObservers) TurnEnded(domain.RunID) { o.schedule.Kick() }
+func (o runObservers) TurnEnded(id domain.RunID) {
+	o.thread.TurnEnded(id)
+	o.schedule.Kick()
+}
 
 func (o runObservers) LaneOpened() {
 	o.CapChanged()

@@ -75,6 +75,7 @@ func TestColleagueQuestion_IsHandedToAFreePersonaOfTheRoleWhoseAnswerReachesTheA
 	answered, err := w.store.GetAsk(t.Context(), id)
 	require.NoError(t, err)
 	require.Equal(t, domain.PersonaID("jared"), answered.AnsweredBy())
+	require.Equal(t, []bool{false}, w.runs.saidByOwner(), "a colleague's answer is not the owner's")
 	require.Len(t, w.runs.handOffs(), 1, "a question is handed once")
 }
 
@@ -144,6 +145,7 @@ func TestColleagueQuestion_TheOwnersAnswerIsTheOwnersAndTheColleagueIsToldItIsCl
 	w.reads(t, "run-1")
 	w.delivered(t, id)
 	require.Contains(t, w.runs.inbox()[0].text, ", from the owner:")
+	require.Equal(t, []bool{true}, w.runs.saidByOwner())
 }
 
 func TestColleagueQuestion_IsRefusedForTheAskersOwnRoleAndASecondOpenOneToTheSameRole(t *testing.T) {

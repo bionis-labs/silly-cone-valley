@@ -97,6 +97,7 @@ type Store interface {
 	owner.Store
 	room.Repository
 	schedules.Repository
+	thread.ScheduleNotes
 	proposals.Repository
 	asks.Repository
 	shares.Repository
@@ -107,6 +108,7 @@ type Store interface {
 }
 
 type gatewayToolbox interface {
+	WithSchedules(desk mcpgateway.ScheduleDesk) *mcpgateway.Toolbox
 	work.Toolbox
 	review.Toolbox
 	goal.Toolbox

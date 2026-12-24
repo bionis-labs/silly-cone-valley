@@ -17,6 +17,7 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 	box.WithKnowledge(&stubKnowledge{})
 	box.WithShares(&stubSharer{})
 	builder.inputs = true
+	box.WithSchedules(newStubDesk())
 	accesses := map[string]run.GatewayAccess{}
 	open := func(kind string, access run.GatewayAccess, err error) {
 		require.NoError(t, err, kind)
@@ -28,6 +29,8 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 	open("host", a, err)
 	a, err = box.OpenPersona(t.Context(), "run-persona", &stubPersona{})
 	open("persona", a, err)
+	a, err = box.OpenPersona(t.Context(), "run-host-chat", &keeperPersona{})
+	open("host chat", a, err)
 	a, err = box.OpenReview(t.Context(), "run-review", &stubReviewer{})
 	open("review", a, err)
 	a, err = box.OpenResearchReview(t.Context(), "run-research-review", &stubResearchReviewer{inputs: true})
@@ -91,7 +94,9 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 			require.NotContains(t, name, "knowledge.", kind)
 			require.NotContains(t, name, "delete", kind)
 			require.NotContains(t, name, "restore", kind)
-			require.NotContains(t, name, "remove", kind)
+			if name != "schedule_remove" {
+				require.NotContains(t, name, "remove", kind)
+			}
 			require.NotContains(t, name, "share.", kind)
 			require.NotContains(t, name, "set_review", kind)
 			require.NotContains(t, name, "task.", kind)
@@ -103,7 +108,7 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 	}
 	slices.Sort(seen)
 	seen = slices.Compact(seen)
-	known := []string{"colleague_answer", "colleague_ask", "commit_read", "goal_reply", "goal_suggest", "knowledge_retire", "knowledge_save", "memory_recall", "memory_save", "owner_ask", "owner_ask_withdraw", "owner_propose", "owner_share", "plan_propose", "records_read", "research_submit", "review_context", "review_diff", "review_verdict", "room_moderate", "room_say", "web_fetch", "work_block", "work_note", "work_submit"}
+	known := []string{"colleague_answer", "colleague_ask", "commit_read", "goal_reply", "goal_suggest", "knowledge_retire", "knowledge_save", "memory_recall", "memory_save", "owner_ask", "owner_ask_withdraw", "owner_propose", "owner_share", "plan_propose", "records_read", "research_submit", "review_context", "schedule_remove", "schedule_save", "schedules_read", "review_diff", "review_verdict", "room_moderate", "room_say", "web_fetch", "work_block", "work_note", "work_submit"}
 	for _, name := range seen {
 		require.Contains(t, known, name, "a new gateway tool must be added to this list on purpose, and must never change a persona, its role, its brief, its look, its title, its desk props, its access, its model tier, its notes switch, a pending note proposal, a remembered allow, a skill, the checks or roots a project keeps, who is on the floor or decide a confirmation that guards a push or a change of the checks")
 	}
@@ -130,6 +135,30 @@ func TestSnoozeCommands_AreNotGatewayTools(t *testing.T) {
 			require.NotContains(t, name, "need", kind)
 		}
 	}
+}
+
+func TestScheduleTools_AreOnlyInTheHostsOwnChat(t *testing.T) {
+	box, client, builder := toolboxRig(t)
+	box.WithSchedules(newStubDesk())
+	build, err := box.Open(t.Context(), "run-build", builder)
+	require.NoError(t, err)
+	planning, err := box.OpenHost(t.Context(), "run-host", &stubHost{})
+	require.NoError(t, err)
+	review, err := box.OpenReview(t.Context(), "run-review", &stubReviewer{})
+	require.NoError(t, err)
+	roomTurn, err := box.OpenRoomTurn(t.Context(), "run-say", room.ToolSay, &stubRoom{}, true)
+	require.NoError(t, err)
+	other, err := box.OpenPersona(t.Context(), "run-other", &keeperPersona{persona: "dinesh"})
+	require.NoError(t, err)
+	host, err := box.OpenPersona(t.Context(), "run-chat", &keeperPersona{})
+	require.NoError(t, err)
+
+	for kind, access := range map[string]run.GatewayAccess{"build": build, "planning": planning, "review": review, "room": roomTurn, "another persona": other} {
+		for _, name := range toolNames(t, client, tokenOf(t, access)) {
+			require.NotContains(t, name, "schedule", kind)
+		}
+	}
+	require.Subset(t, toolNames(t, client, tokenOf(t, host)), []string{"schedules_read", "schedule_save", "schedule_remove"})
 }
 
 func TestScheduleCommands_AreNotGatewayTools(t *testing.T) {

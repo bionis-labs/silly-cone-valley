@@ -35,11 +35,11 @@ func (r askRecipients) LiveOf(ctx context.Context, persona domain.PersonaID) (ru
 	return r.runs.LiveOf(ctx, persona)
 }
 
-func (r askRecipients) SendToRun(ctx context.Context, id domain.RunID, text string) error {
+func (r askRecipients) SendToRun(ctx context.Context, _ domain.PersonaID, id domain.RunID, text string, _ bool) error {
 	return r.runs.Send(ctx, id.String(), text)
 }
 
-func (r askRecipients) SendToConversation(ctx context.Context, persona domain.PersonaID, text string) (domain.RunID, error) {
+func (r askRecipients) SendToConversation(ctx context.Context, persona domain.PersonaID, text string, _ bool) (domain.RunID, error) {
 	sent, err := r.threads.Send(ctx, persona.String(), text)
 	return domain.RunID(sent.RunID), err
 }

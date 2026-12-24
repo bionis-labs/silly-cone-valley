@@ -581,6 +581,14 @@ func (s *Service) Snapshot(ctx context.Context) (DeskView, error) {
 	return desk, nil
 }
 
+func (s *Service) PersonaOf(ctx context.Context, id domain.RunID) (domain.PersonaID, error) {
+	a, err := s.actorOf(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return a.persona, nil
+}
+
 func (s *Service) actorOf(ctx context.Context, id domain.RunID) (*actor, error) {
 	s.mu.Lock()
 	a, live := s.runs[id]

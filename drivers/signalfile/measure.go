@@ -1,12 +1,11 @@
 package signalfile
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -20,22 +19,25 @@ const (
 	maxSamples     = 5
 	maxSampleRunes = 300
 	firstMillis    = 1e11
+	firstSeconds   = 1e9
 	lastMillis     = 1e14
+	clockSlack     = 5 * time.Minute
+	noReadableTime = "no time that can be read; write it like 2026-12-24T09:30:00Z"
 )
 
-var (
-	timeKeys = []string{"time", "ts", "timestamp", "at", "date"}
-	patterns = regexp.MustCompile(`=~("(?:\\.|[^"\\])*"|[^\s()]+)`)
-	quoted   = regexp.MustCompile(`"(?:\\.|[^"\\])*"`)
-)
+var timeKeys = []string{"time", "ts", "timestamp", "at", "date"}
 
-func measure(ctx context.Context, copied string, rules []domain.ScheduleRule, written, now time.Time) (domain.ScheduleReading, error) {
+func measure(ctx context.Context, copied string, rules []domain.ScheduleRule, source tailed, now time.Time) (domain.ScheduleReading, error) {
 	collection, err := jsonldb.Open(copied)
 	if err != nil {
 		return domain.ScheduleReading{}, fmt.Errorf("signalfile: open the copy: %w", err)
 	}
 	defer collection.Close()
-	reading := domain.ScheduleReading{Lines: collection.Count() - collection.Skipped(), Skipped: collection.Skipped()}
+	broken := brokenLines(collection.All())
+	reading := domain.ScheduleReading{
+		Lines:   collection.Count() - collection.Skipped() - len(broken),
+		Skipped: collection.Skipped() + len(broken) + source.cut,
+	}
 	newest := map[int]jsonldb.Doc{}
 	for i, rule := range rules {
 		if err := ctx.Err(); err != nil {
@@ -45,17 +47,25 @@ func measure(ctx context.Context, copied string, rules []domain.ScheduleRule, wr
 		if err != nil {
 			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "where"), Reason: "is not a query: " + err.Error()}
 		}
+		docs = slices.DeleteFunc(docs, func(doc jsonldb.Doc) bool { return broken[doc.Line()] })
+		timed := func(doc jsonldb.Doc) bool {
+			_, ok := lineTime(doc, now)
+			return ok
+		}
 		docs, ok := within(docs, rule.Within, now)
 		if !ok {
-			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "within"), Reason: "the lines have no time, so the last minutes cannot be told apart; add a time field to each line or remove within"}
+			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "within"), Reason: "the matching lines have " + noReadableTime + ", or remove within"}
 		}
-		if rule.Measure == domain.MeasureSilence && rule.Where != "" && len(docs) > 0 && !slices.ContainsFunc(docs, hasTime) {
-			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "measure"), Reason: "the matching lines have no time, so their silence cannot be told from the last write; add a time field to each line or remove where"}
+		if rule.Measure == domain.MeasureSilence && rule.Where != "" && len(docs) > 0 && !slices.ContainsFunc(docs, timed) {
+			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "measure"), Reason: "the matching lines have " + noReadableTime + ", or remove where"}
 		}
-		for _, doc := range docs {
-			newest[doc.Line()] = doc
+		read := rule.Read(value(rule, docs, source.written, now))
+		if read.Holds {
+			for _, doc := range docs {
+				newest[doc.Line()] = doc
+			}
 		}
-		reading.Rules = append(reading.Rules, rule.Read(value(rule, docs, written, now)))
+		reading.Rules = append(reading.Rules, read)
 	}
 	lines := slices.Sorted(maps.Keys(newest))
 	for _, line := range lines[max(len(lines)-maxSamples, 0):] {
@@ -64,29 +74,14 @@ func measure(ctx context.Context, copied string, rules []domain.ScheduleRule, wr
 	return reading, nil
 }
 
-func matching(collection *jsonldb.Collection, where string) (docs []jsonldb.Doc, err error) {
-	if strings.Contains(quoted.ReplaceAllString(where, ""), `"`) {
-		return nil, errors.New("a quote is not closed")
-	}
-	for _, clause := range patterns.FindAllStringSubmatch(where, -1) {
-		var pattern string
-		if json.Unmarshal([]byte(clause[1]), &pattern) != nil {
-			pattern = strings.Trim(clause[1], `"`)
-		}
-		if _, err := regexp.Compile(pattern); err != nil {
-			return nil, err
+func brokenLines(docs []jsonldb.Doc) map[int]bool {
+	broken := map[int]bool{}
+	for _, doc := range docs {
+		if raw := bytes.TrimSpace(doc.Raw()); !bytes.HasPrefix(raw, []byte("{")) || !json.Valid(raw) {
+			broken[doc.Line()] = true
 		}
 	}
-	result, err := collection.Query(where)
-	if err != nil {
-		return nil, err
-	}
-	return result.Docs(), nil
-}
-
-func hasTime(doc jsonldb.Doc) bool {
-	_, ok := lineTime(doc)
-	return ok
+	return broken
 }
 
 func within(docs []jsonldb.Doc, span time.Duration, now time.Time) ([]jsonldb.Doc, bool) {
@@ -97,7 +92,7 @@ func within(docs []jsonldb.Doc, span time.Duration, now time.Time) ([]jsonldb.Do
 	timed := false
 	var kept []jsonldb.Doc
 	for _, doc := range docs {
-		at, ok := lineTime(doc)
+		at, ok := lineTime(doc, now)
 		timed = timed || ok
 		if ok && !at.Before(since) {
 			kept = append(kept, doc)
@@ -144,7 +139,7 @@ func silence(docs []jsonldb.Doc, written, now time.Time) (float64, bool) {
 	}
 	var last time.Time
 	for _, doc := range docs {
-		if at, ok := lineTime(doc); ok && at.After(last) {
+		if at, ok := lineTime(doc, now); ok && at.After(last) {
 			last = at
 		}
 	}
@@ -193,24 +188,33 @@ func timestamp(v any) (time.Time, bool) {
 	return at, err == nil
 }
 
-func lineTime(doc jsonldb.Doc) (time.Time, bool) {
+func lineTime(doc jsonldb.Doc, now time.Time) (time.Time, bool) {
+	latest := now.Add(clockSlack)
 	for _, key := range timeKeys {
 		v, ok := doc.Get(key)
 		if !ok {
 			continue
 		}
-		if at, ok := timestamp(v); ok {
-			return at, true
+		at, ok := timestamp(v)
+		if !ok {
+			at, ok = unixTime(v)
 		}
-		switch unix, ok := number(v); {
-		case !ok || unix <= 0 || unix >= lastMillis:
-		case unix >= firstMillis:
-			return time.UnixMilli(int64(unix)), true
-		default:
-			return time.UnixMilli(int64(unix * 1000)), true
+		if ok && !at.After(latest) {
+			return at, true
 		}
 	}
 	return time.Time{}, false
+}
+
+func unixTime(v any) (time.Time, bool) {
+	unix, ok := number(v)
+	if !ok || unix < firstSeconds || unix >= lastMillis {
+		return time.Time{}, false
+	}
+	if unix >= firstMillis {
+		return time.UnixMilli(int64(unix)), true
+	}
+	return time.UnixMilli(int64(unix * 1000)), true
 }
 
 func sample(raw []byte) string {

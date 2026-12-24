@@ -24,6 +24,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
 	"github.com/bionis-labs/silly-cone-valley/usecases/snooze"
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
+	"github.com/bionis-labs/silly-cone-valley/usecases/thread"
 )
 
 type Store interface {
@@ -43,6 +44,7 @@ type Store interface {
 	confirmations.Repository
 	snooze.Store
 	schedules.Repository
+	thread.ScheduleNotes
 	AppendSettingsChanged(ctx context.Context, change domain.SettingsChanged) error
 	Save(ctx context.Context, persona domain.Persona, events ...domain.Event) error
 }
@@ -81,6 +83,7 @@ func Run(t *testing.T, newStore StoreFactory) {
 	t.Run("first run", func(t *testing.T) { FirstRun(t, newStore) })
 	t.Run("owner", func(t *testing.T) { Owner(t, newStore) })
 	t.Run("schedules", func(t *testing.T) { Schedules(t, newStore) })
+	t.Run("schedule notes", func(t *testing.T) { ScheduleNotes(t, newStore) })
 	t.Run("snoozes", func(t *testing.T) { Snoozes(t, newStore) })
 	t.Run("rooms", func(t *testing.T) { Rooms(t, newStore) })
 	t.Run("note proposals", func(t *testing.T) { Proposals(t, newStore) })

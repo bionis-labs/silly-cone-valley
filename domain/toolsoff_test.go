@@ -80,3 +80,14 @@ func TestSessionToolsGuidance_NamesTheEngineToolsTheRunHasAndEveryToolThatIsOff(
 	require.Equal(t, off, domain.SessionToolsGuidance(nil), "a regular run with no way to ask is still told the tools are off")
 	require.Equal(t, off, domain.SessionToolsGuidance([]string{"mcp__scv__room_say"}))
 }
+
+func TestDecideRegular_ARefusedTimerNamesScheduleSaveWhenTheRunHasIt(t *testing.T) {
+	call, err := domain.ParseToolCall("CronCreate", []byte(`{}`))
+	require.NoError(t, err)
+	scope := regularScope()
+	scope.Gateway = []string{"mcp__scv__schedule_save"}
+
+	d := domain.DecideRegular(call, nil, scope)
+
+	require.Equal(t, "This tool is off in this app. The app schedules work itself: use mcp__scv__schedule_save.", d.Reason)
+}

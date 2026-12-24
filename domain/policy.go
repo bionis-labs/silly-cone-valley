@@ -45,6 +45,7 @@ type PolicyDecision struct {
 type Scope struct {
 	Workspace  string
 	EngineRoot string
+	Gateway    []string
 }
 
 type ToolCall struct {

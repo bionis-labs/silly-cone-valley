@@ -60,6 +60,17 @@ func (f *fakeRuns) Send(_ context.Context, runID, text string) error {
 	return nil
 }
 
+func (f *fakeRuns) PersonaOf(_ context.Context, id domain.RunID) (domain.PersonaID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for persona, l := range f.live {
+		if l.ID == id.String() {
+			return persona, nil
+		}
+	}
+	return "", domain.NotFound("run", id)
+}
+
 func (f *fakeRuns) Stop(_ context.Context, runID string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

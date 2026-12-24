@@ -12,40 +12,50 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
 
-func tail(path string) ([]byte, time.Time, error) {
+type tailed struct {
+	content []byte
+	written time.Time
+	cut     int
+}
+
+func tail(path string) (tailed, error) {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, time.Time{}, nil
+		return tailed{}, nil
 	}
 	if err != nil {
-		return nil, time.Time{}, unreadable(path, err)
+		return tailed{}, unreadable(path, err)
 	}
 	if !info.Mode().IsRegular() {
-		return nil, time.Time{}, notAFile(path)
+		return tailed{}, notAFile(path)
 	}
 	file, err := os.OpenFile(path, os.O_RDONLY|nonBlocking, 0)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, time.Time{}, nil
+		return tailed{}, nil
 	}
 	if err != nil {
-		return nil, time.Time{}, unreadable(path, err)
+		return tailed{}, unreadable(path, err)
 	}
 	defer file.Close()
 	if info, err = file.Stat(); err != nil {
-		return nil, time.Time{}, unreadable(path, err)
+		return tailed{}, unreadable(path, err)
 	}
 	if !info.Mode().IsRegular() {
-		return nil, time.Time{}, notAFile(path)
+		return tailed{}, notAFile(path)
 	}
 	from := max(info.Size()-window-1, 0)
 	content, err := io.ReadAll(io.NewSectionReader(file, from, info.Size()-from))
 	if err != nil {
-		return nil, time.Time{}, unreadable(path, err)
+		return tailed{}, unreadable(path, err)
 	}
+	read := tailed{content: content, written: info.ModTime()}
 	if from > 0 {
-		_, content, _ = bytes.Cut(content, []byte("\n"))
+		_, read.content, _ = bytes.Cut(content, []byte("\n"))
+		if len(bytes.TrimSpace(read.content)) == 0 {
+			read.cut = 1
+		}
 	}
-	return content, info.ModTime(), nil
+	return read, nil
 }
 
 func notAFile(path string) error {

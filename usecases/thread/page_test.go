@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -288,4 +289,26 @@ func TestThreadPage_ALiveRunOlderThanTheNewestPageIsOnTheNewestPageAndTheMeterFo
 	for _, item := range older.Items {
 		require.NotEqual(t, 0, item.Seq)
 	}
+}
+
+type scheduleCards []thread.ScheduleCard
+
+func (s scheduleCards) Cards(context.Context, domain.PersonaID) ([]thread.ScheduleCard, error) {
+	return s, nil
+}
+
+func TestThreadPage_AScheduleItemStandsOnTheOlderPageWhereItWasMade(t *testing.T) {
+	r := newRig(t)
+	f := pagedHistory(130)
+	r.svc.WithSchedules(scheduleCards{{ScheduleCard: domain.ScheduleCard{Seq: 15}}})
+
+	pages, _ := f.read(t, r, 0)
+
+	item := func(page []string) bool {
+		return slices.ContainsFunc(page, func(label string) bool { return strings.HasPrefix(label, thread.ItemSchedule+":") })
+	}
+	require.Len(t, pages, 3)
+	require.False(t, item(pages[0]))
+	require.False(t, item(pages[1]))
+	require.True(t, item(pages[2]))
 }

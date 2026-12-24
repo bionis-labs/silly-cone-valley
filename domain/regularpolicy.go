@@ -26,6 +26,9 @@ func JudgedInRegular(tool string) bool {
 
 func DecideRegular(call ToolCall, resolved []ResolvedPath, scope Scope) PolicyDecision {
 	if instead, off := toolOff(call.tool); off {
+		if instead == scheduling && slices.Contains(scope.Gateway, GatewayToolPrefix+"schedule_save") {
+			instead = "The app schedules work itself: use " + GatewayToolPrefix + "schedule_save."
+		}
 		return PolicyDecision{Verdict: VerdictDeny, Tier: TierT4, Reason: "This tool is off in this app. " + instead}
 	}
 	switch {
