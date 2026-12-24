@@ -92,6 +92,7 @@ export function eventTouchesThread(event: AnyEvent, scope: ThreadScope): boolean
   const { data } = event;
   if (event.type === "share.added") return event.data.persona_id === scope.personaId;
   if (event.type === "share.removed") return true;
+  if (event.type.startsWith("schedule.")) return true;
   if (event.type === "room.opened") return event.data.parties.includes(scope.personaId) || event.data.moderator === scope.personaId;
   if (roomEventsOfAThread.has(event.type)) return scope.inRoom((data as { room_id: string }).room_id);
   if (event.type.startsWith("persona.") || runEventsOfAThread.has(event.type)) return eventTouchesOwnTalk(event, scope);
@@ -119,6 +120,7 @@ export function itemKey(item: ThreadItem): string {
   if (item.kind === "room") return `room:${item.room.id}`;
   if (item.kind === "ask") return `ask:${item.ask.id}`;
   if (item.kind === "share") return `share:${(item.share as { id?: string } | null)?.id ?? item.seq}`;
+  if (item.kind === "schedule") return `schedule:${item.schedule.id}`;
   if (item.kind === "queued") return `queued:${item.message_id}`;
   return `${item.kind}:${item.run_id}:${item.seq}`;
 }
@@ -139,7 +141,7 @@ export function forgetGone(history: ConversationHistory, newest: ThreadItem[], f
   const floor = from ?? Math.min(...shown.map((item) => item.seq));
   const keys = new Set(shown.map(itemKey));
   for (const [key, item] of history) {
-    if ((item.kind === "goal" || item.kind === "task" || item.kind === "room" || item.kind === "ask" || item.kind === "share") && item.seq >= floor && !keys.has(key)) history.delete(key);
+    if ((item.kind === "goal" || item.kind === "task" || item.kind === "room" || item.kind === "ask" || item.kind === "share" || item.kind === "schedule") && item.seq >= floor && !keys.has(key)) history.delete(key);
   }
 }
 

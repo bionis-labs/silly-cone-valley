@@ -1,4 +1,5 @@
 import type { DeliveryStage, DeliveryTarget } from "./deliverymodel.ts";
+import type { Schedule, ScheduleCard, ScheduleDefinition, ScheduleList, SchedulePreview, ScheduleReading } from "./schedulesmodel.ts";
 import type { CityWire } from "./citymodel.ts";
 import { parseCityWork, type CityWork } from "./citysites.ts";
 import type { WeatherWire } from "./floorweather.ts";
@@ -129,6 +130,7 @@ export type Goal = {
   pull_request?: string; ship_failure?: string;
   auto_approval: GoalAutoApproval;
   amendment?: GoalAmendment | null;
+  schedule_id?: string;
 };
 export type GoalAmendment = { reason: string; brief: string; added: PlanItem[]; dropped: { key: string; title: string; task_id: string }[] };
 export type GoalAutoApproval = { checked: boolean; reason: string; held_until: string | null; approved_by: "" | "owner" | "engine"; note: string };
@@ -167,6 +169,7 @@ export type ThreadItem = { seq: number; at: string | null; run_id: string; messa
   | { kind: "room"; goal: null; task: null; room: RoomCard }
   | { kind: "ask"; goal: null; task: null; ask: AskCard }
   | { kind: "share"; goal: null; task: null; share: unknown }
+  | { kind: "schedule"; goal: null; task: null; schedule: ScheduleCard }
   | { kind: "owner" | "persona" | "queued" | "compaction"; goal: null; task: null }
 );
 export type Thread = {
@@ -413,7 +416,8 @@ type CommandType =
   | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "push.set" | "push.set_service_account" | "push.set_settings" | "push.register" | "push.test" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.amend" | "goal.approve_amendment" | "goal.reject_amendment" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide" | "need.snooze" | "need.wake"
-  | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
+  | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete"
+  | "schedule.save" | "schedule.switch" | "schedule.remove" | "schedule.run";
 
 export type Guarded<T> = { kind: "done"; result: T } | { kind: "confirm"; confirmation: Confirmation };
 
@@ -831,3 +835,20 @@ export async function fetchWrap(week: string): Promise<unknown> {
 export async function fetchFolders(path: string, query: string, hidden: boolean, files = false): Promise<FolderListing> {
   return (await send(`/api/v1/snapshot/folders?${new URLSearchParams({ path, query, hidden: hidden ? "1" : "0", ...(files ? { files: "1" } : {}) })}`)).json();
 }
+
+export async function fetchSchedules(): Promise<ScheduleList> {
+  return (await send("/api/v1/snapshot/schedules")).json();
+}
+
+export async function previewSchedule(draft: SchedulePreview): Promise<ScheduleReading> {
+  return (await send("/api/v1/schedules/preview", { method: "POST", headers: { "Content-Type": "application/json", "X-SCV-Client": "1" }, body: JSON.stringify(draft) })).json();
+}
+
+export const saveSchedule = (scheduleId: string, definition: ScheduleDefinition, key?: string) =>
+  command<Schedule>("schedule.save", scheduleId === "" ? definition : { schedule_id: scheduleId, ...definition }, key);
+
+export const switchSchedule = (scheduleId: string, on: boolean) => command<Schedule>("schedule.switch", { schedule_id: scheduleId, on });
+
+export const removeSchedule = (scheduleId: string) => command<object>("schedule.remove", { schedule_id: scheduleId });
+
+export const runSchedule = (scheduleId: string, key?: string) => command<Schedule>("schedule.run", { schedule_id: scheduleId }, key);

@@ -226,6 +226,11 @@ export function bytes(value: number): string {
   return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(size)} ${units[unit]}`;
 }
 
+export function wallTime(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number);
+  return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(new Date(2000, 0, 1, hours, minutes));
+}
+
 export function dateTime(isoTime: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(isoTime));
 }

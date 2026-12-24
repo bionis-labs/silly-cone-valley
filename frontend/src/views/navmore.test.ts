@@ -77,12 +77,12 @@ test("marking the current page puts a flag on the button and clearing it takes i
   assert.equal(button.getAttribute("data-current"), null);
 });
 
-test("the rail has the eight main pages in work order and the other six behind More, in their own order", () => {
+test("the rail has the eight main pages in work order and the other seven behind More, in their own order", () => {
   const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
   const nav = html.slice(html.indexOf('<ul class="nav" id="main-nav">'), html.indexOf("</ul>", html.indexOf('id="more-nav"')));
   const split = nav.indexOf('class="nav-more"');
   const routes = (text: string) => [...text.matchAll(/data-route="([a-z]+)"/g)].map((match) => match[1]);
 
   assert.deepEqual(routes(nav.slice(0, split)), ["floor", "inbox", "projects", "goals", "tasks", "team", "records", "knowledge"]);
-  assert.deepEqual(routes(nav.slice(split)), ["runs", "usage", "footprint", "skills", "settings", "welcome"]);
+  assert.deepEqual(routes(nav.slice(split)), ["runs", "schedules", "usage", "footprint", "skills", "settings", "welcome"]);
 });

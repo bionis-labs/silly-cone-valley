@@ -1,4 +1,4 @@
-import { ApiError, acceptSuggestion, dismissSuggestion, fetchThread, isGone, messageOf, saveShareFile, sendToThread, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
+import { ApiError, acceptSuggestion, dismissSuggestion, fetchThread, isGone, messageOf, saveShareFile, sendToThread, switchSchedule, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
 import { markerText, parseAskCard, type Ask } from "../askmodel.ts";
 import { announce, bdi, chip, h, keepFocus, swapChildren, type Child } from "../dom.ts";
 import { firstLine, goalStateLabel, goalStateTone, goalTaskStateLabel, progressOf, progressText } from "../goalmodel.ts";
@@ -33,6 +33,7 @@ import { conversationFrom, sitePrefs, startConversationAfter } from "../prefs.ts
 import { runtimeBlocked } from "../runtimemodel.ts";
 import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, showOlderLabel, suggestionsKey, threadSignature, willQueue, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
 import { suggestionBody, suggestionTitle } from "./suggestioncards.ts";
+import { scheduleCard } from "./schedulecard.ts";
 
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
@@ -375,6 +376,22 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     keepFocus(suggestions, () => suggestions.replaceChildren(...waiting.map((g) => suggestionCard(g, who))));
   }
 
+  const switching = new Map<string, { busy: boolean; problem: string }>();
+
+  async function switchFromCard(scheduleId: string, on: boolean) {
+    switching.set(scheduleId, { busy: true, problem: "" });
+    repaint();
+    let problemText = "";
+    try {
+      await switchSchedule(scheduleId, on);
+      await load();
+    } catch (error) {
+      problemText = messageOf(error);
+    }
+    switching.set(scheduleId, { busy: false, problem: problemText });
+    repaint();
+  }
+
   function nodeOf(item: ThreadItem, who: string, hostName: string): HTMLElement | null {
     if (item.kind === "goal") return goalCard(item, hostName, stopButton, store.rootsOf(item.goal.project_id), !phone);
     if (item.kind === "task") return taskCard(item, !phone);
@@ -382,6 +399,10 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     if (item.kind === "ask") return askLine(item, who, store.askById(item.ask.id), options.openAsk, (id) => store.nameOf(id), !phone, phone && options.askHref !== undefined && store.asksWaiting.some((ask) => ask.id === item.ask.id) ? options.askHref : null);
     if (item.kind === "share") return shareLine(item.share, who, store.shareById(shareIdOf(item.share)), phone ? null : (share) => viewer.open(share, who), sliders);
     if (item.kind === "compaction") return compactionLine(item);
+    if (item.kind === "schedule") {
+      const { busy, problem: failed } = switching.get(item.schedule.id) ?? { busy: false, problem: "" };
+      return scheduleCard(item.schedule, { projectName: (id) => store.projectNameOf(id), linked: !phone, busy, problem: failed, switchOn: store.can("schedule.switch") ? (on) => void switchFromCard(item.schedule.id, on) : null });
+    }
     return messageNode(item, who, phone, item.kind === "owner" || item.kind === "queued" ? ownerFace() : personaFace());
   }
 
@@ -406,7 +427,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     const hostName = store.hostName();
     const markers = thread.items.flatMap((item) => (item.kind === "ask" ? [item.ask.id] : []));
     const sharedIds = thread.items.flatMap((item) => (item.kind === "share" ? [shareIdOf(item.share)] : []));
-    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items) + new Date(store.now()).toDateString() + JSON.stringify(store.ownerLook) + JSON.stringify(store.roster.find((persona) => persona.id === personaId)?.look ?? null);
+    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items) + JSON.stringify([...switching, store.can("schedule.switch"), thread.items.flatMap((item) => (item.kind === "schedule" ? [store.projectNameOf(item.schedule.current?.project ?? "")] : []))]) + new Date(store.now()).toDateString() + JSON.stringify(store.ownerLook) + JSON.stringify(store.roster.find((persona) => persona.id === personaId)?.look ?? null);
     if (signature !== shown) {
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));

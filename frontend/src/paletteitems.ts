@@ -30,6 +30,7 @@ const destinations: [string, string, PaletteItem["icon"]][] = [
   ["Knowledge", hrefOf.knowledge(), "knowledge"],
   ["Runs", hrefOf.runs, "activity"],
   ["Skills", hrefOf.skills, "skills"],
+  ["Schedules", hrefOf.schedules, "hourglass"],
   ["Usage", hrefOf.usage, "usage"],
   ["the Team", hrefOf.team, "team"],
   ["the Footprint", hrefOf.footprint, "footprint"],

@@ -27,6 +27,8 @@ export type Route =
   | { name: "goals" }
   | { name: "goal"; id: string }
   | { name: "skills" }
+  | { name: "schedules" }
+  | { name: "schedule"; id: string }
   | { name: "usage" }
   | { name: "records"; author: string }
   | { name: "record"; id: string }
@@ -105,6 +107,8 @@ export function parse(hash: string): Route {
   if (first === "projects" && second) return { name: "project", id: decode(second) };
   if (first === "projects") return { name: "projects" };
   if (first === "skills") return { name: "skills" };
+  if (first === "schedules" && second) return { name: "schedule", id: second === "new" ? "" : decode(second) };
+  if (first === "schedules") return { name: "schedules" };
   if (first === "usage") return { name: "usage" };
   if (first === "welcome") return { name: "welcome", step: parseStep(second) };
   return { name: "floor" };
@@ -147,6 +151,9 @@ export const hrefOf = {
   tasksWhere,
   goals: "#/goals",
   skills: "#/skills",
+  schedules: "#/schedules",
+  scheduleNew: "#/schedules/new",
+  schedule: (id: string) => `#/schedules/${encodeURIComponent(id)}`,
   usage: "#/usage",
   records: "#/records",
   recordsOf: (author: string) => `#/records?author=${encodeURIComponent(author)}`,
