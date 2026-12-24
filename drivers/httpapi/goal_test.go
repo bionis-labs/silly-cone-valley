@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -207,14 +208,15 @@ func newFloorStubs(store *memory.Store, taskSvc *task.Service, workSvc *work.Ser
 }
 
 type goalShape struct {
-	ID        string `json:"id"`
-	ProjectID string `json:"project_id"`
-	Brief     string `json:"brief"`
-	State     string `json:"state"`
-	Branch    string `json:"branch"`
-	Problem   string `json:"problem"`
-	Note      string `json:"note"`
-	Plan      struct {
+	ScheduleID string `json:"schedule_id"`
+	ID         string `json:"id"`
+	ProjectID  string `json:"project_id"`
+	Brief      string `json:"brief"`
+	State      string `json:"state"`
+	Branch     string `json:"branch"`
+	Problem    string `json:"problem"`
+	Note       string `json:"note"`
+	Plan       struct {
 		Rationale string `json:"rationale"`
 		Items     []struct {
 			Key           string   `json:"key"`
@@ -981,6 +983,10 @@ func TestSnapshotShapes_AreTheOnesTheClientTypesDescribe(t *testing.T) {
 	decidedRoom := h.openRoom(t, "Which helper do we share?")
 	h.send(t, "room.post", fmt.Sprintf(`{"room_id":%q,"text":"Standard library only."}`, decidedRoom.ID))
 	h.send(t, "room.decide", fmt.Sprintf(`{"room_id":%q,"decision":"Use the shared helper."}`, decidedRoom.ID))
+	log := filepath.Join(t.TempDir(), "errors.jsonl")
+	require.NoError(t, os.WriteFile(log, []byte(`{"level":"error"}`+"\n"), 0o600))
+	h.send(t, "schedule.save", fmt.Sprintf(`{"name":"Errors","action":"goal","project":%q,"instructions":"Fix them.","every":5,"path":%q,"rules":[{"measure":"count","operator":">=","number":1}]}`, project.ID, log))
+	h.send(t, "schedule.run", fmt.Sprintf(`{"schedule_id":%q}`, h.schedules(t).Schedules[0].ID))
 	var lines []string
 	collect := func(name, path string) {
 		for _, line := range shapeLines(decode[any](t, h.do(t, http.MethodGet, path, "", nil)), "") {
@@ -1004,6 +1010,7 @@ func TestSnapshotShapes_AreTheOnesTheClientTypesDescribe(t *testing.T) {
 	require.Equal(t, http.StatusOK, h.goalCommand(t, "goal.ship", ready.ID).StatusCode)
 	collect("goal shipped", "/api/v1/snapshot/goal/"+ready.ID)
 	collect("confirmations", "/api/v1/snapshot/confirmations")
+	collect("schedules", "/api/v1/snapshot/schedules")
 	collect("city work", "/api/v1/snapshot/city-work?project="+project.ID)
 	slices.Sort(lines)
 	got := strings.Join(slices.Compact(lines), "\n") + "\n"

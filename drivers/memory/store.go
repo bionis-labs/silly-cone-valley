@@ -28,6 +28,7 @@ type Store struct {
 	firstRun     domain.FirstRun
 	owner        domain.Owner
 	snoozes      domain.Snoozes
+	schedules    []domain.Schedule
 	rooms        map[domain.RoomID]domain.Room
 	roomList     []domain.RoomID
 	proposals    map[domain.ProposalID]domain.NoteProposal

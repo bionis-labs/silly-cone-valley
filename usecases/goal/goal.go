@@ -221,10 +221,12 @@ func (s *Service) Submit(ctx context.Context, projectID, brief string) (GoalView
 }
 
 type origin struct {
-	target domain.PullTarget
-	head   domain.GitHash
-	logs   domain.CheckLogs
-	issue  domain.IssueRef
+	id       domain.GoalID
+	target   domain.PullTarget
+	head     domain.GitHash
+	logs     domain.CheckLogs
+	issue    domain.IssueRef
+	schedule domain.ScheduleID
 }
 
 func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, from origin) (GoalView, error) {
@@ -242,7 +244,7 @@ func (s *Service) submitIn(ctx context.Context, project domain.Project, brief do
 		}
 		rootBases = append(rootBases, domain.RootCommit{Root: root.ID(), Commit: base})
 	}
-	id, err := domain.ParseGoalID(s.env.NewID())
+	id, err := from.goalID(s.env.NewID)
 	if err != nil {
 		return GoalView{}, err
 	}
@@ -263,6 +265,8 @@ func (s *Service) submitIn(ctx context.Context, project domain.Project, brief do
 		}
 	case !from.issue.IsZero():
 		submitted, events = domain.SubmitGoalFromIssue(id, project.ID(), brief, rootBases, from.issue, at, taken)
+	case from.schedule != "":
+		submitted, events = domain.SubmitScheduledGoal(id, project.ID(), brief, rootBases, from.schedule, at, taken)
 	default:
 		submitted, events = domain.SubmitGoalAvoiding(id, project.ID(), brief, rootBases, at, taken)
 	}

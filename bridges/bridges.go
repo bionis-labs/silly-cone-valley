@@ -28,6 +28,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/opener"
 	"github.com/bionis-labs/silly-cone-valley/drivers/prefsfile"
 	"github.com/bionis-labs/silly-cone-valley/drivers/sharefs"
+	"github.com/bionis-labs/silly-cone-valley/drivers/signalfile"
 	"github.com/bionis-labs/silly-cone-valley/drivers/sqlite"
 	"github.com/bionis-labs/silly-cone-valley/drivers/system"
 	"github.com/bionis-labs/silly-cone-valley/drivers/vaultfs"
@@ -69,6 +70,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/runtimecheck"
 	"github.com/bionis-labs/silly-cone-valley/usecases/schedule"
+	"github.com/bionis-labs/silly-cone-valley/usecases/schedules"
 	"github.com/bionis-labs/silly-cone-valley/usecases/settings"
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
 	"github.com/bionis-labs/silly-cone-valley/usecases/skills"
@@ -94,6 +96,7 @@ type Store interface {
 	firstrun.Store
 	owner.Store
 	room.Repository
+	schedules.Repository
 	proposals.Repository
 	asks.Repository
 	shares.Repository
@@ -131,6 +134,7 @@ func compactTasks(cfg config.Config) func(domain.Role) bool {
 
 type Bridges struct {
 	Uploads       sharefs.Uploads
+	Signals       *signalfile.Reader
 	Roster        *roster.Service
 	Run           *run.Service
 	Footprint     *footprint.Service
@@ -155,6 +159,7 @@ type Bridges struct {
 	Review        *review.Service
 	Goal          *goal.Service
 	Schedule      *schedule.Service
+	Schedules     *schedules.Service
 	Thread        *thread.Service
 	Handoff       *handoff.Service
 	Suggestion    *suggestion.Service
@@ -204,6 +209,7 @@ type options struct {
 	tick   time.Duration
 	gap    time.Duration
 	clock  standup.Clock
+	timers standup.Clock
 	holds  goal.Clock
 	web    webfetch.Network
 	pair   pairWiring
@@ -272,7 +278,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.Feed = feed.New(store)
 	b.Guard = idempotency.New(store)
 	b.installRuntimes(openRuntimes(ctx, cfg, b.Environment, logger))
-	b.Workspaces = workspacefs.New(cfg.WorkspacesDir())
+	b.Workspaces, b.Signals = workspacefs.New(cfg.WorkspacesDir()), newSignals(ctx, cfg, logger)
 	b.Settings = settings.New(settingsFacts(cfg), prefsfile.NewSettings(cfg.SettingsPath(), b.Environment.Now, logger)).WithLog(store, b.Environment.Now).WithLogger(logger)
 	if err := b.Settings.Load(ctx); err != nil {
 		logger.WarnContext(ctx, "bridges: the engine settings file could not be read, the environment and the defaults apply", "error", err)
@@ -317,16 +323,23 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.Folders = folderlisting.New(folderfs.New(), b.Git, cfg.Home)
 	b.City = city.New(store, b.Git, folderfs.New(), b.Environment.Now).WithWork(store, workSource{git: b.Git, lists: folderlist.New(cfg.FolderListsDir())}).WithLogger(logger)
 	b.Wrap = wrap.New(wrap.Sources{Events: store, Goals: b.Goal, Receipts: b.Task, Records: b.Records, Board: b.AlwaysBlue}, b.Environment.Now)
-	team := roster.TeamHost
-	if cfg.Team == config.TeamFull {
-		team = roster.TeamFull
-	}
-	if err := b.Roster.Bootstrap(ctx, team); err != nil {
-		return nil, errors.Join(fmt.Errorf("bridges: bootstrap the roster: %w", err), b.Close())
+	if err := b.bootstrapRoster(ctx, cfg.Team); err != nil {
+		return nil, errors.Join(err, b.Close())
 	}
 	b.startWatches(cfg, store, toolbox, o.push, logger)
 	logger.InfoContext(ctx, "bridges ready")
 	return b, nil
+}
+
+func (b *Bridges) bootstrapRoster(ctx context.Context, seeded config.Team) error {
+	team := roster.TeamHost
+	if seeded == config.TeamFull {
+		team = roster.TeamFull
+	}
+	if err := b.Roster.Bootstrap(ctx, team); err != nil {
+		return fmt.Errorf("bridges: bootstrap the roster: %w", err)
+	}
+	return nil
 }
 
 const (
@@ -371,7 +384,7 @@ type wiring struct {
 
 func (b *Bridges) wireTasks(cfg config.Config, store Store, logger *slog.Logger, o options) error {
 	w := &wiring{b: b, cfg: cfg, store: store, logger: logger, o: o}
-	for _, step := range []func() error{w.checks, w.builders, w.reviewAndGoal, w.rooms, w.thread, w.asks} {
+	for _, step := range []func() error{w.checks, w.builders, w.reviewAndGoal, w.rooms, w.thread, w.asks, w.schedules} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -600,7 +613,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Schedules: b.Schedules, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}
@@ -613,6 +626,7 @@ func (b *Bridges) Recover(ctx context.Context) error {
 	b.decisions.catchUp()
 	b.roomRecords.catchUp()
 	b.Schedule.Start()
+	b.Schedules.Start()
 	b.startPush()
 	b.Goal.StartHolds()
 	b.watchRuntimes()
@@ -646,6 +660,7 @@ func (b *Bridges) Drain(ctx context.Context) error {
 	b.Room.Drain()
 	b.Handoff.Drain()
 	b.Thread.Close()
+	b.Schedules.Close()
 	b.Goal.Drain()
 	b.Schedule.Drain()
 	err := b.Run.Drain(ctx)

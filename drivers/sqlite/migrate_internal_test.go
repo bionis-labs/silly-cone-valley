@@ -68,3 +68,30 @@ func TestMigrate_GoalsAlreadyThereRecordTheirStateAndNoInventedTime(t *testing.T
 	require.Empty(t, since)
 	require.Equal(t, "ready_to_ship", state)
 }
+
+func TestMigrate_AGoalSavedBeforeSchedulesReadsBackWithNone(t *testing.T) {
+	db, err := openPool(filepath.Join(t.TempDir(), "scv.db"), "immediate", false)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`)
+	require.NoError(t, err)
+	all, err := loadMigrations()
+	require.NoError(t, err)
+	for _, m := range all {
+		if m.version <= 9 {
+			require.NoError(t, apply(t.Context(), db, m))
+		}
+	}
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO projects(id, position, name) VALUES ('5a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a02', 1, 'Silly-Cone Valley');
+		INSERT INTO goals(id, position, project_id, brief, root_bases, state, plan, problem, send_back, task_ids, landings)
+		VALUES ('5a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a01', 1, '5a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a02', 'brief', '[]', 'planning', '{}', '', '', '[]', '[]')`)
+	require.NoError(t, err)
+
+	require.NoError(t, migrate(t.Context(), db))
+
+	goals, err := queryGoals(t.Context(), db, ``)
+	require.NoError(t, err)
+	require.Len(t, goals, 1)
+	require.Empty(t, goals[0].Schedule())
+}

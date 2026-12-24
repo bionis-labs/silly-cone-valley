@@ -42,6 +42,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/schedule"
+	"github.com/bionis-labs/silly-cone-valley/usecases/schedules"
 	"github.com/bionis-labs/silly-cone-valley/usecases/settings"
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
 	"github.com/bionis-labs/silly-cone-valley/usecases/skills"
@@ -81,6 +82,7 @@ type Options struct {
 	Goal          *goal.Service
 	Integrate     *integrate.Service
 	Schedule      *schedule.Service
+	Schedules     *schedules.Service
 	Thread        *thread.Service
 	Suggestions   *suggestion.Service
 	Memory        *memory.Service
@@ -192,6 +194,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/phone-host", s.authenticated(http.HandlerFunc(s.phoneHostSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/push", s.authenticated(http.HandlerFunc(s.pushSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/snoozes", s.authenticated(http.HandlerFunc(s.snoozesSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/schedules", s.authenticated(http.HandlerFunc(s.schedulesSnapshot)))
+	mux.Handle("POST /api/v1/schedules/preview", s.authenticated(s.sameOrigin(http.HandlerFunc(s.previewSchedule))))
 	mux.Handle("GET /api/v1/snapshot/phones", s.authenticated(http.HandlerFunc(s.pairedPhonesSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/phone-pairing", s.authenticated(http.HandlerFunc(s.pairingSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/confirmations", s.authenticated(http.HandlerFunc(s.confirmationsSnapshot)))

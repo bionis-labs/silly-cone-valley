@@ -110,7 +110,7 @@ func SampleEvents(t testing.TB) []domain.Event {
 		domain.RuntimeUnknownEvent{RunID: id, Raw: `{"type":"mystery"}`, At: sampleAt},
 		domain.RunBreakerTripped{RunID: id, Breaker: domain.BreakerToolLoop, Action: domain.BreakerStop, Tool: "Bash", Count: 8, Detail: "repeated the same call 8 times", Enforced: true, At: sampleAt},
 		domain.ToolRequested{RunID: id, ToolUseID: "toolu_2", Tool: "Read", Input: `{"file_path":"/home/me/.ssh/id_rsa"}`, InputHash: "cd34", Verdict: domain.VerdictDeny, Tier: domain.TierT4, At: sampleAt},
-	}, sampleModelEvents())
+	}, sampleModelEvents(), sampleScheduleEvents(t))
 }
 
 func pendingSamples() []domain.Event {
@@ -170,6 +170,19 @@ func SampleRoomEvents() []domain.Event {
 		domain.RoomEscalated{RoomScope: room, Reason: "Gilfoyle objected: it leaves the scope.", At: sampleAt},
 		domain.RoomClosed{RoomScope: room, By: domain.RoomByEngine, Reason: "the task was cancelled", At: sampleAt},
 		domain.TaskMergeFailed{TaskScope: domain.TaskScope{TaskID: sampleTaskID}, Root: "web", Report: "conflict in <internal/api/server.go>", Conflicts: []string{"internal/api/server.go", "internal/api/limit.go"}, Base: sampleTree, At: sampleAt},
+	}
+}
+
+func sampleScheduleEvents(t testing.TB) []domain.Event {
+	t.Helper()
+	return []domain.Event{
+		domain.ScheduleSaved{ScheduleID: scheduleOne, Definition: sampleScheduleInput(), By: domain.ScheduleByHost, At: sampleAt},
+		domain.ScheduleSaved{ScheduleID: scheduleTwo, Definition: sampleDailyInput(), By: domain.ScheduleByOwner, At: sampleAt},
+		domain.ScheduleSwitched{ScheduleID: scheduleOne, On: false, At: sampleAt},
+		domain.ScheduleRemoved{ScheduleID: scheduleTwo, At: sampleAt},
+		domain.ScheduleFired{ScheduleID: scheduleOne, GoalID: sampleGoalID, At: sampleAt},
+		domain.ScheduleFired{ScheduleID: scheduleTwo, At: sampleAt},
+		domain.GoalSubmitted{GoalScope: domain.GoalScope{GoalID: sampleGoalID}, ProjectID: sampleProjectID, Brief: "Fix the errors.", RootBases: sampleBases(t), ScheduleID: scheduleOne, At: sampleAt},
 	}
 }
 

@@ -115,6 +115,10 @@ func (c Config) SharedDir() string { return filepath.Join(c.Root, "shared") }
 
 func (c Config) UploadsDir() string { return filepath.Join(c.Root, "uploads") }
 
+func (c Config) SignalsDir() string { return filepath.Join(c.Root, "signals") }
+
+func (c Config) SignalCopiesDir() string { return filepath.Join(c.Root, "signal-copies") }
+
 func (c Config) AlwaysBluePath() string { return filepath.Join(c.Root, "always-blue.json") }
 
 func (c Config) SkillsDir() string { return filepath.Join(c.Root, "skills") }

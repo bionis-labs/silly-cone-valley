@@ -37,6 +37,10 @@ const shapes = {
   "share.removed": { share_id: "string" },
   "need.snoozed": { key: "string", until: "string" },
   "need.woken": { key: "string" },
+  "schedule.saved": { schedule_id: "string", name: "string", by: "string" },
+  "schedule.switched": { schedule_id: "string", on: "boolean" },
+  "schedule.removed": { schedule_id: "string" },
+  "schedule.fired": { schedule_id: "string" },
   "progress.set": { persona_id: "string", run_id: "string", task_id: "string", items: "progress_items" },
   "confirmation.requested": { confirmation_id: "string", command: "string", persona_id: "string", approval_id: "string" },
   "confirmation.decided": { confirmation_id: "string", decision: "string" },
@@ -152,6 +156,8 @@ const optionalShapes = {
   "task.submitted": { delivery: "deliveries" },
   "receipt.recorded": { root: "string" },
   "persona.model_set": { from_model: "string", model: "string" },
+  "goal.submitted": { schedule_id: "string" },
+  "schedule.fired": { goal_id: "string" },
 } as const;
 
 export type ShareFileRef = { n: number; name: string; kind: string; media: string; size: number; hash: string; table: boolean; url: string; pair?: number; side?: string; label?: string };

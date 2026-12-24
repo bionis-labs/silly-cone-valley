@@ -36,17 +36,30 @@ func BuildHostPrompt(g domain.Goal, projectName string, roots []domain.Root, sum
 		where = "You work in the owner's own folder, the home root of this project, as it is now: read files and run read-only commands when they help you plan, and change nothing there, because only your plan reaches the team."
 	}
 	fmt.Fprintf(&b, "You are the host of a software team. Your only job is to turn the owner's goal into a plan of tasks that other personas will build. %s Hand the plan in with %s.\n\n", where, tool)
-	wrote, brief := "written by the owner", boundedFence(g.Brief().String(), maxBriefBlock)
+	brief := boundedFence(g.Brief().String(), maxBriefBlock)
 	if !g.Issue().IsZero() {
-		wrote, brief = "sent by the owner", g.PromptBrief()
+		brief = g.PromptBrief()
 	}
-	fmt.Fprintf(&b, "Project: %s\n\nGoal, %s:\n%s\n", clean(projectName, 120), wrote, brief)
+	fmt.Fprintf(&b, "Project: %s\n\n%s:\n%s\n", clean(projectName, 120), goalHeading(g), brief)
 	b.WriteString(string(g.CheckLogs()))
 	writeSummary(&b, summary, maxTreeBlock-writeRoots(&b, roots))
 	writeFloor(&b, floor, hirable, loads)
 	writePrevious(&b, g)
 	b.WriteString(planRules(tool, g.Repliable()))
 	return domain.ClipRunes(b.String(), maxPromptRunes+utf8.RuneCountInString(string(g.CheckLogs()))+max(0, utf8.RuneCountInString(brief)-maxBriefBlock))
+}
+
+func goalHeading(g domain.Goal) string {
+	if !g.Issue().IsZero() {
+		return "Goal, sent by the owner"
+	}
+	if g.Schedule() == "" {
+		return "Goal, written by the owner"
+	}
+	if name, ok := domain.ScheduleOfBrief(g.Brief().String()); ok {
+		return fmt.Sprintf("Goal, started by the schedule %q (its instructions are the goal)", clean(name, maxEntryRunes))
+	}
+	return "Goal, started by a schedule (its instructions are the goal)"
 }
 
 func writeRoots(b *strings.Builder, roots []domain.Root) int {

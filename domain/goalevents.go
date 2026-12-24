@@ -21,6 +21,7 @@ type GoalSubmitted struct {
 	RootBases  []RootCommit
 	PullTarget PullTarget
 	Issue      IssueRef
+	ScheduleID ScheduleID
 	At         time.Time
 }
 

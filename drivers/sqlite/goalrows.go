@@ -86,7 +86,7 @@ type goalRow struct {
 	branch                                                           string
 	pullAddress, pullBranch, pullRoot                                string
 	checkLogs, issue                                                 string
-	amendment                                                        string
+	amendment, schedule                                              string
 }
 
 func timeText(t time.Time) string {
@@ -139,6 +139,7 @@ func (r goalRow) restore() (domain.Goal, error) {
 	s.Reply, s.PlanAsked, s.Branch = r.reply, r.planAsked, r.branch
 	s.PullAddress, s.PullBranch, s.PullRoot = r.pullAddress, r.pullBranch, domain.RootID(r.pullRoot)
 	s.CheckLogs, s.Issue = domain.CheckLogs(r.checkLogs), r.issue
+	s.Schedule = domain.ScheduleID(r.schedule)
 	if s.HeldUntil, err = parseTimeText(r.heldUntil); err != nil {
 		return domain.Goal{}, err
 	}
