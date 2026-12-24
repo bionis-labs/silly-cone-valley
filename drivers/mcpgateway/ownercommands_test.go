@@ -131,3 +131,25 @@ func TestSnoozeCommands_AreNotGatewayTools(t *testing.T) {
 		}
 	}
 }
+
+func TestScheduleCommands_AreNotGatewayTools(t *testing.T) {
+	box, client, builder := toolboxRig(t)
+	box.WithAsks(&stubAsker{})
+	box.WithKnowledge(&stubKnowledge{})
+	box.WithShares(&stubSharer{})
+	builder.inputs = true
+	build, err := box.Open(t.Context(), "run-build", builder)
+	require.NoError(t, err)
+	host, err := box.OpenHost(t.Context(), "run-host", &stubHost{})
+	require.NoError(t, err)
+	persona, err := box.OpenPersona(t.Context(), "run-persona", &stubPersona{})
+	require.NoError(t, err)
+
+	for kind, access := range map[string]run.GatewayAccess{"build": build, "host": host, "persona": persona} {
+		for _, name := range toolNames(t, client, tokenOf(t, access)) {
+			require.NotContains(t, name, "schedule_switch", kind)
+			require.NotContains(t, name, "schedule_run", kind)
+			require.NotContains(t, name, "schedule.", kind)
+		}
+	}
+}

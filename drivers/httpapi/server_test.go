@@ -26,7 +26,9 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/httpapi"
 	memorydriver "github.com/bionis-labs/silly-cone-valley/drivers/memory"
 	"github.com/bionis-labs/silly-cone-valley/drivers/sharefs"
+	"github.com/bionis-labs/silly-cone-valley/drivers/signalfile"
 	"github.com/bionis-labs/silly-cone-valley/drivers/sshfile"
+	"github.com/bionis-labs/silly-cone-valley/drivers/system"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
@@ -49,6 +51,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/runtimecheck"
+	"github.com/bionis-labs/silly-cone-valley/usecases/schedules"
 	"github.com/bionis-labs/silly-cone-valley/usecases/settings"
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
 	"github.com/bionis-labs/silly-cone-valley/usecases/snooze"
@@ -226,6 +229,8 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	var unfiltered func(context.Context) ([]domain.Need, error)
 	opts.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return unfiltered(ctx) }, domain.StandupOff, clock.Now)
 	unfiltered = httpapi.UnfilteredNeedsOf(opts)
+	signals := t.TempDir()
+	opts.Schedules = schedules.New(store, signalfile.New(signals, filepath.Join(signals, "copies")), stubs.goals, system.New()).WithSignalsFolder(signals)
 	go func() { done <- httpapi.Serve(ctx, ln, opts) }()
 	t.Cleanup(func() {
 		cancel()

@@ -72,6 +72,7 @@ type goalDTO struct {
 	ShipFailure string        `json:"ship_failure"`
 	Auto        goalAutoDTO   `json:"auto_approval"`
 	Amendment   *amendmentDTO `json:"amendment"`
+	ScheduleID  string        `json:"schedule_id,omitempty"`
 }
 
 type droppedTaskDTO struct {
@@ -205,7 +206,7 @@ func toGoalDTO(v goal.GoalView) goalDTO {
 		ID: v.ID, ProjectID: v.Project, Brief: v.Brief, State: v.State, Branch: v.Branch, Problem: v.Problem, Note: v.Note, Answer: v.Answer, Answered: v.Answered,
 		Plan: planDTO{Rationale: v.Plan.Rationale, Items: []planItemDTO{}, TeamNeeds: []teamNeedDTO{}}, Tasks: []goalTaskDTO{},
 		Total: v.Total, Merged: v.Merged, Cancelled: v.Cancelled, Landings: toLandingDTOs(v.Landings), Published: v.Published, Folders: append([]string{}, v.FolderRoots...), PlanWait: v.PlanWait, PullRequest: v.PullRequest, ShipFailure: v.ShipFailure,
-		Auto: toGoalAutoDTO(v.Auto),
+		Auto: toGoalAutoDTO(v.Auto), ScheduleID: v.Schedule,
 	}
 	for _, need := range v.Plan.TeamNeeds {
 		dto.Plan.TeamNeeds = append(dto.Plan.TeamNeeds, teamNeedDTO{Role: need.Role, Count: need.Count, Reason: need.Reason})

@@ -70,6 +70,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/runtimecheck"
 	"github.com/bionis-labs/silly-cone-valley/usecases/schedule"
+	"github.com/bionis-labs/silly-cone-valley/usecases/schedules"
 	"github.com/bionis-labs/silly-cone-valley/usecases/settings"
 	"github.com/bionis-labs/silly-cone-valley/usecases/shares"
 	"github.com/bionis-labs/silly-cone-valley/usecases/skills"
@@ -95,6 +96,7 @@ type Store interface {
 	firstrun.Store
 	owner.Store
 	room.Repository
+	schedules.Repository
 	proposals.Repository
 	asks.Repository
 	shares.Repository
@@ -157,6 +159,7 @@ type Bridges struct {
 	Review        *review.Service
 	Goal          *goal.Service
 	Schedule      *schedule.Service
+	Schedules     *schedules.Service
 	Thread        *thread.Service
 	Handoff       *handoff.Service
 	Suggestion    *suggestion.Service
@@ -206,6 +209,7 @@ type options struct {
 	tick   time.Duration
 	gap    time.Duration
 	clock  standup.Clock
+	timers standup.Clock
 	holds  goal.Clock
 	web    webfetch.Network
 	pair   pairWiring
@@ -380,7 +384,7 @@ type wiring struct {
 
 func (b *Bridges) wireTasks(cfg config.Config, store Store, logger *slog.Logger, o options) error {
 	w := &wiring{b: b, cfg: cfg, store: store, logger: logger, o: o}
-	for _, step := range []func() error{w.checks, w.builders, w.reviewAndGoal, w.rooms, w.thread, w.asks} {
+	for _, step := range []func() error{w.checks, w.builders, w.reviewAndGoal, w.rooms, w.thread, w.asks, w.schedules} {
 		if err := step(); err != nil {
 			return err
 		}
@@ -608,7 +612,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Schedules: b.Schedules, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}
@@ -621,6 +625,7 @@ func (b *Bridges) Recover(ctx context.Context) error {
 	b.decisions.catchUp()
 	b.roomRecords.catchUp()
 	b.Schedule.Start()
+	b.Schedules.Start()
 	b.startPush()
 	b.Goal.StartHolds()
 	b.watchRuntimes()
@@ -654,6 +659,7 @@ func (b *Bridges) Drain(ctx context.Context) error {
 	b.Room.Drain()
 	b.Handoff.Drain()
 	b.Thread.Close()
+	b.Schedules.Close()
 	b.Goal.Drain()
 	b.Schedule.Drain()
 	err := b.Run.Drain(ctx)
