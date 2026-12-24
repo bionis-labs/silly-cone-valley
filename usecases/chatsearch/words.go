@@ -5,7 +5,7 @@ import (
 	"unicode"
 )
 
-const maxTerms = 16
+const maxTerms = 32
 
 var accented = map[rune]string{
 	'a': "àáâãäåāăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ",
@@ -84,11 +84,12 @@ func Fold(word string) string {
 
 func terms(query string) []string {
 	var out []string
+	seen := map[string]bool{}
 	for _, word := range Words([]rune(query)) {
-		if len(out) == maxTerms {
-			break
+		if folded := Fold(word.Text); len(out) < maxTerms && !seen[folded] {
+			seen[folded] = true
+			out = append(out, word.Text)
 		}
-		out = append(out, word.Text)
 	}
 	return out
 }

@@ -1,6 +1,8 @@
 package contract
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +86,8 @@ func ChatSearch(t *testing.T, newStore StoreFactory) {
 		"thirty results a page and before reaches the rest":  chatSearchPages,
 		"anything typed answers without an error":            chatSearchHostile,
 		"a snippet is short, plain and marked":               chatSearchSnippet,
+		"repeated words do not use up the word limit":        chatSearchRepeats,
+		"the persona filter pages over interleaved matches":  chatSearchPersonaPages,
 	}
 	for name, run := range cases {
 		t.Run(name, func(t *testing.T) { run(t, newStore) })
@@ -210,6 +214,7 @@ func chatSearchSnippet(t *testing.T, newStore StoreFactory) {
 	s := newStore(t)
 	long := strings.Repeat("filler ", 60) + "needle\n\ttail\x1b[31m\u202e <b>bold</b> " + strings.Repeat("more ", 60)
 	say(t, s, chatRun(t, s, chatRunID1, "dinesh", "run-1"), domain.RoleAssistant, long, at)
+	say(t, s, chatRun(t, s, chatRunID2, "dinesh", "run-2"), domain.RoleAssistant, "left\u202eright", at)
 
 	result := find(t, s, chatsearch.Query{Text: "need"}).Results[0]
 	snippet := texts(chatsearch.Page{Results: []chatsearch.Result{result}})[0]
@@ -217,6 +222,41 @@ func chatSearchSnippet(t *testing.T, newStore StoreFactory) {
 	require.Equal(t, []string{"needle"}, matched(result))
 	require.LessOrEqual(t, len([]rune(snippet)), chatsearch.SnippetRunes)
 	require.Contains(t, snippet, "needle tail [31m <b>bold</b> more")
+	require.Equal(t, []string{"left right"}, texts(find(t, s, chatsearch.Query{Text: "lef"})))
 	require.True(t, strings.HasPrefix(snippet, "…") && strings.HasSuffix(snippet, "…"), snippet)
 	require.Negative(t, strings.IndexFunc(snippet, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) }))
+}
+
+func chatSearchRepeats(t *testing.T, newStore StoreFactory) {
+	s := newStore(t)
+	var sentence []string
+	for i := range 30 {
+		sentence = append(sentence, "word"+strconv.Itoa(i))
+	}
+	say(t, s, chatRun(t, s, chatRunID1, "dinesh", "run-1"), domain.RoleAssistant, strings.Join(sentence, " "), at)
+
+	repeated := strings.Repeat("Word0 ", 40) + strings.Join(sentence, " ")
+	require.Len(t, find(t, s, chatsearch.Query{Text: repeated}).Results, 1)
+	require.Empty(t, find(t, s, chatsearch.Query{Text: repeated + " absent"}).Results)
+}
+
+func chatSearchPersonaPages(t *testing.T, newStore StoreFactory) {
+	s := newStore(t)
+	dinesh := chatRun(t, s, chatRunID1, "dinesh", "run-1")
+	gilfoyle := chatRun(t, s, chatRunID2, "gilfoyle", "run-2")
+	var want []string
+	for i := range chatsearch.PageSize + 5 {
+		text := "match " + strconv.Itoa(i)
+		say(t, s, dinesh, domain.RoleAssistant, text, at)
+		say(t, s, gilfoyle, domain.RoleAssistant, text, at)
+		want = append(want, text)
+	}
+	slices.Reverse(want)
+
+	first := find(t, s, chatsearch.Query{Text: "match", Persona: "dinesh"})
+	require.Len(t, first.Results, chatsearch.PageSize)
+	rest := find(t, s, chatsearch.Query{Text: "match", Persona: "dinesh", Before: first.Next})
+
+	require.Zero(t, rest.Next)
+	require.Equal(t, want, append(texts(first), texts(rest)...))
 }

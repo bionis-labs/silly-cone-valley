@@ -61,6 +61,36 @@ func TestChatSearchSnapshot_HostileInputAnswersAndABadFilterIsRefused(t *testing
 	require.Equal(t, http.StatusBadRequest, h.do(t, http.MethodGet, "/api/v1/snapshot/chat-search?q=a&persona=No+One", "", nil).StatusCode)
 }
 
+func TestChatSearchSnapshot_FollowingNextReachesEveryMatchOnce(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	r := contract.SampleRun(t)
+	var events []domain.Event
+	for range 75 {
+		events = append(events, r.Said(domain.RoleOwner, "again", time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)))
+	}
+	require.NoError(t, h.store.SaveRun(t.Context(), r, events...))
+
+	seen := map[uint64]bool{}
+	var order []uint64
+	for before := ""; ; {
+		page := decode[chatSearchShape](t, h.do(t, http.MethodGet, "/api/v1/snapshot/chat-search?q=again&before="+before, "", nil))
+		for _, result := range page.Results {
+			require.False(t, seen[result.Seq], "seq %d came twice", result.Seq)
+			seen[result.Seq] = true
+			order = append(order, result.Seq)
+		}
+		if before = page.Next; before == "" {
+			break
+		}
+	}
+
+	require.Len(t, order, 75)
+	for i := 1; i < len(order); i++ {
+		require.Equal(t, order[i-1]-1, order[i])
+	}
+}
+
 func TestChatSearchSnapshot_NeedsTheSession(t *testing.T) {
 	h := start(t)
 

@@ -58,9 +58,7 @@ func snippet(text string, query []string) []Part {
 func readable(text string) []rune {
 	spaced := strings.Map(func(r rune) rune {
 		switch {
-		case unicode.Is(unicode.Bidi_Control, r):
-			return -1
-		case unicode.IsControl(r):
+		case unicode.Is(unicode.Bidi_Control, r), unicode.IsControl(r):
 			return ' '
 		}
 		return r
