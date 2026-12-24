@@ -1,6 +1,7 @@
 package ghwatch_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -69,4 +70,27 @@ func TestParse_ARefusedSearchIsAnErrorNotAnEmptyWatch(t *testing.T) {
 	require.ErrorContains(t, err, "Bad credentials")
 	_, err = ghwatch.Parse([]byte(`not json`))
 	require.Error(t, err)
+}
+
+func TestParse_ARedRollupIsFailedOnlyWhenSomeCheckReallyFailed(t *testing.T) {
+	t.Parallel()
+	cases := map[string]struct {
+		contexts string
+		more     bool
+		want     domain.PullChecks
+	}{
+		"only cancelled":         {`{"conclusion":"CANCELLED"},{"conclusion":"SUCCESS"}`, false, domain.ChecksUnfinished},
+		"waiting for a person":   {`{"conclusion":"ACTION_REQUIRED"}`, false, domain.ChecksUnfinished},
+		"timed out":              {`{"conclusion":"TIMED_OUT"}`, false, domain.ChecksFailing},
+		"one failed":             {`{"conclusion":"CANCELLED"},{"conclusion":"FAILURE"}`, false, domain.ChecksFailing},
+		"a failed commit status": {`{"conclusion":"CANCELLED"},{"state":"ERROR"}`, false, domain.ChecksFailing},
+		"more than were read":    {`{"conclusion":"CANCELLED"}`, true, domain.ChecksFailing},
+		"nothing that is red":    {``, false, domain.ChecksFailing},
+	}
+	for name, c := range cases {
+		raw := fmt.Sprintf(`{"data":{"authored":{"nodes":[{"number":1,"repository":{"nameWithOwner":"o/r"},"commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE","contexts":{"pageInfo":{"hasNextPage":%t},"nodes":[%s]}}}}]}}]}}}`, c.more, c.contexts)
+		sights, err := ghwatch.Parse([]byte(raw))
+		require.NoError(t, err, name)
+		require.Equal(t, c.want, sights[0].Checks, name)
+	}
 }

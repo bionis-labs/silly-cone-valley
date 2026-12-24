@@ -30,7 +30,7 @@ fragment P on PullRequest {
   comments(last: 1) { totalCount nodes { createdAt author { login } } }
   reviewThreads(last: 1) { totalCount nodes { comments(last: 1) { nodes { createdAt author { login } } } } }
   latestReviews(last: 5) { nodes { submittedAt state author { login } } }
-  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+  commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { pageInfo { hasNextPage } nodes { ... on CheckRun { conclusion } ... on StatusContext { state } } } } } } }
 }
 query($authored: String!, $closed: String!, $asked: String!, $tagged: String!) {
   authored: search(query: $authored, type: ISSUE, first: 50) { nodes { ...P } }

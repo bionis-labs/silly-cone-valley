@@ -66,7 +66,7 @@ func (h *Host) ReadPullRequest(ctx context.Context, address string) (domain.Pull
 	return reading, nil
 }
 
-func (h *Host) FailedChecks(ctx context.Context, address string) ([]domain.PullCheck, error) {
+func (h *Host) PullRequestChecks(ctx context.Context, address string) ([]domain.PullCheck, error) {
 	ref, err := domain.ParsePullAddress(address)
 	if err != nil {
 		return nil, err
@@ -79,9 +79,8 @@ func (h *Host) FailedChecks(ctx context.Context, address string) ([]domain.PullC
 	if err != nil {
 		return nil, err
 	}
-	failed := slices.DeleteFunc(reading.Checks, func(c domain.PullCheck) bool { return !c.Red() })
-	h.readCheckLogs(ctx, ref, failed)
-	return failed, nil
+	h.readCheckLogs(ctx, ref, reading.Checks)
+	return reading.Checks, nil
 }
 
 func (h *Host) readCheckLogs(ctx context.Context, ref domain.PullRef, checks []domain.PullCheck) {

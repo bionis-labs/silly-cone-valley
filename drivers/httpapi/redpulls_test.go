@@ -35,7 +35,7 @@ func (openPulls) FetchCommit(context.Context, domain.Repository, domain.Branch, 
 	return nil
 }
 
-func (p openPulls) FailedChecks(context.Context, string) ([]domain.PullCheck, error) {
+func (p openPulls) PullRequestChecks(context.Context, string) ([]domain.PullCheck, error) {
 	if p.green {
 		return nil, nil
 	}

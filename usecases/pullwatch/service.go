@@ -178,49 +178,93 @@ func (s *Service) red(settings Settings, working []string) []domain.RedPull {
 	return domain.RedPulls(slices.Collect(maps.Values(s.known)), s.fixes, settings.HostActs, domain.InWork(s.atStart, working))
 }
 
-func (s *Service) HostFix(ctx context.Context, address string, readRed bool, submit func(context.Context) error) error {
-	return s.fix(ctx, address, false, readRed, submit)
+type ReadChecks func(context.Context) ([]domain.PullCheck, error)
+
+func (s *Service) HostFix(ctx context.Context, address string, read ReadChecks, submit func(context.Context, []domain.PullCheck) error) error {
+	s.fixing.Lock()
+	defer s.fixing.Unlock()
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	sight, known, spent, err := s.standing(ctx, address)
+	if err != nil {
+		return err
+	}
+	known = known && settings.Watch
+	if known && spent && sight.OwnFailing() {
+		return triesSpent(address, settings)
+	}
+	checks, readErr := read(ctx)
+	red := sight.OwnFailing()
+	if !known {
+		red = domain.AnyFailed(checks)
+		if spent && (readErr != nil || red) {
+			return triesSpent(address, settings)
+		}
+		if readErr == nil && domain.AllGreen(checks) {
+			s.record(ctx, func(fixes domain.PullFixes) { fixes.Clear(address) })
+		}
+	}
+	if err := submit(ctx, checks); err != nil {
+		return err
+	}
+	if red {
+		s.record(ctx, func(fixes domain.PullFixes) { fixes.Tried(address) })
+	}
+	return nil
 }
 
 func (s *Service) OwnerFix(ctx context.Context, address string, submit func(context.Context) error) error {
-	return s.fix(ctx, address, true, false, submit)
-}
-
-func (s *Service) fix(ctx context.Context, address string, owner, readRed bool, submit func(context.Context) error) error {
 	s.fixing.Lock()
 	defer s.fixing.Unlock()
-	if err := s.loadFixes(ctx); err != nil {
+	sight, known, _, err := s.standing(ctx, address)
+	if err != nil {
 		return err
-	}
-	s.mu.Lock()
-	sight, known := s.sight(address)
-	red := readRed
-	if known {
-		red = sight.OwnRed()
-	}
-	spent := s.fixes.Spent(address)
-	s.mu.Unlock()
-	if !owner && red && spent {
-		ref, err := domain.ParsePullAddress(address)
-		if err != nil {
-			return err
-		}
-		return &domain.ConflictError{Reason: fmt.Sprintf("Two fixes did not turn the checks green on %s, so leave it and tell the owner, who can start another from the Inbox", ref)}
 	}
 	if err := submit(ctx); err != nil {
 		return err
 	}
-	if !owner && !red {
-		return nil
+	s.record(ctx, func(fixes domain.PullFixes) {
+		fixes.Restart(address)
+		if !known || sight.Checks != domain.ChecksUnfinished {
+			fixes.Tried(address)
+		}
+	})
+	return nil
+}
+
+func (s *Service) standing(ctx context.Context, address string) (sight domain.PullSight, known, spent bool, err error) {
+	if err := s.loadFixes(ctx); err != nil {
+		return domain.PullSight{}, false, false, err
 	}
 	s.mu.Lock()
-	if owner {
-		s.fixes.Restart(address)
-	}
-	s.fixes.Tried(address)
+	defer s.mu.Unlock()
+	sight, known = s.sight(address)
+	return sight, known, s.fixes.Spent(address), nil
+}
+
+func (s *Service) record(ctx context.Context, change func(domain.PullFixes)) {
+	s.mu.Lock()
+	before := maps.Clone(s.fixes)
+	change(s.fixes)
+	changed := !maps.Equal(before, s.fixes)
 	s.mu.Unlock()
-	s.saveFixes(context.WithoutCancel(ctx))
-	return nil
+	if changed {
+		s.saveFixes(context.WithoutCancel(ctx))
+	}
+}
+
+func triesSpent(address string, settings Settings) error {
+	ref, err := domain.ParsePullAddress(address)
+	if err != nil {
+		return err
+	}
+	reason := fmt.Sprintf("Two fixes did not turn the checks green on %s, so leave it and tell the owner", ref)
+	if settings.Watch {
+		reason += ", who can start another from the Inbox"
+	}
+	return &domain.ConflictError{Reason: reason}
 }
 
 func (s *Service) sight(address string) (domain.PullSight, bool) {
@@ -371,7 +415,7 @@ func (s *Service) take(seen Observation, working domain.PullsInWork) {
 	for _, pull := range seen.Pulls {
 		prev, had := s.known[pull.Ref]
 		pull.AuthoredByWatcher = pull.Author == seen.Login
-		next[pull.Ref], present[pull.Address] = pull, true
+		next[pull.Ref], present[domain.PullKey(pull.Address)] = pull, true
 		s.fixes.Settle(pull)
 		if pull.Checks == domain.ChecksPassing {
 			delete(s.raised, pull.Address)

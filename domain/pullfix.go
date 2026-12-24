@@ -6,10 +6,11 @@ import (
 )
 
 const (
-	MaxFixTries   = 2
-	maxFixRecords = 80
-	RedHostOff    = "host_off"
-	RedTriesSpent = "tries_spent"
+	MaxFixTries    = 2
+	maxFixRecords  = 80
+	RedHostOff     = "host_off"
+	RedTriesSpent  = "tries_spent"
+	RedNotFinished = "not_finished"
 )
 
 type PullFix struct {
@@ -28,8 +29,12 @@ type RedPull struct {
 	Reason  string
 }
 
+func (s PullSight) own() bool { return s.AuthoredByWatcher && !s.Fork && s.State == PullOpen }
+
+func (s PullSight) OwnFailing() bool { return s.own() && s.Checks == ChecksFailing }
+
 func (s PullSight) OwnRed() bool {
-	return s.AuthoredByWatcher && !s.Fork && s.State == PullOpen && s.Checks == ChecksFailing
+	return s.OwnFailing() || s.own() && s.Checks == ChecksUnfinished
 }
 
 func (f PullFixes) Settle(s PullSight) {
@@ -79,6 +84,8 @@ func (f PullFixes) Restart(address string) {
 	f[key] = fix
 }
 
+func (f PullFixes) Clear(address string) { delete(f, PullKey(address)) }
+
 func (f PullFixes) Trim(seen map[string]bool) {
 	for address := range f {
 		if len(f) <= maxFixRecords {
@@ -114,6 +121,8 @@ func RedPulls(sights []PullSight, fixes PullFixes, hostActs bool, working PullsI
 		switch {
 		case fixes.Spent(s.Address):
 			reason = RedTriesSpent
+		case s.Checks == ChecksUnfinished:
+			reason = RedNotFinished
 		case !hostActs:
 			reason = RedHostOff
 		default:
