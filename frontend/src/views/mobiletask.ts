@@ -232,5 +232,12 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     seen = store.shares;
     if (!onlyShares) render();
   };
-  return { node, render: follow, stop: cards.stop };
+  return {
+    node,
+    render: follow,
+    stop: () => {
+      cards.stop();
+      lineComments.stop();
+    },
+  };
 }

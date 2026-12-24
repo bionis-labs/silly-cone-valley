@@ -10,7 +10,7 @@ import { sectionHead } from "./ui.ts";
 
 const hidden = (text: string) => h("span", { class: "visually-hidden" }, text);
 
-export type DiffLineNode = { node: HTMLElement; anchors: LineAnchor[] };
+export type DiffLineNode = { node: HTMLElement; anchors: LineAnchor[]; spoken: string };
 export type DiffComments = { frame: HTMLElement; attach: (body: HTMLElement, lines: DiffLineNode[], commit: string) => HTMLElement[] };
 
 const linesOfBody = new WeakMap<HTMLElement, DiffLineNode[]>();
@@ -81,6 +81,12 @@ function inFrontmatter(front: Front, text: string): boolean {
 
 type Listed = { file: RedlineFile; lines: DiffLineNode[] };
 
+function spokenRow(row: RedlineRow, file: RedlineFile): string {
+  const [first, second] = row.places;
+  if (row.change === "changed" && second !== undefined) return `changed in ${file.path}. Old: “${second.text}” New: “${first!.text}”`;
+  return `${row.change === "none" ? "unchanged" : row.change} in ${first!.side === "old" ? file.oldPath : file.path}: ${first!.text}`;
+}
+
 function rowNode(row: RedlineRow, style: FileStyle, family: string | null, front: Front, { file, lines }: Listed): HTMLElement {
   const blank = row.pieces.length === 0;
   const text = row.pieces.map((piece) => piece.text).join("");
@@ -91,7 +97,7 @@ function rowNode(row: RedlineRow, style: FileStyle, family: string | null, front
   if (blank && row.change !== "none") node.append(hidden(blankSpoken[row.change]));
   node.append(...paint(row.pieces, tokenize));
   if (row.note) node.append(h("span", { class: "rl-note" }, row.note));
-  if (row.places.length > 0) lines.push({ node, anchors: row.places.map(({ side, line, text }) => ({ path: side === "old" ? file.oldPath : file.path, side, line, quote: quoteOf(text) })) });
+  if (row.places.length > 0) lines.push({ node, anchors: row.places.map(({ side, line, text }) => ({ path: side === "old" ? file.oldPath : file.path, side, line, quote: quoteOf(text) })), spoken: spokenRow(row, file) });
   return node;
 }
 
@@ -196,7 +202,11 @@ function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
     const body = kind === "meta" || kind === "hunk" || style === "markdown" ? [line] : [line.slice(0, 1), ...codeTokens(line.slice(1), family).map((token) => colour(token, token.text))];
     const node = h("span", attrs, ...body, end);
     const side = attrs["data-new"] !== undefined ? "new" : attrs["data-old"] !== undefined ? "old" : null;
-    if (side !== null) listed.push({ node, anchors: [{ path: side === "old" ? oldPath : path, side, line: Number(attrs[`data-${side}`]), quote: quoteOf(line.slice(1)) }] });
+    if (side !== null) {
+      const file = side === "old" ? oldPath : path;
+      const change = kind === "add" ? "added" : kind === "del" ? "removed" : "unchanged";
+      listed.push({ node, anchors: [{ path: file, side, line: Number(attrs[`data-${side}`]), quote: quoteOf(line.slice(1)) }], spoken: `${change} in ${file}: ${line.slice(1)}` });
+    }
     pre.append(node);
   });
   linesOfBody.set(pre, listed);
