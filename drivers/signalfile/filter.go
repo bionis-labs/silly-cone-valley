@@ -9,7 +9,7 @@ import (
 	"github.com/xZhad/jsonldb"
 )
 
-const maxPatternInstructions = 1000
+const maxPatternInstructions = 200
 
 var operators = []string{"!=", ">=", "<=", "~=", "^=", "$=", "=~", "=", ">", "<"}
 
@@ -22,14 +22,15 @@ func matching(collection *jsonldb.Collection, where string) ([]jsonldb.Doc, erro
 	if err := checkFilter(where); err != nil {
 		return nil, err
 	}
-	result, err := collection.Query(where)
-	if err != nil {
+	if strings.TrimSpace(where) == "" {
+		return collection.All(), nil
+	}
+	if _, err := new(jsonldb.Collection).Query(where); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(where) != "" {
-		if result, err = collection.Query("!!(" + where + ")"); err != nil {
-			return nil, err
-		}
+	result, err := collection.Query("!!(" + where + ")")
+	if err != nil {
+		return nil, err
 	}
 	return result.Docs(), nil
 }
