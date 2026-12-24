@@ -45,7 +45,13 @@ func measure(ctx context.Context, copied string, rules []domain.ScheduleRule, wr
 		if err != nil {
 			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "where"), Reason: "is not a query: " + err.Error()}
 		}
-		docs = within(docs, rule.Within, now)
+		docs, ok := within(docs, rule.Within, now)
+		if !ok {
+			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "within"), Reason: "the lines have no time, so the last minutes cannot be told apart; add a time field to each line or remove within"}
+		}
+		if rule.Measure == domain.MeasureSilence && rule.Where != "" && len(docs) > 0 && !slices.ContainsFunc(docs, hasTime) {
+			return domain.ScheduleReading{}, &domain.ValidationError{Field: ruleField(i, "measure"), Reason: "the matching lines have no time, so their silence cannot be told from the last write; add a time field to each line or remove where"}
+		}
 		for _, doc := range docs {
 			newest[doc.Line()] = doc
 		}
@@ -78,9 +84,14 @@ func matching(collection *jsonldb.Collection, where string) (docs []jsonldb.Doc,
 	return result.Docs(), nil
 }
 
-func within(docs []jsonldb.Doc, span time.Duration, now time.Time) []jsonldb.Doc {
-	if span == 0 {
-		return docs
+func hasTime(doc jsonldb.Doc) bool {
+	_, ok := lineTime(doc)
+	return ok
+}
+
+func within(docs []jsonldb.Doc, span time.Duration, now time.Time) ([]jsonldb.Doc, bool) {
+	if span == 0 || len(docs) == 0 {
+		return docs, true
 	}
 	since := now.Add(-span)
 	timed := false
@@ -92,10 +103,7 @@ func within(docs []jsonldb.Doc, span time.Duration, now time.Time) []jsonldb.Doc
 			kept = append(kept, doc)
 		}
 	}
-	if !timed {
-		return docs[max(len(docs)-int(span/time.Minute), 0):]
-	}
-	return kept
+	return kept, timed
 }
 
 func value(rule domain.ScheduleRule, docs []jsonldb.Doc, written, now time.Time) (float64, bool) {

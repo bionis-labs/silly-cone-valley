@@ -4,13 +4,13 @@ A schedule can watch a `.jsonl` file, in this folder or anywhere else, and run w
 
 ## Append a line
 
-One JSON object per line:
+One JSON object per line, with the `time` it happened:
 
     printf '{"time":"%s","level":"error","message":"disk full"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> errors.jsonl
 
 ## The time of a line
 
-Put it in `time`, `ts`, `timestamp`, `at` or `date`, as RFC 3339 (`2026-12-24T09:30:00Z`) or as Unix seconds or milliseconds. Rules use it to keep the last few minutes and to measure silence.
+Put a `time` on every line. A rule that looks at the last few minutes, or at the silence of certain lines, is refused when they have none. The time may be in `time`, `ts`, `timestamp`, `at` or `date`, as RFC 3339 (`2026-12-24T09:30:00Z`) or as Unix seconds or milliseconds.
 
 ## Show that all is well again
 

@@ -131,13 +131,30 @@ func TestMeasure_WithinKeepsTheLastMinutesByTheLinesOwnTime(t *testing.T) {
 	}
 }
 
-func TestMeasure_WithinKeepsTheLastLinesWhenNoneHasATime(t *testing.T) {
+func TestMeasure_RefusesWithinWhenNoMatchingLineHasATime(t *testing.T) {
 	f := newFixture(t)
-	file := f.write(t, `{"n":1}`, `{"n":2}`, `{"n":3}`, `{"n":4,"time":"soon"}`)
+	file := f.write(t, `{"n":1}`, `{"n":2,"time":"soon"}`, `{"level":"info","time":"2026-12-24T11:59:00Z"}`)
 
-	got := f.measure(t, file, domain.ScheduleRule{Measure: domain.MeasureSum, Field: "n", Within: 2 * time.Minute, Op: domain.OverNumber})
+	_, err := f.reader.Measure(t.Context(), file, []domain.ScheduleRule{count("", 0), count("n>0", time.Minute)}, now)
 
-	require.Equal(t, []domain.RuleReading{known(7, true)}, got.Rules)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	require.EqualError(t, err, "rules[1].within: the lines have no time, so the last minutes cannot be told apart; add a time field to each line or remove within")
+
+	got := f.measure(t, file, count("n=9", time.Minute), count("", 10*time.Minute))
+
+	require.Equal(t, []domain.RuleReading{known(0, false), known(1, false)}, got.Rules)
+}
+
+func TestMeasure_RefusesSilenceOfFilteredLinesWithoutATime(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t, `{"job":"backup"}`, `{"job":"other","time":"2026-12-24T11:59:00Z"}`)
+	backup := rule(domain.MeasureSilence, domain.OverNumber, 60)
+	backup.Where = "job=backup"
+
+	_, err := f.reader.Measure(t.Context(), file, []domain.ScheduleRule{backup}, now)
+
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	require.EqualError(t, err, "rules[0].measure: the matching lines have no time, so their silence cannot be told from the last write; add a time field to each line or remove where")
 }
 
 func TestMeasure_SilenceIsTheSecondsSinceTheNewestMatchingLine(t *testing.T) {
@@ -157,7 +174,7 @@ func TestMeasure_SilenceIsTheSecondsSinceTheNewestMatchingLine(t *testing.T) {
 	require.Equal(t, []domain.RuleReading{known(120, true), {Holds: true}, known(1, true)}, got.Rules)
 }
 
-func TestMeasure_SilenceOfLinesWithoutATimeCountsFromTheLastWrite(t *testing.T) {
+func TestMeasure_SilenceOfUnfilteredLinesWithoutATimeCountsFromTheLastWrite(t *testing.T) {
 	f := newFixture(t)
 	file := f.write(t, `{"ok":true}`)
 	require.NoError(t, os.Chtimes(file, time.Time{}, now.Add(-90*time.Second)))
@@ -241,7 +258,7 @@ func TestMeasure_LeavesTheOriginalAsItWas(t *testing.T) {
 	before, err := os.Stat(file)
 	require.NoError(t, err)
 
-	f.measure(t, file, count("n=1", time.Minute))
+	f.measure(t, file, count("n=1", 0))
 
 	after, err := os.Stat(file)
 	require.NoError(t, err)
@@ -295,7 +312,7 @@ func TestPrepare_WritesTheReadmeOnceAndRemovesLeftoverCopies(t *testing.T) {
 	readme := filepath.Join(f.signals, "README.md")
 	written, err := os.ReadFile(readme)
 	require.NoError(t, err)
-	for _, want := range []string{">> errors.jsonl", "`time`", "RFC 3339", ": > errors.jsonl"} {
+	for _, want := range []string{">> errors.jsonl", `{"time":"%s",`, "`time` on every line", "RFC 3339", ": > errors.jsonl"} {
 		require.Contains(t, string(written), want)
 	}
 	require.NoError(t, os.WriteFile(readme, []byte("mine"), 0o600))
