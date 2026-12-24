@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { messageOf } from "../api.ts";
 import { currentTab, parseRoute, routeHref } from "../mobilemodel.ts";
 import type { Schedule } from "../schedulesmodel.ts";
 import { Store } from "../store.ts";
 import { holdAnswer, installPage } from "../testing/pageenv.ts";
-import type { TestElement } from "../testing/testdom.ts";
+import { TestElement } from "../testing/testdom.ts";
 import { createMobileSchedules } from "./mobileschedules.ts";
 
 const page = installPage();
@@ -81,6 +82,45 @@ test("removing asks by name before it sends, and a refusal shows the engine's se
   await page.settle();
   assert.deepEqual(sent(), [{ type: "schedule.remove", payload: { schedule_id: "s1" } }]);
   assert.ok(node.textContent.includes("the schedule is running"));
+  stop();
+});
+
+test("a removed schedule leaves the list, and focus goes to the title", async () => {
+  const { node, stop, button } = await open([schedule]);
+  button("Remove").click();
+  page.answers["/api/v1/snapshot/schedules"] = () => ({ status: 200, body: { as_of_seq: 2, signals_folder: "/s", schedules: [] } });
+  button("Remove schedule").click();
+  await page.settle();
+  assert.ok(!node.textContent.includes("Error watch"));
+  assert.equal(page.fake.activeElement, node.find("h1")[0]);
+  stop();
+});
+
+test("removing one schedule keeps the question open on another", async () => {
+  const { node, stop, button } = await open([schedule, { ...schedule, id: "s2", name: "Friday" }]);
+  button("Remove").click();
+  const release = holdAnswer("/api/v1/commands");
+  button("Remove schedule").click();
+  node.find("button").find((each) => each.id === "schedule-remove-s2")!.click();
+  await release();
+  assert.ok(node.textContent.includes("Remove Friday?"));
+  stop();
+});
+
+test("a Remote that cannot be reached leaves the list still, and a first load names the Remote", async () => {
+  const root = new TestElement("html", page.fake);
+  root.dataset.mobile = "";
+  Object.assign(page.fake, { documentElement: root });
+  const { node, stop } = await open([schedule]);
+  const before = node.textContent;
+  page.answers["/api/v1/snapshot/schedules"] = () => {
+    throw new TypeError("fetch failed");
+  };
+  node.find("input")[0]!.click();
+  await page.settle();
+  assert.equal(node.textContent, before);
+  assert.equal(messageOf(new TypeError("fetch failed")), "Can't reach the Remote. Try again.");
+  Object.assign(page.fake, { documentElement: undefined });
   stop();
 });
 

@@ -22,7 +22,7 @@ const (
 	maxReads     = 4
 )
 
-const projectGone = "the project of this schedule is gone: edit the schedule or remove it"
+const projectGone = "the project of this schedule is gone: remove the schedule, or edit it in the desktop app"
 
 var (
 	errSlowFile = errors.New("the watched file took too long to read")

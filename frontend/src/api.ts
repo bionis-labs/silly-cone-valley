@@ -261,7 +261,8 @@ export const isGone = (error: unknown): boolean => error instanceof ApiError && 
 
 export function messageOf(error: unknown): string {
   if (error instanceof ApiError) return error.message;
-  return "Can't reach the engine. Try again.";
+  const onPhone = globalThis.document?.documentElement?.dataset?.mobile !== undefined;
+  return `Can't reach the ${onPhone ? "Remote" : "engine"}. Try again.`;
 }
 
 export function inputMessage(error: unknown): string {

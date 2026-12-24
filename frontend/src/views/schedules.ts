@@ -1,4 +1,4 @@
-import { fetchSchedules, isGone, messageOf, removeSchedule, runSchedule, switchSchedule } from "../api.ts";
+import { ApiError, fetchSchedules, isGone, messageOf, removeSchedule, runSchedule, switchSchedule } from "../api.ts";
 import { announce, bdi, chip, h, keepFocus } from "../dom.ts";
 import { visible } from "../format.ts";
 import { onceKey, type AttemptKey } from "../idempotency.ts";
@@ -87,7 +87,10 @@ export function mountSchedules(host: HTMLElement, store: Store, phoneTitle: HTML
       await work();
       if (done !== "") toast(done);
     } catch (error) {
-      if (isGone(error)) toast(scheduleGoneText);
+      if (isGone(error)) {
+        toast(scheduleGoneText);
+        title.focus({ preventScroll: true });
+      }
       else {
         problems.set(id, messageOf(error));
         announce(messageOf(error));
@@ -117,6 +120,7 @@ export function mountSchedules(host: HTMLElement, store: Store, phoneTitle: HTML
       yes.addEventListener("click", () =>
         void act(id, async () => {
           await removeSchedule(id);
+          if (removing !== id) return;
           removing = "";
           title.focus({ preventScroll: true });
         }, `Removed ${name}.`),
@@ -189,7 +193,7 @@ export function mountSchedules(host: HTMLElement, store: Store, phoneTitle: HTML
             loadProblem === "" ? null : alertBox("warning", "Schedules could not be refreshed", `What you see may be out of date. ${loadProblem}`),
             schedules.length === 0
               ? onPhone
-                ? emptyState({ icon: "hourglass", title: "No schedules yet.", body: "Ask your host to make one, or make it on your computer." })
+                ? emptyState({ icon: "hourglass", title: "No schedules yet.", body: "Ask your host to make one, or make it in the desktop app." })
                 : h("div", { class: "empty-state empty-panel" }, pixelIcon("hourglass"), h("p", { class: "empty-title" }, "No schedules yet"), h("a", { class: "link-button primary", id: "schedule-new-empty", href: hrefOf.scheduleNew }, "New schedule"))
               : null,
           ].filter((node) => node !== null);
@@ -209,6 +213,7 @@ export function mountSchedules(host: HTMLElement, store: Store, phoneTitle: HTML
       render();
     },
     (error) => {
+      if (onPhone && data !== null && !(error instanceof ApiError)) return;
       loadProblem = messageOf(error);
       render();
     },
