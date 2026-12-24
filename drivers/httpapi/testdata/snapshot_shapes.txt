@@ -754,7 +754,11 @@ schedules .schedules[].next_at string
 schedules .schedules[].on bool
 schedules .schedules[].path string
 schedules .schedules[].project string
-schedules .schedules[].readings null
+schedules .schedules[].readings.holds bool
+schedules .schedules[].readings.lines number
+schedules .schedules[].readings.rules[].holds bool
+schedules .schedules[].readings.rules[].value number
+schedules .schedules[].readings.skipped number
 schedules .schedules[].repeat string
 schedules .schedules[].rules[].measure string
 schedules .schedules[].rules[].number number
