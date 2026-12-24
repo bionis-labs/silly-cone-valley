@@ -173,3 +173,16 @@ test("a running goal lists its tasks as links to their task screens", async () =
   assert.deepEqual(rows.map((link) => [link.getAttribute("href"), link.textContent.includes("Build the alpha module")]), [["#/task/t1", true]]);
   screen.stop();
 });
+
+test("the phone's goal screen names the issue the goal came from and links to it", async () => {
+  const from = { address: "https://github.com/o/r/issues/7", repo: "o/r", number: 7 };
+  page.reset({ "/api/v1/snapshot/goal/": () => ({ status: 200, body: { ...detailOf("running"), goal: { ...detailOf("running").goal, issue: from } } }) });
+  const screen = createMobileGoal(new Store(), "g1");
+  await page.settle();
+  const line = (screen.node as unknown as TestElement).find("p").find((node) => node.className === "goal-issue")!;
+
+  assert.equal(line.textContent, "Issueo/r#7");
+  assert.equal(line.find("a")[0]!.getAttribute("href"), from.address);
+  assert.equal(line.find("a")[0]!.getAttribute("target"), "_blank");
+  screen.stop();
+});

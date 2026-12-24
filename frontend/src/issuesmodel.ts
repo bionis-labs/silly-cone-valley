@@ -6,8 +6,11 @@ const LABELS_SHOWN = 5;
 export function briefOfIssue(title: string, body: string): string {
   const characters = [...[title, body].filter((part) => part !== "").join("\n\n")];
   if (characters.length <= maxBrief) return characters.join("");
+  const enough = Math.ceil((maxBrief * 3) / 4);
   const lineEnd = characters.lastIndexOf("\n", maxBrief);
-  return characters.slice(0, lineEnd > [...title].length + 1 ? lineEnd : maxBrief).join("").trimEnd();
+  const wordEnd = characters.findLastIndex((character, at) => at <= maxBrief && /\s/.test(character));
+  const end = [lineEnd, wordEnd].find((at) => at >= enough) ?? maxBrief;
+  return characters.slice(0, end).join("").trimEnd();
 }
 
 export function matchingIssues(issues: readonly IssueWire[], query: string): IssueWire[] {

@@ -2,7 +2,7 @@ import { submitGoal, type Goal } from "../api.ts";
 import { fillSelect, h, sendsOnEnter } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
 import type { Store } from "../store.ts";
-import { createIssueField } from "./issuepicker.ts";
+import { alreadyHasGoal, createIssueField } from "./issuepicker.ts";
 import { goalFailure } from "./shared.ts";
 import { toast } from "./ui.ts";
 
@@ -43,7 +43,12 @@ export function createGoalForm(store: Store, options: GoalFormOptions): GoalForm
   );
 
   cancel.addEventListener("click", options.onCancel);
-  project.addEventListener("change", refresh);
+  const askAgain = () => {
+    issue.retry();
+    refresh();
+  };
+  project.addEventListener("change", askAgain);
+  form.addEventListener("focusin", askAgain);
   form.addEventListener("keydown", (event) => {
     const key = event as KeyboardEvent;
     if (key.key === "Escape") {
@@ -77,11 +82,16 @@ export function createGoalForm(store: Store, options: GoalFormOptions): GoalForm
     try {
       const text = brief.value.trim();
       const address = issue.address();
-      const known = new Set((store.goals ?? []).map((goal) => goal.id));
       const created = await submitGoal(project.value, text, attempt.for(JSON.stringify([project.value, text, address])), address);
       attempt.done();
-      const existing = address !== undefined && (known.has(created.id) || created.brief.trim() !== text);
-      if (existing) toast("This issue already has a goal.", { tone: "info" });
+      if (created.existing === true && !issue.asFilled()) {
+        problem.replaceChildren(...alreadyHasGoal(created.id, options.phone === true));
+        problem.hidden = false;
+        submitting = false;
+        refresh();
+        return;
+      }
+      if (created.existing === true) toast("This issue already has a goal.", { tone: "info" });
       else toast("Goal submitted. The host is planning it.");
       options.onSubmitted(created);
     } catch (error) {

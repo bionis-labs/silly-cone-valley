@@ -326,3 +326,16 @@ test("the goal page has its title, project and numbers while it loads, from the 
   assert.deepEqual(head(), loading);
   stop();
 });
+
+test("the goal page names the issue the goal came from and opens it on the Mac, and a goal without one says nothing", async () => {
+  const from = { address: "https://github.com/o/r/issues/7", repo: "o/r", number: 7 };
+  const named = await open(detailOf({ state: "running", issue: from }, [row("limiter")]));
+  const line = named.host.find("p").find((node) => node.className === "goal-issue")!;
+  assert.equal(line.textContent, "Issueo/r#7");
+  assert.equal(line.find("button")[0]!.getAttribute("aria-label"), "o/r#7, opens github.com");
+  named.stop();
+
+  const bare = await open(detailOf({ state: "running" }, [row("limiter")]));
+  assert.equal(bare.host.find("p").some((node) => node.className === "goal-issue"), false);
+  bare.stop();
+});

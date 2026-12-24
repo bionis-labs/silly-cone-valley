@@ -10,6 +10,8 @@ import { webLinks } from "./weblink.ts";
 
 let made = 0;
 
+const goalHref = (id: string, phone: boolean): string => (phone ? routeHref("goal", id) : hrefOf.goal(id));
+
 type PickerOptions = { projectId: string; phone: boolean; opener: HTMLElement; mustAsk: () => boolean; goalOf: (id: string) => Goal | undefined };
 
 export function openIssuePicker({ projectId, phone, opener, mustAsk, goalOf }: PickerOptions): Promise<IssueWire | null> {
@@ -41,29 +43,33 @@ export function openIssuePicker({ projectId, phone, opener, mustAsk, goalOf }: P
       dialog.close();
     }
 
-    function askToReplace(issue: IssueWire, row: HTMLElement) {
-      const replace = h("button", { type: "button", class: "primary" }, "Replace text");
-      const keep = h("button", { type: "button", class: "quiet" }, "Keep text");
-      const question = h(
+    let question: HTMLDialogElement | null = null;
+
+    function ask(title: (Node | string)[], yes: string, no: string, confirmed: () => void, back: HTMLElement) {
+      const accept = h("button", { type: "button", class: "primary" }, yes);
+      const refuse = h("button", { type: "button", class: "quiet" }, no);
+      const nested = h(
         "dialog",
-        { class: "move-dialog", "aria-labelledby": `${key}-replace` },
-        h("h2", { id: `${key}-replace` }, "Replace your text with ", bdi(issueRefText(issue)), "?"),
-        h("div", { class: "actions" }, replace, keep),
+        { class: "move-dialog", "aria-labelledby": `${key}-ask` },
+        h("h2", { id: `${key}-ask` }, ...title),
+        h("div", { class: "actions" }, accept, refuse),
       );
-      let replaced = false;
-      replace.addEventListener("click", () => {
-        replaced = true;
-        question.close();
+      let accepted = false;
+      accept.addEventListener("click", () => {
+        accepted = true;
+        nested.close();
       });
-      keep.addEventListener("click", () => question.close());
-      question.addEventListener("close", () => {
-        question.remove();
-        if (replaced) choose(issue);
-        else row.focus();
+      refuse.addEventListener("click", () => nested.close());
+      nested.addEventListener("close", () => {
+        question = null;
+        nested.remove();
+        if (accepted) confirmed();
+        else back.focus();
       });
-      document.body.append(question);
-      question.showModal();
-      keep.focus();
+      question = nested;
+      document.body.append(nested);
+      nested.showModal();
+      refuse.focus();
     }
 
     function stateChip(goalId: string): HTMLElement {
@@ -87,12 +93,20 @@ export function openIssuePicker({ projectId, phone, opener, mustAsk, goalOf }: P
         ),
       ];
       if (issue.goal_id !== "") {
-        const link = h("a", { class: "issue-row", href: phone ? routeHref("goal", issue.goal_id) : hrefOf.goal(issue.goal_id) }, ...parts);
-        link.addEventListener("click", () => dialog.close());
+        const href = goalHref(issue.goal_id, phone);
+        const link = h("a", { class: "issue-row", href }, ...parts);
+        link.addEventListener("click", (event) => {
+          if (!mustAsk()) return dialog.close();
+          event.preventDefault();
+          ask(["Leave this goal unsent?"], "Open the goal", "Keep writing", () => {
+            dialog.close();
+            window.location.hash = href;
+          }, link);
+        });
         return h("li", {}, link);
       }
       const button = h("button", { type: "button", class: "issue-row" }, ...parts);
-      button.addEventListener("click", () => (mustAsk() ? askToReplace(issue, button) : choose(issue)));
+      button.addEventListener("click", () => (mustAsk() ? ask(["Replace your text with ", bdi(issueRefText(issue)), "?"], "Replace text", "Keep text", () => choose(issue), button) : choose(issue)));
       return h("li", {}, button);
     }
 
@@ -163,7 +177,10 @@ export function openIssuePicker({ projectId, phone, opener, mustAsk, goalOf }: P
       if (pressed === "ArrowUp" && at === 0) find.focus();
       else all[Math.min(all.length - 1, at + (pressed === "ArrowDown" ? 1 : -1))]!.focus();
     });
-    const leave = () => dialog.close();
+    const leave = () => {
+      question?.close();
+      dialog.close();
+    };
     close.addEventListener("click", leave);
     window.addEventListener("hashchange", leave);
     dialog.addEventListener("close", () => {
@@ -181,13 +198,18 @@ export function openIssuePicker({ projectId, phone, opener, mustAsk, goalOf }: P
   });
 }
 
-export type IssueField = { head: HTMLElement; picked: HTMLElement; address: () => string | undefined; refresh: (visible: boolean) => void };
+export type IssueField = { head: HTMLElement; picked: HTMLElement; address: () => string | undefined; asFilled: () => boolean; retry: () => void; refresh: (visible: boolean) => void };
+
+export function alreadyHasGoal(goalId: string, phone: boolean): (Node | string)[] {
+  return ["This issue already has a goal. ", h("a", { class: "goal-existing", href: goalHref(goalId, phone) }, "Open the goal")];
+}
 
 export function createIssueField(store: Store, options: { phone: boolean; project: HTMLSelectElement; brief: HTMLTextAreaElement; label: HTMLElement }): IssueField {
   const { project, brief, phone } = options;
   const onGitHub = new Map<string, boolean>();
   const restingRows = brief.rows;
-  let askedFor = "";
+  const asking = new Set<string>();
+  const failed = new Set<string>();
   let chosen: { projectId: string; issue: IssueRefWire } | null = null;
   let filled: string | null = null;
 
@@ -200,7 +222,13 @@ export function createIssueField(store: Store, options: { phone: boolean; projec
     picked.hidden = chosen === null;
   }
 
+  const asFilled = () => brief.value === filled;
+
   function drop() {
+    if (asFilled()) {
+      brief.value = "";
+      filled = null;
+    }
     chosen = null;
     brief.rows = restingRows;
     picked.replaceChildren();
@@ -236,19 +264,23 @@ export function createIssueField(store: Store, options: { phone: boolean; projec
     head,
     picked,
     address: () => chosen?.issue.address,
+    asFilled,
+    retry: () => failed.clear(),
     refresh(visible) {
       if (chosen !== null && chosen.projectId !== project.value) drop();
       paint();
       const projectId = project.value;
-      if (!visible || projectId === "" || askedFor === projectId || onGitHub.has(projectId) || !store.can("snapshot.project_issues")) return;
-      askedFor = projectId;
-      void fetchProjectIssues(projectId).then(
-        (answer) => {
-          onGitHub.set(projectId, answer.repos.length > 0);
-          paint();
-        },
-        () => {},
-      );
+      if (!visible || projectId === "" || onGitHub.has(projectId) || asking.has(projectId) || failed.has(projectId) || !store.can("snapshot.project_issues")) return;
+      asking.add(projectId);
+      void fetchProjectIssues(projectId, "repos")
+        .then(
+          (answer) => {
+            onGitHub.set(projectId, answer.repos.length > 0);
+            paint();
+          },
+          () => void failed.add(projectId),
+        )
+        .finally(() => asking.delete(projectId));
     },
   };
 }

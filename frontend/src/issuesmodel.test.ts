@@ -11,11 +11,19 @@ test("the brief is the title, a blank line and the text", () => {
   assert.equal(briefOfIssue("Login breaks", ""), "Login breaks");
 });
 
-test("a long issue is cut at a line end within the limit, counting characters and not code units", () => {
+const length = (text: string) => [...text].length;
+
+test("a long issue ends at a line end when that keeps three quarters, counting characters and not code units", () => {
   const cut = briefOfIssue("T", ["🐛".repeat(1500), "b".repeat(1500), "c".repeat(1500)].join("\n"));
 
   assert.equal(cut, `T\n\n${"🐛".repeat(1500)}\n${"b".repeat(1500)}`);
-  assert.equal([...briefOfIssue("T", "x\n".repeat(4000))].length <= 4000, true);
+});
+
+test("a line end that would keep less than three quarters gives way to a word end", () => {
+  const cut = briefOfIssue("Title", `short line\n${"word ".repeat(2000)}`);
+
+  assert.ok(cut.endsWith("word"));
+  assert.ok(length(cut) > 3990 && length(cut) <= 4000);
 });
 
 test("a line that ends exactly at the limit is kept whole", () => {
@@ -24,8 +32,11 @@ test("a line that ends exactly at the limit is kept whole", () => {
   assert.equal(briefOfIssue("T", `${line}\nmore`), `T\n\n${line}`);
 });
 
-test("a text with no line end is cut at the limit and is not dropped", () => {
-  assert.equal([...briefOfIssue("Title", "y".repeat(60_000))].length, 4000);
+test("a text with no line or word end late enough is cut at the limit, title first", () => {
+  const cut = briefOfIssue("Title", "y".repeat(60_000));
+
+  assert.equal(length(cut), 4000);
+  assert.ok(cut.startsWith("Title\n\ny"));
 });
 
 test("the filter matches the number, the title, a label and the repository, all words at once", () => {

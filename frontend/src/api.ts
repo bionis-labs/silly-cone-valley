@@ -650,10 +650,10 @@ export async function fetchGoal(id: string): Promise<GoalDetail> {
   return (await send(`/api/v1/snapshot/goal/${encodeURIComponent(id)}`)).json();
 }
 
-export const submitGoal = (projectId: string, brief: string, key?: string, issue?: string) => command<Goal>("goal.submit", { project_id: projectId, brief, ...(issue === undefined ? {} : { issue }) }, key);
+export const submitGoal = (projectId: string, brief: string, key?: string, issue?: string) => command<Goal & { existing?: boolean }>("goal.submit", { project_id: projectId, brief, ...(issue === undefined ? {} : { issue }) }, key);
 
-export async function fetchProjectIssues(projectId: string): Promise<ProjectIssuesWire> {
-  return (await send(`/api/v1/snapshot/project/${encodeURIComponent(projectId)}/issues`)).json();
+export async function fetchProjectIssues(projectId: string, only: "" | "repos" = ""): Promise<ProjectIssuesWire> {
+  return (await send(`/api/v1/snapshot/project/${encodeURIComponent(projectId)}/issues${only === "" ? "" : `?repos=only`}`)).json();
 }
 
 export const approveGoal = (goalId: string, reviews?: Record<string, ReviewLevel>) => command<Goal>("goal.approve", { goal_id: goalId, ...(reviews === undefined ? {} : { reviews }) });
