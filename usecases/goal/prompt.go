@@ -37,11 +37,12 @@ func BuildHostPrompt(g domain.Goal, projectName string, roots []domain.Root, sum
 	}
 	fmt.Fprintf(&b, "You are the host of a software team. Your only job is to turn the owner's goal into a plan of tasks that other personas will build. %s Hand the plan in with %s.\n\n", where, tool)
 	fmt.Fprintf(&b, "Project: %s\n\nGoal, written by the owner:\n%s\n", clean(projectName, 120), boundedFence(g.Brief().String(), maxBriefBlock))
+	b.WriteString(string(g.CheckLogs()))
 	writeSummary(&b, summary, maxTreeBlock-writeRoots(&b, roots))
 	writeFloor(&b, floor, hirable, loads)
 	writePrevious(&b, g)
 	b.WriteString(planRules(tool, g.Repliable()))
-	return domain.ClipRunes(b.String(), maxPromptRunes)
+	return domain.ClipRunes(b.String(), maxPromptRunes+utf8.RuneCountInString(string(g.CheckLogs())))
 }
 
 func writeRoots(b *strings.Builder, roots []domain.Root) int {

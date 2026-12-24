@@ -67,3 +67,21 @@ func TestDesign_TheGitHubWatchOnlyReads(t *testing.T) {
 	}
 	require.NotZero(t, seen)
 }
+
+func TestDesign_OnlyTheOwnersAPINamesTheFixCommand(t *testing.T) {
+	t.Parallel()
+	var named []string
+	for _, f := range production(loadSources(t)) {
+		ast.Inspect(f.File, func(n ast.Node) bool {
+			lit, ok := n.(*ast.BasicLit)
+			if ok && strings.Contains(lit.Value, "pull.fix") {
+				named = append(named, f.Path)
+			}
+			return true
+		})
+	}
+	for _, path := range named {
+		require.Truef(t, strings.HasPrefix(path, "drivers/httpapi/"), "%s names the owner's fix command, which no run's tool may reach", path)
+	}
+	require.NotEmpty(t, named)
+}

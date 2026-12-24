@@ -106,6 +106,7 @@ export function startConnection(roster: RosterSink, store: Store) {
       void store.refreshShares();
       void store.refreshSnoozes();
       void store.refreshConfirmations();
+      void store.refreshGithub();
       subscribe(Math.min(snapshot.as_of_seq, desk.as_of_seq, board.as_of_seq, goals.as_of_seq, rooms.as_of_seq));
     } catch (error) {
       if (mine !== generation) return;

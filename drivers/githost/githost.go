@@ -87,7 +87,7 @@ func (h *Host) command(ctx context.Context, dir, binary, stdin string, args ...s
 	return out, nil
 }
 
-var secretForms = regexp.MustCompile(`(?i)gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|(?:proxy-)?authorization\s*[:=]\s*(?:(?:token|bearer|basic)\s+)?\S+|x-access-token\s*[:=]\s*\S+|\b[0-9a-f]{40}\b|(://)\S*@`)
+var secretForms = regexp.MustCompile(`(?i)gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|` + domain.AuthorizationForm + `\S+|x-access-token\s*[:=]\s*\S+|\b[0-9a-f]{40}\b|` + domain.URLCredentialsForm)
 
 func redacted(text string) string {
 	return secretForms.ReplaceAllStringFunc(text, func(found string) string {

@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
 )
 
 const workAddress = "https://github.com/o/r/pull/12"
@@ -130,4 +131,50 @@ func TestGoalView_CarriesWhyTheEngineCouldNotPushTheWork(t *testing.T) {
 	r.svc.WithShips(&fakeShips{held: map[domain.GoalID]bool{}, failure: "the branch moved on"})
 
 	require.Equal(t, "the branch moved on", r.view(t, view.ID).ShipFailure)
+}
+
+func TestFixPullRequest_TheGoalCarriesAWrittenBriefAndTheFailedLogsAsData(t *testing.T) {
+	r := newRig(t)
+	r.onPulls(&fakePulls{head: openOwnPull(), failed: []domain.PullCheck{{Name: "test", Result: "failure", Log: "boom at x.go:3"}}})
+
+	view, err := r.svc.FixPullRequest(t.Context(), workAddress)
+
+	require.NoError(t, err)
+	goalID, _ := domain.ParseGoalID(view.ID)
+	stored, err := r.store.GetGoal(t.Context(), goalID)
+	require.NoError(t, err)
+	require.Equal(t, "Make the failing checks of "+workAddress+` pass. Failed checks: "test".`, stored.Brief().String())
+	require.Equal(t, domain.CheckLogsOf([]domain.PullCheck{{Name: "test", Log: "boom at x.go:3"}}), stored.CheckLogs())
+	prompt := goal.BuildHostPrompt(stored, "p", nil, goal.RepoSummary{}, nil, nil, nil)
+	require.Contains(t, prompt, "boom at x.go:3")
+	require.Contains(t, prompt, "CHECK LOG")
+
+	working, err := r.svc.PullRequestsInWork(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, []string{workAddress}, working)
+}
+
+func TestSubmitOnPullRequest_TheHostsFixCarriesTheLogsBesideItsBrief(t *testing.T) {
+	r := newRig(t)
+	r.onPulls(&fakePulls{head: openOwnPull(), failed: []domain.PullCheck{{Name: "test", Log: "boom"}}})
+
+	view, err := r.svc.SubmitOnPullRequest(t.Context(), workAddress, "Fix the red check.")
+
+	require.NoError(t, err)
+	goalID, _ := domain.ParseGoalID(view.ID)
+	stored, err := r.store.GetGoal(t.Context(), goalID)
+	require.NoError(t, err)
+	require.Equal(t, "Fix the red check.", stored.Brief().String())
+	require.Contains(t, string(stored.CheckLogs()), "boom")
+}
+
+func TestSubmitOnPullRequest_AGoalInProgressIsFoundWhateverTheLetterCase(t *testing.T) {
+	r := newRig(t)
+	r.onPulls(&fakePulls{head: openOwnPull()})
+	_, err := r.svc.SubmitOnPullRequest(t.Context(), "https://github.com/O/R/pull/12", "Fix it.")
+	require.NoError(t, err)
+
+	_, err = r.svc.SubmitOnPullRequest(t.Context(), workAddress, "Fix it again.")
+
+	require.ErrorContains(t, err, "already has a goal in progress")
 }

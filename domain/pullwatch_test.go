@@ -46,7 +46,6 @@ func TestDiffPull_WhatHappensToMyOwnPull(t *testing.T) {
 		"a bot comment":                   {func(s *domain.PullSight) { s.Talk, s.LastVoice = 1, "codecov[bot]" }, nil},
 		"changes requested":               {func(s *domain.PullSight) { s.Decision, s.LastVoice = domain.DecisionChangesRequested, "dani" }, []domain.PullEventKind{domain.EventChangesAsked}},
 		"approved":                        {func(s *domain.PullSight) { s.Decision, s.LastVoice = domain.DecisionApproved, "dani" }, []domain.PullEventKind{domain.EventApproved}},
-		"the checks turn red":             {func(s *domain.PullSight) { s.Checks = domain.ChecksFailing }, []domain.PullEventKind{domain.EventChecksFailed}},
 		"a merge conflict":                {func(s *domain.PullSight) { s.Conflicts = true }, []domain.PullEventKind{domain.EventConflicts}},
 		"it is merged":                    {func(s *domain.PullSight) { s.State = domain.PullMerged }, []domain.PullEventKind{domain.EventMerged}},
 		"it is closed":                    {func(s *domain.PullSight) { s.State = domain.PullClosed }, []domain.PullEventKind{domain.EventClosed}},

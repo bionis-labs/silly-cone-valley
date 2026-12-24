@@ -1,0 +1,1 @@
+ALTER TABLE goals ADD COLUMN check_logs TEXT NOT NULL DEFAULT '';

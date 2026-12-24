@@ -8,6 +8,48 @@ import (
 )
 
 func (s *Service) SubmitOnPullRequest(ctx context.Context, address, brief string) (GoalView, error) {
+	failed, _ := s.RedChecks(ctx, address)
+	return s.SubmitFix(ctx, address, brief, failed)
+}
+
+func (s *Service) SubmitFix(ctx context.Context, address, brief string, failed []domain.PullCheck) (GoalView, error) {
+	return s.submitOnPullRequest(ctx, address, brief, failed, false)
+}
+
+func (s *Service) FixPullRequest(ctx context.Context, address string) (GoalView, error) {
+	failed, err := s.RedChecks(ctx, address)
+	return s.submitOnPullRequest(ctx, address, domain.FixBrief(address, failed), failed, err == nil && len(failed) == 0)
+}
+
+func (s *Service) RedChecks(ctx context.Context, address string) ([]domain.PullCheck, error) {
+	if _, err := domain.ParsePullAddress(address); err != nil {
+		return nil, err
+	}
+	if s.pulls == nil {
+		return nil, unreachable()
+	}
+	return s.pulls.FailedChecks(ctx, address)
+}
+
+func unreachable() error {
+	return &domain.ConflictError{Reason: "GitHub cannot be reached from here, so no work can start on a pull request"}
+}
+
+func (s *Service) PullRequestsInWork(ctx context.Context) ([]string, error) {
+	board, err := s.store.Board(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var addresses []string
+	for _, g := range board.Goals {
+		if address := g.PullTarget().Address(); address != "" && !g.State().Terminal() {
+			addresses = append(addresses, address)
+		}
+	}
+	return addresses, nil
+}
+
+func (s *Service) submitOnPullRequest(ctx context.Context, address, brief string, failed []domain.PullCheck, noneRed bool) (GoalView, error) {
 	ref, err := domain.ParsePullAddress(address)
 	if err != nil {
 		return GoalView{}, err
@@ -17,7 +59,7 @@ func (s *Service) SubmitOnPullRequest(ctx context.Context, address, brief string
 		return GoalView{}, err
 	}
 	if s.pulls == nil {
-		return GoalView{}, fmt.Errorf("%w: this engine cannot reach the git host", domain.ErrConflict)
+		return GoalView{}, unreachable()
 	}
 	head, err := s.pulls.PullRequestHead(ctx, address)
 	if err != nil {
@@ -30,6 +72,9 @@ func (s *Service) SubmitOnPullRequest(ctx context.Context, address, brief string
 	if err != nil {
 		return GoalView{}, err
 	}
+	if noneRed {
+		return GoalView{}, refusal("%s has no red check, so there is nothing to fix", ref)
+	}
 	target, err := domain.ParsePullTarget(address, head.HeadBranch, root.ID())
 	if err != nil {
 		return GoalView{}, err
@@ -37,17 +82,17 @@ func (s *Service) SubmitOnPullRequest(ctx context.Context, address, brief string
 	if err := s.pulls.FetchCommit(ctx, root.Repository(), target.Branch(), head.HeadCommit); err != nil {
 		return GoalView{}, refused(err)
 	}
-	return s.submitIn(ctx, project, parsed, target, head.HeadCommit, scheduled{})
+	return s.submitIn(ctx, project, parsed, target, head.HeadCommit, origin{logs: domain.CheckLogsOf(failed)})
 }
 
 func checkWorkable(head domain.PullHead, ref domain.PullRef) error {
 	switch {
 	case !head.Open:
-		return fmt.Errorf("%w: %s is not open, so there is nothing to push to", domain.ErrConflict, ref)
+		return refusal("%s is not open, so there is nothing to push to", ref)
 	case !head.ByViewer:
-		return fmt.Errorf("%w: %s was not opened by the owner, and work is only pushed to the owner's own pull requests", domain.ErrConflict, ref)
+		return refusal("%s was not opened by the owner, and work is only pushed to the owner's own pull requests", ref)
 	case !head.SameRepo:
-		return fmt.Errorf("%w: %s comes from a fork, and work is only pushed to branches of the repository itself", domain.ErrConflict, ref)
+		return refusal("%s comes from a fork, and work is only pushed to branches of the repository itself", ref)
 	}
 	return nil
 }
@@ -58,8 +103,8 @@ func (s *Service) rootOfPullRequest(ctx context.Context, head domain.PullHead) (
 		return domain.Project{}, domain.Root{}, err
 	}
 	for _, g := range board.Goals {
-		if !g.State().Terminal() && g.PullTarget().Address() == head.Address {
-			return domain.Project{}, domain.Root{}, fmt.Errorf("%w: %s already has a goal in progress", domain.ErrConflict, head.Address)
+		if !g.State().Terminal() && domain.PullKey(g.PullTarget().Address()) == domain.PullKey(head.Address) {
+			return domain.Project{}, domain.Root{}, refusal("%s already has a goal in progress", head.Address)
 		}
 	}
 	for _, project := range board.Projects {
@@ -72,5 +117,9 @@ func (s *Service) rootOfPullRequest(ctx context.Context, head domain.PullHead) (
 			}
 		}
 	}
-	return domain.Project{}, domain.Root{}, fmt.Errorf("%w: no project has a repository whose origin is %s", domain.ErrConflict, head.Repo)
+	return domain.Project{}, domain.Root{}, refusal("no project has a repository whose origin is %s", head.Repo)
+}
+
+func refusal(format string, args ...any) error {
+	return &domain.ConflictError{Reason: fmt.Sprintf(format, args...)}
 }

@@ -69,11 +69,25 @@ export type ToastAction = { readonly label: string; readonly run: () => void };
 
 const TOAST_LIMIT = 3;
 const TOAST_MS = 6000;
+const PHONE_LONG_TOAST_MS = 10000;
+const FRESH_TOAST_MS = 1000;
+
+export function phoneToastShelf(): HTMLElement {
+  return h("div", { id: "toasts", class: "toasts", "data-phone": true });
+}
+
+export function clearToasts(shelf: HTMLElement, now = Date.now()) {
+  for (const item of [...shelf.children] as HTMLElement[]) {
+    if (now - Number(item.dataset.raised) < FRESH_TOAST_MS) continue;
+    window.clearTimeout(Number(item.dataset.timer ?? 0));
+    item.remove();
+  }
+}
 
 const toastIcon: Record<ToastTone, PixelIcon> = { done: "check", info: "info", problem: "alert" };
 
 function raiseShelf(shelf: HTMLElement) {
-  if (typeof shelf.showPopover !== "function") return;
+  if (typeof shelf.showPopover !== "function" || shelf.getAttribute("popover") === null) return;
   if (shelf.matches(":popover-open")) shelf.hidePopover();
   shelf.showPopover();
 }
@@ -84,12 +98,14 @@ export function toast(text: string, options: { tone?: ToastTone; action?: ToastA
   if (shelf === null) return null;
   const tone = options.tone ?? "done";
   const item = h("div", { class: "toast", "data-tone": tone });
+  item.dataset.raised = String(Date.now());
+  const phone = shelf.getAttribute("data-phone") !== null;
   const dismiss = () => {
     window.clearTimeout(Number(item.dataset.timer ?? 0));
     const focusWasInside = item.contains(document.activeElement);
     leaveWithGhost(item, pageMotion);
     item.remove();
-    if (focusWasInside) document.getElementById("main")?.focus({ preventScroll: true });
+    if (focusWasInside) (document.getElementById("main") ?? document.getElementById("mobile")?.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
   };
   const close = h("button", { type: "button", class: "toast-close", "aria-label": "Dismiss" }, pixelIcon("close"));
   close.addEventListener("click", dismiss);
@@ -103,15 +119,26 @@ export function toast(text: string, options: { tone?: ToastTone; action?: ToastA
   raiseShelf(shelf);
   const shown = [...shelf.children];
   for (const old of shown.slice(0, Math.max(0, shown.length - TOAST_LIMIT))) old.remove();
-  if (tone === "done" && action === null) {
+  const lasts = tone === "done" && action === null ? TOAST_MS : phone ? PHONE_LONG_TOAST_MS : null;
+  if (lasts !== null) {
+    const held = () => (phone ? item.dataset.held === "true" || item.contains(document.activeElement) : item.matches?.(":hover, :focus-within"));
     const arm = () => {
+      window.clearTimeout(Number(item.dataset.timer ?? 0));
       item.dataset.timer = String(
         window.setTimeout(() => {
-          if (item.matches?.(":hover, :focus-within")) arm();
+          if (held()) arm();
           else dismiss();
-        }, TOAST_MS),
+        }, lasts),
       );
     };
+    if (phone) {
+      item.addEventListener("pointerdown", () => void (item.dataset.held = "true"));
+      for (const released of ["pointerup", "pointercancel"])
+        item.addEventListener(released, () => {
+          item.dataset.held = "false";
+          arm();
+        });
+    }
     arm();
   }
   return item;

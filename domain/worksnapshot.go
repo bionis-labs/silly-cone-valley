@@ -170,6 +170,7 @@ type GoalSnapshot struct {
 	PullAddress  string
 	PullBranch   string
 	PullRoot     RootID
+	CheckLogs    CheckLogs
 	State        GoalState
 	Plan         PlanInput
 	Problem      string
@@ -190,7 +191,7 @@ type GoalSnapshot struct {
 
 func (g Goal) Snapshot() GoalSnapshot {
 	return GoalSnapshot{
-		ID: g.id, Branch: g.branch.String(), ProjectID: g.project, Brief: g.brief.String(), RootBases: slices.Clone(g.rootBases), PullAddress: g.pull.address, PullBranch: g.pull.branch.String(), PullRoot: g.pull.root, State: g.state, Plan: g.plan.Input(),
+		ID: g.id, Branch: g.branch.String(), ProjectID: g.project, Brief: g.brief.String(), RootBases: slices.Clone(g.rootBases), PullAddress: g.pull.address, PullBranch: g.pull.branch.String(), PullRoot: g.pull.root, CheckLogs: g.checkLogs, State: g.state, Plan: g.plan.Input(),
 		Problem: g.problem, Note: g.note, Tasks: slices.Clone(g.tasks), Landings: slices.Clone(g.landings),
 		AutoChecked: g.check.checked, AutoReason: g.check.reason, AutoCheckAt: g.checkedAt, HeldUntil: g.heldUntil, ApprovedBy: g.approvedBy, ApprovalNote: g.approval,
 		Reply: g.reply, PlanAsked: g.planAsked, Amendment: g.pending.Input(), Schedule: g.schedule,
@@ -216,7 +217,7 @@ func RestoreGoal(s GoalSnapshot) (Goal, error) {
 		return Goal{}, err
 	}
 	g := Goal{
-		id: s.ID, pull: pull, branch: branch, project: s.ProjectID, brief: brief, rootBases: slices.Clone(s.RootBases), state: s.State,
+		id: s.ID, pull: pull, checkLogs: s.CheckLogs, branch: branch, project: s.ProjectID, brief: brief, rootBases: slices.Clone(s.RootBases), state: s.State,
 		problem: s.Problem, note: s.Note, tasks: slices.Clone(s.Tasks), landings: slices.Clone(s.Landings),
 		check: AutoApprovalVerdict{checked: s.AutoChecked, reason: s.AutoReason}, checkedAt: s.AutoCheckAt, heldUntil: s.HeldUntil, approvedBy: s.ApprovedBy, approval: s.ApprovalNote,
 		reply: s.Reply, planAsked: s.PlanAsked, schedule: s.Schedule,

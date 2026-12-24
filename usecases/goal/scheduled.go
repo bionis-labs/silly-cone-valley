@@ -8,12 +8,13 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
 
-type scheduled struct {
+type origin struct {
 	id       domain.GoalID
 	schedule domain.ScheduleID
+	logs     domain.CheckLogs
 }
 
-func (s scheduled) goalID(newID func() string) (domain.GoalID, error) {
+func (s origin) goalID(newID func() string) (domain.GoalID, error) {
 	if s.id != "" {
 		return s.id, nil
 	}
@@ -50,6 +51,6 @@ func (s *Service) SubmitScheduled(ctx context.Context, id domain.GoalID, project
 	if err != nil {
 		return err
 	}
-	_, err = s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{}, scheduled{id: id, schedule: schedule})
+	_, err = s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{}, origin{id: id, schedule: schedule})
 	return err
 }

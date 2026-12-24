@@ -112,7 +112,7 @@ func (w workFixture) pullGoal(t *testing.T) domain.Goal {
 	require.NoError(t, err)
 	goal, _, err := domain.SubmitGoalOnPullRequest(goalID, w.project.ID(), brief, []domain.RootCommit{{Root: w.project.Home().ID(), Commit: root}}, target, sampleAt, nil)
 	require.NoError(t, err)
-	return goal
+	return goal.WithCheckLogs("\nLog of the failed check \"test\": résumé <tag>\n\tat line 3\n")
 }
 
 func (w workFixture) leftoverGoals(t *testing.T) []domain.Goal {

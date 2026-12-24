@@ -286,13 +286,14 @@ type startBrief struct {
 	inputs    []domain.TaskInput
 	decisions []Decision
 	siblings  []Sibling
+	checkLogs domain.CheckLogs
 }
 
 func promptOf(t domain.Task, project domain.Project, failures []Failure, b startBrief) string {
 	if t.Kind() == domain.KindResearch {
 		return BuildResearchPrompt(t, project, failures, b.inputs, b.decisions...)
 	}
-	return BuildGoalPrompt(t, project, failures, b.inputs, b.siblings, b.decisions...)
+	return BuildGoalPrompt(t, project, failures, b.inputs, b.siblings, b.decisions...) + string(b.checkLogs)
 }
 
 func (s *Service) siblingsOf(ctx context.Context, t domain.Task, goal domain.Goal) ([]Sibling, error) {
@@ -333,7 +334,7 @@ func (s *Service) briefOf(ctx context.Context, t domain.Task, goal domain.Goal) 
 	if err != nil {
 		return startBrief{}, err
 	}
-	return startBrief{inputs: inputs, decisions: decisions, siblings: siblings}, nil
+	return startBrief{inputs: inputs, decisions: decisions, siblings: siblings, checkLogs: goal.CheckLogs()}, nil
 }
 
 func (s *Service) decisionsOf(ctx context.Context, t domain.Task) ([]Decision, error) {

@@ -14,6 +14,7 @@ import { nextOpenHeading } from "./confirmdialog.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createHireCards } from "./hirecards.ts";
 import { createNoteCards } from "./notecards.ts";
+import { createRedPulls } from "./redpulls.ts";
 import { createSuggestionCards } from "./suggestioncards.ts";
 import { sectionTitle, toAcceptText } from "../proposalsmodel.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
@@ -54,6 +55,8 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
   const lateAsks = createAskList(store, { level: 3, group: false, away: () => heading });
   const goalsHead = sectionHead("Goals that need you");
   const goalsList = h("ul", { class: "rows", "aria-label": "Goals that need you", "data-arrivals": "goals" });
+  const redHead = sectionHead("Red pull requests", { id: "inbox-red-title" });
+  const redPulls = createRedPulls(store, { phone: false, away: () => heading });
   const suggestionsHead = sectionHead("Suggested goals", { id: "inbox-suggestions-title" });
   const suggestionCards = createSuggestionCards(store, { prefix: "inbox-suggestion", away: () => heading, phone: false });
   const hiresHead = sectionHead("People to hire");
@@ -90,6 +93,8 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     lateAsks.element,
     goalsHead.head,
     goalsList,
+    redHead.head,
+    redPulls.list,
     suggestionsHead.head,
     suggestionCards.list,
     tasksHead.head,
@@ -242,6 +247,9 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     }
     goalsList.hidden = waitingGoals.length === 0;
     show(goalsHead, "Goals that need you", waitingGoals.length);
+    const red = redPulls.render();
+    redPulls.list.hidden = red === 0;
+    show(redHead, "Red pull requests", red);
     const suggested = suggestionCards.render();
     suggestionCards.list.hidden = suggested === 0;
     show(suggestionsHead, "Suggested goals", suggested);
@@ -264,7 +272,7 @@ export function mountInbox(host: HTMLElement, store: Store, away: AwayWatch | nu
     }
     tasksList.hidden = waitingTasks.length === 0;
     show(tasksHead, "Tasks that need you", waitingTasks.length);
-    empty.hidden = cards.length > 0 || store.ownerAsks.some((ask) => !store.isSnoozed(needKeyOf.ask(ask.id))) || waitingTasks.length > 0 || waitingGoals.length > 0 || suggested > 0 || hires > 0 || notes > 0 || confirming > 0 || store.roomsWaiting.length > 0 || store.desk === null || store.blockedRuntimes.length > 0;
+    empty.hidden = cards.length > 0 || store.ownerAsks.some((ask) => !store.isSnoozed(needKeyOf.ask(ask.id))) || waitingTasks.length > 0 || waitingGoals.length > 0 || red > 0 || suggested > 0 || hires > 0 || notes > 0 || confirming > 0 || store.roomsWaiting.length > 0 || store.desk === null || store.blockedRuntimes.length > 0;
     loading.hidden = store.desk !== null;
     panes.hidden = cards.length === 0;
     show(requestsHead, "Requests from Claude Code", cards.length);

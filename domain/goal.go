@@ -64,6 +64,7 @@ type Goal struct {
 	brief      Brief
 	rootBases  []RootCommit
 	pull       PullTarget
+	checkLogs  CheckLogs
 	state      GoalState
 	plan       Plan
 	problem    string
@@ -167,6 +168,13 @@ func (g Goal) Landings() []RootLanding { return slices.Clone(g.landings) }
 func (g Goal) Branch() Branch { return g.branch }
 
 func (g Goal) PullTarget() PullTarget { return g.pull }
+
+func (g Goal) CheckLogs() CheckLogs { return g.checkLogs }
+
+func (g Goal) WithCheckLogs(logs CheckLogs) Goal {
+	g.checkLogs = logs
+	return g
+}
 
 func (g Goal) PullRequestIn(root RootID) string {
 	if g.pull.root == root {

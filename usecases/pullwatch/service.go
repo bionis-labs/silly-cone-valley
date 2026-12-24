@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -49,6 +50,12 @@ type Settings struct {
 type Store interface {
 	Load(ctx context.Context) (Settings, bool, error)
 	Save(ctx context.Context, settings Settings) error
+	LoadFixes(ctx context.Context) (domain.PullFixes, error)
+	SaveFixes(ctx context.Context, fixes domain.PullFixes) error
+}
+
+type Work interface {
+	PullRequestsInWork(ctx context.Context) ([]string, error)
 }
 
 type Logged struct {
@@ -70,16 +77,22 @@ type Status struct {
 	Failure   string
 	Open      int
 	Events    []Logged
+	Red       []domain.RedPull
 }
 
 type Service struct {
 	store  Store
+	work   Work
 	source Source
 	host   Host
 	env    Environment
 	logger *slog.Logger
 
+	fixing   sync.Mutex
 	mu       sync.Mutex
+	fixes    domain.PullFixes
+	raised   map[string]string
+	atStart  []string
 	known    map[domain.PullRef]domain.PullSight
 	baseline bool
 	login    string
@@ -92,7 +105,16 @@ type Service struct {
 }
 
 func New(store Store, source Source, host Host, env Environment) *Service {
-	return &Service{store: store, source: source, host: host, env: env, logger: slog.New(slog.DiscardHandler), stop: make(chan struct{}), done: make(chan struct{})}
+	return &Service{store: store, work: noWork{}, source: source, host: host, env: env, logger: slog.New(slog.DiscardHandler), stop: make(chan struct{}), done: make(chan struct{})}
+}
+
+type noWork struct{}
+
+func (noWork) PullRequestsInWork(context.Context) ([]string, error) { return nil, nil }
+
+func (s *Service) WithWork(work Work) *Service {
+	s.work = work
+	return s
 }
 
 func (s *Service) WithLogger(logger *slog.Logger) *Service {
@@ -132,6 +154,12 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
+	var working []string
+	if settings.Watch {
+		if working, err = s.work.PullRequestsInWork(ctx); err != nil {
+			return Status{}, fmt.Errorf("pullwatch: read the goals: %w", err)
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	open := 0
@@ -140,7 +168,97 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 			open++
 		}
 	}
-	return Status{Settings: settings, Login: s.login, CheckedAt: s.checked, Failure: s.failure, Open: open, Events: slices.Clone(s.log)}, nil
+	return Status{Settings: settings, Login: s.login, CheckedAt: s.checked, Failure: s.failure, Open: open, Events: slices.Clone(s.log), Red: s.red(settings, working)}, nil
+}
+
+func (s *Service) red(settings Settings, working []string) []domain.RedPull {
+	if !settings.Watch {
+		return []domain.RedPull{}
+	}
+	return domain.RedPulls(slices.Collect(maps.Values(s.known)), s.fixes, settings.HostActs, domain.InWork(s.atStart, working))
+}
+
+func (s *Service) HostFix(ctx context.Context, address string, readRed bool, submit func(context.Context) error) error {
+	return s.fix(ctx, address, false, readRed, submit)
+}
+
+func (s *Service) OwnerFix(ctx context.Context, address string, submit func(context.Context) error) error {
+	return s.fix(ctx, address, true, false, submit)
+}
+
+func (s *Service) fix(ctx context.Context, address string, owner, readRed bool, submit func(context.Context) error) error {
+	s.fixing.Lock()
+	defer s.fixing.Unlock()
+	if err := s.loadFixes(ctx); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	sight, known := s.sight(address)
+	red := readRed
+	if known {
+		red = sight.OwnRed()
+	}
+	spent := s.fixes.Spent(address)
+	s.mu.Unlock()
+	if !owner && red && spent {
+		ref, err := domain.ParsePullAddress(address)
+		if err != nil {
+			return err
+		}
+		return &domain.ConflictError{Reason: fmt.Sprintf("Two fixes did not turn the checks green on %s, so leave it and tell the owner, who can start another from the Inbox", ref)}
+	}
+	if err := submit(ctx); err != nil {
+		return err
+	}
+	if !owner && !red {
+		return nil
+	}
+	s.mu.Lock()
+	if owner {
+		s.fixes.Restart(address)
+	}
+	s.fixes.Tried(address)
+	s.mu.Unlock()
+	s.saveFixes(context.WithoutCancel(ctx))
+	return nil
+}
+
+func (s *Service) sight(address string) (domain.PullSight, bool) {
+	for _, p := range s.known {
+		if domain.PullKey(p.Address) == domain.PullKey(address) {
+			return p, true
+		}
+	}
+	return domain.PullSight{}, false
+}
+
+func (s *Service) loadFixes(ctx context.Context) error {
+	s.mu.Lock()
+	loaded := s.fixes != nil
+	s.mu.Unlock()
+	if loaded {
+		return nil
+	}
+	fixes, err := s.store.LoadFixes(ctx)
+	if err != nil {
+		return fmt.Errorf("pullwatch: read the fixes: %w", err)
+	}
+	if fixes == nil {
+		fixes = domain.PullFixes{}
+	}
+	s.mu.Lock()
+	s.fixes = fixes
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *Service) saveFixes(ctx context.Context) {
+	s.mu.Lock()
+	fixes := maps.Clone(s.fixes)
+	s.mu.Unlock()
+	if err := s.store.SaveFixes(ctx, fixes); err != nil {
+		s.logger.Warn("pullwatch: the fixes could not be saved", "error", err)
+	}
 }
 
 func (s *Service) Fresh() []Logged {
@@ -194,6 +312,10 @@ func (s *Service) Poll(ctx context.Context) error {
 		s.forget()
 		return nil
 	}
+	atStart, err := s.work.PullRequestsInWork(ctx)
+	if err != nil {
+		return fmt.Errorf("pullwatch: read the goals: %w", err)
+	}
 	look, cancel := context.WithTimeout(ctx, observeLimit)
 	defer cancel()
 	seen, err := s.source.Observe(look)
@@ -201,14 +323,16 @@ func (s *Service) Poll(ctx context.Context) error {
 		s.fail(err)
 		return fmt.Errorf("pullwatch: look at GitHub: %w", err)
 	}
-	s.absorb(seen)
+	if err := s.absorb(ctx, seen, atStart); err != nil {
+		return err
+	}
 	return s.deliver(ctx, settings)
 }
 
 func (s *Service) forget() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.known, s.baseline, s.held, s.failure = nil, false, nil, ""
+	s.known, s.baseline, s.held, s.raised, s.atStart, s.failure = nil, false, nil, nil, nil, ""
 }
 
 func (s *Service) fail(err error) {
@@ -218,27 +342,57 @@ func (s *Service) fail(err error) {
 	s.checked = s.env.Now()
 }
 
-func (s *Service) absorb(seen Observation) {
+func (s *Service) absorb(ctx context.Context, seen Observation, atStart []string) error {
+	s.fixing.Lock()
+	defer s.fixing.Unlock()
+	if err := s.loadFixes(ctx); err != nil {
+		return err
+	}
+	working, err := s.work.PullRequestsInWork(ctx)
+	if err != nil {
+		return fmt.Errorf("pullwatch: read the goals: %w", err)
+	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	before := maps.Clone(s.fixes)
+	s.atStart = atStart
+	s.take(seen, domain.InWork(atStart, working))
+	changed := !maps.Equal(before, s.fixes)
+	s.mu.Unlock()
+	if changed {
+		s.saveFixes(ctx)
+	}
+	return nil
+}
+
+func (s *Service) take(seen Observation, working domain.PullsInWork) {
 	next := make(map[domain.PullRef]domain.PullSight, len(seen.Pulls))
+	present := make(map[string]bool, len(seen.Pulls))
 	now := s.env.Now()
 	for _, pull := range seen.Pulls {
 		prev, had := s.known[pull.Ref]
 		pull.AuthoredByWatcher = pull.Author == seen.Login
-		next[pull.Ref] = pull
-		if !s.baseline {
-			continue
+		next[pull.Ref], present[pull.Address] = pull, true
+		s.fixes.Settle(pull)
+		if pull.Checks == domain.ChecksPassing {
+			delete(s.raised, pull.Address)
 		}
-		var before *domain.PullSight
-		if had {
-			before = &prev
+		var events []domain.PullEvent
+		if s.baseline {
+			var before *domain.PullSight
+			if had {
+				before = &prev
+			}
+			events = domain.DiffPull(before, pull, seen.Login)
 		}
-		for _, event := range domain.DiffPull(before, pull, seen.Login) {
+		if kind, news := s.fixes.News(pull); news && !working.Has(pull.Address) && s.raise(kind, pull) {
+			events = append(events, domain.PullEvent{Kind: kind, Pull: pull})
+		}
+		for _, event := range events {
 			s.held = append(s.held, event)
 			s.log = append([]Logged{{At: now, Kind: event.Kind, Line: event.Line(), Address: event.Pull.Address}}, s.log...)
 		}
 	}
+	s.fixes.Trim(present)
 	s.known, s.baseline, s.login, s.checked, s.failure = next, true, seen.Login, now, ""
 	if len(s.log) > logKept {
 		s.log = s.log[:logKept]
@@ -246,6 +400,21 @@ func (s *Service) absorb(seen Observation) {
 	if len(s.held) > holdKept {
 		s.held = s.held[len(s.held)-holdKept:]
 	}
+}
+
+func (s *Service) raise(kind domain.PullEventKind, pull domain.PullSight) bool {
+	key := string(kind)
+	if kind != domain.EventFixesSpent {
+		key += " " + pull.Head
+	}
+	if s.raised[pull.Address] == key {
+		return false
+	}
+	if s.raised == nil {
+		s.raised = map[string]string{}
+	}
+	s.raised[pull.Address] = key
+	return true
 }
 
 func (s *Service) deliver(ctx context.Context, settings Settings) error {
@@ -262,8 +431,17 @@ func (s *Service) deliver(ctx context.Context, settings Settings) error {
 	if !delivered {
 		return nil
 	}
+	s.fixing.Lock()
+	defer s.fixing.Unlock()
+	defer s.saveFixes(context.WithoutCancel(ctx))
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for _, event := range held {
+		if sight, ok := s.sight(event.Pull.Address); !ok || sight.State == domain.PullOpen && sight.Checks != domain.ChecksPassing {
+			s.fixes.Told(event)
+		}
+		delete(s.raised, event.Pull.Address)
+	}
 	s.held = s.held[min(len(held), len(s.held)):]
 	for i := range s.log {
 		if slices.ContainsFunc(held, func(e domain.PullEvent) bool { return e.Pull.Address == s.log[i].Address && e.Kind == s.log[i].Kind }) {
@@ -278,6 +456,9 @@ func Briefing(events []domain.PullEvent, settings Settings) string {
 	b.WriteString("GitHub activity the owner's watch just saw:\n")
 	for _, e := range events {
 		b.WriteString("- " + e.Line() + "\n")
+	}
+	if slices.ContainsFunc(events, func(e domain.PullEvent) bool { return e.Kind == domain.EventFixesSpent }) {
+		b.WriteString("\nLeave every pull request two fixes did not turn green: start no more work on it, and tell the owner.")
 	}
 	if settings.HostActs {
 		b.WriteString("\nThe owner lets you act on this yourself. For red checks, requested changes and merge conflicts on the owner's own pull requests, call pull_request_work with the pull request's address and a brief of what to fix: a persona does the work and it ends up on that pull request. When someone asks the owner for a review, read that pull request with pull_request_read and tell the owner what you found. For anything else, ask the owner first. Tell the owner what you did.")

@@ -8,6 +8,7 @@ import { newcomerNews } from "./newcomers.ts";
 import { setupGate } from "./firstrunmodel";
 import { type AlwaysBlueBoard, fetchAlwaysBlue, fetchUpdate, installUpdate, isSessionEnded, messageOf, renamePersona, setAppearance, submitGoal, type Task } from "./api";
 import { startConnection, type ConnectionState } from "./connection";
+import { startGithubPoll } from "./githubpoll";
 import { hashAction } from "./hashchange";
 import { followInputMode } from "./inputmode";
 import { suppressNativeMenu } from "./nativemenu";
@@ -428,6 +429,7 @@ window.setInterval(() => {
   void store.refreshLane();
   void store.refreshConfirmations();
 }, 20000);
+startGithubPoll(store, document, (run, ms) => void window.setInterval(run, ms));
 window.setInterval(() => {
   if (store.followsUsage) void store.refreshUsage();
 }, 60_000);

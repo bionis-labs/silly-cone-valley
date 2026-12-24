@@ -16,7 +16,7 @@ import (
 
 func TestPullWatch_SaveLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "github-watch.json")
-	store := prefsfile.NewPullWatch(path, time.Now, slog.New(slog.DiscardHandler))
+	store := prefsfile.NewPullWatch(path, path+".fixes", time.Now, slog.New(slog.DiscardHandler))
 	_, found, err := store.Load(t.Context())
 	require.NoError(t, err)
 	assert.False(t, found)
@@ -32,7 +32,7 @@ func TestPullWatch_SaveLoad(t *testing.T) {
 func TestPullWatch_AFileItCannotUseIsMovedAside(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "github-watch.json")
 	require.NoError(t, os.WriteFile(path, []byte(`{"version":99}`), 0o600))
-	store := prefsfile.NewPullWatch(path, time.Now, slog.New(slog.DiscardHandler))
+	store := prefsfile.NewPullWatch(path, path+".fixes", time.Now, slog.New(slog.DiscardHandler))
 	_, found, err := store.Load(t.Context())
 	require.NoError(t, err)
 	assert.False(t, found)

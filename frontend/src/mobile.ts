@@ -1,6 +1,7 @@
 import { fetchAppearance, fetchPushWire, sendPush } from "./api.ts";
 import { announce } from "./dom.ts";
 import { startConnection } from "./connection.ts";
+import { startGithubPoll } from "./githubpoll.ts";
 import { installShareReceiver } from "./incoming.ts";
 import { startRemoteLook } from "./mobilelook.ts";
 import { routeHref } from "./mobilemodel.ts";
@@ -22,6 +23,7 @@ const store = new Store();
 store.say = announce;
 startRemoteLook(store, sitePrefs, fetchAppearance);
 startConnection({ replace: () => {}, apply: () => {} }, store);
+startGithubPoll(store, document, (run, ms) => void window.setInterval(run, ms));
 
 startPushSync({
   win: window as PushWindow,

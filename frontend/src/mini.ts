@@ -1,6 +1,7 @@
 import { suppressNativeMenu } from "./nativemenu.ts";
 import { announce } from "./dom.ts";
 import { startConnection } from "./connection.ts";
+import { startGithubPoll } from "./githubpoll.ts";
 import { messageText, type MiniMessage } from "./minimodel.ts";
 import { startPrefs } from "./prefs.ts";
 import { Store } from "./store.ts";
@@ -28,6 +29,7 @@ startMotion(document, browserMotion());
 const store = new Store();
 store.say = announce;
 startConnection({ replace: () => {}, apply: () => {} }, store);
+startGithubPoll(store, document, (run, ms) => void window.setInterval(run, ms));
 
 const env = {
   wall: () => Date.now(),

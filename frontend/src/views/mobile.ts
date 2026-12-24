@@ -31,7 +31,7 @@ import { createMobileTalk } from "./mobiletalk.ts";
 import { createMobileTask } from "./mobiletask.ts";
 import { createMobileWork } from "./mobilework.ts";
 import { createMobileNotice } from "./mobilenotice.ts";
-import { pixelIcon, showCount } from "./ui.ts";
+import { clearToasts, phoneToastShelf, pixelIcon, showCount } from "./ui.ts";
 
 type Screen = { element: HTMLElement; stop: () => void };
 type ScreenBuilder = (store: Store, persona: string | null, part: WorkPart | null, item: string | null) => Screen;
@@ -120,6 +120,7 @@ const tabView = (tab: Tab): TabView => {
 
 export function mountMobile(root: HTMLElement, store: Store): () => void {
   const notice = createMobileNotice(store, document);
+  const toasts = phoneToastShelf();
   const tabs = h("nav", { class: "mobile-tabs", "aria-label": "Screens" });
   let tabKey = "";
   let views: TabView[] = [];
@@ -164,8 +165,9 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
       const keepsFocus = shown !== null && active !== null && active !== document.body && !shown.screen.element.contains(active);
       shown?.screen.stop();
       const screen = screens[route.screen](store, route.persona, route.part, route.item);
-      if (shown === null) root.replaceChildren(notice.node, screen.element, tabs);
+      if (shown === null) root.replaceChildren(toasts, notice.node, screen.element, tabs);
       else {
+        clearToasts(toasts);
         shown.screen.element.replaceWith(screen.element);
         window.scrollTo(0, 0);
       }
