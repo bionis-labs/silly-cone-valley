@@ -1,5 +1,5 @@
 import { colleagueWord } from "./askmodel.ts";
-import { decodeEvent, type AnyEvent, type DeliveryRef } from "./events.ts";
+import { decodeEvent, type AnyEvent, type DeliveryRef, type LineComment } from "./events.ts";
 import { changeLine, verifiedLine } from "./reviewmodel.ts";
 import { andList, changedRoots, inPlaceRoots, pushedFeedText } from "./rootsmodel.ts";
 
@@ -8,7 +8,7 @@ export function blockBanner(blocker: string): string {
   return `Blocked: ${blocker}. Edit the contract or start it again when the question is answered.`;
 }
 
-export type TaskLine = { seq: number; at: string; text: string; who?: { personaId: string; name: string } };
+export type TaskLine = { seq: number; at: string; text: string; who?: { personaId: string; name: string }; comments?: LineComment[] };
 
 const releaseReasons: Record<string, string> = {
   run_stopped: "The run stopped",
@@ -31,6 +31,8 @@ function describeEvent(event: AnyEvent, nameOf: (personaId: string) => string, i
       return "Task created";
     case "task.goal_created":
       return "Task created from the plan";
+    case "task.sent_back":
+      return "Sent back with your comments";
     case "task.merged":
       return inPlace ? "Done: its changes stay in place, with nothing to merge" : "Merged into the goal branch";
     case "task.published":
@@ -88,6 +90,7 @@ export function lineOf(event: AnyEvent, nameOf: (personaId: string) => string = 
   const text = describeEvent(event, nameOf, inPlace);
   if (text === undefined) return undefined;
   const line: TaskLine = { seq: event.seq, at: event.at, text };
+  if (event.type === "task.sent_back") line.comments = event.data.comments;
   if (event.type === "task.started") line.who = { personaId: event.data.persona_id, name: nameOf(event.data.persona_id) };
   return line;
 }

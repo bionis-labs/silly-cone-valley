@@ -1,12 +1,19 @@
 import type { Review, Task } from "../api.ts";
 import { codeTokens, familyOf, fileStyleOf, isImagePath, markdownLineOf, markdownTokens, type CodeToken, type FileStyle } from "../codesyntax.ts";
-import { h } from "../dom.ts";
+import { h, keepFocus, swapChildren } from "../dom.ts";
 import { redlineOf, type DiffMode, type DiffText, type RedlineBlock, type RedlineFile, type RedlineRow } from "../redlinemodel.ts";
+import { gitHeaderPath, pathOf } from "../diffparse.ts";
+import { quoteOf, type LineAnchor } from "../linecommentsmodel.ts";
 import type { Piece } from "../worddiff.ts";
 import { fileList } from "./shared.ts";
 import { sectionHead } from "./ui.ts";
 
 const hidden = (text: string) => h("span", { class: "visually-hidden" }, text);
+
+export type DiffLineNode = { node: HTMLElement; anchors: LineAnchor[]; spoken: string };
+export type DiffComments = { frame: HTMLElement; attach: (body: HTMLElement, lines: DiffLineNode[], commit: string) => HTMLElement[] };
+
+const linesOfBody = new WeakMap<HTMLElement, DiffLineNode[]>();
 
 type Body = (Node | string)[];
 type ImageOf = (path: string) => string | null;
@@ -72,7 +79,15 @@ function inFrontmatter(front: Front, text: string): boolean {
   return true;
 }
 
-function rowNode(row: RedlineRow, style: FileStyle, family: string | null, front: Front): HTMLElement {
+type Listed = { file: RedlineFile; lines: DiffLineNode[] };
+
+function spokenRow(row: RedlineRow, file: RedlineFile): string {
+  const [first, second] = row.places;
+  if (row.change === "changed" && second !== undefined) return `changed in ${file.path}. Old: “${second.text}” New: “${first!.text}”`;
+  return `${row.change === "none" ? "unchanged" : row.change} in ${first!.side === "old" ? file.oldPath : file.path}: ${first!.text}`;
+}
+
+function rowNode(row: RedlineRow, style: FileStyle, family: string | null, front: Front, { file, lines }: Listed): HTMLElement {
   const blank = row.pieces.length === 0;
   const text = row.pieces.map((piece) => piece.text).join("");
   const frontmatter = style === "markdown" && inFrontmatter(front, text);
@@ -82,13 +97,14 @@ function rowNode(row: RedlineRow, style: FileStyle, family: string | null, front
   if (blank && row.change !== "none") node.append(hidden(blankSpoken[row.change]));
   node.append(...paint(row.pieces, tokenize));
   if (row.note) node.append(h("span", { class: "rl-note" }, row.note));
+  if (row.places.length > 0) lines.push({ node, anchors: row.places.map(({ side, line, text }) => ({ path: side === "old" ? file.oldPath : file.path, side, line, quote: quoteOf(text) })), spoken: spokenRow(row, file) });
   return node;
 }
 
-function blockNode(block: RedlineBlock, style: FileStyle, family: string | null, front: Front): HTMLElement {
+function blockNode(block: RedlineBlock, style: FileStyle, family: string | null, front: Front, listed: Listed): HTMLElement {
   if (block.kind === "gap") return h("p", { class: "rl-gap" }, `${block.hidden} unchanged ${block.hidden === 1 ? "line" : "lines"} not shown`);
   const node = h("div", { class: "rl-rows" });
-  for (const row of block.rows) node.append(rowNode(row, style, family, front));
+  for (const row of block.rows) node.append(rowNode(row, style, family, front, listed));
   return node;
 }
 
@@ -98,7 +114,7 @@ function statusNote(file: RedlineFile): string {
   return file.blocks.length === 0 ? "No lines changed" : "";
 }
 
-function fileNode(file: RedlineFile, imageOf: ImageOf | undefined): HTMLElement {
+function fileNode(file: RedlineFile, imageOf: ImageOf | undefined, lines: DiffLineNode[]): HTMLElement {
   const style = fileStyleOf(file.path);
   const note = style === "binary" ? "Binary file, its bytes are not shown here." : statusNote(file);
   const node = h("div", { class: "redline-file" }, h("h3", { class: "mono" }, file.path || "Changed text"));
@@ -110,19 +126,20 @@ function fileNode(file: RedlineFile, imageOf: ImageOf | undefined): HTMLElement 
   }
   const family = familyOf(file.path);
   const front: Front = { state: "start" };
-  for (const block of file.blocks) node.append(blockNode(block, style, family, front));
+  for (const block of file.blocks) node.append(blockNode(block, style, family, front, { file, lines }));
   return node;
 }
 
 function redlineView(files: RedlineFile[], imageOf: ImageOf | undefined): HTMLElement {
   const node = h("div", { class: "redline" });
-  for (const file of files) node.append(fileNode(file, imageOf));
+  const listed: DiffLineNode[] = [];
+  for (const file of files) node.append(fileNode(file, imageOf, listed));
+  linesOfBody.set(node, listed);
   return node;
 }
 
 export const longDiffLines = 160;
 
-const gitPath = /^diff --git a\/(.+) b\/(.+)$/;
 const hunkStart = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
@@ -136,18 +153,23 @@ function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
   let hidingBinary = false;
   let inHunk = false;
   let path = "";
+  let oldPath = "";
   let deleted = false;
+  const listed: DiffLineNode[] = [];
   lines.forEach((line, at) => {
     const end = at < lines.length - 1 ? "\n" : "";
-    const file = line.match(gitPath);
-    if (file !== null) {
-      path = file[2];
+    const file = line.startsWith("diff --git ");
+    if (file) {
+      path = gitHeaderPath(line.slice("diff --git ".length).replace(/\r$/, ""));
+      oldPath = path;
       deleted = false;
-      family = familyOf(file[2]);
-      style = fileStyleOf(file[2]);
+      family = familyOf(path);
+      style = fileStyleOf(path);
       hidingBinary = false;
       inHunk = false;
     }
+    if (!inHunk && line.startsWith("--- ") && line !== "--- /dev/null") oldPath = pathOf(line.slice(4));
+    if (!inHunk && line.startsWith("+++ ") && line !== "+++ /dev/null") path = pathOf(line.slice(4));
     const hunk = line.match(hunkStart);
     if (hunk !== null) {
       before = Number(hunk[1]);
@@ -157,7 +179,7 @@ function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
     if (line.startsWith("deleted file mode")) deleted = true;
     let kind = "ctx";
     if (hunk !== null) kind = "hunk";
-    else if (file !== null || !inHunk || line.startsWith("\\")) kind = "meta";
+    else if (file || !inHunk || line.startsWith("\\")) kind = "meta";
     else if (line.startsWith("+")) kind = "add";
     else if (line.startsWith("-")) kind = "del";
     if (style === "binary" && kind !== "meta" && kind !== "hunk") {
@@ -178,8 +200,16 @@ function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
       attrs["data-new"] = String(after++);
     }
     const body = kind === "meta" || kind === "hunk" || style === "markdown" ? [line] : [line.slice(0, 1), ...codeTokens(line.slice(1), family).map((token) => colour(token, token.text))];
-    pre.append(h("span", attrs, ...body, end));
+    const node = h("span", attrs, ...body, end);
+    const side = attrs["data-new"] !== undefined ? "new" : attrs["data-old"] !== undefined ? "old" : null;
+    if (side !== null) {
+      const file = side === "old" ? oldPath : path;
+      const change = kind === "add" ? "added" : kind === "del" ? "removed" : "unchanged";
+      listed.push({ node, anchors: [{ path: file, side, line: Number(attrs[`data-${side}`]), quote: quoteOf(line.slice(1)) }], spoken: `${change} in ${file}: ${line.slice(1)}` });
+    }
+    pre.append(node);
   });
+  linesOfBody.set(pre, listed);
   return pre;
 }
 
@@ -245,17 +275,19 @@ type DiffPanelInput = {
   mode: DiffMode;
   choose: (mode: DiffMode) => void;
   imageOf?: ImageOf;
+  comments?: DiffComments;
 };
 
-export function diffPanel({ review, problem, kind, mode, choose, imageOf }: DiffPanelInput): HTMLElement | null {
+export function diffPanel({ review, problem, kind, mode, choose, imageOf, comments }: DiffPanelInput): HTMLElement | null {
   const title = kind === "research" ? "Read the report" : "What changed";
   if (problem) return h("section", { class: "panel" }, sectionHead(title).head, h("p", { class: "field-error" }, problem));
   if (!review) return null;
-  return h(
-    "section",
-    { class: "panel", "aria-label": title },
-    sectionHead(title).head,
-    review.files.length === 0 ? h("p", { class: "hint" }, "No file differs from the base commit.") : fileList(review.files),
-    ...diffContent({ diff: review, mode, choose, imageOf, cutNote: `The diff is cut here because it is long. Review the rest in the ${review.files.length > 0 && review.files.every((f) => f.in_place) ? "folder" : "branch"}.` }),
-  );
+  const content = diffContent({ diff: review, mode, choose, imageOf, cutNote: `The diff is cut here because it is long. Review the rest in the ${review.files.length > 0 && review.files.every((f) => f.in_place) ? "folder" : "branch"}.` });
+  const parts = [sectionHead(title).head, review.files.length === 0 ? h("p", { class: "hint" }, "No file differs from the base commit.") : fileList(review.files), ...content].filter((part): part is HTMLElement => part !== null);
+  if (comments === undefined) return h("section", { class: "panel", "aria-label": title }, ...parts);
+  const body = content.find((part): part is HTMLElement => part !== null && linesOfBody.has(part));
+  const foot = body === undefined ? [] : comments.attach(body, linesOfBody.get(body)!, review.commit);
+  comments.frame.setAttribute("aria-label", title);
+  keepFocus(comments.frame, () => swapChildren(comments.frame, [...parts, ...foot]));
+  return comments.frame;
 }

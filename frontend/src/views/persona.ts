@@ -21,7 +21,7 @@ import { contextParts, controlsKey, newConversationWarning } from "../threadmode
 
 const WAITING = "Waiting for you";
 
-export function mountPersona(host: HTMLElement, store: Store, personaId: string): () => void {
+export function mountPersona(host: HTMLElement, store: Store, personaId: string, at?: number): () => void {
   const profileLink = h("a", { id: "open-profile", href: hrefOf.profile(personaId) }, "Open profile");
   const tasksLink = h("a", { id: "open-persona-tasks", href: hrefOf.tasksWhere({ persona: personaId }) }, "Their tasks");
   const recordsLink = h("a", { id: "open-persona-records", href: hrefOf.recordsOf(personaId) }, "Records");
@@ -43,7 +43,7 @@ export function mountPersona(host: HTMLElement, store: Store, personaId: string)
   const { title, purpose: jobTitle } = head;
   const gone = emptyState({ icon: "team", title: "That persona doesn't exist", body: "It may have been sent home or never added.", action: h("a", { class: "link-button", href: hrefOf.team }, "Back to the team") });
   gone.hidden = true;
-  const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open, shared) => showFile(open, shared), suggestionsOutside: true });
+  const pane = createThreadPane(store, personaId, { composerId: "thread-composer", render: () => render(), announceHolds: true, openAsk: (askId) => openAsk(askId), viewerShown: (open, shared) => showFile(open, shared), suggestionsOutside: true, at });
   const { problem, composer } = pane;
   const asksHeading = h("h2", { id: "persona-asks-title", tabindex: -1 }, WAITING);
   const closeAsks = h("button", { type: "button", class: "pane-close", id: "persona-asks-close" }, "Close");

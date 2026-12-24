@@ -40,7 +40,7 @@ type taskRow struct {
 	goal, deps, role, size, merge              string
 	priority                                   int
 	stalled, kind, record                      string
-	workType, owner, review                    string
+	workType, owner, review, ownerComments     string
 }
 
 func (r taskRow) restore() (domain.Task, error) {
@@ -106,7 +106,52 @@ func (r taskRow) restore() (domain.Task, error) {
 		}
 		s.Review = review.record()
 	}
+	if r.ownerComments != "" {
+		var ask ownerAskPayload
+		if err := json.Unmarshal([]byte(r.ownerComments), &ask); err != nil {
+			return domain.Task{}, err
+		}
+		s.Ask = domain.OwnerAsk{After: ask.After, Commit: ask.Commit, Comments: lineComments(ask.Comments)}
+	}
 	return domain.RestoreTask(s)
+}
+
+type ownerAskPayload struct {
+	After    int                  `json:"after"`
+	Commit   string               `json:"commit"`
+	Comments []lineCommentPayload `json:"comments"`
+}
+
+type lineCommentPayload struct {
+	Path  string `json:"path"`
+	Side  string `json:"side"`
+	Line  int    `json:"line"`
+	Quote string `json:"quote"`
+	Text  string `json:"text"`
+}
+
+func ownerAskColumn(ask domain.OwnerAsk) (string, error) {
+	if len(ask.Comments) == 0 {
+		return "", nil
+	}
+	data, err := json.Marshal(ownerAskPayload{After: ask.After, Commit: ask.Commit, Comments: lineCommentPayloads(ask.Comments)})
+	return string(data), err
+}
+
+func lineCommentPayloads(comments []domain.LineComment) []lineCommentPayload {
+	out := make([]lineCommentPayload, len(comments))
+	for i, c := range comments {
+		out[i] = lineCommentPayload(c)
+	}
+	return out
+}
+
+func lineComments(payloads []lineCommentPayload) []domain.LineComment {
+	out := make([]domain.LineComment, len(payloads))
+	for i, p := range payloads {
+		out[i] = domain.LineComment(p)
+	}
+	return out
 }
 
 func taskIDStrings(ids []domain.TaskID) []string {

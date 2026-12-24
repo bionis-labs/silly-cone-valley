@@ -114,3 +114,9 @@ test("only the started line names a person, and says who", () => {
   assert.deepEqual(lineOf(event("task.started", { task_id: "t", run_id: "r", persona_id: "erlich", attempt: 2, base: "b", profile: "p" }), name)?.who, { personaId: "erlich", name: "Erlich" });
   assert.equal(lineOf(event("task.ready", { task_id: "t" }), name)?.who, undefined);
 });
+
+test("a task sent back with comments says so and keeps what was written", () => {
+  const comments = [{ path: "a.ts", side: "old", line: 3, quote: "const a = 1;", text: "Keep it." }];
+  const { lines } = historyOf([{ seq: 1, at: "2026-12-24T10:00:00Z", type: "task.sent_back", data: { task_id: "task-1", commit: "d".repeat(40), comments } }]);
+  assert.deepEqual(lines.map((line) => [line.text, line.comments]), [["Sent back with your comments", comments]]);
+});

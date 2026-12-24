@@ -71,9 +71,9 @@ test("it opens on a combobox over a listbox with the first row selected and its 
 test("typing searches pages, people, goals and tasks in one grouped list", () => {
   const t = open();
   t.type("dinesh");
-  assert.deepEqual(t.labels(), ["Chat with Dinesh", "Open Dinesh's page", "Show Dinesh's tasks"]);
+  assert.deepEqual(t.labels(), ["Chat with Dinesh", "Open Dinesh's page", "Show Dinesh's tasks", "Search chats for “dinesh”"]);
   t.type("compression");
-  assert.deepEqual(t.labels(), ["Ship the compression library", "Show tasks of Ship the compression library"]);
+  assert.deepEqual(t.labels(), ["Ship the compression library", "Show tasks of Ship the compression library", "Search chats for “compression”"]);
   assert.equal(status(t.root), "2 results");
 });
 
@@ -178,4 +178,14 @@ test("the palette opens filtered Tasks pages and the new task form", () => {
   t.type("show dinesh");
   t.press("Enter");
   assert.deepEqual(t.went, ["#/tasks?persona=dinesh"]);
+});
+
+test("something typed ends the list with a row that searches the chats for it, and it is not remembered as a pick", () => {
+  const t = open();
+  t.type("zebra crossing");
+  assert.equal(t.labels().at(-1), "Search chats for “zebra crossing”");
+  t.press("ArrowUp");
+  t.press("Enter");
+  assert.deepEqual(t.went, ["#/search?q=zebra+crossing"]);
+  assert.deepEqual(t.prefs.get().paletteHistory, []);
 });

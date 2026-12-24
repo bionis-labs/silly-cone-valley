@@ -255,7 +255,7 @@ func TestStandaloneTask_MergedAndMergeFailedAreRefusedFromEveryState(t *testing.
 
 func TestGoalTask_OtherCellsFollowTheSameTableAsAStandaloneTask(t *testing.T) {
 	for _, tr := range taskTriggers() {
-		if tr.name == "land" || tr.name == "deliver" || tr.name == "make ready" || tr.name == "edit" || tr.name == "check stalled" || tr.name == "review waiting" {
+		if tr.name == "land" || tr.name == "deliver" || tr.name == "send back" || tr.name == "make ready" || tr.name == "edit" || tr.name == "check stalled" || tr.name == "review waiting" {
 			continue
 		}
 		for _, from := range goalTaskStates {

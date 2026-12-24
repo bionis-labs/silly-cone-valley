@@ -16,6 +16,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/appearance"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
@@ -28,6 +29,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/integrate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
 	"github.com/bionis-labs/silly-cone-valley/usecases/land"
+	"github.com/bionis-labs/silly-cone-valley/usecases/linecomments"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
 	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
@@ -105,6 +107,8 @@ type Options struct {
 	Finished      *finished.Tracker
 	Push          *push.Service
 	Snoozes       *snooze.Service
+	Search        *chatsearch.Service
+	Comments      *linecomments.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       Rechecker
@@ -172,6 +176,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/knowledge", s.authenticated(http.HandlerFunc(s.knowledgeSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/knowledge/{id...}", s.authenticated(http.HandlerFunc(s.knowledgeEntrySnapshot)))
 	mux.Handle("GET /api/v1/snapshot/knowledge-diff/{id...}", s.authenticated(http.HandlerFunc(s.knowledgeDiffSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/chat-search", s.authenticated(http.HandlerFunc(s.chatSearchSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/thread/{id}", s.authenticated(http.HandlerFunc(s.threadSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/project/{id}/issues", s.authenticated(http.HandlerFunc(s.issuesSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/goals", s.authenticated(http.HandlerFunc(s.goalsSnapshot)))

@@ -175,6 +175,15 @@ function browserStorage(): StorageLike | undefined {
   }
 }
 
+export type DraftStore = StorageLike & { removeItem: (key: string) => void };
+
+const unkeptDrafts = new Map<string, string>();
+const memoryDrafts: DraftStore = { getItem: (key) => unkeptDrafts.get(key) ?? null, setItem: (key, value) => void unkeptDrafts.set(key, value), removeItem: (key) => void unkeptDrafts.delete(key) };
+
+export function draftStorage(): DraftStore {
+  return (browserStorage() as DraftStore | undefined) ?? memoryDrafts;
+}
+
 const introKey = "scv.intro";
 
 function sessionStore(): StorageLike | undefined {

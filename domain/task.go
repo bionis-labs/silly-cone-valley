@@ -283,6 +283,7 @@ type Task struct {
 	stalled   string
 	record    RecordID
 	review    ReviewChoice
+	ask       OwnerAsk
 }
 
 const (
@@ -487,6 +488,9 @@ func (t Task) SubmitDelivery(run RunID, delivery Delivery, entries []ChecklistEn
 	if !delivery.covers(t.pin) {
 		return t, nil, invalid("delivery", "must name the roots the task started with, in their order")
 	}
+	if len(t.ask.Comments) > 0 && delivery.Subject().Commit().String() == t.ask.Commit {
+		return t, nil, conflict("nothing new is committed since the change the owner commented on, so commit a change that answers the comments first")
+	}
 	checklist, err := ParseChecklist(t.contract.criteria, entries)
 	if err != nil {
 		return t, nil, err
@@ -545,7 +549,7 @@ func (t Task) Settle(profile GateProfile, receipts []Receipt, at time.Time) (Tas
 		t.state, t.stalled = TaskStateChangesRequested, ""
 		return t, []Event{TaskChangesRequested{TaskID: t.id, Gate: judgement.Gate.String(), Commit: t.delivery.Subject().Commit().String(), At: at}}, nil
 	}
-	t.state, t.stalled = TaskStateVerified, ""
+	t.state, t.stalled, t.ask = TaskStateVerified, "", OwnerAsk{}
 	verified := TaskVerified{TaskID: t.id, Commit: t.delivery.Subject().Commit().String(), Review: t.review.Level(), At: at}
 	if t.goal != "" || !t.delivery.InFolders() {
 		return t, []Event{verified}, nil

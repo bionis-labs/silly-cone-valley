@@ -22,6 +22,7 @@ export type ItemsEnv = {
 const destinations: [string, string, PaletteItem["icon"]][] = [
   ["the Floor", hrefOf.floor, "floor"],
   ["the Inbox", hrefOf.inbox, "inbox"],
+  ["Search", hrefOf.search(), "search"],
   ["Goals", hrefOf.goals, "goals"],
   ["Tasks", hrefOf.tasks, "tasks"],
   ["Projects", hrefOf.projects, "projects"],

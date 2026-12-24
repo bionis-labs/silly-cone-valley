@@ -70,6 +70,11 @@ export function createPalette(store: Store, env: PaletteEnv) {
     return { item, marks: [], group: "Actions" };
   }
 
+  function searchRow(text: string): Row {
+    const item: PaletteItem = { id: "search-chats", label: `Search chats for “${clip(text, 40)}”`, hint: "", group: "Chats", icon: "search", preview: "Opens Search with these words.", run: () => env.go(hrefOf.search(text)) };
+    return { item, marks: [], group: "Chats" };
+  }
+
   function compute() {
     if (pending !== null) {
       results = search(projectStep(pending), input.value, [], PALETTE_LIMIT, true);
@@ -82,6 +87,10 @@ export function createPalette(store: Store, env: PaletteEnv) {
       const extra = goalRow(results.parsed.text);
       rows = [extra];
       results = { ...results, rows, sections: sectionsOf(rows), more: 0 };
+    }
+    if (results.parsed.mode === "all" && results.parsed.text !== "") {
+      rows = [...rows, searchRow(results.parsed.text)];
+      results = { ...results, rows, sections: sectionsOf(rows) };
     }
   }
 
@@ -113,7 +122,7 @@ export function createPalette(store: Store, env: PaletteEnv) {
     more.textContent = results.more === 0 ? "" : moreText(results.more);
     input.setAttribute("aria-activedescendant", rows.length === 0 ? "" : `palette-${at}`);
     showPreview();
-    const text = resultsText(rows.length, results.more);
+    const text = resultsText(rows.filter((row) => row.group !== "Chats").length, results.more);
     if (text !== said) {
       said = text;
       status.textContent = text;
@@ -158,7 +167,7 @@ export function createPalette(store: Store, env: PaletteEnv) {
       picked.run();
       return;
     }
-    if (pending === null) env.prefs.set({ paletteHistory: recordPick(history(), picked.id) });
+    if (pending === null && picked.group !== "Chats") env.prefs.set({ paletteHistory: recordPick(history(), picked.id) });
     dialog.close();
     picked.run();
   }

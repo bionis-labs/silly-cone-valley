@@ -42,5 +42,12 @@ func (s *Service) viewWithSince(ctx context.Context, t domain.Task) (TaskView, e
 		return TaskView{}, err
 	}
 	view.StateSince, _ = domain.StateSince(history)
+	var goal domain.Goal
+	if t.InGoal() {
+		if goal, err = s.repo.GetGoal(ctx, t.GoalID()); err != nil {
+			return TaskView{}, err
+		}
+	}
+	view.CommentsTo = s.commentsTo(t, goal)
 	return view, nil
 }

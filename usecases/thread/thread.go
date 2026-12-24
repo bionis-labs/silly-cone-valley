@@ -216,7 +216,7 @@ func (s *Service) lockDelivery(persona domain.PersonaID) (unlock func()) {
 func (s *Service) deliverNow(ctx context.Context, persona domain.Persona, message domain.MessageID, prompt domain.Prompt, by speaker) (Sent, bool, error) {
 	sent, delivered, err := s.hand(ctx, persona, message, prompt)
 	if delivered {
-		if engineWrote(prompt.String()) {
+		if EngineWrote(prompt.String()) {
 			by = byEngine
 		}
 		s.noteTurn(persona.ID(), sent.RunID, sent.DuringTurn, by)

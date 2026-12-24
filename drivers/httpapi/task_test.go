@@ -56,7 +56,15 @@ func (stubRepositories) Changes(context.Context, string, domain.GitHash, domain.
 	return nil, nil
 }
 
-func (stubRepositories) Diff(context.Context, string, domain.GitHash, domain.Subject) (task.Diff, error) {
+const (
+	commentedCommit = "c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6"
+	commentedDiff   = "diff --git a/internal/limit.go b/internal/limit.go\n--- a/internal/limit.go\n+++ b/internal/limit.go\n@@ -0,0 +1 @@\n+return nil\n"
+)
+
+func (stubRepositories) Diff(_ context.Context, _ string, _ domain.GitHash, subject domain.Subject) (task.Diff, error) {
+	if subject.Commit().String() == commentedCommit {
+		return task.Diff{Text: commentedDiff}, nil
+	}
 	return task.Diff{}, nil
 }
 

@@ -105,3 +105,10 @@ test("the weekly wrap is addressed by an optional week", () => {
 test("the city page is addressed by project id", () => {
   assert.deepEqual(parse(hrefOf.city("my project")), { name: "city", id: "my project" });
 });
+
+test("the search address carries the words and the person, and a chat address can point at a message", () => {
+  assert.deepEqual(parse("#/search"), { name: "search", q: "", persona: "" });
+  assert.deepEqual(parse(hrefOf.search("a & b?", "dinesh")), { name: "search", q: "a & b?", persona: "dinesh" });
+  assert.deepEqual(parse(hrefOf.persona("dinesh", 12)), { name: "persona", id: "dinesh", at: 12 });
+  assert.deepEqual(parse(hrefOf.persona("dinesh")), { name: "persona", id: "dinesh" });
+});

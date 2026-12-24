@@ -1,7 +1,7 @@
 export type DiffLine = { kind: "context" | "add" | "del"; text: string; noEol: boolean };
 type Hunk = { oldStart: number; newStart: number; lines: DiffLine[] };
 export type FileStatus = "changed" | "added" | "deleted";
-export type FileDiff = { path: string; status: FileStatus; hunks: Hunk[] };
+export type FileDiff = { path: string; oldPath?: string; status: FileStatus; hunks: Hunk[] };
 
 const hunkHeader = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const escapes: Record<string, number> = { t: 9, n: 10, r: 13, "\\": 92, '"': 34 };
@@ -31,11 +31,11 @@ function stripPrefix(path: string): string {
   return /^[ab]\//.test(path) ? path.slice(2) : path;
 }
 
-function pathOf(raw: string): string {
+export function pathOf(raw: string): string {
   return stripPrefix(unquote(raw.split("\t")[0].trimEnd()));
 }
 
-function gitHeaderPath(rest: string): string {
+export function gitHeaderPath(rest: string): string {
   const half = (rest.length - 1) / 2;
   if (Number.isInteger(half) && rest.slice(0, half).startsWith("a/") && rest.slice(half + 1) === `b/${rest.slice(2, half)}`) return rest.slice(half + 3);
   const quoted = rest.match(/^("(?:[^"\\]|\\.)*"|\S+) ("(?:[^"\\]|\\.)*"|.+)$/);
@@ -70,6 +70,7 @@ export function parseDiff(text: string): FileDiff[] {
       const after = lines[at + 1].slice(4);
       if (file === null || file.hunks.length > 0) file = open("");
       file.path = pathOf(after === "/dev/null" ? before : after);
+      if (before !== "/dev/null" && pathOf(before) !== file.path) file.oldPath = pathOf(before);
       if (before === "/dev/null") file.status = "added";
       else if (after === "/dev/null") file.status = "deleted";
       at += 2;

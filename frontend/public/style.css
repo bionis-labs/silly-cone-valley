@@ -1267,6 +1267,33 @@ html[data-mobile] .ba-task { display: inline-flex; align-items: center; min-heig
 .rl del { color: var(--danger); background: var(--danger-subtle); text-decoration: line-through; }
 .rl-note { display: block; color: var(--muted); font-size: 0.8125rem; }
 .rl-gap { margin: 0.25rem 0; padding-inline-start: 0.8125rem; color: var(--muted); font-size: 0.8125rem; }
+[data-comment-line] { position: relative; scroll-margin-block: 1rem 6rem; }
+.lc-add { position: absolute; z-index: 1; top: calc(50% - 0.75rem); inset-inline-start: 5.75rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; color: var(--on-primary); background: var(--primary-fill); border-radius: 2px; visibility: hidden; cursor: pointer; }
+.lc-add svg { width: 12px; height: 12px; }
+[data-comment-line="keys"]:is(:hover, :focus-visible) > .lc-add { visibility: visible; }
+.command.diff .df[data-comment-line="keys"] { padding-inline-start: 7.5rem; }
+.rl[data-comment-line="keys"] { padding-inline-start: 2rem; }
+.rl[data-comment-line="keys"] > .lc-add { top: 0; inset-inline-start: 0.25rem; }
+.lc-box { box-sizing: border-box; display: flex; flex-direction: column; gap: 0.5rem; margin-block: 0.25rem 0.5rem; padding: 0.625rem 0.75rem; font: 0.9375rem/1.5 var(--sans); white-space: normal; background: var(--raised); border: 1px solid var(--border-strong); border-radius: 2px; scroll-margin-block: 1rem 6rem; }
+.lc-box textarea { box-sizing: border-box; width: 100%; min-height: 4rem; }
+.lc-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lc-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; }
+button.quiet.lc-remove { color: var(--danger); }
+.lc-saved > .lc-actions { margin-block-end: -0.5625rem; margin-inline-end: calc(-0.875rem - 1px); }
+.lc-bar { position: sticky; bottom: 0; z-index: 2; margin: 0.75rem -1.25rem -1.25rem; padding: 0.75rem 1.25rem; background: var(--raised); border-top: 1px solid var(--border-strong); }
+.lc-bar[hidden], .lc-older[hidden] { display: none; }
+.lc-bar > .field-error { margin: 0 0 0.5rem; }
+.lc-bar-row, .lc-older { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.lc-bar-row > .lc-actions, .lc-older > button { margin-inline-start: auto; }
+.lc-older > div { flex-basis: 100%; min-width: 0; }
+.lc-box > .field-error { margin: 0; }
+.lc-count { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.app[data-dock="open"][data-dock-layout="sheet"] .lc-bar { position: static; }
+.sent-comments { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.375rem 0 0.5rem; padding-inline-start: 0.75rem; list-style: none; border-inline-start: 2px solid var(--border); }
+.sent-comments li { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.sent-place { color: var(--muted); overflow-wrap: anywhere; }
+.sent-quote { align-self: flex-start; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sent-text { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .files { margin: 0 0 0.75rem; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; }
 .files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; }
 .history { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8125rem; color: var(--text-2); }
@@ -1586,6 +1613,17 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .record-row .problem { grid-area: problem; }
 .record-row .row-title.mono { font-size: 0.8125rem; }
 mark { color: var(--text); background: var(--warning-subtle); font-weight: 600; border-radius: 0.125rem; padding-inline: 0.0625rem; }
+.search-count { font-variant-numeric: tabular-nums; min-block-size: 1lh; margin: 0; }
+.page-head ~ .search-count { margin-block: 0.75rem 0; }
+.page-head ~ .search-count ~ :is(.search-failure, .skeleton, .empty-state, .rows, .older-button) { margin-top: 0.75rem; }
+.mobile-search .search-filters .filter { flex-grow: 1; }
+.search-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face who when" "face said said"; align-content: start; column-gap: 0.75rem; row-gap: 0.125rem; min-height: 3.5rem; padding: 0.625rem 0.75rem; color: var(--text); text-decoration: none; }
+@media (hover: hover) { .search-row:hover { background: var(--hover); } }
+.search-face { grid-area: face; align-self: start; }
+.search-who { grid-area: who; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.search-row time { grid-area: when; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.search-said { grid-area: said; min-width: 0; color: var(--text-2); font-size: 0.875rem; overflow-wrap: anywhere; unicode-bidi: isolate; }
+.msg[data-found] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 .record-main, .record-side { min-width: 0; }
 .record-main > * + *, .record-side > * + * { margin-top: 1.5rem; }
@@ -2740,6 +2778,14 @@ html[data-mini], html[data-mini] body { height: 100%; overflow: hidden; }
 @media (forced-colors: active) { .mini-tile[data-state="needs_you"]::after { background: Highlight; } }
 
 html[data-mobile] { --touch: 2.75rem; }
+html[data-mobile] .command.diff { container-type: inline-size; }
+html[data-mobile] .lc-box { position: sticky; inset-inline-start: 0; width: 100cqi; }
+html[data-mobile] .rl-rows .lc-box { width: auto; }
+html[data-mobile] [data-comment-line] { padding-block: 0.25rem; scroll-margin-block: 1rem calc(var(--mobile-tabs, 4.5rem) + 6rem); }
+html[data-mobile] .lc-box { scroll-margin-block: 1rem calc(var(--mobile-tabs, 4.5rem) + 1rem); }
+html[data-mobile] .lc-bar { bottom: var(--mobile-tabs, 4.5rem); }
+html[data-mobile] .lc-saved > .lc-actions { margin-block-end: -0.8125rem; }
+html[data-mobile] .lc-panel:has(.lc-editor) .lc-bar { position: static; }
 html[data-mobile] .switch-row, html[data-mobile] .filter-switch .check { min-height: var(--touch); }
 html[data-mobile] .filter-switch .check { display: flex; align-items: center; gap: 0.5rem; }
 html[data-mobile] body { margin: 0; -webkit-text-size-adjust: 100%; }

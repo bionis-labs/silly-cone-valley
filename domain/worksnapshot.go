@@ -54,6 +54,7 @@ type TaskSnapshot struct {
 	Stalled   string
 	Record    RecordID
 	Review    ReviewRecord
+	Ask       OwnerAsk
 }
 
 func (t Task) Snapshot() TaskSnapshot {
@@ -61,7 +62,7 @@ func (t Task) Snapshot() TaskSnapshot {
 		ID: t.id, ProjectID: t.project, Contract: t.contract.record(), State: t.state, Persona: t.persona, Run: t.run, Attempts: t.attempts,
 		Pin: t.pin, Blocker: t.blocker, Delivery: t.delivery, Checklist: t.checklist.Entries(), Frozen: t.frozen, Landings: slices.Clone(t.landings),
 		Goal: t.goal, Deps: slices.Clone(t.deps), Role: t.role, Kind: t.kind, Size: t.size, WorkType: t.workType, Owner: t.owner, Priority: t.priority, Merge: t.merge, Stalled: t.stalled, Record: t.record,
-		Review: t.review.Record(),
+		Review: t.review.Record(), Ask: t.OwnerAsk(),
 	}
 }
 
@@ -85,7 +86,7 @@ func RestoreTask(s TaskSnapshot) (Task, error) {
 		id: s.ID, project: s.ProjectID, contract: contract, state: s.State, persona: s.Persona, run: s.Run, attempts: s.Attempts,
 		pin: s.Pin, blocker: s.Blocker, delivery: s.Delivery, frozen: s.Frozen, landings: slices.Clone(s.Landings),
 		goal: s.Goal, deps: slices.Clone(s.Deps), role: s.Role, kind: kind.unlessCode(), size: s.Size, workType: s.WorkType, owner: s.Owner, priority: s.Priority, merge: s.Merge, stalled: s.Stalled, record: s.Record,
-		review: review,
+		review: review, ask: s.Ask,
 	}
 	if err := t.checkGoalFields(); err != nil {
 		return Task{}, err
@@ -155,6 +156,8 @@ func (t Task) checkGoalFields() error {
 		return invalid("priority", "must be 1 to 4")
 	case t.goal == "" && (len(t.deps) > 0 || t.merge != "" || t.kind != ""):
 		return invalid("goal_id", "only a goal task has dependencies, a kind or a merge report")
+	case t.goal != "" && len(t.ask.Comments) > 0:
+		return invalid("owner_comments", "only a single task is sent back with comments")
 	case slices.Contains(t.deps, t.id) || slices.Contains(t.deps, "") || hasDuplicates(t.deps):
 		return invalid("deps", "must be distinct task ids other than the task itself")
 	}

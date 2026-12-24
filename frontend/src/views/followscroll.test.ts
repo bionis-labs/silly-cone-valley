@@ -60,3 +60,15 @@ test("a resize that leaves the height alone does not move a scroller away from t
   view.resize(700);
   assert.equal(view.scroller.scrollTop, 1000);
 });
+
+test("a pinned message is shown again after the pane takes its size, until the pin is let go", () => {
+  const view = setup({ clientHeight: 0, scrollHeight: 2000, scrollTop: 0 });
+  view.scroll.hold();
+  view.scroll.pin(() => void (view.scroller.scrollTop = 400));
+  view.scroller.scrollTop = 0;
+  view.resize(700);
+  assert.equal(view.scroller.scrollTop, 400);
+  view.scroll.pin(null);
+  view.resize(600);
+  assert.equal(view.scroller.scrollTop, 500);
+});

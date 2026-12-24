@@ -106,7 +106,7 @@ func (s *Service) intoRun(ctx context.Context, persona domain.PersonaID, runID, 
 		return err
 	}
 	if held && live.Chat && live.ID == runID {
-		if engineWrote(text) {
+		if EngineWrote(text) {
 			by = byEngine
 		}
 		s.noteTurn(persona, runID, live.TurnRunning, by)

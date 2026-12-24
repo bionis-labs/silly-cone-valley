@@ -1,0 +1,74 @@
+package chatsearch
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+)
+
+const (
+	SnippetRunes = 160
+	leadRunes    = 40
+	ellipsis     = "…"
+)
+
+type Part struct {
+	Text  string
+	Match bool
+}
+
+func snippet(text string, query []string) []Part {
+	plain := readable(text)
+	matches := matching(plain, query)
+	from, to := 0, len(plain)
+	if len(plain) > SnippetRunes {
+		room := SnippetRunes - 2*len([]rune(ellipsis))
+		if len(matches) > 0 {
+			from = max(0, matches[0].Start-leadRunes)
+		}
+		from = min(from, len(plain)-room)
+		to = from + room
+	}
+	var parts []Part
+	add := func(text string, match bool) {
+		if text != "" {
+			parts = append(parts, Part{Text: text, Match: match})
+		}
+	}
+	if from > 0 {
+		add(ellipsis, false)
+	}
+	done := from
+	for _, word := range matches {
+		start, end := max(word.Start, done), min(word.End, to)
+		if start >= end {
+			continue
+		}
+		add(string(plain[done:start]), false)
+		add(string(plain[start:end]), true)
+		done = end
+	}
+	add(string(plain[done:to]), false)
+	if to < len(plain) {
+		add(ellipsis, false)
+	}
+	return parts
+}
+
+func readable(text string) []rune {
+	spaced := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.Is(unicode.Bidi_Control, r), unicode.IsControl(r):
+			return ' '
+		}
+		return r
+	}, text)
+	return []rune(strings.Join(strings.Fields(spaced), " "))
+}
+
+func matching(text []rune, query []string) []Word {
+	return slices.DeleteFunc(Words(text), func(word Word) bool {
+		folded := Fold(word.Text)
+		return !slices.ContainsFunc(query, func(term string) bool { return strings.HasPrefix(folded, Fold(term)) })
+	})
+}

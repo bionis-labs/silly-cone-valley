@@ -12,7 +12,7 @@ func StateAfter(e Event) (TaskState, bool) {
 		return TaskStateActive, true
 	case TaskSubmitted:
 		return TaskStateVerifying, true
-	case TaskChangesRequested, TaskMergeFailed:
+	case TaskChangesRequested, TaskMergeFailed, TaskSentBack:
 		return TaskStateChangesRequested, true
 	case TaskVerified:
 		return TaskStateVerified, true

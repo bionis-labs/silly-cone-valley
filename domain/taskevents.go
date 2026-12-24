@@ -353,3 +353,14 @@ type TaskCheckStalled struct {
 func (TaskCheckStalled) EventName() string { return "task.check_stalled" }
 
 func (e TaskCheckStalled) OccurredAt() time.Time { return e.At }
+
+type TaskSentBack struct {
+	TaskScope
+	Commit   string
+	Comments []LineComment
+	At       time.Time
+}
+
+func (TaskSentBack) EventName() string { return "task.sent_back" }
+
+func (e TaskSentBack) OccurredAt() time.Time { return e.At }

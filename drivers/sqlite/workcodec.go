@@ -253,6 +253,12 @@ type taskSubmittedPayload struct {
 	Checklist []checklistEntryPayload `json:"checklist"`
 }
 
+type taskSentBackPayload struct {
+	taskPayload
+	Commit   string               `json:"commit"`
+	Comments []lineCommentPayload `json:"comments"`
+}
+
 type taskBlockedPayload struct {
 	taskPayload
 	RunID  string `json:"run_id"`
@@ -400,6 +406,8 @@ func encodeWorkEvent(e domain.Event) (any, bool) {
 		return taskStartedPayload{task, e.RunID.String(), e.PersonaID.String(), e.Attempt, rootCommitPayloads(e.Bases)}, true
 	case domain.TaskSubmitted:
 		return taskSubmittedPayload{task, e.RunID.String(), e.Commit, e.Tree, rootSubjectPayloads(e.Delivery), checklistPayloads(e.Checklist)}, true
+	case domain.TaskSentBack:
+		return taskSentBackPayload{task, e.Commit, lineCommentPayloads(e.Comments)}, true
 	case domain.TaskBlocked:
 		return taskBlockedPayload{task, e.RunID.String(), e.Reason}, true
 	case domain.TaskNoted:
@@ -445,6 +453,7 @@ var workDecoders = map[string]decoder{
 	}),
 	"task.started":             decodeTask(taskStarted),
 	"task.submitted":           decodeTask(taskSubmitted),
+	"task.sent_back":           decodeTask(taskSentBack),
 	"task.blocked":             decodeTask(taskBlocked),
 	"task.noted":               decodeTask(taskNoted),
 	"task.page_fetched":        decodeTask(taskPageFetched),
@@ -663,6 +672,10 @@ func taskReleased(p taskReleasedPayload, s domain.TaskScope, at time.Time) (doma
 		return nil, err
 	}
 	return domain.TaskReleased{TaskScope: s, RunID: run, Reason: domain.ReleaseReason(p.Reason), At: at}, nil
+}
+
+func taskSentBack(p taskSentBackPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {
+	return domain.TaskSentBack{TaskScope: s, Commit: p.Commit, Comments: lineComments(p.Comments), At: at}, nil
 }
 
 func taskChangesRequested(p taskChangesRequestedPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {

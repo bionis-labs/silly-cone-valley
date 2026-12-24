@@ -319,22 +319,26 @@ func upsertTask(ctx context.Context, tx *sql.Tx, t domain.Task) error {
 	if err != nil {
 		return wrap("save task: encode review", err)
 	}
+	comments, err := ownerAskColumn(snap.Ask)
+	if err != nil {
+		return wrap("save task: encode the owner's comments", err)
+	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO tasks(id, position, project_id, contract, state, persona_id, run_id, attempts, bases, blocker,
 			delivery, checklist, frozen, landings,
-			goal_id, deps, role, size, priority, merge_report, stalled, kind, record, work_type, owner, review)
-		VALUES(?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			goal_id, deps, role, size, priority, merge_report, stalled, kind, record, work_type, owner, review, owner_comments)
+		VALUES(?, (SELECT COALESCE(MAX(position), 0) + 1 FROM tasks), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET contract = excluded.contract, state = excluded.state, persona_id = excluded.persona_id, run_id = excluded.run_id,
 			attempts = excluded.attempts, bases = excluded.bases, blocker = excluded.blocker,
 			delivery = excluded.delivery, checklist = excluded.checklist, frozen = excluded.frozen,
 			landings = excluded.landings,
 			goal_id = excluded.goal_id, deps = excluded.deps, role = excluded.role, size = excluded.size, priority = excluded.priority,
 			merge_report = excluded.merge_report, stalled = excluded.stalled, kind = excluded.kind, record = excluded.record,
-			work_type = excluded.work_type, owner = excluded.owner, review = excluded.review`,
+			work_type = excluded.work_type, owner = excluded.owner, review = excluded.review, owner_comments = excluded.owner_comments`,
 		snap.ID.String(), snap.ProjectID.String(), string(contract), string(snap.State), snap.Persona.String(), snap.Run.String(), snap.Attempts,
 		string(bases), snap.Blocker, string(delivery), string(checklist),
 		snap.Frozen, string(landings),
-		snap.Goal.String(), string(deps), string(snap.Role), string(snap.Size), snap.Priority, snap.Merge, snap.Stalled, string(snap.Kind), snap.Record.String(), string(snap.WorkType), snap.Owner.String(), review)
+		snap.Goal.String(), string(deps), string(snap.Role), string(snap.Size), snap.Priority, snap.Merge, snap.Stalled, string(snap.Kind), snap.Record.String(), string(snap.WorkType), snap.Owner.String(), review, comments)
 	return wrap("save task", err)
 }
 
@@ -428,7 +432,7 @@ func queryTasks(ctx context.Context, q querier, where string, args ...any) ([]do
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, project_id, contract, state, persona_id, run_id, attempts, bases, blocker,
 			delivery, checklist, frozen, landings,
-			goal_id, deps, role, size, priority, merge_report, stalled, kind, record, work_type, owner, review
+			goal_id, deps, role, size, priority, merge_report, stalled, kind, record, work_type, owner, review, owner_comments
 		FROM tasks `+where+` ORDER BY position`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query tasks: %w", err)
@@ -439,7 +443,7 @@ func queryTasks(ctx context.Context, q querier, where string, args ...any) ([]do
 		var row taskRow
 		if err := rows.Scan(&row.id, &row.project, &row.contract, &row.state, &row.persona, &row.run, &row.attempts, &row.bases, &row.blocker,
 			&row.delivery, &row.checklist, &row.frozen, &row.landings,
-			&row.goal, &row.deps, &row.role, &row.size, &row.priority, &row.merge, &row.stalled, &row.kind, &row.record, &row.workType, &row.owner, &row.review); err != nil {
+			&row.goal, &row.deps, &row.role, &row.size, &row.priority, &row.merge, &row.stalled, &row.kind, &row.record, &row.workType, &row.owner, &row.review, &row.ownerComments); err != nil {
 			return nil, fmt.Errorf("sqlite: scan task: %w", err)
 		}
 		t, err := row.restore()

@@ -113,6 +113,7 @@ type taskDTO struct {
 	Stalled         string          `json:"stalled"`
 	Merge           string          `json:"merge"`
 	Record          string          `json:"record,omitempty"`
+	CommentsTo      string          `json:"comments_to"`
 	Waiting         string          `json:"waiting"`
 	WaitingNeedsYou bool            `json:"waiting_needs_you"`
 	StateSince      string          `json:"state_since"`
@@ -301,7 +302,7 @@ func toTaskDTO(v task.TaskView) taskDTO {
 		ID: v.ID, ProjectID: v.ProjectID, Title: v.Title, Objective: v.Objective, Criteria: []criterionDTO{}, Constraints: nonNil(v.Constraints),
 		Scope: nonNil(v.Scope), State: v.State, Persona: v.Persona, Run: v.Run, Attempts: v.Attempts, Branch: v.Branch, Blocker: v.Blocker,
 		Frozen: v.Frozen, Bases: toRootCommitDTOs(v.Bases), Commit: v.Commit, Delivery: toDeliveryDTOs(v.Delivery), Checklist: []checklistDTO{}, Landings: toLandingDTOs(v.Landings), Attention: v.Attention,
-		GoalID: v.Goal, Deps: nonNil(v.Deps), Role: v.Role, Kind: v.Kind, Size: v.Size, WorkType: v.WorkType, Owner: v.Owner, Stalled: v.Stalled, Merge: v.Merge, Record: v.Record,
+		GoalID: v.Goal, Deps: nonNil(v.Deps), Role: v.Role, Kind: v.Kind, Size: v.Size, WorkType: v.WorkType, Owner: v.Owner, Stalled: v.Stalled, Merge: v.Merge, Record: v.Record, CommentsTo: v.CommentsTo,
 		Review: toReviewLevelDTO(v.Review),
 	}
 	if !v.StateSince.IsZero() {

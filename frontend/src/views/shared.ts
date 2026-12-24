@@ -124,6 +124,7 @@ export function holdPosition(scroller: HTMLElement, list: HTMLElement): () => vo
 
 export function followScroll(scroller: HTMLElement, jump: HTMLElement, content?: HTMLElement) {
   let following = true;
+  let pinned: (() => void) | null = null;
   scroller.addEventListener("scroll", () => {
     following = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < NEAR_BOTTOM;
     jump.hidden = following;
@@ -139,9 +140,10 @@ export function followScroll(scroller: HTMLElement, jump: HTMLElement, content?:
   let height = scroller.clientHeight;
   const anchorBottom = () => {
     const next = scroller.clientHeight;
-    if (!following) scroller.scrollTop += height - next;
+    if (pinned === null && !following && height > 0) scroller.scrollTop += height - next;
     height = next;
     stick();
+    pinned?.();
   };
   if (typeof ResizeObserver === "function") {
     const watcher = new ResizeObserver(anchorBottom);
@@ -151,6 +153,13 @@ export function followScroll(scroller: HTMLElement, jump: HTMLElement, content?:
   return {
     follow() {
       following = true;
+    },
+    hold() {
+      following = false;
+    },
+    pin(show: (() => void) | null) {
+      pinned = show;
+      show?.();
     },
     isFollowing: () => following,
     stick,

@@ -449,8 +449,7 @@ func (s *Service) contextBeyond(ctx context.Context, persona domain.PersonaID, f
 }
 
 func (s *Service) visibleOf(ctx context.Context, r run.RunView) (runItems, error) {
-	scratch := filepath.Base(r.Workspace)
-	if strings.HasPrefix(scratch, standup.LedeScratch) || strings.HasPrefix(scratch, room.FolderPrefix) {
+	if HiddenWorkspace(r.Workspace) {
 		first, err := s.firstSeqOf(ctx, r.ID)
 		return runItems{first: first}, err
 	}
@@ -548,7 +547,7 @@ func (s *Service) extend(ctx context.Context, runID string, known runItems) (run
 func messageItem(seq uint64, runID string, m domain.RunMessage) (Item, bool) {
 	kind := ItemPersona
 	if m.Role == domain.RoleOwner {
-		if engineWrote(m.Text) {
+		if EngineWrote(m.Text) {
 			return Item{}, false
 		}
 		kind = ItemOwner
@@ -556,7 +555,12 @@ func messageItem(seq uint64, runID string, m domain.RunMessage) (Item, bool) {
 	return Item{Kind: kind, Seq: seq, At: m.At, Run: runID, Text: m.Text}, true
 }
 
-func engineWrote(text string) bool {
+func HiddenWorkspace(workspace string) bool {
+	folder := filepath.Base(workspace)
+	return strings.HasPrefix(folder, standup.LedeScratch) || strings.HasPrefix(folder, room.FolderPrefix)
+}
+
+func EngineWrote(text string) bool {
 	for _, marker := range []string{goal.PromptMarker, review.PromptMarker, work.PromptMarker, work.ResearchPromptMarker, handoff.PromptMarker} {
 		if strings.HasPrefix(text, marker) {
 			return true

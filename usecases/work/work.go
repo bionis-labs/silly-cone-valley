@@ -268,16 +268,16 @@ func startable(t domain.Task, project domain.Project) error {
 
 func takesNewWork(persona domain.Persona) error {
 	if persona.Dismissed() {
-		return fmt.Errorf("%w: %s is not on the floor. Hire them back first.", domain.ErrConflict, persona.Name())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s is not on the floor. Hire them back first.", persona.Name())}
 	}
 	if persona.GoingHome() {
-		return fmt.Errorf("%w: %s goes home when they finish, so they take no new task. Keep them on the floor to give them one", domain.ErrConflict, persona.Name())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s goes home when they finish, so they take no new task. Keep them on the floor to give them one", persona.Name())}
 	}
 	if _, waits := persona.HostSwap(); waits {
-		return fmt.Errorf("%w: %s becomes the host when they finish, so they take no new task. Cancel the swap to give them one", domain.ErrConflict, persona.Name())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s becomes the host when they finish, so they take no new task. Cancel the swap to give them one", persona.Name())}
 	}
 	if role, waits := persona.RoleChange(); waits {
-		return fmt.Errorf("%w: %s becomes %s when they finish, so they take no new task. Cancel the change to give them one", domain.ErrConflict, persona.Name(), role.Indefinite())
+		return &domain.ConflictError{Reason: fmt.Sprintf("%s becomes %s when they finish, so they take no new task. Cancel the change to give them one", persona.Name(), role.Indefinite())}
 	}
 	return nil
 }
@@ -791,7 +791,7 @@ func (s *Service) restartWaiting(ctx context.Context) {
 		return
 	}
 	for _, t := range board.Tasks {
-		if t.State() != domain.TaskStateChangesRequested || t.Attempts() >= s.settings.MaxAttempts || t.InGoal() {
+		if t.State() != domain.TaskStateChangesRequested || !s.triesAgain(t) || t.InGoal() {
 			continue
 		}
 		if _, err := s.Start(ctx, StartInput{TaskID: t.ID().String(), PersonaID: t.Persona().String()}); err != nil && !errors.Is(err, context.Canceled) {
@@ -830,7 +830,7 @@ func (s *Service) Settled(ctx context.Context, t domain.Task) {
 		s.TidyProject(ctx, t.ProjectID())
 		return
 	}
-	if t.State() != domain.TaskStateChangesRequested || t.Attempts() >= s.settings.MaxAttempts || t.InGoal() {
+	if t.State() != domain.TaskStateChangesRequested || !s.triesAgain(t) || t.InGoal() {
 		return
 	}
 	s.group.Go(func() {
@@ -838,6 +838,32 @@ func (s *Service) Settled(ctx context.Context, t domain.Task) {
 			s.settings.Logger.Warn("work: the task could not go back to its persona", "task", t.ID().String(), "error", err)
 		}
 	})
+}
+
+func (s *Service) triesAgain(t domain.Task) bool {
+	return t.Attempts() < s.settings.MaxAttempts || t.OwnerAskWaits()
+}
+
+func (s *Service) SendBack(ctx context.Context, id domain.TaskID, commit string, comments []domain.LineComment) error {
+	current, err := s.store.GetTask(ctx, id)
+	if err != nil {
+		return err
+	}
+	builder, err := s.store.Get(ctx, current.Persona())
+	if err != nil {
+		return err
+	}
+	if err := takesNewWork(builder); err != nil {
+		return err
+	}
+	sent, err := s.store.UpdateTask(ctx, id, func(t domain.Task) (domain.Task, []domain.Event, error) {
+		return t.SendBack(commit, comments, s.env.Now())
+	})
+	if err != nil {
+		return err
+	}
+	s.Settled(context.WithoutCancel(ctx), sent)
+	return nil
 }
 
 func (s *Service) Context(ctx context.Context, id domain.RunID) (run.TaskRun, bool, error) {

@@ -4,8 +4,12 @@ import (
 	"path/filepath"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 )
 
 func TestReadMigrations_TwoFilesWithTheSameVersionAreRefusedNotSilentlySkipped(t *testing.T) {
@@ -94,4 +98,43 @@ func TestMigrate_AGoalSavedBeforeSchedulesReadsBackWithNone(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, goals, 1)
 	require.Empty(t, goals[0].Schedule())
+}
+
+func TestMigrate_MessagesAlreadyThereAreSearchableAndTheChainStillVerifies(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "scv.db")
+	db, err := openPool(path, "immediate", false)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.ExecContext(t.Context(), `CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)`)
+	require.NoError(t, err)
+	all, err := loadMigrations()
+	require.NoError(t, err)
+	for _, m := range all {
+		if m.version < 11 {
+			require.NoError(t, apply(t.Context(), db, m))
+		}
+	}
+	tx, err := db.BeginTx(t.Context(), nil)
+	require.NoError(t, err)
+	when := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	_, err = appendEvents(t.Context(), tx, []domain.Event{
+		domain.RunMessage{RunID: "6f1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b", Role: domain.RoleOwner, Text: "written before the index", At: when},
+		domain.RoomSaid{RoomID: "6d1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b", Part: domain.RoomPartOwner, Text: "said before the index", At: when},
+		domain.SettingsChanged{To: "before", At: when},
+	})
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+	require.NoError(t, db.Close())
+
+	s, err := Open(t.Context(), path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = s.Close() })
+
+	var found []string
+	require.NoError(t, s.ChatLines(t.Context(), []string{"before"}, 0, func(l chatsearch.Line) bool {
+		found = append(found, l.Text)
+		return true
+	}))
+	require.Equal(t, []string{"said before the index", "written before the index"}, found)
+	require.NoError(t, s.VerifyChain(t.Context()))
 }

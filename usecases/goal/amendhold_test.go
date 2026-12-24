@@ -1,0 +1,61 @@
+package goal_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+)
+
+func addStep(key string) domain.AmendmentInput {
+	return domain.AmendmentInput{Reason: "One more step.", Add: []domain.PlanItemInput{newItem(key, "c")}}
+}
+
+func TestAmend_AGoalBeingPushedIsNotAmendedAndNoTaskIsMade(t *testing.T) {
+	r := newAmendRig(t)
+	ships := &fakeShips{held: map[domain.GoalID]bool{}, refused: true}
+	r.svc.WithShips(ships)
+	before := len(r.goalTasks(t, r.goalID))
+
+	_, err := r.svc.Amend(t.Context(), r.goalID, addStep("d"))
+
+	require.ErrorIs(t, err, domain.ErrConflict)
+	require.ErrorContains(t, err, "being pushed right now")
+	require.Len(t, r.goalTasks(t, r.goalID), before)
+	ships.refused = false
+	_, err = r.svc.Amend(t.Context(), r.goalID, addStep("d"))
+	require.NoError(t, err)
+	require.Equal(t, 1, ships.holds)
+	require.Empty(t, ships.held)
+}
+
+func TestAmend_WhileAChangeWaitsToBeDecidedNoTaskIsMade(t *testing.T) {
+	r := newAmendRig(t)
+	_, err := r.svc.ProposeAmendment(t.Context(), r.goalID, addStep("d"))
+	require.NoError(t, err)
+	before := len(r.goalTasks(t, r.goalID))
+
+	_, err = r.svc.Amend(t.Context(), r.goalID, addStep("e"))
+
+	require.ErrorContains(t, err, "waits to be decided, so decide it first")
+	require.Len(t, r.goalTasks(t, r.goalID), before)
+}
+
+func TestAmend_ATaskLeftCancelledByACrashIsNotReusedWhenTheSameChangeIsSentAgain(t *testing.T) {
+	r := newAmendRig(t)
+	both := domain.AmendmentInput{Reason: "Two steps.", Add: []domain.PlanItemInput{newItem("d", "c"), newItem("e", "d")}}
+	r.store.mu.Lock()
+	r.store.failAfter = r.store.saves + 1
+	r.store.mu.Unlock()
+	_, err := r.svc.Amend(t.Context(), r.goalID, both)
+	require.Error(t, err)
+	r.store.heal()
+	require.NoError(t, r.svc.Recover(t.Context()))
+
+	_, err = r.svc.Amend(t.Context(), r.goalID, both)
+
+	require.NoError(t, err)
+	require.NotEqual(t, domain.TaskStateCancelled, r.taskOf(t, "d").State())
+	require.Equal(t, []domain.TaskID{r.taskOf(t, "d").ID()}, r.taskOf(t, "e").Deps())
+}

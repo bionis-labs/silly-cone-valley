@@ -31,6 +31,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/system"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
@@ -40,6 +41,8 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/footprint"
 	"github.com/bionis-labs/silly-cone-valley/usecases/idempotency"
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
+	"github.com/bionis-labs/silly-cone-valley/usecases/land"
+	"github.com/bionis-labs/silly-cone-valley/usecases/linecomments"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
 	"github.com/bionis-labs/silly-cone-valley/usecases/phones"
@@ -231,6 +234,8 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	unfiltered = httpapi.UnfilteredNeedsOf(opts)
 	signals := t.TempDir()
 	opts.Schedules = schedules.New(store, signalfile.New(signals, filepath.Join(signals, "copies")), stubs.goals, system.New()).WithSignalsFolder(signals)
+	opts.Search = chatsearch.New(store)
+	opts.Comments = linecomments.New(store, taskSvc, workSvc, stubs.goals).WithPushes(land.New(store, nil, stubEnv{}))
 	go func() { done <- httpapi.Serve(ctx, ln, opts) }()
 	t.Cleanup(func() {
 		cancel()

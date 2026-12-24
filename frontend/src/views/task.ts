@@ -19,6 +19,7 @@ import { askCountText, askLength, askProblem, canSetReview, checkWord, consultAd
 import { taskViewKey } from "../viewkeys.ts";
 import { defaultDiffMode, type DiffMode } from "../redlinemodel.ts";
 import { diffPanel } from "./diffpanel.ts";
+import { commentList, createLineComments } from "./linecomments.ts";
 import { progressItems, setAtText } from "./progress.ts";
 import { guardNotesBlock, reviewBody, reviewSection } from "./review.ts";
 import { checksList, needsReading } from "./checks.ts";
@@ -123,6 +124,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   let chosenMode: DiffMode | null = null;
   const loads = new Latest();
   const root = h("div", { class: "task" });
+  const lineComments = createLineComments({ taskId: id, touch: false, builderName: (task) => (task.persona_id || task.owner ? store.nameOf(task.persona_id || task.owner!) : ""), links: hrefOf });
   const knowledge = createTaskKnowledge(store, id);
   const shared = createTaskShares(store, id);
   const barcode = createRunBarcode(store);
@@ -588,7 +590,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   };
 
   function historyPanel(lines: TaskLine[], folded: boolean): HTMLElement {
-    const list = h("ol", { class: "history" }, ...lines.map((line) => h("li", {}, h("time", { datetime: line.at }, timeOfDay(line.at)), " ", ...lineText(line))));
+    const list = h("ol", { class: "history" }, ...lines.map((line) => h("li", {}, h("time", { datetime: line.at }, timeOfDay(line.at)), " ", ...lineText(line), line.comments ? commentList(line.comments) : null)));
     if (!folded) return h("section", { class: "panel", "aria-label": "History" }, sectionHead("History").head, list);
     const fold = h("details", { class: "note-detail", open: historyOpen }, h("summary", {}, `Full history (${lines.length})`), list);
     fold.addEventListener("toggle", () => {
@@ -674,6 +676,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
               mode: chosenMode ?? defaultDiffMode(task.kind),
               choose: chooseMode,
               imageOf: (path) => taskImageUrl(task.id, path),
+              comments: lineComments.show(task),
             })
           : null,
         task.commit ? checksPanel(inGoal && inPlaceRoots(task).length === 0 ? "Checks on your commit" : "Checks", "Checks", split.own, task.state === "verifying" ? "The checks are running." : "No checks have run on this commit yet.", several, task.state === "verifying", fold) : null,
@@ -710,5 +713,6 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     knowledge.close();
     shared.close();
     cards.stop();
+    lineComments.stop();
   };
 }

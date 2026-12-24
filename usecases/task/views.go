@@ -1,6 +1,7 @@
 package task
 
 import (
+	"slices"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -73,6 +74,7 @@ type TaskView struct {
 	Stalled     string
 	Merge       string
 	Record      string
+	CommentsTo  string
 	Review      ReviewLevelView
 	StateSince  time.Time
 }
@@ -349,4 +351,26 @@ func viewOfReview(review domain.Review) *ReviewReceiptView {
 		view.Findings = append(view.Findings, FindingView{Severity: string(f.Severity), Category: f.Category, Path: f.Path, Line: f.Line, Text: f.Text, Fix: f.Fix})
 	}
 	return view
+}
+
+type PullStates interface {
+	Merged(address string) bool
+}
+
+func (s *Service) commentsTo(t domain.Task, g domain.Goal) string {
+	route, err := t.CommentsRoute(g)
+	if err != nil || route == domain.CommentsToPullRequest && s.allMerged(t, g) {
+		return ""
+	}
+	return string(route)
+}
+
+func (s *Service) allMerged(t domain.Task, g domain.Goal) bool {
+	landings := t.Landings()
+	if t.InGoal() {
+		landings = g.Landings()
+	}
+	return s.pulls != nil && !slices.ContainsFunc(landings, func(l domain.RootLanding) bool {
+		return l.Landing.PullRequest() != "" && !s.pulls.Merged(l.Landing.PullRequest())
+	})
 }

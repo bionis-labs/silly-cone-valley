@@ -16,6 +16,7 @@ const editable = (node: Pointed): boolean => ["", "true", "plaintext-only"].incl
 
 function spotOf(node: Pointed): Spot | null {
   const tag = node.localName;
+  if (node.getAttribute("data-comment-line") !== null) return "plain";
   if ((disableable.has(tag) && node.disabled === true) || node.getAttribute("aria-disabled") === "true") return "inert";
   if (tag === "textarea" || editable(node)) return "text";
   if (tag === "input" && !clickInputs.has((node.getAttribute("type") ?? "text").toLowerCase())) return "text";

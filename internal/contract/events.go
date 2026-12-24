@@ -286,6 +286,7 @@ func sampleTaskEvents(t testing.TB) []domain.Event {
 		domain.TaskNoted{TaskScope: task, RunID: sampleRunID, Text: "halfway there <3>", At: sampleAt},
 		domain.TaskReleased{TaskScope: task, RunID: sampleRunID, Reason: domain.ReleaseRunStopped, At: sampleAt},
 		domain.TaskChangesRequested{TaskScope: task, Gate: "test", Commit: sampleCommit, At: sampleAt},
+		domain.TaskSentBack{TaskScope: task, Commit: sampleCommit, Comments: []domain.LineComment{{Path: "a b.go", Side: "old", Line: 3, Quote: "x := 1", Text: "Keep it"}}, At: sampleAt},
 		domain.TaskVerified{TaskScope: task, Commit: sampleCommit, At: sampleAt},
 		domain.TaskVerified{TaskScope: task, Commit: sampleCommit, Review: domain.ReviewNone, At: sampleAt},
 		domain.TaskReviewSet{TaskScope: task, From: domain.ReviewNone, To: domain.ReviewFull, By: domain.ChosenByEngine, Reason: "web: \"a_test.go\" was emptied <here>", At: sampleAt},

@@ -51,6 +51,7 @@ import { mountKnowledge, mountKnowledgeEntry } from "./views/knowledge";
 import { mountProjects } from "./views/projects";
 import { mountProject } from "./views/project";
 import { mountRuns } from "./views/runs";
+import { mountSearch } from "./views/search";
 import { mountTask } from "./views/task";
 import { mountTasks } from "./views/tasks";
 import { mountUsage } from "./views/usage";
@@ -314,7 +315,8 @@ const pages: { [N in Route["name"]]: Page<N> } = {
   questions: { nav: "inbox", headingTitle: true, mount: () => mountQuestions(pageEl, store) },
   question: { nav: "inbox", headingTitle: false, mount: ({ id }) => mountQuestion(pageEl, store, id) },
   team: { nav: "team", headingTitle: true, mount: null },
-  persona: { nav: "team", headingTitle: false, mount: ({ id }) => mountPersona(pageEl, store, id) },
+  persona: { nav: "team", headingTitle: false, mount: ({ id, at }) => mountPersona(pageEl, store, id, at) },
+  search: { nav: "search", headingTitle: true, mount: ({ q, persona }) => mountSearch(pageEl, store, q, persona) },
   profile: { nav: "team", headingTitle: false, mount: ({ id, section }) => mountProfile(pageEl, store, id, rosterHooks, section) },
   footprint: { nav: "footprint", headingTitle: true, mount: () => mountFootprint(pageEl, store) },
   settings: { nav: "settings", headingTitle: true, mount: () => mountSettings(pageEl, store) },

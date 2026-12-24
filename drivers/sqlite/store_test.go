@@ -236,7 +236,7 @@ func TestStore_ADatabaseFromBeforeTheBaselineIsRefusedWithASentenceAndLeftAsItWa
 
 	_, err = sqlite.Open(t.Context(), path)
 
-	require.ErrorContains(t, err, "records schema version 11, which this build does not have")
+	require.ErrorContains(t, err, "records schema version 16, which this build does not have")
 	require.ErrorContains(t, err, "move the data folder aside")
 	var tables int
 	require.NoError(t, db.QueryRowContext(t.Context(), `SELECT count(*) FROM sqlite_master WHERE type = 'table'`).Scan(&tables))

@@ -38,6 +38,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/appearance"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/cliupdate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
@@ -53,6 +54,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/integrate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/knowledge"
 	"github.com/bionis-labs/silly-cone-valley/usecases/land"
+	"github.com/bionis-labs/silly-cone-valley/usecases/linecomments"
 	"github.com/bionis-labs/silly-cone-valley/usecases/memory"
 	"github.com/bionis-labs/silly-cone-valley/usecases/notifyprefs"
 	"github.com/bionis-labs/silly-cone-valley/usecases/owner"
@@ -104,6 +106,7 @@ type Store interface {
 	progress.Repository
 	confirmations.Repository
 	snooze.Store
+	chatsearch.Store
 	settings.Log
 }
 
@@ -189,6 +192,8 @@ type Bridges struct {
 	Finished      *finished.Tracker
 	Push          *push.Service
 	Snoozes       *snooze.Service
+	Search        *chatsearch.Service
+	Comments      *linecomments.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       *recheck.Service
@@ -276,7 +281,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.Environment = system.New()
 	b.Roster = roster.New(store, b.Environment.Now).WithLogger(logger)
 	b.FirstRun = firstrun.New(store, b.Environment.Now)
-	b.Owner = owner.New(store, b.Environment.Now)
+	b.Owner, b.Search = owner.New(store, b.Environment.Now), chatsearch.New(store)
 	b.Feed = feed.New(store)
 	b.Guard = idempotency.New(store)
 	b.installRuntimes(openRuntimes(ctx, cfg, b.Environment, logger))
@@ -518,7 +523,7 @@ func (w *wiring) thread() error {
 	if err != nil {
 		return err
 	}
-	b.Recheck = recheck.New(store, b.Verify, b.Integrate, b.Environment).WithLogger(w.logger)
+	b.Comments, b.Recheck = linecomments.New(store, b.Task, b.Work, b.Goal).WithPushes(b.Land), recheck.New(store, b.Verify, b.Integrate, b.Environment).WithLogger(w.logger)
 	log := memory.WorkLog{Tasks: b.Task, Goals: b.Goal, Histories: store, Rooms: b.Room}
 	vault, err := vaultfs.Open(cfg.VaultDir(), vaultfs.Git{PathEnv: pathOf(cfg.Claude.Env), Scratch: cfg.GitScratchDir(), Now: b.Environment.Now, Logger: w.logger})
 	if err != nil {
@@ -615,7 +620,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Schedules: b.Schedules, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Schedules: b.Schedules, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Search: b.Search, Comments: b.Comments, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}

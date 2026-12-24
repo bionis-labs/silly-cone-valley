@@ -441,6 +441,7 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .row .row-meta { grid-column: 1 / -1; }
 }
 [data-board-dragging], [data-board-dragging] * { cursor: grabbing !important; }
+[data-comment-line] { position: relative; scroll-margin-block: 1rem 6rem; }
 progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: var(--accent); }
 .table-box { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.875rem; background: var(--raised); border: 1px solid var(--border); border-radius: 2px; }
@@ -597,6 +598,7 @@ input[type="checkbox"][role="switch"][data-moved="off"] { animation: knob-off va
 }
 html[data-mini], html[data-mini] body { height: 100%; overflow: hidden; }
 html[data-mobile] { --touch: 2.75rem; }
+html[data-mobile] [data-comment-line] { padding-block: 0.25rem; scroll-margin-block: 1rem calc(var(--mobile-tabs, 4.5rem) + 6rem); }
 html[data-mobile] body { margin: 0; -webkit-text-size-adjust: 100%; }
 html[data-mobile] body::before { content: ""; position: fixed; z-index: 30; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--bg); pointer-events: none; }
 html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--touch); }
