@@ -33,6 +33,8 @@ const (
 
 const GatewayToolPrefix = "mcp__scv__"
 
+const SignalsFolder = "signals"
+
 type PolicyDecision struct {
 	Verdict Verdict
 	Tier    Tier
@@ -190,7 +192,13 @@ func withoutDataVolume(path string) string {
 }
 
 func enginePlace(path string, scope Scope) bool {
-	return underFold(scope.EngineRoot, path) && !under(scope.Workspace, path)
+	return underFold(scope.EngineRoot, path) && !under(scope.Workspace, path) && !signalFile(path, scope)
+}
+
+func signalFile(path string, scope Scope) bool {
+	rest, ok := foldCut(scope.EngineRoot, path)
+	folder, name, _ := strings.Cut(strings.TrimPrefix(filepath.ToSlash(rest), "/"), "/")
+	return ok && name != "" && foldKey(folder) == foldKey(SignalsFolder)
 }
 
 func inodePlace(path string) bool { return underFold("/.vol", withoutDataVolume(path)) }
