@@ -411,7 +411,7 @@ type CommandType =
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
   | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "push.set" | "push.set_service_account" | "push.set_settings" | "push.register" | "push.test" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
-  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.amend" | "goal.approve_amendment" | "goal.reject_amendment" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
+  | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.amend" | "goal.approve_amendment" | "goal.reject_amendment" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit" | "pull.fix"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide" | "need.snooze" | "need.wake"
   | "knowledge.save" | "knowledge.retire" | "knowledge.restore" | "knowledge.delete";
 
@@ -771,7 +771,11 @@ export const setWeather = (place: string | null) => command<{ place: string }>("
 
 export type GithubEventWire = { at: string; kind: string; line: string; address: string; told: boolean };
 
-export type GithubWire = { watch: boolean; host_acts: boolean; personas_act: boolean; delivery: DeliveryTarget; login: string; checked_at: string | null; failure: string; open: number; events: GithubEventWire[] };
+export type RedPullWire = { address: string; repo: string; number: number; title: string; tries: number; reason: "host_off" | "tries_spent" };
+
+export type GithubWire = { watch: boolean; host_acts: boolean; personas_act: boolean; delivery: DeliveryTarget; login: string; checked_at: string | null; failure: string; open: number; events: GithubEventWire[]; red: RedPullWire[] };
+
+export const fixPull = (address: string, key?: string) => command<{ id: string }>("pull.fix", { address }, key);
 
 export async function fetchGithub(): Promise<GithubWire> {
   return (await send("/api/v1/snapshot/github")).json();

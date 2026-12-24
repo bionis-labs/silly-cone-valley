@@ -12,6 +12,7 @@ import { createAskList } from "./asklist.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { createHireCards } from "./hirecards.ts";
 import { createNoteCards } from "./notecards.ts";
+import { createRedPulls } from "./redpulls.ts";
 import { createSuggestionCards } from "./suggestioncards.ts";
 import { refreshExpiries, requestCard } from "./request.ts";
 import { keepSnoozeFocus, snoozeRow, snoozedFold } from "./snooze.ts";
@@ -40,6 +41,8 @@ export function createMobileInbox(store: Store): MobileInbox {
   const hires = createHireCards(store, () => heading, true);
   const goalsHead = sectionHead("Goals that need you");
   const goalsList = h("ul", { class: "work-list" });
+  const redHead = sectionHead("Red pull requests");
+  const redPulls = createRedPulls(store, { phone: true, away: () => heading });
   const suggestionsHead = sectionHead("Suggested goals");
   const suggestions = createSuggestionCards(store, { prefix: "phone-suggestion", away: () => heading, phone: true });
   const notesHead = sectionHead(sectionTitle);
@@ -51,7 +54,7 @@ export function createMobileInbox(store: Store): MobileInbox {
   const elsewhere = h("p", { class: "mobile-elsewhere", hidden: true });
   const shownCards = new Map<string, HTMLElement>();
   const snoozed = snoozedFold(store, { away: () => heading });
-  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, head.node, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, suggestionsHead.head, suggestions.list, notesHead.head, notes.list, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
+  const node = h("section", { class: "mobile-screen mobile-inbox", "aria-labelledby": "mobile-title" }, head.node, loading, empty, confirmHead.head, confirms.element, requestsHead.head, requests, asksHead.head, asks.element, hiresHead.head, hires.list, goalsHead.head, goalsList, redHead.head, redPulls.list, suggestionsHead.head, suggestions.list, notesHead.head, notes.list, roomsHead.head, roomsList, tasksHead.head, tasksList, elsewhere, snoozed.element);
   const snooze = (place: string, key: string, about: () => string) => snoozeRow(key, { now: () => store.now(), place, about, snoozed: () => heading.focus({ preventScroll: true }) });
 
   const show = (section: { head: HTMLElement; heading: HTMLElement }, title: string, count: number) => {
@@ -114,6 +117,9 @@ export function createMobileInbox(store: Store): MobileInbox {
     );
     goalsList.hidden = waitingGoals.length === 0;
     show(goalsHead, "Goals that need you", waitingGoals.length);
+    const red = redPulls.render();
+    redPulls.list.hidden = red === 0;
+    show(redHead, "Red pull requests", red);
     const suggested = suggestions.render();
     suggestions.list.hidden = suggested === 0;
     show(suggestionsHead, "Suggested goals", suggested);
@@ -135,11 +141,11 @@ export function createMobileInbox(store: Store): MobileInbox {
     );
     roomsList.hidden = waitingRooms.length === 0;
     show(roomsHead, "War rooms that need you", waitingRooms.length);
-    const listed = waitingRooms.length + waitingGoals.length + waitingTasks.length + unconfirmedCards(store.openCards, store.openConfirmations).length + store.openConfirmations.length + store.asksWaiting.length + store.hiresWaiting.length + suggested + noted;
+    const listed = waitingRooms.length + waitingGoals.length + waitingTasks.length + unconfirmedCards(store.openCards, store.openConfirmations).length + store.openConfirmations.length + store.asksWaiting.length + store.hiresWaiting.length + red + suggested + noted;
     const others = Math.max(0, store.attentionCount - listed);
     elsewhere.hidden = others === 0;
     elsewhere.textContent = elsewhereText(others);
-    empty.hidden = store.desk === null || confirming + cards + questions + hiring + waitingRooms.length + waitingGoals.length + waitingTasks.length + suggested + noted + others > 0;
+    empty.hidden = store.desk === null || confirming + cards + questions + hiring + waitingRooms.length + waitingGoals.length + waitingTasks.length + red + suggested + noted + others > 0;
     snoozed.render();
     plainLinks();
   };

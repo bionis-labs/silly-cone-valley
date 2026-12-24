@@ -1,4 +1,4 @@
-import { fetchShares, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type SuggestionWaiting, type Task, type Usage } from "./api.ts";
+import { fetchShares, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type RedPullWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type SuggestionWaiting, type Task, type Usage } from "./api.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { PushView } from "./pushmodel.ts";
 import { sharedOfTask, type Share } from "./sharemodel.ts";
@@ -98,6 +98,8 @@ export class Store {
   snoozesRead = false;
   private snoozeTimer: number | undefined;
   private snoozeRequests = new Latest();
+  private githubRequests = new Latest();
+  private githubTimer: number | undefined;
   private snoozeEvents = new Map<string, { seq: number; until: string | null }>();
   private lookedUpAsks = new Map<string, Ask>();
   private askLookups = new Map<string, "loading" | "failed">();
@@ -579,7 +581,7 @@ export class Store {
   }
 
   get attentionCount(): number {
-    return this.waitingCount + this.blockedRuntimes.length;
+    return this.waitingCount + this.blockedRuntimes.length + this.redPulls.length;
   }
 
   private get rawOpenConfirmations(): Confirmation[] {
@@ -1026,12 +1028,31 @@ export class Store {
 
   async refreshGithub() {
     if (!this.can("snapshot.github")) return;
+    const ticket = this.githubRequests.begin();
     try {
-      this.github = await fetchGithub();
+      const wire = await fetchGithub();
+      if (!this.githubRequests.isCurrent(ticket)) return;
+      this.github = wire;
       this.changed();
     } catch {
       return;
     }
+  }
+
+  private refreshGithubSoon() {
+    window.clearTimeout(this.githubTimer);
+    this.githubTimer = window.setTimeout(() => void this.refreshGithub(), REFRESH_MS);
+  }
+
+  get redPulls(): RedPullWire[] {
+    return this.github?.red ?? [];
+  }
+
+  redFixed(address: string) {
+    if (this.github === null) return;
+    this.githubRequests.begin();
+    this.github = { ...this.github, red: this.redPulls.filter((pull) => pull.address !== address) };
+    this.changed();
   }
 
   async refreshPush() {
@@ -1174,6 +1195,7 @@ export class Store {
   }
 
   private apply(event: AnyEvent) {
+    if (event.type.startsWith("goal.") && this.github !== null) this.refreshGithubSoon();
     if (event.type.startsWith("persona.")) return this.ingestPersona(event);
     if (event.type.startsWith("room.")) return this.ingestRoom(event);
     if (event.type.startsWith("memory.")) return this.refreshProposalsSoon();

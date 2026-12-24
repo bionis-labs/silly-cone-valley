@@ -427,6 +427,7 @@ store.subscribe(renderChrome);
 window.setInterval(() => {
   void store.refreshLane();
   void store.refreshConfirmations();
+  void store.refreshGithub();
 }, 20000);
 window.setInterval(() => {
   if (store.followsUsage) void store.refreshUsage();

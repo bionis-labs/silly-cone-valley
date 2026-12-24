@@ -22,6 +22,7 @@ const store = new Store();
 store.say = announce;
 startRemoteLook(store, sitePrefs, fetchAppearance);
 startConnection({ replace: () => {}, apply: () => {} }, store);
+window.setInterval(() => void store.refreshGithub(), 20000);
 
 startPushSync({
   win: window as PushWindow,
