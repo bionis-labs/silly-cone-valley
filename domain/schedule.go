@@ -159,6 +159,7 @@ type ScheduleProgress struct {
 	PauseLeft int
 	Waiting   string
 	Failure   string
+	Reported  bool
 }
 
 type Schedule struct {
@@ -247,7 +248,7 @@ func (s Schedule) Remove(at time.Time) []Event {
 
 func (s Schedule) Checked(reading ScheduleReading, openGoal bool, now time.Time) (Schedule, bool) {
 	p := &s.progress
-	p.Since, p.LastCheck, p.Failure = later(p.Since, stamp(now)), stamp(now), ""
+	p.Since, p.LastCheck, p.Failure, p.Reported = later(p.Since, stamp(now)), stamp(now), "", false
 	watch := s.spec.watch
 	if watch == nil {
 		return s, true
@@ -282,6 +283,15 @@ func (s Schedule) Fired(goal GoalID, at time.Time) (Schedule, []Event) {
 
 func (s Schedule) Failed(reason string, now time.Time) Schedule {
 	s.progress.Since, s.progress.LastCheck, s.progress.Failure = later(s.progress.Since, stamp(now)), stamp(now), validText(reason)
+	return s
+}
+
+func (s Schedule) Unreported() bool {
+	return s.on && s.progress.Failure != "" && !s.progress.Reported
+}
+
+func (s Schedule) Reported() Schedule {
+	s.progress.Reported = true
 	return s
 }
 

@@ -47,6 +47,12 @@ func (f *files) Measure(ctx context.Context, path string, _ []domain.ScheduleRul
 	return reading, err
 }
 
+func (f *files) fail(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.err = err
+}
+
 func (f *files) read(value float64, samples ...string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -170,6 +176,13 @@ func (r *rig) get(t *testing.T, id domain.ScheduleID) domain.Schedule {
 	s, err := r.store.GetSchedule(t.Context(), id)
 	require.NoError(t, err)
 	return s
+}
+
+func (r *rig) restart(t *testing.T) {
+	t.Helper()
+	r.service.Close()
+	r.service = schedules.New(r.store, r.files, r.goals, env{r.clock}).WithHost(r.host)
+	t.Cleanup(r.service.Close)
 }
 
 func (r *rig) pass(t *testing.T, after time.Duration) {
@@ -389,6 +402,68 @@ func TestPreviewReadsADraftThatHasNoNameYet(t *testing.T) {
 	require.True(t, reading.Holds)
 	_, err = r.service.Preview(t.Context(), domain.ScheduleInput{})
 	require.ErrorIs(t, err, domain.ErrInvalid)
+}
+
+func TestABrokenWatchTellsTheHostOnceUntilACheckWorksAgain(t *testing.T) {
+	r := newRig(t)
+	s := r.save(t, watchInput("goal"))
+	r.files.fail(errors.New("path: is a folder"))
+	r.host.free = false
+	r.pass(t, 5*time.Minute)
+	r.host.free = true
+	r.pass(t, time.Minute)
+	r.pass(t, 5*time.Minute)
+
+	r.restart(t)
+	r.pass(t, 5*time.Minute)
+
+	require.Len(t, r.host.told, 1)
+	require.Contains(t, r.host.told[0], "Scheduled: Errors\nThis schedule stopped working. Tell the owner.")
+	require.Contains(t, r.host.told[0], "path: is a folder")
+	require.Equal(t, domain.ScheduleFailed, r.get(t, s.ID()).State())
+
+	r.files.fail(nil)
+	r.files.read(0)
+	r.pass(t, 5*time.Minute)
+	require.Len(t, r.host.told, 1)
+	r.files.fail(errors.New("path: cannot be read"))
+	r.pass(t, 5*time.Minute)
+
+	require.Len(t, r.host.told, 2)
+}
+
+func TestAWaitingFiringGoesBeforeTheNewsThatTheWatchBroke(t *testing.T) {
+	r := newRig(t)
+	r.save(t, watchInput("tell"))
+	r.host.free = false
+	r.files.read(3)
+	r.pass(t, 5*time.Minute)
+	r.files.fail(errors.New("path: is a folder"))
+	r.pass(t, 5*time.Minute)
+	r.host.free = true
+
+	r.pass(t, time.Minute)
+	r.pass(t, time.Minute)
+	r.pass(t, time.Minute)
+
+	require.Len(t, r.host.told, 2)
+	require.Contains(t, r.host.told[0], "The schedule ran.")
+	require.Contains(t, r.host.told[1], "stopped working")
+}
+
+func TestAGoneProjectIsToldAndAFailedRunNowIsNot(t *testing.T) {
+	r := newRig(t)
+	s := r.save(t, watchInput("goal"))
+	r.goals.missing = true
+
+	_, err := r.service.RunNow(t.Context(), s.ID().String())
+	require.ErrorIs(t, err, domain.ErrConflict)
+	r.pass(t, time.Minute)
+	require.Empty(t, r.host.told)
+
+	r.pass(t, 4*time.Minute)
+	require.Len(t, r.host.told, 1)
+	require.Contains(t, r.host.told[0], "the project of this schedule is gone")
 }
 
 func TestTheFiftyFirstScheduleIsRefused(t *testing.T) {

@@ -73,6 +73,7 @@ type scheduleProgressPayload struct {
 	PauseLeft int                  `json:"pause_left,omitzero"`
 	Waiting   string               `json:"waiting,omitempty"`
 	Failure   string               `json:"failure,omitempty"`
+	Reported  bool                 `json:"reported,omitzero"`
 }
 
 func scheduleProgressPayloadOf(p domain.ScheduleProgress) scheduleProgressPayload {
@@ -83,13 +84,13 @@ func scheduleProgressPayloadOf(p domain.ScheduleProgress) scheduleProgressPayloa
 	return scheduleProgressPayload{
 		Since: timeText(p.Since), LastCheck: timeText(p.LastCheck), LastRun: timeText(p.LastRun), LastGoal: p.LastGoal.String(),
 		Rules: rules, Lines: p.Reading.Lines, Skipped: p.Reading.Skipped, Holds: p.Reading.Holds, Samples: p.Reading.Samples,
-		Firing: p.Firing, PauseLeft: p.PauseLeft, Waiting: p.Waiting, Failure: p.Failure,
+		Firing: p.Firing, PauseLeft: p.PauseLeft, Waiting: p.Waiting, Failure: p.Failure, Reported: p.Reported,
 	}
 }
 
 func (p scheduleProgressPayload) progress() (domain.ScheduleProgress, error) {
 	out := domain.ScheduleProgress{
-		LastGoal: domain.GoalID(p.LastGoal), Firing: p.Firing, PauseLeft: p.PauseLeft, Waiting: p.Waiting, Failure: p.Failure,
+		LastGoal: domain.GoalID(p.LastGoal), Firing: p.Firing, PauseLeft: p.PauseLeft, Waiting: p.Waiting, Failure: p.Failure, Reported: p.Reported,
 		Reading: domain.ScheduleReading{Lines: p.Lines, Skipped: p.Skipped, Holds: p.Holds, Samples: orNil(p.Samples)},
 	}
 	for _, rule := range p.Rules {

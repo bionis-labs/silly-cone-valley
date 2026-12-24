@@ -96,7 +96,7 @@ func schedulesTakeBrokenBytes(t *testing.T, newStore StoreFactory) {
 	saved = saved.Wait("waiting \xff")
 	require.NoError(t, s.SaveSchedule(t.Context(), saved, events...))
 	failed, events := newSchedule(t, scheduleTwo, sampleDailyInput())
-	failed = failed.Failed("could not read \xff", at)
+	failed = failed.Failed("could not read \xff", at).Reported()
 	require.NoError(t, s.SaveSchedule(t.Context(), failed, events...))
 
 	snap, err := s.Schedules(t.Context())

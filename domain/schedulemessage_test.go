@@ -42,3 +42,18 @@ func TestFrameScheduleRun_RefusesWhenTheTextAlreadyHoldsEveryMarker(t *testing.T
 
 	require.ErrorIs(t, err, domain.ErrNoFreshMarker)
 }
+
+func TestFrameScheduleRun_KeepsMarkdownAsWrittenAndShowsOnlyHiddenCharacters(t *testing.T) {
+	instructions := "Do this:\n\n- one\n    - nested  item\n\n```sh\n\tif x;  then\n```"
+	spec, err := domain.ParseSchedule(domain.ScheduleInput{Name: "Weekly  report", Every: 1, Action: "tell", Instructions: instructions + "\u202e\u00a0\x1b"})
+	require.NoError(t, err)
+	s, _ := domain.NewSchedule("7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a01", spec, domain.ScheduleByOwner, time.Unix(0, 0))
+	run := domain.ScheduleRun{Reading: domain.ScheduleReading{Samples: []string{"a  b\u200b"}}}
+
+	text, err := domain.FrameScheduleRun(s, run, func() string { return "MARK" })
+
+	require.NoError(t, err)
+	require.Contains(t, text, "Scheduled: Weekly  report\n")
+	require.Contains(t, text, "\n"+instructions+"<U+202E><U+00A0><U+001B>\n")
+	require.NotContains(t, text, "<U+0020>")
+}

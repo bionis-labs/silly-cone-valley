@@ -280,19 +280,26 @@ func (s *Service) deliver(ctx context.Context, id domain.ScheduleID) error {
 	if err != nil {
 		return err
 	}
-	message := current.Progress().Waiting
+	message, key, done := current.Progress().Waiting, current.Progress().Waiting, domain.Schedule.Sent
+	if message == "" && current.Unreported() {
+		if message, err = domain.FrameScheduleFailure(current, s.env.NewID); err != nil {
+			return err
+		}
+		key, done = "failure", domain.Schedule.Reported
+	}
 	if message == "" || s.host == nil {
+		delete(s.delivered, id)
 		return nil
 	}
-	if s.delivered[id] != message {
+	if s.delivered[id] != key {
 		told, err := s.host.Tell(ctx, message)
 		if err != nil || !told {
 			return err
 		}
-		s.delivered[id] = message
+		s.delivered[id] = key
 	}
 	if _, err := s.store.UpdateSchedule(ctx, id, func(stored domain.Schedule) (domain.Schedule, []domain.Event, error) {
-		return stored.Sent(), nil, nil
+		return done(stored), nil, nil
 	}); err != nil {
 		return err
 	}
