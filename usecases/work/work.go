@@ -790,7 +790,7 @@ func (s *Service) restartWaiting(ctx context.Context) {
 		return
 	}
 	for _, t := range board.Tasks {
-		if t.State() != domain.TaskStateChangesRequested || t.Attempts() >= s.settings.MaxAttempts || t.InGoal() {
+		if t.State() != domain.TaskStateChangesRequested || !s.triesAgain(t) || t.InGoal() {
 			continue
 		}
 		if _, err := s.Start(ctx, StartInput{TaskID: t.ID().String(), PersonaID: t.Persona().String()}); err != nil && !errors.Is(err, context.Canceled) {
@@ -829,7 +829,7 @@ func (s *Service) Settled(ctx context.Context, t domain.Task) {
 		s.TidyProject(ctx, t.ProjectID())
 		return
 	}
-	if t.State() != domain.TaskStateChangesRequested || t.Attempts() >= s.settings.MaxAttempts || t.InGoal() {
+	if t.State() != domain.TaskStateChangesRequested || !s.triesAgain(t) || t.InGoal() {
 		return
 	}
 	s.group.Go(func() {
@@ -837,6 +837,21 @@ func (s *Service) Settled(ctx context.Context, t domain.Task) {
 			s.settings.Logger.Warn("work: the task could not go back to its persona", "task", t.ID().String(), "error", err)
 		}
 	})
+}
+
+func (s *Service) triesAgain(t domain.Task) bool {
+	return t.Attempts() < s.settings.MaxAttempts || t.OwnerAskWaits()
+}
+
+func (s *Service) SendBack(ctx context.Context, id domain.TaskID, commit string, comments []domain.LineComment) error {
+	sent, err := s.store.UpdateTask(ctx, id, func(t domain.Task) (domain.Task, []domain.Event, error) {
+		return t.SendBack(commit, comments, s.env.Now())
+	})
+	if err != nil {
+		return err
+	}
+	s.Settled(context.WithoutCancel(ctx), sent)
+	return nil
 }
 
 func (s *Service) Context(ctx context.Context, id domain.RunID) (run.TaskRun, bool, error) {

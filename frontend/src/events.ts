@@ -84,6 +84,7 @@ const shapes = {
   "task.released": { task_id: "string", run_id: "string", reason: "string" },
   "task.noted": { task_id: "string", run_id: "string", text: "string" },
   "task.changes_requested": { task_id: "string", gate: "string", commit: "string" },
+  "task.sent_back": { task_id: "string", commit: "string", comments: "line_comments" },
   "task.review_waiting": { task_id: "string", commit: "string", role: "string" },
   "task.check_stalled": { task_id: "string", gate: "string", commit: "string", reason: "string" },
   "task.verified": { task_id: "string", commit: "string" },
@@ -155,6 +156,7 @@ const optionalShapes = {
 } as const;
 
 export type ShareFileRef = { n: number; name: string; kind: string; media: string; size: number; hash: string; table: boolean; url: string; pair?: number; side?: string; label?: string };
+export type LineComment = { path: string; side: string; line: number; quote: string; text: string };
 export type TaskContract = { title: string; objective: string; criteria: string[]; constraints: string[]; scope: string[] };
 export type ChecklistEntry = { criterion: string; met: boolean; evidence: string };
 export type Consult = { role: string; ask: string };
@@ -195,6 +197,7 @@ type Kinds = {
   share_files: ShareFileRef[];
   review: ReviewChoice;
   consults: Consult[];
+  line_comments: LineComment[];
 };
 type Shapes = typeof shapes;
 
@@ -222,6 +225,9 @@ const checks: Record<keyof Kinds, (value: unknown) => boolean> = {
   amendment: (value) =>
     isRecord(value) && typeof value.reason === "string" && typeof value.brief === "string" && Array.isArray(value.add) && value.add.every(isPlanItem) && isStrings(value.drop),
   review: (value) => isReview(value),
+  line_comments: (value) =>
+    Array.isArray(value) &&
+    value.every((c) => isRecord(c) && typeof c.path === "string" && typeof c.side === "string" && typeof c.line === "number" && typeof c.quote === "string" && typeof c.text === "string"),
   consults: (value) => isConsults(value),
   auto_approval: (value) =>
     isRecord(value) && typeof value.on === "boolean" && typeof value.max_items === "number" && typeof value.max_size === "string" && isStrings(value.kinds) && typeof value.hold_seconds === "number",

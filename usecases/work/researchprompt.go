@@ -59,6 +59,7 @@ func BuildResearchPrompt(t domain.Task, project domain.Project, failures []Failu
 	setup, labels, rules := researchTexts(len(inputs) > 0)
 	b.WriteString(setup)
 	b.WriteString(reviewLevelNote(t))
+	b.WriteString(ownerNote(t))
 	fmt.Fprintf(&b, "Task: %s\n\nThe question, between the fences:\n", contract.Title())
 	b.WriteString(fenced(contract.Objective()))
 	b.WriteString("\n\nAcceptance criteria, between the fences:\n")

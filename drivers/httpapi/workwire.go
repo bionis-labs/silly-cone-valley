@@ -129,6 +129,20 @@ type taskChangesRequestedData struct {
 	Commit string `json:"commit"`
 }
 
+type taskSentBackData struct {
+	TaskID   string            `json:"task_id"`
+	Commit   string            `json:"commit"`
+	Comments []lineCommentData `json:"comments"`
+}
+
+type lineCommentData struct {
+	Path  string `json:"path"`
+	Side  string `json:"side"`
+	Line  int    `json:"line"`
+	Quote string `json:"quote"`
+	Text  string `json:"text"`
+}
+
 type taskVerifiedData struct {
 	TaskID string `json:"task_id"`
 	Commit string `json:"commit"`
@@ -233,6 +247,12 @@ func workEventData(e domain.Event) (any, bool) {
 		return taskRunReasonData{task, e.RunID.String(), string(e.Reason)}, true
 	case domain.TaskChangesRequested:
 		return taskChangesRequestedData{task, e.Gate, e.Commit}, true
+	case domain.TaskSentBack:
+		data := taskSentBackData{TaskID: task, Commit: e.Commit, Comments: []lineCommentData{}}
+		for _, c := range e.Comments {
+			data.Comments = append(data.Comments, lineCommentData(c))
+		}
+		return data, true
 	case domain.TaskReviewWaiting:
 		return taskReviewWaitingData{task, e.Commit, e.Role.String()}, true
 	case domain.TaskCheckStalled:

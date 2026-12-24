@@ -153,7 +153,7 @@ func TestStateAfter_EveryMethodThatMovesATaskHasAnEntryInOneOfTheTables(t *testi
 var methodNames = map[string]string{
 	"edit": "Edit", "make ready": "MakeReady", "start": "Start", "submit": "Submit", "submit delivery": "SubmitDelivery", "block": "Block", "note": "Note", "release": "Release",
 	"settle passing": "Settle", "land": "Land", "deliver": "Deliver", "check stalled": "CheckStalled", "review waiting": "ReviewWaiting", "freeze": "Freeze", "unfreeze": "Unfreeze", "defer": "Defer",
-	"undefer": "Undefer", "cancel": "Cancel", "set review": "SetReview", "ask for review": "AskForReview", "ask for consult": "AskForConsult",
+	"undefer": "Undefer", "cancel": "Cancel", "set review": "SetReview", "ask for review": "AskForReview", "ask for consult": "AskForConsult", "send back": "SendBack",
 }
 
 func methodOf(trigger string) string { return methodNames[trigger] }

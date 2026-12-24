@@ -169,6 +169,7 @@ func SampleRoomEvents() []domain.Event {
 		},
 		domain.RoomEscalated{RoomScope: room, Reason: "Gilfoyle objected: it leaves the scope.", At: sampleAt},
 		domain.RoomClosed{RoomScope: room, By: domain.RoomByEngine, Reason: "the task was cancelled", At: sampleAt},
+		domain.TaskSentBack{TaskScope: domain.TaskScope{TaskID: sampleTaskID}, Commit: sampleTree, Comments: []domain.LineComment{{Path: "a.go", Side: "new", Line: 1, Quote: "package a", Text: "Say why"}}, At: sampleAt},
 		domain.TaskMergeFailed{TaskScope: domain.TaskScope{TaskID: sampleTaskID}, Root: "web", Report: "conflict in <internal/api/server.go>", Conflicts: []string{"internal/api/server.go", "internal/api/limit.go"}, Base: sampleTree, At: sampleAt},
 	}
 }
@@ -320,6 +321,7 @@ func SampleGoalEvents(t testing.TB) []domain.Event {
 			Title: "Add /version", Objective: "Serve the version.", Criteria: []string{"GET /version returns 200."}, Scope: []string{"internal/api/**"},
 		}, At: sampleAt},
 		domain.TaskMerged{TaskScope: task, GoalID: sampleGoalID, Commit: sampleCommit, At: sampleAt},
+		domain.TaskSentBack{TaskScope: task, Commit: sampleTree, Comments: []domain.LineComment{{Path: "a b.go", Side: "old", Line: 3, Quote: "x := 1", Text: "Keep it"}}, At: sampleAt},
 		domain.TaskMergeFailed{TaskScope: task, Root: "repo", Report: "conflict in <internal/api/server.go>", Base: sampleTree, At: sampleAt},
 		domain.TaskReviewWaiting{TaskScope: task, Commit: sampleCommit, Role: domain.RoleUX, At: sampleAt},
 		domain.TaskCheckStalled{TaskScope: task, Gate: "review", Commit: sampleCommit, Reason: "no reviewer is free <now>", At: sampleAt},

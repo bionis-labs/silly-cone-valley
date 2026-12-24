@@ -1,0 +1,1 @@
+ALTER TABLE tasks ADD COLUMN owner_comments TEXT NOT NULL DEFAULT '';

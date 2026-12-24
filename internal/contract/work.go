@@ -113,6 +113,16 @@ func (w workFixture) done(t *testing.T, id string) domain.Task {
 	return task
 }
 
+func (w workFixture) sentBack(t *testing.T, id string) domain.Task {
+	t.Helper()
+	task := w.verifying(t, id)
+	task, _, err := task.Settle(w.profile, w.passingReceipts(t, task), sampleAt)
+	require.NoError(t, err)
+	task, _, err = task.SendBack(task.Submitted().Commit().String(), []domain.LineComment{{Path: "a \"b\".go", Side: "new", Line: 2, Quote: "x", Text: "first\nsecond"}}, sampleAt)
+	require.NoError(t, err)
+	return task
+}
+
 func (w workFixture) passingReceipts(t *testing.T, task domain.Task) []domain.Receipt {
 	t.Helper()
 	var receipts []domain.Receipt
@@ -332,7 +342,7 @@ func tasksRoundTrip(t *testing.T, newStore StoreFactory) {
 	require.NoError(t, err)
 	labelledActive, _, err = labelledActive.Start("erlich", sampleRunID, domain.NewPin([]domain.RootCommit{{Root: w.project.Home().ID(), Commit: base}}), sampleAt)
 	require.NoError(t, err)
-	for _, task := range []domain.Task{w.task(t, taskOne), labelled, labelledActive, w.active(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a04"), w.verifying(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a05"), w.done(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a06"), blocked, frozen} {
+	for _, task := range []domain.Task{w.task(t, taskOne), labelled, labelledActive, w.active(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a04"), w.verifying(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a05"), w.done(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a06"), w.sentBack(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a08"), blocked, frozen} {
 		require.NoError(t, s.SaveTask(t.Context(), task))
 
 		got, err := s.GetTask(t.Context(), task.ID())
