@@ -37,6 +37,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/appearance"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/cliupdate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
@@ -100,6 +101,7 @@ type Store interface {
 	progress.Repository
 	confirmations.Repository
 	snooze.Store
+	chatsearch.Store
 	settings.Log
 }
 
@@ -182,6 +184,7 @@ type Bridges struct {
 	Finished      *finished.Tracker
 	Push          *push.Service
 	Snoozes       *snooze.Service
+	Search        *chatsearch.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       *recheck.Service
@@ -513,6 +516,7 @@ func (w *wiring) thread() error {
 	b.Integrate.WithPublisher(researchPublisher{git: b.Git, projects: store, records: b.Records, histories: store, now: b.Environment.Now})
 	b.Work.WithInputs(researchInputs{records: b.Records, histories: store, runs: b.Run})
 	clock := w.standupClock()
+	b.Search = chatsearch.New(store)
 	b.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return b.allNeeds(ctx) }, slot, clock.Now).WithLogger(w.logger)
 	b.lede = newHostLede(b.Run, store, b.Workspaces, b.Environment, b.Settings.Live, w.logger)
 	b.Standup = standup.New(standup.Sources{Goals: b.Goal, Tasks: b.Task, Runs: b.Run, Roster: b.Roster, Personas: store, Reasons: b.Schedule, Histories: store}, b.Records, clock).WithLogger(w.logger).WithKnowledge(knowledgeTally{b.Knowledge})
@@ -599,7 +603,7 @@ func (b *Bridges) reconsiderGoal(logger *slog.Logger) func(ctx context.Context, 
 
 func (b *Bridges) HTTPOptions(ui fs.FS, token string, logger *slog.Logger) httpapi.Options {
 	return httpapi.Options{
-		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Skills: b.Skills, Confirmations: b.Confirmations,
+		Roster: b.Roster, Run: b.Run, Task: b.Task, Work: b.Work, Land: b.Land, Goal: b.Goal, Integrate: b.Integrate, Schedule: b.Schedule, Room: b.Room, AlwaysBlue: b.AlwaysBlue, NotifyPrefs: b.NotifyPrefs, Appearance: b.Appearance, Phones: b.Phones, Pairing: b.Pairing, Weather: b.Weather, Update: b.Update, PullWatch: b.PullWatch, Finished: b.Finished, Push: b.Push, Snoozes: b.Snoozes, Search: b.Search, Skills: b.Skills, Confirmations: b.Confirmations,
 		Thread: b.Thread, Suggestions: b.Suggestion, Memory: b.Memory, Proposals: b.Proposals, Asks: b.Asks, Shares: b.Shares, Progress: b.Progress, Records: b.Records, Knowledge: b.Knowledge, Standup: b.Standup, Runtimes: b.runtimeSources(), Audit: b.Audit, FirstRun: b.FirstRun, Owner: b.Owner, Recheck: b.Recheck, Footprint: b.Footprint, Folders: b.Folders, City: b.City, Wrap: b.Wrap, Settings: b.Settings, Feed: b.Feed, Guard: b.Guard,
 		Uploads: b.Uploads, UI: ui, Token: token, Logger: logger,
 	}

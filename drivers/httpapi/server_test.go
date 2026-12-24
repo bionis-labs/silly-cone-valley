@@ -29,6 +29,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/drivers/sshfile"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
@@ -226,6 +227,7 @@ func startWithRecords(t *testing.T, setup recordsSetup) *harness {
 	var unfiltered func(context.Context) ([]domain.Need, error)
 	opts.Snoozes = snooze.New(store, func(ctx context.Context) ([]domain.Need, error) { return unfiltered(ctx) }, domain.StandupOff, clock.Now)
 	unfiltered = httpapi.UnfilteredNeedsOf(opts)
+	opts.Search = chatsearch.New(store)
 	go func() { done <- httpapi.Serve(ctx, ln, opts) }()
 	t.Cleanup(func() {
 		cancel()

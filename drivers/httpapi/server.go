@@ -16,6 +16,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/appearance"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/city"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
@@ -103,6 +104,7 @@ type Options struct {
 	Finished      *finished.Tracker
 	Push          *push.Service
 	Snoozes       *snooze.Service
+	Search        *chatsearch.Service
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       Rechecker
@@ -170,6 +172,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/snapshot/knowledge", s.authenticated(http.HandlerFunc(s.knowledgeSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/knowledge/{id...}", s.authenticated(http.HandlerFunc(s.knowledgeEntrySnapshot)))
 	mux.Handle("GET /api/v1/snapshot/knowledge-diff/{id...}", s.authenticated(http.HandlerFunc(s.knowledgeDiffSnapshot)))
+	mux.Handle("GET /api/v1/snapshot/chat-search", s.authenticated(http.HandlerFunc(s.chatSearchSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/thread/{id}", s.authenticated(http.HandlerFunc(s.threadSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/goals", s.authenticated(http.HandlerFunc(s.goalsSnapshot)))
 	mux.Handle("GET /api/v1/snapshot/goal/{id}", s.authenticated(http.HandlerFunc(s.goalSnapshot)))
