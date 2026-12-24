@@ -26,6 +26,7 @@ import { createMobileEntryEdit } from "./mobileentryedit.ts";
 import { createMobileKnowledge } from "./mobileknowledge.ts";
 import { createMobileRun } from "./mobilerun.ts";
 import { createMobileRuns } from "./mobileruns.ts";
+import { createMobileSchedules } from "./mobileschedules.ts";
 import { createMobileSettings } from "./mobilesettings.ts";
 import { createMobileTalk } from "./mobiletalk.ts";
 import { createMobileTask } from "./mobiletask.ts";
@@ -93,6 +94,10 @@ const screens: Record<MobileScreen, ScreenBuilder> = {
   skills: followed((store) => createMobileSkills(store)),
   skillnew: followed((store) => createMobileSkillNew(store)),
   runs: followed((store) => createMobileRuns(store)),
+  schedules: (store) => {
+    const view = createMobileSchedules(store);
+    return { element: view.node, stop: view.stop };
+  },
   run: (store, _persona, _part, item) => {
     const view = createMobileRun(store, item ?? "");
     view.render();

@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import type { Thread, ThreadItem } from "../api.ts";
 import { routeHref } from "../mobilemodel.ts";
+import { decodeEvent } from "../events.ts";
 import { parseShare } from "../sharemodel.ts";
 import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
@@ -225,5 +226,25 @@ test("on the phone a picture arriving above the reading place moves the chat wit
   page.fake.sizeOf = (item) => ({ width: 0, height: item.getAttribute("data-shape") === null ? 30 : 250 });
   loadPictures(figure!);
   assert.equal(scroller.scrollTop, 520);
+  screen.stop();
+});
+
+test("a schedule card in the chat is read again on each schedule event, turns it off and links nowhere the phone cannot go", async () => {
+  const current = { id: "s1", name: "Error watch", every: 15, action: "tell", instructions: "Look.", on: true, made_by: "host", state: "waiting", failure: "", next_at: null, last_check_at: null, last_run_at: null, last_goal: "", readings: null };
+  const card = { seq: 2, at: null, run_id: "r1", message_id: "", text: "", kind: "schedule", goal: null, task: null, room: null, schedule: { id: "s1", name: "Error watch", change: "made", current } } as unknown as ThreadItem;
+  const { store, node, screen } = await open([card]);
+  store.capabilities = ["schedule.switch"];
+  screen.render();
+  const reads = () => page.calls.filter((call) => call.path.startsWith("/api/v1/snapshot/thread/")).length;
+  for (const [type, data] of [["schedule.saved", { schedule_id: "s1", name: "Error watch", by: "host" }], ["schedule.switched", { schedule_id: "s1", on: false }], ["schedule.removed", { schedule_id: "s1" }], ["schedule.fired", { schedule_id: "s1" }]] as const) {
+    const before = reads();
+    store.ingest(decodeEvent({ seq: 1, type, v: 1, at: "2026-12-24T10:00:00Z", data })!);
+    await page.settle();
+    assert.equal(reads(), before + 1, type);
+  }
+  assert.equal(node.find("a").filter((link) => link.getAttribute("href")!.startsWith("#/schedules")).length, 0);
+  node.find("button").find((button) => button.textContent === "Turn off")!.click();
+  await page.settle();
+  assert.deepEqual(page.commands().map((call) => JSON.parse(call.body)), [{ type: "schedule.switch", payload: { schedule_id: "s1", on: false } }]);
   screen.stop();
 });

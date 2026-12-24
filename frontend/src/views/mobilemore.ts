@@ -11,6 +11,7 @@ const places: { screen: MobileScreen; label: string }[] = [
   { screen: "brief", label: "Morning brief" },
   { screen: "projects", label: "Projects" },
   { screen: "runs", label: "Runs" },
+  { screen: "schedules", label: "Schedules" },
   { screen: "records", label: "Records" },
   { screen: "knowledge", label: "Knowledge" },
   { screen: "skills", label: "Skills" },

@@ -2,13 +2,14 @@ import { fetchSchedules, messageOf, removeSchedule, runSchedule, switchSchedule 
 import { announce, bdi, chip, h, keepFocus } from "../dom.ts";
 import { visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
+import { routeHref } from "../mobilemodel.ts";
 import { hrefOf } from "../router.ts";
 import { failureText, lastRunWords, matchWords, nextLabel, nextWords, repeatWords, stateChip, type Schedule, type ScheduleList } from "../schedulesmodel.ts";
 import { Latest } from "../snapshot.ts";
 import type { Store } from "../store.ts";
 import { pageHead } from "./pagehead.ts";
 import { factList, ruleFacts, whenLine } from "./schedulecard.ts";
-import { alertBox, pixelIcon, skeleton, toast } from "./ui.ts";
+import { alertBox, emptyState, pixelIcon, skeleton, toast } from "./ui.ts";
 
 const POLL_MS = 10000;
 const SOON_MS = 250;
@@ -54,12 +55,14 @@ export function watchSchedules(store: Store, apply: (list: ScheduleList) => void
   };
 }
 
-export function mountSchedules(host: HTMLElement, store: Store): () => void {
+export function mountSchedules(host: HTMLElement, store: Store, phoneTitle: HTMLElement | null = null): () => void {
+  const onPhone = phoneTitle !== null;
   const create = h("a", { class: "link-button primary", id: "schedule-new", href: hrefOf.scheduleNew }, "New schedule");
-  const head = pageHead({ title: "Schedules", actions: [create] });
+  const head = onPhone ? null : pageHead({ title: "Schedules", actions: [create] });
+  const title = phoneTitle ?? head!.title;
   const state = h("div", {});
   const list = h("ul", { class: "rows schedule-rows", "aria-label": "Schedules", hidden: true });
-  host.append(...head.nodes, state, list);
+  host.append(...(head?.nodes ?? []), state, list);
 
   let data: ScheduleList | null = null;
   let loadProblem = "";
@@ -106,7 +109,7 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
         void act(id, async () => {
           await removeSchedule(id);
           removing = "";
-          head.title.focus({ preventScroll: true });
+          title.focus({ preventScroll: true });
         }, `Removed ${name}.`),
       );
       return h(
@@ -124,7 +127,7 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
         runKeys.done();
       }, `Ran ${name}.`),
     );
-    const edit = h("a", { class: "link-button quiet", id: `schedule-edit-${id}`, href: hrefOf.schedule(id), "aria-label": `Edit ${name}` }, "Edit");
+    const edit = onPhone ? null : h("a", { class: "link-button quiet", id: `schedule-edit-${id}`, href: hrefOf.schedule(id), "aria-label": `Edit ${name}` }, "Edit");
     const remove = h("button", { type: "button", id: `schedule-remove-${id}`, class: "quiet schedule-remove", "aria-label": `Remove ${name}` }, "Remove");
     remove.addEventListener("click", () => {
       removing = id;
@@ -145,11 +148,11 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
       void act(id, () => switchSchedule(id, !schedule.on), "");
     });
     const problem = problems.get(id) ?? failureText(schedule.failure);
-    const last = schedule.last_goal ? h("a", { href: hrefOf.goal(schedule.last_goal), id: `schedule-goal-${id}` }, lastRunWords(schedule)) : lastRunWords(schedule);
+    const last = schedule.last_goal ? h("a", { href: onPhone ? routeHref("goal", schedule.last_goal) : hrefOf.goal(schedule.last_goal), id: `schedule-goal-${id}` }, lastRunWords(schedule)) : lastRunWords(schedule);
     return h(
       "li",
       { class: "schedule-row", "data-on": String(schedule.on) },
-      h("div", { class: "schedule-top" }, h("h2", { class: "schedule-name" }, h("a", { class: "row-title", id: `schedule-name-${id}`, href: hrefOf.schedule(id) }, bdi(visible(schedule.name)))), chip(state.label, state.tone), toggle),
+      h("div", { class: "schedule-top" }, h("h2", { class: "schedule-name" }, onPhone ? bdi(visible(schedule.name)) : h("a", { class: "row-title", id: `schedule-name-${id}`, href: hrefOf.schedule(id) }, bdi(visible(schedule.name)))), chip(state.label, state.tone), toggle),
       whenLine(schedule, (project) => store.projectNameOf(project)),
       schedule.path
         ? factList([
@@ -173,7 +176,7 @@ export function mountSchedules(host: HTMLElement, store: Store): () => void {
       data === null
         ? [loadProblem === "" ? skeleton(3, "Loading schedules") : alertBox("danger", "Schedules could not be loaded", loadProblem)]
         : schedules.length === 0
-          ? [h("div", { class: "empty-state empty-panel" }, pixelIcon("hourglass"), h("p", { class: "empty-title" }, "No schedules yet"), h("a", { class: "link-button primary", id: "schedule-new-empty", href: hrefOf.scheduleNew }, "New schedule"))]
+          ? [onPhone ? emptyState({ icon: "hourglass", title: "No schedules yet.", body: "Ask your host to make one, or make it on your computer." }) : h("div", { class: "empty-state empty-panel" }, pixelIcon("hourglass"), h("p", { class: "empty-title" }, "No schedules yet"), h("a", { class: "link-button primary", id: "schedule-new-empty", href: hrefOf.scheduleNew }, "New schedule"))]
           : [];
     create.hidden = data !== null && schedules.length === 0;
     keepFocus(state, () => state.replaceChildren(...nodes));
