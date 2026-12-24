@@ -45,7 +45,7 @@ func TestScheduleWalk_ErrorLinesStartAGoalAndTellTheHostAndAClearedFileMakesItRe
 		eventually.Until(t, func() bool {
 			clock.Advance(time.Minute)
 			return done()
-		}, time.Minute, 50*time.Millisecond, "the schedules settle, they are %v", state())
+		}, time.Minute, 2*time.Second, "the schedules settle, they are %v", state())
 	}
 	scheduled := func() []string {
 		goals, err := w.b.Goal.List(t.Context())
@@ -63,7 +63,15 @@ func TestScheduleWalk_ErrorLinesStartAGoalAndTellTheHostAndAClearedFileMakesItRe
 			return slices.ContainsFunc(r.owner, func(text string) bool { return strings.HasPrefix(text, "Scheduled: Tell me") })
 		})
 	})
-	require.Contains(t, scheduled()[0], `{"level":"error","msg":"boom"}`)
+	require.NotContains(t, scheduled()[0], "boom")
+	require.Contains(t, scheduled()[0], "Fix the errors.")
+	step(func() bool {
+		return slices.ContainsFunc(w.hostRecords(t), func(r hostRecord) bool {
+			return slices.ContainsFunc(r.owner, func(text string) bool {
+				return strings.Contains(text, `Goal, started by the schedule "Errors"`) && strings.Contains(text, `{"level":"error","msg":"boom"}`)
+			})
+		})
+	})
 
 	require.NoError(t, os.Remove(log))
 	step(func() bool {

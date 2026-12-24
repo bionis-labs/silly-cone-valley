@@ -214,6 +214,5 @@ func lineTime(doc jsonldb.Doc) (time.Time, bool) {
 }
 
 func sample(raw []byte) string {
-	text := []rune(strings.ToValidUTF8(string(raw), "\uFFFD"))
-	return string(text[:min(len(text), maxSampleRunes)])
+	return domain.ScheduleSample(string(raw), maxSampleRunes)
 }

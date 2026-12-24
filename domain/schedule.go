@@ -295,6 +295,16 @@ func (s Schedule) Reported() Schedule {
 	return s
 }
 
+func (s Schedule) Failing(reason string) Schedule {
+	s.progress.Failure = validText(reason)
+	return s
+}
+
+func (s Schedule) Undelivered(reason string) Schedule {
+	s.progress.Waiting, s.progress.Reported = "", true
+	return s.Failing(reason)
+}
+
 func (s Schedule) Wait(message string) Schedule {
 	if s.progress.Waiting == "" {
 		s.progress.Waiting = validText(message)

@@ -3,7 +3,6 @@ package goal
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
@@ -29,17 +28,21 @@ func (s *Service) HasProject(ctx context.Context, id domain.ProjectID) (bool, er
 	return err == nil, err
 }
 
-func (s *Service) OpenScheduled(ctx context.Context, schedule domain.ScheduleID, except domain.GoalID) (bool, error) {
+func (s *Service) UnfinishedScheduled(ctx context.Context, schedule domain.ScheduleID, except domain.GoalID) (int, error) {
 	board, err := s.store.Board(ctx)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
-	return slices.ContainsFunc(board.Goals, func(g domain.Goal) bool {
-		return g.Schedule() == schedule && g.ID() != except && !g.State().Terminal()
-	}), nil
+	unfinished := 0
+	for _, g := range board.Goals {
+		if g.Schedule() == schedule && g.ID() != except && !g.State().Terminal() {
+			unfinished++
+		}
+	}
+	return unfinished, nil
 }
 
-func (s *Service) SubmitScheduled(ctx context.Context, id domain.GoalID, projectID domain.ProjectID, brief string, schedule domain.ScheduleID) error {
+func (s *Service) SubmitScheduled(ctx context.Context, id domain.GoalID, projectID domain.ProjectID, brief, data string, schedule domain.ScheduleID) error {
 	if _, err := s.store.GetGoal(ctx, id); !errors.Is(err, domain.ErrNotFound) {
 		return err
 	}
@@ -51,6 +54,6 @@ func (s *Service) SubmitScheduled(ctx context.Context, id domain.GoalID, project
 	if err != nil {
 		return err
 	}
-	_, err = s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{}, origin{id: id, schedule: schedule})
+	_, err = s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{}, origin{id: id, schedule: schedule, logs: domain.CheckLogs(data)})
 	return err
 }

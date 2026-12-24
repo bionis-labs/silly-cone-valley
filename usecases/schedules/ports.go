@@ -26,8 +26,8 @@ type Files interface {
 
 type Goals interface {
 	HasProject(ctx context.Context, project domain.ProjectID) (bool, error)
-	OpenScheduled(ctx context.Context, schedule domain.ScheduleID, except domain.GoalID) (bool, error)
-	SubmitScheduled(ctx context.Context, id domain.GoalID, project domain.ProjectID, brief string, schedule domain.ScheduleID) error
+	UnfinishedScheduled(ctx context.Context, schedule domain.ScheduleID, except domain.GoalID) (int, error)
+	SubmitScheduled(ctx context.Context, id domain.GoalID, project domain.ProjectID, brief, data string, schedule domain.ScheduleID) error
 }
 
 type Host interface {
