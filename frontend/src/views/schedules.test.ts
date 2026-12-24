@@ -62,3 +62,46 @@ test("the switch and Run now send their commands for that schedule", async () =>
   ]);
   stop();
 });
+
+const gone = () => ({ status: 404, body: { error: { code: "not_found", message: "not found: schedule s1" } } });
+
+test("running a schedule removed elsewhere says so in words", async () => {
+  const { stop, button } = await open([schedule]);
+  page.answers["/api/v1/commands"] = gone;
+  button("Run now").click();
+  await page.settle();
+  assert.equal(page.region.textContent, "This schedule was removed.");
+  stop();
+});
+
+test("a failed refresh says the readings may be old, and clears when it works again", async () => {
+  const { host, stop } = await open([schedule]);
+  const works = page.answers["/api/v1/snapshot/schedules"]!;
+  page.answers["/api/v1/snapshot/schedules"] = () => ({ status: 500, body: { error: { code: "internal", message: "the database is busy" } } });
+  await page.refresh();
+  assert.ok(host.textContent.includes("Schedules could not be refreshed"));
+  assert.ok(host.textContent.includes("Morning brief"));
+  page.answers["/api/v1/snapshot/schedules"] = works;
+  await page.refresh();
+  assert.ok(!host.textContent.includes("Schedules could not be refreshed"));
+  stop();
+});
+
+test("trying a failed Run now again reuses its key even after another schedule ran in between", async () => {
+  const { host, stop, sent } = await open([schedule, { ...schedule, id: "s2", name: "Other" }]);
+  const run = (id: string) => host.byId(`schedule-run-${id}`)!.click();
+  const works = page.answers["/api/v1/commands"]!;
+  page.answers["/api/v1/commands"] = () => ({ status: 500, body: { error: { code: "internal", message: "lost" } } });
+  run("s1");
+  await page.settle();
+  page.answers["/api/v1/commands"] = works;
+  run("s2");
+  await page.settle();
+  run("s1");
+  await page.settle();
+  const keys = page.commands().map((call) => call.key);
+  assert.equal(sent().length, 3);
+  assert.equal(keys[2], keys[0]);
+  assert.notEqual(keys[1], keys[0]);
+  stop();
+});

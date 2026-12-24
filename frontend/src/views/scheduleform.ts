@@ -1,11 +1,11 @@
-import { ApiError, fetchSchedules, messageOf, previewSchedule, saveSchedule } from "../api.ts";
+import { ApiError, fetchSchedules, isGone, messageOf, previewSchedule, saveSchedule } from "../api.ts";
 import { announce, bdi, fillSelect, h, settleFocus, type Child } from "../dom.ts";
 import { tabTitle, visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
 import { guardLeaving } from "../leaveguard.ts";
 import { hrefOf } from "../router.ts";
 import {
-  definitionOf, draftOf, draftProblem, measureOptions, newRule, operatorOptions, previewOf, problemText, readingWords, readsField, readsWithin, repeatOptions, weekDays,
+  definitionOf, draftOf, draftProblem, measureOptions, newRule, operatorOptions, previewOf, problemText, readingWords, readsField, readsWithin, scheduleGoneText, repeatOptions, weekDays,
   type Problem, type RuleDraft, type ScheduleAction, type ScheduleDraft, type ScheduleMatch, type ScheduleMeasure, type ScheduleOperator, type ScheduleRepeat,
 } from "../schedulesmodel.ts";
 import type { Store } from "../store.ts";
@@ -113,7 +113,7 @@ function ruleRow(key: number, rule: RuleDraft, remove: (row: RuleRow) => void) {
       unit.hidden = chosen !== "silence";
     },
     draft: (): RuleDraft => ({
-      measure: measure.value as ScheduleMeasure, field: field.value, minus: minus.value, where: where.value, within: within.value, operator: operator.value as ScheduleOperator, number: number.value,
+      measure: measure.value as ScheduleMeasure, field: field.value, minus: minus.value, where: where.value, within: within.validity?.badInput ? "?" : within.value, operator: operator.value as ScheduleOperator, number: number.value,
     }),
   };
   drop.addEventListener("click", () => remove(row));
@@ -124,10 +124,15 @@ function ruleRow(key: number, rule: RuleDraft, remove: (row: RuleRow) => void) {
 
 type RuleRow = ReturnType<typeof ruleRow>;
 
-function scheduleForm(store: Store, id: string, start: ScheduleDraft, signalsFolder: string, saved: (name: string) => void) {
+type ScheduleFormEnv = { start: ScheduleDraft; signalsFolder: string; asOf: number; saved: (name: string) => void; reload: () => void };
+
+function scheduleForm(store: Store, id: string, { start, signalsFolder, asOf, saved, reload }: ScheduleFormEnv) {
   let made = 0;
   let checking = 0;
   let saving = false;
+  let left = false;
+  let closed = false;
+  let elsewhere = "";
   let watching = start.watch;
   let rows: RuleRow[] = [];
   const saveKey = onceKey();
@@ -201,14 +206,23 @@ function scheduleForm(store: Store, id: string, start: ScheduleDraft, signalsFol
   const discard = h("button", { type: "button", id: "schedule-discard", class: "danger" }, "Discard changes");
   const leave = h("div", { class: "actions", role: "group", "aria-labelledby": "schedule-leave", hidden: true }, h("p", { id: "schedule-leave", class: "schedule-ask" }, "Discard your changes?"), keep, discard);
 
-  const form = h(
-    "form",
-    { class: "schedule-form", novalidate: true, "aria-label": "Schedule" },
+  const changedText = h("span", {});
+  const reloadButton = h("button", { type: "button", id: "schedule-reload" }, "Reload");
+  const changed = h("p", { class: "banner schedule-changed", hidden: true }, changedText, reloadButton);
+  reloadButton.addEventListener("click", reload);
+  const fields = [
     nameSlot.node,
     h("div", { class: "schedule-group" }, cadence.node, atRow, everySlot.node),
     h("div", { class: "schedule-group" }, h("div", { class: "schedule-line" }, watchButton), watchBox),
     h("div", { class: "schedule-group" }, action.node, projectSlot.node),
     instructionsSlot.node,
+  ];
+
+  const form = h(
+    "form",
+    { class: "schedule-form", novalidate: true, "aria-label": "Schedule" },
+    ...fields,
+    changed,
     problem,
     actions,
     leave,
@@ -305,6 +319,26 @@ function scheduleForm(store: Store, id: string, start: ScheduleDraft, signalsFol
     announce(message);
   }
 
+  function showElsewhere() {
+    const text = elsewhere === "schedule.removed" ? scheduleGoneText : "This schedule was changed elsewhere. Saving keeps your version.";
+    if (elsewhere === "") return;
+    changedText.textContent = text;
+    changed.hidden = false;
+    announce(text);
+  }
+
+  function lock(on: boolean) {
+    saving = on;
+    for (const node of fields) node.inert = on;
+    if (on) {
+      save.setAttribute("aria-busy", "true");
+      save.setAttribute("aria-disabled", "true");
+    } else {
+      save.removeAttribute("aria-busy");
+      save.removeAttribute("aria-disabled");
+    }
+  }
+
   const refused = (error: unknown): Problem =>
     error instanceof ApiError && error.code === "invalid" ? { field: error.field ?? "", message: problemText(error.message) } : { field: "", message: messageOf(error) };
 
@@ -344,20 +378,24 @@ function scheduleForm(store: Store, id: string, start: ScheduleDraft, signalsFol
     if (local) return show(local);
     clearProblem();
     const definition = definitionOf(current);
-    saving = true;
-    save.setAttribute("aria-busy", "true");
-    save.setAttribute("aria-disabled", "true");
+    const sent = JSON.stringify(draft());
+    lock(true);
     try {
       await saveSchedule(id, definition, saveKey.for(JSON.stringify([id, definition])));
-      saveKey.done();
-      baseline = JSON.stringify(draft());
-      saved(definition.name);
     } catch (error) {
-      show(refused(error));
+      lock(false);
+      if (closed) return;
+      if (id !== "" && isGone(error)) elsewhere = "schedule.removed";
+      else show(refused(error));
+      showElsewhere();
+      return;
     }
-    saving = false;
-    save.removeAttribute("aria-busy");
-    save.removeAttribute("aria-disabled");
+    saveKey.done();
+    lock(false);
+    if (closed) return;
+    left = true;
+    baseline = sent;
+    saved(definition.name);
   }
 
   for (const rule of start.rules) addRow(rule);
@@ -365,6 +403,19 @@ function scheduleForm(store: Store, id: string, start: ScheduleDraft, signalsFol
   paintProjects();
   paint();
   let baseline = JSON.stringify(draft());
+
+  function refreshProjects() {
+    const before = project.value;
+    paintProjects();
+    const kept = JSON.parse(baseline) as ScheduleDraft;
+    if (project.value !== before && kept.project === before) baseline = JSON.stringify({ ...kept, project: project.value });
+  }
+
+  const stopEvents = store.onEvent((event) => {
+    if ((event.type !== "schedule.saved" && event.type !== "schedule.removed") || event.data.schedule_id !== id || event.seq <= asOf || left) return;
+    elsewhere = event.type;
+    if (!saving) showElsewhere();
+  });
 
   let heading = "";
   const removeGuard = guardLeaving((to) => {
@@ -431,9 +482,13 @@ function scheduleForm(store: Store, id: string, start: ScheduleDraft, signalsFol
 
   return {
     node: form,
-    paintProjects,
+    refreshProjects,
     showPathEnd,
-    close: removeGuard,
+    close() {
+      closed = true;
+      stopEvents();
+      removeGuard();
+    },
     focus: () => name.focus(),
   };
 }
@@ -462,9 +517,15 @@ export function mountScheduleForm(host: HTMLElement, store: Store, id: string): 
         head.title.replaceChildren(bdi(visible(schedule.name)));
         document.title = tabTitle(visible(schedule.name));
       }
-      form = scheduleForm(store, id, draftOf(schedule), list.signals_folder, (name) => {
-        toast(`Saved ${visible(name)}.`);
-        window.location.hash = hrefOf.schedules;
+      form = scheduleForm(store, id, {
+        start: draftOf(schedule),
+        signalsFolder: list.signals_folder,
+        asOf: list.as_of_seq,
+        saved: (name) => {
+          toast(`Saved ${visible(name)}.`);
+          window.location.hash = hrefOf.schedules;
+        },
+        reload,
       });
       body.replaceChildren(form.node);
       form.showPathEnd();
@@ -478,7 +539,14 @@ export function mountScheduleForm(host: HTMLElement, store: Store, id: string): 
     }
   }
 
-  const stopStore = store.subscribe(() => form?.paintProjects());
+  function reload() {
+    form?.close();
+    form = null;
+    body.replaceChildren(skeleton(4, "Loading the schedule"));
+    void load();
+  }
+
+  const stopStore = store.subscribe(() => form?.refreshProjects());
   void load();
   return () => {
     closed = true;

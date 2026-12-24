@@ -14,7 +14,7 @@ export function factList(facts: readonly (readonly [string, Child] | null)[], cl
 export function ruleFacts(schedule: Pick<Schedule, "rules" | "match" | "readings">): (readonly [string, Child])[] {
   return (schedule.rules ?? []).map((rule, i) => {
     const reading = schedule.readings?.rules[i];
-    const value = h("span", { "data-holds": reading?.holds ?? false }, readingWords(rule, reading));
+    const value = h("span", { "data-holds": String(reading?.holds ?? false) }, readingWords(rule, reading));
     return [ruleLabel(rule), value] as const;
   });
 }
@@ -37,7 +37,8 @@ export function scheduleCard(card: ScheduleCard, env: ScheduleCardEnv): HTMLElem
   const name = bdi(visible(card.name));
   const state = schedule === null ? { label: "Removed", tone: "idle" } : stateChip(schedule.state);
   const switchOn = env.switchOn;
-  const toggle = schedule !== null && switchOn !== null ? h("button", { type: "button", id: `schedule-switch-${card.id}`, "aria-disabled": env.busy ? "true" : undefined }, schedule.on ? "Turn off" : "Turn on") : null;
+  const turn = schedule?.on ? "Turn off" : "Turn on";
+  const toggle = schedule !== null && switchOn !== null ? h("button", { type: "button", id: `schedule-switch-${card.id}`, "aria-disabled": env.busy ? "true" : undefined, "aria-label": `${turn} ${visible(card.name)}` }, turn) : null;
   toggle?.addEventListener("click", () => {
     if (!env.busy) switchOn!(!schedule!.on);
   });
