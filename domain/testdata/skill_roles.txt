@@ -9,7 +9,7 @@ role	legal	document,research	LaFlamme
 role	growth	document,research	Russ
 role	devops	code,document	John
 role	ux	code,document,research	Monica
-platform	host	ask-the-owner,plan-for-the-floor,keep-what-the-next-one-needs,speak-in-the-room,scv-docs,share-with-the-owner
+platform	host	ask-the-owner,plan-for-the-floor,keep-what-the-next-one-needs,speak-in-the-room,scv-docs,share-with-the-owner,watch-and-schedule
 platform	architect	hand-in-your-work,ask-the-owner,keep-what-the-next-one-needs,speak-in-the-room,write-the-document,scv-docs,share-with-the-owner
 platform	pm	hand-in-your-work,ask-the-owner,plan-for-the-floor,research-with-sources,keep-what-the-next-one-needs,write-the-document,scv-docs,share-with-the-owner
 platform	builder	hand-in-your-work,ask-the-owner,keep-what-the-next-one-needs,speak-in-the-room,write-the-document,find-the-edge-cases,change-safely,scv-docs,share-with-the-owner
