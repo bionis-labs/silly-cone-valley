@@ -134,7 +134,7 @@ type scheduleRef struct {
 
 type scheduleSwitchPayload struct {
 	ScheduleID string `json:"schedule_id"`
-	On         bool   `json:"on"`
+	On         *bool  `json:"on"`
 }
 
 var scheduleCommands = map[string]commandSpec{
@@ -156,7 +156,10 @@ func (s *Server) saveSchedule(ctx context.Context, p savePayload) (any, error) {
 }
 
 func (s *Server) switchSchedule(ctx context.Context, p scheduleSwitchPayload) (any, error) {
-	return scheduleAnswer(s.opts.Schedules.Switch(ctx, p.ScheduleID, p.On))
+	if p.On == nil {
+		return nil, &domain.ValidationError{Field: "on", Reason: "on must be true or false"}
+	}
+	return scheduleAnswer(s.opts.Schedules.Switch(ctx, p.ScheduleID, *p.On))
 }
 
 func (s *Server) removeSchedule(ctx context.Context, p scheduleRef) (any, error) {

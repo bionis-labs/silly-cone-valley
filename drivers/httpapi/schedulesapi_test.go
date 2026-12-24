@@ -72,6 +72,7 @@ func TestSchedules_TheOwnerSavesSwitchesRunsAndRemovesOne(t *testing.T) {
 	require.Nil(t, saved.Readings)
 	ref := fmt.Sprintf(`{"schedule_id":%q}`, saved.ID)
 
+	require.Equal(t, http.StatusBadRequest, h.command(t, "switch-0", `{"type":"schedule.switch","payload":`+ref+`}`).StatusCode)
 	off := h.command(t, "switch-1", fmt.Sprintf(`{"type":"schedule.switch","payload":{"schedule_id":%q,"on":false}}`, saved.ID))
 	require.Equal(t, "off", decode[commandResult[scheduleShape]](t, off).Result.State)
 

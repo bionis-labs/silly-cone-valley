@@ -65,22 +65,47 @@ func (h *Host) lookPath(name string) (string, error) {
 	return "", exec.ErrNotFound
 }
 
+type tail struct {
+	most int
+	kept []byte
+}
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.kept = append(t.kept, p...)
+	if t.most > 0 && len(t.kept) > 2*t.most {
+		t.kept = append(t.kept[:0], t.last()...)
+	}
+	return len(p), nil
+}
+
+func (t *tail) last() []byte {
+	if t.most == 0 {
+		return t.kept
+	}
+	return t.kept[max(0, len(t.kept)-t.most):]
+}
+
 type result struct {
 	stdout string
 	stderr string
 }
 
 func (h *Host) command(ctx context.Context, dir, binary, stdin string, args ...string) (result, error) {
+	return h.run(ctx, 0, dir, binary, stdin, args...)
+}
+
+func (h *Host) run(ctx context.Context, keep int, dir, binary, stdin string, args ...string) (result, error) {
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir = dir
 	cmd.Env = append(slices.Clone(h.env), "GIT_TERMINAL_PROMPT=0", "GH_PROMPT_DISABLED=1", "NO_COLOR=1", "LC_ALL=C")
-	var stdout, stderr bytes.Buffer
+	stdout := tail{most: keep}
+	var stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
 	err := cmd.Run()
-	out := result{stdout: strings.TrimSpace(stdout.String()), stderr: strings.TrimSpace(stderr.String())}
+	out := result{stdout: strings.TrimSpace(string(stdout.last())), stderr: strings.TrimSpace(stderr.String())}
 	if err != nil {
 		return out, commandError{text: redacted(fmt.Sprintf("%s %s: %v: %s", path.Base(binary), strings.Join(withoutCredentials(args), " "), err, out.stderr)), err: err}
 	}

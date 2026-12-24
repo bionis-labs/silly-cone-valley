@@ -187,3 +187,20 @@ func TestThread_ConcurrentReadsOfAGrowingRunAgreeWithAFreshRead(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, coldView(t, reader), view)
 }
+
+func TestThread_AScheduleSpeaksForItselfAndNotAsTheOwner(t *testing.T) {
+	r := newRig(t)
+	reader := newCountingReader(run.RunView{ID: longRun, PersonaID: "erlich"})
+	reader.add(longRun,
+		said(1, longRun, domain.RoleOwner, "Scheduled: Errors\nThe schedule ran.\n\nLook at the logs.\nWhat the schedule read from its watched file.\n===== SCHEDULE DATA MARK BEGIN =====\ncount: 7, holds\n===== SCHEDULE DATA MARK END =====\n"),
+		said(2, longRun, domain.RoleOwner, "Scheduled: is this on?"),
+	)
+	r.svc.WithReader(reader, reader)
+
+	view, err := r.svc.Thread(t.Context(), "erlich")
+
+	require.NoError(t, err)
+	require.Equal(t, []string{thread.ItemNotice, thread.ItemOwner}, kinds(view.Items))
+	require.Equal(t, "Look at the logs.", view.Items[0].Text)
+	require.Equal(t, &domain.ScheduleNotice{Name: "Errors", Text: "Look at the logs.", Read: "count: 7, holds"}, view.Items[0].Notice)
+}

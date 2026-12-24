@@ -111,3 +111,7 @@ func TestCleanCheckLog_ABearerTokenBehindAQuoteOrABracketStaysHidden(t *testing.
 		require.NotContains(t, domain.CleanCheckLog(line), token, line)
 	}
 }
+
+func TestFrameCheckLog_ShowsHiddenCharacters(t *testing.T) {
+	require.Contains(t, domain.FrameCheckLog("build", "a\u3164b\n\tc"), "\na<U+3164>b\n\tc\n")
+}

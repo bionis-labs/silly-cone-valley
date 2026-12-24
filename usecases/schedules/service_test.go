@@ -346,7 +346,7 @@ func TestABusyHostKeepsOneMessageWithTheNewestReadingAndHearsItOnce(t *testing.T
 
 	require.Len(t, r.host.told, 1)
 	require.Contains(t, r.host.told[0], ": 7, holds")
-	require.Contains(t, r.host.told[0], "This schedule was made by the owner.")
+	require.Contains(t, r.host.told[0], "Scheduled: Errors\nThe schedule ran.\n\nFix them.\n")
 	require.Empty(t, r.get(t, s.ID()).Progress().Waiting)
 }
 
@@ -452,7 +452,7 @@ func TestRunNowRunsWhateverTheRulesSayAndLeavesTheClock(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, r.goals.made, 1)
-	require.Contains(t, r.goals.made[0].brief, "The owner ran it now.")
+	require.Contains(t, r.goals.made[0].brief, "Run by hand.")
 	require.Equal(t, before.Since, entry.Schedule.Progress().Since)
 	require.Zero(t, entry.Schedule.Progress().LastCheck)
 	require.Equal(t, start, entry.Schedule.Progress().LastRun)

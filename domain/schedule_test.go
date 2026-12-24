@@ -128,3 +128,15 @@ func TestCheckScheduleCount_RefusesTheFiftyFirst(t *testing.T) {
 	require.NoError(t, domain.CheckScheduleCount(49))
 	require.ErrorIs(t, domain.CheckScheduleCount(50), domain.ErrConflict)
 }
+
+func TestSchedule_IsMadeByWhoeverWroteItsWordsLast(t *testing.T) {
+	first, err := domain.ParseSchedule(domain.ScheduleInput{Name: "x", Every: 5, Action: "tell", Instructions: "one"})
+	require.NoError(t, err)
+	second, err := domain.ParseSchedule(domain.ScheduleInput{Name: "x", Every: 5, Action: "tell", Instructions: "two"})
+	require.NoError(t, err)
+	made, _ := domain.NewSchedule("7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a01", first, domain.ScheduleByOwner, time.Unix(0, 0))
+
+	edited, _ := made.Edit(second, domain.ScheduleByHost, time.Unix(1, 0))
+
+	require.Equal(t, domain.ScheduleByHost, edited.MadeBy())
+}

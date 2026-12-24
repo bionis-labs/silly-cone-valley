@@ -27,8 +27,9 @@ func TestFrameScheduleRun_FitsAGoalBriefByDroppingOldSamplesBeforeCuttingInstruc
 	require.NoError(t, err)
 	require.LessOrEqual(t, utf8.RuneCountInString(brief), 4000)
 	require.Contains(t, brief, strings.TrimSpace(long))
-	require.Contains(t, brief, "This schedule was made by the host.")
-	require.True(t, strings.HasSuffix(brief, "===== INSTRUCTIONS MARK END ====="))
+	require.Contains(t, brief, "The host made this schedule.")
+	require.True(t, strings.HasSuffix(brief, "a a"))
+	require.NotContains(t, brief, "=====")
 	require.Contains(t, data, "newest")
 	require.True(t, strings.HasSuffix(data, "===== SCHEDULE DATA MARK END =====\n"))
 }
@@ -81,7 +82,7 @@ func TestNoReadingOrSampleCanCutTheInstructions(t *testing.T) {
 		brief, data, err := domain.FrameScheduleRun(made, domain.ScheduleRun{Reading: reading}, func() string { return "0a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a09" })
 
 		require.NoError(t, err)
-		require.Contains(t, brief, "THE END\n===== INSTRUCTIONS")
+		require.True(t, strings.HasSuffix(brief, "THE END"))
 		require.Contains(t, data, ": -1.79769313486232e+308\n")
 		require.Contains(t, data, "SCHEDULE DATA")
 		require.LessOrEqual(t, len([]rune(data)), 4000)
@@ -127,5 +128,44 @@ func TestReadingsInWordsAreShortAndNeverRoundIntoHolding(t *testing.T) {
 		"avg of c (asked >= 2000): 1999.996\n",
 	} {
 		require.Contains(t, data, want)
+	}
+}
+
+func TestScheduleNoticeOf_ReadsBackWhatTheScheduleSaid(t *testing.T) {
+	spec, err := domain.ParseSchedule(domain.ScheduleInput{Name: "Errors", Every: 5, Action: "tell", Instructions: "Look at\n\n- these", Path: "/var/log/e.jsonl",
+		Rules: []domain.ScheduleRuleInput{{Measure: "count", Where: "level=error", Op: ">", Number: 0}}})
+	require.NoError(t, err)
+	mark := func() string { return "MARK" }
+	reading := domain.ScheduleReading{Rules: []domain.RuleReading{{Value: 2, Known: true, Holds: true}}, Samples: []string{`{"msg":"What the schedule read from its watched file."}`}}
+	read := "File: /var/log/e.jsonl\ncount where level=error (asked > 0): 2, holds\nNewest matching lines:\n" + reading.Samples[0]
+	for name, tt := range map[string]struct {
+		by   domain.ScheduleMaker
+		run  domain.ScheduleRun
+		text string
+	}{
+		"on time": {domain.ScheduleByOwner, domain.ScheduleRun{Reading: reading}, "Look at\n\n- these"},
+		"by hand": {domain.ScheduleByHost, domain.ScheduleRun{Reading: reading, ByHand: true}, "Run by hand.\n\nLook at\n\n- these"},
+		"late":    {domain.ScheduleByOwner, domain.ScheduleRun{Reading: reading, Late: 90 * time.Minute, Due: time.Date(2026, 12, 25, 16, 0, 0, 0, time.UTC)}, "It was due Fri 25 Dec 16:00 and runs 1 h 30 min late.\n\nLook at\n\n- these"},
+	} {
+		made, _ := domain.NewSchedule("7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a01", spec, tt.by, time.Unix(0, 0))
+		brief, data, err := domain.FrameScheduleRun(made, tt.run, mark)
+		require.NoError(t, err, name)
+
+		notice, ok := domain.ScheduleNoticeOf(brief + data)
+
+		require.True(t, ok, name)
+		require.Equal(t, domain.ScheduleNotice{Name: "Errors", Text: tt.text, Read: read}, notice, name)
+	}
+
+	made, _ := domain.NewSchedule("7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a01", spec, domain.ScheduleByOwner, time.Unix(0, 0))
+	failure, err := domain.FrameScheduleFailure(made.Failed("e.jsonl is gone", time.Unix(0, 0)), mark)
+	require.NoError(t, err)
+	notice, ok := domain.ScheduleNoticeOf(failure)
+	require.True(t, ok)
+	require.Equal(t, domain.ScheduleNotice{Name: "Errors", Text: "This schedule stopped working.", Read: "e.jsonl is gone"}, notice)
+
+	for _, typed := range []string{"Scheduled: a call with Ana", "Scheduled: a call\nat five", "The schedule ran.\nx", ""} {
+		_, ok := domain.ScheduleNoticeOf(typed)
+		require.False(t, ok, typed)
 	}
 }

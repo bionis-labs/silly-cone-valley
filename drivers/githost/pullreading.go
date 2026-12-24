@@ -83,6 +83,8 @@ func (h *Host) PullRequestChecks(ctx context.Context, address string) ([]domain.
 	return reading.Checks, nil
 }
 
+const checkLogTail = 1 << 20
+
 func (h *Host) readCheckLogs(ctx context.Context, ref domain.PullRef, checks []domain.PullCheck) {
 	read := 0
 	for i, c := range checks {
@@ -91,7 +93,7 @@ func (h *Host) readCheckLogs(ctx context.Context, ref domain.PullRef, checks []d
 			continue
 		}
 		read++
-		out, err := h.gh(ctx, askTimeout, "run", "view", "--job", job[2], "--repo", ref.Repo, "--log-failed")
+		out, err := h.ghKeeping(ctx, askTimeout, checkLogTail, "", "run", "view", "--job", job[2], "--repo", ref.Repo, "--log-failed")
 		if err == nil {
 			checks[i].Log = domain.CleanCheckLog(out.stdout)
 		}
