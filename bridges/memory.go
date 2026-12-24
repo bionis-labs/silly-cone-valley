@@ -45,6 +45,8 @@ func (a personaAgent) MayAmendGoals(ctx context.Context) bool {
 	return a.suggestions.IsHost(ctx, a.persona)
 }
 
+func (a personaAgent) Identity() (domain.PersonaID, domain.RunID) { return a.persona, a.run }
+
 func (a personaAgent) NotesEnabled(ctx context.Context) bool {
 	return a.memory.NotesEnabled(ctx, a.persona)
 }

@@ -15,6 +15,7 @@ var turns = map[string]func(f *fake, text string){
 	"askdemo":          func(f *fake, _ string) { f.askTurn() },
 	"askfree":          func(f *fake, _ string) { f.askAndGoOnTurn() },
 	"share":            func(f *fake, _ string) { f.shareTurn() },
+	"schedule":         func(f *fake, _ string) { f.scheduleTurn() },
 	"sharedemo":        func(f *fake, _ string) { f.shareDemoTurn() },
 	"sharepair":        func(f *fake, _ string) { f.sharePairTurn() },
 	"interrupt":        func(f *fake, _ string) { f.interruptibleTurn() },

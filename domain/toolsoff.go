@@ -52,6 +52,9 @@ func SessionToolsGuidance(gateway []string) string {
 	off := "Claude Code's " + strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1] + " are off in this app." +
 		" There is no plan mode: when you plan before you build, do it in your reply and go on." +
 		" The app schedules work itself and gives you your worktree."
+	if slices.Contains(gateway, GatewayToolPrefix+"schedule_save") {
+		off += " When the owner wants something done later, again and again, or when a file shows something, make it with " + GatewayToolPrefix + "schedule_save; the watch-and-schedule skill says how."
+	}
 	if asks := AskGuidance(gateway); asks != "" {
 		return asks + " " + off
 	}

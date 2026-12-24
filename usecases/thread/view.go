@@ -18,6 +18,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/review"
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
+	"github.com/bionis-labs/silly-cone-valley/usecases/schedules"
 	"github.com/bionis-labs/silly-cone-valley/usecases/standup"
 	"github.com/bionis-labs/silly-cone-valley/usecases/work"
 )
@@ -98,21 +99,36 @@ type Shares interface {
 	Cards(ctx context.Context, persona domain.PersonaID) ([]ShareCard, error)
 }
 
+type ScheduleNotes interface {
+	NoteSchedule(ctx context.Context, note domain.ScheduleNote) error
+	ScheduleNotes(ctx context.Context, persona domain.PersonaID) ([]domain.ScheduleCard, error)
+}
+
+type ScheduleCard struct {
+	domain.ScheduleCard
+	Current *schedules.Entry
+}
+
+type Schedules interface {
+	Cards(ctx context.Context, persona domain.PersonaID) ([]ScheduleCard, error)
+}
+
 const (
 	RoomParty     = "party"
 	RoomModerator = "moderator"
 )
 
 const (
-	ItemRoom    = "room"
-	ItemAsk     = "ask"
-	ItemShare   = "share"
-	ItemTask    = "task"
-	ItemOwner   = "owner"
-	ItemPersona = "persona"
-	ItemGoal    = "goal"
-	ItemQueued  = "queued"
-	ItemCompact = "compaction"
+	ItemRoom     = "room"
+	ItemAsk      = "ask"
+	ItemShare    = "share"
+	ItemSchedule = "schedule"
+	ItemTask     = "task"
+	ItemOwner    = "owner"
+	ItemPersona  = "persona"
+	ItemGoal     = "goal"
+	ItemQueued   = "queued"
+	ItemCompact  = "compaction"
 )
 
 type Item struct {
@@ -127,6 +143,7 @@ type Item struct {
 	Room      *RoomCard
 	Ask       *AskCard
 	Share     *ShareCard
+	Schedule  *ScheduleCard
 }
 
 type Suggestion struct {
@@ -217,6 +234,11 @@ func (s *Service) WithShares(shares Shares) *Service {
 }
 
 var taskRoles = append(domain.WorkingRoles(), domain.RoleReviewer)
+
+func (s *Service) WithSchedules(schedules Schedules) *Service {
+	s.schedules = schedules
+	return s
+}
 
 func (s *Service) Thread(ctx context.Context, personaID string) (View, error) {
 	return s.ThreadPage(ctx, personaID, Page{})
@@ -322,6 +344,17 @@ func (s *Service) cardsOf(ctx context.Context, persona domain.Persona, window me
 		for _, c := range found {
 			if cards(c.Seq) {
 				items = append(items, Item{Kind: ItemShare, Seq: c.Seq, At: c.Share.CreatedAt(), Run: c.Share.Origin().Run.String(), Share: &c})
+			}
+		}
+	}
+	if s.schedules != nil {
+		found, err := s.schedules.Cards(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range found {
+			if cards(c.Seq) {
+				items = append(items, Item{Kind: ItemSchedule, Seq: c.Seq, At: c.At, Run: c.Run.String(), Schedule: &c})
 			}
 		}
 	}

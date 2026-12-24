@@ -15,34 +15,35 @@ import (
 const subscriberBuffer = 64
 
 type Store struct {
-	mu           sync.Mutex
-	personas     map[domain.PersonaID]domain.Persona
-	order        []domain.PersonaID
-	events       []domain.Event
-	chain        []chainLink
-	runs         map[domain.RunID]domain.Run
-	runOrder     []domain.RunID
-	work         workState
-	subs         map[*subscriber]struct{}
-	ledger       map[string]idempotency.Entry
-	firstRun     domain.FirstRun
-	owner        domain.Owner
-	snoozes      domain.Snoozes
-	schedules    []domain.Schedule
-	rooms        map[domain.RoomID]domain.Room
-	roomList     []domain.RoomID
-	proposals    map[domain.ProposalID]domain.NoteProposal
-	proposalList []domain.ProposalID
-	asks         map[domain.AskID]domain.Ask
-	askList      []domain.AskID
-	askSeq       map[domain.AskID]uint64
-	handedSeq    map[domain.AskID]uint64
-	shares       map[domain.ShareID]domain.Share
-	shareList    []domain.ShareID
-	shareSeq     map[domain.ShareID]uint64
-	progress     progressState
-	confirms     []domain.Confirmation
-	confirmKeys  map[string]domain.ConfirmationID
+	mu            sync.Mutex
+	personas      map[domain.PersonaID]domain.Persona
+	order         []domain.PersonaID
+	events        []domain.Event
+	chain         []chainLink
+	runs          map[domain.RunID]domain.Run
+	runOrder      []domain.RunID
+	work          workState
+	subs          map[*subscriber]struct{}
+	ledger        map[string]idempotency.Entry
+	firstRun      domain.FirstRun
+	owner         domain.Owner
+	snoozes       domain.Snoozes
+	schedules     []domain.Schedule
+	scheduleNotes []domain.ScheduleCard
+	rooms         map[domain.RoomID]domain.Room
+	roomList      []domain.RoomID
+	proposals     map[domain.ProposalID]domain.NoteProposal
+	proposalList  []domain.ProposalID
+	asks          map[domain.AskID]domain.Ask
+	askList       []domain.AskID
+	askSeq        map[domain.AskID]uint64
+	handedSeq     map[domain.AskID]uint64
+	shares        map[domain.ShareID]domain.Share
+	shareList     []domain.ShareID
+	shareSeq      map[domain.ShareID]uint64
+	progress      progressState
+	confirms      []domain.Confirmation
+	confirmKeys   map[string]domain.ConfirmationID
 }
 
 type subscriber struct {

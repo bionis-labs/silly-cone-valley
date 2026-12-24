@@ -36,6 +36,25 @@ type threadItemDTO struct {
 	Room      *roomCardDTO `json:"room"`
 	Ask       *askCardDTO  `json:"ask"`
 	Share     *shareDTO    `json:"share"`
+
+	Schedule *scheduleCardDTO `json:"schedule,omitzero"`
+}
+
+type scheduleCardDTO struct {
+	ID      string       `json:"id"`
+	Name    string       `json:"name"`
+	Change  string       `json:"change"`
+	Was     string       `json:"was,omitempty"`
+	Current *scheduleDTO `json:"current"`
+}
+
+func scheduleCardDTOOf(card thread.ScheduleCard) *scheduleCardDTO {
+	dto := &scheduleCardDTO{ID: card.ScheduleID.String(), Name: card.Name, Change: string(card.Change), Was: card.Was}
+	if card.Current != nil {
+		dto.Current = new(scheduleDTOOf(*card.Current))
+		dto.Name = dto.Current.Name
+	}
+	return dto
 }
 
 type askCardDTO struct {
@@ -170,6 +189,9 @@ func toThreadResponse(v thread.View) threadResponse {
 		if item.Share != nil {
 			card := shareDTOOf(item.Share.Share)
 			dto.Share = &card
+		}
+		if item.Schedule != nil {
+			dto.Schedule = scheduleCardDTOOf(*item.Schedule)
 		}
 		out.Items = append(out.Items, dto)
 	}
