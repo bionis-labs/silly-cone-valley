@@ -10,6 +10,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
 	"github.com/bionis-labs/silly-cone-valley/usecases/audit"
+	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
 	"github.com/bionis-labs/silly-cone-valley/usecases/confirmations"
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
 	"github.com/bionis-labs/silly-cone-valley/usecases/firstrun"
@@ -41,6 +42,7 @@ type Store interface {
 	progress.Repository
 	confirmations.Repository
 	snooze.Store
+	chatsearch.Store
 	AppendSettingsChanged(ctx context.Context, change domain.SettingsChanged) error
 	Save(ctx context.Context, persona domain.Persona, events ...domain.Event) error
 }
@@ -74,6 +76,7 @@ func Run(t *testing.T, newStore StoreFactory) {
 	t.Run("event log", func(t *testing.T) { EventLog(t, newStore) })
 	t.Run("ledger", func(t *testing.T) { Ledger(t, newStore) })
 	t.Run("runs", func(t *testing.T) { Runs(t, newStore) })
+	t.Run("chat search", func(t *testing.T) { ChatSearch(t, newStore) })
 	t.Run("work", func(t *testing.T) { Work(t, newStore) })
 	t.Run("goals", func(t *testing.T) { Goals(t, newStore) })
 	t.Run("first run", func(t *testing.T) { FirstRun(t, newStore) })
