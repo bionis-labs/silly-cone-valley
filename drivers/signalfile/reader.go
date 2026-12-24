@@ -1,6 +1,7 @@
 package signalfile
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"errors"
@@ -41,7 +42,7 @@ func (r *Reader) Prepare() error {
 	if err != nil {
 		return fmt.Errorf("signalfile: write the readme: %w", err)
 	}
-	_, err = file.Write(readme)
+	_, err = file.Write(bytes.ReplaceAll(readme, []byte("{signals}"), []byte(r.signals)))
 	return errors.Join(err, file.Close())
 }
 
@@ -49,16 +50,16 @@ func (r *Reader) Measure(ctx context.Context, path string, rules []domain.Schedu
 	if err := ctx.Err(); err != nil {
 		return domain.ScheduleReading{}, err
 	}
-	content, written, err := tail(path)
+	source, err := tail(path)
 	if err != nil {
 		return domain.ScheduleReading{}, err
 	}
-	copied, err := r.copy(content)
+	copied, err := r.copy(source.content)
 	if err != nil {
 		return domain.ScheduleReading{}, fmt.Errorf("signalfile: copy: %w", err)
 	}
 	defer os.Remove(copied)
-	return measure(ctx, copied, rules, written, now)
+	return measure(ctx, copied, rules, source, now)
 }
 
 func (r *Reader) copy(content []byte) (string, error) {

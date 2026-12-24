@@ -138,7 +138,7 @@ func TestMeasure_RefusesWithinWhenNoMatchingLineHasATime(t *testing.T) {
 	_, err := f.reader.Measure(t.Context(), file, []domain.ScheduleRule{count("", 0), count("n>0", time.Minute)}, now)
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	require.EqualError(t, err, "rules[1].within: the lines have no time, so the last minutes cannot be told apart; add a time field to each line or remove within")
+	require.EqualError(t, err, "rules[1].within: the matching lines have no time that can be read; write it like 2026-12-24T09:30:00Z, or remove within")
 
 	got := f.measure(t, file, count("n=9", time.Minute), count("", 10*time.Minute))
 
@@ -154,7 +154,7 @@ func TestMeasure_RefusesSilenceOfFilteredLinesWithoutATime(t *testing.T) {
 	_, err := f.reader.Measure(t.Context(), file, []domain.ScheduleRule{backup}, now)
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	require.EqualError(t, err, "rules[0].measure: the matching lines have no time, so their silence cannot be told from the last write; add a time field to each line or remove where")
+	require.EqualError(t, err, "rules[0].measure: the matching lines have no time that can be read; write it like 2026-12-24T09:30:00Z, or remove where")
 }
 
 func TestMeasure_SilenceIsTheSecondsSinceTheNewestMatchingLine(t *testing.T) {
@@ -213,7 +213,11 @@ func TestMeasure_SamplesAreTheNewestMatchingLinesCut(t *testing.T) {
 
 	got := f.measure(t, file, count("level=error", 0), count("level=warn", 0))
 
-	require.Equal(t, []string{lines[3], lines[4], lines[5], string([]rune(long)[:300]), lines[8]}, got.Samples)
+	require.Equal(t, []string{lines[2], lines[3], lines[4], lines[5], string([]rune(long)[:300])}, got.Samples)
+
+	got = f.measure(t, file, count("level=warn", 0), count("level=info", 0))
+
+	require.Empty(t, got.Samples)
 }
 
 func TestMeasure_ReadsOnlyTheLastFiveMegabytesFromALineStart(t *testing.T) {
@@ -312,7 +316,7 @@ func TestPrepare_WritesTheReadmeOnceAndRemovesLeftoverCopies(t *testing.T) {
 	readme := filepath.Join(f.signals, "README.md")
 	written, err := os.ReadFile(readme)
 	require.NoError(t, err)
-	for _, want := range []string{">> errors.jsonl", `{"time":"%s",`, "`time` on every line", "RFC 3339", ": > errors.jsonl"} {
+	for _, want := range []string{`>> "` + f.signals + `/errors.jsonl"`, `: > "` + f.signals + `/errors.jsonl"`, `{"time":"%s",`, "`time` on every line", "newline", "heartbeat", "has a dot"} {
 		require.Contains(t, string(written), want)
 	}
 	require.NoError(t, os.WriteFile(readme, []byte("mine"), 0o600))
@@ -325,4 +329,104 @@ func TestPrepare_WritesTheReadmeOnceAndRemovesLeftoverCopies(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "mine", string(kept))
 	require.NoDirExists(t, f.copies)
+}
+
+func TestMeasure_FindsTextHoweverItsWriterEscapedIt(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t,
+		`{"msg":"conexi\u00f3n ca\u00edda"}`,
+		`{"msg":"a\u003cb \u0026 c\u003e"}`,
+		`{"msg":"GET \/api\/v1 failed"}`,
+	)
+	for _, where := range []string{
+		`msg="conexión caída"`, `msg^=conexión`, `msg~=caída`, `msg=~ión`,
+		`msg="a<b & c>"`, `msg^=a<b`, `msg~=&`, `msg=~"<b & c>"`,
+		`msg="GET /api/v1 failed"`, `msg^="GET /api"`, `msg~=/api/v1`, `msg=~/v1`,
+		`msg~=caída |= msg~=/api msg~=v1 msg~=conexión`,
+	} {
+		require.Equal(t, 1, int(f.measure(t, file, count(where, 0)).Rules[0].Value), where)
+	}
+}
+
+func TestMeasure_ALineThatIsNotOneWholeObjectIsSkipped(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t,
+		`{"level":"error"}{"level":"error"}`,
+		`{"level":"error"} garbage`,
+		`null`,
+		`  {"level":"error"}  `,
+	)
+
+	got := f.measure(t, file, count("", 0), count("level=error", 0))
+
+	require.Equal(t, []domain.RuleReading{known(1, false), known(1, false)}, got.Rules)
+	require.Equal(t, 1, got.Lines)
+	require.Equal(t, 3, got.Skipped)
+}
+
+func TestMeasure_ASmallNumberOrAFarFutureIsNotTheTimeOfALine(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t,
+		`{"time":0.35,"ts":"2026-12-24T11:00:00Z"}`,
+		`{"time":"2027-01-01T00:00:00Z","at":"2026-12-24T11:30:00Z"}`,
+		`{"time":"2027-01-01T00:00:00Z"}`,
+		`{"time":"2026-12-24T12:05:00Z","old":true}`,
+	)
+
+	got := f.measure(t, file, count("", 61*time.Minute), rule(domain.MeasureSilence, domain.OverNumber, 60))
+
+	require.Equal(t, []domain.RuleReading{known(3, true), known(0, false)}, got.Rules)
+}
+
+func TestMeasure_ATimeWithoutAZoneIsRefusedWithHowToWriteIt(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t, `{"time":"2026-12-24T11:59:00.123456"}`)
+
+	_, err := f.reader.Measure(t.Context(), file, []domain.ScheduleRule{count("", time.Minute)}, now)
+
+	require.EqualError(t, err, "rules[0].within: the matching lines have no time that can be read; write it like 2026-12-24T09:30:00Z, or remove within")
+}
+
+func TestMeasure_ReadsFiltersTheWayTheQueryDoes(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t, `{"m":"=~[","n":"(x) and or"}`, `{"m":"foo"}`)
+	for where, want := range map[string]float64{
+		`m~="=~["`: 1, `m=~foo|=m~="[x"`: 1, `n=~"\(x\)"`: 1, `n~="and or"`: 1, `(m=~foo)`: 1, `m=~"(f|z)oo"`: 1, `m=~"=~\["`: 1,
+	} {
+		require.Equal(t, want, f.measure(t, file, count(where, 0)).Rules[0].Value, where)
+	}
+}
+
+func TestMeasure_RefusesAFilterThatWouldMeanSomethingElseOrCostTooMuch(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t, `{"m":"foo"}`)
+	words := "a space means and, and |= means or"
+	quote := "put a pattern with a parenthesis in quotes"
+	costly := "the pattern costs too much to run; make its repeats shorter"
+	for where, want := range map[string]string{
+		"m=foo and m=bar": words, "m=foo or m=bar": words, "m=foo AND m=bar": words, "(m=foo)OR(m=bar)": words,
+		"m=~(a|b)": quote, "m=~foo(bar)": quote, `m=~foo\(x`: quote,
+		"m=~(.{100}){10}": quote, `m=~"(.{100}){10}"`: costly, "m=~x{600} m=~y{600}": costly, "m=~.{1000}": costly,
+		"a) (b": "unexpected token",
+	} {
+		_, err := f.reader.Measure(t.Context(), file, []domain.ScheduleRule{count(where, 0)}, now)
+
+		require.ErrorIs(t, err, domain.ErrInvalid, where)
+		require.ErrorContains(t, err, "rules[0].where: is not a query: ", where)
+		require.ErrorContains(t, err, want, where)
+	}
+}
+
+func TestMeasure_ALastLineLongerThanTheWindowIsOneSkippedLine(t *testing.T) {
+	f := newFixture(t)
+	long := `{"pad":"` + strings.Repeat("x", 6<<20) + `"}`
+	for _, content := range []string{"{}\n" + long, "{}\n" + long + "\n"} {
+		file := filepath.Join(f.signals, "long.jsonl")
+		require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+
+		got := f.measure(t, file, count("", 0))
+
+		require.Zero(t, got.Lines)
+		require.Equal(t, 1, got.Skipped)
+	}
 }
