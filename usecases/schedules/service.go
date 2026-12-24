@@ -333,15 +333,15 @@ func (s *Service) judge(ctx context.Context, current domain.Schedule, goal domai
 			return current, nil, err
 		}
 	}
-	switch {
-	case unfinished >= domain.MaxUnfinishedScheduleGoals:
-		return current.Failed(tooMany, now), nil, nil
-	case readErr != nil:
+	if readErr != nil {
 		return current.Failed(readErr.Error(), now), nil, nil
 	}
 	checked, fires := current.Checked(run.Reading, unfinished > 0, now)
-	if !fires {
+	switch {
+	case !fires:
 		return checked, nil, nil
+	case unfinished >= domain.MaxUnfinishedScheduleGoals:
+		return current.Failed(tooMany, now), nil, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return current, nil, err

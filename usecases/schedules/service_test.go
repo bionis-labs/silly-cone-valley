@@ -589,6 +589,25 @@ func TestAScheduleStartsNoFourthGoalUntilOneOfItsThreeIsFinished(t *testing.T) {
 	}
 }
 
+func TestAScheduleAtItsGoalLimitFailsOnlyWhileItsRulesHold(t *testing.T) {
+	r := newRig(t)
+	in := watchInput("goal")
+	in.Repeat = "every"
+	s := r.save(t, in)
+	r.files.read(5)
+	for range 4 {
+		r.pass(t, 5*time.Minute)
+	}
+	require.NotEmpty(t, r.get(t, s.ID()).Progress().Failure)
+
+	r.files.read(0)
+	r.pass(t, 5*time.Minute)
+
+	require.Equal(t, 3, r.goals.count())
+	require.Empty(t, r.get(t, s.ID()).Progress().Failure)
+	require.False(t, r.get(t, s.ID()).Progress().Firing)
+}
+
 func TestRunNowOnASlowFileHoldsNoOtherScheduleAndKeepsTheFailure(t *testing.T) {
 	r := newRig(t)
 	in := watchInput("goal")
