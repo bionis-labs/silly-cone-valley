@@ -242,7 +242,7 @@ func everyEvent(t *testing.T, newStore StoreFactory) {
 	require.NoError(t, s.Save(t.Context(), team(t, 1)[0], personaEvents...))
 	require.NoError(t, s.SaveRun(t.Context(), SampleRun(t), runEvents...))
 
-	got, err := s.After(t.Context(), 0, 100)
+	got, err := s.After(t.Context(), 0, 1000)
 
 	require.NoError(t, err)
 	require.Len(t, got, len(personaEvents)+len(runEvents))
