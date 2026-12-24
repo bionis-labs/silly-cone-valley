@@ -133,7 +133,7 @@ func (bw *breakerWorld) restart(t *testing.T) string {
 		status, body := bw.a.command("task.start", start)
 		require.True(t, status == http.StatusOK || status == http.StatusConflict, "task.start: %d %s", status, body)
 		return status == http.StatusOK
-	}, 10*time.Second, 50*time.Millisecond, "the persona is free to start again once its run has ended")
+	}, time.Minute, 50*time.Millisecond, "the persona is free to start again once its run has ended")
 	task := bw.awaitBoard(t, "the task runs again", func(task breakerTask) bool { return task.State == "active" })
 	require.Equal(t, 2, task.Attempts)
 	return task.Run

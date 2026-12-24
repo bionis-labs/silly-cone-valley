@@ -70,7 +70,7 @@ func (s *session) authorize(id, tool string, input []byte) bool {
 	s.decided[id] = true
 	s.mu.Unlock()
 	request := run.ToolRequest{SessionID: s.spec.ID, ToolUseID: id, Tool: tool, Input: input}
-	ctx, cancel := context.WithTimeout(s.ctx, policyDeadline)
+	ctx, cancel := context.WithTimeout(s.ctx, run.PolicyWait)
 	decision, err := guarded(func() (run.Decision, error) { return s.spec.Controller.Decide(ctx, request) })
 	cancel()
 	switch {

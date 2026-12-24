@@ -51,6 +51,7 @@ type session struct {
 	stopInfo       run.ExitInfo
 	initWait       time.Duration
 	cancelDeadline time.Duration
+	policyWait     time.Duration
 	sweepGrace     time.Duration
 	maxLineBytes   int
 	info           run.RuntimeInfo

@@ -5,12 +5,9 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 )
-
-const policyDeadline = 2 * time.Second
 
 func guarded[T any](fn func() (T, error)) (value T, err error) {
 	defer func() {
@@ -62,7 +59,7 @@ func (s *session) hook(ctx context.Context, raw jsontext.Value) (any, error) {
 }
 
 func (s *session) preToolUse(ctx context.Context, req hookRequest) any {
-	ctx, cancel := context.WithTimeout(ctx, policyDeadline)
+	ctx, cancel := context.WithTimeout(ctx, s.policyWait)
 	defer cancel()
 	type outcome struct {
 		decision run.Decision

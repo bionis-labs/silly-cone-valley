@@ -201,8 +201,8 @@ func TestSession_AnOwnerRefusalIsReportedToTheTool(t *testing.T) {
 func TestSession_APolicyThatAnswersTooSlowlyDenies(t *testing.T) {
 	t.Parallel()
 	ctl := newController()
-	ctl.decideDelay = 4 * time.Second
-	s, _ := startFake(t, "tool", ctl)
+	ctl.decideDelay = time.Minute
+	s, _ := startFake(t, "tool", ctl, func(o *claudecli.Options) { o.PolicyWait = 300 * time.Millisecond })
 
 	require.NoError(t, s.Send(t.Context(), "go"))
 	events := drain(t, s, turnDone)
@@ -581,12 +581,26 @@ func TestSession_APolicyThatPanicsDeniesAndTheSessionSurvives(t *testing.T) {
 	require.Contains(t, texts(events), "blocked by policy: policy unavailable: controller panicked")
 }
 
-func TestSession_APolicyThatIgnoresItsDeadlineStillDeniesAfterTwoSeconds(t *testing.T) {
+func TestSession_ADecisionThatTakesThreeSecondsOnABusyDiskIsStillTheAnswer(t *testing.T) {
+	t.Parallel()
+	ctl := newController()
+	ctl.decideDelay = 3 * time.Second
+	s, _ := startFake(t, "tool", ctl)
+	require.NoError(t, s.Send(t.Context(), "go"))
+
+	events := drain(t, s, turnDone)
+
+	require.NotContains(t, texts(events), "blocked by policy")
+	decided, _ := ctl.snapshot()
+	require.Equal(t, []string{"Bash"}, decided)
+}
+
+func TestSession_APolicyThatIgnoresItsDeadlineStillDenies(t *testing.T) {
 	t.Parallel()
 	ctl := newController()
 	ctl.decideDelay = 5 * time.Second
 	ctl.ignoreCtx = true
-	s, _ := startFake(t, "tool", ctl)
+	s, _ := startFake(t, "tool", ctl, func(o *claudecli.Options) { o.PolicyWait = 300 * time.Millisecond })
 	started := time.Now()
 	require.NoError(t, s.Send(t.Context(), "go"))
 

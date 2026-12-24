@@ -23,6 +23,8 @@ type Session interface {
 	Stop(ctx context.Context, grace time.Duration) (ExitInfo, error)
 }
 
+const PolicyWait = 30 * time.Second
+
 type Controller interface {
 	Decide(ctx context.Context, req ToolRequest) (Decision, error)
 	Approve(ctx context.Context, req ToolRequest) (Approval, error)

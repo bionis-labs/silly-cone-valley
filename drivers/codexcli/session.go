@@ -19,7 +19,6 @@ const (
 	interruptAck     = 20 * time.Second
 	escalateGrace    = 3 * time.Second
 	killWait         = 5 * time.Second
-	policyDeadline   = 2 * time.Second
 	defaultInitWait  = 30 * time.Second
 	defaultCancelFor = 15 * time.Second
 )
@@ -246,7 +245,7 @@ func (s *session) onItem(it item) {
 
 func (s *session) observe(it item) {
 	tool, input := it.request()
-	ctx, cancel := context.WithTimeout(s.ctx, policyDeadline)
+	ctx, cancel := context.WithTimeout(s.ctx, run.PolicyWait)
 	defer cancel()
 	_, err := guarded(func() (run.Decision, error) {
 		return s.spec.Controller.Decide(ctx, run.ToolRequest{SessionID: s.spec.ID, ToolUseID: it.ID, Tool: tool, Input: input})

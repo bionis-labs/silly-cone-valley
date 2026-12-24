@@ -14,7 +14,6 @@ import (
 
 const (
 	eventBuffer      = 256
-	policyDeadline   = 2 * time.Second
 	escalateGrace    = 3 * time.Second
 	killWait         = 5 * time.Second
 	defaultCancelFor = 15 * time.Second
@@ -240,7 +239,7 @@ func (s *session) onToolDone(t tool) {
 
 func (s *session) observe(t tool) {
 	name, input := t.request()
-	ctx, cancel := context.WithTimeout(s.ctx, policyDeadline)
+	ctx, cancel := context.WithTimeout(s.ctx, run.PolicyWait)
 	defer cancel()
 	_, err := guarded(func() (run.Decision, error) {
 		return s.spec.Controller.Decide(ctx, run.ToolRequest{SessionID: s.spec.ID, ToolUseID: t.ID, Tool: name, Input: input})

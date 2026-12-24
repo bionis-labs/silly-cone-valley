@@ -34,6 +34,7 @@ type Options struct {
 	Logger         *slog.Logger
 	InitWait       time.Duration
 	CancelDeadline time.Duration
+	PolicyWait     time.Duration
 	SweepGrace     time.Duration
 	InspectTimeout time.Duration
 	MaxLineBytes   int
@@ -50,6 +51,7 @@ type Runtime struct {
 	log            *slog.Logger
 	initWait       time.Duration
 	cancelDeadline time.Duration
+	policyWait     time.Duration
 	sweepGrace     time.Duration
 	inspectTimeout time.Duration
 	maxLineBytes   int
@@ -73,6 +75,7 @@ func New(opts Options) *Runtime {
 
 		initWait:       cmp.Or(opts.InitWait, defaultInitWait),
 		cancelDeadline: cmp.Or(opts.CancelDeadline, defaultCancelDeadline),
+		policyWait:     cmp.Or(opts.PolicyWait, run.PolicyWait),
 		sweepGrace:     cmp.Or(opts.SweepGrace, defaultSweepGrace),
 		inspectTimeout: cmp.Or(opts.InspectTimeout, defaultInspectTimeout),
 		maxLineBytes:   cmp.Or(opts.MaxLineBytes, DefaultMaxLineBytes),
@@ -380,7 +383,7 @@ func (r *Runtime) Start(ctx context.Context, spec run.SessionSpec) (run.Session,
 	}
 	s := newSession(spec, r.log, p, r.claims, mine)
 	s.promptFile = promptFile
-	s.initWait, s.cancelDeadline, s.sweepGrace, s.maxLineBytes = r.initWait, r.cancelDeadline, r.sweepGrace, r.maxLineBytes
+	s.initWait, s.cancelDeadline, s.policyWait, s.sweepGrace, s.maxLineBytes = r.initWait, r.cancelDeadline, r.policyWait, r.sweepGrace, r.maxLineBytes
 	p.pump(r.maxLineBytes, s.onLine, s.onOversize, s.onExit)
 	info, err := handshake(ctx, s.ctl)
 	if err == nil && !info.FailClosed {
