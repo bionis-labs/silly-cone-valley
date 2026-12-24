@@ -211,10 +211,10 @@ func (s *Service) Submit(ctx context.Context, projectID, brief string) (GoalView
 	if err != nil {
 		return GoalView{}, err
 	}
-	return s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{})
+	return s.submitIn(ctx, project, parsed, domain.PullTarget{}, domain.GitHash{}, scheduled{})
 }
 
-func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, target domain.PullTarget, head domain.GitHash) (GoalView, error) {
+func (s *Service) submitIn(ctx context.Context, project domain.Project, brief domain.Brief, target domain.PullTarget, head domain.GitHash, origin scheduled) (GoalView, error) {
 	var rootBases []domain.RootCommit
 	for _, root := range project.Roots() {
 		if root.IsFolder() {
@@ -229,7 +229,7 @@ func (s *Service) submitIn(ctx context.Context, project domain.Project, brief do
 		}
 		rootBases = append(rootBases, domain.RootCommit{Root: root.ID(), Commit: base})
 	}
-	id, err := domain.ParseGoalID(s.env.NewID())
+	id, err := origin.goalID(s.env.NewID)
 	if err != nil {
 		return GoalView{}, err
 	}
@@ -242,6 +242,9 @@ func (s *Service) submitIn(ctx context.Context, project domain.Project, brief do
 		taken = append(taken, other.Branch())
 	}
 	submitted, events := domain.SubmitGoalAvoiding(id, project.ID(), brief, rootBases, s.env.Now(), taken)
+	if origin.schedule != "" {
+		submitted, events = domain.SubmitScheduledGoal(id, project.ID(), brief, rootBases, origin.schedule, s.env.Now(), taken)
+	}
 	if !target.IsZero() {
 		if submitted, events, err = domain.SubmitGoalOnPullRequest(id, project.ID(), brief, rootBases, target, s.env.Now(), taken); err != nil {
 			return GoalView{}, err
