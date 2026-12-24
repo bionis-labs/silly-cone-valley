@@ -18,6 +18,7 @@ type fake struct {
 	scenario  string
 	sessionID string
 	in        chan map[string]any
+	later     []map[string]any
 	outMu     sync.Mutex
 	requests  int
 	command   string
@@ -47,14 +48,23 @@ func serve(scenario string) {
 	go f.readStdin()
 	defer f.lingerAfterStdin()
 	for msg := range f.in {
-		switch msg["type"] {
-		case "control_request":
-			f.handleControl(msg)
-		case "user":
-			text := userText(msg)
-			recordInput(text)
-			f.runTurn(text)
+		f.handle(msg)
+		for len(f.later) > 0 {
+			next := f.later[0]
+			f.later = f.later[1:]
+			f.handle(next)
 		}
+	}
+}
+
+func (f *fake) handle(msg map[string]any) {
+	switch msg["type"] {
+	case "control_request":
+		f.handleControl(msg)
+	case "user":
+		text := userText(msg)
+		recordInput(text)
+		f.runTurn(text)
 	}
 }
 
@@ -164,6 +174,7 @@ func (f *fake) askRaw(request map[string]any) (map[string]any, bool) {
 	f.send(map[string]any{"type": "control_request", "request_id": id, "request": request})
 	for msg := range f.in {
 		if msg["type"] != "control_response" {
+			f.later = append(f.later, msg)
 			continue
 		}
 		resp, _ := msg["response"].(map[string]any)
@@ -228,5 +239,5 @@ func (f *fake) text(text string) {
 
 func (f *fake) result(text string, isError bool, terminal string) {
 	usage := map[string]any{"fake": map[string]any{"inputTokens": 3, "outputTokens": 5, "cacheReadInputTokens": 7, "cacheCreationInputTokens": 1, "costUSD": 0.001}}
-	f.send(map[string]any{"type": "result", "subtype": "success", "is_error": isError, "terminal_reason": terminal, "stop_reason": "end_turn", "num_turns": 1, "result": text, "queued_turn_count": len(f.in), "model_usage_since_last_result": usage})
+	f.send(map[string]any{"type": "result", "subtype": "success", "is_error": isError, "terminal_reason": terminal, "stop_reason": "end_turn", "num_turns": 1, "result": text, "queued_turn_count": len(f.in) + len(f.later), "model_usage_since_last_result": usage})
 }

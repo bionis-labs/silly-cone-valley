@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -38,6 +39,12 @@ func (f *fake) askAndGoOnTurn() {
 }
 
 func (f *fake) answerInTurn(wait time.Duration) (string, bool) {
+	for i, msg := range f.later {
+		if text := userText(msg); strings.HasPrefix(text, answerPrefix) {
+			f.later = slices.Delete(f.later, i, i+1)
+			return text, true
+		}
+	}
 	deadline := time.After(wait)
 	for {
 		select {

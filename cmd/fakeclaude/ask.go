@@ -54,6 +54,7 @@ func (f *fake) askAll(requests []map[string]any) []map[string]any {
 			os.Exit(0)
 		}
 		if msg["type"] != "control_response" {
+			f.later = append(f.later, msg)
 			continue
 		}
 		resp, _ := msg["response"].(map[string]any)

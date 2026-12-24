@@ -1,7 +1,10 @@
 package run_test
 
 import (
+	"context"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -44,4 +47,26 @@ func TestLiveOf_ATaskRunThatIsStillStartingDoesNotTakeMessagesYet(t *testing.T) 
 	require.True(t, held)
 	require.Equal(t, string(domain.RunStateStarting), starting.State)
 	require.False(t, starting.TakesMessages)
+}
+
+func TestStart_ARunIsNeverSeenLiveAndIdleBeforeItsFirstTurnHasRun(t *testing.T) {
+	r := newRig(t)
+	repo := &watchedRepository{Repository: r.store}
+	r.svc = run.New(repo, r.rt, r.ws, r.env).WithSettings(run.Settings{EngineRoot: "/data", Home: "/home/me", StopGrace: 2 * time.Second, StartGap: time.Nanosecond})
+
+	r.goLive(t, "erlich")
+
+	require.False(t, repo.sawIdle.Load())
+}
+
+type watchedRepository struct {
+	run.Repository
+	sawIdle atomic.Bool
+}
+
+func (r *watchedRepository) SaveRun(ctx context.Context, saved domain.Run, events ...domain.Event) error {
+	if saved.State() == domain.RunStateLive && !saved.TurnRunning() {
+		r.sawIdle.Store(true)
+	}
+	return r.Repository.SaveRun(ctx, saved, events...)
 }

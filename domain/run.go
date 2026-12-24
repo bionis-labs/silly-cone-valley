@@ -230,7 +230,7 @@ func (r Run) InitValidated(init RuntimeInit, at time.Time) (Run, []Event, error)
 	if r.state == RunStateResuming {
 		event = RunResumed{RunID: r.id, CLIVersion: init.CLIVersion, Note: init.Note, At: at}
 	}
-	r.state = RunStateLive
+	r.state, r.turnRunning = RunStateLive, true
 	return r, []Event{event}, nil
 }
 

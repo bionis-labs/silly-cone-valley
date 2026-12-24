@@ -37,6 +37,7 @@ func (a *actor) turnBegan(e SessionStarted) {
 		init := domain.RuntimeInit{CLIVersion: a.session.Info().Version, Tools: e.Tools, PermissionMode: e.PermissionMode, Note: e.Note}
 		a.do(a.run.InitValidated(init, a.svc.env.Now()))
 		a.openParked()
+		return
 	}
 	a.do(a.run.TurnStarted())
 }
