@@ -23,10 +23,11 @@ const (
 type PullChecks string
 
 const (
-	ChecksNone    PullChecks = "none"
-	ChecksPending PullChecks = "pending"
-	ChecksPassing PullChecks = "passing"
-	ChecksFailing PullChecks = "failing"
+	ChecksNone       PullChecks = "none"
+	ChecksPending    PullChecks = "pending"
+	ChecksPassing    PullChecks = "passing"
+	ChecksFailing    PullChecks = "failing"
+	ChecksUnfinished PullChecks = "unfinished"
 )
 
 type PullDecision string
@@ -138,7 +139,7 @@ func DiffPull(prev *PullSight, next PullSight, me string) []PullEvent {
 			add(EventApproved, next.LastVoice)
 		}
 	}
-	if next.Checks == ChecksPassing && (prev.Checks == ChecksFailing || prev.Checks == ChecksPending) {
+	if next.Checks == ChecksPassing && (prev.Checks == ChecksFailing || prev.Checks == ChecksUnfinished || prev.Checks == ChecksPending) {
 		add(EventChecksPassed, "")
 	}
 	if next.Conflicts && !prev.Conflicts {

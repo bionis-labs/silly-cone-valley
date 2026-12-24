@@ -81,7 +81,7 @@ type PullRequests interface {
 	PullRequestPhase(ctx context.Context, address string) (string, error)
 	PullRequestHead(ctx context.Context, address string) (domain.PullHead, error)
 	FetchCommit(ctx context.Context, repository domain.Repository, branch domain.Branch, commit domain.GitHash) error
-	FailedChecks(ctx context.Context, address string) ([]domain.PullCheck, error)
+	PullRequestChecks(ctx context.Context, address string) ([]domain.PullCheck, error)
 }
 
 type Ships interface {

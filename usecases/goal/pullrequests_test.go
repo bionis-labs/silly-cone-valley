@@ -29,7 +29,7 @@ func (f *fakePulls) FetchCommit(_ context.Context, repository domain.Repository,
 	return f.fetchErr
 }
 
-func (f *fakePulls) FailedChecks(context.Context, string) ([]domain.PullCheck, error) {
+func (f *fakePulls) PullRequestChecks(context.Context, string) ([]domain.PullCheck, error) {
 	return f.failed, nil
 }
 

@@ -479,6 +479,12 @@ func TestRedacted_RemovesEveryFormOfCredentialAndKeepsTheRestOfTheText(t *testin
 		"a forty character hex token":          {"token 0123456789abcdef0123456789abcdef01234567 here", "token [removed] here"},
 		"a password with an unencoded at sign": {"fatal: https://me:p@ss@github.com/o/r failed", "fatal: https://github.com/o/r failed"},
 		"a password with a slash":              {"https://me:pa/ss@github.com/o/r", "https://github.com/o/r"},
+		"a dotted user and a slash":            {"https://first.last:pa/ss@h.com", "https://h.com"},
+		"a token with a slash":                 {"https://to/ken@h.com", "https://h.com"},
+		"an empty user and a slash":            {"https://:to/ken@h.com", "https://h.com"},
+		"an address for a user":                {"https://me@corp.com:pa/ss@h.com", "https://h.com"},
+		"at signs and slashes":                 {"https://u:p@s/s@h.com", "https://h.com"},
+		"a slash before an at sign":            {"https://u:p/s@s@h.com", "https://h.com"},
 		"an address without credentials":       {"https://github.com/o/r/compare/main...scv/x", "https://github.com/o/r/compare/main...scv/x"},
 		"plain words":                          {"exit status 1: not logged in", "exit status 1: not logged in"},
 	}

@@ -95,3 +95,19 @@ func TestCleanCheckLog_AModuleAddressWithAVersionIsNotACredential(t *testing.T) 
 	const kept = "https://proxy.example.com/pkg@v1.2.3 and http://example.com:8080/@scope/x"
 	require.Equal(t, kept, domain.CleanCheckLog(kept))
 }
+
+func TestCleanCheckLog_ABearerTokenBehindAQuoteOrABracketStaysHidden(t *testing.T) {
+	t.Parallel()
+	const token = "abcdefghijklmnop1234567890XYZ"
+	for _, line := range []string{
+		"map[Authorization:[Bearer " + token + "]]",
+		`Authorization: "Bearer ` + token + `"`,
+		`Authorization = "Bearer ` + token + `"`,
+		"Authorization: 'bearer " + token + "'",
+		`{"Authorization":"Bearer ` + token + `"}`,
+		"Authorization: Bearer " + token,
+		"authorization: token = " + token,
+	} {
+		require.NotContains(t, domain.CleanCheckLog(line), token, line)
+	}
+}

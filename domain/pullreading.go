@@ -52,6 +52,16 @@ func (c PullCheck) Red() bool {
 	return c.Failed() || c.Result == "cancelled" || c.Result == "action_required"
 }
 
+func AnyFailed(checks []PullCheck) bool { return slices.ContainsFunc(checks, PullCheck.Failed) }
+
+func AllGreen(checks []PullCheck) bool {
+	return len(checks) > 0 && !slices.ContainsFunc(checks, func(c PullCheck) bool { return !c.Green() })
+}
+
+func RedOnly(checks []PullCheck) []PullCheck {
+	return slices.DeleteFunc(slices.Clone(checks), func(c PullCheck) bool { return !c.Red() })
+}
+
 func (c PullCheck) Green() bool {
 	return slices.Contains([]string{"success", "neutral", "skipped"}, c.Result)
 }

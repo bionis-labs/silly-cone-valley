@@ -1,8 +1,10 @@
 package ghwatch
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -15,6 +17,30 @@ type login struct {
 type voice struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Author    *login    `json:"author"`
+}
+
+type rollup struct {
+	State    string `json:"state"`
+	Contexts struct {
+		PageInfo struct {
+			HasNextPage bool `json:"hasNextPage"`
+		} `json:"pageInfo"`
+		Nodes []struct {
+			Conclusion string `json:"conclusion"`
+			State      string `json:"state"`
+		} `json:"nodes"`
+	} `json:"contexts"`
+}
+
+func (r rollup) onlyUnfinished() bool {
+	if r.Contexts.PageInfo.HasNextPage {
+		return false
+	}
+	checks := make([]domain.PullCheck, len(r.Contexts.Nodes))
+	for i, c := range r.Contexts.Nodes {
+		checks[i].Result = strings.ToLower(cmp.Or(c.Conclusion, c.State))
+	}
+	return !domain.AnyFailed(checks) && len(domain.RedOnly(checks)) > 0
 }
 
 type node struct {
@@ -52,9 +78,7 @@ type node struct {
 	Commits struct {
 		Nodes []struct {
 			Commit struct {
-				StatusCheckRollup *struct {
-					State string `json:"state"`
-				} `json:"statusCheckRollup"`
+				StatusCheckRollup *rollup `json:"statusCheckRollup"`
 			} `json:"commit"`
 		} `json:"nodes"`
 	} `json:"commits"`
@@ -170,6 +194,9 @@ func checksOf(n node) domain.PullChecks {
 	case "SUCCESS":
 		return domain.ChecksPassing
 	case "FAILURE", "ERROR":
+		if n.Commits.Nodes[0].Commit.StatusCheckRollup.onlyUnfinished() {
+			return domain.ChecksUnfinished
+		}
 		return domain.ChecksFailing
 	}
 	return domain.ChecksPending

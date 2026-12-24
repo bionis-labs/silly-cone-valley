@@ -8,27 +8,28 @@ import (
 )
 
 func (s *Service) SubmitOnPullRequest(ctx context.Context, address, brief string) (GoalView, error) {
-	failed, _ := s.RedChecks(ctx, address)
-	return s.SubmitFix(ctx, address, brief, failed)
+	checks, _ := s.Checks(ctx, address)
+	return s.SubmitFix(ctx, address, brief, checks)
 }
 
-func (s *Service) SubmitFix(ctx context.Context, address, brief string, failed []domain.PullCheck) (GoalView, error) {
-	return s.submitOnPullRequest(ctx, address, brief, failed, false)
+func (s *Service) SubmitFix(ctx context.Context, address, brief string, checks []domain.PullCheck) (GoalView, error) {
+	return s.submitOnPullRequest(ctx, address, brief, checks, false)
 }
 
 func (s *Service) FixPullRequest(ctx context.Context, address string) (GoalView, error) {
-	failed, err := s.RedChecks(ctx, address)
-	return s.submitOnPullRequest(ctx, address, domain.FixBrief(address, failed), failed, err == nil && len(failed) == 0)
+	checks, err := s.Checks(ctx, address)
+	red := domain.RedOnly(checks)
+	return s.submitOnPullRequest(ctx, address, domain.FixBrief(address, red), red, err == nil && len(red) == 0)
 }
 
-func (s *Service) RedChecks(ctx context.Context, address string) ([]domain.PullCheck, error) {
+func (s *Service) Checks(ctx context.Context, address string) ([]domain.PullCheck, error) {
 	if _, err := domain.ParsePullAddress(address); err != nil {
 		return nil, err
 	}
 	if s.pulls == nil {
 		return nil, unreachable()
 	}
-	return s.pulls.FailedChecks(ctx, address)
+	return s.pulls.PullRequestChecks(ctx, address)
 }
 
 func unreachable() error {
