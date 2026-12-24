@@ -175,6 +175,13 @@ function browserStorage(): StorageLike | undefined {
   }
 }
 
+export function draftStorage(): StorageLike {
+  const kept = browserStorage();
+  if (kept !== undefined) return kept;
+  const memory = new Map<string, string>();
+  return { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => void memory.set(key, value) };
+}
+
 const introKey = "scv.intro";
 
 function sessionStore(): StorageLike | undefined {

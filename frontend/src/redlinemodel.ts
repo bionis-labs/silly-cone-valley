@@ -5,9 +5,10 @@ import { diffTokens, tokenize, trimmedCells, WORD_CELLS, type Piece } from "./wo
 export type DiffMode = "redline" | "plain";
 export type DiffText = { text: string; truncated: boolean };
 type RowChange = "none" | "added" | "removed" | "changed";
-export type RedlineRow = { change: RowChange; pieces: Piece[]; note: string };
+export type LinePlace = { side: "new" | "old"; line: number; text: string };
+export type RedlineRow = { change: RowChange; pieces: Piece[]; note: string; places: LinePlace[] };
 export type RedlineBlock = { kind: "rows"; rows: RedlineRow[] } | { kind: "gap"; hidden: number };
-export type RedlineFile = { path: string; status: FileStatus; blocks: RedlineBlock[]; coarse: boolean };
+export type RedlineFile = { path: string; oldPath: string; status: FileStatus; blocks: RedlineBlock[]; coarse: boolean };
 
 export const ROWS_LIMIT = 5000;
 export const CHANGED_LINES_LIMIT = 3000;
@@ -16,9 +17,14 @@ const MIN_SHARED_SHARE = 0.3;
 
 export const defaultDiffMode = (kind: TaskKind): DiffMode => (kind === "document" || kind === "research" ? "redline" : "plain");
 
-const wholeRow = (change: "added" | "removed", text: string): RedlineRow => ({ change, pieces: text === "" ? [] : [{ mark: change === "added" ? "add" : "del", text }], note: "" });
+type Numbered = DiffLine & { oldAt: number; newAt: number };
 
-const plainRow = (text: string): RedlineRow => ({ change: "none", pieces: text === "" ? [] : [{ mark: "same", text }], note: "" });
+const newPlace = (line: Numbered): LinePlace => ({ side: "new", line: line.newAt, text: line.text });
+const oldPlace = (line: Numbered): LinePlace => ({ side: "old", line: line.oldAt, text: line.text });
+
+const wholeRow = (change: "added" | "removed", line: Numbered): RedlineRow => ({ change, pieces: line.text === "" ? [] : [{ mark: change === "added" ? "add" : "del", text: line.text }], note: "", places: [change === "added" ? newPlace(line) : oldPlace(line)] });
+
+const plainRow = (line: Numbered): RedlineRow => ({ change: "none", pieces: line.text === "" ? [] : [{ mark: "same", text: line.text }], note: "", places: [newPlace(line)] });
 
 function endNote(gone: DiffLine, came: DiffLine): string {
   if (gone.noEol === came.noEol) return "";
@@ -40,7 +46,7 @@ function sharedShare(pieces: Piece[]): number {
 
 type Budget = { cells: number; coarse: boolean };
 
-function pairRows(gone: DiffLine[], came: DiffLine[], budget: Budget, wordLevel: boolean, rows: RedlineRow[]) {
+function pairRows(gone: Numbered[], came: Numbered[], budget: Budget, wordLevel: boolean, rows: RedlineRow[]) {
   const together = Math.min(gone.length, came.length);
   for (let at = 0; at < together; at++) {
     const old = gone[at];
@@ -58,29 +64,29 @@ function pairRows(gone: DiffLine[], came: DiffLine[], budget: Budget, wordLevel:
     }
     if (pieces === null) {
       budget.coarse = true;
-      rows.push(wholeRow("removed", old.text), wholeRow("added", fresh.text));
+      rows.push(wholeRow("removed", old), wholeRow("added", fresh));
     } else if (old.text === fresh.text) {
       const note = endNote(old, fresh);
-      rows.push({ change: note === "" ? "none" : "changed", pieces, note });
+      rows.push({ change: note === "" ? "none" : "changed", pieces, note, places: [newPlace(fresh), oldPlace(old)] });
     } else if (sharedShare(pieces) < MIN_SHARED_SHARE) {
-      rows.push(wholeRow("removed", old.text), wholeRow("added", fresh.text));
-    } else rows.push({ change: "changed", pieces, note: "" });
+      rows.push(wholeRow("removed", old), wholeRow("added", fresh));
+    } else rows.push({ change: "changed", pieces, note: "", places: [newPlace(fresh), oldPlace(old)] });
   }
-  for (let at = together; at < gone.length; at++) rows.push(wholeRow("removed", gone[at].text));
-  for (let at = together; at < came.length; at++) rows.push(wholeRow("added", came[at].text));
+  for (let at = together; at < gone.length; at++) rows.push(wholeRow("removed", gone[at]));
+  for (let at = together; at < came.length; at++) rows.push(wholeRow("added", came[at]));
 }
 
-function rowsOfHunk(lines: DiffLine[], budget: Budget, wordLevel: boolean, plain: boolean): RedlineRow[] {
+function rowsOfHunk(lines: Numbered[], budget: Budget, wordLevel: boolean, plain: boolean): RedlineRow[] {
   const rows: RedlineRow[] = [];
   let at = 0;
   while (at < lines.length) {
     if (plain || lines[at].kind === "context") {
-      rows.push(plainRow(lines[at].text));
+      rows.push(plainRow(lines[at]));
       at++;
       continue;
     }
-    const gone: DiffLine[] = [];
-    const came: DiffLine[] = [];
+    const gone: Numbered[] = [];
+    const came: Numbered[] = [];
     while (at < lines.length && lines[at].kind !== "context") {
       (lines[at].kind === "del" ? gone : came).push(lines[at]);
       at++;
@@ -99,12 +105,15 @@ function redlineFile(file: FileDiff): RedlineFile {
   for (const hunk of file.hunks) {
     const hidden = hunk.newStart - shownUntil;
     if (hidden > 0) blocks.push({ kind: "gap", hidden });
-    blocks.push({ kind: "rows", rows: rowsOfHunk(hunk.lines, budget, !budget.coarse, file.status === "added") });
+    let oldAt = hunk.oldStart;
+    let newAt = hunk.newStart;
+    const numbered = hunk.lines.map((line) => ({ ...line, oldAt: line.kind === "add" ? 0 : oldAt++, newAt: line.kind === "del" ? 0 : newAt++ }));
+    blocks.push({ kind: "rows", rows: rowsOfHunk(numbered, budget, !budget.coarse, file.status === "added") });
     let newSide = 0;
     for (const line of hunk.lines) if (line.kind !== "del") newSide++;
     shownUntil = hunk.newStart + newSide;
   }
-  return { path: file.path, status: file.status, blocks, coarse: file.status === "added" ? false : budget.coarse };
+  return { path: file.path, oldPath: file.oldPath ?? file.path, status: file.status, blocks, coarse: file.status === "added" ? false : budget.coarse };
 }
 
 export function redlineOf(text: string, truncated: boolean): RedlineFile[] | null {

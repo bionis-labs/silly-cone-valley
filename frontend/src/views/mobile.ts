@@ -124,6 +124,8 @@ const tabView = (tab: Tab): TabView => {
 export function mountMobile(root: HTMLElement, store: Store): () => void {
   const notice = createMobileNotice(store, document);
   const tabs = h("nav", { class: "mobile-tabs", "aria-label": "Screens" });
+  const tabsSize = typeof ResizeObserver === "function" ? new ResizeObserver(() => document.documentElement.style.setProperty("--mobile-tabs", `${tabs.offsetHeight}px`)) : null;
+  tabsSize?.observe(tabs);
   let tabKey = "";
   let views: TabView[] = [];
   let shown: { key: string; screen: Screen } | null = null;
@@ -190,6 +192,7 @@ export function mountMobile(root: HTMLElement, store: Store): () => void {
     stop();
     window.removeEventListener("hashchange", onHash);
     notice.stop();
+    tabsSize?.disconnect();
     shown?.screen.stop();
     root.replaceChildren();
   };

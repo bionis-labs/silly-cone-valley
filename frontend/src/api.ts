@@ -4,6 +4,7 @@ import type { CityWire } from "./citymodel.ts";
 import { parseCityWork, type CityWork } from "./citysites.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { Consult, ReviewChoice } from "./events.ts";
+import type { CommentRoute, DraftComment } from "./linecommentsmodel.ts";
 import type { ReviewLevel } from "./reviewmodel.ts";
 import { parseShare, parseShareList, type Share, type ShareList } from "./sharemodel.ts";
 import { parseAsk, parseAskList, type Ask, type AskCard, type AnswerPayload, type AskList } from "./askmodel.ts";
@@ -83,7 +84,7 @@ export type Task = {
   branch: string; blocker: string; frozen: string; bases: RootCommit[]; commit: string; delivery: Delivered[]; landings: Landing[];
   checklist: { criterion: string; met: boolean; evidence: string }[];
   attention: "" | "blocked" | "frozen" | "approve" | "stalled";
-  goal_id: string; deps: string[]; role: string; kind: TaskKind; size: string; review?: ReviewChoice; work_type?: string; owner?: string; stalled: string; merge: string; record?: string; waiting: string; waiting_needs_you: boolean; state_since: string; progress?: unknown;
+  goal_id: string; deps: string[]; role: string; kind: TaskKind; size: string; review?: ReviewChoice; work_type?: string; owner?: string; stalled: string; merge: string; record?: string; waiting: string; waiting_needs_you: boolean; state_since: string; progress?: unknown; comments_to?: "" | CommentRoute;
 };
 export type HireNeed = { role: string; reason: string; tasks: { id: string; title: string }[]; candidates: string[] };
 export type Hirable = { id: string; name: string; role: string; dismissed: boolean; look?: Look; title?: string; props?: string[] };
@@ -410,7 +411,7 @@ type CommandType =
   | "run.send" | "run.interrupt" | "run.stop" | "run.resume" | "approval.decide"
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
-  | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck"
+  | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck" | "task.comment"
   | "room.open" | "room.post" | "room.decide" | "room.close" | "notify.set" | "appearance.set" | "weather.set" | "github.set" | "update.install" | "phone.pair_start" | "phone.pair_cancel" | "phone.pair_allow" | "phone.remove" | "push.set" | "push.set_service_account" | "push.set_settings" | "push.register" | "push.test" | "settings.set" | "always_blue.record" | "skill.preview" | "skill.install" | "skill.copy_global" | "skill.preview_recommended" | "skill.install_recommended" | "skill.remove" | "persona.set_skill" | "share.remove" | "share.save"
   | "goal.submit" | "goal.approve" | "goal.stop_auto_approval" | "goal.amend" | "goal.approve_amendment" | "goal.reject_amendment" | "goal.send_back" | "goal.replan" | "goal.cancel" | "goal.ship" | "goal.open_link" | "standup.write" | "record.open_source" | "link.open" | "record.edit"
   | "ask.answer" | "ask.dismiss" | "confirmation.decide" | "need.snooze" | "need.wake"
@@ -439,6 +440,10 @@ async function command<T = unknown>(type: CommandType, payload: object = {}, ask
 }
 
 const guarded = <T = unknown>(type: CommandType, payload: object = {}, asked: string = crypto.randomUUID()): Promise<Guarded<T>> => sendCommand<T>(type, payload, asked);
+
+export type CommentsSent = { outcome: CommentRoute; task_id: string; goal_id: string };
+
+export const sendLineComments = (taskId: string, commit: string, comments: DraftComment[]) => command<CommentsSent>("task.comment", { task_id: taskId, commit, comments });
 
 export const decideConfirmation = (confirmationId: string, decision: Decision, key?: string) => command<unknown>("confirmation.decide", { confirmation_id: confirmationId, decision }, key);
 

@@ -2,7 +2,7 @@ import { approveTask, fetchTaskPullRequests, isGone, setTaskReview, setTaskConsu
 import { legalMoves, startChoices, workTypeFact } from "../board.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
 import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert, swapChildren } from "../dom.ts";
-import { decodeEvents } from "../events.ts";
+import { decodeEvents, type LineComment } from "../events.ts";
 import { attentionLabel, dateTime, lines, tabTitle, taskStateLabel, timeOfDay } from "../format.ts";
 import { goalTitle, goalTaskStateLabel, sentence, taskButton, splitReceipts } from "../goalmodel.ts";
 import { placeLine, planPlaceOf, type TaskLink } from "../taskplanmodel.ts";
@@ -19,6 +19,7 @@ import { askCountText, askLength, askProblem, canSetReview, checkWord, consultAd
 import { taskViewKey } from "../viewkeys.ts";
 import { defaultDiffMode, type DiffMode } from "../redlinemodel.ts";
 import { diffPanel } from "./diffpanel.ts";
+import { createLineComments } from "./linecomments.ts";
 import { progressItems, setAtText } from "./progress.ts";
 import { guardNotesBlock, reviewBody, reviewSection } from "./review.ts";
 import { checksList, needsReading } from "./checks.ts";
@@ -58,6 +59,17 @@ function checksPanel(title: string, label: string, receipts: Receipt[], empty: s
   const list = checksList(receipts, several);
   const summary = needsReading(receipts) ? `${receipts.length} ${receipts.length === 1 ? "check" : "checks"}` : `All ${receipts.length} ${receipts.length === 1 ? "check" : "checks"} passed`;
   return h("section", { class: "panel", "aria-label": label }, sectionHead(title).head, fold(`checks:${label}`, summary, running || needsReading(receipts), list));
+}
+
+function sentComments(comments: LineComment[] | undefined): HTMLElement | null {
+  if (comments === undefined) return null;
+  return h(
+    "ul",
+    { class: "sent-comments" },
+    ...comments.map((comment) =>
+      h("li", {}, h("span", { class: "mono sent-place" }, `${comment.path} ${comment.side === "old" ? "old line" : "line"} ${comment.line}`), h("code", { class: "sent-quote" }, comment.quote), h("span", { class: "sent-text" }, comment.text)),
+    ),
+  );
 }
 
 function progressPanel(task: Task): HTMLElement | null {
@@ -123,6 +135,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   let chosenMode: DiffMode | null = null;
   const loads = new Latest();
   const root = h("div", { class: "task" });
+  const lineComments = createLineComments({ taskId: id, touch: false, builderName: (task) => (task.persona_id || task.owner ? store.nameOf(task.persona_id || task.owner!) : ""), links: hrefOf });
   const knowledge = createTaskKnowledge(store, id);
   const shared = createTaskShares(store, id);
   const barcode = createRunBarcode(store);
@@ -588,7 +601,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
   };
 
   function historyPanel(lines: TaskLine[], folded: boolean): HTMLElement {
-    const list = h("ol", { class: "history" }, ...lines.map((line) => h("li", {}, h("time", { datetime: line.at }, timeOfDay(line.at)), " ", ...lineText(line))));
+    const list = h("ol", { class: "history" }, ...lines.map((line) => h("li", {}, h("time", { datetime: line.at }, timeOfDay(line.at)), " ", ...lineText(line), sentComments(line.comments))));
     if (!folded) return h("section", { class: "panel", "aria-label": "History" }, sectionHead("History").head, list);
     const fold = h("details", { class: "note-detail", open: historyOpen }, h("summary", {}, `Full history (${lines.length})`), list);
     fold.addEventListener("toggle", () => {
@@ -674,6 +687,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
               mode: chosenMode ?? defaultDiffMode(task.kind),
               choose: chooseMode,
               imageOf: (path) => taskImageUrl(task.id, path),
+              comments: lineComments.show(task),
             })
           : null,
         task.commit ? checksPanel(inGoal && inPlaceRoots(task).length === 0 ? "Checks on your commit" : "Checks", "Checks", split.own, task.state === "verifying" ? "The checks are running." : "No checks have run on this commit yet.", several, task.state === "verifying", fold) : null,

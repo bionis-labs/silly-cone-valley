@@ -11,6 +11,7 @@ import { deliverySteps } from "./deliverysteps.ts";
 import { defaultDeliveryTarget } from "../deliverymodel.ts";
 import { checksList, needsReading } from "./checks.ts";
 import { diffPanel } from "./diffpanel.ts";
+import { createLineComments } from "./linecomments.ts";
 import { reviewSection } from "./review.ts";
 import { startPlaceText } from "../rootsmodel.ts";
 import { checkWord } from "../reviewmodel.ts";
@@ -42,6 +43,13 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     const sets = store.sharesOfTask(id).map((share) => sliders.set(share, onCard)).filter((set) => set.children.length > 0);
     swapChildren(compared, sets);
     comparison.hidden = sets.length === 0;
+  });
+
+  const lineComments = createLineComments({
+    taskId: id,
+    touch: true,
+    builderName: (task) => (task.persona_id || task.owner ? store.nameOf(task.persona_id || task.owner!) : ""),
+    links: { task: (taskId) => routeHref("task", taskId), goal: (goalId) => routeHref("goal", goalId) },
   });
 
   let receipts: Receipt[] = [];
@@ -85,7 +93,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     }
     if (mine !== loadTicket) return;
     receipts = nextReceipts;
-    review = nextReview;
+    if (review === null || review.commit !== nextReview?.commit || review.text !== nextReview.text) review = nextReview;
     reviewProblem = nextProblem;
     render();
   }
@@ -177,7 +185,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
     if (key !== loadedKey) {
       loadedKey = key;
       receipts = [];
-      review = null;
+      if (review !== null && review.commit !== task.commit) review = null;
       reviewProblem = "";
       if (task.commit !== "") void loadEvidence(task);
     }
@@ -212,6 +220,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
               render();
             },
             imageOf: (path) => taskImageUrl(task.id, path),
+            comments: lineComments.show(task),
           }),
     ];
     swapChildren(body, parts.filter((child): child is HTMLElement => child !== null));
