@@ -107,13 +107,14 @@ func (p breakerRunPage) trips(t *testing.T) []tripData {
 	return trips
 }
 
-func (p breakerRunPage) said(fragment string) bool {
+func (p breakerRunPage) refusals() string {
+	var said []string
 	for _, e := range p.Events {
-		if e.Type == "run.message" && strings.Contains(string(e.Data), fragment) {
-			return true
+		if e.Type == "run.message" && strings.Contains(string(e.Data), "refused: ") {
+			said = append(said, string(e.Data))
 		}
 	}
-	return false
+	return strings.Join(said, "\n")
 }
 
 func (bw *breakerWorld) taskEvents(t *testing.T) []string {
@@ -169,8 +170,8 @@ func TestBreakersWalk_ARunThatRepeatsOneCallIsSteeredAtFiveStoppedAtEightAndItsT
 		{Breaker: "tool_loop", Action: "steer", Tool: "Bash", Count: 7, Detail: "repeated the same call 7 times", Enforced: true},
 		{Breaker: "tool_loop", Action: "stop", Tool: "Bash", Count: 8, Detail: "repeated the same call 8 times", Enforced: true},
 	}, page.trips(t))
-	require.True(t, page.said("refused: You have made this exact call 5 times with the same arguments; do not repeat it"), "the steer reached the model as the answer to its fifth call")
-	require.True(t, page.said("refused: Stopped: repeated the same call 8 times. This run is being stopped."), "the eighth call was refused too")
+	require.Contains(t, page.refusals(), "refused: You have made this exact call 5 times with the same arguments; do not repeat it", "the steer reached the model as the answer to its fifth call")
+	require.Contains(t, page.refusals(), "refused: Stopped: repeated the same call 8 times. This run is being stopped.", "the eighth call was refused too")
 	require.Contains(t, bw.taskEvents(t), "task.blocked")
 
 	second := bw.restart(t)
@@ -224,7 +225,7 @@ func TestBreakersWalk_ALongRunOfManyDifferentCallsAndRepeatsBelowTheLimitsIsNeve
 
 	page := bw.runPage(t, run)
 	require.Empty(t, page.trips(t))
-	require.False(t, page.said("refused:"), "no call was refused")
+	require.Empty(t, page.refusals(), "no call was refused")
 	require.Equal(t, "active", bw.onBoard(t).State)
 	require.Empty(t, bw.onBoard(t).Attention)
 	bw.commit(t, "result.txt")
@@ -248,7 +249,7 @@ func TestBreakersWalk_WithSCVBreakersOffTheTripsAreOnlyRecordedAndTheRunIsLeftAl
 	for _, trip := range trips {
 		require.False(t, trip.Enforced)
 	}
-	require.False(t, page.said("refused:"), "no call was refused")
+	require.Empty(t, page.refusals(), "no call was refused")
 	task := bw.onBoard(t)
 	require.Equal(t, "active", task.State)
 	require.Empty(t, task.Blocker)
