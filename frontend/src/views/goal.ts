@@ -31,6 +31,7 @@ import { confirmed } from "./confirmdialog.ts";
 import { createDungeon } from "./dungeon.ts";
 import { deliverySteps } from "./deliverysteps.ts";
 import { createActions, fileList, goalFailure, holdCountdown, kindChip, notDone, publishedPanel, pushedPanel, pushList, startHoldTicker } from "./shared.ts";
+import { issueFact } from "./issuepicker.ts";
 import { pageHead } from "./pagehead.ts";
 import { sectionHead, skeleton, toast } from "./ui.ts";
 import { pullRequestActions } from "./pullrequests.ts";
@@ -676,6 +677,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
       swapChildren(root, [
         ...head.nodes,
         h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), approvedAutomatically(goal) && goal.state !== "proposed" ? chip("Approved automatically", "idle") : null, progress.total > 0 ? chip(progressText(progress), "idle") : null),
+        goal.issue ? issueFact(goal.issue, false) : null,
         approvedAutomatically(goal) ? h("p", { class: "row-meta approval-note" }, goal.auto_approval.note) : null,
         goal.state === "cancelled" ? h("p", { class: "banner", role: "status" }, goal.problem !== "" ? goal.problem : goal.answered ? "You closed this goal after the answer. It is read-only." : "This goal was cancelled. It is read-only.") : null,
         goal.state === "cancelled" && goal.problem !== "" ? h("div", { class: "actions" }, act("Cancel again", () => cancelGoal(goal.id), "Cancelling again.", { id: "goal-cancel-again", classes: "danger" })) : null,

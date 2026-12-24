@@ -78,8 +78,10 @@ export function mountGoals(host: HTMLElement, store: Store): () => void {
   function openForm(open: boolean) {
     form.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
-    if (open) goalForm.brief.focus();
-    else toggle.focus();
+    if (open) {
+      goalForm.refresh();
+      goalForm.brief.focus();
+    } else toggle.focus();
   }
   toggle.addEventListener("click", () => openForm(Boolean(form.hidden)));
   emptyAction.addEventListener("click", () => openForm(true));

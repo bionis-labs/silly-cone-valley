@@ -24,6 +24,7 @@ export function createMobileNewGoal(store: Store): MobileNew {
   const note = needsProject();
   const goalForm = createGoalForm(store, {
     prefix: "mobile-goal",
+    phone: true,
     onSubmitted: (goal) => {
       window.location.hash = routeHref("goal", goal.id);
     },

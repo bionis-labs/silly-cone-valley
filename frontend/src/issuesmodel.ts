@@ -1,0 +1,32 @@
+import type { IssueWire } from "./api.ts";
+import { maxBrief } from "./teammodel.ts";
+
+const LABELS_SHOWN = 5;
+
+export function briefOfIssue(title: string, body: string): string {
+  const characters = [...[title, body].filter((part) => part !== "").join("\n\n")];
+  if (characters.length <= maxBrief) return characters.join("");
+  const lineEnd = characters.lastIndexOf("\n", maxBrief);
+  return characters.slice(0, lineEnd > [...title].length + 1 ? lineEnd : maxBrief).join("").trimEnd();
+}
+
+export function matchingIssues(issues: readonly IssueWire[], query: string): IssueWire[] {
+  const words = query.toLowerCase().split(/\s+/).filter((word) => word !== "");
+  return issues.filter((issue) => {
+    const text = [`#${issue.number}`, issue.title, issue.repo, ...issue.labels].join("\n").toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+export const labelsShown = (labels: readonly string[]): { shown: string[]; more: number } => ({ shown: labels.slice(0, LABELS_SHOWN), more: Math.max(0, labels.length - LABELS_SHOWN) });
+
+export const replacesTyped = (brief: string, filled: string | null): boolean => brief.trim() !== "" && brief !== filled;
+
+export const issueRefText = ({ repo, number }: { repo: string; number: number }): string => `${repo}#${number}`;
+
+export function updatedWords(since: string, now: number): string {
+  const seconds = (Date.parse(since) - now) / 1000;
+  if (Number.isNaN(seconds)) return "";
+  const [size, unit] = Math.abs(seconds) >= 86_400 ? ([86_400, "day"] as const) : Math.abs(seconds) >= 3600 ? ([3600, "hour"] as const) : ([60, "minute"] as const);
+  return new Intl.RelativeTimeFormat(undefined, { numeric: "auto", style: "short" }).format(Math.trunc(seconds / size), unit);
+}

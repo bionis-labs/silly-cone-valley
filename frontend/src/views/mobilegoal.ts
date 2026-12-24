@@ -17,6 +17,7 @@ import { defaultDeliveryTarget, hasStepsLeft, stageOfLanding, stageOfLandings, s
 import { createActions, holdCountdown, notDone, pushList, startHoldTicker } from "./shared.ts";
 import { toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
+import { issueFact } from "./issuepicker.ts";
 import { screenHead } from "./pagehead.ts";
 
 export type MobileGoal = { node: HTMLElement; render: () => void; stop: () => void };
@@ -300,6 +301,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
     heading.textContent = goalTitle(goal.brief);
     swapChildren(body, [
       h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, store.projectNameOf(goal.project_id))),
+      ...(goal.issue ? [issueFact(goal.issue, true)] : []),
       ...(goal.brief.trim() === goalTitle(goal.brief) ? [] : [h("p", { class: "mobile-brief" }, goal.brief)]),
       ...panelsOf(detail).filter((part): part is HTMLElement => typeof part === "object" && part !== null),
     ]);

@@ -1627,9 +1627,10 @@ mark { color: var(--text); background: var(--warning-subtle); font-weight: 600; 
 .msg .md { min-width: 0; }
 .md pre.md-plain { white-space: pre-wrap; }
 .md .md-url { color: var(--text-2); overflow-wrap: anywhere; }
-.md .md-open { font: inherit; color: var(--primary); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; text-align: start; }
-.md .md-open[aria-disabled="true"] { cursor: progress; }
-.md .md-open-problem { color: var(--danger); }
+.md .md-open, .goal-issue .md-open { font: inherit; color: var(--primary); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; text-align: start; }
+.md .md-open[aria-disabled="true"], .goal-issue .md-open[aria-disabled="true"] { cursor: progress; }
+.md .md-open-problem, .goal-issue .md-open-problem { color: var(--danger); }
+.goal-issue .md-open { min-height: 1.5rem; }
 .backlink { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.5rem 0.875rem; }
 .record-history { gap: 0.5rem; }
 .record-history code { font-size: 0.75rem; color: var(--muted); }
@@ -2322,6 +2323,31 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
   .dock { border: 1px solid CanvasText; }
 }
 
+.brief-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.75rem; min-height: 2.25rem; }
+@media (pointer: coarse) { .brief-head { min-height: 2.75rem; } }
+.issue-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.issue-picked .chip { max-width: 100%; }
+.issue-dialog[open] { display: flex; flex-direction: column; gap: 0.75rem; width: min(44rem, calc(100vw - 2rem)); height: min(36rem, calc(100vh - 4rem)); }
+.issue-dialog > * { margin: 0; }
+.issue-dialog > :not(.issue-body) { flex: none; }
+.issue-body { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; }
+.issue-list { margin: 0; padding: 0; list-style: none; }
+.issue-list li + li { border-top: 1px solid var(--border); }
+.issue-row { display: grid; grid-template-columns: minmax(3rem, max-content) minmax(0, 1fr); gap: 0.25rem 0.75rem; align-items: baseline; box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: 0.5rem; text-align: start; font-weight: 500; color: var(--text); text-decoration: none; background: none; border-color: transparent; }
+@media (hover: hover) { .issue-row:hover:not(:disabled) { background: var(--hover); } }
+.issue-number { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
+.issue-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; text-align: start; }
+.issue-meta { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 0; color: var(--muted); font-size: 0.8125rem; font-weight: 400; overflow-wrap: anywhere; }
+.issue-meta .chip-clip { max-width: min(12rem, 100%); }
+.issue-more { margin: 0; padding: 0.5rem; color: var(--muted); font-size: 0.8125rem; text-align: center; border-top: 1px solid var(--border); }
+.issue-failure { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.5rem; }
+.issue-failure > p { margin: 0; }
+.issue-empty { display: grid; justify-items: center; gap: 0.5rem; margin: 0; padding: 2rem 0.5rem; color: var(--text-2); text-align: center; overflow-wrap: anywhere; }
+.issue-empty > p { margin: 0; }
+html[data-mobile] .issue-dialog[open] { width: 100vw; max-width: none; height: calc(100dvh - env(safe-area-inset-top) - 4.5rem); max-height: none; margin: env(safe-area-inset-top) 0 auto; border-inline: 0; }
+.goal-issue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; min-width: 0; overflow-wrap: anywhere; }
+.mobile .goal-issue a { display: inline-flex; align-items: center; min-height: var(--touch); }
+.mobile .goal-issue { align-items: center; }
 .folder-row { display: flex; gap: 0.5rem; align-items: stretch; }
 .folder-row > input { flex: 1 1 auto; min-width: 0; }
 .folder-row > button { flex: none; }

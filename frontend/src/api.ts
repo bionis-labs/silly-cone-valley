@@ -129,7 +129,11 @@ export type Goal = {
   pull_request?: string; ship_failure?: string;
   auto_approval: GoalAutoApproval;
   amendment?: GoalAmendment | null;
+  issue?: IssueRefWire | null;
 };
+export type IssueRefWire = { address: string; repo: string; number: number };
+export type IssueWire = IssueRefWire & { title: string; body: string; labels: string[]; author: string; updated_at: string; goal_id: string };
+export type ProjectIssuesWire = { repos: { root: string; repo: string }[]; issues: IssueWire[]; failure: string; more?: boolean };
 export type GoalAmendment = { reason: string; brief: string; added: PlanItem[]; dropped: { key: string; title: string; task_id: string }[] };
 export type GoalAutoApproval = { checked: boolean; reason: string; held_until: string | null; approved_by: "" | "owner" | "engine"; note: string };
 export type GoalList = { as_of_seq: number; goals: Goal[] };
@@ -646,7 +650,11 @@ export async function fetchGoal(id: string): Promise<GoalDetail> {
   return (await send(`/api/v1/snapshot/goal/${encodeURIComponent(id)}`)).json();
 }
 
-export const submitGoal = (projectId: string, brief: string, key?: string) => command<Goal>("goal.submit", { project_id: projectId, brief }, key);
+export const submitGoal = (projectId: string, brief: string, key?: string, issue?: string) => command<Goal>("goal.submit", { project_id: projectId, brief, ...(issue === undefined ? {} : { issue }) }, key);
+
+export async function fetchProjectIssues(projectId: string): Promise<ProjectIssuesWire> {
+  return (await send(`/api/v1/snapshot/project/${encodeURIComponent(projectId)}/issues`)).json();
+}
 
 export const approveGoal = (goalId: string, reviews?: Record<string, ReviewLevel>) => command<Goal>("goal.approve", { goal_id: goalId, ...(reviews === undefined ? {} : { reviews }) });
 

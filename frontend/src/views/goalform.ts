@@ -2,11 +2,13 @@ import { submitGoal, type Goal } from "../api.ts";
 import { fillSelect, h, sendsOnEnter } from "../dom.ts";
 import { onceKey } from "../idempotency.ts";
 import type { Store } from "../store.ts";
+import { createIssueField } from "./issuepicker.ts";
 import { goalFailure } from "./shared.ts";
 import { toast } from "./ui.ts";
 
 export type GoalFormOptions = {
   prefix: string;
+  phone?: boolean;
   brief?: string;
   onSubmitted: (goal: Goal) => void;
   onCancel: () => void;
@@ -20,25 +22,28 @@ export function createGoalForm(store: Store, options: GoalFormOptions): GoalForm
   const attempt = onceKey();
   const project = h("select", { id: `${prefix}-project`, name: "project" });
   const brief = h("textarea", {
-    id: `${prefix}-brief`, name: "brief", rows: 4, required: true, "aria-describedby": `${prefix}-brief-error`,
+    id: `${prefix}-brief`, name: "brief", rows: 4, required: true, dir: "auto", "aria-describedby": `${prefix}-brief-error`,
     placeholder: "Add a /version endpoint with a test and a README line.",
   });
   brief.value = options.brief ?? "";
   const submit = h("button", { type: "submit", class: "primary" }, "Submit goal");
   const cancel = h("button", { type: "button", class: "quiet", id: `${prefix}-form-cancel` }, "Cancel");
   const problem = h("p", { class: "field-error", id: `${prefix}-brief-error`, role: "alert", hidden: true });
+  const issue = createIssueField(store, { phone: options.phone === true, project, brief, label: h("label", { class: "field-label", for: `${prefix}-brief` }, "Goal") });
   const form = h(
     "form",
     { class: "panel start", id: `${prefix}-form` },
     h("label", { class: "field-label", for: `${prefix}-project` }, "Project"),
     project,
-    h("label", { class: "field-label", for: `${prefix}-brief` }, "Goal"),
+    issue.head,
     brief,
+    issue.picked,
     problem,
     h("div", { class: "actions" }, submit, cancel),
   );
 
   cancel.addEventListener("click", options.onCancel);
+  project.addEventListener("change", refresh);
   form.addEventListener("keydown", (event) => {
     const key = event as KeyboardEvent;
     if (key.key === "Escape") {
@@ -53,6 +58,7 @@ export function createGoalForm(store: Store, options: GoalFormOptions): GoalForm
     const projects = store.board?.projects ?? [];
     submit.disabled = submitting || projects.length === 0 || !store.can("goal.submit");
     fillSelect(project, projects.map((p) => ({ value: p.id, label: p.name })));
+    issue.refresh(form.isConnected && !form.hidden);
   }
 
   form.addEventListener("submit", async (event) => {
@@ -70,9 +76,13 @@ export function createGoalForm(store: Store, options: GoalFormOptions): GoalForm
     refresh();
     try {
       const text = brief.value.trim();
-      const created = await submitGoal(project.value, text, attempt.for(JSON.stringify([project.value, text])));
+      const address = issue.address();
+      const known = new Set((store.goals ?? []).map((goal) => goal.id));
+      const created = await submitGoal(project.value, text, attempt.for(JSON.stringify([project.value, text, address])), address);
       attempt.done();
-      toast("Goal submitted. The host is planning it.");
+      const existing = address !== undefined && (known.has(created.id) || created.brief.trim() !== text);
+      if (existing) toast("This issue already has a goal.", { tone: "info" });
+      else toast("Goal submitted. The host is planning it.");
       options.onSubmitted(created);
     } catch (error) {
       problem.textContent = goalFailure(error);
