@@ -9,7 +9,7 @@ export type MobileMore = { node: HTMLElement; render: () => void; stop: () => vo
 
 const places: { screen: MobileScreen; label: string }[] = [
   { screen: "brief", label: "Morning brief" },
-  { screen: "search", label: "Search chats" },
+  { screen: "search", label: "Search" },
   { screen: "projects", label: "Projects" },
   { screen: "runs", label: "Runs" },
   { screen: "schedules", label: "Schedules" },

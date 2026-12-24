@@ -455,6 +455,8 @@ func TestRunNowRunsWhateverTheRulesSayAndLeavesTheClock(t *testing.T) {
 	require.Contains(t, r.goals.made[0].brief, "Run by hand.")
 	require.Equal(t, before.Since, entry.Schedule.Progress().Since)
 	require.Zero(t, entry.Schedule.Progress().LastCheck)
+	require.Len(t, r.get(t, s.ID()).Progress().Reading.Rules, 1)
+	require.False(t, r.get(t, s.ID()).Progress().Firing)
 	require.Equal(t, start, entry.Schedule.Progress().LastRun)
 	require.Equal(t, r.goals.made[0].id, entry.Schedule.Progress().LastGoal)
 }

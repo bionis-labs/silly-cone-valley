@@ -178,6 +178,8 @@ func (s *Service) runNow(ctx context.Context, id string, watch *domain.ScheduleW
 	}
 	if !read {
 		fired = fired.Failing(schedule.Progress().Failure)
+	} else if watch != nil {
+		fired = fired.Read(run.Reading)
 	}
 	return s.update(ctx, schedule.ID(), func(domain.Schedule) (domain.Schedule, []domain.Event, error) {
 		return fired, events, nil

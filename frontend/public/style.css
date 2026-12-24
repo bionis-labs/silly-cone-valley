@@ -1627,6 +1627,7 @@ mark { color: var(--text); background: var(--warning-subtle); font-weight: 600; 
 .search-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face who when" "face said said"; align-content: start; column-gap: 0.75rem; row-gap: 0.125rem; min-height: 3.5rem; padding: 0.625rem 0.75rem; color: var(--text); text-decoration: none; }
 @media (hover: hover) { .search-row:hover { background: var(--hover); } }
 .search-face { grid-area: face; align-self: start; }
+.search-face > .px-icon { display: block; margin: 5px; color: var(--text-2); }
 .search-who { grid-area: who; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
 .search-row time { grid-area: when; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .search-said { grid-area: said; min-width: 0; color: var(--text-2); font-size: 0.875rem; overflow-wrap: anywhere; unicode-bidi: isolate; }

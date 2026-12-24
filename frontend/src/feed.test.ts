@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import type { AnyEvent } from "./events.ts";
-import { Feed } from "./feed.ts";
+import { Feed, isScheduled } from "./feed.ts";
 
 const at = "2026-11-25T10:00:00Z";
 const run_id = "r1";
@@ -88,6 +89,14 @@ test("owner and assistant messages are told apart", () => {
   feed.load([said(1, "owner", "hi"), said(2, "assistant", "hello")]);
 
   assert.deepEqual(feed.entries.map((e) => e.kind), ["owner", "assistant"]);
+});
+
+test("a message a schedule sent is titled Schedule, in the engine's own words, and the owner's stays You", () => {
+  const engine = readFileSync(new URL("../../domain/schedulemessage.go", import.meta.url), "utf8");
+  const said = (name: string) => new RegExp(`${name}\\s+= "([^"]+)"`).exec(engine)![1]!;
+  for (const line of ["scheduleRan", "scheduleByHand", "scheduleStopped"]) assert.ok(isScheduled(`${said("ScheduledTitle")}Errors\n${said(line)}\nLook.`), line);
+  assert.ok(!isScheduled("Scheduled: lunch\nThe schedule changed."));
+  assert.ok(!isScheduled("hi"));
 });
 
 test("a tripped breaker is a problem entry that says what the engine did and why", () => {

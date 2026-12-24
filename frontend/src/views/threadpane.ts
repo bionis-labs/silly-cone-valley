@@ -144,19 +144,14 @@ function messageNode(item: ThreadItem, who: string, phone: boolean, face: HTMLEl
 
 const isSaid = (item: ThreadItem): boolean => item.kind === "owner" || item.kind === "persona" || item.kind === "schedule_notice";
 
-function noticeNode(item: ThreadItem & { kind: "schedule_notice" }, opened: Set<number>): HTMLElement {
+function noticeNode(item: ThreadItem & { kind: "schedule_notice" }, open: boolean): HTMLElement {
   const read = item.notice.read ?? "";
-  const details = h("details", { open: opened.has(item.seq) }, h("summary", { id: `notice-read-${item.seq}` }, "What it read"), h("pre", {}, read));
-  details.addEventListener("toggle", () => {
-    if (details.open) opened.add(item.seq);
-    else opened.delete(item.seq);
-  });
   return h(
     "li",
     { class: "msg owner is-schedule" },
     h("p", { class: "who" }, pixelIcon("hourglass"), h("span", {}, "Scheduled: ", bdi(item.notice.name)), item.at ? timeNode(item.at) : null),
     h("p", { class: "said" }, item.text),
-    read === "" ? null : details,
+    read === "" ? null : h("details", { open }, h("summary", { id: `notice-read-${item.seq}` }, "What it read"), h("pre", { tabindex: 0, role: "region", "aria-label": "What it read" }, read)),
   );
 }
 
@@ -480,7 +475,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     keepFocus(suggestions, () => suggestions.replaceChildren(...waiting.map((g) => suggestionCard(g, who))));
   }
 
-  const openNotices = new Set<number>();
+  const notices = new Map<number, HTMLElement>();
   const switching = new Map<string, { busy: boolean; problem: string }>();
 
   async function switchFromCard(scheduleId: string, on: boolean) {
@@ -505,7 +500,12 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     if (item.kind === "ask") return askLine(item, who, store.askById(item.ask.id), options.openAsk, (id) => store.nameOf(id), !phone, phone && options.askHref !== undefined && store.asksWaiting.some((ask) => ask.id === item.ask.id) ? options.askHref : null);
     if (item.kind === "share") return shareLine(item.share, who, store.shareById(shareIdOf(item.share)), phone ? null : (share) => viewer.open(share, who), sliders);
     if (item.kind === "compaction") return compactionLine(item);
-    if (item.kind === "schedule_notice") return noticeNode(item, openNotices);
+    if (item.kind === "schedule_notice") {
+      const kept = notices.get(item.seq) ?? noticeNode(item, item.seq === marked);
+      kept.removeAttribute("data-found");
+      notices.set(item.seq, kept);
+      return kept;
+    }
     if (item.kind === "schedule") {
       const { busy, problem: failed } = switching.get(item.schedule.id) ?? { busy: false, problem: "" };
       return scheduleCard(item.schedule, { projectName: (id) => store.projectNameOf(id), linked: !phone, busy, problem: failed, switchOn: store.can("schedule.switch") ? (on) => void switchFromCard(item.schedule.id, on) : null });

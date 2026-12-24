@@ -273,6 +273,11 @@ func (s Schedule) Checked(reading ScheduleReading, openGoal bool, now time.Time)
 	return s, fires
 }
 
+func (s Schedule) Read(reading ScheduleReading) Schedule {
+	s.progress.Reading = reading.clone()
+	return s
+}
+
 func (s Schedule) Fired(goal GoalID, at time.Time) (Schedule, []Event) {
 	s.progress.LastRun, s.progress.Failure = stamp(at), ""
 	if goal != "" {

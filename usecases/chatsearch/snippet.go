@@ -28,6 +28,7 @@ func snippet(text string, query []string) []Part {
 		}
 		from = min(from, len(plain)-room)
 		to = from + room
+		from, to = wordStart(plain, from), wordEnd(plain, to)
 	}
 	var parts []Part
 	add := func(text string, match bool) {
@@ -53,6 +54,28 @@ func snippet(text string, query []string) []Part {
 		add(ellipsis, false)
 	}
 	return parts
+}
+
+func wordStart(text []rune, from int) int {
+	if from == 0 || text[from-1] == ' ' {
+		return from
+	}
+	if at := slices.Index(text[from:from+leadRunes], ' '); at >= 0 {
+		return from + at + 1
+	}
+	return from
+}
+
+func wordEnd(text []rune, to int) int {
+	if to == len(text) || text[to] == ' ' {
+		return to
+	}
+	for at := to - 1; at > to-leadRunes; at-- {
+		if text[at] == ' ' {
+			return at
+		}
+	}
+	return to
 }
 
 func readable(text string) []rune {

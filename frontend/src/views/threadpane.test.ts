@@ -32,13 +32,13 @@ const threadOf = (items: ThreadItem[], liveRun = ""): Thread => ({
 
 const wire = JSON.parse(readFileSync(new URL("../testdata/asks_wire.json", import.meta.url), "utf8")) as Parameters<typeof parseAskList>[0];
 
-async function open(items: ThreadItem[], mobile?: boolean, askHref?: string, liveRun = "") {
+async function open(items: ThreadItem[], mobile?: boolean, askHref?: string, liveRun = "", at = 0) {
   page.reset({ "/api/v1/snapshot/thread/": () => ({ status: 200, body: threadOf(items, liveRun) }) });
   const store = new Store();
   store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
   store.now = () => Date.parse("2026-12-08T14:30:00Z");
   store.asks = parseAskList(wire) as AskList;
-  const options: ThreadPaneOptions = { composerId: "c", render: () => pane.paint(), announceHolds: false, ...(mobile === undefined ? {} : { mobile }), ...(askHref === undefined ? {} : { askHref }) };
+  const options: ThreadPaneOptions = { composerId: "c", render: () => pane.paint(), announceHolds: false, at, ...(mobile === undefined ? {} : { mobile }), ...(askHref === undefined ? {} : { askHref }) };
   const pane = createThreadPane(store, "dinesh", options);
   const host = new TestElement("div", page.fake);
   host.append(pane.viewer.element as unknown as TestElement, pane.node as unknown as TestElement);
@@ -457,11 +457,20 @@ test("a schedule's message says its name and not You, and what it read stays ope
   assert.equal(rows()[1]!.find("details").length, 0);
   const details = () => rows()[0]!.find("details")[0]!;
   assert.ok(!details().open);
+  const before = rows()[0];
   details().setAttribute("open", "");
-  details().fire("toggle");
   page.answers["/api/v1/snapshot/thread/"] = () => ({ status: 200, body: threadOf([notice, item(5, "persona", "Done.")]) });
   await pane.load();
   assert.ok(host.textContent.includes("Done."));
+  assert.equal(rows()[0], before);
   assert.ok(details().open);
+  pane.close();
+});
+
+test("a search hit on a schedule's message opens what it read", async () => {
+  const { host, pane } = await open([item(3, "schedule_notice", "Look at the log.", { notice: { name: "Error watch", read: "count: 7, holds" } })], undefined, undefined, "", 3);
+  const [details] = host.find("details");
+  assert.ok(details!.open);
+  assert.equal(details!.find("pre")[0]!.getAttribute("tabindex"), "0");
   pane.close();
 });

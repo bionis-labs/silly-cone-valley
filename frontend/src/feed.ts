@@ -27,6 +27,10 @@ export function breakerTitle(action: string, enforced: boolean): string {
   return enforced ? title : `${title} (breakers are off, nothing was done)`;
 }
 
+const scheduled = /^Scheduled: [^\n]*\n(?:The schedule ran\.|Run by hand\.|This schedule stopped working\. Tell the owner\.)/;
+
+export const isScheduled = (text: string): boolean => scheduled.test(text);
+
 export class Feed {
   readonly entries: FeedEntry[] = [];
   private lastSeq = 0;
@@ -90,7 +94,7 @@ export class Feed {
         return this.push({
           ...base,
           kind: event.data.role === "owner" ? "owner" : "assistant",
-          title: event.data.role === "owner" ? "You" : "Reply",
+          title: event.data.role !== "owner" ? "Reply" : isScheduled(event.data.text) ? "Schedule" : "You",
           detail: event.data.text,
         });
       case "tool.requested":

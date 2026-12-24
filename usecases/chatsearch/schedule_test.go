@@ -2,6 +2,7 @@ package chatsearch_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -38,4 +39,25 @@ func TestSearch_AScheduleIsNotTheOwnerAndItsFramingIsNotFound(t *testing.T) {
 	require.Empty(t, search(scheduled, "markers"))
 	require.Equal(t, chatsearch.RoleOwner, search("Look at the logs.", "logs")[0].Role)
 	require.Equal(t, domain.PersonaID("erlich"), found[0].Persona)
+}
+
+func TestSearch_ASnippetStartsAndEndsOnWholeWords(t *testing.T) {
+	said := func(text string) string {
+		page, err := chatsearch.New(oneLine{text}).Search(t.Context(), chatsearch.Query{Text: "needle"})
+		require.NoError(t, err)
+		require.Len(t, page.Results, 1)
+		var out strings.Builder
+		for _, part := range page.Results[0].Snippet {
+			out.WriteString(part.Text)
+		}
+		return out.String()
+	}
+	filler := strings.Repeat("checkout ", 40)
+
+	middle := said(filler + "needle " + filler)
+	require.True(t, strings.HasPrefix(middle, "…checkout "), middle)
+	require.True(t, strings.HasSuffix(middle, " checkout…"), middle)
+	require.True(t, strings.HasPrefix(said(filler+"needle"), "…checkout "))
+	require.True(t, strings.HasPrefix(said("needle "+filler), "needle checkout"))
+	require.Contains(t, said(strings.Repeat("x", 300)+"/needle/"+strings.Repeat("y", 300)), "needle")
 }

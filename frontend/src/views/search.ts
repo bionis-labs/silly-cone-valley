@@ -7,7 +7,7 @@ import { showPack } from "../pack.ts";
 import { hrefOf, replaceHash } from "../router.ts";
 import type { Store } from "../store.ts";
 import { pageHead } from "./pagehead.ts";
-import { alertBox, emptyState, skeleton } from "./ui.ts";
+import { alertBox, emptyState, pixelIcon, skeleton } from "./ui.ts";
 
 export type SearchPanelOptions = {
   q: string;
@@ -64,7 +64,11 @@ export function createSearchPanel(store: Store, options: SearchPanelOptions) {
     kept && { q: kept.q, persona: kept.persona, state: { ...kept.state, busy: false } },
   );
 
-  const faceOf = (hit: ChatHit) => (hit.role === "owner" ? bust(store.ownerLook ?? showPack.youLook, "sm", "idle") : personaBust(store.everyone.find((persona) => persona.id === hit.persona) ?? { id: hit.persona }, "sm", "idle"));
+  const faceOf = (hit: ChatHit) => {
+    if (hit.role === "schedule") return pixelIcon("hourglass");
+    if (hit.role === "owner") return bust(store.ownerLook ?? showPack.youLook, "sm", "idle");
+    return personaBust(store.everyone.find((persona) => persona.id === hit.persona) ?? { id: hit.persona }, "sm", "idle");
+  };
 
   const keepScroll = () => {
     const last = remembered.get(store);
