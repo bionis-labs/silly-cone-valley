@@ -1,4 +1,4 @@
-import type { Approval, Goal, HireNeed, Lane, NoteProposal, Persona, Room, Run, SuggestionWaiting, Task, Usage } from "./api.ts";
+import type { Approval, Goal, HireNeed, Lane, NoteProposal, Persona, RedPullWire, Room, Run, SuggestionWaiting, Task, Usage } from "./api.ts";
 import { askingText, orderAsks, tagLine, type Ask } from "./askmodel.ts";
 import { standalone, unconfirmedCards, type Confirmation } from "./confirmmodel.ts";
 import type { ConnectionState } from "./connection.ts";
@@ -55,6 +55,7 @@ export type FloorInput = {
   hiresWaiting?: HireNeed[];
   suggestionsWaiting: SuggestionWaiting[];
   notesWaiting: NoteProposal[];
+  redPulls?: readonly RedPullWire[];
   rooms: Room[];
   roomsWaiting?: Room[];
   lane: Lane | null;
@@ -273,6 +274,14 @@ function workingSinceOf(state: DeskState, tasks: Task[]): number | null {
   return Number.isNaN(since) ? null : since;
 }
 
+const redNeedOf = ({ address, repo, number, reason, tries }: RedPullWire): Need => ({
+  key: `pull:${address}`,
+  text: reason === "tries_spent" ? `${tries} fixes failed on a pull request` : reason === "not_finished" ? "Checks did not finish on a pull request" : "Checks are failing on a pull request",
+  href: hrefOf.inbox,
+  source: "app",
+  about: `${repo}#${number}`,
+});
+
 export function floorOf(input: FloorInput): FloorView {
   const pending = pendingOf(input);
   const { seats, free } = assignDesks(input.pack, input.roster);
@@ -307,13 +316,13 @@ export function floorOf(input: FloorInput): FloorView {
   return {
     desks,
     free: free.map((seat) => seat.at),
-    you: pending.unowned.map((p) => p.need),
+    you: [...pending.unowned.map((p) => p.need), ...(input.redPulls ?? []).map(redNeedOf)],
     wall: wallOf(input.tasks),
     usage: stackOf(input.usage, input.now),
     effects: input.effects ?? [],
     ...(input.ownerLook ? { ownerLook: input.ownerLook } : {}),
     ...(input.outside ? { outside: input.outside } : {}),
-    waiting: (input.asks ?? []).length + standalone(input.confirmations ?? []).length + unconfirmedCards(input.cards, input.confirmations ?? []).length + input.tasksWaiting.length + input.goalsWaiting.length + (input.hiresWaiting ?? []).length + (input.roomsWaiting ?? roomsNeedingYou(input.rooms)).length + (input.blockedRuntimes ?? []).length + input.suggestionsWaiting.length + input.notesWaiting.length,
+    waiting: (input.asks ?? []).length + standalone(input.confirmations ?? []).length + unconfirmedCards(input.cards, input.confirmations ?? []).length + input.tasksWaiting.length + input.goalsWaiting.length + (input.hiresWaiting ?? []).length + (input.roomsWaiting ?? roomsNeedingYou(input.rooms)).length + (input.blockedRuntimes ?? []).length + input.suggestionsWaiting.length + input.notesWaiting.length + (input.redPulls ?? []).length,
   };
 }
 

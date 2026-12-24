@@ -16,6 +16,7 @@ export function floorViewOf(store: Store, pack: Pack, now: number, progress: Pro
     hiresWaiting: store.hiresWaiting,
     suggestionsWaiting: store.suggestionsWaiting,
     notesWaiting: store.notesWaiting,
+    redPulls: store.redPulls,
     rooms: store.rooms ?? [],
     roomsWaiting: store.roomsWaiting,
     lane: store.desk?.lane ?? null,

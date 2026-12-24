@@ -1,4 +1,4 @@
-import { fetchShares, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type RedPullWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type SuggestionWaiting, type Task, type Usage } from "./api.ts";
+import { fetchShares, messageOf, isSessionEnded, fixPull, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type RedPullWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type SuggestionWaiting, type Task, type Usage } from "./api.ts";
 import type { WeatherWire } from "./floorweather.ts";
 import type { PushView } from "./pushmodel.ts";
 import { sharedOfTask, type Share } from "./sharemodel.ts";
@@ -16,6 +16,8 @@ import { applyGoalEvent, firstLine, goalIdOf, goalsNeedingYou, tasksNeedingYou, 
 import { currentList, parseProgress, type Progress, type ProgressFacts } from "./progressmodel.ts";
 import { isLive, roomsNeedingYou } from "./roommodel.ts";
 import { Latest } from "./snapshot.ts";
+import { onceKey, type AttemptKey } from "./idempotency.ts";
+import { refusalLine } from "./snoozemodel.ts";
 import { changingRole, goingHome, pendingNote, waitingToHost, withLook, withProps, withSuggestion, withTitle, withoutSuggestion } from "./teammodel.ts";
 import type { Look } from "./voxel.js";
 import type { SetupFacts } from "./firstrunmodel.ts";
@@ -39,6 +41,8 @@ type Listener = () => void;
 const inNameOrder = (board: Board): Board => ({ ...board, projects: [...board.projects].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })) });
 
 export type SnoozedNeed = { need: NotifyNeed; until: string; label: string };
+
+const sameGithub = (before: GithubWire | null, after: GithubWire): boolean => before !== null && JSON.stringify({ ...before, checked_at: null }) === JSON.stringify({ ...after, checked_at: null });
 
 export class Store {
   connection: ConnectionState = "connecting";
@@ -100,6 +104,9 @@ export class Store {
   private snoozeRequests = new Latest();
   private githubRequests = new Latest();
   private githubTimer: number | undefined;
+  readonly redBusy = new Set<string>();
+  readonly redErrors = new Map<string, string>();
+  private redAttempts = new Map<string, AttemptKey>();
   private snoozeEvents = new Map<string, { seq: number; until: string | null }>();
   private lookedUpAsks = new Map<string, Ask>();
   private askLookups = new Map<string, "loading" | "failed">();
@@ -1031,8 +1038,9 @@ export class Store {
     const ticket = this.githubRequests.begin();
     try {
       const wire = await fetchGithub();
-      if (!this.githubRequests.isCurrent(ticket)) return;
+      if (!this.githubRequests.isCurrent(ticket) || sameGithub(this.github, wire)) return;
       this.github = wire;
+      this.forgetGoneRed();
       this.changed();
     } catch {
       return;
@@ -1052,7 +1060,35 @@ export class Store {
     if (this.github === null) return;
     this.githubRequests.begin();
     this.github = { ...this.github, red: this.redPulls.filter((pull) => pull.address !== address) };
+    this.forgetGoneRed();
     this.changed();
+  }
+
+  async fixRed(address: string): Promise<{ id: string } | null> {
+    if (this.redBusy.has(address)) return null;
+    this.redBusy.add(address);
+    this.redErrors.delete(address);
+    this.changed();
+    const attempt = this.redAttempts.get(address) ?? onceKey();
+    this.redAttempts.set(address, attempt);
+    try {
+      const goal = await fixPull(address, attempt.for(address));
+      attempt.done();
+      this.redBusy.delete(address);
+      this.redFixed(address);
+      return goal;
+    } catch (error) {
+      this.redBusy.delete(address);
+      if (!isSessionEnded(error)) this.redErrors.set(address, refusalLine("Not fixed", messageOf(error)));
+      this.changed();
+      return null;
+    }
+  }
+
+  private forgetGoneRed() {
+    const shown = new Set(this.redPulls.map((pull) => pull.address));
+    for (const held of [this.redErrors, this.redAttempts])
+      for (const address of held.keys()) if (!shown.has(address) && !this.redBusy.has(address)) held.delete(address);
   }
 
   async refreshPush() {

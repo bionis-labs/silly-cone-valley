@@ -468,8 +468,8 @@ input[type="checkbox"][role="switch"]:disabled { opacity: 0.55; cursor: not-allo
 @media (max-width: 46rem) {
   .toasts { inset-inline: 1rem; bottom: 0.75rem; width: auto; }
 }
-html[data-mobile] .toasts { bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
-html[data-mobile] :is(.toast-action, .toast-close) { min-width: var(--touch); min-height: var(--touch); }
+.mobile > .toasts { position: sticky; inset: auto; top: max(0.5rem, env(safe-area-inset-top)); width: auto; }
+.mobile :is(.toast-action, .toast-close) { min-width: var(--touch); min-height: var(--touch); }
 @media (forced-colors: active) {
   .toast { border: 1px solid CanvasText; border-inline-start-width: 4px; }
   .more-list { border: 1px solid CanvasText; }

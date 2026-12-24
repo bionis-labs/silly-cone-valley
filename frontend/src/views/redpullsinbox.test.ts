@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { GithubWire } from "../api.ts";
+import { needsListOf } from "../floorneeds.ts";
+import { showPack } from "../pack.ts";
 import { Store } from "../store.ts";
 import { boardOf, deskOf } from "../testing/floorkit.ts";
 import { installPage } from "../testing/pageenv.ts";
 import { installPopovers, TestElement } from "../testing/testdom.ts";
+import { floorViewOf } from "./floorview.ts";
 import { mountInbox } from "./inbox.ts";
 import { createMobileInbox } from "./mobileinbox.ts";
 
@@ -79,4 +82,27 @@ test("a goal event reads the pull requests again", async () => {
   await page.settle();
 
   assert.equal(store.redPulls.length, 1);
+});
+
+test("two equal reads notify once, whatever the time of the check", async () => {
+  const store = storeWith(null);
+  let times = 0;
+  page.answers["/api/v1/snapshot/github"] = () => ({ status: 200, body: { ...wire, checked_at: `2026-12-24T10:00:0${times++}Z` } });
+  let told = 0;
+  store.subscribe(() => told++);
+
+  await store.refreshGithub();
+  await store.refreshGithub();
+
+  assert.equal(told, 1);
+});
+
+test("the Floor counts what the Inbox counts and lists the red pull request", () => {
+  const store = storeWith(wire);
+  const view = floorViewOf(store, showPack, Date.parse("2026-12-24T12:00:00Z"));
+
+  assert.equal(view.waiting, store.attentionCount);
+  const [line] = needsListOf(view).lines;
+  assert.equal(line!.href, "#/inbox");
+  assert.equal(line!.about, "acme/shop#12");
 });

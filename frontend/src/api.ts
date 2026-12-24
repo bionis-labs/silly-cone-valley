@@ -771,7 +771,7 @@ export const setWeather = (place: string | null) => command<{ place: string }>("
 
 export type GithubEventWire = { at: string; kind: string; line: string; address: string; told: boolean };
 
-export type RedPullWire = { address: string; repo: string; number: number; title: string; tries: number; reason: "host_off" | "tries_spent" };
+export type RedPullWire = { address: string; repo: string; number: number; title: string; tries: number; reason: "host_off" | "tries_spent" | "not_finished" };
 
 export type GithubWire = { watch: boolean; host_acts: boolean; personas_act: boolean; delivery: DeliveryTarget; login: string; checked_at: string | null; failure: string; open: number; events: GithubEventWire[]; red: RedPullWire[] };
 

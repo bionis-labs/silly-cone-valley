@@ -130,3 +130,54 @@ test("on the phone Open in browser is a link that opens on the phone", () => {
   assert.equal(link.getAttribute("href"), "https://github.com/acme/shop/pull/12");
   assert.equal(link.getAttribute("target"), "_blank");
 });
+
+test("busy and the refusal survive leaving the page", async () => {
+  const { root, store } = open({ command: () => ({ status: 409, body: { error: { code: "conflict", message: "no project has this repository" } } }) });
+  let release = () => {};
+  page.gate = new Promise<void>((resolve) => (release = resolve));
+  button(root.find("li")[0]!, "Fix it").fire("click");
+  const again = createRedPulls(store, { phone: false, away: () => root as unknown as HTMLElement });
+  again.render();
+  assert.ok((again.list as unknown as TestElement).textContent.includes("Fixing…"));
+  release();
+  await page.settle();
+  const later = createRedPulls(store, { phone: false, away: () => root as unknown as HTMLElement });
+  later.render();
+
+  assert.ok((later.list as unknown as TestElement).textContent.includes("Not fixed."));
+});
+
+test("a card that went away and came back gets a new key", async () => {
+  let fails = true;
+  const { root, store } = open({ command: () => (fails ? { status: 500, body: { error: { code: "internal", message: "lost" } } } : { status: 200, body: { accepted: true, result: { id: "g7" } } }) });
+  button(root.find("li")[0]!, "Fix it").fire("click");
+  await page.settle();
+  const [gone, ...rest] = store.github!.red;
+
+  page.answers["/api/v1/snapshot/github"] = () => ({ status: 200, body: wire(rest) });
+  store.setCapabilities(["pull.fix", "snapshot.github"]);
+  await store.refreshGithub();
+  page.answers["/api/v1/snapshot/github"] = () => ({ status: 200, body: wire([gone!, ...rest]) });
+  await store.refreshGithub();
+  fails = false;
+  button(root.find("li")[0]!, "Fix it").fire("click");
+  await page.settle();
+
+  const keys = page.commands().map((call) => call.key);
+  assert.equal(keys.length, 2);
+  assert.notEqual(keys[0], keys[1]);
+});
+
+test("the accessible names start with the words on the buttons", () => {
+  const { root } = open();
+
+  assert.equal(button(root, "Fix it").getAttribute("aria-label"), "Fix it, acme/shop#12");
+  assert.equal(button(root, "Open in browser").getAttribute("aria-label"), "Open in browser, acme/shop#12");
+});
+
+test("a card for unfinished checks has the same two buttons", () => {
+  const { root } = open({ list: [red(12, { reason: "not_finished" })] });
+
+  const [card] = root.find("li");
+  for (const part of ["Checks not finished", "Fix it", "Open in browser"]) assert.ok(card!.textContent.includes(part), part);
+});
