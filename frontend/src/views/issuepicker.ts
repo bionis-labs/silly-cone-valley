@@ -1,5 +1,6 @@
-import { fetchProjectIssues, messageOf, type IssueRefWire, type IssueWire, type ProjectIssuesWire } from "../api.ts";
+import { fetchProjectIssues, messageOf, type Goal, type IssueRefWire, type IssueWire, type ProjectIssuesWire } from "../api.ts";
 import { announce, bdi, chip, clippedChip, h } from "../dom.ts";
+import { goalStateLabel, goalStateTone } from "../goalmodel.ts";
 import { briefOfIssue, issueRefText, labelsShown, matchingIssues, replacesTyped, updatedWords } from "../issuesmodel.ts";
 import { routeHref } from "../mobilemodel.ts";
 import { hrefOf } from "../router.ts";
@@ -9,9 +10,9 @@ import { webLinks } from "./weblink.ts";
 
 let made = 0;
 
-type PickerOptions = { projectId: string; phone: boolean; opener: HTMLElement; mustAsk: () => boolean };
+type PickerOptions = { projectId: string; phone: boolean; opener: HTMLElement; mustAsk: () => boolean; goalOf: (id: string) => Goal | undefined };
 
-export function openIssuePicker({ projectId, phone, opener, mustAsk }: PickerOptions): Promise<IssueWire | null> {
+export function openIssuePicker({ projectId, phone, opener, mustAsk, goalOf }: PickerOptions): Promise<IssueWire | null> {
   return new Promise((resolve) => {
     const key = `issues-${++made}`;
     let listing: ProjectIssuesWire | null = null;
@@ -65,6 +66,11 @@ export function openIssuePicker({ projectId, phone, opener, mustAsk }: PickerOpt
       keep.focus();
     }
 
+    function stateChip(goalId: string): HTMLElement {
+      const goal = goalOf(goalId);
+      return goal === undefined ? chip("In progress", "idle") : chip(goalStateLabel(goal), goalStateTone(goal));
+    }
+
     function rowNode(issue: IssueWire, severalRepos: boolean): HTMLElement {
       const { shown, more } = labelsShown(issue.labels);
       const parts = [
@@ -73,7 +79,7 @@ export function openIssuePicker({ projectId, phone, opener, mustAsk }: PickerOpt
         h(
           "span",
           { class: "issue-meta" },
-          issue.goal_id === "" ? null : chip("In progress", "signal"),
+          issue.goal_id === "" ? null : stateChip(issue.goal_id),
           ...shown.map((label) => clippedChip(label, "idle")),
           more === 0 ? null : chip(`+${more}`, "idle"),
           severalRepos ? h("span", {}, bdi(issue.repo)) : null,
@@ -215,7 +221,7 @@ export function createIssueField(store: Store, options: { phone: boolean; projec
 
   open.addEventListener("click", async () => {
     const projectId = project.value;
-    const issue = await openIssuePicker({ projectId, phone, opener: open, mustAsk: () => replacesTyped(brief.value, filled) });
+    const issue = await openIssuePicker({ projectId, phone, opener: open, mustAsk: () => replacesTyped(brief.value, filled), goalOf: (id) => store.goalById(id) });
     if (issue === null || project.value !== projectId) return;
     brief.value = briefOfIssue(issue.title, issue.body);
     filled = brief.value;

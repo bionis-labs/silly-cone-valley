@@ -118,6 +118,7 @@ test("an issue with a goal links to it, and a stranger's title stays text", asyn
   assert.equal(linked.tag, "a");
   assert.equal(linked.getAttribute("href"), "#/goals/g3");
   assert.ok(linked.textContent.includes("In progress"));
+  assert.equal(linked.find("span").find((node) => node.textContent === "In progress")!.getAttribute("data-tone"), "idle");
   assert.ok(linked.textContent.includes("<b>Bold</b>"));
   assert.equal(linked.find("b").length, 0);
 });
@@ -189,4 +190,15 @@ test("a list cut at the limit says so at its end, and a list without the field s
   view.fromIssue().fire("click");
   await page.settle();
   assert.ok(!dialog()!.textContent.includes("Newest 100 shown"));
+});
+
+test("an issue with a goal wears that goal's own state", async () => {
+  for (const [state, label, tone] of [["proposed", "Plan ready", "signal"], ["running", "Running", "live"]] as const) {
+    const view = await open(wire, [goal("g3", { state })]);
+    view.fromIssue().fire("click");
+    await page.settle();
+    const badge = rows()[1]!.find("span").find((node) => node.getAttribute("data-tone") !== null && node.textContent === label);
+    assert.equal(badge?.getAttribute("data-tone"), tone, label);
+    button(dialog()!, "Cancel").fire("click");
+  }
 });
