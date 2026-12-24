@@ -23,7 +23,7 @@ func TestOpenIssues_ReadsTheOpenIssuesOfOneRepository(t *testing.T) {
 	require.Equal(t, "stranger", issues[0].Author)
 	calls, err := os.ReadFile(log)
 	require.NoError(t, err)
-	require.Equal(t, "issue list --repo o/r --state open --limit 100 --json number,title,body,labels,author,updatedAt\n", string(calls))
+	require.Equal(t, "issue list --repo github.com/o/r --state open --search sort:updated-desc --limit 100 --json number,title,body,labels,author,updatedAt\n", string(calls))
 }
 
 func TestOpenIssues_EachFailureIsOneSentence(t *testing.T) {
@@ -33,6 +33,9 @@ func TestOpenIssues_EachFailureIsOneSentence(t *testing.T) {
 		"echo \"the 'o/r' repository has disabled issues\" >&2; exit 1":                 "Issues are turned off on o/r.",
 		"echo 'error connecting to api.github.com' >&2; exit 1":                         "GitHub cannot be reached. Check the network and try again.",
 		"echo 'GraphQL: Could not resolve to a Repository' >&2; exit 1":                 "The issues of o/r could not be read. Check that gh can see the repository.",
+		"echo 'HTTP 403: API rate limit exceeded for user' >&2; exit 1":                 "GitHub is limiting requests right now. Try again in a few minutes.",
+		"echo 'HTTP 502: Server Error (https://api.github.com/graphql)' >&2; exit 1":    "GitHub is having trouble right now. Try again in a few minutes.",
+		"echo 'Post: net/http: TLS handshake timeout' >&2; exit 1":                      "GitHub took too long to answer. Try again.",
 		"echo 'not json'": "The issues of o/r could not be read. Check that gh can see the repository.",
 	} {
 		host, _ := hostWithGH(t, script)

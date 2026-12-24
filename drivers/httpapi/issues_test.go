@@ -42,7 +42,7 @@ func TestIssues_AreListedAndSubmittingOneAnswersTheGoalWithItOrASentence(t *test
 	}
 	const address = "https://github.com/o/r/issues/7"
 
-	require.JSONEq(t, `{"repos":[],"issues":[],"failure":""}`, list())
+	require.JSONEq(t, `{"repos":[],"issues":[],"failure":"","more":false}`, list())
 	refused := submit("no-repo", address)
 	require.Equal(t, http.StatusConflict, refused.StatusCode)
 	require.Contains(t, read(refused), "No repository of this project is o/r on GitHub. Choose the project that has it.")

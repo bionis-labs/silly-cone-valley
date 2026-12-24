@@ -5,9 +5,12 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
+
+const readsAtOnce = 4
 
 type RootRepo struct {
 	Root string
@@ -23,6 +26,7 @@ type IssueList struct {
 	Repos   []RootRepo
 	Issues  []ListedIssue
 	Failure string
+	More    bool
 }
 
 func (s *Service) Issues(ctx context.Context, projectID string) (IssueList, error) {
@@ -35,27 +39,28 @@ func (s *Service) Issues(ctx context.Context, projectID string) (IssueList, erro
 		return IssueList{}, err
 	}
 	list := IssueList{Repos: []RootRepo{}, Issues: []ListedIssue{}}
-	var found []domain.Issue
-	var failures []string
-	read := map[string]bool{}
+	var repos []string
 	for _, root := range project.Roots() {
 		repo, ok := domain.GitHubRepo(s.remoteOf(ctx, root))
 		if !ok {
 			continue
 		}
 		list.Repos = append(list.Repos, RootRepo{Root: root.ID().String(), Repo: repo})
-		if read[strings.ToLower(repo)] {
-			continue
+		if !slices.ContainsFunc(repos, func(other string) bool { return strings.EqualFold(other, repo) }) {
+			repos = append(repos, repo)
 		}
-		read[strings.ToLower(repo)] = true
-		issues, err := s.readIssues(ctx, repo)
-		if err != nil {
-			if !slices.Contains(failures, err.Error()) {
-				failures = append(failures, err.Error())
+	}
+	var found []domain.Issue
+	var failures []string
+	for _, read := range s.readAll(ctx, repos) {
+		if read.err != nil {
+			if !slices.Contains(failures, read.err.Error()) {
+				failures = append(failures, read.err.Error())
 			}
 			continue
 		}
-		found = append(found, issues...)
+		list.More = list.More || len(read.issues) == domain.MaxListedIssues
+		found = append(found, read.issues...)
 	}
 	list.Failure = strings.Join(failures, " ")
 	board, err := s.store.Board(ctx)
@@ -101,6 +106,26 @@ func (s *Service) SubmitFromIssue(ctx context.Context, projectID, brief, address
 		return s.view(ctx, g)
 	}
 	return s.submitIn(ctx, project, parsed, origin{issue: issue})
+}
+
+type repoIssues struct {
+	issues []domain.Issue
+	err    error
+}
+
+func (s *Service) readAll(ctx context.Context, repos []string) []repoIssues {
+	read := make([]repoIssues, len(repos))
+	slots := make(chan struct{}, readsAtOnce)
+	var wg sync.WaitGroup
+	for i, repo := range repos {
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			read[i].issues, read[i].err = s.readIssues(ctx, repo)
+		})
+	}
+	wg.Wait()
+	return read
 }
 
 func (s *Service) readIssues(ctx context.Context, repo string) ([]domain.Issue, error) {

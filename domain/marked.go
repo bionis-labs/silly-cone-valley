@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 func markedData(kind, about, intro, text string) string {
@@ -24,4 +26,33 @@ func FencedBlock(text string) string {
 	}
 	marks := strings.Repeat("`", max(3, longest+1))
 	return marks + "\n" + text + "\n" + marks + "\n"
+}
+
+const cutNoteRunes = 80
+
+func writtenText(text string) string {
+	runes := []rune(strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), string(emojiSelector), ""))
+	var b strings.Builder
+	start := 0
+	for i, r := range runes {
+		if r == '\t' || r == '\n' || unicode.Is(unicode.Zs, r) || r == emojiJoiner && emojiJoint(runes, i) {
+			b.WriteString(VisibleText(string(runes[start:i])))
+			b.WriteRune(r)
+			start = i + 1
+		}
+	}
+	b.WriteString(VisibleText(string(runes[start:])))
+	return b.String()
+}
+
+func cutAtLine(text string, most int) string {
+	total := utf8.RuneCountInString(text)
+	if total <= most {
+		return text
+	}
+	kept := string([]rune(text)[:most-cutNoteRunes])
+	if i := strings.LastIndexByte(kept, '\n'); i > 0 {
+		kept = kept[:i]
+	}
+	return fmt.Sprintf("%s\n[cut here: %d characters are missing]", kept, total-utf8.RuneCountInString(kept))
 }

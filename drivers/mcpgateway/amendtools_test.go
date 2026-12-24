@@ -18,11 +18,12 @@ type stubAmender struct {
 	failure  error
 	proposed []domain.AmendmentInput
 	ids      []string
+	issue    domain.IssueRef
 }
 
 func (a *stubAmender) List(context.Context) (goal.GoalList, error) {
 	return goal.GoalList{Goals: []goal.GoalView{
-		{ID: "goal-1", State: "running", Brief: "Ship the docs", Tasks: []goal.TaskProgress{{Key: "api", Title: "Write the API page", State: "ready"}}, Amendment: &goal.AmendmentView{Reason: "more pages"}},
+		{ID: "goal-1", State: "running", Brief: "Ship the docs", Issue: a.issue, Tasks: []goal.TaskProgress{{Key: "api", Title: "Write the API page", State: "ready"}}, Amendment: &goal.AmendmentView{Reason: "more pages"}},
 		{ID: "goal-2", State: "shipped", Brief: "Old"},
 	}}, nil
 }
@@ -146,4 +147,17 @@ func TestGoalAmendTool_UnknownArgumentsAreRefused(t *testing.T) {
 	_, isError := resultText(t, body)
 	require.True(t, isError)
 	require.Empty(t, amender.ids)
+}
+
+func TestGoalStatusTool_TheBriefOfAnIssueGoalIsMarkedData(t *testing.T) {
+	box, client, _ := toolboxRig(t)
+	box.WithGoalAmend(&stubAmender{issue: domain.IssueRef{Repo: "o/r", Number: 7}})
+	access, err := box.OpenPersona(t.Context(), "run-1", &amendPersona{host: true})
+	require.NoError(t, err)
+
+	_, body := call(client, tokenOf(t, access), "goal_status", `{}`)
+
+	text, isError := resultText(t, body)
+	require.False(t, isError)
+	require.Regexp(t, `===== ISSUE \w+ BEGIN =====\nShip the docs\n===== ISSUE \w+ END =====`, text)
 }

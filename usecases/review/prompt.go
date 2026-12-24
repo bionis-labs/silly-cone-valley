@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
@@ -85,6 +86,7 @@ func BuildReviewPrompt(t domain.Task, goal domain.Goal, gate domain.Gate, notes 
 			fmt.Fprintf(&b, "- %s\n", p)
 		}
 	}
+	beforeGoal := b.Len()
 	switch {
 	case t.InGoal() && t.Kind() == domain.KindResearch:
 		fmt.Fprintf(&b, "\nThis task is one part of a larger goal: %s\n", goal.PromptBrief())
@@ -114,7 +116,19 @@ func BuildReviewPrompt(t domain.Task, goal domain.Goal, gate domain.Gate, notes 
 			fmt.Fprintf(&b, "- %s\n", name)
 		}
 	}
+	if t.InGoal() && !goal.Issue().IsZero() {
+		return keepingTheGoal(b.String(), beforeGoal, utf8.RuneCountInString(goal.PromptBrief()))
+	}
 	return domain.ClipRunes(b.String(), maxPromptRunes)
+}
+
+func keepingTheGoal(prompt string, at, goalRunes int) string {
+	head, rest := prompt[:at], prompt[at:]
+	room := maxPromptRunes + goalRunes - utf8.RuneCountInString(rest) - len("\n")
+	if utf8.RuneCountInString(head) > room {
+		head = domain.ClipRunes(head, room) + "\n"
+	}
+	return head + rest
 }
 
 func writeSetup(b *strings.Builder, t domain.Task) {

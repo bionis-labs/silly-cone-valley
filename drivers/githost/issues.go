@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
-
-const maxIssues = "100"
 
 func (h *Host) OpenIssues(ctx context.Context, repo string) ([]domain.Issue, error) {
 	binary, err := h.lookPath("gh")
@@ -24,7 +24,7 @@ func (h *Host) OpenIssues(ctx context.Context, repo string) ([]domain.Issue, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, askTimeout)
 	defer cancel()
-	out, err := h.command(ctx, "", binary, "", "issue", "list", "--repo", repo, "--state", "open", "--limit", maxIssues, "--json", "number,title,body,labels,author,updatedAt")
+	out, err := h.command(ctx, "", binary, "", "issue", "list", "--repo", "github.com/"+repo, "--state", "open", "--search", "sort:updated-desc", "--limit", strconv.Itoa(domain.MaxListedIssues), "--json", "number,title,body,labels,author,updatedAt")
 	if err != nil {
 		return nil, issueFailure(ctx, repo, err)
 	}
@@ -52,6 +52,8 @@ func (h *Host) OpenIssues(ctx context.Context, repo string) ([]domain.Issue, err
 	return issues, nil
 }
 
+var serverError = regexp.MustCompile(`http 5\d\d`)
+
 func issueFailure(ctx context.Context, repo string, err error) error {
 	said := strings.ToLower(err.Error())
 	mentions := func(parts ...string) bool {
@@ -67,6 +69,12 @@ func issueFailure(ctx context.Context, repo string, err error) error {
 		return fmt.Errorf("GitHub did not answer in time for %s. Try again.", repo)
 	case mentions("gh auth login", "http 401"):
 		return errors.New("gh is not signed in to GitHub. Run gh auth login and try again.")
+	case mentions("rate limit"):
+		return errors.New("GitHub is limiting requests right now. Try again in a few minutes.")
+	case serverError.MatchString(said):
+		return errors.New("GitHub is having trouble right now. Try again in a few minutes.")
+	case mentions("tls handshake timeout"):
+		return errors.New("GitHub took too long to answer. Try again.")
 	case mentions("disabled issues"):
 		return fmt.Errorf("Issues are turned off on %s.", repo)
 	case mentions("error connecting to", "could not resolve host", "no such host", "dial tcp", "network is unreachable"):

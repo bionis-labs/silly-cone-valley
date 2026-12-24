@@ -56,3 +56,47 @@ func TestNewIssue_CleansControlCharactersAndCutsALongBody(t *testing.T) {
 	require.Equal(t, "who", issue.Author)
 	require.Equal(t, []string{"bug"}, issue.Labels)
 }
+
+func TestMarkedBrief_KeepsTablesTabsAndEmojiAsWrittenSoNothingIsLost(t *testing.T) {
+	ref := domain.IssueRef{Repo: "o/r", Number: 7}
+	table := strings.Repeat("| name            | value          |\n\t- item   two\n", 70) + "Only change the docs. Do not touch the API."
+	rockets := strings.Repeat("\U0001F680", 3900) + "\nDo not touch the API."
+	require.Contains(t, ref.MarkedBrief(table), " BEGIN =====\n"+table+"\n===== ISSUE ")
+	require.Contains(t, ref.MarkedBrief(rockets), " BEGIN =====\n"+rockets+"\n===== ISSUE ")
+	require.Contains(t, ref.MarkedBrief("\u2764\ufe0f \U0001F469\U0001F3FD\u200d\U0001F4BB a\u200db"), "\u2764 \U0001F469\U0001F3FD\u200d\U0001F4BB a<U+200D>b")
+}
+
+func TestMarkedBrief_ABriefThatGrowsOverTheLimitIsCutAtALineEndAndSaysSo(t *testing.T) {
+	line := strings.Repeat("\u202e", 30) + "\n"
+	marked := domain.IssueRef{Repo: "o/r", Number: 7}.MarkedBrief(strings.Repeat(line, 100))
+
+	_, rest, _ := strings.Cut(marked, " BEGIN =====\n")
+	block, after, found := strings.Cut(rest, "\n===== ISSUE ")
+	require.True(t, found)
+	require.Contains(t, after, " END =====\n")
+	require.LessOrEqual(t, len([]rune(block)), 4000)
+	lines := strings.Split(block, "\n")
+	require.Equal(t, strings.Repeat("<U+202E>", 30), lines[len(lines)-2])
+	require.Regexp(t, `^\[cut here: \d+ characters are missing\]$`, lines[len(lines)-1])
+}
+
+func TestPublicLine_ALineThatReachesOtherIssuesOrPeopleIsReplacedByTheIssue(t *testing.T) {
+	ref := domain.IssueRef{Repo: "o/r", Number: 7}
+	for _, line := range []string{"Fixes #3", "ping @acme/admins", "closes gh-4", "Closes GH-4", "see https://github.com/o/r/issues/2"} {
+		require.Equal(t, "GitHub issue o/r#7", ref.PublicLine(line), line)
+		require.Equal(t, line, domain.IssueRef{}.PublicLine(line))
+	}
+	require.Equal(t, "Login breaks", ref.PublicLine("Login breaks"))
+}
+
+func TestGitHubRepo_TakesTheOtherNamesGitHubAnswersOn(t *testing.T) {
+	for _, remote := range []string{"ssh://git@ssh.github.com:443/o/r.git", "git@ssh.github.com:o/r", "https://www.github.com/o/r"} {
+		repo, ok := domain.GitHubRepo(remote)
+		require.True(t, ok, remote)
+		require.Equal(t, "o/r", repo, remote)
+	}
+	for _, remote := range []string{"git@work-github:o/r.git", "https://gist.github.com/o/r"} {
+		_, ok := domain.GitHubRepo(remote)
+		require.False(t, ok, remote)
+	}
+}

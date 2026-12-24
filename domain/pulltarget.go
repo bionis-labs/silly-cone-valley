@@ -71,5 +71,6 @@ type PullHead struct {
 }
 
 func (h PullHead) LivesAt(remote string) bool {
-	return strings.EqualFold(RemoteKey(remote), "github.com/"+h.Repo)
+	repo, ok := GitHubRepo(remote)
+	return ok && strings.EqualFold(repo, h.Repo)
 }

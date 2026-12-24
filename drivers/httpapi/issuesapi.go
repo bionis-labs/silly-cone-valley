@@ -24,6 +24,7 @@ type issuesResponse struct {
 	Repos   []issueRootDTO `json:"repos"`
 	Issues  []issueDTO     `json:"issues"`
 	Failure string         `json:"failure"`
+	More    bool           `json:"more"`
 }
 
 func (s *Server) issuesSnapshot(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +33,7 @@ func (s *Server) issuesSnapshot(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	out := issuesResponse{Repos: []issueRootDTO{}, Issues: []issueDTO{}, Failure: list.Failure}
+	out := issuesResponse{Repos: []issueRootDTO{}, Issues: []issueDTO{}, Failure: list.Failure, More: list.More}
 	for _, repo := range list.Repos {
 		out.Repos = append(out.Repos, issueRootDTO(repo))
 	}

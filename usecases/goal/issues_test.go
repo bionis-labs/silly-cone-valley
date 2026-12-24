@@ -3,6 +3,7 @@ package goal_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
 )
 
 type fakeIssues map[string][]domain.Issue
@@ -80,4 +82,20 @@ func TestIssues_AFailingRepositoryIsSaidInWordsAndOneThatIsNotOnGitHubIsNotRead(
 	require.Equal(t, "o/r", list.Repos[0].Repo)
 	require.Empty(t, list.Issues)
 	require.Equal(t, "Issues are turned off on o/r.", list.Failure)
+}
+
+func TestBuildHostPrompt_TheGoalOfAnIssueIsMarkedDataTheOwnerDidNotWrite(t *testing.T) {
+	brief, err := domain.ParseBrief("Login breaks\n" + strings.Repeat("\U0001F680", 3900) + "\nDo not touch the API.")
+	require.NoError(t, err)
+	id, err := domain.ParseGoalID(projectUID)
+	require.NoError(t, err)
+	g, _ := domain.SubmitGoalFromIssue(id, "", brief, nil, domain.IssueRef{Repo: "o/r", Number: 7}, at, nil)
+
+	prompt := goal.BuildHostPrompt(g, "Demo", nil, goal.RepoSummary{}, nil, nil, nil)
+
+	require.NotContains(t, prompt, "written by the owner")
+	require.Regexp(t, `(?s)Goal, sent by the owner:\n.*===== ISSUE \w+ BEGIN =====\nLogin breaks\n.*Do not touch the API\.\n===== ISSUE \w+ END =====\n`, prompt)
+	require.Contains(t, prompt, "Rules of a plan:")
+	_, err = domain.ParsePrompt(prompt)
+	require.NoError(t, err)
 }

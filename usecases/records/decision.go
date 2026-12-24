@@ -87,6 +87,9 @@ func quoted(text string) string {
 }
 
 func decisionName(in DecisionInput) string {
+	if !in.Issue.IsZero() {
+		return in.Issue.Subject(in.Brief)
+	}
 	line, _, _ := strings.Cut(strings.TrimSpace(in.Brief), "\n")
 	return domain.FlatLine(line)
 }

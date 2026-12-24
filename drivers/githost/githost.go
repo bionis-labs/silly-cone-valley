@@ -231,25 +231,17 @@ func (h *Host) remoteURL(ctx context.Context, repo string) string {
 }
 
 func repoArgs(remote string) []string {
-	for _, form := range remoteForms {
-		if m := form.FindStringSubmatch(remote); m != nil {
-			return []string{"--repo", m[1] + "/" + m[2]}
-		}
+	if repo, ok := domain.GitHubRepo(remote); ok {
+		return []string{"--repo", repo}
 	}
 	return nil
 }
 
-var remoteForms = []*regexp.Regexp{
-	regexp.MustCompile(`^https://(?:[^@/]+@)?github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$`),
-	regexp.MustCompile(`^(?:ssh://)?git@github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$`),
-}
-
 func compareURL(remote string, base, branch domain.Branch) string {
-	for _, form := range remoteForms {
-		if m := form.FindStringSubmatch(remote); m != nil {
-			u := url.URL{Scheme: "https", Host: "github.com", Path: "/" + m[1] + "/" + m[2] + "/compare/" + base.String() + "..." + branch.String()}
-			return u.String()
-		}
+	repo, ok := domain.GitHubRepo(remote)
+	if !ok {
+		return ""
 	}
-	return ""
+	u := url.URL{Scheme: "https", Host: "github.com", Path: "/" + repo + "/compare/" + base.String() + "..." + branch.String()}
+	return u.String()
 }

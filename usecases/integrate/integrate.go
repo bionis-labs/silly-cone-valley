@@ -293,7 +293,7 @@ func (s *Service) merge(ctx context.Context, t domain.Task, goal domain.Goal) (d
 	merges := make([]merged, 0, len(attempts))
 	for _, a := range attempts {
 		result, err := s.git.Merge(ctx, MergeRequest{
-			Root: a.dir, Branch: t.Branch(), Onto: a.prev, Verified: a.verified, Base: t.Pin().Base(a.root), Message: mergeMessage(t), Attrs: goal.RootBaseOf(a.root),
+			Root: a.dir, Branch: t.Branch(), Onto: a.prev, Verified: a.verified, Base: t.Pin().Base(a.root), Message: mergeMessage(goal, t), Attrs: goal.RootBaseOf(a.root),
 		})
 		switch {
 		case errors.Is(err, ErrBranchMoved):
@@ -852,12 +852,12 @@ func (s *Service) releaseShip(id domain.GoalID) {
 
 func goalTitle(g domain.Goal) string {
 	first, _, _ := strings.Cut(strings.TrimSpace(g.Brief().String()), "\n")
-	return domain.ClipAtWord(strings.TrimSpace(first), maxTitleRunes)
+	return domain.ClipAtWord(g.Issue().PublicLine(strings.TrimSpace(first)), maxTitleRunes)
 }
 
-func mergeMessage(t domain.Task) string {
+func mergeMessage(g domain.Goal, t domain.Task) string {
 	first, _, _ := strings.Cut(t.Contract().Title().String(), "\n")
-	return domain.ClipRunes(fmt.Sprintf("Merge task %s: %s", t.ID(), strings.TrimSpace(first)), maxMessageRunes)
+	return domain.ClipRunes(fmt.Sprintf("Merge task %s: %s", t.ID(), g.Issue().PublicLine(strings.TrimSpace(first))), maxMessageRunes)
 }
 
 func conflictReport(a attempt, merge MergeResult) string {
