@@ -192,9 +192,9 @@ func TestReviewWalk_AnApprovalWithoutEvidenceIsRejectedAndTheReviewerFixesItInTh
 
 	w.await(t, "verified")
 
-	runs := w.reviewerRuns(t)
-	require.Len(t, runs, 1, "one reviewer run, not a second one")
-	texts, _ := w.runTexts(t, runs[0].ID)
+	reviewer := w.awaitReviewerEnded(t)
+	require.Len(t, w.reviewerRuns(t), 1, "one reviewer run, not a second one")
+	texts, _ := w.runTexts(t, reviewer.ID)
 	require.True(t, hasText(texts, "review_verdict rejected"), "%v", texts)
 	require.True(t, hasText(texts, "needs evidence for"), "the model is told what is missing: %v", texts)
 	require.True(t, hasText(texts, "review_verdict accepted"))

@@ -63,8 +63,7 @@ func TestProgressWalk_ATaskRunsChecklistIsKeptOnItsTaskSurvivesAResumeAndReaches
 	kept := f.awaitChecklist(t, "x", laterChecklist)
 	require.Equal(t, domain.RunID(first.Run), kept.Run)
 	require.Equal(t, 2, f.eventsNamed(t, "progress.set"), "each call is one event")
-	texts, _ := f.runTexts(t, first.Run)
-	require.True(t, hasText(texts, "Kept 2 items: 1 done, 1 doing."), "the tool answers with the count")
+	f.awaitRunText(t, first.Run, "Kept 2 items: 1 done, 1 doing.")
 
 	a := serveAPI(t, f.taskWorld)
 	var snapshot struct {

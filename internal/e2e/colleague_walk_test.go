@@ -88,9 +88,8 @@ func TestColleagueWalk_ABuilderAsksThePMThePMAnswersAndTheAnswerReachesTheBuilde
 	answer := f.awaitAnswerIn(t, run, id)
 	require.Contains(t, answer, ", from Jared:")
 	require.Contains(t, answer, "SQLite")
-	texts, _ := f.runTexts(t, handed.Run.String())
+	texts := f.awaitRunText(t, handed.Run.String(), "Answered question "+id.String()+".")
 	require.True(t, hasText(texts, "Question "+id.String()+" for a PM, from "), "the PM reads the question as a message")
-	require.True(t, hasText(texts, "Answered question "+id.String()+"."), "the PM's answer is recorded")
 
 	cards := askCardsOf(t, f.b.Thread, "jared")
 	require.Len(t, cards, 1, "the PM's conversation carries the question as a card")
