@@ -1,5 +1,5 @@
 export type SnippetPart = { text: string; match: boolean };
-export type ChatHit = { seq: number; at: string; kind: "chat" | "room"; persona: string; run: string; room: string; role: "owner" | "persona"; snippet: SnippetPart[] };
+export type ChatHit = { seq: number; at: string; kind: "chat" | "room"; persona: string; run: string; room: string; role: "owner" | "persona" | "schedule"; snippet: SnippetPart[] };
 export type ChatPage = { results: ChatHit[]; next?: string };
 export type SearchPhase = "idle" | "looking" | "results" | "none" | "failed";
 export type SearchState = { phase: SearchPhase; results: ChatHit[]; next: string; failure: string; busy: boolean };
@@ -17,6 +17,7 @@ export function chatSearchQuery(q: string, persona: string, before: string): str
 export function whoSaid(hit: ChatHit, nameOf: (id: string) => string): string {
   const speaker = hit.role === "owner" ? "You" : nameOf(hit.persona);
   if (hit.kind === "room") return `${speaker} in a war room`;
+  if (hit.role === "schedule") return `A schedule to ${speaker}`;
   return hit.role === "owner" ? `You to ${nameOf(hit.persona)}` : speaker;
 }
 

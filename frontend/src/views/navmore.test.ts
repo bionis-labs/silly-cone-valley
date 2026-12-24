@@ -84,5 +84,5 @@ test("the rail has the eight main pages in work order and the other seven behind
   const routes = (text: string) => [...text.matchAll(/data-route="([a-z]+)"/g)].map((match) => match[1]);
 
   assert.deepEqual(routes(nav.slice(0, split)), ["floor", "inbox", "projects", "goals", "tasks", "team", "records", "knowledge"]);
-  assert.deepEqual(routes(nav.slice(split)), ["search", "runs", "usage", "footprint", "skills", "settings", "welcome"]);
+  assert.deepEqual(routes(nav.slice(split)), ["search", "runs", "schedules", "usage", "footprint", "skills", "settings", "welcome"]);
 });

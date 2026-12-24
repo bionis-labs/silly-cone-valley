@@ -339,3 +339,28 @@ test("the goal page names the issue the goal came from and opens it on the Mac, 
   assert.equal(bare.host.find("p").some((node) => node.className === "goal-issue"), false);
   bare.stop();
 });
+
+async function scheduled(schedules: unknown[]) {
+  const detail = detailOf({ state: "shipped", schedule_id: "s1" }, [row("limiter")]);
+  page.reset({
+    "/api/v1/snapshot/goal/": () => ({ status: 200, body: detail }),
+    "/api/v1/snapshot/schedules": () => ({ status: 200, body: { as_of_seq: 1, signals_folder: "/s", schedules } }),
+  });
+  const host = new TestElement("section", page.fake);
+  const stop = mountGoal(host as unknown as HTMLElement, new Store(), "g1");
+  await page.settle();
+  return { host, stop };
+}
+
+test("a goal a schedule started names that schedule and links to it", async () => {
+  const { host, stop } = await scheduled([{ id: "s1", name: "Error watch" }]);
+  assert.deepEqual(links(host).filter(([, href]) => href === "#/schedules/s1"), [["Error watch", "#/schedules/s1"]]);
+  stop();
+});
+
+test("a goal whose schedule is gone says Removed and links nowhere", async () => {
+  const { host, stop } = await scheduled([]);
+  assert.ok(host.textContent.includes("ScheduleRemoved"));
+  assert.deepEqual(links(host).filter(([, href]) => href === "#/schedules/s1"), []);
+  stop();
+});

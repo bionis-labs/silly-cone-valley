@@ -1,4 +1,4 @@
-import { ApiError, acceptSuggestion, dismissSuggestion, fetchThread, isGone, messageOf, saveShareFile, sendToThread, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
+import { ApiError, acceptSuggestion, dismissSuggestion, fetchSchedules, fetchThread, isGone, messageOf, saveShareFile, sendToThread, switchSchedule, type Goal, type GoalSuggestion, type Root, type Thread, type ThreadItem } from "../api.ts";
 import { markerText, parseAskCard, type Ask } from "../askmodel.ts";
 import { announce, bdi, chip, h, keepFocus, swapChildren, type Child } from "../dom.ts";
 import { firstLine, goalStateLabel, goalStateTone, goalTaskStateLabel, progressOf, progressText } from "../goalmodel.ts";
@@ -33,6 +33,8 @@ import { conversationFrom, sitePrefs, startConversationAfter } from "../prefs.ts
 import { runtimeBlocked } from "../runtimemodel.ts";
 import { compactionText, conversationOf, eventTouchesOwnTalk, forgetGone, eventTouchesThread, itemKey, olderText, planningNote, remember, showOlderLabel, suggestionsKey, threadSignature, willQueue, type ConversationHistory, type ThreadScope } from "../threadmodel.ts";
 import { suggestionBody, suggestionTitle } from "./suggestioncards.ts";
+import { scheduleCard } from "./schedulecard.ts";
+import type { Schedule } from "../schedulesmodel.ts";
 
 const FALLBACK_POLL_MS = 30000;
 const SOON_MS = 250;
@@ -137,6 +139,24 @@ function messageNode(item: ThreadItem, who: string, phone: boolean, face: HTMLEl
     h("p", { class: "who" }, face, mine ? "You" : who, item.at ? " " : null, item.at ? timeNode(item.at) : null, queued ? " " : null, queued ? chip("Queued", "signal") : null),
     mine ? h("p", { class: "said" }, item.text) : markdownBody(item.text, "said md", { link: phone ? undefined : webLinks, image: imageRefs(item.run_id) }),
     queued ? h("p", { class: "row-meta" }, `Waits until ${who}'s current run ends.`) : null,
+  );
+}
+
+const isSaid = (item: ThreadItem): boolean => item.kind === "owner" || item.kind === "persona" || item.kind === "schedule_notice";
+
+function noticeNode(item: ThreadItem & { kind: "schedule_notice" }, opened: Set<number>): HTMLElement {
+  const read = item.notice.read ?? "";
+  const details = h("details", { open: opened.has(item.seq) }, h("summary", { id: `notice-read-${item.seq}` }, "What it read"), h("pre", {}, read));
+  details.addEventListener("toggle", () => {
+    if (details.open) opened.add(item.seq);
+    else opened.delete(item.seq);
+  });
+  return h(
+    "li",
+    { class: "msg owner is-schedule" },
+    h("p", { class: "who" }, pixelIcon("hourglass"), h("span", {}, "Scheduled: ", bdi(item.notice.name)), item.at ? timeNode(item.at) : null),
+    h("p", { class: "said" }, item.text),
+    read === "" ? null : details,
   );
 }
 
@@ -297,7 +317,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   if (sought !== 0) scroll.hold();
   const startOf = () => Math.min(conversationFrom(personaId), lowest);
   const holds = (seq: number) => [...history.values()].some((item) => item.seq === seq);
-  const passed = (seq: number) => [...history.values()].some((item) => (item.kind === "owner" || item.kind === "persona") && item.seq > 0 && item.seq < seq);
+  const passed = (seq: number) => [...history.values()].some((item) => isSaid(item) && item.seq > 0 && item.seq < seq);
   function takeOver() {
     wanted = false;
     jumping = false;
@@ -309,11 +329,30 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
   });
   jump.addEventListener("click", takeOver);
 
+  function setCard(scheduleId: string, current: Schedule | null) {
+    const key = `schedule:${scheduleId}`;
+    const held = history.get(key);
+    if (held?.kind !== "schedule") return;
+    const next: ThreadItem = { ...held, schedule: { ...held.schedule, current } };
+    history.set(key, next);
+    if (thread) thread = { ...thread, items: thread.items.map((item) => (itemKey(item) === key ? next : item)) };
+  }
+
+  async function schedulesForOlderCards(fresh: Thread) {
+    const newest = new Set(fresh.items.map(itemKey));
+    const older = [...history].flatMap(([key, item]) => (item.kind === "schedule" && !newest.has(key) ? [item.schedule.id] : []));
+    if (older.length === 0) return null;
+    const list = await fetchSchedules().catch(() => null);
+    return list === null ? null : older.map((id) => ({ id, current: list.schedules.find((schedule) => schedule.id === id) ?? null }));
+  }
+
   async function load() {
     const ticket = loads.begin();
     try {
       const fresh = await fetchThread(personaId);
+      const olderCards = await schedulesForOlderCards(fresh);
       if (!loads.accept(ticket)) return;
+      for (const { id, current } of olderCards ?? []) setCard(id, current);
       const holds = holdTransitions(thread ? goalsOf(thread) : null, goalsOf(fresh));
       if (options.announceHolds && !stopping) for (const line of holds) announce(line);
       forgetGone(history, fresh.items, fresh.from_seq);
@@ -441,6 +480,24 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     keepFocus(suggestions, () => suggestions.replaceChildren(...waiting.map((g) => suggestionCard(g, who))));
   }
 
+  const openNotices = new Set<number>();
+  const switching = new Map<string, { busy: boolean; problem: string }>();
+
+  async function switchFromCard(scheduleId: string, on: boolean) {
+    switching.set(scheduleId, { busy: true, problem: "" });
+    repaint();
+    let problemText = "";
+    try {
+      setCard(scheduleId, await switchSchedule(scheduleId, on));
+      await load();
+    } catch (error) {
+      if (isGone(error)) setCard(scheduleId, null);
+      else problemText = messageOf(error);
+    }
+    switching.set(scheduleId, { busy: false, problem: problemText });
+    repaint();
+  }
+
   function nodeOf(item: ThreadItem, who: string, hostName: string): HTMLElement | null {
     if (item.kind === "goal") return goalCard(item, hostName, stopButton, store.rootsOf(item.goal.project_id), !phone);
     if (item.kind === "task") return taskCard(item, !phone);
@@ -448,6 +505,11 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     if (item.kind === "ask") return askLine(item, who, store.askById(item.ask.id), options.openAsk, (id) => store.nameOf(id), !phone, phone && options.askHref !== undefined && store.asksWaiting.some((ask) => ask.id === item.ask.id) ? options.askHref : null);
     if (item.kind === "share") return shareLine(item.share, who, store.shareById(shareIdOf(item.share)), phone ? null : (share) => viewer.open(share, who), sliders);
     if (item.kind === "compaction") return compactionLine(item);
+    if (item.kind === "schedule_notice") return noticeNode(item, openNotices);
+    if (item.kind === "schedule") {
+      const { busy, problem: failed } = switching.get(item.schedule.id) ?? { busy: false, problem: "" };
+      return scheduleCard(item.schedule, { projectName: (id) => store.projectNameOf(id), linked: !phone, busy, problem: failed, switchOn: store.can("schedule.switch") ? (on) => void switchFromCard(item.schedule.id, on) : null });
+    }
     return messageNode(item, who, phone, item.kind === "owner" || item.kind === "queued" ? ownerFace() : personaFace());
   }
 
@@ -472,7 +534,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     const hostName = store.hostName();
     const markers = thread.items.flatMap((item) => (item.kind === "ask" ? [item.ask.id] : []));
     const sharedIds = thread.items.flatMap((item) => (item.kind === "share" ? [shareIdOf(item.share)] : []));
-    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items) + new Date(store.now()).toDateString() + JSON.stringify(store.ownerLook) + JSON.stringify(store.roster.find((persona) => persona.id === personaId)?.look ?? null);
+    const signature = threadSignature(thread, who, hostName) + JSON.stringify(markers.map((id) => store.askById(id) ?? null)) + JSON.stringify(sharedIds.map((id) => store.shareById(id)?.removedAt ?? null)) + callsSignature(thread.items) + JSON.stringify([...switching, store.can("schedule.switch"), thread.items.flatMap((item) => (item.kind === "schedule" ? [store.projectNameOf(item.schedule.current?.project ?? "")] : []))]) + new Date(store.now()).toDateString() + JSON.stringify(store.ownerLook) + JSON.stringify(store.roster.find((persona) => persona.id === personaId)?.look ?? null);
     if (signature !== shown) {
       shown = signature;
       const built = thread.items.map((item) => ({ item, node: nodeOf(item, who, hostName) }));
@@ -480,7 +542,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
       const hadMark = document.activeElement !== null && document.activeElement === markedNode;
       for (const { item, node } of built) {
         node?.setAttribute("data-key", itemKey(item));
-        if (node !== null && item.seq === marked && (item.kind === "owner" || item.kind === "persona")) {
+        if (node !== null && item.seq === marked && isSaid(item)) {
           node.setAttribute("tabindex", "-1");
           markedNode = node;
           if (item.seq === found) node.setAttribute("data-found", "");

@@ -93,6 +93,7 @@ test("the query string, who said it and the age read plainly", () => {
   const name = () => "Dinesh";
   assert.equal(whoSaid(hit(1), name), "Dinesh");
   assert.equal(whoSaid(hit(1, { role: "owner" }), name), "You to Dinesh");
+  assert.equal(whoSaid(hit(1, { role: "schedule" }), name), "A schedule to Dinesh");
   assert.equal(whoSaid(hit(1, { kind: "room", room: "x" }), name), "Dinesh in a war room");
   assert.equal(whoSaid(hit(1, { kind: "room", room: "x", role: "owner", persona: "" }), name), "You in a war room");
   const now = Date.parse("2026-12-24T12:00:00Z");

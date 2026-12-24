@@ -47,6 +47,8 @@ import { mountRecord, mountRecords } from "./views/records";
 import { mountRoom } from "./views/room";
 import { mountRoomNew } from "./views/roomnew";
 import { mountSkills } from "./views/skills";
+import { mountSchedules } from "./views/schedules";
+import { mountScheduleForm } from "./views/scheduleform";
 import { mountKnowledge, mountKnowledgeEntry } from "./views/knowledge";
 import { mountProjects } from "./views/projects";
 import { mountProject } from "./views/project";
@@ -330,6 +332,8 @@ const pages: { [N in Route["name"]]: Page<N> } = {
   goals: { nav: "goals", headingTitle: true, mount: () => mountGoals(pageEl, store) },
   goal: { nav: "goals", headingTitle: false, mount: ({ id }) => mountGoal(pageEl, store, id) },
   skills: { nav: "skills", headingTitle: true, mount: () => mountSkills(pageEl, store) },
+  schedules: { nav: "schedules", headingTitle: true, mount: () => mountSchedules(pageEl, store) },
+  schedule: { nav: "schedules", headingTitle: false, mount: ({ id }) => mountScheduleForm(pageEl, store, id) },
   usage: { nav: "usage", headingTitle: true, mount: () => mountUsage(pageEl, store) },
   records: { nav: "records", headingTitle: true, mount: ({ author }) => mountRecords(pageEl, store, author) },
   record: { nav: "records", headingTitle: false, mount: ({ id }) => mountRecord(pageEl, store, id) },

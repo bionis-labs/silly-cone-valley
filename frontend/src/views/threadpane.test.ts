@@ -402,3 +402,66 @@ test("the send button is an arrow, and an hourglass named Queue while the messag
   assert.equal(busyButton.getAttribute("title"), "Queue");
   busy.pane.close();
 });
+
+const watched = { id: "sch1", name: "Error watch", every: 15, action: "tell", instructions: "Look.", on: true, made_by: "host", state: "waiting", failure: "", next_at: null, last_check_at: null, last_run_at: null, last_goal: "", readings: null };
+const scheduleItem = item(1, "schedule", "", { run_id: "", schedule: { id: "sch1", name: "Error watch", change: "made", current: watched } });
+
+async function withOlderCard() {
+  const opened = await open([scheduleItem]);
+  opened.store.capabilities = ["schedule.switch"];
+  page.answers["/api/v1/snapshot/thread/"] = () => ({ status: 200, body: { ...threadOf([item(40, "persona", "Later.")]), from_seq: 30 } });
+  await opened.pane.load();
+  const toggle = () => opened.host.find("button").find((node) => node.id === "schedule-switch-sch1")!;
+  return { ...opened, toggle };
+}
+
+test("turning off a schedule from a card older than the newest page shows the new state", async () => {
+  const { pane, toggle } = await withOlderCard();
+  page.answers["/api/v1/commands"] = () => ({ status: 200, body: { accepted: true, result: { ...watched, on: false, state: "off" } } });
+  toggle().click();
+  await page.settle();
+  assert.equal(toggle().textContent, "Turn on");
+  pane.close();
+});
+
+test("an older schedule card follows the schedule on the next read of the thread", async () => {
+  const { pane, toggle, host } = await withOlderCard();
+  const listed = (schedules: unknown[]) => () => ({ status: 200, body: { as_of_seq: 2, signals_folder: "/s", schedules } });
+  page.answers["/api/v1/snapshot/schedules"] = listed([{ ...watched, on: false, state: "off" }]);
+  await pane.load();
+  assert.equal(toggle().textContent, "Turn on");
+  page.answers["/api/v1/snapshot/schedules"] = listed([]);
+  await pane.load();
+  assert.equal(toggle(), undefined);
+  assert.ok(host.textContent.includes("Schedule removed"));
+  pane.close();
+});
+
+test("turning off a schedule that is gone says so on its card", async () => {
+  const { pane, toggle, host } = await withOlderCard();
+  page.answers["/api/v1/commands"] = () => ({ status: 404, body: { error: { code: "not_found", message: "not found: schedule sch1" } } });
+  toggle().click();
+  await page.settle();
+  assert.ok(host.textContent.includes("Schedule removed"));
+  assert.ok(!host.textContent.includes("not found"));
+  pane.close();
+});
+
+test("a schedule's message says its name and not You, and what it read stays open through a repaint", async () => {
+  const notice = item(3, "schedule_notice", "Look at the log.", { notice: { name: "Error watch", read: "count: 7, holds" } });
+  const { host, pane } = await open([notice, item(4, "schedule_notice", "Summarise the week.", { notice: { name: "Friday" } })]);
+  const rows = () => host.find("li").filter((node) => node.className.includes("is-schedule"));
+  const who = rows()[0]!.find("p").find((node) => node.className === "who")!;
+  assert.ok(who.textContent.startsWith("Scheduled: Error watch"));
+  assert.ok(!rows()[0]!.textContent.includes("You"));
+  assert.equal(rows()[1]!.find("details").length, 0);
+  const details = () => rows()[0]!.find("details")[0]!;
+  assert.ok(!details().open);
+  details().setAttribute("open", "");
+  details().fire("toggle");
+  page.answers["/api/v1/snapshot/thread/"] = () => ({ status: 200, body: threadOf([notice, item(5, "persona", "Done.")]) });
+  await pane.load();
+  assert.ok(host.textContent.includes("Done."));
+  assert.ok(details().open);
+  pane.close();
+});

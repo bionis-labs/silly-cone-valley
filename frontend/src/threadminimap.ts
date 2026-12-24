@@ -20,6 +20,8 @@ export function markKindOf(kind: ThreadItem["kind"]): MarkKind {
       return "owner";
     case "goal":
     case "task":
+    case "schedule":
+    case "schedule_notice":
       return "card";
     case "compaction":
       return "compaction";

@@ -1,5 +1,5 @@
 import {
-  amendGoal, approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, fetchTask, hirePersona, isGone, messageOf, openGoalLink, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
+  amendGoal, approveGoal, cancelGoal, fetchGoal, fetchGoalPullRequests, fetchSchedules, fetchTask, hirePersona, isGone, messageOf, openGoalLink, recheckTask, replanGoal, sendBackGoal, shipGoal, stopAutoApproval,
   type Goal, type GoalDetail, type GoalTaskDetail, type Persona, type PlanItem, type PullRequestInfo, type Receipt,
 } from "../api.ts";
 import { reviewFacts } from "../board.ts";
@@ -8,7 +8,7 @@ import { announce, bdi, chip, clippedChip, h, type Child, iconChip, keepFocus, p
 import { dungeonOf, endsPublished, type RoomView } from "../dungeonstate.ts";
 import { decodeEvents } from "../events.ts";
 import { approvedLine, approveAndHire, articled, canApproveAndHire, hireButtonLabel, hirePlanOf, hirePreview, needsOf, roleNoun, type HirePlan } from "../hiremodel.ts";
-import { attentionLabel, shortHash, tabTitle } from "../format.ts";
+import { attentionLabel, shortHash, tabTitle, visible } from "../format.ts";
 import { markdownBody } from "../markdown.ts";
 import { briefBeyondTitle, cancelQuestion, countText, goalStateLabel, goalTitle, goalTitleFull, goalStateTone, goalTaskStateLabel, hasEarlierAnswer, hasResearch, progressMeterLabel, progressOf, progressText, publishedDoneText, publishedTasks, readyText, reviewVerdictLabel, sentence, shipIntro, taskButton, waitingNote } from "../goalmodel.ts";
 import { hrefOf } from "../router.ts";
@@ -36,6 +36,7 @@ import { pageHead } from "./pagehead.ts";
 import { sectionHead, skeleton, toast } from "./ui.ts";
 import { pullRequestActions } from "./pullrequests.ts";
 import { webLinks } from "./weblink.ts";
+import { factList } from "./schedulecard.ts";
 
 const PLAN_POLL_MS = 3000;
 
@@ -622,6 +623,29 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
 
   const waitingHead = (title: string | null) => pageHead({ title, kind: "record", crumb: [h("a", { href: hrefOf.goals }, "Goals")] });
 
+  let scheduleName: string | null = null;
+  let scheduleAsked = false;
+
+  async function nameSchedule(scheduleId: string) {
+    scheduleAsked = true;
+    try {
+      const found = (await fetchSchedules()).schedules.find((schedule) => schedule.id === scheduleId);
+      scheduleName = found ? visible(found.name) : "";
+    } catch {
+      scheduleAsked = false;
+      return;
+    }
+    if (!gone) render();
+  }
+
+  function scheduleLine(goal: Goal): HTMLElement | null {
+    const scheduleId = goal.schedule_id;
+    if (!scheduleId) return null;
+    if (!scheduleAsked) void nameSchedule(scheduleId);
+    const value = scheduleName === "" ? "Removed" : h("a", { id: "goal-schedule", href: hrefOf.schedule(scheduleId) }, bdi(scheduleName ?? "Open schedule"));
+    return factList([["Schedule", value]], "schedule-times");
+  }
+
   function headOf(goal: Goal) {
     const title = goalTitle(goal.brief);
     const progress = progressOf(goal, store.tasks, store.rootsOf(goal.project_id));
@@ -679,6 +703,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
         h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), approvedAutomatically(goal) && goal.state !== "proposed" ? chip("Approved automatically", "idle") : null, progress.total > 0 ? chip(progressText(progress), "idle") : null),
         goal.issue ? issueFact(goal.issue, false) : null,
         approvedAutomatically(goal) ? h("p", { class: "row-meta approval-note" }, goal.auto_approval.note) : null,
+        scheduleLine(goal),
         goal.state === "cancelled" ? h("p", { class: "banner", role: "status" }, goal.problem !== "" ? goal.problem : goal.answered ? "You closed this goal after the answer. It is read-only." : "This goal was cancelled. It is read-only.") : null,
         goal.state === "cancelled" && goal.problem !== "" ? h("div", { class: "actions" }, act("Cancel again", () => cancelGoal(goal.id), "Cancelling again.", { id: "goal-cancel-again", classes: "danger" })) : null,
         briefBeyondTitle(goal.brief) ? h("section", { "aria-label": "The goal" }, sectionHead("The goal").head, h("p", { class: "brief" }, goal.brief.trim())) : null,

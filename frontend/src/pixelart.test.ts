@@ -34,7 +34,7 @@ test("zero and eight are rings, zero with one hole and eight with two", () => {
 
 test("the rail in index.html draws each page's icon from the same grids", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const icons: Record<string, PixelIcon> = { floor: "floor", inbox: "inbox", goals: "goals", tasks: "tasks", projects: "projects", records: "records", knowledge: "knowledge", runs: "activity", skills: "skills", usage: "usage", team: "team", footprint: "footprint", settings: "settings", welcome: "welcome" };
+  const icons: Record<string, PixelIcon> = { floor: "floor", inbox: "inbox", goals: "goals", tasks: "tasks", projects: "projects", records: "records", knowledge: "knowledge", runs: "activity", skills: "skills", usage: "usage", schedules: "hourglass", team: "team", footprint: "footprint", settings: "settings", welcome: "welcome" };
   for (const [route, icon] of Object.entries(icons)) {
     const item = html.match(new RegExp(`<a href="#/${route}" data-route="${route}"><svg class="px-icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="([^"]+)"/></svg><span class="nav-label">`));
     assert.ok(item, route);
