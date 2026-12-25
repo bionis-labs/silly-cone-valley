@@ -236,6 +236,9 @@ func repositorySummary(s RepoSummary, treeBlock, room int) string {
 	if len(s.Tree) > 0 {
 		files = fitted(treeTitle, strings.Join(cleanAll(s.Tree, maxEntryRunes), "\n"), treeBlock, room)
 	}
+	if runes(files) > room {
+		files = ""
+	}
 	room -= runes(files)
 	readme := fitted(readmeTitle, strings.TrimSpace(clean(s.Readme, maxReadmeBlock)), maxReadmeBlock, room)
 	if files+readme == "" {

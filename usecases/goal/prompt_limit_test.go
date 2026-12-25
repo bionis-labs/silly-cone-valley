@@ -156,3 +156,22 @@ func TestHostPromptShortensTheReadmeFirstAndKeepsTheDecisions(t *testing.T) {
 	require.Greater(t, readme, 100)
 	require.Less(t, readme, 1000)
 }
+
+func TestHostPromptOfAProjectWithNoRepositorySummaryAlwaysRuns(t *testing.T) {
+	plan := thirtyItemPlan(t)
+	past := pastDecisions(10, strings.Repeat("t", 100))
+	floor := fullFloor(t)
+	for length := 1; length <= 4000; length += 40 {
+		g := newGoal(t, strings.Repeat("b", length)).WithCheckLogs(checkLogs(3, 1500))
+		g, _, err := g.Propose(plan, at)
+		require.NoError(t, err)
+		g, _, err = g.SendBack(strings.Repeat("n", 990), at)
+		require.NoError(t, err)
+
+		prompt := goal.BuildHostPrompt(g, "Demo", nil, goal.RepoSummary{}, floor, domain.Hirable(nil, nil), everyRoleLoaded(), past...)
+
+		require.LessOrEqual(t, utf8.RuneCountInString(prompt), 20000, "brief of %d", length)
+		_, err = domain.ParsePrompt(prompt)
+		require.NoError(t, err, "brief of %d", length)
+	}
+}
