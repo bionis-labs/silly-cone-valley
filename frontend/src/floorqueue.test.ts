@@ -7,6 +7,7 @@ import { showPack } from "./pack.ts";
 import { markBox } from "./floorpaint.ts";
 import { FIGURE_HEIGHT, fitCamera, layoutOf, planOf, project, type Area } from "./floorscene.ts";
 import { turnCamera } from "./floorcamera.ts";
+import { facingOf } from "./floorpath.ts";
 import { Store } from "./store.ts";
 import { crosses, labelSpots, lineOf, lineSpots, nextDue, queueTargets, type Doorway, type Head, type Kept, type Spot } from "./floorqueue.ts";
 import { parseAskList, type AskList } from "./askmodel.ts";
@@ -75,14 +76,20 @@ test("the next due moment is when the next person reaches the minute", () => {
   assert.equal(nextDue(floor(), now, nobody), null);
 });
 
-test("the line stands at the owner's door, the first facing north and the rest facing the one ahead", () => {
-  const targets = queueTargets(showPack, ["dinesh", "carla"]);
+test("the line starts at the owner's door and runs right, down the walkway and right along the hallway, each facing the one ahead", () => {
+  const places = showPack.queue.map(({ place }) => place);
+  const within = ([x, y]: readonly [number, number], { rect }: { rect: { x: number; y: number; w: number; h: number } }) => x > rect.x && x < rect.x + rect.w && y > rect.y && y < rect.y + rect.h;
+  const [west, south] = ["walk-west", "walk-south"].map((id) => showPack.art.walks.find((walk) => walk.id === id)!);
+  const [door, turn, down, corner, along] = places;
 
-  assert.deepEqual([...targets], [
-    ["dinesh", { place: [5.5, 8.6], facing: 2, seated: false }],
-    ["carla", { place: [4.4, 8.6], facing: 3, seated: false }],
-  ]);
-  assert.deepEqual(showPack.queue.slice(2), [{ place: [3.3, 8.6], facing: 3 }, { place: [2.2, 8.6], facing: 3 }, { place: [1.1, 8.6], facing: 3 }]);
+  assert.deepEqual(door, [5.5, 8.6]);
+  assert.ok(turn[0] > door[0] && turn[1] === door[1] && within(turn, west), `${turn}`);
+  assert.ok(down[1] > turn[1] && within(down, west), `${down}`);
+  assert.ok(corner[1] > down[1] && within(corner, south), `${corner}`);
+  assert.ok(along[0] > corner[0] && within(along, south), `${along}`);
+  for (const [i, place] of places.entries()) for (const other of places.slice(i + 1)) assert.ok(Math.hypot(place[0] - other[0], place[1] - other[1]) >= 3, `${place} and ${other}`);
+  assert.deepEqual(showPack.queue.map(({ facing }) => facing), [2, ...places.slice(1).map((place, i) => facingOf(place, places[i]))]);
+  assert.deepEqual([...queueTargets(showPack, ["dinesh", "carla"])], ["dinesh", "carla"].map((id, i) => [id, { ...showPack.queue[i], seated: false }]));
 });
 
 const noAsks = { as_of_seq: 1, open: [], past_deadline: [], recent: [] } as never as AskList;
@@ -223,7 +230,7 @@ test("five in line get tags that keep clear of each other, the marks, the heads,
       const beside: Area = { x: Math.max(...marks.map((mark) => mark.x)) + 2 * layout.scale, y: marks[0].y - layout.scale, w: 25, h: 25 };
       const above: Area = { x: marks[2].x, y: Math.min(...marks.map((mark) => mark.y)) - 40, w: 25, h: 25 };
       const kept = [...[...marks, ...heads].map((area) => ({ area, weight: 1_000 })), { area: beside, weight: 1_000_000 }, { area: above, weight: 1_000_000 }];
-      const spots = labelSpots(marks.map((mark, i): Head => ({ mark, face: heads[i], feet: { ...heads[i], y: heads[i].y + 2 * layout.scale, h: 0.3 * layout.scale }, ...TAG })), kept, layout, 3);
+      const spots = labelSpots(marks.map((mark, i): Head => ({ mark, feet: { ...heads[i], y: heads[i].y + 2 * layout.scale, h: 0.3 * layout.scale }, ...TAG })), kept, layout, 3);
       clean(spots, kept, `${width} turn ${turn}`);
       for (const [i, spot] of spots.entries()) {
         if (spot.lead !== null) for (const [j, mark] of marks.entries()) assert.equal(i !== j && crosses(linkOf(spot), mark), false, `${width} turn ${turn}: line ${i} over mark ${j}`);
@@ -236,7 +243,7 @@ test("five in line get tags that keep clear of each other, the marks, the heads,
 
 test("one person in line has their tag right above, without a lead", () => {
   const { layout, marks } = doorway(1185, 720, 0);
-  const [spot] = labelSpots([{ mark: marks[0], face: marks[0], feet: marks[0], ...TAG }], [{ area: marks[0], weight: 1_000 }], layout, 3);
+  const [spot] = labelSpots([{ mark: marks[0], feet: marks[0], ...TAG }], [{ area: marks[0], weight: 1_000 }], layout, 3);
 
   assert.equal(spot.left + TAG.w / 2, marks[0].x + marks[0].w / 2);
   assert.equal(spot.top + TAG.h, marks[0].y - 3);

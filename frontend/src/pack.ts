@@ -141,10 +141,10 @@ export const showPack: Pack = {
   you: [4.4, 2.2],
   queue: [
     { place: [5.5, 8.6], facing: 2 },
-    { place: [4.4, 8.6], facing: 3 },
-    { place: [3.3, 8.6], facing: 3 },
-    { place: [2.2, 8.6], facing: 3 },
-    { place: [1.1, 8.6], facing: 3 },
+    { place: [10, 8.6], facing: 1 },
+    { place: [10, 14], facing: 2 },
+    { place: [11.5, 18.2], facing: 2 },
+    { place: [17.5, 18.2], facing: 1 },
   ],
   glyphs: {
     needs_you: "M8 3v6.2M8 12.3v.4",

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 
 import { QUEUE_GOING, QUEUE_TEXT } from "../floorqueue.ts";
-import { FIGURE_HEIGHT, fitCamera, layoutOf, planOf, project } from "../floorscene.ts";
+import { boxOf, FIGURE_HEIGHT, fitCamera, layoutOf, planOf, project, sceneOf, thingsOf, type ThingId } from "../floorscene.ts";
+import { floorViewOf } from "./floorview.ts";
 import { showPack } from "../pack.ts";
 import { parseAskList } from "../askmodel.ts";
 import { parseConfirmationList } from "../confirmmodel.ts";
@@ -497,4 +498,56 @@ test("pointer lines keep 4 px from every other person's mark and tag, and a tag 
         if (turn === 0 && mine.y >= marks[i].y + marks[i].h) assert.ok(along(1)[1] >= heads[i][1] + 2 * layout.scale, `${width}: ${id} is below the line and points up into it`);
       }
     }
+});
+
+test("with the widest tags, five in line cover no tag, dot, face, owner or cone count, at two sizes and all four turns", () => {
+  for (const [width, height] of SIZES) {
+    const h = open(five, { width, height });
+    const rest = fake.sizeOf!;
+    fake.sizeOf = (node) => (node.getAttribute("data-door") !== null ? { width: 160, height: 36 } : rest(node));
+    h.leave();
+    const host = new TestElement("section", fake);
+    mountFloor(host as unknown as HTMLElement, h.store, h.t.env);
+    h.t.flush();
+    h.host = host;
+    for (let turn = 0; turn < 4; turn++) {
+      const { layout, heads } = geometry(width, height, turn);
+      const view = floorViewOf(h.store, showPack, h.t.state.wall);
+      const things = thingsOf(showPack, view, sceneOf(showPack, view));
+      const thing = (id: ThingId) => {
+        const { foot, low, high } = things.find((entry) => entry.id === id)!;
+        return boxOf(layout, foot, low, high);
+      };
+      const face = ([x, y]: [number, number]) => ({ x: x - 0.4 * layout.scale, y, w: 0.8 * layout.scale, h: 1.3 * layout.scale });
+      const seated = view.desks.flatMap((desk) => (desk.seat === null || ids.includes(desk.personaId) ? [] : [face(project(layout, desk.seat.at[0] + 1, desk.seat.at[1] - 0.5, FIGURE_HEIGHT))]));
+      const cone = thing("cone");
+      const kept = [...seated, ...heads.map(face), thing("you"), { x: cone.x + cone.w - 28, y: cone.y, w: 28, h: 22 }];
+      const shown = h.host.find("button").filter((node) => node.id.startsWith("tag-") && node.getAttribute("data-level") !== null && node.getAttribute("data-off") === "false");
+      const queued = shown.filter((node) => node.getAttribute("data-door") !== null);
+      assert.equal(queued.length, 5);
+      for (const node of queued) {
+        const mine = tagBox(h, node);
+        for (const other of shown) if (other !== node) assert.equal(touch(mine, tagBox(h, other)), false, `${width} turn ${turn}: ${node.id} on ${other.id}`);
+        for (const area of kept) assert.equal(touch(mine, area), false, `${width} turn ${turn}: ${node.id} on ${JSON.stringify(area)}`);
+      }
+      turnRight(h);
+      h.elapse(1000, 100);
+    }
+    fake.sizeOf = rest;
+  }
+});
+
+test("when the first is answered the others move up along the route without passing each other", () => {
+  const h = open(five, { width: 1826, height: 1080 });
+  const left = ids.slice(1);
+  h.answer(five.slice(1));
+  let walked = 0;
+  for (let frame = 0; frame < 600 && left.every((id) => h.says(id, QUEUE_GOING)); frame++) {
+    h.elapse(16, 16);
+    forget(h);
+    const along = left.map((id) => spot(h, id)).map(([x, y]) => x + y);
+    for (let i = 1; i < along.length; i++) assert.ok(along[i] > along[i - 1], `frame ${frame}: ${left[i]} passed ${left[i - 1]}`);
+    walked++;
+  }
+  assert.ok(walked > 30, `${walked} frames`);
 });

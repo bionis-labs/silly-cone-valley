@@ -49,16 +49,14 @@ export type Point = readonly [number, number];
 export type Size = { w: number; h: number };
 export type Doorway = { scale: number; line: readonly Point[]; desks: readonly Point[]; tags: readonly Area[]; wide: readonly Area[]; count: Area; cone: Area; owner: Area };
 export type Kept = { area: Area; weight: number };
-export type Head = { mark: Area; face: Area; feet: Area; w: number; h: number };
+export type Head = { mark: Area; feet: Area; w: number; h: number };
 export type Lead = { dx: number; dy: number; length: number; turn: number };
 export type Spot = { left: number; top: number; lead: Lead | null };
 
 const KEEP = { tags: 1_000_000, count: 100_000, owner: 10_000, heads: 1_000, bodies: 300, rest: 100 };
-const LEAN = 16;
 const STEM = 10;
 const CLEAR = 4;
 const UNCLEAR = 2_000;
-const FACE_CROSSING = 5_000;
 const CROSSING = 500_000;
 const NOWHERE = 1e9;
 
@@ -97,14 +95,13 @@ export function crosses({ from, to }: Pick<Joint, "from" | "to">, box: Area): bo
 }
 
 type Placed = { label: Area; joint: Joint; drawn: boolean; cost: number };
-type Rivals = { marks: readonly Area[]; faces: readonly Area[] };
 
-function placeOne(head: Head, rivals: Rivals, placed: readonly Placed[], kept: readonly Kept[], stage: { w: number; h: number }, gap: number): Placed {
+function placeOne(head: Head, rivals: readonly Area[], placed: readonly Placed[], kept: readonly Kept[], stage: { w: number; h: number }, gap: number): Placed {
   const { mark, feet, w, h } = head;
   const middle = mark.x + mark.w / 2;
   const boxes = [...kept.map((entry) => entry.area), ...placed.map((other) => other.label)];
-  const lefts = [middle - w / 2, middle - LEAN, middle + LEAN - w, mark.x + mark.w + STEM, mark.x - STEM - w, ...boxes.flatMap((box) => [box.x + box.w + gap, box.x - gap - w])];
-  const tops = [...[0, 1, 2, 3, 4].map((row) => mark.y - STEM - h - row * (h + gap)), mark.y + mark.h / 2 - h / 2, mark.y + mark.h + STEM, ...boxes.flatMap((box) => [box.y - gap - h, box.y + box.h + gap])];
+  const lefts = [middle - w / 2, ...boxes.flatMap((box) => [box.x + box.w + gap, box.x - gap - w])];
+  const tops = [...[0, 1].map((row) => mark.y - STEM - h - row * (h + gap)), mark.y + mark.h + STEM, ...boxes.flatMap((box) => [box.y - gap - h, box.y + box.h + gap])];
   const first = { x: middle - w / 2, y: mark.y - gap - h, w, h };
   let best: Placed = { label: first, joint: joint(first, mark), drawn: false, cost: NOWHERE };
   for (const left of lefts) {
@@ -117,9 +114,8 @@ function placeOne(head: Head, rivals: Rivals, placed: readonly Placed[], kept: r
       const drawn = link.length > 2 * gap;
       for (const entry of kept) if (overlaps(label, entry.area, 0)) cost += entry.weight;
       if (drawn) {
-        for (const rival of rivals.marks) if (crosses(link, grown(rival))) cost += CROSSING;
-        for (const face of rivals.faces) if (crosses(link, face)) cost += FACE_CROSSING;
-      } else if (rivals.marks.some((rival) => clearance(label, rival) <= clearance(label, mark) + gap)) cost += UNCLEAR;
+        for (const rival of rivals) if (crosses(link, grown(rival))) cost += CROSSING;
+      } else if (rivals.some((rival) => clearance(label, rival) <= clearance(label, mark) + gap)) cost += UNCLEAR;
       for (const other of placed) {
         if (drawn && crosses(link, grown(other.label))) cost += CROSSING;
         if (other.drawn && crosses(other.joint, grown(label))) cost += CROSSING;
@@ -131,28 +127,12 @@ function placeOne(head: Head, rivals: Rivals, placed: readonly Placed[], kept: r
 }
 
 export function labelSpots(heads: readonly Head[], kept: readonly Kept[], stage: { w: number; h: number }, gap: number): Spot[] {
-  if (heads.length === 0) return [];
-  const reachX = 2 * Math.max(...heads.map((head) => head.w));
-  const reachY = 6 * Math.max(...heads.map((head) => head.h));
-  const xs = heads.map((head) => head.mark.x);
-  const ys = heads.map((head) => head.mark.y);
-  const reach = { x: Math.min(...xs) - reachX, y: Math.min(...ys) - reachY, w: Math.max(...xs) - Math.min(...xs) + 2 * reachX, h: Math.max(...ys) - Math.min(...ys) + 2 * reachY };
-  const near = kept.filter((entry) => overlaps(entry.area, reach, 0));
-  const others = heads.map((_, i): Rivals => ({ marks: heads.flatMap((other, j) => (j === i ? [] : [other.mark])), faces: heads.flatMap((other, j) => (j === i ? [] : [other.face])) }));
-  const front = heads.map((_, i) => i);
-  const ends = front.map((i) => (i % 2 === 0 ? i / 2 : heads.length - (i + 1) / 2));
-  let best: { out: Placed[]; cost: number } | null = null;
-  for (const order of [ends, front, [...front].reverse(), [...ends].reverse()]) {
-    const placed: Placed[] = [];
-    const out: Placed[] = [];
-    for (const i of order) {
-      out[i] = placeOne(heads[i], others[i], placed, near, stage, gap);
-      placed.push(out[i]);
-    }
-    const cost = out.reduce((sum, one) => sum + one.cost, 0);
-    if (best === null || cost < best.cost) best = { out, cost };
+  const placed: Placed[] = [];
+  for (const [i, head] of heads.entries()) {
+    const rivals = heads.flatMap((other, j) => (j === i ? [] : [other.mark]));
+    placed.push(placeOne(head, rivals, placed, kept, stage, gap));
   }
-  return best!.out.map(({ label, joint: { from, to, length }, drawn }) => ({
+  return placed.map(({ label, joint: { from, to, length }, drawn }) => ({
     left: label.x,
     top: label.y,
     lead: drawn ? { dx: from[0] - label.x - label.w / 2, dy: from[1] - label.y - label.h, length, turn: Math.atan2(to[1] - from[1], to[0] - from[0]) } : null,
@@ -162,7 +142,6 @@ export function labelSpots(heads: readonly Head[], kept: readonly Kept[], stage:
 export function lineSpots({ scale, line, desks, tags, wide, count, cone, owner }: Doorway, sizes: readonly Size[], stage: { w: number; h: number }, gap: number): Spot[] {
   const heads = line.map(([x, y], i): Head => ({
     mark: markBox(x, y, scale, true),
-    face: headBox([x, y], scale),
     feet: { x: x - scale * 0.4, y: y + scale * 2, w: scale * 0.8, h: scale * 0.3 },
     ...sizes[i],
   }));
@@ -172,7 +151,7 @@ export function lineSpots({ scale, line, desks, tags, wide, count, cone, owner }
     ...keep(KEEP.tags, tags),
     ...keep(KEEP.count, [count]),
     ...keep(KEEP.owner, [owner]),
-    ...keep(KEEP.heads, [...desks.map((at) => headBox(at, scale)), ...heads.flatMap((head) => [head.face, head.mark])]),
+    ...keep(KEEP.heads, [...[...desks, ...line].map((at) => headBox(at, scale)), ...heads.map((head) => head.mark)]),
     ...keep(KEEP.bodies, bodies),
     ...keep(KEEP.rest, [cone, ...wide]),
   ];
