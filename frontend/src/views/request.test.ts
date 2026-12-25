@@ -239,3 +239,19 @@ test("the offered rules and the settings file are set in code", () => {
   assert.deepEqual(card.find("code").map((node) => node.textContent), ["Bash(git push:*)", "Bash(git pull:*)", ".claude/settings.local.json"]);
   assert.match(card.textContent, /The rule Claude Code offers: Bash\(git push:\*\), Bash\(git pull:\*\)\./);
 });
+
+test("the second click of a double click on a decision button sends nothing, while a single click and a key press do", async () => {
+  page.reset({ "/api/v1/commands": () => ({ status: 200, body: { accepted: true, result: {} } }) });
+  const send = async (label: string, detail: number) => {
+    const card = requestCard(run, keeping(["task", "always"]), () => "Dinesh") as unknown as TestElement;
+    const before = page.commands().length;
+    card.find("button").find((button) => button.textContent === label)!.fire("click", { detail });
+    await page.settle();
+    return page.commands().length - before;
+  };
+  for (const label of ["Allow once", "Allow for this task", "Always allow", "Deny"]) {
+    assert.equal(await send(label, 2), 0, label);
+    assert.equal(await send(label, 1), 1, label);
+    assert.equal(await send(label, 0), 1, label);
+  }
+});

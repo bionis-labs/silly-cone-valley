@@ -5,7 +5,9 @@ import { test } from "node:test";
 import { askingText, parseAskList, type Ask, type AskList } from "./askmodel.ts";
 import { deskHref, deskName, deskParts, floorOf, type FloorView } from "./floormodel.ts";
 import { detailsOf } from "./floornav.ts";
+import { parseConfirmation } from "./confirmmodel.ts";
 import { showPack } from "./pack.ts";
+import { confirmationWire, parked } from "./testing/confirmkit.ts";
 import { approval, inputOf, run, task, team } from "./testing/floorkit.ts";
 import { installFloorPage } from "./testing/floorpage.ts";
 
@@ -103,5 +105,58 @@ test("Allow once in the popup sends one decision, keeps the popup open and ends 
   h.load([run("r1", "dinesh")]);
   assert.equal(h.popup("details").find("article").length, 0);
   assert.equal(h.popup("details").hidden, false);
+  h.stop();
+});
+
+for (const answer of ["Allow", "Deny"]) {
+  test(`${answer} on the confirmation keeps the popup's card, ${answer === "Allow" ? "not to be pressed again" : "usable again with its note"}`, async () => {
+    const h = floorPage.open([bashRun]);
+    const extra = { command: "approval.decide", text: "Push.", persona_id: "dinesh", approval_id: "a1" };
+    floorPage.page.answers["/api/v1/commands"] = () => (JSON.parse(floorPage.page.calls.at(-1)!.body).type === "approval.decide" ? parked(extra)() : { status: 200, body: { accepted: true, result: {} } });
+    floorPage.page.answers["/api/v1/snapshot/confirmations"] = () => ({ status: 200, body: { as_of_seq: 2, open: [], recent: [] } });
+    h.store.confirmations = { asOfSeq: 1, open: [], recent: [] };
+    h.tag("dinesh").fire("click");
+    const card = h.popup("details").find("article")[0];
+    card.find("textarea")[0].value = "only this once";
+    h.button("details", "Allow once")!.fire("click");
+    await floorPage.page.settle();
+    h.store.confirmations = { asOfSeq: 1, open: [parseConfirmation(confirmationWire(extra))!], recent: [] };
+    h.store.setConnection(h.store.connection);
+    h.flush();
+    assert.equal(card.hidden, true);
+
+    floorPage.page.body.find("dialog")[0].find("button").find((button) => button.textContent === answer)!.fire("click");
+    await floorPage.page.settle();
+    h.flush();
+
+    assert.equal(h.popup("details").find("article")[0], card);
+    assert.equal(h.button("details", "Allow once")!.disabled, answer === "Allow");
+    if (answer === "Allow") assert.equal(floorPage.page.fake.activeElement, h.popup("details").find("h2")[0]);
+    else assert.equal(card.find("textarea")[0].value, "only this once");
+    h.stop();
+  });
+}
+
+test("Show the list stops the popup card's timer, and going back to the map starts it again", (t) => {
+  const live = new Set<number>();
+  let made = 0;
+  const h = floorPage.open([bashRun]);
+  t.mock.method(window, "setInterval", (_run: () => void, delay: number) => {
+    made += 1;
+    if (delay === 15_000) live.add(made);
+    return made;
+  });
+  t.mock.method(window, "clearInterval", (id: number) => void live.delete(id));
+  h.tag("dinesh").fire("click");
+  assert.equal(live.size, 1);
+  const toList = h.host.find("button").find((button) => button.directText().join("") === "Show the list")!;
+  toList.fire("click");
+  assert.equal(live.size, 0);
+  h.store.setConnection(h.store.connection);
+  h.flush();
+  assert.equal(live.size, 0);
+  h.host.find("button").find((button) => button.textContent === "Show the map")!.fire("click");
+  h.flush();
+  assert.equal(live.size, 1);
   h.stop();
 });

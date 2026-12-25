@@ -8,6 +8,7 @@ export type PopupKind = "details" | "needs" | "menu" | "hire" | "wall" | "usage"
 export type PopupEnv = { size: () => { width: number; height: number }; closed: (kind: PopupKind, restore: boolean) => void; motion?: MotionEnv };
 
 const QUICK_GAP = 4;
+const TOAST_COLUMN = 400;
 
 export type Popups = {
   element: HTMLElement;
@@ -37,6 +38,9 @@ export function createPopups(env: PopupEnv): Popups {
     const placed = placePopup(box, { w: node.offsetWidth, h: node.offsetHeight }, { w: width, h: height }, open.kind === "quick" ? QUICK_GAP : undefined);
     node.style.transform = `translate(${placed.x.toFixed(1)}px, ${placed.y.toFixed(1)}px)`;
     node.setAttribute("data-side", placed.side);
+    const layer = element.getBoundingClientRect();
+    if (layer.left + placed.x + node.offsetWidth > layer.right - TOAST_COLUMN) node.setAttribute("data-over-toasts", "true");
+    else node.removeAttribute("data-over-toasts");
   }
 
   const stack = (node: HTMLElement): HTMLElement[] => ([...node.children] as HTMLElement[]).filter((child) => typeof child.animate === "function" && !child.classList.contains("floor-popup-close"));

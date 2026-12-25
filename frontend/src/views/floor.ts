@@ -98,6 +98,7 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
   let asker: string | null = null;
   const showAsks = () => {
     requestList.render(asker);
+    if (mapBox.hidden) requestList.pause();
     askList.render(asker === null ? [] : store.asksOf(asker));
     confirmList.render(asker === null ? [] : store.confirmationsOf(asker));
     asksBox.hidden = requestList.element.hidden && askList.element.hidden && confirmList.element.hidden;
@@ -238,6 +239,7 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
     else host.removeAttribute("data-floor");
     heading.className = showing === "map" ? "visually-hidden" : "";
     map.show(!mapBox.hidden);
+    showAsks();
   }
 
   function choose(mode: FloorMode) {

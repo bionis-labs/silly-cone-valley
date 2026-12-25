@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Run } from "../api.ts";
+import { parseConfirmation } from "../confirmmodel.ts";
 import { Store } from "../store.ts";
 import { installPage } from "../testing/pageenv.ts";
+import { confirmationWire, parked } from "../testing/confirmkit.ts";
 import { approval, deskOf, run, team } from "../testing/floorkit.ts";
 import { TestElement } from "../testing/testdom.ts";
 import { createRequestList } from "./requestlist.ts";
@@ -145,4 +147,93 @@ test("cards fold only where the owner of the list asks for it", () => {
   folding.render("dinesh");
   assert.equal((folding.element as unknown as TestElement).find("button").filter((button) => button.className === "fold-bar").length, 2);
   folding.stop();
+});
+
+async function pressUntilConfirmation(h: ReturnType<typeof open>, label: string) {
+  const extra = { command: "approval.decide", text: "Push.", persona_id: "dinesh", approval_id: "a1" };
+  page.answers["/api/v1/commands"] = () => (JSON.parse(page.calls.at(-1)!.body).type === "approval.decide" ? parked(extra)() : { status: 200, body: { accepted: true, result: {} } });
+  page.answers["/api/v1/snapshot/confirmations"] = () => ({ status: 200, body: { as_of_seq: 2, open: [], recent: [] } });
+  h.store.confirmations = { asOfSeq: 1, open: [], recent: [] };
+  h.store.subscribe(() => void h.list.render("dinesh"));
+  h.list.render("dinesh");
+  h.cardOf("a1").find("textarea")[0].value = "only this once";
+  h.cardOf("a1").find("button").find((button) => button.textContent === label)!.fire("click");
+  await page.settle();
+  h.store.confirmations = { asOfSeq: 1, open: [parseConfirmation(confirmationWire(extra))!], recent: [] };
+  const count = h.list.render("dinesh");
+  const dialog = page.body.find("dialog")[0];
+  const answer = async (text: string) => {
+    dialog.find("button").find((button) => button.textContent === text)!.fire("click");
+    await page.settle();
+  };
+  return { count, answer };
+}
+
+test("while a confirmation is open the request's card is hidden and leaves the count, and Allow keeps that card and moves on", async () => {
+  const h = open();
+  h.list.render("dinesh");
+  const card = h.cardOf("a1");
+  const { count, answer } = await pressUntilConfirmation(h, "Allow once");
+  assert.equal(h.cardOf("a1"), card);
+  assert.equal(card.hidden, true);
+  assert.equal(count, 1);
+  await answer("Allow");
+  assert.equal(h.cardOf("a1"), card);
+  assert.equal(h.allow("a1").disabled, true);
+  assert.equal(page.fake.activeElement, h.headingOf("a2"));
+  h.list.stop();
+});
+
+test("Deny in the confirmation brings the same card back with its note and buttons that work", async () => {
+  const h = open();
+  h.list.render("dinesh");
+  const card = h.cardOf("a1");
+  const { answer } = await pressUntilConfirmation(h, "Allow once");
+  await answer("Deny");
+  assert.equal(h.cardOf("a1"), card);
+  assert.equal(card.hidden, false);
+  assert.equal(card.find("textarea")[0].value, "only this once");
+  assert.equal(h.allow("a1").disabled, false);
+  h.list.stop();
+});
+
+test("a late answer leaves the focus in the note being typed on another card", async () => {
+  const h = open();
+  h.list.render("dinesh");
+  h.allow("a1").fire("click");
+  const note = h.cardOf("a2").find("textarea")[0];
+  note.focus();
+  await page.settle();
+  assert.equal(page.fake.activeElement, note);
+  h.list.stop();
+});
+
+test("a late answer for a person no longer shown leaves the focus where it is", async () => {
+  const h = open();
+  h.list.render("dinesh");
+  h.allow("a1").fire("click");
+  h.list.render("gilfoyle");
+  page.fake.activeElement = null;
+  await page.settle();
+  assert.equal(page.fake.activeElement, null);
+  h.list.stop();
+});
+
+test("a paused list stops its timer, keeps its cards and starts the timer again when it is drawn", (t) => {
+  const live = new Set<number>();
+  let made = 0;
+  t.mock.method(window, "setInterval", () => {
+    live.add((made += 1));
+    return made;
+  });
+  t.mock.method(window, "clearInterval", (id: number) => void live.delete(id));
+  const h = open();
+  h.list.render("dinesh");
+  const card = h.cardOf("a1");
+  h.list.pause();
+  assert.equal(live.size, 0);
+  h.list.render("dinesh");
+  assert.equal(live.size, 1);
+  assert.equal(h.cardOf("a1"), card);
+  h.list.stop();
 });

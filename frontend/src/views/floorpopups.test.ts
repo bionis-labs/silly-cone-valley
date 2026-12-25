@@ -495,3 +495,22 @@ test("a popup's close button comes first, so it can stay at the top while the po
     assert.equal(popup.children[0], byClass(popup, "button", "floor-popup-close")[0], kind);
   }
 });
+
+test("a popup that reaches into the toasts' corner says so, and one clear of it does not", () => {
+  const h = open();
+  const layer = byClass(h.host, "div", "floor-popups")[0];
+  buttonOf(h.host, "tag-dinesh").fire("click");
+  const popup = popupOf(h.host, "details");
+  let asked = 0;
+  const placeIn = (width: number) => {
+    layer.box = { x: 0, y: 0, width, height: 760 };
+    h.store.load(deskOf([run(`r${(asked += 1)}`, "dinesh", { approvals: [approval(`a${asked}`)] })]), null, { board: boardOf([]), usage: {} as never, goals: [] });
+    h.t.flush();
+    return popup.getAttribute("data-over-toasts");
+  };
+
+  assert.equal(placeIn(5000), null);
+  assert.equal(placeIn(400), "true");
+  assert.equal(placeIn(5000), null);
+  h.stop();
+});

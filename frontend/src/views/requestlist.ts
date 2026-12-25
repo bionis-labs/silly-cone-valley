@@ -11,6 +11,7 @@ export type RequestListOptions = { away: () => HTMLElement | null; snoozing?: bo
 export type RequestListView = {
   element: HTMLElement;
   render: (personaId: string | null) => number;
+  pause: () => void;
   stop: () => void;
 };
 
@@ -23,19 +24,23 @@ export function createRequestList(store: Store, options: RequestListOptions): Re
   let owner: string | null = null;
   let tick: number | null = null;
 
+  const waits = (id: string) => !leaving.has(id) && !shown.get(id)!.node.hidden;
+  const count = () => [...shown.values()].filter(({ node }) => !node.hidden).length;
+
   function focusAfter(approvalId: string) {
     const active = document.activeElement;
-    if (active !== null && active !== document.body && !element.contains(active)) return;
+    if (active !== null && active !== document.body && !shown.get(approvalId)?.node.contains(active)) return;
     const order = [...shown.keys()];
     const at = order.indexOf(approvalId);
-    const next = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))].find((id) => !leaving.has(id));
+    const next = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))].find(waits);
     if (next === undefined) return options.away()?.focus();
     const { node, heading } = shown.get(next)!;
     (node.getAttribute("data-folded") === "true" ? (node.firstElementChild as HTMLElement) : heading).focus();
   }
 
   function decided(approvalId: string) {
-    if (shown.has(approvalId)) leaving.add(approvalId);
+    if (!shown.has(approvalId)) return;
+    leaving.add(approvalId);
     focusAfter(approvalId);
   }
 
@@ -45,13 +50,16 @@ export function createRequestList(store: Store, options: RequestListOptions): Re
     leaving.delete(approvalId);
   }
 
+  function pause() {
+    if (tick === null) return;
+    window.clearInterval(tick);
+    tick = null;
+  }
+
   function keepTime() {
-    element.hidden = shown.size === 0;
-    if (shown.size > 0) tick ??= window.setInterval(() => refreshExpiries(element), EXPIRY_REFRESH_MS);
-    else if (tick !== null) {
-      window.clearInterval(tick);
-      tick = null;
-    }
+    element.hidden = count() === 0;
+    if (element.hidden) pause();
+    else tick ??= window.setInterval(() => refreshExpiries(element), EXPIRY_REFRESH_MS);
     refreshExpiries(element);
   }
 
@@ -67,7 +75,8 @@ export function createRequestList(store: Store, options: RequestListOptions): Re
         clear();
         owner = personaId;
       }
-      const cards = unconfirmedCards(store.openCards.filter(({ run }) => run.persona_id === personaId), store.openConfirmations);
+      const theirs = store.openCards.filter(({ run }) => run.persona_id === personaId);
+      const cards = unconfirmedCards(theirs, store.openConfirmations);
       for (const { run, approval } of cards) {
         if (shown.has(approval.id)) continue;
         const card = requestCard(run, approval, (id) => store.nameOf(id), () => decided(approval.id), store, options.snoozing);
@@ -77,15 +86,18 @@ export function createRequestList(store: Store, options: RequestListOptions): Re
         shown.set(approval.id, { node, heading });
         element.append(node);
       }
-      const open = new Set(cards.map(({ approval }) => approval.id));
+      const open = new Set(theirs.map(({ approval }) => approval.id));
+      const asked = new Set(cards.map(({ approval }) => approval.id));
+      for (const [id, { node }] of shown) node.hidden = !asked.has(id);
       const closed = [...shown.keys()].filter((id) => !open.has(id));
       for (const id of closed) leaving.add(id);
-      const held = closed.find((id) => shown.get(id)!.node.contains(document.activeElement));
+      const held = [...shown.keys()].find((id) => !asked.has(id) && shown.get(id)!.node.contains(document.activeElement));
       if (held !== undefined) focusAfter(held);
       for (const id of closed) drop(id);
       keepTime();
-      return shown.size;
+      return count();
     },
+    pause,
     stop: clear,
   };
 }

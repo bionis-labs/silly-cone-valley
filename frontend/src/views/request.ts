@@ -46,6 +46,12 @@ function commandNodes(approval: Approval): (Node | string)[] {
 
 let made = 0;
 
+function onSingleClick(button: HTMLButtonElement, run: () => void) {
+  button.addEventListener("click", (event) => {
+    if ((event as MouseEvent).detail <= 1) run();
+  });
+}
+
 export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecided: () => void = () => {}, store?: Store, snoozing = false): HTMLElement {
   const name = nameOf(run.persona_id);
   const key = `${approval.id}-${++made}`;
@@ -61,10 +67,10 @@ export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecid
   const send = sender(approval, buttons, problem, onDecided, store);
   const decide = (from: HTMLButtonElement, decision: "allow" | "deny", keep?: ApprovalKeep) =>
     send({ from, decision, keep, note: note.value.trim(), said: decision === "deny" ? `Denied for ${name}.` : allowedText(keep, name) });
-  allow.addEventListener("click", () => void decide(allow, "allow"));
-  forTask?.addEventListener("click", () => void decide(forTask, "allow", "task"));
-  always?.addEventListener("click", () => void decide(always, "allow", "always"));
-  deny.addEventListener("click", () => void decide(deny, "deny"));
+  onSingleClick(allow, () => void decide(allow, "allow"));
+  if (forTask !== null) onSingleClick(forTask, () => void decide(forTask, "allow", "task"));
+  if (always !== null) onSingleClick(always, () => void decide(always, "allow", "always"));
+  onSingleClick(deny, () => void decide(deny, "deny"));
 
   const command = h("pre", { class: "command", tabindex: 0, "aria-label": "What it will do" }, ...commandNodes(approval));
   const cue = h("p", { class: "scroll-cue", hidden: true }, "More below. Scroll the box to read all of it.");

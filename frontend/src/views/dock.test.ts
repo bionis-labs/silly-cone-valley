@@ -378,6 +378,40 @@ test("a request from the host is allowed in the dock, and the card goes once the
   assert.equal(section.find("article").length, 0);
 });
 
+test("closing the pane stops the expiry timer of its cards, and opening it again keeps the card and its note", async (context) => {
+  const t = setup({ persona: { ...celeste }, items: [said(1, "Hi.")], thread: { live: true, turn_running: false } });
+  t.store.desk = deskOf([run("r1", "celeste", { approvals: [approval("q1", { reason: "runtime_ask", tool: "Bash", input: JSON.stringify({ command: "make ship" }) })] })]);
+  await page.settle();
+  const live = new Set<number>();
+  let made = 0;
+  context.mock.method(window, "setInterval", (_run: () => void, delay: number) => {
+    made += 1;
+    if (delay === 15_000) live.add(made);
+    return made;
+  });
+  context.mock.method(window, "clearInterval", (id: number) => void live.delete(id));
+  t.toggle.fire("click");
+  await page.settle();
+  const card = t.aside.find("article")[0];
+  card.find("textarea")[0].value = "half a note";
+  assert.equal(live.size, 1);
+
+  t.toggle.fire("click");
+  await page.settle();
+  assert.equal(live.size, 0);
+  t.store.desk = deskOf([run("r1", "celeste", { approvals: [] })]);
+  t.store.setConnection(t.store.connection);
+  await page.settle();
+  assert.equal(live.size, 0);
+
+  t.store.desk = deskOf([run("r1", "celeste", { approvals: [approval("q1", { reason: "runtime_ask", tool: "Bash", input: JSON.stringify({ command: "make ship" }) })] })]);
+  t.toggle.fire("click");
+  await page.settle();
+  assert.equal(live.size, 1);
+  assert.equal(t.aside.find("article")[0], card);
+  assert.equal(card.find("textarea")[0].value, "half a note");
+});
+
 test("a host with nothing waiting has no cards in the pane", async () => {
   const t = setup({ items: [said(1, "Hi.")] });
   await page.settle();

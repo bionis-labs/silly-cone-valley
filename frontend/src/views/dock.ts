@@ -246,6 +246,7 @@ export function createDock(store: Store, env: DockEnv) {
       catchUp = catchUp || onHostThread(env.route(), store.hostId());
     } else ensurePane();
     const showing = !gone && open;
+    if (!showing) requests.pause();
     if (showing || gone) stopClosing();
     else if (!closing && app.dataset.dock === "open") beginClosing();
     toggle.hidden = gone;

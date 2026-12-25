@@ -465,6 +465,9 @@ input[type="checkbox"][role="switch"]:disabled { opacity: 0.55; cursor: not-allo
 .toast-action { min-height: 2rem; font-size: 0.8125rem; }
 .app[data-dock="open"][data-dock-layout="side"] .toasts { inset-inline-end: calc(clamp(20rem, 26vw, 26rem) + 1rem); }
 .app[data-dock="open"][data-dock-layout="sheet"] .toasts { bottom: calc(var(--dock-sheet) + 1rem); }
+@media not all and (max-width: 46rem) {
+  :root:has(.floor-map:not([hidden]) .floor-popup[data-over-toasts]:not([hidden])) .toasts { inset-inline: 1rem auto; }
+}
 @media (max-width: 46rem) {
   .toasts { inset-inline: 1rem; bottom: 0.75rem; width: auto; }
 }
