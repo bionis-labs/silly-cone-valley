@@ -58,7 +58,7 @@ function open(asking: Asking[], options: Options = {}) {
   };
   if (!options.unread) read();
   const answer = (now: Asking[], more: ReturnType<typeof run>[] = []) => {
-    store.load({ ...deskOf([...runsOf(now), ...more]), as_of_seq: 1 }, null, { board: boardOf([task("t1", { persona_id: "gwart", goal_id: "g1" })]), usage: {} as never, goals: [goal("g1", options.hiring ? { state: "proposed", plan: { team_needs: [{ role: "builder", count: 9, why: "" }], items: [] } } as never : {})] });
+    store.load({ ...deskOf([...runsOf(now), ...more]), as_of_seq: 1 }, null, { board: boardOf([task("t1", { persona_id: "gwart", goal_id: "g1" })]), usage: {} as never, goals: [goal("g1", options.hiring === undefined ? {} : { state: "proposed", plan: { team_needs: options.hiring ? [{ role: "builder", count: 9, why: "" }] : [], items: [] } } as never)] });
     t.flush();
   };
   answer(asking);
@@ -567,6 +567,37 @@ test("in the default view every tag in line stands above its own head, with one 
       }
 });
 
+const cast: Asking[] = [["dinesh", 140_000], ["carla", 130_000], ["gilfoyle", 120_000], ["richard", 110_000], ["jared", 100_000]];
+const drawnWidth: Record<string, number> = { "tag-dinesh": 149, "tag-carla": 139, "tag-gilfoyle": 153, "tag-richard": 154, "tag-jared": 142 };
+
+type Box = ReturnType<typeof tagBox>;
+const between = (a: Box, b: Box) => Math.hypot(Math.max(b.x - a.x - a.w, a.x - b.x - b.w, 0), Math.max(b.y - a.y - a.h, a.y - b.y - b.h, 0));
+
+test("no tag in line stands right above another person or nearer to them than to its own, with one to five in line, at two sizes and all four turns", () => {
+  for (const [width, height] of SIZES)
+    for (let count = 1; count <= 5; count++) {
+      const h = open(cast.slice(0, count), { width, height });
+      const rest = fake.sizeOf!;
+      fake.sizeOf = (node) => (node.getAttribute("data-door") !== null ? { width: drawnWidth[node.id], height: 30 } : rest(node));
+      remount(h);
+      for (let turn = 0; turn < 4; turn++) {
+        const { marks } = geometry(width, height, turn);
+        for (const [i, [id]] of cast.slice(0, count).entries()) {
+          const box = tagBox(h, h.tag(id));
+          for (const [j, mark] of marks.slice(0, count).entries()) {
+            if (j === i) continue;
+            const where = `${width} turn ${turn}, ${count} in line: ${id} and ${cast[j][0]}`;
+            const drop = mark.y - box.y - box.h;
+            assert.equal(drop > -0.5 && drop < 2 * mark.w && box.x < mark.x + mark.w && box.x + box.w > mark.x, false, `${where}, ${drop.toFixed(0)} px above`);
+            assert.ok(between(box, marks[i]) < between(box, mark), `${where}, nearer`);
+          }
+        }
+        turnRight(h);
+        h.elapse(1000, 100);
+      }
+    }
+});
+
 const crowd: Asking[] = [...five, ["russ", 90_000], ["gilfoyle", 1000]];
 
 test("a pointer line crosses nobody's face, mark or tag, and one under the line points at the feet, at four turns", () => {
@@ -674,4 +705,39 @@ test("no tag in line covers the Hire button of an empty desk, at four turns", ()
     }
     assert.ok(buttons > 0);
   }
+});
+
+test("the tags in line make room as soon as a changed plan shows the Hire buttons", () => {
+  const changed = SIZES.flatMap(([width, height]) =>
+    [0, 1, 2, 3].filter((turn) => {
+      const options: Options = { width, height, hiring: false };
+      const h = open(five, options);
+      for (let i = 0; i < turn; i++) turnRight(h);
+      h.elapse(1000, 100);
+      const before = everySpot(h, ids);
+      options.hiring = true;
+      h.answer(five);
+      const after = everySpot(h, ids);
+      for (let i = 0; i < 4; i++) turnRight(h);
+      h.elapse(1000, 100);
+      assert.deepEqual(after, everySpot(h, ids), `${width} turn ${turn}`);
+      return after.join() !== before.join();
+    }),
+  );
+  assert.ok(changed.length > 0);
+});
+
+test("a tag in line whose person is renamed is measured again", () => {
+  const h = open(five, { width: 1188, height: 720 });
+  const rest = fake.sizeOf!;
+  fake.sizeOf = (node) => (node.getAttribute("data-door") !== null && node.find("span").some((part) => part.textContent === "Dinesh the Third") ? { width: 230, height: 34 } : rest(node));
+  const before = everySpot(h, ids);
+  h.store.setPersonas(h.store.roster.map((persona) => (persona.id === "dinesh" ? { ...persona, name: "Dinesh the Third" } : persona)));
+  h.answer(five);
+  h.elapse(1000, 100);
+  const renamed = everySpot(h, ids);
+  assert.notDeepEqual(renamed, before);
+  remount(h);
+  assert.deepEqual(renamed, everySpot(h, ids));
+  fake.sizeOf = rest;
 });

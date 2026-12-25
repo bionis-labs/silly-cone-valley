@@ -113,7 +113,8 @@ function placeOne(head: Head, rivals: readonly Area[], placed: readonly Placed[]
       if (cost >= best.cost || placed.some((other) => overlaps(label, other.label, gap))) continue;
       const drawn = link.length > 2 * gap;
       for (const entry of kept) if (overlaps(label, entry.area, 0)) cost += entry.weight;
-      if (!drawn && rivals.some((rival) => clearance(label, rival) <= clearance(label, mark) + gap)) cost += UNCLEAR;
+      const own = clearance(label, mark) + (drawn ? 0 : gap);
+      if (rivals.some((rival) => clearance(label, rival) <= own || overlaps(label, { ...rival, y: rival.y - 2 * rival.w, h: 2 * rival.w }, 0))) cost += UNCLEAR;
       if (drawn) for (const area of barred) if (crosses(link, area)) cost += CROSSING;
       if (cost < best.cost) best = { label, joint: link, drawn, cost };
     }
