@@ -255,3 +255,22 @@ test("the second click of a double click on a decision button sends nothing, whi
     assert.equal(await send(label, 0), 1, label);
   }
 });
+
+test("the second click of a double click on the confirmation's Allow or Deny sends nothing, while a single click and a key press do", async () => {
+  const send = async (label: string, detail: number) => {
+    const store = guardedPage();
+    const card = pushCard(store);
+    page.body.append(card);
+    press(card, "Allow once").fire("click");
+    await page.settle();
+    const before = page.commands().length;
+    page.body.find("dialog")[0].find("button").find((button) => button.textContent === label)!.fire("click", { detail });
+    await page.settle();
+    return page.commands().length - before;
+  };
+  for (const label of ["Allow", "Deny"]) {
+    assert.equal(await send(label, 2), 0, label);
+    assert.equal(await send(label, 1), 1, label);
+    assert.equal(await send(label, 0), 1, label);
+  }
+});

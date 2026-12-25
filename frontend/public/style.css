@@ -467,6 +467,7 @@ input[type="checkbox"][role="switch"]:disabled { opacity: 0.55; cursor: not-allo
 .app[data-dock="open"][data-dock-layout="sheet"] .toasts { bottom: calc(var(--dock-sheet) + 1rem); }
 @media not all and (max-width: 46rem) {
   :root:has(.floor-map:not([hidden]) .floor-popup[data-over-toasts]:not([hidden])) .toasts { inset-inline: 1rem auto; }
+  :root:has(.floor-map:not([hidden]) .floor-popup[data-over-toasts="both"]:not([hidden])) .toasts { inset-block: 1rem auto; }
 }
 @media (max-width: 46rem) {
   .toasts { inset-inline: 1rem; bottom: 0.75rem; width: auto; }

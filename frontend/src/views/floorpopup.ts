@@ -39,7 +39,8 @@ export function createPopups(env: PopupEnv): Popups {
     node.style.transform = `translate(${placed.x.toFixed(1)}px, ${placed.y.toFixed(1)}px)`;
     node.setAttribute("data-side", placed.side);
     const layer = element.getBoundingClientRect();
-    if (layer.left + placed.x + node.offsetWidth > layer.right - TOAST_COLUMN) node.setAttribute("data-over-toasts", "true");
+    const left = layer.left + placed.x;
+    if (left + node.offsetWidth > layer.right - TOAST_COLUMN) node.setAttribute("data-over-toasts", left < TOAST_COLUMN ? "both" : "end");
     else node.removeAttribute("data-over-toasts");
   }
 

@@ -4,6 +4,7 @@ import { announce, bdi, h, keepFocus, type Child } from "../dom.ts";
 import { visible } from "../format.ts";
 import { onceKey, type AttemptKey } from "../idempotency.ts";
 import type { Store } from "../store.ts";
+import { onSingleClick } from "./ui.ts";
 
 export type HeadingLevel = 1 | 2 | 3 | 4;
 
@@ -43,7 +44,7 @@ function focusLost(): boolean {
 }
 
 function landFocus(target: HTMLElement | null) {
-  if (focusable(target)) return target.focus();
+  if (focusable(target)) target.focus();
   if (focusLost()) (nextOpenHeading() ?? document.querySelector("main")?.querySelector<HTMLElement>("h1"))?.focus();
 }
 
@@ -144,8 +145,8 @@ export function createConfirmCard(store: Store, initial: Confirmation, options: 
     problem = h("p", { class: "field-error", id: `${key}-problem`, role: "alert", hidden: true });
     const deny = h("button", { type: "button", class: "quiet-danger" }, "Deny");
     allow = h("button", { type: "button", class: "primary" }, "Allow");
-    deny.addEventListener("click", () => void decide("deny"));
-    allow.addEventListener("click", () => void decide("allow"));
+    onSingleClick(deny, () => void decide("deny"));
+    onSingleClick(allow, () => void decide("allow"));
     allow.addEventListener("keydown", (event) => {
       if ((event as KeyboardEvent).key === "Enter") event.preventDefault();
     });

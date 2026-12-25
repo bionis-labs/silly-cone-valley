@@ -10,7 +10,7 @@ import { heldBy, holdsLine } from "./holdsup.ts";
 import { shellNodes } from "./shared.ts";
 import { approvalLabel } from "../needlabel.ts";
 import { snoozeButton } from "./snooze.ts";
-import { toast } from "./ui.ts";
+import { onSingleClick, toast } from "./ui.ts";
 
 type Names = (personaId: string) => string;
 
@@ -45,12 +45,6 @@ function commandNodes(approval: Approval): (Node | string)[] {
 }
 
 let made = 0;
-
-function onSingleClick(button: HTMLButtonElement, run: () => void) {
-  button.addEventListener("click", (event) => {
-    if ((event as MouseEvent).detail <= 1) run();
-  });
-}
 
 export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecided: () => void = () => {}, store?: Store, snoozing = false): HTMLElement {
   const name = nameOf(run.persona_id);

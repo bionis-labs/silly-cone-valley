@@ -63,6 +63,12 @@ export function sectionHead(title: string, options: { id?: string; count?: numbe
   return { head: h("div", { class: "section-head" }, heading, actions.length === 0 ? null : h("div", { class: "section-actions" }, ...actions)), heading };
 }
 
+export function onSingleClick(button: HTMLButtonElement, run: () => void) {
+  button.addEventListener("click", (event) => {
+    if ((event as MouseEvent).detail <= 1) run();
+  });
+}
+
 export type ToastTone = "done" | "info" | "problem";
 
 export type ToastAction = { readonly label: string; readonly run: () => void };

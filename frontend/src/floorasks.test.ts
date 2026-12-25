@@ -10,6 +10,7 @@ import { showPack } from "./pack.ts";
 import { confirmationWire, parked } from "./testing/confirmkit.ts";
 import { approval, inputOf, run, task, team } from "./testing/floorkit.ts";
 import { installFloorPage } from "./testing/floorpage.ts";
+import { TestElement } from "./testing/testdom.ts";
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 const floorPage = installFloorPage(roster);
@@ -158,5 +159,30 @@ test("Show the list stops the popup card's timer, and going back to the map star
   h.host.find("button").find((button) => button.textContent === "Show the map")!.fire("click");
   h.flush();
   assert.equal(live.size, 1);
+  h.stop();
+});
+
+test("Escape on the confirmation gives the focus to the confirmation's heading in the popup, not to the hidden card", async (t) => {
+  const focus = TestElement.prototype.focus;
+  t.mock.method(TestElement.prototype, "focus", function (this: TestElement, options?: unknown) {
+    if (this.closest("[hidden]") === null) focus.call(this, options);
+  });
+  const h = floorPage.open([bashRun]);
+  const extra = { command: "approval.decide", text: "Push.", persona_id: "dinesh", approval_id: "a1" };
+  floorPage.page.answers["/api/v1/commands"] = () => parked(extra)();
+  floorPage.page.answers["/api/v1/snapshot/confirmations"] = () => ({ status: 200, body: { as_of_seq: 2, open: [confirmationWire(extra)], recent: [] } });
+  h.store.confirmations = { asOfSeq: 1, open: [], recent: [] };
+  h.tag("dinesh").fire("click");
+  h.button("details", "Allow once")!.fire("click");
+  await floorPage.page.settle();
+  h.store.confirmations = { asOfSeq: 1, open: [parseConfirmation(confirmationWire(extra))!], recent: [] };
+  h.store.setConnection(h.store.connection);
+  h.flush();
+
+  floorPage.page.body.find("dialog")[0].close();
+  await floorPage.page.settle();
+
+  const heading = h.popup("details").find("section").find((node) => node.getAttribute("data-confirmation") === "c1")!.find("h3")[0];
+  assert.equal(floorPage.page.fake.activeElement, heading);
   h.stop();
 });
