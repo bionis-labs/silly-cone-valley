@@ -149,6 +149,16 @@ test("a breaker's siren sends the idle people out for the fire drill, says so on
   assert.equal(h.t.spoken.length, 1, "never said twice");
 });
 
+test("a person out for the drill is drawn outside until it ends", () => {
+  const h = open();
+  const home = byId(h.host, "tag-dinesh").style.transform;
+  h.store.ingest(tripped(h));
+  h.elapse(15_000);
+  assert.notEqual(byId(h.host, "tag-dinesh").style.transform, home, "standing outside, not back at the desk");
+  h.elapse((DRILL_STAY + 25) * 1000);
+  assert.equal(byId(h.host, "tag-dinesh").style.transform, home);
+});
+
 test("the drill is words only with Motion off, and a second siren inside a drill starts no second one", () => {
   const off = open({ motion: "reduced" });
   off.store.ingest(tripped(off));

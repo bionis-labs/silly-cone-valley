@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { floorOf, floorSignature, type FloorView } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
 import { Store } from "./store.ts";
-import { lineOf, nextDue, queueTargets } from "./floorqueue.ts";
+import { besideSpot, lineOf, nextDue, queueTargets, risen, wordBubbleOf, type Stacked } from "./floorqueue.ts";
 import { parseAskList, type AskList } from "./askmodel.ts";
 import { approval, deskOf, inputOf, room, run, task, team } from "./testing/floorkit.ts";
 import { needyStore, noon, snoozedEvent, wokenEvent } from "./testing/snoozekit.ts";
@@ -169,4 +169,34 @@ test("a person in a second live war room stays out", () => {
   const view = floorOf(inputOf({ roster, now, runs: [asking("dinesh", 3_600_000)], rooms: [earlier, later] }));
 
   assert.deepEqual(lineOf(view, now, nobody, nobody), []);
+});
+
+test("the word is drawn only when the zoom makes it at least nine pixels high", () => {
+  assert.equal(wordBubbleOf("Permission", 37, 2), null);
+  const bubble = wordBubbleOf("Permission", 40, 2)!;
+  assert.equal(bubble.pixel, 1.5);
+  assert.ok(bubble.w > bubble.h);
+  assert.equal(wordBubbleOf("Permission", 200, 2)!.pixel, 2);
+});
+
+test("neighbours in line never overlap, and one that is clear stays where it was", () => {
+  const unit = (x: number): Stacked => ({ x, y: 300, w: 100, h: 50 });
+  const units = [unit(500), unit(456), unit(412), unit(368), unit(100)];
+  const bottoms = risen(units, 3);
+
+  assert.equal(bottoms[0], 300);
+  assert.equal(bottoms[4], 300);
+  const boxes = units.map((each, i) => ({ left: each.x - 50, right: each.x + 50, top: bottoms[i] - 50, bottom: bottoms[i] }));
+  for (const [i, a] of boxes.entries())
+    for (const b of boxes.slice(i + 1)) assert.equal(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, false);
+});
+
+test("up a line that runs up the screen, tags stand beside the people, taking turns right and left", () => {
+  const spot = { x: 500, y: 300 };
+  const right = besideSpot(0, spot, 100, 40);
+  const left = besideSpot(1, spot, 100, 40);
+
+  assert.ok(right.x - 50 > spot.x);
+  assert.ok(left.x + 50 < spot.x);
+  assert.deepEqual(besideSpot(2, spot, 100, 40), right);
 });

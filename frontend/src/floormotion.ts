@@ -19,14 +19,16 @@ export function arrivalsOf(before: ReadonlyMap<string, StateKind> | null, view: 
   });
 }
 
-export const animating = (view: FloorView): boolean => view.desks.some((desk) => desk.at !== null && animates(desk.state.kind));
+const nobody: ReadonlySet<string> = new Set();
 
-export function frameKey(view: FloorView, pack: Pack, tick: number): string {
+export const animating = (view: FloorView, still: { has: (id: string) => boolean } = nobody): boolean => view.desks.some((desk) => desk.at !== null && animates(desk.state.kind) && !still.has(desk.personaId));
+
+export function frameKey(view: FloorView, pack: Pack, tick: number, still: { has: (id: string) => boolean } = nobody): string {
   const poses: string[] = [];
   let sparkling = false;
   for (const desk of view.desks) {
     const kind = desk.state.kind;
-    if (desk.at === null || !animates(kind)) continue;
+    if (desk.at === null || !animates(kind) || still.has(desk.personaId)) continue;
     poses.push(poseFor(kind, pack.art.states[kind].pose, phaseOf(pack, desk.seat), tick));
     sparkling ||= kind === "done";
   }

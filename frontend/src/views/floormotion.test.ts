@@ -78,6 +78,7 @@ const groupsOf = (host: TestElement) => host.find("tbody").map((body) => body.ge
 
 const working = (id: string, persona: string) => run(id, persona, { turn_running: true });
 const asked = (id: string, persona: string) => run(id, persona, { approvals: [approval(`a-${id}`)] });
+const justAsked = (id: string, persona: string) => run(id, persona, { approvals: [approval(`a-${id}`, { opened_at: "2026-11-28T12:00:00Z" })] });
 const frozenTask = (id: string, persona: string) => task(id, { persona_id: persona, state: "frozen", frozen: "safety stop", attention: "frozen" });
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -195,7 +196,7 @@ function redrawsInASecond(h: Harness): number {
 test("a redraw happens only when a frame changes: a typing desk redraws six times a second, a waving desk three, and a done desk twelve for its sparkles", () => {
   const typing = open({ runs: [working("r1", "dinesh")] });
   assert.equal(redrawsInASecond(typing), 6);
-  const waving = open({ runs: [asked("r1", "dinesh")] });
+  const waving = open({ runs: [justAsked("r1", "dinesh")] });
   assert.equal(redrawsInASecond(waving), 3);
   const t0 = typing.t.state.wall;
   const sparkling = open({ tasks: [task("t1", { persona_id: "dinesh" })] });
@@ -203,7 +204,7 @@ test("a redraw happens only when a frame changes: a typing desk redraws six time
   sparkling.store.ingest(verified("t1", t0, 5));
   sparkling.t.flush();
   assert.equal(redrawsInASecond(sparkling), 12);
-  const both = open({ runs: [working("r1", "dinesh"), asked("r2", "gwart")] });
+  const both = open({ runs: [working("r1", "dinesh"), justAsked("r2", "gwart")] });
   assert.equal(redrawsInASecond(both), 6, "the union of two cadences, never more than the faster one asks for");
 });
 
@@ -777,7 +778,7 @@ test("sixty milliseconds into a glide the glow and the tags are all placed for t
   const plan = planOf(showPack);
   const to = zoomCamera(plan, fitCamera(plan), ZOOM_STEP);
   const h = open({ runs: [] });
-  reload(h, [asked("r1", "erlich")]);
+  reload(h, [justAsked("r1", "erlich")]);
   h.t.state.time = 0;
   press(h.host, "+");
   h.t.state.time = 60;
