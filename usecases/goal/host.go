@@ -184,7 +184,7 @@ func (s *Service) planOnce(ctx context.Context, g domain.Goal) (problem string, 
 		s.settings.Logger.Warn("goal: the roster could not be read, planning without it", "goal", g.ID().String(), "error", err)
 	}
 	sess := newSession(g.ID())
-	req := StartRun{Prompt: BuildHostPrompt(g, project.Name().String(), project.Roots(), summary, team.Personas, domain.Hirable(team.Personas, team.Dismissed), s.loadOf(ctx)), Repository: project.Home().Repository(), Base: g.RootBase(), InPlace: project.Home().IsFolder()}
+	req := StartRun{Prompt: BuildHostPrompt(g, project.Name().String(), project.Roots(), summary, team.Personas, domain.Hirable(team.Personas, team.Dismissed), s.loadOf(ctx), s.pastOf(ctx, g)...), Repository: project.Home().Repository(), Base: g.RootBase(), InPlace: project.Home().IsFolder()}
 	runID, err := s.start(ctx, sess, req)
 	if err != nil {
 		return s.abort(err), false

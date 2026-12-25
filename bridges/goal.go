@@ -10,6 +10,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/drivers/gitrepo"
 	"github.com/bionis-labs/silly-cone-valley/usecases/goal"
+	"github.com/bionis-labs/silly-cone-valley/usecases/history"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 	"github.com/bionis-labs/silly-cone-valley/usecases/work"
@@ -149,6 +150,17 @@ func (s repoSummarizer) Summary(ctx context.Context, project domain.Project, com
 		return goal.RepoSummary{}, nil
 	}
 	return s.git.Summary(ctx, project.Home().Repository(), commit)
+}
+
+type pastDecisions struct{ history *history.Service }
+
+func (p pastDecisions) PastDecisions(ctx context.Context, project domain.ProjectID, limit int) ([]goal.PastDecision, error) {
+	decided, err := p.history.Decisions(ctx, project, limit)
+	past := make([]goal.PastDecision, len(decided))
+	for i, d := range decided {
+		past[i] = goal.PastDecision(d)
+	}
+	return past, err
 }
 
 type goalTasks struct {

@@ -48,6 +48,7 @@ type Service struct {
 	afterPlanning  func()
 	reasons        Waiter
 	loads          Loads
+	decisions      Decisions
 	changes        Changes
 	ships          Ships
 	opener         task.Opener
@@ -116,6 +117,23 @@ func (s *Service) loadOf(ctx context.Context) []domain.RoleLoad {
 		return nil
 	}
 	return s.loads.Load(ctx)
+}
+
+func (s *Service) WithDecisions(d Decisions) *Service {
+	s.decisions = d
+	return s
+}
+
+func (s *Service) pastOf(ctx context.Context, g domain.Goal) []PastDecision {
+	if s.decisions == nil {
+		return nil
+	}
+	past, err := s.decisions.PastDecisions(ctx, g.ProjectID(), maxPastDecisions)
+	if err != nil {
+		s.settings.Logger.Warn("goal: the past decisions could not be read, planning without them", "goal", g.ID().String(), "error", err)
+		return nil
+	}
+	return past
 }
 
 func (s *Service) WithWaiting(waiter Waiter) *Service {

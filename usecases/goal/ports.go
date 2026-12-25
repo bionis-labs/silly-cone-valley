@@ -73,6 +73,16 @@ type Loads interface {
 	Load(ctx context.Context) []domain.RoleLoad
 }
 
+type PastDecision struct {
+	ID    string
+	Title string
+	At    time.Time
+}
+
+type Decisions interface {
+	PastDecisions(ctx context.Context, project domain.ProjectID, limit int) ([]PastDecision, error)
+}
+
 type Changes interface {
 	GoalChanges(ctx context.Context, g domain.Goal) ([]domain.FileChange, error)
 }

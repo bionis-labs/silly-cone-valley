@@ -11,7 +11,9 @@ import (
 
 func (w *wiring) history() error {
 	b := w.b
-	b.Toolbox.WithHistory(historyDesk{Service: history.New(b.Records, w.store), hosts: b.Suggestion, runs: b.Run, projects: w.store})
+	past := history.New(b.Records, w.store)
+	b.Goal.WithDecisions(pastDecisions{past})
+	b.Toolbox.WithHistory(historyDesk{Service: past, hosts: b.Suggestion, runs: b.Run, projects: w.store})
 	return nil
 }
 

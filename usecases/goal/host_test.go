@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -598,4 +600,68 @@ func TestHost_ARunThatEndsForAnExpiredLoginKeepsTheGoalPlanningAndPlansItOnTheNe
 
 	r.awaitGoal(t, view.ID, domain.GoalStateProposed)
 	require.GreaterOrEqual(t, starts.Load(), int32(2))
+}
+
+type pastRecords struct {
+	past  []goal.PastDecision
+	err   error
+	mu    sync.Mutex
+	asked []string
+}
+
+func (p *pastRecords) PastDecisions(_ context.Context, project domain.ProjectID, limit int) ([]goal.PastDecision, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.asked = append(p.asked, fmt.Sprintf("%s %d", project, limit))
+	return p.past, p.err
+}
+
+type warnings struct {
+	mu   sync.Mutex
+	logs strings.Builder
+}
+
+func (w *warnings) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.logs.Write(p)
+}
+
+func (w *warnings) lines() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return strings.Count(w.logs.String(), "level=WARN")
+}
+
+func planWithDecisions(t *testing.T, records *pastRecords) (prompt string, warned *warnings) {
+	t.Helper()
+	r := newRig(t)
+	warned = &warnings{}
+	r.svc.WithDecisions(records).WithSettings(goal.Settings{PollEvery: 5 * time.Millisecond, Logger: slog.New(slog.NewTextHandler(warned, nil))})
+	prompts := make(chan string, 1)
+	r.runs.script = func(req goal.StartRun) {
+		prompts <- req.Prompt
+		_, err := req.Agent.Propose(context.Background(), req.RunID, validPlan())
+		require.NoError(t, err)
+	}
+	view := r.submit(t)
+	r.awaitGoal(t, view.ID, domain.GoalStateProposed)
+	return <-prompts, warned
+}
+
+func TestPlanListsTheProjectsLastDecisions(t *testing.T) {
+	records := &pastRecords{past: pastDecisions(2, "Flat price")}
+
+	prompt, warned := planWithDecisions(t, records)
+
+	require.Contains(t, prompt, decidedHeading+"- 2026-12-20, Flat price (decisions/d00)\n")
+	require.Equal(t, []string{projectUID + " 10"}, records.asked)
+	require.Zero(t, warned.lines())
+}
+
+func TestPlanWithoutDecisions(t *testing.T) {
+	prompt, warned := planWithDecisions(t, &pastRecords{past: pastDecisions(2, "Flat price"), err: errors.New("vault unread")})
+
+	require.NotContains(t, prompt, "Decided before")
+	require.Equal(t, 1, warned.lines())
 }
