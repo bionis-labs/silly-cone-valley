@@ -212,9 +212,35 @@ func (s *Service) List(ctx context.Context, in ListInput) (Listing, error) {
 }
 
 func (s *Service) search(ctx context.Context, candidates []entry, query string, limit int) ([]Entry, bool) {
+	hits := []Entry{}
+	partial := s.scan(ctx, candidates, func(e entry, body string) bool {
+		if snippet, from, to, ok := snippetOf(e.front.Title, body, query); ok {
+			view := entryView(e)
+			view.Snippet, view.SnippetFrom, view.SnippetTo = snippet, from, to
+			hits = append(hits, view)
+		}
+		return len(hits) < limit
+	})
+	return hits, partial
+}
+
+func (s *Service) Scan(ctx context.Context, types []domain.RecordType, visit func(entry Entry, body string) (more bool)) (partial bool, err error) {
+	select {
+	case <-s.ready:
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	s.syncIfDue(ctx)
+	idx, _, _ := s.view()
+	candidates := slices.DeleteFunc(slices.Clone(idx.newest), func(e entry) bool { return !slices.Contains(types, e.kind()) })
+	partial = s.scan(ctx, candidates, func(e entry, body string) bool { return visit(entryView(e), body) })
+	return partial, ctx.Err()
+}
+
+func (s *Service) scan(ctx context.Context, candidates []entry, visit func(e entry, body string) (more bool)) (partial bool) {
 	start := s.env.Now()
 	remaining := slices.DeleteFunc(slices.Clone(candidates), func(e entry) bool { return !e.readable() })
-	hits := []Entry{}
+	stopped := false
 	for len(remaining) > 0 {
 		batch := remaining[:min(searchBatch, len(remaining))]
 		remaining = remaining[len(batch):]
@@ -223,22 +249,16 @@ func (s *Service) search(ctx context.Context, candidates []entry, query string, 
 			paths[i] = e.path
 		}
 		for i, read := range s.vault.ReadMany(ctx, paths) {
-			if len(hits) >= limit || s.env.Now().Sub(start) > searchBudget || ctx.Err() != nil {
-				return hits, true
+			if stopped || s.env.Now().Sub(start) > searchBudget || ctx.Err() != nil {
+				return true
 			}
 			if read.Err != nil || !read.Found.Readable() {
 				continue
 			}
-			snippet, from, to, ok := snippetOf(batch[i].front.Title, read.Found.Record.Body(), query)
-			if !ok {
-				continue
-			}
-			view := entryView(batch[i])
-			view.Snippet, view.SnippetFrom, view.SnippetTo = snippet, from, to
-			hits = append(hits, view)
+			stopped = !visit(batch[i], read.Found.Record.Body())
 		}
 	}
-	return hits, false
+	return false
 }
 
 func snippetOf(title, body, query string) (string, int, int, bool) {

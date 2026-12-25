@@ -17,6 +17,21 @@ type Part struct {
 	Match bool
 }
 
+func Match(text, query string) (parts []Part, ok bool) {
+	words := terms(query)
+	if len(words) == 0 {
+		return nil, false
+	}
+	found := Words([]rune(text))
+	for _, term := range words {
+		folded := Fold(term)
+		if !slices.ContainsFunc(found, func(w Word) bool { return strings.HasPrefix(Fold(w.Text), folded) }) {
+			return nil, false
+		}
+	}
+	return snippet(text, words), true
+}
+
 func snippet(text string, query []string) []Part {
 	plain := readable(text)
 	matches := matching(plain, query)

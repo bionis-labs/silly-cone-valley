@@ -91,6 +91,10 @@ func ParseRecordType(s string) (RecordType, error) {
 	return "", invalid("type", "must be note, decision, standup, research or knowledge")
 }
 
+func HistoryRecordTypes() []RecordType {
+	return []RecordType{RecordDecision, RecordStandup, RecordNote}
+}
+
 func ParseRecordStatus(s string) (RecordStatus, error) {
 	switch status := RecordStatus(s); status {
 	case RecordAccepted, RecordDraft, RecordSuperseded, RecordRetired:

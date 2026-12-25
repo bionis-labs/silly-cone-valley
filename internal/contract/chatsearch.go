@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,6 +89,8 @@ func ChatSearch(t *testing.T, newStore StoreFactory) {
 		"a snippet is short, plain and marked":               chatSearchSnippet,
 		"repeated words do not use up the word limit":        chatSearchRepeats,
 		"the persona filter pages over interleaved matches":  chatSearchPersonaPages,
+		"a message is read with its neighbours in the run":   chatSearchAround,
+		"own chat leaves out rooms and schedule notices":     chatSearchOwnChat,
 	}
 	for name, run := range cases {
 		t.Run(name, func(t *testing.T) { run(t, newStore) })
@@ -259,4 +262,60 @@ func chatSearchPersonaPages(t *testing.T, newStore StoreFactory) {
 
 	require.Zero(t, rest.Next)
 	require.Equal(t, want, append(texts(first), texts(rest)...))
+}
+
+func chatSearchAround(t *testing.T, newStore StoreFactory) {
+	s := newStore(t)
+	mine := chatRun(t, s, chatRunID1, "dinesh", "run-1")
+	other := chatRun(t, s, chatRunID2, "gilfoyle", "run-2")
+	say(t, s, mine, domain.RoleOwner, "line one", at)
+	say(t, s, mine, domain.RoleAssistant, "line two", at)
+	say(t, s, other, domain.RoleAssistant, "line elsewhere", at)
+	say(t, s, mine, domain.RoleOwner, "line three", at)
+	say(t, s, mine, domain.RoleAssistant, "line four", at)
+	say(t, s, mine, domain.RoleOwner, "line five", at)
+
+	seqs := map[string]uint64{}
+	page := find(t, s, chatsearch.Query{Text: "line"})
+	for i, text := range texts(page) {
+		seqs[text] = page.Results[i].Seq
+	}
+	around := func(seq uint64, each int) []string {
+		lines, err := s.ChatAround(t.Context(), seq, each)
+		require.NoError(t, err)
+		var out []string
+		for _, line := range lines {
+			require.Equal(t, domain.PersonaID("dinesh"), line.Persona)
+			require.Equal(t, domain.RunID(chatRunID1), line.Run)
+			out = append(out, line.Text)
+		}
+		return out
+	}
+
+	require.Equal(t, []string{"line two", "line three", "line four"}, around(seqs["line three"], 1))
+	require.Equal(t, []string{"line one", "line two"}, around(seqs["line one"], 1))
+	require.Equal(t, []string{"line four", "line five"}, around(seqs["line five"], 1))
+	require.Equal(t, []string{"line one", "line two", "line three", "line four", "line five"}, around(seqs["line three"], 9))
+
+	for _, seq := range []uint64{0, seqs["line one"] - 1, seqs["line five"] + 100, math.MaxUint64} {
+		_, err := s.ChatAround(t.Context(), seq, 1)
+		require.ErrorIs(t, err, domain.ErrNotFound, "seq %d", seq)
+	}
+}
+
+func chatSearchOwnChat(t *testing.T, newStore StoreFactory) {
+	s := newStore(t)
+	r := chatRun(t, s, chatRunID1, "dinesh", "run-1")
+	say(t, s, r, domain.RoleOwner, "parser question", at)
+	say(t, s, r, domain.RoleOwner, "Scheduled: Errors\nThe schedule ran.\n\nparser logs", at)
+	opened, events := newRoom(t, roomTrigger(sampleTaskID, 2))
+	_, _, err := s.OpenRoom(t.Context(), opened, events...)
+	require.NoError(t, err)
+	_, err = s.UpdateRoom(t.Context(), opened.ID(), func(room domain.Room) (domain.Room, []domain.Event, error) {
+		return room, []domain.Event{domain.RoomSaid{RoomID: room.ID(), Part: domain.RoomPartStatement, Persona: "dinesh", Run: chatRunID9, Text: "parser rewrite", At: at}}, nil
+	})
+	require.NoError(t, err)
+
+	require.Len(t, find(t, s, chatsearch.Query{Text: "parser", Persona: "dinesh"}).Results, 3)
+	require.Equal(t, []string{"parser question"}, texts(find(t, s, chatsearch.Query{Text: "parser", Persona: "dinesh", OwnChat: true})))
 }

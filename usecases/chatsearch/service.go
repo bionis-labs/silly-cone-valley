@@ -2,6 +2,7 @@ package chatsearch
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -35,12 +36,14 @@ type Line struct {
 
 type Store interface {
 	ChatLines(ctx context.Context, terms []string, before uint64, visit func(Line) (more bool)) error
+	ChatAround(ctx context.Context, seq uint64, each int) ([]Line, error)
 }
 
 type Query struct {
 	Text    string
 	Persona string
 	Before  uint64
+	OwnChat bool
 }
 
 type Result struct {
@@ -78,7 +81,7 @@ func (s *Service) Search(ctx context.Context, q Query) (Page, error) {
 	}
 	var page Page
 	err := s.store.ChatLines(ctx, words, q.Before, func(line Line) bool {
-		if !onAPage(line) || only != "" && line.Persona != only {
+		if !onAPage(line) || only != "" && line.Persona != only || q.OwnChat && !ownChat(line) {
 			return true
 		}
 		result := resultOf(line, words)
@@ -96,6 +99,29 @@ func (s *Service) Search(ctx context.Context, q Query) (Page, error) {
 		return Page{}, err
 	}
 	return page, nil
+}
+
+func (s *Service) Around(ctx context.Context, persona domain.PersonaID, seq uint64, each int) ([]Line, error) {
+	lines, err := s.store.ChatAround(ctx, seq, each)
+	if err != nil {
+		return nil, err
+	}
+	lines = slices.DeleteFunc(lines, func(l Line) bool { return l.Persona != persona || !onAPage(l) || !ownChat(l) })
+	if !slices.ContainsFunc(lines, func(l Line) bool { return l.Seq == seq }) {
+		return nil, fmt.Errorf("%w: message %d", domain.ErrNotFound, seq)
+	}
+	return lines, nil
+}
+
+func ownChat(l Line) bool {
+	if l.Room != "" {
+		return false
+	}
+	if !l.Owner {
+		return true
+	}
+	_, scheduled := domain.ScheduleNoticeOf(l.Text)
+	return !scheduled
 }
 
 func onAPage(l Line) bool {

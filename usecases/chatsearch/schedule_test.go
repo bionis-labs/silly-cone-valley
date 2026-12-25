@@ -22,6 +22,10 @@ func (o oneLine) ChatLines(_ context.Context, _ []string, _ uint64, visit func(c
 	return nil
 }
 
+func (oneLine) ChatAround(context.Context, uint64, int) ([]chatsearch.Line, error) {
+	return nil, domain.ErrNotFound
+}
+
 func TestSearch_AScheduleIsNotTheOwnerAndItsFramingIsNotFound(t *testing.T) {
 	search := func(text, words string) []chatsearch.Result {
 		page, err := chatsearch.New(oneLine{text}).Search(t.Context(), chatsearch.Query{Text: words})
@@ -60,4 +64,15 @@ func TestSearch_ASnippetStartsAndEndsOnWholeWords(t *testing.T) {
 	require.True(t, strings.HasPrefix(said(filler+"needle"), "…checkout "))
 	require.True(t, strings.HasPrefix(said("needle "+filler), "needle checkout"))
 	require.Contains(t, said(strings.Repeat("x", 300)+"/needle/"+strings.Repeat("y", 300)), "needle")
+}
+
+func TestMatch_EveryWordOfTheQueryStartsAWordOfTheText(t *testing.T) {
+	parts, ok := chatsearch.Match("Se tomó la Decisión de usar tokens", "tok decision")
+	require.True(t, ok)
+	require.Equal(t, []chatsearch.Part{{Text: "Se tomó la "}, {Text: "Decisión", Match: true}, {Text: " de usar "}, {Text: "tokens", Match: true}}, parts)
+
+	for _, query := range []string{"", "  ", "***", "🍑", "decision cookie", "okens"} {
+		_, ok := chatsearch.Match("Se tomó la Decisión de usar tokens", query)
+		require.False(t, ok, "%q", query)
+	}
 }
