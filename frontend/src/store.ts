@@ -7,7 +7,7 @@ import { bannerRuntime, blockedRuntimes } from "./runtimemodel.ts";
 import type { ConnectionState } from "./connection.ts";
 import { decodeEvent, type AnyEvent, type WireEvent } from "./events.ts";
 import { noteActivity, type ActivityMark } from "./floordoing.ts";
-import { noteDone, type DoneMark } from "./floormodel.ts";
+import { firstSeen, noteDone, type DoneMark } from "./floormodel.ts";
 import { noteEffect, type EffectMark, type Names } from "./floorcelebrate.ts";
 import { Feed } from "./feed.ts";
 import { Barcode } from "./runbarcode.ts";
@@ -69,6 +69,7 @@ export class Store {
   effectEnv = { wall: (): number => Date.now() };
   say: (text: string) => void = () => {};
   activityMarks: ActivityMark[] = [];
+  private seenNeeds: ReadonlyMap<string, number> = new Map();
   private confirmationsTimer: number | undefined;
   private confirmationRequests = new Latest();
   private liveAfter = 0;
@@ -135,7 +136,22 @@ export class Store {
     return () => this.listeners.delete(listener);
   }
 
+  needsSeen(): ReadonlyMap<string, number> {
+    const keys = [
+      ...this.rawTasksWaiting.map((task) => needKeyOf.task(task.id)),
+      ...this.rawGoalsWaiting.map(({ goal, need }) => needKeyOf.goal(goal.id, need.kind)),
+      ...this.rawHiresWaiting.map((hire) => needKeyOf.hire(hire.role)),
+      ...this.rawRoomsWaiting.map((room) => needKeyOf.room(room.id)),
+      ...this.rawSuggestionsWaiting.map(({ suggestion }) => needKeyOf.suggestion(suggestion.id)),
+      ...this.rawNotesWaiting.map((proposal) => needKeyOf.note(proposal.id)),
+      ...this.redPulls.map((pull) => `pull:${pull.address}`),
+    ];
+    this.seenNeeds = firstSeen(this.seenNeeds, keys, this.now());
+    return this.seenNeeds;
+  }
+
   private changed() {
+    this.needsSeen();
     for (const listener of [...this.listeners]) {
       try {
         listener();

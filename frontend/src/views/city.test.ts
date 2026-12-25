@@ -833,7 +833,7 @@ test("a fade copies the city's cached picture where it was last drawn", async ()
   town.leave();
 });
 
-const goalOf = (id: string, brief: string, state = "running") => ({ id, project_id: "p", brief, state });
+const goalOf = (id: string, brief: string, state = "running") => ({ id, project_id: "p", brief, state, tasks: [] });
 
 function tell(store: Store, goals: unknown[], tasks: unknown[] = []) {
   Object.assign(store, { goals, board: { as_of_seq: 1, projects: [], tasks } });

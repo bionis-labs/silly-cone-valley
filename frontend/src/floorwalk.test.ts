@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CELL, describeFindings, DOOR_MIN, enclosureOf, findingsOf, keysOf, mapOf, turned, WALKER, walkOf, type Block, type Box, type Door, type Office } from "./floorwalk.ts";
+import { CELL, describeFindings, DOOR_MIN, enclosureOf, findingsOf, FRONT, keysOf, mapOf, turned, WALKER, walkOf, type Block, type Box, type Door, type Office } from "./floorwalk.ts";
 import { deskSpots, showPack } from "./pack.ts";
 import { hostSeat } from "./testing/floorkit.ts";
-import { wallBox } from "./flooroffice.ts";
+import { doorsOfPack, officeOf, wallBox } from "./flooroffice.ts";
 const QUARTERS = [0, 1, 2, 3];
 
 const block = (name: string, x0: number, y0: number, x1: number, y1: number): Block => ({ name, x0, y0, x1, y1 });
@@ -91,4 +91,17 @@ test("a quarter turn keeps the findings of a blocked hall: the same spaces fail 
   const upright = keysOf(findingsOf(blocked));
   assert.ok(upright.length >= 3, upright.join("\n"));
   for (const turns of QUARTERS) assert.deepEqual(keysOf(findingsOf(turned(blocked, turns))), upright, `turned ${turns}`);
+});
+
+test("every place in the queue at the owner's door can be walked to and leaves the doorway strips clear", () => {
+  const { reached, grid } = walkOf(officeOf(showPack));
+  const { doors } = doorsOfPack(showPack);
+  assert.equal(showPack.queue.length, 5);
+  for (const { place: [x, y] } of showPack.queue) {
+    assert.ok(reached[Math.floor(y / CELL) * grid.nx + Math.floor(x / CELL)], `${x},${y} is not reached`);
+    for (const { a, b } of doors) {
+      const [alongX, from, to, line, along, across] = a[1] === b[1] ? [true, a[0], b[0], a[1], x, y] : [false, a[1], b[1], a[0], y, x];
+      assert.ok(!(along > from && along < to && Math.abs(across - line) < FRONT - 1e-6), `${x},${y} stands in the ${alongX ? "north or south" : "east or west"} doorway at ${line}`);
+    }
+  }
 });
