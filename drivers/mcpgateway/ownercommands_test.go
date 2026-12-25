@@ -18,6 +18,7 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 	box.WithShares(&stubSharer{})
 	builder.inputs = true
 	box.WithSchedules(newStubDesk())
+	box.WithHistory(&stubHistory{})
 	accesses := map[string]run.GatewayAccess{}
 	open := func(kind string, access run.GatewayAccess, err error) {
 		require.NoError(t, err, kind)
@@ -109,7 +110,7 @@ func TestGateway_NoRunKindCanReachAnOwnerOnlyPersonaCommand(t *testing.T) {
 	}
 	slices.Sort(seen)
 	seen = slices.Compact(seen)
-	known := []string{"colleague_answer", "colleague_ask", "commit_read", "goal_reply", "goal_suggest", "knowledge_retire", "knowledge_save", "memory_recall", "memory_save", "owner_ask", "owner_ask_withdraw", "owner_propose", "owner_share", "plan_propose", "records_read", "research_submit", "review_context", "schedule_remove", "schedule_save", "schedules_read", "review_diff", "review_verdict", "room_moderate", "room_say", "web_fetch", "work_block", "work_note", "work_submit"}
+	known := []string{"colleague_answer", "colleague_ask", "commit_read", "goal_reply", "goal_suggest", "history_read", "history_search", "knowledge_retire", "knowledge_save", "memory_recall", "memory_save", "owner_ask", "owner_ask_withdraw", "owner_propose", "owner_share", "plan_propose", "records_read", "research_submit", "review_context", "schedule_remove", "schedule_save", "schedules_read", "review_diff", "review_verdict", "room_moderate", "room_say", "web_fetch", "work_block", "work_note", "work_submit"}
 	for _, name := range seen {
 		require.Contains(t, known, name, "a new gateway tool must be added to this list on purpose, and must never change a persona, its role, its brief, its look, its title, its desk props, its access, its model tier, its notes switch, a pending note proposal, a remembered allow, a skill, the checks or roots a project keeps, who is on the floor or decide a confirmation that guards a push or a change of the checks")
 	}

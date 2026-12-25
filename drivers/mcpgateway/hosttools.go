@@ -79,7 +79,7 @@ func (b *Toolbox) OpenHost(_ context.Context, id domain.RunID, agent goal.Agent)
 	if agent == nil {
 		return run.GatewayAccess{}, errors.New("mcpgateway: a host toolbox needs an agent to hand the plan to")
 	}
-	return b.open(id, slices.Concat(hostTools(id, agent), b.asks(id, false), b.shared(id), b.kept(id)))
+	return b.open(id, slices.Concat(hostTools(id, agent), b.asks(id, false), b.shared(id), b.kept(id), b.planningHistory(id)))
 }
 
 func hostTools(run domain.RunID, agent goal.Agent) []Tool {

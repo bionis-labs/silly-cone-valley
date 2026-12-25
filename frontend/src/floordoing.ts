@@ -28,6 +28,8 @@ const plainWords: Record<string, string> = {
   mcp__scv__memory_save: "Saving a note",
   mcp__scv__memory_recall: "Reading notes",
   mcp__scv__records_read: "Reading a record",
+  mcp__scv__history_search: "Searching past decisions",
+  mcp__scv__history_read: "Reading a past decision",
   mcp__scv__commit_read: "Reading a commit",
   mcp__scv__review_diff: "Reading the change",
   mcp__scv__review_context: "Reading the change",

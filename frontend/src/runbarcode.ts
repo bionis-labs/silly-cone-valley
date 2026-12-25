@@ -13,7 +13,7 @@ export const VERBS: readonly Verb[] = ["read", "edit", "shell", "tests", "web", 
 export const GAP_MS = 60_000;
 export const MAX_COLUMNS = 600;
 
-const reading = new Set(["Read", "Grep", "Glob", "mcp__scv__memory_recall", "mcp__scv__records_read", "mcp__scv__commit_read", "mcp__scv__review_diff", "mcp__scv__review_context"]);
+const reading = new Set(["Read", "Grep", "Glob", "mcp__scv__memory_recall", "mcp__scv__records_read", "mcp__scv__history_search", "mcp__scv__history_read", "mcp__scv__commit_read", "mcp__scv__review_diff", "mcp__scv__review_context"]);
 const editing = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const browsing = new Set(["WebSearch", "WebFetch", "mcp__scv__web_fetch"]);
 

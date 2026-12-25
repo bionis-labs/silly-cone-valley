@@ -37,6 +37,7 @@ type Toolbox struct {
 	pullReviewer PullReviewer
 	amender      GoalAmender
 	schedules    ScheduleDesk
+	history      HistoryDesk
 }
 
 func NewToolbox(gateway *Gateway, port int) *Toolbox {

@@ -112,6 +112,7 @@ type Store interface {
 
 type gatewayToolbox interface {
 	WithSchedules(desk mcpgateway.ScheduleDesk) *mcpgateway.Toolbox
+	WithHistory(desk mcpgateway.HistoryDesk) *mcpgateway.Toolbox
 	work.Toolbox
 	review.Toolbox
 	goal.Toolbox
@@ -391,7 +392,7 @@ type wiring struct {
 
 func (b *Bridges) wireTasks(cfg config.Config, store Store, logger *slog.Logger, o options) error {
 	w := &wiring{b: b, cfg: cfg, store: store, logger: logger, o: o}
-	for _, step := range []func() error{w.checks, w.builders, w.reviewAndGoal, w.rooms, w.thread, w.asks, w.schedules} {
+	for _, step := range []func() error{w.checks, w.builders, w.reviewAndGoal, w.rooms, w.thread, w.asks, w.schedules, w.history} {
 		if err := step(); err != nil {
 			return err
 		}

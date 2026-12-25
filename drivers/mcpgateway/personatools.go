@@ -46,7 +46,7 @@ func (b *Toolbox) OpenPersona(ctx context.Context, id domain.RunID, agent thread
 	if agent == nil {
 		return run.GatewayAccess{}, errors.New("mcpgateway: a persona toolbox needs an agent to read memory with")
 	}
-	tools := slices.Concat(personaTools(agent), b.asks(id, true), b.checklist(id), b.shared(id), b.kept(id), b.pullWork(ctx, agent), b.goalAmend(ctx, agent), b.keptSchedules(ctx, id, agent))
+	tools := slices.Concat(personaTools(agent), b.asks(id, true), b.checklist(id), b.shared(id), b.kept(id), b.pullWork(ctx, agent), b.goalAmend(ctx, agent), b.keptSchedules(ctx, id, agent), b.chatHistory(ctx, agent))
 	if switched, ok := agent.(notesSwitch); ok && !switched.NotesEnabled(ctx) {
 		tools = slices.DeleteFunc(tools, func(t Tool) bool { return t.Name == memorySaveName })
 	}
