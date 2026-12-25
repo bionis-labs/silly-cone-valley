@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -164,6 +165,11 @@ func (s *Service) Read(ctx context.Context, host domain.PersonaID, id string, of
 		return domain.TextPage{}, fmt.Errorf("%w: record %q", domain.ErrNotFound, id)
 	}
 	content, err := s.records.Body(ctx, recordID.String())
+	if errors.Is(err, domain.ErrNotFound) {
+		if _, unread := s.records.Scan(ctx, nil, func(records.Entry, string) bool { return false }); unread != nil {
+			return domain.TextPage{}, unread
+		}
+	}
 	if err != nil {
 		return domain.TextPage{}, err
 	}

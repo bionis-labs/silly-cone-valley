@@ -323,3 +323,15 @@ func TestDecisionsOfAProject(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, none)
 }
+
+type unreadVault struct{ vault }
+
+func (unreadVault) Scan(context.Context, []domain.RecordType, func(records.Entry, string) bool) (bool, error) {
+	return false, records.ErrScanFailed
+}
+
+func TestReadOfARecordInAVaultNeverReadSaysTheRecordsCouldNotBeRead(t *testing.T) {
+	_, err := history.New(unreadVault{}, chats{}).Read(t.Context(), host, "decisions/2026-12-01-price", 0)
+
+	require.ErrorIs(t, err, records.ErrScanFailed)
+}

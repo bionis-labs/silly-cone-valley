@@ -40,6 +40,8 @@ const (
 const (
 	historyHostOnly = "Only the host can search past decisions, and you are no longer the host."
 	historyTooLong  = "Give at most 200 characters and 32 words: a search needs only a few words."
+	historyNoWords  = "Give at least one word."
+	historyNoChat   = "Your chat belongs to no project. Search it without one."
 	historyNothing  = "Nothing found for those words. Try fewer or other words."
 	historyUnread   = `The records could not be read. Search with kind "chat" and no project: that still searches your conversation with the owner.`
 )
@@ -125,8 +127,15 @@ func (h historian) search(ctx context.Context, host domain.PersonaID, raw jsonte
 	if err := decodeArgs(raw, &args); err != nil {
 		return failed(err.Error())
 	}
-	if utf8.RuneCountInString(args.Words) > maxHistoryQueryRunes || len(chatsearch.Words([]rune(args.Words))) > maxHistoryQueryWords {
+	words := len(chatsearch.Words([]rune(args.Words)))
+	if utf8.RuneCountInString(args.Words) > maxHistoryQueryRunes || words > maxHistoryQueryWords {
 		return failed(historyTooLong)
+	}
+	if words == 0 {
+		return failed(historyNoWords)
+	}
+	if history.Kind(args.Kind) == history.KindChat && strings.TrimSpace(args.Project) != "" {
+		return failed(historyNoChat)
 	}
 	project, err := h.desk.ProjectNamed(ctx, args.Project)
 	if err != nil {
@@ -176,6 +185,9 @@ func (h historian) read(ctx context.Context, host domain.PersonaID, raw jsontext
 		return failed(err.Error())
 	}
 	page, err := h.desk.Read(ctx, host, args.ID, args.Offset)
+	if errors.Is(err, records.ErrScanFailed) {
+		return failed(historyUnread)
+	}
 	if errors.Is(err, domain.ErrNotFound) {
 		return failed("Nothing has the id " + strconv.QuoteToASCII(domain.ClipRunes(args.ID, maxEchoedHistoryID)) + ". history_search gives the ids.")
 	}

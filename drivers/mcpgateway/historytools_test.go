@@ -226,12 +226,16 @@ func TestHistoryRefusesWithASentence(t *testing.T) {
 		err              error
 		tool, args, want string
 	}{
-		"long words":      {tool: "history_search", args: `{"words":"` + strings.Repeat("a", 201) + `"}`, want: tooMuch},
-		"many words":      {tool: "history_search", args: `{"words":"` + strings.Repeat("a ", 33) + `"}`, want: tooMuch},
-		"unknown project": {tool: "history_search", args: `{"words":"a","project":"Nope"}`, want: `no project is named "Nope": the projects are Shop`},
-		"unread records":  {err: records.ErrScanFailed, tool: "history_search", args: `{"words":"a"}`, want: `The records could not be read. Search with kind "chat" and no project: that still searches your conversation with the owner.`},
-		"unknown id":      {err: fmt.Errorf("%w: record x", domain.ErrNotFound), tool: "history_read", args: `{"id":"notes/nope"}`, want: `Nothing has the id "notes/nope". history_search gives the ids.`},
-		"bad offset":      {err: &domain.ValidationError{Field: "offset", Reason: "must be smaller"}, tool: "history_read", args: `{"id":"notes/a","offset":9}`, want: (&domain.ValidationError{Field: "offset", Reason: "must be smaller"}).Error()},
+		"long words":        {tool: "history_search", args: `{"words":"` + strings.Repeat("a", 201) + `"}`, want: tooMuch},
+		"many words":        {tool: "history_search", args: `{"words":"` + strings.Repeat("a ", 33) + `"}`, want: tooMuch},
+		"unknown project":   {tool: "history_search", args: `{"words":"a","project":"Nope"}`, want: `no project is named "Nope": the projects are Shop`},
+		"unread records":    {err: records.ErrScanFailed, tool: "history_search", args: `{"words":"a"}`, want: `The records could not be read. Search with kind "chat" and no project: that still searches your conversation with the owner.`},
+		"chat of a project": {tool: "history_search", args: `{"words":"a","kind":"chat","project":"Shop"}`, want: "Your chat belongs to no project. Search it without one."},
+		"no words":          {tool: "history_search", args: `{"words":""}`, want: "Give at least one word."},
+		"only punctuation":  {tool: "history_search", args: `{"words":"!!!"}`, want: "Give at least one word."},
+		"unread record":     {err: records.ErrScanFailed, tool: "history_read", args: `{"id":"decisions/a"}`, want: "The records could not be read."},
+		"unknown id":        {err: fmt.Errorf("%w: record x", domain.ErrNotFound), tool: "history_read", args: `{"id":"notes/nope"}`, want: `Nothing has the id "notes/nope". history_search gives the ids.`},
+		"bad offset":        {err: &domain.ValidationError{Field: "offset", Reason: "must be smaller"}, tool: "history_read", args: `{"id":"notes/a","offset":9}`, want: (&domain.ValidationError{Field: "offset", Reason: "must be smaller"}).Error()},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -242,6 +246,9 @@ func TestHistoryRefusesWithASentence(t *testing.T) {
 
 			require.True(t, failed)
 			require.Contains(t, text, tc.want)
+			if tc.err == nil {
+				require.Empty(t, desk.asked)
+			}
 		})
 	}
 }
