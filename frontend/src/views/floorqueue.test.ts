@@ -8,6 +8,8 @@ import { showPack } from "../pack.ts";
 import { parseAskList } from "../askmodel.ts";
 import { parseConfirmationList } from "../confirmmodel.ts";
 import { crosses } from "../floorqueue.ts";
+import { turnCamera } from "../floorcamera.ts";
+import { markBox } from "../floorpaint.ts";
 import { HIDDEN_SNAP } from "../floorwalker.ts";
 import { Store } from "../store.ts";
 import { approval, boardOf, deskOf, goal, run, task, team } from "../testing/floorkit.ts";
@@ -30,7 +32,7 @@ afterEach(() => {
 const WALL = Date.parse("2026-12-04T12:00:00Z");
 
 type Asking = [personaId: string, age: number];
-type Options = { reduced?: boolean; motion?: "system" | "reduced"; visible?: boolean; unread?: boolean; width?: number; height?: number };
+type Options = { reduced?: boolean; motion?: "system" | "reduced"; visible?: boolean; unread?: boolean; width?: number; height?: number; wander?: (() => number) | null };
 
 const emptyList = { as_of_seq: 1, open: [], past_deadline: [], recent: [] };
 const questionWire = (personaId: string, age: number) => ({ id: "q1", kind: "question", persona_id: personaId, run_id: "r9", asked_in: "task", asked_at: new Date(WALL - age).toISOString(), blocking: true, state: "open", body: { questions: [{ header: "H", question: "Which one?", multi_select: false, recommended: [], options: [{ label: "A", description: "", preview: "" }] }] } });
@@ -42,7 +44,7 @@ const runsOf = (asking: Asking[]) => [
 
 function open(asking: Asking[], options: Options = {}) {
   fake.activeElement = null;
-  const t = testStage(fake, { reduced: options.reduced ?? false, narrow: false, visible: options.visible ?? true, width: options.width ?? 1000, height: options.height ?? 760, time: 1000, wall: WALL }, { floorView: "map", motion: options.motion ?? "system" });
+  const t = testStage(fake, { reduced: options.reduced ?? false, narrow: false, visible: options.visible ?? true, width: options.width ?? 1000, height: options.height ?? 760, time: 1000, wall: WALL, wander: options.wander ?? null }, { floorView: "map", motion: options.motion ?? "system" });
   const store = new Store();
   store.now = () => t.state.wall;
   store.effectEnv = { wall: () => t.state.wall };
@@ -372,7 +374,127 @@ test("at every turn the tags in line cover nobody's tag or each other and no poi
       const region = h.host.find("section").find((node) => node.className.split(" ").includes("floor-region"))!;
       region.fire("keydown", { key: "e", ctrlKey: false, metaKey: false, altKey: false, target: fake.activeElement });
       h.t.flush();
+      h.elapse(1000, 100);
     }
     assert.equal(h.t.spoken.filter((said) => said.startsWith("Floor turned")).length, 4, h.t.spoken.join("|"));
   }
+});
+
+const SIZES = [[1185, 720], [1826, 1080]] as const;
+const ids = five.map(([id]) => id);
+const turnRight = (h: ReturnType<typeof open>) => {
+  const region = h.host.find("section").find((node) => node.className.split(" ").includes("floor-region"))!;
+  region.fire("keydown", { key: "e", ctrlKey: false, metaKey: false, altKey: false, target: fake.activeElement });
+  h.t.flush();
+};
+const everySpot = (h: ReturnType<typeof open>, who: readonly string[]) => who.map((id) => `${id} ${h.at(id)}`);
+const layouts = (h: ReturnType<typeof open>) => Number(h.host.find("div").find((node) => node.getAttribute("data-line-layouts") !== null)!.getAttribute("data-line-layouts"));
+const geometry = (width: number, height: number, turn: number) => {
+  const plan = planOf(showPack);
+  let camera = fitCamera(plan);
+  for (let i = 0; i < turn; i++) camera = turnCamera(camera, 1);
+  const layout = layoutOf(plan, width, height, camera);
+  const heads = showPack.queue.map(({ place: [x, y] }) => project(layout, x, y, FIGURE_HEIGHT));
+  return { layout, heads, marks: heads.map(([x, y]) => markBox(x, y, layout.scale, true)) };
+};
+const forget = (h: ReturnType<typeof open>) => h.t.made.forEach((canvas) => (canvas.calls.length = 0));
+const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+test("while a fifth person walks up, the four who stand keep their tags still", () => {
+  const four = five.slice(0, 4);
+  const who = four.map(([id]) => id);
+  for (const [width, height] of SIZES)
+    for (let turn = 0; turn < 4; turn++) {
+      const h = open([...four, ["jared", MINUTE - 500]], { width, height });
+      for (let i = 0; i < turn; i++) turnRight(h);
+      h.elapse(400, 16);
+      let last = everySpot(h, who);
+      let changed = 0;
+      let walked = false;
+      for (let frame = 0; frame < 1500; frame++) {
+        h.elapse(16, 16);
+        forget(h);
+        const now = everySpot(h, who);
+        if (now.join() !== last.join()) changed++;
+        last = now;
+        const walking = h.says("jared", QUEUE_GOING);
+        walked ||= walking;
+        if (walked && !walking) break;
+      }
+      assert.ok(walked, `${width} turn ${turn}`);
+      assert.ok(changed <= 1, `${width} turn ${turn}: the standing tags moved in ${changed} frames`);
+    }
+});
+
+test("colleagues wandering for three minutes move no tag in line, and the layout is searched once", () => {
+  for (const [width, height] of SIZES) {
+    const h = open(five, { width, height, wander: seeded(7) });
+    h.elapse(1000, 100);
+    const before = everySpot(h, ids);
+    const searched = layouts(h);
+    for (let i = 0; i < 1800; i++) {
+      h.elapse(100, 100);
+      forget(h);
+      assert.deepEqual(everySpot(h, ids), before, `${width} after ${i / 10} s`);
+    }
+    assert.equal(layouts(h), searched);
+    turnRight(h);
+    h.elapse(1000, 100);
+    assert.equal(layouts(h), searched + 1);
+  }
+});
+
+test("selecting a tag in line moves no tag, at two sizes and all four turns", () => {
+  for (const [width, height] of SIZES) {
+    const h = open(five, { width, height });
+    const rest = fake.sizeOf!;
+    fake.sizeOf = (node) => (node.getAttribute("aria-pressed") === "true" && node.getAttribute("data-measure") === null ? { width: 230, height: 70 } : rest(node));
+    for (let turn = 0; turn < 4; turn++) {
+      const before = everySpot(h, ids);
+      const searched = layouts(h);
+      for (const id of ids) {
+        h.tag(id).fire("click", { detail: 1 });
+        h.elapse(200);
+        assert.equal(h.tag(id).getAttribute("aria-pressed"), "true");
+        assert.deepEqual(everySpot(h, ids), before, `${width} turn ${turn}: ${id} selected`);
+        h.tag(id).fire("click", { detail: 1 });
+        h.elapse(200);
+      }
+      assert.equal(layouts(h), searched);
+      turnRight(h);
+      h.elapse(200);
+    }
+  }
+});
+
+test("a lone person's tag stands centred over their own head", () => {
+  const h = open([["dinesh", 120_000]], { width: 1185, height: 720 });
+  const { heads } = geometry(1185, 720, 0);
+  assert.equal(spot(h, "dinesh")[0].toFixed(0), heads[0][0].toFixed(0));
+});
+
+test("pointer lines keep 4 px from every other person's mark and tag, and a tag below the line points at the feet", () => {
+  for (const [width, height] of SIZES)
+    for (let turn = 0; turn < 4; turn++) {
+      const h = open(five, { width, height });
+      for (let i = 0; i < turn; i++) turnRight(h);
+      const { layout, heads, marks } = geometry(width, height, turn);
+      for (const [i, id] of ids.entries()) {
+        const node = h.tag(id);
+        const cue = node.querySelector(".tag-lead")!;
+        const length = Number.parseFloat(cue.style.width);
+        if (!(length > 0)) continue;
+        const mine = tagBox(h, node);
+        const [dx, dy, turned] = cue.style.transform.match(/-?[\d.]+/g)!.map(Number);
+        const from: [number, number] = [mine.x + mine.w / 2 + dx, mine.y + mine.h + dy];
+        const along = (t: number): [number, number] => [from[0] + t * length * Math.cos(turned), from[1] + t * length * Math.sin(turned)];
+        const gapTo = (box: typeof mine) => Math.min(...Array.from({ length: 201 }, (_, k) => along(k / 200)).map(([x, y]) => Math.hypot(Math.max(box.x - x, x - box.x - box.w, 0), Math.max(box.y - y, y - box.y - box.h, 0))));
+        for (const [j, other] of ids.entries()) {
+          if (i === j) continue;
+          assert.ok(gapTo(tagBox(h, h.tag(other))) >= 3.5, `${width} turn ${turn}: ${id} line at ${other} tag`);
+          if (turn === 0) assert.ok(gapTo(marks[j]) >= 3.5, `${width} turn ${turn}: ${id} line at ${other} mark, ${gapTo(marks[j])}`);
+        }
+        if (turn === 0 && mine.y >= marks[i].y + marks[i].h) assert.ok(along(1)[1] >= heads[i][1] + 2 * layout.scale, `${width}: ${id} is below the line and points up into it`);
+      }
+    }
 });

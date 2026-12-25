@@ -6,7 +6,7 @@ import { createDrawer, wallLayers, wallStyleOf } from "./floordraw.ts";
 import { NoContextError } from "./floorpaint.ts";
 import { modelsOf } from "./floormodels.ts";
 import { floorOf, type Desk, type FloorView, type StateKind } from "./floormodel.ts";
-import { ATLAS_SCALE, facing, fitCamera, layoutOf, planOf, project, ringOf, sceneOf, segmentsOf, SQUASH, wallsOf, withCarried, type Layout, type SceneObject } from "./floorscene.ts";
+import { ATLAS_SCALE, facing, fitCamera, layoutOf, planOf, project, ringOf, sceneOf, segmentsOf, SQUASH, wallsOf, withCarried, withWalkers, FIGURE_HEIGHT, type Layout, type SceneObject } from "./floorscene.ts";
 import { turnAbout, type Matrix } from "./floorhand.ts";
 import { showPack, type Theme } from "./pack.ts";
 import { inputOf, team, everySeat, spareSeats } from "./testing/floorkit.ts";
@@ -454,4 +454,16 @@ test("a hovered persona is outlined by eight tinted silhouettes under the figure
   assert.equal(total(ringed) - total(plainRun), 8 * layers, "eight shifted silhouettes per layer, no more");
   const jared = drawer.atlasOf(drawer.figure("jared", showPack.looks.jared, "sleep"));
   assert.equal(imagesOf(ringed, jared.canvas).length, imagesOf(plainRun, jared.canvas).length, "nobody else grows an outline");
+});
+
+test("someone standing away from their desk has the mark centred over their own head", () => {
+  const view = inStates({ jared: "needs_you" });
+  const { drawer, main, ctx, layout } = paint(view);
+  const pos: [number, number] = [5.5, 8.6];
+  const scene = withWalkers(sceneOf(showPack, view), new Map([["jared", { pos, facing: 2, pose: "still" as const, from: pos, progress: 1 }]]));
+  const before = main.calls.length;
+  drawer.draw(ctx, { pack: showPack, scene, layout, theme: "night", dpr: 1, wall: view.wall });
+  const marks = main.calls.slice(before).filter((call) => call.name === "fillRect" && call.fill === ringOf(showPack, "needs_you", "night"));
+  const [x, , width] = marks[0].args as number[];
+  assert.ok(Math.abs(x + width / 2 - project(layout, ...pos, FIGURE_HEIGHT)[0]) < 0.5);
 });

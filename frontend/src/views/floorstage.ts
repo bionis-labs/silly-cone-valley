@@ -5,11 +5,11 @@ import { announce, bdi, glyph, h, keepFocus, partNode } from "../dom.ts";
 import { clamp } from "../colour.ts";
 import { bearingCamera, bearingOf, centreCamera, clampCamera, degreesOf, dragTurn, faceText, panCamera, revealCamera, sameCamera, snapTurn, turnCamera, wheelFactor, zoomAt, ZOOM_STEP, zoomCamera, type Bearing } from "../floorcamera.ts";
 import { createDrawer } from "../floordraw.ts";
-import { markBox, NoContextError, type MakeCanvas } from "../floorpaint.ts";
+import { NoContextError, type MakeCanvas } from "../floorpaint.ts";
 import type { FloorView, StateKind } from "../floormodel.ts";
 import { animating, arrivalsOf, cameraAt, frameKey, glideMix, glowAt, kindsOf, loopWanted, MAX_GLOWS, motionOn, PAN_MS, walkText, type Arrival } from "../floormotion.ts";
 import { officeOf } from "../flooroffice.ts";
-import { doorWords, labelSpots, lineOf, nextDue, queueTargets, QUEUE_GOING, QUEUE_TEXT, type Head, type Kept, type Lead } from "../floorqueue.ts";
+import { doorWords, lineOf, lineSpots, nextDue, queueTargets, QUEUE_GOING, QUEUE_TEXT, type Doorway, type Lead, type Point, type Size, type Spot } from "../floorqueue.ts";
 import { choiceOf, type PetChoice } from "../petmodel.ts";
 import { createPetRun } from "./floorpetrun.ts";
 import { pathFinder, type PathFinder } from "../floorpath.ts";
@@ -149,12 +149,8 @@ const LANDING_REACH = 2;
 const MIN_TARGET = 28;
 const TAG_ROOM = 30;
 const DOOR_GAP = 3;
-const KEEP_TAGS = 1_000_000;
-const KEEP_COUNT = 100_000;
-const KEEP_FACE = 10_000;
-const KEEP_HEADS = 1_000;
-const KEEP_BODY = 300;
-const KEEP_REST = 100;
+const DESK_DOT = { w: 24, h: 24 };
+const DESK_PILL = { w: 150, h: 32 };
 const CONE_COUNT = { w: 28, h: 22 };
 
 export const clientSize = (stage: { clientWidth: number; clientHeight: number }) => ({ width: stage.clientWidth, height: stage.clientHeight });
@@ -366,6 +362,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   let wakeAt: number | null = null;
   let inLine: readonly string[] = [];
   let arriving = true;
+  const restSizes = new WeakMap<HTMLElement, { text: string; size: Size }>();
+  let lineLayout: { key: string; spots: Spot[]; runs: number } = { key: "", spots: [], runs: 0 };
   let cancelDue: (() => void) | null = null;
   let dueAt: number | null = null;
   let cancelSky: (() => void) | null = null;
@@ -706,56 +704,68 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       node.setAttribute("data-level", level);
       node.setAttribute("data-off", String(off));
     }
-    const sizes = new Map(placed.map(({ node }) => [node, { width: node.offsetWidth, height: node.offsetHeight }]));
-    const spots = new Map(placed.map(({ node, at, free }) => [node, free ? at : clampTag(at, sizes.get(node)!, layout)]));
-    stackDoor(spots, sizes, layout);
+    const spots = new Map(placed.map(({ node, at, free }) => [node, free ? at : clampTag(at, { width: node.offsetWidth, height: node.offsetHeight }, layout)]));
+    stackDoor(tags, spots, layout);
     for (const [node, spot] of spots) place(node, spot.x, spot.y, centred);
   }
 
-  const headAt = (layout: Layout, [x, y]: readonly [number, number]): [number, number] => project(layout, x, y, FIGURE_HEIGHT);
-
-  const headBox = ([x, y]: [number, number], scale: number): Area => ({ x: x - scale * 0.4, y, w: scale * 0.8, h: scale * 0.8 });
-
-  function doorKeep(layout: Layout, line: ReadonlySet<string>, others: readonly Area[]): Kept[] {
-    const kept: Kept[] = others.map((area) => ({ area, weight: KEEP_TAGS }));
-    for (const { thing, node } of things) {
-      if (node.hidden || (thing.id !== "cone" && thing.id !== "you")) continue;
-      const box = padded(boxOf(layout, thing.foot, thing.low, thing.high));
-      if (thing.id === "cone") kept.push({ area: { x: box.x + box.w - CONE_COUNT.w, y: box.y, ...CONE_COUNT }, weight: KEEP_COUNT }, { area: box, weight: KEEP_REST });
-      else kept.push({ area: { x: box.x - 1.5 * layout.scale, y: box.y - layout.scale, w: box.w + 3 * layout.scale, h: box.h + layout.scale }, weight: KEEP_FACE });
-    }
-    const shown = shownAt(0);
-    for (const desk of view?.desks ?? []) {
-      const pos: readonly [number, number] | null = shown.get(desk.personaId)?.pos ?? (desk.at === null ? null : [desk.at[0] + 1, desk.at[1] - 0.5]);
-      if (pos === null) continue;
-      const head = headAt(layout, pos);
-      kept.push({ area: headBox(head, layout.scale), weight: KEEP_HEADS });
-      if (line.has(desk.personaId)) kept.push({ area: { ...headBox(head, layout.scale), y: head[1] + layout.scale * 0.8, h: layout.scale }, weight: KEEP_BODY });
-      if (desk.state.kind === "needs_you") kept.push({ area: markBox(...head, layout.scale, line.has(desk.personaId)), weight: KEEP_HEADS });
-    }
-    return kept;
+  function restSize(node: HTMLElement, tag: Tag): Size {
+    const text = `${tag.name}\u0000${tag.word}\u0000${tag.level}`;
+    const known = restSizes.get(node);
+    if (known?.text === text) return known.size;
+    node.setAttribute("data-measure", "");
+    const size = { w: node.offsetWidth, h: node.offsetHeight };
+    node.removeAttribute("data-measure");
+    restSizes.set(node, { text, size });
+    return size;
   }
 
-  function stackDoor(spots: Map<HTMLElement, { x: number; y: number }>, sizes: ReadonlyMap<HTMLElement, { width: number; height: number }>, layout: Layout) {
+  function doorwayOf(layout: Layout, line: readonly string[]): Doorway {
+    const headAt = (x: number, y: number): Point => project(layout, x, y, FIGURE_HEIGHT);
+    const thingArea = (id: ThingId): Area => {
+      const { thing } = things.find((entry) => entry.thing.id === id)!;
+      return padded(boxOf(layout, thing.foot, thing.low, thing.high));
+    };
+    const cone = thingArea("cone");
+    const you = thingArea("you");
+    const desks = (view?.desks ?? []).flatMap((desk) => {
+      const own = desk.seat?.at ?? desk.at;
+      return own === null || line.includes(desk.personaId) ? [] : [headAt(own[0] + 1, own[1] - 0.5)];
+    });
+    const tagsAt = ({ w, h }: Size) => desks.map(([x, y]) => ({ x: x - w / 2, y: y - h - 2, w, h }));
+    return {
+      scale: layout.scale,
+      line: line.map((_, i) => headAt(...pack.queue[i].place)),
+      desks,
+      tags: tagsAt(lodOf(layout.scale) === "card" ? DESK_PILL : DESK_DOT),
+      wide: tagsAt(DESK_PILL),
+      count: { x: cone.x + cone.w - CONE_COUNT.w, y: cone.y, ...CONE_COUNT },
+      cone,
+      owner: { x: you.x - 1.5 * layout.scale, y: you.y - layout.scale, w: you.w + 3 * layout.scale, h: you.h + layout.scale },
+    };
+  }
+
+  function stackDoor(tags: readonly Tag[], spots: Map<HTMLElement, { x: number; y: number }>, layout: Layout) {
     const standing = standersNow();
-    const line = [...doorNow().keys()].flatMap((id): { id: string; node: HTMLElement; head: Head }[] => {
+    const ids = [...doorNow().keys()];
+    const line = ids.flatMap((id) => {
       const node = tagNodes.get(`tag-${id}`);
-      const stander = standing.get(id);
-      const size = node === undefined ? undefined : sizes.get(node);
-      if (node === undefined || size === undefined || stander === undefined || node.getAttribute("data-off") === "true") return [];
-      return [{ id, node, head: { mark: markBox(...headAt(layout, stander.pos), layout.scale, true), w: size.width, h: size.height } }];
+      const tag = tags.find((candidate) => candidate.personaId === id);
+      return node === undefined || tag === undefined ? [] : [{ id, node, size: restSize(node, tag) }];
     });
     const leads = new Map<HTMLElement, Lead>();
     if (line.length > 0) {
-      const inTags = new Set(line.map(({ node }) => node));
-      const others = [...spots].flatMap(([node, spot]) => {
-        const size = sizes.get(node)!;
-        return inTags.has(node) || node.getAttribute("data-off") === "true" ? [] : [{ x: spot.x - size.width / 2, y: spot.y - size.height, w: size.width, h: size.height }];
-      });
-      const labels = labelSpots(line.map(({ head }) => head), doorKeep(layout, new Set(line.map(({ id }) => id)), others), layout, DOOR_GAP);
-      for (const [i, { node, head }] of line.entries()) {
-        const { left, top, lead } = labels[i];
-        spots.set(node, { x: left + head.w / 2, y: top + head.h });
+      const doorway = doorwayOf(layout, line.map(({ id }) => id));
+      const sizes = line.map(({ size }) => size);
+      const key = JSON.stringify([line.map(({ id }) => id), sizes, doorway, layout.w, layout.h]);
+      if (lineLayout.key !== key) {
+        lineLayout = { key, spots: lineSpots(doorway, sizes, layout, DOOR_GAP), runs: lineLayout.runs + 1 };
+        element.setAttribute("data-line-layouts", String(lineLayout.runs));
+      }
+      for (const [i, { id, node, size }] of line.entries()) {
+        if (!standing.has(id) || !spots.has(node)) continue;
+        const { left, top, lead } = lineLayout.spots[i];
+        spots.set(node, { x: left + size.w / 2, y: top + size.h });
         if (lead !== null) leads.set(node, lead);
       }
     }

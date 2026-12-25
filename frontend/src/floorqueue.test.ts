@@ -8,7 +8,7 @@ import { markBox } from "./floorpaint.ts";
 import { FIGURE_HEIGHT, fitCamera, layoutOf, planOf, project, type Area } from "./floorscene.ts";
 import { turnCamera } from "./floorcamera.ts";
 import { Store } from "./store.ts";
-import { crosses, labelSpots, lineOf, nextDue, queueTargets, type Head, type Kept, type Spot } from "./floorqueue.ts";
+import { crosses, labelSpots, lineOf, lineSpots, nextDue, queueTargets, type Doorway, type Head, type Kept, type Spot } from "./floorqueue.ts";
 import { parseAskList, type AskList } from "./askmodel.ts";
 import { approval, deskOf, inputOf, room, run, task, team } from "./testing/floorkit.ts";
 import { needyStore, noon, snoozedEvent, wokenEvent } from "./testing/snoozekit.ts";
@@ -223,7 +223,7 @@ test("five in line get tags that keep clear of each other, the marks, the heads,
       const beside: Area = { x: Math.max(...marks.map((mark) => mark.x)) + 2 * layout.scale, y: marks[0].y - layout.scale, w: 25, h: 25 };
       const above: Area = { x: marks[2].x, y: Math.min(...marks.map((mark) => mark.y)) - 40, w: 25, h: 25 };
       const kept = [...[...marks, ...heads].map((area) => ({ area, weight: 1_000 })), { area: beside, weight: 1_000_000 }, { area: above, weight: 1_000_000 }];
-      const spots = labelSpots(marks.map((mark): Head => ({ mark, ...TAG })), kept, layout, 3);
+      const spots = labelSpots(marks.map((mark, i): Head => ({ mark, face: heads[i], feet: { ...heads[i], y: heads[i].y + 2 * layout.scale, h: 0.3 * layout.scale }, ...TAG })), kept, layout, 3);
       clean(spots, kept, `${width} turn ${turn}`);
       for (const [i, spot] of spots.entries()) {
         if (spot.lead !== null) for (const [j, mark] of marks.entries()) assert.equal(i !== j && crosses(linkOf(spot), mark), false, `${width} turn ${turn}: line ${i} over mark ${j}`);
@@ -236,9 +236,44 @@ test("five in line get tags that keep clear of each other, the marks, the heads,
 
 test("one person in line has their tag right above, without a lead", () => {
   const { layout, marks } = doorway(1185, 720, 0);
-  const [spot] = labelSpots([{ mark: marks[0], ...TAG }], [{ area: marks[0], weight: 1_000 }], layout, 3);
+  const [spot] = labelSpots([{ mark: marks[0], face: marks[0], feet: marks[0], ...TAG }], [{ area: marks[0], weight: 1_000 }], layout, 3);
 
   assert.equal(spot.left + TAG.w / 2, marks[0].x + marks[0].w / 2);
   assert.equal(spot.top + TAG.h, marks[0].y - 3);
   assert.equal(spot.lead, null);
+});
+
+const S = 40;
+const ROOM = { w: 108, h: 400 };
+const nowhere = { x: -500, y: -500, w: 1, h: 1 };
+const doorway_ = (extra: Partial<Doorway> = {}): Doorway => ({ scale: S, line: [[54, 100]], desks: [], tags: [], wide: [], count: nowhere, cone: nowhere, owner: nowhere, ...extra });
+const only = (scene: Doorway) => {
+  const [spot] = lineSpots(scene, [{ w: 100, h: 30 }], ROOM, 3);
+  return { x: spot.left, y: spot.top, w: 100, h: 30 };
+};
+const above: Area = { x: 0, y: 0, w: 108, h: 100 };
+const below: Area = { x: 0, y: 100, w: 108, h: 300 };
+const natural: Area = { x: 4, y: 45, w: 100, h: 30 };
+
+test("the whole drawn head, the cone's count and the owner are kept free", () => {
+  assert.deepEqual(only(doorway_()), natural);
+  const head: Area = { x: 54 - 0.4 * S, y: 0, w: 0.8 * S, h: 1.3 * S };
+  assert.equal(touch(only(doorway_({ desks: [[54, 0]] })), head), false);
+  assert.equal(touch(only(doorway_({ count: natural })), natural), false);
+  assert.equal(touch(only(doorway_({ owner: natural })), natural), false);
+});
+
+test("where no spot is free, another tag stays free before the count, the count before the owner, the owner before heads", () => {
+  const heads = Array.from({ length: 5 }, (_, row): [number, number] => [54, 100 + row * 1.3 * S]);
+  assert.ok(only(doorway_({ tags: [above], count: below })).y >= 100);
+  assert.ok(only(doorway_({ count: above, owner: below })).y >= 100);
+  assert.ok(only(doorway_({ owner: above, desks: heads })).y >= 100);
+});
+
+test("a line that leaves a tag from its side starts on the drawn pill", () => {
+  const [spot] = lineSpots(doorway_({ line: [[200, 100]], count: { x: 140, y: 0, w: 120, h: 74 }, owner: { x: 140, y: 100, w: 120, h: 200 } }), [{ w: 100, h: 30 }], { w: 400, h: 140 }, 3);
+  assert.notEqual(spot.lead, null);
+  const from = [spot.left + 50 + spot.lead!.dx, spot.top + 30 + spot.lead!.dy];
+  const core = Math.min(Math.max(from[0], spot.left + 15), spot.left + 85);
+  assert.ok(Math.abs(Math.hypot(from[0] - core, from[1] - spot.top - 15) - 15) < 0.5, JSON.stringify({ spot, from }));
 });
