@@ -1,8 +1,7 @@
 import type { FloorView, NeedReason } from "./floormodel.ts";
-import { GLYPH_ROWS } from "./monitorfont.ts";
-import { textHeight, textWidth } from "./pixeltext.ts";
 import type { Target } from "./floorwalker.ts";
 import type { Pack } from "./pack.ts";
+import type { Area } from "./floorscene.ts";
 
 export const QUEUE_WAIT = 60_000;
 export const QUEUE_TEXT = "Waiting at your door";
@@ -45,39 +44,65 @@ export function queueTargets(pack: Pack, line: readonly string[]): ReadonlyMap<s
   return new Map(line.slice(0, pack.queue.length).map((id, i) => [id, { ...pack.queue[i], seated: false }]));
 }
 
-const WORD_HIGH = 9;
-const WORD_PIXELS_PER_SCALE = 0.04;
-const WORD_PIXEL_MAX = 2;
-
-export type WordBubble = { word: string; pixel: number; w: number; h: number };
-
-export function wordBubbleOf(word: string, scale: number, dpr: number): WordBubble | null {
-  const pixel = Math.floor(Math.min(scale * WORD_PIXELS_PER_SCALE, WORD_PIXEL_MAX) * dpr) / dpr;
-  if (pixel * GLYPH_ROWS < WORD_HIGH) return null;
-  return { word, pixel, w: textWidth(word, pixel) + 8 * pixel, h: textHeight(pixel) + 6 * pixel };
-}
-
 const BESIDE_RIGHT = 1.3;
 const BESIDE_LEFT = 0.7;
 const BESIDE_DOWN = 0.6;
 
-export function besideSpot(index: number, spot: { x: number; y: number }, width: number, scale: number): { x: number; y: number } {
-  const [side, clear] = index % 2 === 0 ? [1, BESIDE_RIGHT] : [-1, BESIDE_LEFT];
-  return { x: spot.x + side * (width / 2 + scale * clear), y: spot.y + scale * BESIDE_DOWN };
+export type Beside = { x: number; top: number; w: number; h: number };
+
+export function besideSpots(line: readonly Beside[], scale: number, keep: readonly Area[], gap: number): { x: number; y: number }[] {
+  return line.map(({ x, top, w, h }, i) => {
+    const [side, clear] = i % 2 === 0 ? [1, BESIDE_RIGHT] : [-1, BESIDE_LEFT];
+    const y = top + scale * BESIDE_DOWN;
+    const out = keep
+      .filter((area) => area.y < y && area.y + area.h > y - h)
+      .sort((a, b) => side * (a.x - b.x))
+      .reduce((at, area) => (at - w / 2 < area.x + area.w && at + w / 2 > area.x ? (side > 0 ? area.x + area.w + gap + w / 2 : area.x - gap - w / 2) : at), x + side * (w / 2 + scale * clear));
+    return { x: out, y };
+  });
 }
 
-export type Stacked = { x: number; y: number; w: number; h: number };
+const LEAN = 16;
 
-export function risen(units: readonly Stacked[], gap: number): number[] {
-  const placed: Stacked[] = [];
-  return units.map((unit) => {
-    let { y } = unit;
-    for (;;) {
-      const under = placed.find((other) => Math.abs(other.x - unit.x) < (other.w + unit.w) / 2 && y > other.y - other.h - gap && y - unit.h - gap < other.y);
-      if (under === undefined) break;
-      y = under.y - under.h - gap;
+export type Head = { x: number; top: number; w: number; h: number };
+export type Label = { left: number; bottom: number };
+
+export function labelSpots(heads: readonly Head[], keep: readonly Area[], gap: number): Label[] {
+  if (heads.length === 0) return [];
+  const toFront = heads[0].x < heads[heads.length - 1].x ? -1 : 1;
+  const base = Math.min(...heads.map((head) => head.top));
+  const lean = Math.max(0, Math.min(LEAN, ...heads.slice(1).map((head, i) => Math.abs(head.x - heads[i].x) / 2 - gap)));
+  const front = heads.map((_, i) => i).slice(0, Math.ceil(heads.length / 2));
+  const back = heads.map((_, i) => i).slice(front.length).reverse();
+  const out: Label[] = [];
+  for (const [side, column] of [[toFront, front], [-toFront, back]] as const) {
+    const blocks = keep.map((area) => ({ near: side > 0 ? area.x : -(area.x + area.w), far: side > 0 ? area.x + area.w : -area.x, y: area.y, h: area.h })).sort((a, b) => a.near - b.near);
+    let bottom = base - gap;
+    const stack = column.map((i) => {
+      const at = bottom;
+      bottom -= heads[i].h + gap;
+      return { i, bottom: at };
+    });
+    let pushed = -Infinity;
+    for (const { i, bottom: at } of stack.reverse()) {
+      const { x, w, h } = heads[i];
+      const natural = heads.length === 1 ? side * x - w / 2 : side * x - lean;
+      let edge = Math.max(natural, pushed);
+      for (const block of blocks) if (edge < block.far + gap && edge + w > block.near - gap && at > block.y - gap && at - h < block.y + block.h + gap) edge = block.far + gap;
+      if (edge > natural) pushed = edge;
+      out[i] = { left: side > 0 ? edge : -(edge + w), bottom: at };
     }
-    placed.push({ ...unit, y });
-    return y;
-  });
+  }
+  return out;
+}
+
+export type Lead = { dx: number; length: number; turn: number };
+
+export function leadOf(head: Head, label: Label, gap: number): Lead | null {
+  const inset = Math.min(head.h, head.w) / 2;
+  const x = Math.min(Math.max(head.x, label.left + inset), label.left + head.w - inset);
+  const across = head.x - x;
+  const down = head.top - label.bottom;
+  if (down <= gap && Math.abs(across) <= 1) return null;
+  return { dx: x - label.left - head.w / 2, length: Math.hypot(across, down), turn: Math.atan2(down, across) };
 }

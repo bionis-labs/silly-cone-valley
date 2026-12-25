@@ -3,8 +3,6 @@ import { ballModel } from "./floorball.ts";
 import type { PropId } from "./deskmodel.ts";
 import { modelsOf, type Models } from "./floormodels.ts";
 import { paintNameplate, plateSpot } from "./floornameplate.ts";
-import { drawPixelText } from "./pixeltext.ts";
-import type { WordBubble } from "./floorqueue.ts";
 import { petModel, sizeOf, type PetPose } from "./floorpet.ts";
 import { paintHeart } from "./floorpetdraw.ts";
 import { propModels } from "./floorprops.ts";
@@ -42,7 +40,7 @@ import { paintBay, paintWallGlow, type SkyKit } from "./floorskydraw.ts";
 import { conditionsKey, type Conditions } from "./floorweather.ts";
 import { skyForTheme, type Sky } from "./floorsky.ts";
 import { boardOf, NOTE_COLOURS, placeNotes, type Board, type WallView } from "./floorwall.ts";
-import { bubbleShape, canvasKit, INK, MARK_RISE, paintGlow, sleepInk, speechBubble, TAPE, type MakeCanvas } from "./floorpaint.ts";
+import { canvasKit, INK, markBox, paintGlow, sleepInk, speechBubble, TAPE, type MakeCanvas } from "./floorpaint.ts";
 import type { Art, FloorPattern, Pack, Pair, Palette, PropModel, Rect, RoomId, Side, Theme, WallKind } from "./pack.ts";
 import { charVox, type Look, type Pose, type VoxelModel } from "./voxel.js";
 import { ownerVox, type OwnerPose } from "./voxelowner.ts";
@@ -50,8 +48,7 @@ import { quarterOf, turnModel } from "./voxelturn.ts";
 import type { Animal, PetColour } from "./petmodel.ts";
 import { turnAbout, type Point } from "./floorhand.ts";
 
-export type DrawInput = { pack: Pack; scene: Scene; layout: Layout; theme: Theme; dpr: number; tick: number; motion: boolean; wall?: WallView; sky?: Sky; conditions?: Conditions | null; usage?: UsageStack; effects?: DrawEffects; waiting?: number; tint?: Tint; outline?: string | null; door?: ReadonlyMap<string, DoorBubble> };
-export type DoorBubble = WordBubble & { x: number; y: number };
+export type DrawInput = { pack: Pack; scene: Scene; layout: Layout; theme: Theme; dpr: number; tick: number; motion: boolean; wall?: WallView; sky?: Sky; conditions?: Conditions | null; usage?: UsageStack; effects?: DrawEffects; waiting?: number; tint?: Tint; outline?: string | null };
 export type Atlas = { canvas: HTMLCanvasElement; has: boolean[] };
 export type Stand = { personaId: string | null; look: Look; dpr: number; x: number; y: number; voxel: number; heading: number };
 export type Hang = { personaId: string; look: Look; layout: Layout; dpr: number; feet: Point; turn: number; pivot: Point };
@@ -867,7 +864,7 @@ export function createDrawer(make: MakeCanvas): Drawer {
       const kind = desk.state.kind;
       const seat = walking ?? home;
       if (kind === "idle" && walking === undefined && !(motion && input.effects?.touched.has(desk.personaId))) sleepMarks(seat);
-      if (kind === "needs_you" && input.door?.has(desk.personaId) !== true) bubble(seat, ringOf(pack, "needs_you", theme));
+      if (kind === "needs_you") bubble(seat, ringOf(pack, "needs_you", theme));
       if (kind === "done" && motion) sparkles(seat, phaseOf(pack, desk.seat));
     }
 
@@ -906,18 +903,10 @@ export function createDrawer(make: MakeCanvas): Drawer {
     }
     ctx.globalCompositeOperation = "source-over";
 
-    for (const { word, pixel, x, y, w, h: tall } of input.door?.values() ?? []) {
-      bubbleShape(ctx, x, y, w, tall);
-      drawPixelText(ctx, word, x + w / 2, y + tall / 2, pixel, ringOf(pack, "needs_you", "day"), "#ffffff");
-    }
-
     function bubble(seat: [number, number], colour: string) {
       const head = at(seat[0] + 1.0, seat[1] - 0.5, FIGURE_HEIGHT);
-      const bx = head[0] + S * 0.45;
-      const by = head[1] - S * MARK_RISE;
-      const bw = S * 0.8;
-      const bh = S * 0.7;
-      speechBubble(ctx, colour, bx, by, bw, bh);
+      const { x, y, w, h } = markBox(head[0], head[1], S);
+      speechBubble(ctx, colour, x, y, w, h);
     }
 
     function sparkles(seat: [number, number], phase: number) {

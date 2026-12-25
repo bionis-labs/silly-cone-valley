@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { floorOf, floorSignature, type FloorView } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
 import { Store } from "./store.ts";
-import { besideSpot, lineOf, nextDue, queueTargets, risen, wordBubbleOf, type Stacked } from "./floorqueue.ts";
+import { besideSpots, labelSpots, leadOf, lineOf, nextDue, queueTargets, type Head, type Label } from "./floorqueue.ts";
 import { parseAskList, type AskList } from "./askmodel.ts";
 import { approval, deskOf, inputOf, room, run, task, team } from "./testing/floorkit.ts";
 import { needyStore, noon, snoozedEvent, wokenEvent } from "./testing/snoozekit.ts";
@@ -171,32 +171,53 @@ test("a person in a second live war room stays out", () => {
   assert.deepEqual(lineOf(view, now, nobody, nobody), []);
 });
 
-test("the word is drawn only when the zoom makes it at least nine pixels high", () => {
-  assert.equal(wordBubbleOf("Permission", 37, 2), null);
-  const bubble = wordBubbleOf("Permission", 40, 2)!;
-  assert.equal(bubble.pixel, 1.5);
-  assert.ok(bubble.w > bubble.h);
-  assert.equal(wordBubbleOf("Permission", 200, 2)!.pixel, 2);
+test("up a line that runs up the screen, tags stand beside the people, taking turns, and step past a kept area", () => {
+  const line = [0, 1, 2].map((i) => ({ x: 500, top: 300 - i * 40, w: 100, h: 28 }));
+  const keep = { x: 560, y: 210, w: 28, h: 22 };
+  const plain = besideSpots(line, 40, [], 3);
+  const cleared = besideSpots(line, 40, [keep], 3);
+
+  assert.deepEqual(plain.map(({ x }) => Math.sign(x - 500)), [1, -1, 1]);
+  assert.equal(cleared[2].x, keep.x + keep.w + 3 + 50);
+  assert.deepEqual([cleared[0], cleared[1], cleared[2].y], [plain[0], plain[1], plain[2].y]);
 });
 
-test("neighbours in line never overlap, and one that is clear stays where it was", () => {
-  const unit = (x: number): Stacked => ({ x, y: 300, w: 100, h: 50 });
-  const units = [unit(500), unit(456), unit(412), unit(368), unit(100)];
-  const bottoms = risen(units, 3);
+const HEADS = (count: number, step: number): Head[] => Array.from({ length: count }, (_, i) => ({ x: 500 - i * step, top: 300, w: 140, h: 28 }));
+const boxes = (heads: Head[], labels: Label[]) => labels.map(({ left, bottom }, i) => ({ x: left, y: bottom - heads[i].h, w: heads[i].w, h: heads[i].h }));
+const touch = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-  assert.equal(bottoms[0], 300);
-  assert.equal(bottoms[4], 300);
-  const boxes = units.map((each, i) => ({ left: each.x - 50, right: each.x + 50, top: bottoms[i] - 50, bottom: bottoms[i] }));
-  for (const [i, a] of boxes.entries())
-    for (const b of boxes.slice(i + 1)) assert.equal(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, false);
+test("five in line take three rows at most, without overlapping, the first one lowest and no lead crossing another tag", () => {
+  for (const step of [27, 40, 55, -40]) {
+    const heads = HEADS(5, step);
+    const labels = labelSpots(heads, [], 3);
+    const placed = boxes(heads, labels);
+    for (const [i, a] of placed.entries())
+      for (const b of placed.slice(i + 1)) assert.equal(touch(a, b), false, `step ${step}`);
+    assert.equal(labels[0].bottom, 297);
+    assert.equal(new Set(labels.map((label) => label.bottom)).size, 3);
+    for (const [i, head] of heads.entries()) {
+      const lead = leadOf(head, labels[i], 3);
+      if (lead === null) continue;
+      const x = labels[i].left + head.w / 2 + lead.dx;
+      for (let t = 0.05; t < 1; t += 0.05) {
+        const point = { x: x + (head.x - x) * t, y: labels[i].bottom + (head.top - labels[i].bottom) * t, w: 0, h: 0 };
+        assert.equal(placed.some((other, j) => j !== i && touch(point, other)), false, `step ${step}, lead ${i}`);
+      }
+    }
+  }
 });
 
-test("up a line that runs up the screen, tags stand beside the people, taking turns right and left", () => {
-  const spot = { x: 500, y: 300 };
-  const right = besideSpot(0, spot, 100, 40);
-  const left = besideSpot(1, spot, 100, 40);
+test("tags in line leave the kept areas free", () => {
+  const heads = HEADS(5, 27);
+  const keep = [{ x: 380, y: 190, w: 20, h: 20 }, { x: 470, y: 190, w: 24, h: 24 }];
+  for (const box of boxes(heads, labelSpots(heads, keep, 3)))
+    for (const area of keep) assert.equal(touch(box, area), false, JSON.stringify(box));
+});
 
-  assert.ok(right.x - 50 > spot.x);
-  assert.ok(left.x + 50 < spot.x);
-  assert.deepEqual(besideSpot(2, spot, 100, 40), right);
+test("one person in line has their tag right above, without a lead", () => {
+  const [head] = HEADS(1, 0);
+  const [label] = labelSpots([head], [], 3);
+
+  assert.equal(label.left + head.w / 2, head.x);
+  assert.equal(leadOf(head, label, 3), null);
 });

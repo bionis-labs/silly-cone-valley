@@ -4,12 +4,12 @@ import type { DropZone } from "./floortaskdrop.ts";
 import { announce, bdi, glyph, h, keepFocus, partNode } from "../dom.ts";
 import { clamp } from "../colour.ts";
 import { bearingCamera, bearingOf, centreCamera, clampCamera, degreesOf, dragTurn, faceText, panCamera, revealCamera, sameCamera, snapTurn, turnCamera, wheelFactor, zoomAt, ZOOM_STEP, zoomCamera, type Bearing } from "../floorcamera.ts";
-import { createDrawer, type DoorBubble } from "../floordraw.ts";
-import { BUBBLE_TAIL, MARK_RISE, NoContextError, type MakeCanvas } from "../floorpaint.ts";
+import { createDrawer } from "../floordraw.ts";
+import { markBox, NoContextError, type MakeCanvas } from "../floorpaint.ts";
 import type { FloorView, StateKind } from "../floormodel.ts";
 import { animating, arrivalsOf, cameraAt, frameKey, glideMix, glowAt, kindsOf, loopWanted, MAX_GLOWS, motionOn, PAN_MS, walkText, type Arrival } from "../floormotion.ts";
 import { officeOf } from "../flooroffice.ts";
-import { besideSpot, doorWords, lineOf, nextDue, queueTargets, risen, wordBubbleOf, QUEUE_GOING, QUEUE_TEXT } from "../floorqueue.ts";
+import { besideSpots, doorWords, labelSpots, leadOf, lineOf, nextDue, queueTargets, QUEUE_GOING, QUEUE_TEXT, type Lead } from "../floorqueue.ts";
 import { choiceOf, type PetChoice } from "../petmodel.ts";
 import { createPetRun } from "./floorpetrun.ts";
 import { pathFinder, type PathFinder } from "../floorpath.ts";
@@ -149,6 +149,7 @@ const LANDING_REACH = 2;
 const MIN_TARGET = 28;
 const TAG_ROOM = 30;
 const DOOR_GAP = 3;
+const CONE_COUNT = { w: 28, h: 22 };
 
 export const clientSize = (stage: { clientWidth: number; clientHeight: number }) => ({ width: stage.clientWidth, height: stage.clientHeight });
 
@@ -441,6 +442,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return [
       h("span", { class: "tag-dot" }, glyph(pack.glyphs[tag.state])),
       h("span", { class: "tag-txt" }, h("span", { class: "tag-row" }, h("span", { class: "tag-name" }, bdi(tag.name)), h("span", { class: "tag-state" }, tag.word)), h("span", { class: "tag-line" }, ...tag.parts.map(partNode)), h("span", { class: "tag-doing", id: `doing-${tag.personaId}` }, ...tag.activity.map(partNode))),
+      h("span", { class: "tag-lead", "aria-hidden": "true" }),
     ];
   }
 
@@ -703,26 +705,47 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     for (const [node, spot] of spots) place(node, spot.x, spot.y, centred);
   }
 
+  function doorKeep(layout: Layout): Area[] {
+    return things.flatMap(({ thing, node }) => {
+      if (node.hidden || (thing.id !== "cone" && thing.id !== "you")) return [];
+      const box = padded(boxOf(layout, thing.foot, thing.low, thing.high));
+      return thing.id === "you" ? [{ ...box, h: box.h / 2 }] : [{ x: box.x + box.w - CONE_COUNT.w, y: box.y, ...CONE_COUNT }];
+    });
+  }
+
   function stackDoor(spots: Map<HTMLElement, { x: number; y: number }>, layout: Layout) {
     const [[ax, ay], [bx, by]] = pack.queue.slice(0, 2).map(({ place: [x, y] }) => project(layout, x, y));
     const upright = Math.abs(by - ay) > Math.abs(bx - ax);
-    const units = [...doorNow()].flatMap(([id, word], index) => {
+    const standing = standersNow();
+    const leads = new Map<HTMLElement, Lead>();
+    const line = [...doorNow().keys()].flatMap((id) => {
       const node = tagNodes.get(`tag-${id}`);
       const spot = node === undefined ? undefined : spots.get(node);
-      if (node === undefined || spot === undefined || node.getAttribute("data-off") === "true") return [];
-      const bubble = wordBubbleOf(word, layout.scale, env.ratio());
-      const tall = node.offsetHeight + (bubble === null ? 0 : bubble.h * BUBBLE_TAIL + DOOR_GAP);
-      const w = Math.max(node.offsetWidth, bubble?.w ?? 0);
-      const at = upright ? besideSpot(index, spot, w, layout.scale) : { x: spot.x, y: spot.y - (bubble === null ? layout.scale * MARK_RISE : 0) };
-      return [{ id, node, bubble, ...at, w, h: tall }];
+      const stander = standing.get(id);
+      if (node === undefined || spot === undefined || stander === undefined || node.getAttribute("data-off") === "true") return [];
+      const size = { w: node.offsetWidth, h: node.offsetHeight };
+      const [x, y] = project(layout, ...stander.pos, FIGURE_HEIGHT);
+      const mark = markBox(x, y, layout.scale);
+      return [{ node, figure: { x, top: y, ...size }, head: { x: mark.x + mark.w / 2, top: mark.y, ...size } }];
     });
-    const bottoms = risen(units, DOOR_GAP);
-    bubbles = new Map(
-      units.flatMap(({ id, node, bubble, x }, i) => {
-        spots.set(node, { x, y: bottoms[i] });
-        return bubble === null ? [] : [[id, { ...bubble, x: x - bubble.w / 2, y: bottoms[i] - node.offsetHeight - DOOR_GAP - bubble.h * BUBBLE_TAIL }] as const];
-      }),
-    );
+    const keep = doorKeep(layout);
+    if (upright) {
+      const beside = besideSpots(line.map(({ figure }) => figure), layout.scale, keep, DOOR_GAP);
+      for (const [i, { node, figure }] of line.entries()) spots.set(node, clampTag(beside[i], { width: figure.w, height: figure.h }, layout));
+    }
+    const labels = upright ? [] : labelSpots(line.map(({ head }) => head), keep, DOOR_GAP);
+    for (const [i, { node, head }] of (upright ? [] : line).entries()) {
+      const spot = clampTag({ x: labels[i].left + head.w / 2, y: labels[i].bottom }, { width: head.w, height: head.h }, layout);
+      spots.set(node, spot);
+      const lead = leadOf(head, { left: spot.x - head.w / 2, bottom: spot.y }, DOOR_GAP);
+      if (lead !== null) leads.set(node, lead);
+    }
+    for (const node of tagNodes.values()) {
+      const lead = leads.get(node);
+      const cue = node.children[node.children.length - 1] as HTMLElement;
+      cue.style.width = `${(lead?.length ?? 0).toFixed(1)}px`;
+      cue.style.transform = `translate(${(lead?.dx ?? 0).toFixed(1)}px, 0) rotate(${(lead?.turn ?? 0).toFixed(3)}rad)`;
+    }
   }
 
   function showHint(room: RoomId | null) {
@@ -826,7 +849,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   const shownAt = (at: number): ReadonlyMap<string, Walking> => new Map([...standersNow(), ...walkMap, ...(restSig === "" ? [] : restsAt(at))]);
 
   const doorNow = () => (view === null ? new Map<string, string>() : doorWords(view, inLine));
-  let bubbles: ReadonlyMap<string, DoorBubble> = new Map();
 
   const fxShow = (): Show => (visible && env.visible() && moving() ? showAt(held, env.wall()) : nothing);
 
@@ -845,7 +867,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function keyOf(layout: Layout, theme: Theme, dpr: number): string {
-    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick, standersNow()) : -1, walkMap.size === 0 ? 0 : walkRev, [...standersNow()].map(([id, stander]) => [id, stander.pos, stander.facing]), [...bubbles], moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos])), ringed]);
+    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick, standersNow()) : -1, walkMap.size === 0 ? 0 : walkRev, [...standersNow()].map(([id, stander]) => [id, stander.pos, stander.facing]), moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos])), ringed]);
   }
 
   function shownNow(): Layout | null {
@@ -881,7 +903,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
         sceneKey = wanted;
       }
       const fx = effectsNow(view);
-      drawer.draw(ctx, { pack, scene: withPet(withBall(withCarried(withWalkers(withEffects(withFidget(scene, ownerNow()), fx.plan), shownAt(moving() ? tick : 0), ghosts), carriedNow()), ballNow()), petRun.draw()), layout, theme, dpr, tick: moving() ? tick : 0, motion: moving(), wall: view.wall, sky: skyOf(env.wall()), conditions: conditionsOf(view.outside ?? null, env.wall(), moving()), usage: view.usage, effects: fx.draw, waiting: view.waiting, tint, outline: ringed, door: bubbles });
+      drawer.draw(ctx, { pack, scene: withPet(withBall(withCarried(withWalkers(withEffects(withFidget(scene, ownerNow()), fx.plan), shownAt(moving() ? tick : 0), ghosts), carriedNow()), ballNow()), petRun.draw()), layout, theme, dpr, tick: moving() ? tick : 0, motion: moving(), wall: view.wall, sky: skyOf(env.wall()), conditions: conditionsOf(view.outside ?? null, env.wall(), moving()), usage: view.usage, effects: fx.draw, waiting: view.waiting, tint, outline: ringed });
     } catch (error) {
       if (error instanceof NoContextError) return unavailable();
       throw error;
@@ -903,7 +925,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     const door = doorNow();
     latest = tagsOf(pack, view, layout, selected, live, tagWalkers(), focusedId()).map((tag) => {
       const reason = door.get(tag.personaId);
-      return reason === undefined ? tag : { ...tag, label: `${tag.label} ${destinations.get(tag.personaId) ?? QUEUE_TEXT}: ${reason}.` };
+      return reason === undefined ? tag : { ...tag, word: reason, level: tag.level === "dot" ? "pill" : tag.level, label: `${tag.label} ${destinations.get(tag.personaId) ?? QUEUE_TEXT}: ${reason}.` };
     });
     syncTags(latest, view);
     syncThings(view);

@@ -21,7 +21,7 @@ const themes = { day: tokensOf(only(":root")), night: tokensOf(only(':root:not([
 const tokenOf = (theme: "day" | "night", value: string | undefined) => themes[theme][value?.match(/var\((--[\w-]+)\)/)?.[1] ?? ""];
 
 test("the stage's inner parts have their own class names, and no global rule styles any class the stage uses but the shared glyph", () => {
-  const used = ["floor-stage", "floor-tags", "floor-group", "floor-glows", "floor-glow", "floor-instruments", "floor-room-hint", "floor-thing", "thing-label", "thing-badge", "floor-hires", "floor-hire", "hire-plus", "hire-word", "floor-tag", "tag-dot", "tag-txt", "tag-row", "tag-name", "tag-state", "tag-line", "tag-doing", "glyph"];
+  const used = ["floor-stage", "floor-tags", "floor-group", "floor-glows", "floor-glow", "floor-instruments", "floor-room-hint", "floor-thing", "thing-label", "thing-badge", "floor-hires", "floor-hire", "hire-plus", "hire-word", "floor-tag", "tag-dot", "tag-txt", "tag-row", "tag-name", "tag-state", "tag-line", "tag-doing", "tag-lead", "glyph"];
   const stageSource = readFileSync(new URL("./views/floorstage.ts", import.meta.url), "utf8");
   const classes = new Set([...stageSource.matchAll(/class: "([^"]+)"/g)].flatMap((match) => match[1].split(" ")));
   for (const name of classes) assert.ok(used.includes(name), `${name} is a class the test knows`);

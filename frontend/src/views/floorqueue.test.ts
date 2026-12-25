@@ -82,6 +82,8 @@ test("after a minute a person walks to the door and waits there, the second stan
   assert.equal(h.says("dinesh", `${QUEUE_TEXT}: Permission`), true, h.label("dinesh"));
   const first = h.at("dinesh");
   assert.notEqual(first, home.get("dinesh"));
+  assert.equal(h.tag("dinesh").find("span").find((node) => node.className === "tag-state")!.textContent, "Permission");
+  assert.equal(h.tag("dinesh").getAttribute("data-level"), "pill");
   h.elapse(WALKED);
   assert.equal(h.says("carla", QUEUE_TEXT), true, h.label("carla"));
   const second = h.at("carla");

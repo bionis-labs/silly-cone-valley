@@ -29,10 +29,11 @@ export function paintGlow(ctx: CanvasRenderingContext2D, colour: string): void {
   ctx.fillRect(0, 0, 64, 64);
 }
 
-export const BUBBLE_TAIL = 1.3;
-export const MARK_RISE = 0.55;
+export function markBox(headX: number, headY: number, scale: number): { x: number; y: number; w: number; h: number } {
+  return { x: headX + scale * 0.45, y: headY - scale * 0.55, w: scale * 0.8, h: scale * 0.7 };
+}
 
-export function bubbleShape(ctx: CanvasRenderingContext2D, bx: number, by: number, width: number, height: number): void {
+export function speechBubble(ctx: CanvasRenderingContext2D, colour: string, bx: number, by: number, width: number, height: number): void {
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.4)";
   ctx.shadowBlur = 5;
@@ -43,16 +44,12 @@ export function bubbleShape(ctx: CanvasRenderingContext2D, bx: number, by: numbe
   ctx.lineTo(bx + width, by);
   ctx.lineTo(bx + width, by + height);
   ctx.lineTo(bx + width * 0.34, by + height);
-  ctx.lineTo(bx + width * 0.1, by + height * BUBBLE_TAIL);
+  ctx.lineTo(bx + width * 0.1, by + height * 1.3);
   ctx.lineTo(bx + width * 0.16, by + height);
   ctx.lineTo(bx, by + height);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-}
-
-export function speechBubble(ctx: CanvasRenderingContext2D, colour: string, bx: number, by: number, width: number, height: number): void {
-  bubbleShape(ctx, bx, by, width, height);
   ctx.fillStyle = colour;
   ctx.fillRect(bx + width * 0.44, by + height * 0.16, width * 0.12, height * 0.4);
   ctx.fillRect(bx + width * 0.44, by + height * 0.68, width * 0.12, height * 0.14);

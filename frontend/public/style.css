@@ -1971,7 +1971,9 @@ button.floor-details-link[data-danger] { color: var(--danger); }
 .floor-tag[data-level="card"] .tag-line { display: block; }
 .floor-tag[data-level="card"][data-state="needs_you"] { background: var(--signal-subtle); border-color: var(--signal); }
 .floor-tag[data-level="card"][data-state="coned_off"] { background: var(--warning-subtle); border-color: var(--warning); }
-.floor-tag[data-door]:not(:hover):not(:focus-visible):not([aria-pressed="true"]) .tag-state, .floor-tag[data-door]:not(:hover):not(:focus-visible):not([aria-pressed="true"]) .tag-line, .floor-tag[data-door]:not(:hover):not(:focus-visible):not([aria-pressed="true"]) .tag-doing { display: none; }
+.floor-tag[data-door]:not(:hover):not(:focus-visible):not([aria-pressed="true"]) .tag-line, .floor-tag[data-door]:not(:hover):not(:focus-visible):not([aria-pressed="true"]) .tag-doing { display: none; }
+.floor-tag[data-door] .tag-dot { margin: 0.0625rem; }
+.floor-tag .tag-lead { position: absolute; left: 50%; top: 100%; width: 0; height: 1.5px; background: var(--st); transform-origin: 0 0; pointer-events: none; }
 .floor-tag[aria-pressed="true"][data-state] { z-index: 3; background: var(--selected); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 2px 6px rgb(0 0 0 / 0.28); }
 
 .link-button {
