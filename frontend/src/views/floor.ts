@@ -18,6 +18,7 @@ import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { createAlwaysBlue } from "./alwaysblue.ts";
 import { createAskList } from "./asklist.ts";
+import { createRequestList } from "./requestlist.ts";
 import { createConfirmList } from "./confirmlist.ts";
 import { renderRuntimeBanner } from "./runtime.ts";
 import { renderLane } from "./lane.ts";
@@ -91,12 +92,15 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
   const board = createAlwaysBlue(store);
   let askList = createAskList(store, { level: 3, group: false });
   let confirmList = createConfirmList(store, { level: 3 });
-  const asksBox = h("section", { class: "floor-asks", "aria-label": "Questions, plans and confirmations", hidden: true }, askList.element, confirmList.element);
+  const asksBox: HTMLElement = h("section", { class: "floor-asks", "aria-label": "Requests, questions, plans and confirmations", hidden: true });
+  const requestList = createRequestList(store, { snoozing: true, away: () => asksBox.parentElement?.querySelector<HTMLElement>("h2") ?? null });
+  asksBox.append(requestList.element, askList.element, confirmList.element);
   let asker: string | null = null;
   const showAsks = () => {
+    requestList.render(asker);
     askList.render(asker === null ? [] : store.asksOf(asker));
     confirmList.render(asker === null ? [] : store.confirmationsOf(asker));
-    asksBox.hidden = askList.element.hidden && confirmList.element.hidden;
+    asksBox.hidden = requestList.element.hidden && askList.element.hidden && confirmList.element.hidden;
   };
   const map = createFloorMap(pack, env, {
     asks: {
@@ -107,7 +111,7 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
           confirmList.stop();
           askList = createAskList(store, { level: 3, group: false });
           confirmList = createConfirmList(store, { level: 3 });
-          asksBox.replaceChildren(askList.element, confirmList.element);
+          asksBox.replaceChildren(requestList.element, askList.element, confirmList.element);
           asker = personaId;
         }
         showAsks();
@@ -361,6 +365,7 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
     host.removeAttribute("data-floor");
     hireList.stop();
     board.stop();
+    requestList.stop();
     askList.stop();
     confirmList.stop();
     map.stop();

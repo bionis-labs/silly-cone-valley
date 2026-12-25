@@ -6,6 +6,8 @@ export const looseEscape = (event: KeyboardEvent, modalOpen: boolean): boolean =
 
 export function escapeFromAnywhere(doc: Document, close: () => boolean): () => void {
   const listener = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.getAttribute?.("role") === "menuitem") return;
     if (looseEscape(event, doc.querySelector("dialog[open]") !== null) && close()) event.preventDefault();
   };
   doc.addEventListener("keydown", listener, { capture: true });

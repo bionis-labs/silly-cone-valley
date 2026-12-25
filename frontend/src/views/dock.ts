@@ -8,9 +8,8 @@ import { hrefOf, type Route } from "../router.ts";
 import type { Store } from "../store.ts";
 import { createAskList, type AskListView } from "./asklist.ts";
 import { createConfirmList, type ConfirmListView } from "./confirmlist.ts";
-import { fold } from "./fold.ts";
 import { createProgressLine } from "./progress.ts";
-import { refreshExpiries, requestCard } from "./request.ts";
+import { createRequestList } from "./requestlist.ts";
 import { createSidePane } from "./sidepane.ts";
 import { createThreadPane, liveChip, type ThreadPane } from "./threadpane.ts";
 
@@ -44,8 +43,9 @@ export function createDock(store: Store, env: DockEnv) {
   side.define({ id: "chat", label: "Chat", node: chatBox });
   side.define({ id: "asks", label: "Waiting for you", node: decisions });
   side.define({ id: "file", label: "File", node: fileBox, onClose: () => pane?.viewer.close() });
-  const shownCards = new Map<string, HTMLElement>();
-  let refocus = false;
+  const requests = createRequestList(store, { folding: true, away: () => pane?.composer.text ?? null });
+  waiting.append(requests.element);
+  let cardCount = 0;
   const face = h("span", { class: "dock-face" });
   const headFace = h("span", { class: "dock-head-face" });
   const label = h("span", { class: "dock-label" });
@@ -92,35 +92,9 @@ export function createDock(store: Store, env: DockEnv) {
   const shownId = () => (guest !== "" && store.roster.some((persona) => persona.id === guest) ? guest : store.hostId());
   const hiddenHere = () => dockHidden(env.route(), shownId());
 
-  function paintCards() {
-    const cards = store.openCards.filter(({ run }) => run.persona_id === hostId);
-    const open = new Set(cards.map(({ approval }) => approval.id));
-    let lost = false;
-    for (const [id, node] of shownCards) {
-      if (open.has(id)) continue;
-      lost = lost || node.contains(document.activeElement);
-      node.remove();
-      shownCards.delete(id);
-    }
-    for (const { run, approval } of cards) {
-      if (shownCards.has(approval.id)) continue;
-      const card = requestCard(run, approval, (id) => store.nameOf(id), () => {
-        refocus = true;
-      }, store);
-      const node = fold(approval.id, card, () => card.querySelector("h3")?.textContent ?? "").node;
-      shownCards.set(approval.id, node);
-      waiting.append(node);
-    }
-    waiting.hidden = cards.length === 0;
-    refreshExpiries(waiting);
-    if (refocus && (lost || focusIsFree())) pane?.composer.text.focus({ preventScroll: true });
-    refocus = false;
-  }
-
-  function dropCards() {
-    for (const node of shownCards.values()) node.remove();
-    shownCards.clear();
-    waiting.hidden = true;
+  function paintCards(personaId: string | null) {
+    cardCount = requests.render(personaId);
+    waiting.hidden = cardCount === 0;
   }
 
   let askCount = 0;
@@ -157,7 +131,7 @@ export function createDock(store: Store, env: DockEnv) {
     side.present("file", false);
     side.present("asks", false);
     announced = null;
-    dropCards();
+    paintCards(null);
   }
 
   function ensurePane() {
@@ -173,7 +147,7 @@ export function createDock(store: Store, env: DockEnv) {
     pane = createThreadPane(store, id, {
       openAsk: (askId) => {
         pane?.viewer.close();
-        paintDecisions(shownCards.size);
+        paintDecisions(cardCount);
         side.show("asks");
         void list.open(askId);
       },
@@ -255,8 +229,8 @@ export function createDock(store: Store, env: DockEnv) {
       state.replaceChildren(liveChip(t));
       progress.render(store.progressOf(hostId));
       paintAsks();
-      paintCards();
-      paintDecisions(shownCards.size);
+      paintCards(hostId);
+      paintDecisions(cardCount);
       pane.paint();
     }
   }

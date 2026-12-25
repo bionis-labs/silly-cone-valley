@@ -2,8 +2,8 @@ import { bdi, h } from "../dom.ts";
 import { addDropSurface } from "./filedrop.ts";
 import { describeFloor, type Desk, type FloorView } from "../floormodel.ts";
 import { chatHelp } from "../dockmodel.ts";
-import { commandOf, detailsOf, floorGestures, floorHelp, floorHelpWithoutLetters, floorKeys, mapLabel, type HelpLine } from "../floornav.ts";
-import { moreLine, needsListOf, needsTitle } from "../floorneeds.ts";
+import { commandOf, detailsOf, floorGestures, floorHelp, floorHelpWithoutLetters, floorKeys, mapLabel, selectionOf, type HelpLine } from "../floornav.ts";
+import { answerable, moreLine, needsListOf, needsTitle, type NeedLine } from "../floorneeds.ts";
 import { placeSign, type Box } from "../floorpopover.ts";
 import type { ThingId } from "../floorscene.ts";
 import { deskPlace } from "../deskmove.ts";
@@ -445,6 +445,12 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
   showColours();
   showTheme();
 
+  function wayTo(line: NeedLine, view: FloorView): HTMLElement {
+    const id = selectionOf(view, line.personaId);
+    if (!answerable(line) || id === null) return h("a", { href: line.href }, line.label ?? "Open");
+    return h("button", { type: "button", class: "quiet need-open", "aria-label": `Open ${line.who}`, onclick: () => stage.pick(id) }, "Open");
+  }
+
   function renderNeeds(view: FloorView) {
     const list = needsListOf(view);
     needsTitleNode.textContent = needsTitle(list.total);
@@ -457,7 +463,7 @@ export function createFloorMap(pack: Pack, env: StageEnv, hooks: MapHooks): Floo
           line.source === "model" ? bdi(line.text) : line.text,
           line.about === undefined || line.about === "" ? null : h("span", { class: "need-about" }, bdi(line.about)),
           " ",
-          h("a", { href: line.href }, line.label ?? "Open"),
+          wayTo(line, view),
         ),
       ),
     );

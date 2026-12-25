@@ -25,7 +25,7 @@ const roster = team(readFileSync(new URL("../../../domain/testdata/default_team.
 const realWindow = (globalThis as { window?: unknown }).window;
 
 beforeEach(() => {
-  (globalThis as { window?: unknown }).window = { setTimeout: () => 0, clearTimeout: () => undefined };
+  (globalThis as { window?: unknown }).window = { setTimeout: () => 0, clearTimeout: () => undefined, setInterval: () => 0, clearInterval: () => undefined };
 });
 
 afterEach(() => {

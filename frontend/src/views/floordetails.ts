@@ -71,6 +71,7 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
   let shownPortrait = "";
 
   function below(details: Details): (Node | null)[] {
+    const needs = details.needs.filter((need) => !need.key.startsWith("card:"));
     return [
       details.title === "" ? null : h("p", { class: "floor-details-title" }, "Title: ", bdi(details.title)),
       details.props.length === 0 ? null : h("p", { class: "floor-details-props-label", id: "floor-details-props-label" }, "Desk props"),
@@ -80,12 +81,12 @@ export function createDetails(pack: Pack, env: CloseupEnv, shortcuts: ShortcutHo
       details.progress === null ? null : h("h3", { class: "floor-details-progress-title" }, "Progress"),
       details.progress === null ? null : progressItems(details.progress),
       details.progress === null ? null : h("p", { class: "hint progress-meta" }, setAtText(details.progress)),
-      details.needs.length === 0
+      needs.length === 0
         ? null
         : h(
             "ul",
             { class: "floor-details-needs", "aria-label": "Waiting for you" },
-            ...details.needs.map((need) => h("li", {}, h("span", {}, need.source === "model" ? bdi(need.text) : need.text), " ", h("a", { href: need.href }, need.label))),
+            ...needs.map((need) => h("li", {}, h("span", {}, need.source === "model" ? bdi(need.text) : need.text), " ", h("a", { href: need.href }, need.label))),
           ),
       details.warRooms.length === 0
         ? null

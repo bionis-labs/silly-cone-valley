@@ -271,8 +271,8 @@ test("the Details follow the desk while it is selected, and a focused link in th
   assert.equal(fake.activeElement?.getAttribute("href"), "#/team/carla");
   assert.ok(detailsOf(h.host).contains(fake.activeElement));
   reload(h, [run("r1", "carla", { approvals: [approval("a1")] })], [task("t1", { title: "Build it better", persona_id: "carla", run_id: "r1", state: "active" })]);
-  assert.deepEqual(links().map((link) => link.textContent), ["Open conversation", "Open Carla's full chat", "Open profile", "Open a war room", "Open Carla's notes", "Open the request"]);
-  assert.deepEqual(links().map((link) => link.getAttribute("href")), ["#/team/carla", "#/team/carla", "#/team/carla/profile", "#/rooms/new/carla", "#/team/carla/profile/memory", "#/inbox"]);
+  assert.deepEqual(links().map((link) => link.textContent), ["Open conversation", "Open Carla's full chat", "Open profile", "Open a war room", "Open Carla's notes"]);
+  assert.deepEqual(links().map((link) => link.getAttribute("href")), ["#/team/carla", "#/team/carla", "#/team/carla/profile", "#/rooms/new/carla", "#/team/carla/profile/memory"]);
 });
 
 test("the shortcuts that do not apply are disabled and say nothing more, so their labels stay short", () => {
@@ -295,7 +295,7 @@ test("Details link to the person's full chat and offer no run link", () => {
   h.stop();
 });
 
-test("every need of a selected desk is a link of its own, to the request, the task or the goal", () => {
+test("a need that has no card in Details is a link of its own, to the task or the goal", () => {
   const h = open({
     runs: [run("r1", "erlich", { approvals: [approval("a1")] })],
     tasks: [task("t1", { title: "Ship it", persona_id: "erlich", state: "verified" })],
@@ -304,8 +304,8 @@ test("every need of a selected desk is a link of its own, to the request, the ta
   tagOf(h.host, "erlich").fire("click");
   const needs = detailsOf(h.host).find("ul")[0];
   assert.equal(needs.getAttribute("aria-label"), "Waiting for you");
-  assert.deepEqual(needs.find("a").map((link) => [link.textContent, link.getAttribute("href")]), [["Open the request", "#/inbox"], ["Open the task", "#/tasks/t1"], ["Open the goal", "#/goals/g1"]]);
-  assert.equal(needs.find("li").length, 3);
+  assert.deepEqual(needs.find("a").map((link) => [link.textContent, link.getAttribute("href")]), [["Open the task", "#/tasks/t1"], ["Open the goal", "#/goals/g1"]]);
+  assert.equal(needs.find("li").length, 2);
   assert.equal(detailsOf(h.host).find("h2").length, 1);
 });
 
@@ -317,10 +317,10 @@ test("a hostile name and a model-written title stay text in the Details, each in
   tagOf(h.host, "dinesh").fire("click");
   const details = detailsOf(h.host);
   assert.deepEqual(details.find("h2")[0].find("bdi")[0].textNodes(), [name]);
-  assert.ok(details.find("bdi").some((node) => node.textNodes().some((text) => text.includes(title))));
+  assert.ok(details.find("pre")[0].textContent.includes(title));
   for (const tag of ["b", "script"]) assert.equal(details.find(tag).length, 0, tag);
   for (const image of details.find("img")) for (const key of image.attributes.keys()) assert.ok(["alt", "src"].includes(key), key);
-  assert.equal(details.find("img").length <= 1, true, "only the bust is an image");
+  assert.ok(details.find("img").every((image) => image.parentElement?.className.startsWith("bust ")), "only busts are images");
 });
 
 test("the busts in Details are the only images and carry no name of their own", () => {
@@ -651,7 +651,7 @@ test("when a focused link in Details goes away the focus falls to the Details he
   const taskLink = detailsOf(h.host).find("a").find((link) => link.textContent === "Open the task")!;
   taskLink.focus();
   reload(h, [run("r1", "carla", { approvals: [approval("a1")] })], [task("t1", { title: "Build it", persona_id: "carla", run_id: "r1", state: "active" })]);
-  assert.deepEqual(detailsOf(h.host).find("a").map((link) => link.textContent), ["Open conversation", "Open Carla's full chat", "Open profile", "Open a war room", "Open Carla's notes", "Open the request"]);
+  assert.deepEqual(detailsOf(h.host).find("a").map((link) => link.textContent), ["Open conversation", "Open Carla's full chat", "Open profile", "Open a war room", "Open Carla's notes"]);
   assert.notEqual(fake.activeElement, null);
   assert.equal(fake.activeElement, detailsOf(h.host).find("h2")[0]);
 });

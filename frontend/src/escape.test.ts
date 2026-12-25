@@ -39,3 +39,16 @@ test("a surface closes on a loose Escape only when it had something open, and st
   off();
   assert.equal(listening, false);
 });
+
+test("an Escape on a menu item is left to its menu, so the surface around the menu stays open", () => {
+  let listener: (event: KeyboardEvent) => void = () => {};
+  const doc = { querySelector: () => null, addEventListener: (_type: string, run: typeof listener) => void (listener = run) } as unknown as Document;
+  let closed = 0;
+  escapeFromAnywhere(doc, () => ++closed > 0);
+
+  const inMenu = press({ target: { tagName: "BUTTON", getAttribute: () => "menuitem" } });
+  listener(inMenu);
+  assert.deepEqual([closed, inMenu.prevented], [0, false]);
+  listener(press({ target: { tagName: "BUTTON", getAttribute: () => null } }));
+  assert.equal(closed, 1);
+});

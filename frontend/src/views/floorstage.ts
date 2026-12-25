@@ -121,6 +121,7 @@ export type Stage = {
   petText: () => { name: string; sentence: string } | null;
   pat: () => string | null;
   focus: (id: string) => void;
+  pick: (id: string) => void;
   tagNode: (id: string) => HTMLElement | undefined;
   thingNode: (id: ThingId) => HTMLElement | undefined;
   hireNode: (deskId: string) => HTMLElement | undefined;
@@ -1845,6 +1846,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       return said;
     },
     focus: (id) => void tagNodes.get(`tag-${id}`)?.focus(),
+    pick,
     tagNode: (id) => tagNodes.get(`tag-${id}`),
     thingNode: (id) => (id === "pet" ? (petNode.hidden ? undefined : petNode) : things.find(({ thing }) => thing.id === id)?.node),
     hireNode: (deskId) => hireNodes.get(deskId)?.node,

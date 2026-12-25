@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { floorOf, type FloorView } from "./floormodel.ts";
-import { coneLabel, moreLine, needsListOf, needsTitle } from "./floorneeds.ts";
+import { answerable, coneLabel, moreLine, needsListOf, needsTitle } from "./floorneeds.ts";
 import { approval, goal, inputOf, run, task, team } from "./testing/floorkit.ts";
+import { installFloorPage } from "./testing/floorpage.ts";
 
 const roster = team("erlich\tErlich\thost\ndinesh\tDinesh\tbuilder\ngilfoyle\tGilfoyle\tbuilder");
+const floorPage = installFloorPage(roster);
 
 test("the needs list names whose each need is, keeps the owner's own needs without a name, and counts what is not listed", () => {
   const view = floorOf(
@@ -71,4 +73,30 @@ test("two needs with the same words say which goal or task each is about, with h
   const lines = needsListOf(view).lines;
   assert.deepEqual(lines.filter((line) => line.key.startsWith("goal:")).map((line) => [line.text, line.about]), [["Approve the push.", "Add a rate limit"], ["Approve the push.", "Fix the login<U+202E> page"]]);
   assert.equal(lines.find((line) => line.key === "task:t1")?.about, "Write the limiter");
+});
+
+test("a line can be answered when a person waits on a request, a question or a confirmation", () => {
+  const line = (key: string, personaId: string | null) => ({ key, personaId, who: null, text: "", href: "", source: "app" as const });
+  assert.deepEqual(["card:a1", "ask:q1", "confirmation:c1"].map((key) => answerable(line(key, "dinesh"))), [true, true, true]);
+  assert.equal(answerable(line("goal:g1:ship", "dinesh")), false);
+  assert.equal(answerable(line("task:t1", "dinesh")), false);
+  assert.equal(answerable(line("card:a1", null)), false);
+});
+
+test("in the cone's popup a request opens that person's popup and a push stays a link", () => {
+  const h = floorPage.open([run("r1", "dinesh", { approvals: [approval("a1")] })], [task("t1", { title: "Ship it", persona_id: "gilfoyle", state: "verified" })]);
+  h.host.find("button").find((node) => node.id === "tag-cone")!.fire("click");
+  const needs = h.popup("needs");
+
+  assert.deepEqual(needs.find("a").map((link) => link.getAttribute("href")).filter((href) => href !== "#/inbox"), ["#/tasks/t1"]);
+  const jump = h.button("needs", "Open")!;
+  assert.equal(jump.getAttribute("aria-label"), "Open Dinesh");
+  jump.fire("click");
+
+  assert.equal(h.popup("needs").hidden, true);
+  assert.equal(h.popup("details").hidden, false);
+  assert.equal(h.popup("details").find("h2")[0].textContent, "Dinesh");
+  assert.equal(h.tag("dinesh").getAttribute("aria-pressed"), "true");
+  assert.ok(h.button("details", "Allow once"));
+  h.stop();
 });

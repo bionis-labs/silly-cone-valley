@@ -67,7 +67,7 @@ const positionOf = (node: TestElement) => {
 const positions = (host: TestElement) => Object.fromEntries(byClass(host, "button", "floor-tag").map((node) => [node.id, positionOf(node)]));
 const sent = () => page.commands().map((call) => JSON.parse(call.body) as { type: string; payload: Record<string, string> });
 
-test("the cone opens the needs popup, which lists what waits with the person's name and its link, and has Open the Inbox", () => {
+test("the cone opens the needs popup, which lists what waits with the person's name and a way to it, and has Open the Inbox", () => {
   const h = open({ runs: [run("r1", "dinesh", { approvals: [approval("a1")] })] });
   const needs = popupOf(h.host, "needs");
   assert.equal(needs.hidden, true);
@@ -79,7 +79,7 @@ test("the cone opens the needs popup, which lists what waits with the person's n
   const lines = needs.find("li");
   assert.equal(lines.length, 1);
   assert.deepEqual(lines[0].find("strong")[0].find("bdi")[0].textNodes(), ["Dinesh"]);
-  assert.deepEqual(lines[0].find("a").map((link) => link.getAttribute("href")), ["#/inbox"]);
+  assert.deepEqual(lines[0].find("button").map((button) => button.textContent), ["Open"]);
   assert.deepEqual(needs.find("a").filter((link) => link.textContent === "Open the Inbox").map((link) => link.getAttribute("href")), ["#/inbox"]);
 });
 

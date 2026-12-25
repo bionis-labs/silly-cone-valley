@@ -11,6 +11,8 @@ export function needsListOf(view: FloorView): NeedsList {
   return { lines, more: Math.max(0, view.waiting - lines.length), total: view.waiting };
 }
 
+export const answerable = (line: NeedLine): boolean => line.personaId !== null && /^(card|ask|confirmation):/.test(line.key);
+
 export const coneLabel = (waiting: number): string => (waiting === 0 ? "Needs you: nothing waiting" : `Needs you: ${waiting} waiting`);
 
 export const moreLine = (more: number): string => (more === 1 ? "1 more waits in the Inbox." : `${more} more wait in the Inbox.`);

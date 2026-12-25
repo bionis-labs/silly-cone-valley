@@ -14,6 +14,7 @@ export type Timer = { id: number; at: number; run: () => void };
 
 export function testStage(fake: ReturnType<typeof installDocument>, settings: Partial<Settings> = {}, stored: Partial<Prefs> = {}) {
   const { prefs } = memoryPrefs({ pet: "none", ...stored });
+  (globalThis as { window?: unknown }).window ??= { setInterval: () => 0, clearInterval: () => {} };
   const state: Settings = { origin: { x: 0, y: 0 }, width: 1000, height: 760, dpr: 1, dark: true, narrow: false, reduced: true, visible: true, wall: Date.parse("2026-11-28T12:00:00Z"), time: null, wander: null, fidget: null, gameId: null, art: true, ...settings };
   const timers: Timer[] = [];
   let timerId = 0;

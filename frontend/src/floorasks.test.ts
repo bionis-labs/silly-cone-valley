@@ -6,9 +6,11 @@ import { askingText, parseAskList, type Ask, type AskList } from "./askmodel.ts"
 import { deskHref, deskName, deskParts, floorOf, type FloorView } from "./floormodel.ts";
 import { detailsOf } from "./floornav.ts";
 import { showPack } from "./pack.ts";
-import { approval, inputOf, run, team } from "./testing/floorkit.ts";
+import { approval, inputOf, run, task, team } from "./testing/floorkit.ts";
+import { installFloorPage } from "./testing/floorpage.ts";
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
+const floorPage = installFloorPage(roster);
 const list = parseAskList(JSON.parse(readFileSync(new URL("./testdata/asks_wire.json", import.meta.url), "utf8"))) as AskList;
 const ask = (id: string): Ask => list.open.find((candidate) => candidate.id === id) as Ask;
 const floor = (asks: Ask[], runs = [] as ReturnType<typeof run>[]): FloorView => floorOf({ ...inputOf({ roster, runs }), asks });
@@ -63,4 +65,43 @@ test("the asking line counts the persona's asks", () => {
   assert.equal(askingText([ask("ask-name"), ask("ask-plan")]), "2 questions and plans, still working");
   assert.equal(askingText([ask("ask-name"), ask("ask-db")]), "2 questions, waiting for your answer");
   assert.equal(askingText([ask("ask-plan"), { ...ask("ask-plan"), id: "ask-plan-2" }]), "2 plans, still working");
+});
+
+const bashRun = run("r1", "dinesh", { approvals: [approval("a1", { input: JSON.stringify({ command: "make ship" }) })] });
+const pushTask = task("t1", { title: "Ship it", persona_id: "dinesh", state: "verified" });
+
+test("the popup of a person with a request shows the card in place of its link, and other needs keep theirs", () => {
+  const h = floorPage.open([bashRun], [pushTask]);
+  h.tag("dinesh").fire("click");
+  const details = h.popup("details");
+
+  assert.match(details.textContent, /command: make ship/);
+  assert.ok(h.button("details", "Allow once"));
+  assert.ok(h.button("details", "Deny"));
+  assert.ok(h.button("details", "Snooze"));
+  const links = details.find("a").map((link) => link.textContent);
+  assert.equal(links.includes("Open the request"), false);
+  assert.ok(links.includes("Open the task"));
+  assert.equal(details.find("section").find((node) => node.className === "floor-asks")!.getAttribute("aria-label"), "Requests, questions, plans and confirmations");
+  h.stop();
+});
+
+test("Allow once in the popup sends one decision, keeps the popup open and ends on their name", async () => {
+  const h = floorPage.open([bashRun]);
+  h.tag("dinesh").fire("click");
+  h.button("details", "Allow once")!.focus();
+  h.button("details", "Allow once")!.fire("click");
+  await floorPage.page.settle();
+
+  assert.deepEqual(
+    floorPage.page.commands().map((call) => JSON.parse(call.body) as unknown),
+    [{ type: "approval.decide", payload: { approval_id: "a1", decision: "allow", note: "" } }],
+  );
+  assert.equal(h.popup("details").hidden, false);
+  assert.equal(floorPage.page.fake.activeElement, h.popup("details").find("h2")[0]);
+
+  h.load([run("r1", "dinesh")]);
+  assert.equal(h.popup("details").find("article").length, 0);
+  assert.equal(h.popup("details").hidden, false);
+  h.stop();
 });
