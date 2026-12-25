@@ -136,8 +136,16 @@ export class Store {
     return () => this.listeners.delete(listener);
   }
 
-  needsSeen(): ReadonlyMap<string, number> {
+  get needsSeen(): ReadonlyMap<string, number> {
+    return this.seenNeeds;
+  }
+
+  private noteNeeds() {
+    const untimed = (wire: string) => Number.isNaN(Date.parse(wire));
     const keys = [
+      ...this.rawAsksWaiting.filter((ask) => untimed(ask.askedAt)).map((ask) => needKeyOf.ask(ask.id)),
+      ...this.rawOpenConfirmations.filter((confirmation) => untimed(confirmation.requestedAt)).map((confirmation) => needKeyOf.confirmation(confirmation.id)),
+      ...this.rawOpenCards.filter(({ approval }) => untimed(approval.opened_at)).map(({ approval }) => `card:${approval.id}`),
       ...this.rawTasksWaiting.map((task) => needKeyOf.task(task.id)),
       ...this.rawGoalsWaiting.map(({ goal, need }) => needKeyOf.goal(goal.id, need.kind)),
       ...this.rawHiresWaiting.map((hire) => needKeyOf.hire(hire.role)),
@@ -147,11 +155,10 @@ export class Store {
       ...this.redPulls.map((pull) => `pull:${pull.address}`),
     ];
     this.seenNeeds = firstSeen(this.seenNeeds, keys, this.now());
-    return this.seenNeeds;
   }
 
   private changed() {
-    this.needsSeen();
+    this.noteNeeds();
     for (const listener of [...this.listeners]) {
       try {
         listener();

@@ -12,7 +12,7 @@ type Waiter = { id: string; since: number };
 function waitersOf(view: FloorView, away: ReadonlySet<string>): Waiter[] {
   return view.desks.flatMap((desk) => {
     const since = desk.needs.filter((need) => !need.coned).map((need) => need.since);
-    const out = since.length === 0 || !desk.waitsOnly || desk.atWarRoom || desk.seat === null || away.has(desk.personaId);
+    const out = since.length === 0 || !desk.waitsOnly || desk.warRooms.length > 0 || desk.seat === null || away.has(desk.personaId);
     return out ? [] : [{ id: desk.personaId, since: Math.min(...since) }];
   });
 }

@@ -32,6 +32,6 @@ export function floorViewOf(store: Store, pack: Pack, now: number, progress: Pro
     confirmations: store.openConfirmations,
     ownerLook: store.ownerLook,
     progress,
-    seen: store.needsSeen(),
+    seen: store.needsSeen,
   });
 }

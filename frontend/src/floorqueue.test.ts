@@ -1,19 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import { floorOf, floorSignature, type FloorView } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
+import { Store } from "./store.ts";
 import { lineOf, nextDue, queueTargets } from "./floorqueue.ts";
-import type { AskList } from "./askmodel.ts";
-import { approval, inputOf, room, run, task, team } from "./testing/floorkit.ts";
-import { needyStore, noon, snoozedEvent } from "./testing/snoozekit.ts";
+import { parseAskList, type AskList } from "./askmodel.ts";
+import { approval, deskOf, inputOf, room, run, task, team } from "./testing/floorkit.ts";
+import { needyStore, noon, snoozedEvent, wokenEvent } from "./testing/snoozekit.ts";
 import { installPage } from "./testing/pageenv.ts";
 import { floorViewOf } from "./views/floorview.ts";
 
 installPage();
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
+const asksWire = parseAskList(JSON.parse(readFileSync(new URL("./testdata/asks_wire.json", import.meta.url), "utf8"))) as AskList;
 const now = Date.parse("2026-11-27T12:00:00Z");
 const nobody: ReadonlySet<string> = new Set();
 
@@ -80,35 +82,91 @@ test("the line stands at the owner's door, the first facing north and the rest f
   assert.deepEqual(showPack.queue.slice(2), [{ place: [3.3, 8.6], facing: 3 }, { place: [2.2, 8.6], facing: 3 }, { place: [1.1, 8.6], facing: 3 }]);
 });
 
-test("a need with no time of its own keeps the first time the store saw it, until it ends", (t) => {
-  const store = needyStore({ as_of_seq: 1, open: [], past_deadline: [], recent: [] } as never as AskList);
+const noAsks = { as_of_seq: 1, open: [], past_deadline: [], recent: [] } as never as AskList;
+const note = { id: "n1", persona_id: "dinesh", run_id: "r1", title: "t", text: "x", state: "pending" as const, proposed_at: "", decided_at: null, record_id: "", reason: "" };
+const viewAt = (store: Store, at: number): FloorView => {
+  store.now = () => at;
+  return floorViewOf(store, showPack, at);
+};
+const changeAt = (store: Store, at: number, suggested = true) => {
+  store.now = () => at;
+  store.setPersonas(store.roster.map((persona) => (persona.role === "host" ? { ...persona, suggestions: suggested ? [{ id: "s1", brief: "Add a logo", at: null }] : [] } : persona)));
+};
+const needsIn = (view: FloorView) => [...view.desks.flatMap((desk) => desk.needs), ...view.you];
+const sinceOf = (view: FloorView, key: string) => needsIn(view).find((need) => need.key === key)?.since;
+
+function seededStore(t: TestContext): Store {
+  const store = needyStore(noAsks);
   t.after(() => store.stopSnoozeTimer());
-  store.setPersonas(store.roster.map((persona) => (persona.role === "host" ? { ...persona, suggestions: [{ id: "s1", brief: "Add a logo", at: null }] } : persona)));
-  store.proposals = [{ id: "n1", persona_id: "dinesh", run_id: "r1", title: "t", text: "x", state: "pending", proposed_at: "2026-12-21T12:00:00Z", decided_at: null, record_id: "", reason: "" }];
+  store.proposals = [note];
   store.github = { red: [{ address: "o/r#1", repo: "o/r", number: 1, title: "t", tries: 0, reason: "host_off" }] } as never;
-  const view = (at: number) => {
-    store.now = () => at;
-    return floorViewOf(store, showPack, at);
-  };
-  const untimed = (seen: FloorView) => [...seen.desks.flatMap((desk) => desk.needs), ...seen.you].filter((need) => !/^(card|ask|confirmation):/.test(need.key));
-  const first = view(noon);
-  const later = view(noon + 120_000);
+  changeAt(store, noon);
+  return store;
+}
+
+test("a need with no time on the wire keeps the first time the store saw it, until it ends", (t) => {
+  const store = seededStore(t);
+  const untimed = (view: FloorView) => needsIn(view).filter((need) => !/^(card|ask|confirmation):/.test(need.key));
+  const first = viewAt(store, noon);
+  const later = viewAt(store, noon + 120_000);
 
   assert.ok(untimed(first).length >= 11);
   assert.deepEqual(untimed(later).map((need) => [need.key, need.since]), untimed(first).map((need) => [need.key, noon]));
   assert.equal(floorSignature(later).includes(String(noon + 120_000)), false);
 
-  const host = store.roster.find((persona) => persona.role === "host")!;
-  store.now = () => noon + 180_000;
-  store.upsertPersona({ ...host, suggestions: [] });
-  store.now = () => noon + 240_000;
-  store.upsertPersona({ ...host, suggestions: [{ id: "s1", brief: "Add a logo", at: null }] });
-  const back = untimed(view(noon + 300_000));
+  changeAt(store, noon + 180_000, false);
+  changeAt(store, noon + 240_000);
+  const back = viewAt(store, noon + 300_000);
 
-  assert.equal(back.find((need) => need.key === "suggestion:s1")!.since, noon + 240_000);
-  assert.equal(back.find((need) => need.key === "note:n1")!.since, noon);
+  assert.equal(sinceOf(back, "suggestion:s1"), noon + 240_000);
+  assert.equal(sinceOf(back, "note:n1"), noon);
+});
 
-  store.ingest(snoozedEvent("note:n1", 3));
-  view(noon + 360_000);
-  assert.ok(!untimed(view(noon + 360_000)).some((need) => need.key === "note:n1"));
+test("a snoozed need wakes with the time it had", (t) => {
+  const store = seededStore(t);
+  const broken = store.desk!.runs.map((held) => ({ ...held, approvals: held.approvals.map((one) => ({ ...one, opened_at: "soon" })) }));
+  store.asks = { ...store.asks!, open: [{ ...asksWire.open.find((held) => held.id === "ask-db")!, askedAt: "soon" }] };
+  store.confirmations = { ...store.confirmations!, open: store.confirmations!.open.map((held) => ({ ...held, requestedAt: "soon" })) };
+  store.load({ ...store.desk!, runs: broken }, null);
+  const keys = ["approval:a1", "ask:ask-db", "confirmation:c1", "task:t1", "goal:g1:ship", "room:rm1", "hire:builder", "suggestion:s1", "note:n1"];
+  const shown = keys.map((key) => key.replace("approval:", "card:"));
+  store.now = () => noon + 60_000;
+  keys.forEach((key, i) => store.ingest(snoozedEvent(key, 10 + i)));
+
+  assert.deepEqual(shown.filter((key) => sinceOf(viewAt(store, noon + 60_000), key) !== undefined), []);
+
+  store.now = () => noon + 120_000;
+  keys.forEach((key, i) => store.ingest(wokenEvent(key, 30 + i)));
+  const woken = viewAt(store, noon + 180_000);
+
+  assert.deepEqual(shown.map((key) => [key, sinceOf(woken, key)]), shown.map((key) => [key, noon]));
+});
+
+test("a suggestion made hours ago puts the host in line at once after a reload", () => {
+  const view = floorOf(inputOf({ roster, now, suggestions: [{ id: "s1", brief: "Add a logo", at: new Date(now - 3 * 3_600_000).toISOString() }] }));
+
+  assert.deepEqual(lineOf(view, now, nobody, nobody), ["erlich"]);
+});
+
+test("a request with a broken time counts from first sight and does not put a person first", (t) => {
+  const store = new Store();
+  t.after(() => store.stopSnoozeTimer());
+  store.now = () => noon;
+  store.setPersonas(roster);
+  const early = run("r2", "carla", { waiting: true, approvals: [approval("a2", { opened_at: new Date(noon - 30_000).toISOString() })] });
+  store.load(deskOf([run("r1", "dinesh", { waiting: true, approvals: [approval("a1", { opened_at: "soon" })] }), early]), null);
+  const first = viewAt(store, noon);
+  const later = viewAt(store, noon + 60_000);
+
+  assert.deepEqual(lineOf(first, noon, nobody, nobody), []);
+  assert.deepEqual(lineOf(later, noon + 60_000, nobody, nobody), ["carla", "dinesh"]);
+  assert.equal(sinceOf(later, "card:a1"), noon);
+});
+
+test("a person in a second live war room stays out", () => {
+  const earlier = room("r1", { opened_at: "2026-11-27T10:00:00Z", parties: [{ id: "carla", name: "Carla", role: "builder" }, { id: "gilfoyle", name: "Gilfoyle", role: "reviewer" }] });
+  const later = room("r2", { opened_at: "2026-11-27T11:00:00Z" });
+  const view = floorOf(inputOf({ roster, now, runs: [asking("dinesh", 3_600_000)], rooms: [earlier, later] }));
+
+  assert.deepEqual(lineOf(view, now, nobody, nobody), []);
 });

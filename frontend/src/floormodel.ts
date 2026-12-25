@@ -80,8 +80,10 @@ type Pending = { need: Need; frozen: Cone | null };
 type Untimed = Omit<Need, "since">;
 
 const goalReasons: Partial<Record<GoalNeed["kind"], NeedReason>> = { plan: "Plan", ship: "Push", plan_failed: "Stuck" };
-const wireTime = (text: string): number => Date.parse(text) || 0;
-const seenIn = (input: FloorInput) => (need: Untimed): Need => ({ ...need, since: input.seen?.get(need.key) ?? input.now });
+const seenIn = (input: FloorInput) => (need: Untimed, wire: string | null = null): Need => {
+  const at = Date.parse(wire ?? "");
+  return { ...need, since: Number.isNaN(at) ? (input.seen?.get(need.key) ?? input.now) : at };
+};
 
 export const firstSeen = (seen: ReadonlyMap<string, number>, keys: readonly string[], now: number): Map<string, number> => new Map(keys.map((key) => [key, seen.get(key) ?? now]));
 
@@ -128,20 +130,20 @@ function pendingOf(input: FloorInput): { byPersona: Map<string, Pending[]>; unow
   const seen = seenIn(input);
   for (const ask of orderAsks(input.asks ?? [])) {
     const plan = ask.body.kind === "plan";
-    put(ask.personaId, { need: { key: `ask:${ask.id}`, text: tagLine(ask), href: hrefOf.question(ask.id), source: "model", reason: plan ? "Plan" : "Question", since: wireTime(ask.askedAt), label: plan ? "Open the plan" : "Open the question" }, frozen: null });
+    put(ask.personaId, { need: seen({ key: `ask:${ask.id}`, text: tagLine(ask), href: hrefOf.question(ask.id), source: "model", reason: plan ? "Plan" : "Question", label: plan ? "Open the plan" : "Open the question" }, ask.askedAt), frozen: null });
   }
-  for (const confirmation of standalone(input.confirmations ?? [])) put(confirmation.personaId, { need: { key: `confirmation:${confirmation.id}`, text: "A request waits for your confirmation", href: hrefOf.inbox, source: "app", reason: confirmation.approvalId === "" ? "Decision" : "Permission", since: wireTime(confirmation.requestedAt), label: "Open the request" }, frozen: null });
-  for (const { run, approval } of unconfirmedCards(input.cards, input.confirmations ?? [])) put(run.persona_id, { need: { key: `card:${approval.id}`, text: requestWords(approval), href: hrefOf.inbox, source: "model", reason: "Permission", since: wireTime(approval.opened_at) }, frozen: null });
+  for (const confirmation of standalone(input.confirmations ?? [])) put(confirmation.personaId, { need: seen({ key: `confirmation:${confirmation.id}`, text: "A request waits for your confirmation", href: hrefOf.inbox, source: "app", reason: confirmation.approvalId === "" ? "Decision" : "Permission", label: "Open the request" }, confirmation.requestedAt), frozen: null });
+  for (const { run, approval } of unconfirmedCards(input.cards, input.confirmations ?? [])) put(run.persona_id, { need: seen({ key: `card:${approval.id}`, text: requestWords(approval), href: hrefOf.inbox, source: "model", reason: "Permission" }, approval.opened_at), frozen: null });
   for (const task of input.tasksWaiting) {
     const text = taskNeedText(task) || "Waiting for you";
     const frozen = task.attention === "frozen" ? { task: { id: task.id, title: task.title }, reason: task.frozen } : null;
-    put(task.persona_id, { need: seen({ key: `task:${task.id}`, text, href: hrefOf.task(task.id), source: "model", reason: "Stuck", about: visible(task.title), ...(frozen ? { coned: true } : {}) }), frozen });
+    put(task.persona_id, { need: seen({ key: `task:${task.id}`, text, href: hrefOf.task(task.id), source: "model", reason: "Stuck", about: visible(task.title), ...(frozen ? { coned: true } : {}) }, task.attention === "approve" ? task.state_since : null), frozen });
   }
   for (const { goal, need } of input.goalsWaiting) put(hostId, { need: seen({ key: `goal:${goal.id}:${need.kind}`, text: need.text, href: hrefOf.goal(goal.id), source: "app", reason: goalReasons[need.kind] ?? "Decision", about: visible(firstLine(goal.brief)) }), frozen: null });
   for (const need of input.hiresWaiting ?? []) put(hostId, { need: seen({ key: `hire:${need.role}`, text: need.reason, href: hrefOf.inbox, source: "app", reason: "Hire" }), frozen: null });
   for (const room of input.roomsWaiting ?? roomsNeedingYou(input.rooms)) put(hostId, { need: seen({ key: `room:${room.id}`, text: needText(room), href: hrefOf.room(room.id), source: "model", reason: "Decision" }), frozen: null });
-  for (const { suggestion } of input.suggestionsWaiting) put(hostId, { need: seen({ key: `suggestion:${suggestion.id}`, text: "Suggests a goal", href: hrefOf.inbox, source: "app", reason: "Decision", about: visible(firstLine(suggestion.brief)) }), frozen: null });
-  for (const proposal of input.notesWaiting) owned.unowned.push({ need: seen({ key: `note:${proposal.id}`, text: "A note waits for you to accept", href: hrefOf.inbox, source: "app", reason: "Decision", about: titleOf(proposal) }), frozen: null });
+  for (const { suggestion } of input.suggestionsWaiting) put(hostId, { need: seen({ key: `suggestion:${suggestion.id}`, text: "Suggests a goal", href: hrefOf.inbox, source: "app", reason: "Decision", about: visible(firstLine(suggestion.brief)) }, suggestion.at), frozen: null });
+  for (const proposal of input.notesWaiting) owned.unowned.push({ need: seen({ key: `note:${proposal.id}`, text: "A note waits for you to accept", href: hrefOf.inbox, source: "app", reason: "Decision", about: titleOf(proposal) }, proposal.proposed_at), frozen: null });
   return owned;
 }
 
@@ -335,7 +337,7 @@ export function floorOf(input: FloorInput): FloorView {
   return {
     desks,
     free: free.map((seat) => seat.at),
-    you: [...pending.unowned.map((p) => p.need), ...(input.redPulls ?? []).map(redNeedOf).map(seenIn(input))],
+    you: [...pending.unowned.map((p) => p.need), ...(input.redPulls ?? []).map((pull) => seenIn(input)(redNeedOf(pull)))],
     wall: wallOf(input.tasks),
     usage: stackOf(input.usage, input.now),
     effects: input.effects ?? [],

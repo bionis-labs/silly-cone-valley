@@ -1610,7 +1610,7 @@ async function onSite(over: Record<string, unknown> = {}, run: string | null = "
   const store = new Store();
   store.setCapabilities(["snapshot.city_work"]);
   store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }, { id: "g", name: "Gilfoyle", role: "reviewer" }] as never);
-  const ran = (state: string | null) => Object.assign(store, { desk: { runs: state === null ? [] : [{ id: "r1", persona_id: "d", state }] } });
+  const ran = (state: string | null) => Object.assign(store, { desk: { runs: state === null ? [] : [{ id: "r1", persona_id: "d", state, approvals: [] }] } });
   ran(run);
   Object.assign(store, { board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] } });
   const built = await city(hamlet, store);
@@ -1733,7 +1733,7 @@ test("no face is drawn over a reader's face", async () => {
   store.setCapabilities(["snapshot.city_work"]);
   store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }] as never);
   Object.assign(store, {
-    desk: { runs: [{ id: "r1", persona_id: "d", state: "live" }] },
+    desk: { runs: [{ id: "r1", persona_id: "d", state: "live", approvals: [] }] },
     board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] },
     activityMarks: names.map((name) => ({ runId: "r1", at: Date.now(), parts: [{ kind: "app", text: "Reading " }, { kind: "model", text: name }] })),
   });
@@ -1776,7 +1776,7 @@ test("a face card's pointer passes behind a reader's face, never over it", async
   store.setCapabilities(["snapshot.city_work"]);
   store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }] as never);
   Object.assign(store, {
-    desk: { runs: [{ id: "r1", persona_id: "d", state: "live" }] },
+    desk: { runs: [{ id: "r1", persona_id: "d", state: "live", approvals: [] }] },
     board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] },
     activityMarks: [{ runId: "r1", at: Date.now(), parts: [{ kind: "app", text: "Reading " }, { kind: "model", text: "r.go" }] }],
   });

@@ -577,7 +577,7 @@ test("a suggested goal is a need of the host's desk, shown with its own words", 
 test("a waiting note sits on the owner's own figure and leaves its author's desk as it was", () => {
   const view = floor({ notes: [note("n1", "dinesh", { title: "Deploys on Friday" })] });
 
-  assert.deepEqual(view.you, [{ key: "note:n1", text: "A note waits for you to accept", href: "#/inbox", source: "app", about: "Deploys on Friday", reason: "Decision", since: Date.parse("2026-11-27T12:00:00Z") }]);
+  assert.deepEqual(view.you, [{ key: "note:n1", text: "A note waits for you to accept", href: "#/inbox", source: "app", about: "Deploys on Friday", reason: "Decision", since: Date.parse("2026-12-01T12:00:00Z") }]);
   assert.equal(deskOfPersona(view, "dinesh").state.kind, "idle");
   assert.deepEqual(deskOfPersona(view, "dinesh").needs, []);
   assert.equal(view.waiting, 1);
@@ -647,6 +647,18 @@ test("a need with a time on the wire is as old as that time", () => {
     "confirmation:c2": Date.parse("2026-11-27T11:30:00Z"),
     "ask:ask-db": Date.parse(askOf("ask-db").askedAt),
   });
+});
+
+test("a suggestion, a note and a task waiting for approval are as old as their time on the wire", () => {
+  const before = "2026-11-27T09:00:00Z";
+  const view = floor({
+    tasks: [task("t1", { persona_id: "carla", state: "verified", attention: "approve", state_since: before }), task("t2", { persona_id: "gabe", state: "active", attention: "blocked", state_since: before })],
+    suggestions: [{ id: "s1", brief: "Add a logo", at: before }],
+    notes: [note("n1", "dinesh", { proposed_at: before })],
+  });
+  const since = Object.fromEntries([...view.desks.flatMap((desk) => desk.needs), ...view.you].map((need) => [need.key, need.since]));
+
+  assert.deepEqual(since, { "task:t1": Date.parse(before), "task:t2": Date.parse("2026-11-27T12:00:00Z"), "suggestion:s1": Date.parse(before), "note:n1": Date.parse(before) });
 });
 
 test("a person only waits when none of their runs is busy with a turn", () => {
