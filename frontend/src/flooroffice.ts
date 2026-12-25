@@ -42,7 +42,7 @@ export function doorsOfPack(pack: Pack): { doors: Door[]; entrance: Door } {
   return { doors, entrance: entrances[0] };
 }
 
-const standingDesks = (pack: Pack): FloorView => ({ desks: [], free: deskSpots(pack), you: [], waiting: 0, wall: emptyWall, usage: emptyStack, effects: [] });
+const standingDesks = (pack: Pack): FloorView => ({ desks: [], free: deskSpots(pack), you: [], waiting: 0, wall: emptyWall, usage: emptyStack, effects: [], needsReady: true });
 
 export function officeOf(pack: Pack, view: FloorView = standingDesks(pack), scene: Scene = sceneOf(pack, view)): Office {
   const plan = planOf(pack);

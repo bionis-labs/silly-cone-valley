@@ -864,7 +864,7 @@ export function createDrawer(make: MakeCanvas): Drawer {
       const kind = desk.state.kind;
       const seat = walking ?? home;
       if (kind === "idle" && walking === undefined && !(motion && input.effects?.touched.has(desk.personaId))) sleepMarks(seat);
-      if (kind === "needs_you") bubble(seat, ringOf(pack, "needs_you", theme));
+      if (kind === "needs_you") bubble(seat, ringOf(pack, "needs_you", theme), walking !== undefined);
       if (kind === "done" && motion) sparkles(seat, phaseOf(pack, desk.seat));
     }
 
@@ -903,9 +903,9 @@ export function createDrawer(make: MakeCanvas): Drawer {
     }
     ctx.globalCompositeOperation = "source-over";
 
-    function bubble(seat: [number, number], colour: string) {
+    function bubble(seat: [number, number], colour: string, away: boolean) {
       const head = at(seat[0] + 1.0, seat[1] - 0.5, FIGURE_HEIGHT);
-      const { x, y, w, h } = markBox(head[0], head[1], S);
+      const { x, y, w, h } = markBox(head[0], head[1], S, away);
       speechBubble(ctx, colour, x, y, w, h);
     }
 

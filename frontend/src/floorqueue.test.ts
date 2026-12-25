@@ -4,8 +4,11 @@ import { test, type TestContext } from "node:test";
 
 import { floorOf, floorSignature, type FloorView } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
+import { markBox } from "./floorpaint.ts";
+import { FIGURE_HEIGHT, fitCamera, layoutOf, planOf, project, type Area } from "./floorscene.ts";
+import { turnCamera } from "./floorcamera.ts";
 import { Store } from "./store.ts";
-import { besideSpots, labelSpots, leadOf, lineOf, nextDue, queueTargets, type Head, type Label } from "./floorqueue.ts";
+import { crosses, labelSpots, lineOf, nextDue, queueTargets, type Head, type Kept, type Spot } from "./floorqueue.ts";
 import { parseAskList, type AskList } from "./askmodel.ts";
 import { approval, deskOf, inputOf, room, run, task, team } from "./testing/floorkit.ts";
 import { needyStore, noon, snoozedEvent, wokenEvent } from "./testing/snoozekit.ts";
@@ -171,53 +174,71 @@ test("a person in a second live war room stays out", () => {
   assert.deepEqual(lineOf(view, now, nobody, nobody), []);
 });
 
-test("up a line that runs up the screen, tags stand beside the people, taking turns, and step past a kept area", () => {
-  const line = [0, 1, 2].map((i) => ({ x: 500, top: 300 - i * 40, w: 100, h: 28 }));
-  const keep = { x: 560, y: 210, w: 28, h: 22 };
-  const plain = besideSpots(line, 40, [], 3);
-  const cleared = besideSpots(line, 40, [keep], 3);
+const SIZES = [[1185, 720], [1826, 1080]] as const;
+const TURNS = [0, 1, 2, 3];
+const TAG = { w: 150, h: 30 };
 
-  assert.deepEqual(plain.map(({ x }) => Math.sign(x - 500)), [1, -1, 1]);
-  assert.equal(cleared[2].x, keep.x + keep.w + 3 + 50);
-  assert.deepEqual([cleared[0], cleared[1], cleared[2].y], [plain[0], plain[1], plain[2].y]);
-});
+function doorway(width: number, height: number, turn: number) {
+  const plan = planOf(showPack);
+  let camera = fitCamera(plan);
+  for (let i = 0; i < turn; i++) camera = turnCamera(camera, 1);
+  const layout = layoutOf(plan, width, height, camera);
+  const points = showPack.queue.map(({ place: [x, y] }) => project(layout, x, y, FIGURE_HEIGHT));
+  const marks = points.map(([x, y]) => markBox(x, y, layout.scale, true));
+  const heads: Area[] = points.map(([x, y]) => ({ x: x - layout.scale * 0.4, y, w: layout.scale * 0.8, h: layout.scale * 0.8 }));
+  return { layout, points, marks, heads };
+}
 
-const HEADS = (count: number, step: number): Head[] => Array.from({ length: count }, (_, i) => ({ x: 500 - i * step, top: 300, w: 140, h: 28 }));
-const boxes = (heads: Head[], labels: Label[]) => labels.map(({ left, bottom }, i) => ({ x: left, y: bottom - heads[i].h, w: heads[i].w, h: heads[i].h }));
-const touch = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const centre = (area: Area): [number, number] => [area.x + area.w / 2, area.y + area.h / 2];
+const apart = ([ax, ay]: [number, number], [bx, by]: [number, number]) => Math.hypot(ax - bx, ay - by);
+const boxOfSpot = ({ left, top }: Spot): Area => ({ x: left, y: top, ...TAG });
+const touch = (a: Area, b: Area) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const linkOf = (spot: Spot) => {
+  const from: [number, number] = [spot.left + TAG.w / 2 + spot.lead!.dx, spot.top + TAG.h + spot.lead!.dy];
+  return { from, to: [from[0] + spot.lead!.length * Math.cos(spot.lead!.turn), from[1] + spot.lead!.length * Math.sin(spot.lead!.turn)] as [number, number] };
+};
 
-test("five in line take three rows at most, without overlapping, the first one lowest and no lead crossing another tag", () => {
-  for (const step of [27, 40, 55, -40]) {
-    const heads = HEADS(5, step);
-    const labels = labelSpots(heads, [], 3);
-    const placed = boxes(heads, labels);
-    for (const [i, a] of placed.entries())
-      for (const b of placed.slice(i + 1)) assert.equal(touch(a, b), false, `step ${step}`);
-    assert.equal(labels[0].bottom, 297);
-    assert.equal(new Set(labels.map((label) => label.bottom)).size, 3);
-    for (const [i, head] of heads.entries()) {
-      const lead = leadOf(head, labels[i], 3);
-      if (lead === null) continue;
-      const x = labels[i].left + head.w / 2 + lead.dx;
-      for (let t = 0.05; t < 1; t += 0.05) {
-        const point = { x: x + (head.x - x) * t, y: labels[i].bottom + (head.top - labels[i].bottom) * t, w: 0, h: 0 };
-        assert.equal(placed.some((other, j) => j !== i && touch(point, other)), false, `step ${step}, lead ${i}`);
-      }
-    }
+function clean(spots: Spot[], kept: Kept[], message: string) {
+  const boxes = spots.map(boxOfSpot);
+  for (const [i, box] of boxes.entries()) {
+    for (const other of boxes.slice(i + 1)) assert.equal(touch(box, other), false, message);
+    for (const { area } of kept) assert.equal(touch(box, area), false, `${message}, tag ${i} on ${JSON.stringify(area)}`);
+    if (spots[i].lead === null) continue;
+    for (const [j, other] of boxes.entries()) assert.equal(j !== i && crosses(linkOf(spots[i]), other), false, `${message}, lead ${i} into tag ${j}`);
+  }
+}
+
+test("in line, each mark is nearer its own head than any other, at every turn", () => {
+  for (const turn of TURNS) {
+    const { points, marks } = doorway(1185, 720, turn);
+    for (const [i, mark] of marks.entries())
+      for (const [j, point] of points.entries()) if (i !== j) assert.ok(apart(centre(mark), points[i]) < apart(centre(mark), point), `turn ${turn}, mark ${i} against head ${j}`);
   }
 });
 
-test("tags in line leave the kept areas free", () => {
-  const heads = HEADS(5, 27);
-  const keep = [{ x: 380, y: 190, w: 20, h: 20 }, { x: 470, y: 190, w: 24, h: 24 }];
-  for (const box of boxes(heads, labelSpots(heads, keep, 3)))
-    for (const area of keep) assert.equal(touch(box, area), false, JSON.stringify(box));
+test("five in line get tags that keep clear of each other, the marks, the heads, a kept area and each other's leads, at every turn", () => {
+  for (const [width, height] of SIZES)
+    for (const turn of TURNS) {
+      const { layout, marks, heads } = doorway(width, height, turn);
+      const beside: Area = { x: Math.max(...marks.map((mark) => mark.x)) + 2 * layout.scale, y: marks[0].y - layout.scale, w: 25, h: 25 };
+      const above: Area = { x: marks[2].x, y: Math.min(...marks.map((mark) => mark.y)) - 40, w: 25, h: 25 };
+      const kept = [...[...marks, ...heads].map((area) => ({ area, weight: 1_000 })), { area: beside, weight: 1_000_000 }, { area: above, weight: 1_000_000 }];
+      const spots = labelSpots(marks.map((mark): Head => ({ mark, ...TAG })), kept, layout, 3);
+      clean(spots, kept, `${width} turn ${turn}`);
+      for (const [i, spot] of spots.entries()) {
+        if (spot.lead !== null) for (const [j, mark] of marks.entries()) assert.equal(i !== j && crosses(linkOf(spot), mark), false, `${width} turn ${turn}: line ${i} over mark ${j}`);
+        if (spot.lead !== null) continue;
+        const away = (mark: Area) => Math.hypot(Math.max(mark.x - spot.left - TAG.w, spot.left - mark.x - mark.w, 0), Math.max(mark.y - spot.top - TAG.h, spot.top - mark.y - mark.h, 0));
+        for (const [j, mark] of marks.entries()) if (i !== j) assert.ok(away(marks[i]) < away(mark), `${width} turn ${turn}: tag ${i} has no line and is as near mark ${j}`);
+      }
+    }
 });
 
 test("one person in line has their tag right above, without a lead", () => {
-  const [head] = HEADS(1, 0);
-  const [label] = labelSpots([head], [], 3);
+  const { layout, marks } = doorway(1185, 720, 0);
+  const [spot] = labelSpots([{ mark: marks[0], ...TAG }], [{ area: marks[0], weight: 1_000 }], layout, 3);
 
-  assert.equal(label.left + head.w / 2, head.x);
-  assert.equal(leadOf(head, label, 3), null);
+  assert.equal(spot.left + TAG.w / 2, marks[0].x + marks[0].w / 2);
+  assert.equal(spot.top + TAG.h, marks[0].y - 3);
+  assert.equal(spot.lead, null);
 });

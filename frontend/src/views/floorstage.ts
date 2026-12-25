@@ -9,7 +9,7 @@ import { markBox, NoContextError, type MakeCanvas } from "../floorpaint.ts";
 import type { FloorView, StateKind } from "../floormodel.ts";
 import { animating, arrivalsOf, cameraAt, frameKey, glideMix, glowAt, kindsOf, loopWanted, MAX_GLOWS, motionOn, PAN_MS, walkText, type Arrival } from "../floormotion.ts";
 import { officeOf } from "../flooroffice.ts";
-import { besideSpots, doorWords, labelSpots, leadOf, lineOf, nextDue, queueTargets, QUEUE_GOING, QUEUE_TEXT, type Lead } from "../floorqueue.ts";
+import { doorWords, labelSpots, lineOf, nextDue, queueTargets, QUEUE_GOING, QUEUE_TEXT, type Head, type Kept, type Lead } from "../floorqueue.ts";
 import { choiceOf, type PetChoice } from "../petmodel.ts";
 import { createPetRun } from "./floorpetrun.ts";
 import { pathFinder, type PathFinder } from "../floorpath.ts";
@@ -149,6 +149,12 @@ const LANDING_REACH = 2;
 const MIN_TARGET = 28;
 const TAG_ROOM = 30;
 const DOOR_GAP = 3;
+const KEEP_TAGS = 1_000_000;
+const KEEP_COUNT = 100_000;
+const KEEP_FACE = 10_000;
+const KEEP_HEADS = 1_000;
+const KEEP_BODY = 300;
+const KEEP_REST = 100;
 const CONE_COUNT = { w: 28, h: 22 };
 
 export const clientSize = (stage: { clientWidth: number; clientHeight: number }) => ({ width: stage.clientWidth, height: stage.clientHeight });
@@ -700,51 +706,64 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       node.setAttribute("data-level", level);
       node.setAttribute("data-off", String(off));
     }
-    const spots = new Map(placed.map(({ node, at, free }) => [node, free ? at : clampTag(at, { width: node.offsetWidth, height: node.offsetHeight }, layout)]));
-    stackDoor(spots, layout);
+    const sizes = new Map(placed.map(({ node }) => [node, { width: node.offsetWidth, height: node.offsetHeight }]));
+    const spots = new Map(placed.map(({ node, at, free }) => [node, free ? at : clampTag(at, sizes.get(node)!, layout)]));
+    stackDoor(spots, sizes, layout);
     for (const [node, spot] of spots) place(node, spot.x, spot.y, centred);
   }
 
-  function doorKeep(layout: Layout): Area[] {
-    return things.flatMap(({ thing, node }) => {
-      if (node.hidden || (thing.id !== "cone" && thing.id !== "you")) return [];
+  const headAt = (layout: Layout, [x, y]: readonly [number, number]): [number, number] => project(layout, x, y, FIGURE_HEIGHT);
+
+  const headBox = ([x, y]: [number, number], scale: number): Area => ({ x: x - scale * 0.4, y, w: scale * 0.8, h: scale * 0.8 });
+
+  function doorKeep(layout: Layout, line: ReadonlySet<string>, others: readonly Area[]): Kept[] {
+    const kept: Kept[] = others.map((area) => ({ area, weight: KEEP_TAGS }));
+    for (const { thing, node } of things) {
+      if (node.hidden || (thing.id !== "cone" && thing.id !== "you")) continue;
       const box = padded(boxOf(layout, thing.foot, thing.low, thing.high));
-      return thing.id === "you" ? [{ ...box, h: box.h / 2 }] : [{ x: box.x + box.w - CONE_COUNT.w, y: box.y, ...CONE_COUNT }];
-    });
+      if (thing.id === "cone") kept.push({ area: { x: box.x + box.w - CONE_COUNT.w, y: box.y, ...CONE_COUNT }, weight: KEEP_COUNT }, { area: box, weight: KEEP_REST });
+      else kept.push({ area: { x: box.x - 1.5 * layout.scale, y: box.y - layout.scale, w: box.w + 3 * layout.scale, h: box.h + layout.scale }, weight: KEEP_FACE });
+    }
+    const shown = shownAt(0);
+    for (const desk of view?.desks ?? []) {
+      const pos: readonly [number, number] | null = shown.get(desk.personaId)?.pos ?? (desk.at === null ? null : [desk.at[0] + 1, desk.at[1] - 0.5]);
+      if (pos === null) continue;
+      const head = headAt(layout, pos);
+      kept.push({ area: headBox(head, layout.scale), weight: KEEP_HEADS });
+      if (line.has(desk.personaId)) kept.push({ area: { ...headBox(head, layout.scale), y: head[1] + layout.scale * 0.8, h: layout.scale }, weight: KEEP_BODY });
+      if (desk.state.kind === "needs_you") kept.push({ area: markBox(...head, layout.scale, line.has(desk.personaId)), weight: KEEP_HEADS });
+    }
+    return kept;
   }
 
-  function stackDoor(spots: Map<HTMLElement, { x: number; y: number }>, layout: Layout) {
-    const [[ax, ay], [bx, by]] = pack.queue.slice(0, 2).map(({ place: [x, y] }) => project(layout, x, y));
-    const upright = Math.abs(by - ay) > Math.abs(bx - ax);
+  function stackDoor(spots: Map<HTMLElement, { x: number; y: number }>, sizes: ReadonlyMap<HTMLElement, { width: number; height: number }>, layout: Layout) {
     const standing = standersNow();
-    const leads = new Map<HTMLElement, Lead>();
-    const line = [...doorNow().keys()].flatMap((id) => {
+    const line = [...doorNow().keys()].flatMap((id): { id: string; node: HTMLElement; head: Head }[] => {
       const node = tagNodes.get(`tag-${id}`);
-      const spot = node === undefined ? undefined : spots.get(node);
       const stander = standing.get(id);
-      if (node === undefined || spot === undefined || stander === undefined || node.getAttribute("data-off") === "true") return [];
-      const size = { w: node.offsetWidth, h: node.offsetHeight };
-      const [x, y] = project(layout, ...stander.pos, FIGURE_HEIGHT);
-      const mark = markBox(x, y, layout.scale);
-      return [{ node, figure: { x, top: y, ...size }, head: { x: mark.x + mark.w / 2, top: mark.y, ...size } }];
+      const size = node === undefined ? undefined : sizes.get(node);
+      if (node === undefined || size === undefined || stander === undefined || node.getAttribute("data-off") === "true") return [];
+      return [{ id, node, head: { mark: markBox(...headAt(layout, stander.pos), layout.scale, true), w: size.width, h: size.height } }];
     });
-    const keep = doorKeep(layout);
-    if (upright) {
-      const beside = besideSpots(line.map(({ figure }) => figure), layout.scale, keep, DOOR_GAP);
-      for (const [i, { node, figure }] of line.entries()) spots.set(node, clampTag(beside[i], { width: figure.w, height: figure.h }, layout));
-    }
-    const labels = upright ? [] : labelSpots(line.map(({ head }) => head), keep, DOOR_GAP);
-    for (const [i, { node, head }] of (upright ? [] : line).entries()) {
-      const spot = clampTag({ x: labels[i].left + head.w / 2, y: labels[i].bottom }, { width: head.w, height: head.h }, layout);
-      spots.set(node, spot);
-      const lead = leadOf(head, { left: spot.x - head.w / 2, bottom: spot.y }, DOOR_GAP);
-      if (lead !== null) leads.set(node, lead);
+    const leads = new Map<HTMLElement, Lead>();
+    if (line.length > 0) {
+      const inTags = new Set(line.map(({ node }) => node));
+      const others = [...spots].flatMap(([node, spot]) => {
+        const size = sizes.get(node)!;
+        return inTags.has(node) || node.getAttribute("data-off") === "true" ? [] : [{ x: spot.x - size.width / 2, y: spot.y - size.height, w: size.width, h: size.height }];
+      });
+      const labels = labelSpots(line.map(({ head }) => head), doorKeep(layout, new Set(line.map(({ id }) => id)), others), layout, DOOR_GAP);
+      for (const [i, { node, head }] of line.entries()) {
+        const { left, top, lead } = labels[i];
+        spots.set(node, { x: left + head.w / 2, y: top + head.h });
+        if (lead !== null) leads.set(node, lead);
+      }
     }
     for (const node of tagNodes.values()) {
       const lead = leads.get(node);
-      const cue = node.children[node.children.length - 1] as HTMLElement;
+      const cue = node.querySelector<HTMLElement>(".tag-lead")!;
       cue.style.width = `${(lead?.length ?? 0).toFixed(1)}px`;
-      cue.style.transform = `translate(${(lead?.dx ?? 0).toFixed(1)}px, 0) rotate(${(lead?.turn ?? 0).toFixed(3)}rad)`;
+      cue.style.transform = `translate(${(lead?.dx ?? 0).toFixed(1)}px, ${(lead?.dy ?? 0).toFixed(1)}px) rotate(${(lead?.turn ?? 0).toFixed(3)}rad)`;
     }
   }
 
@@ -1322,10 +1341,11 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   function stepQueue(open: boolean) {
     const away = new Set([...carriedList.map((entry) => entry.personaId), ...cursor.falling().keys(), ...(drill?.ids ?? [])]);
     const now = env.wall();
-    const next = open && view !== null ? lineOf(view, now, away, new Set(inLine)) : [];
+    const ready = view?.needsReady === true;
+    const next = open && ready ? lineOf(view!, now, away, new Set(inLine)) : [];
     if (!open) putAt(new Map(inLine.flatMap((id) => (homes.has(id) ? [[id, homes.get(id)!] as const] : []))));
     else if (arriving) putAt(queueTargets(pack, next));
-    arriving = !open;
+    arriving = !open || (arriving && !ready);
     inLine = next;
     wakeFor(open && view !== null ? nextDue(view, now, away) : null);
   }
@@ -1364,7 +1384,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       hiddenSince = null;
       if (gone > HIDDEN_SNAP) {
         calmDown();
-        arriving = true;
+        arriving = moving();
         if (moving()) {
           stepIdle();
           stepQueue(true);
@@ -1542,10 +1562,13 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return id === null ? null : (view?.desks.find((desk) => desk.personaId === id)?.at ?? null);
   }
 
-  function keepSelectionInView(next: Camera): Camera {
-    const id = focusedId() ?? selected;
+  function whereIs(id: string | null): [number, number] | null {
     const figure = id === null ? undefined : shownAt(0).get(id);
-    const at = figure === undefined ? seatOf(id) : deskOfPlace(figure.pos);
+    return figure === undefined ? seatOf(id) : deskOfPlace(figure.pos);
+  }
+
+  function keepSelectionInView(next: Camera): Camera {
+    const at = whereIs(focusedId() ?? selected);
     const { width, height } = env.measure(element);
     if (at === null || next.k <= ZOOMED || width <= 0 || height <= 0) return next;
     return revealCamera(plan, layoutOf(plan, width, height, next), at);
@@ -1556,7 +1579,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function deskZoom(id: string) {
-    const at = seatOf(id);
+    const at = whereIs(id);
     if (at === null) return;
     moveCamera(clampCamera(plan, { ...camera, x: at[0] + 1, y: at[1], k: DESK_ZOOM }));
   }

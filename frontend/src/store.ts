@@ -101,6 +101,7 @@ export class Store {
   sharesListed = false;
   snoozes = new Map<string, string>();
   snoozesRead = false;
+  private needsFailed = new Set<"asks" | "confirmations" | "snoozes">();
   private snoozeTimer: number | undefined;
   private snoozeRequests = new Latest();
   private githubRequests = new Latest();
@@ -466,11 +467,12 @@ export class Store {
     const ticket = this.askRequests.begin();
     try {
       const list = await fetchAsks();
-      if (list === null || !this.askRequests.accept(ticket, list.asOfSeq)) return;
+      if (list === null) return this.needsReadFailed("asks");
+      if (!this.askRequests.accept(ticket, list.asOfSeq)) return;
       this.asks = list;
       this.changed();
     } catch {
-      return;
+      if (this.askRequests.isCurrent(ticket)) this.needsReadFailed("asks");
     }
   }
 
@@ -509,6 +511,15 @@ export class Store {
     } catch {
       return;
     }
+  }
+
+  get needsReady(): boolean {
+    return (this.asks !== null || this.needsFailed.has("asks")) && (this.confirmations !== null || this.needsFailed.has("confirmations")) && (this.snoozesRead || this.needsFailed.has("snoozes"));
+  }
+
+  private needsReadFailed(kind: "asks" | "confirmations" | "snoozes") {
+    this.needsFailed.add(kind);
+    this.changed();
   }
 
   isSnoozed(key: string): boolean {
@@ -573,7 +584,7 @@ export class Store {
       this.armSnoozeTimer();
       this.changed();
     } catch {
-      return;
+      if (this.snoozeRequests.isCurrent(ticket)) this.needsReadFailed("snoozes");
     }
   }
 
@@ -649,11 +660,12 @@ export class Store {
     const ticket = this.confirmationRequests.begin();
     try {
       const list = await fetchConfirmations();
-      if (list === null || !this.confirmationRequests.accept(ticket, list.asOfSeq)) return;
+      if (list === null) return this.needsReadFailed("confirmations");
+      if (!this.confirmationRequests.accept(ticket, list.asOfSeq)) return;
       this.confirmations = list;
       this.changed();
     } catch {
-      return;
+      if (this.confirmationRequests.isCurrent(ticket)) this.needsReadFailed("confirmations");
     }
   }
 

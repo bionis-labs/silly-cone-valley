@@ -5,6 +5,10 @@ import { afterEach, beforeEach, test } from "node:test";
 import { QUEUE_GOING, QUEUE_TEXT } from "../floorqueue.ts";
 import { FIGURE_HEIGHT, fitCamera, layoutOf, planOf, project } from "../floorscene.ts";
 import { showPack } from "../pack.ts";
+import { parseAskList } from "../askmodel.ts";
+import { parseConfirmationList } from "../confirmmodel.ts";
+import { crosses } from "../floorqueue.ts";
+import { HIDDEN_SNAP } from "../floorwalker.ts";
 import { Store } from "../store.ts";
 import { approval, boardOf, deskOf, goal, run, task, team } from "../testing/floorkit.ts";
 import { testStage } from "../testing/stageenv.ts";
@@ -26,7 +30,10 @@ afterEach(() => {
 const WALL = Date.parse("2026-12-04T12:00:00Z");
 
 type Asking = [personaId: string, age: number];
-type Options = { reduced?: boolean; motion?: "system" | "reduced"; visible?: boolean };
+type Options = { reduced?: boolean; motion?: "system" | "reduced"; visible?: boolean; unread?: boolean; width?: number; height?: number };
+
+const emptyList = { as_of_seq: 1, open: [], past_deadline: [], recent: [] };
+const questionWire = (personaId: string, age: number) => ({ id: "q1", kind: "question", persona_id: personaId, run_id: "r9", asked_in: "task", asked_at: new Date(WALL - age).toISOString(), blocking: true, state: "open", body: { questions: [{ header: "H", question: "Which one?", multi_select: false, recommended: [], options: [{ label: "A", description: "", preview: "" }] }] } });
 
 const runsOf = (asking: Asking[]) => [
   run("r9", "gwart", { state: "ended" }),
@@ -35,19 +42,25 @@ const runsOf = (asking: Asking[]) => [
 
 function open(asking: Asking[], options: Options = {}) {
   fake.activeElement = null;
-  const t = testStage(fake, { reduced: options.reduced ?? false, narrow: false, visible: options.visible ?? true, width: 1000, height: 760, time: 1000, wall: WALL }, { floorView: "map", motion: options.motion ?? "system" });
+  const t = testStage(fake, { reduced: options.reduced ?? false, narrow: false, visible: options.visible ?? true, width: options.width ?? 1000, height: options.height ?? 760, time: 1000, wall: WALL }, { floorView: "map", motion: options.motion ?? "system" });
   const store = new Store();
   store.now = () => t.state.wall;
   store.effectEnv = { wall: () => t.state.wall };
   store.setPersonas(roster);
   store.setCapabilities(["persona.set_desk", "persona.swap_desks"]);
+  const read = (asks: unknown[] = []) => {
+    store.asks = parseAskList({ ...emptyList, open: asks });
+    store.confirmations = parseConfirmationList(emptyList);
+    store.snoozesRead = true;
+  };
+  if (!options.unread) read();
   const answer = (now: Asking[]) => {
     store.load({ ...deskOf(runsOf(now)), as_of_seq: 1 }, null, { board: boardOf([task("t1", { persona_id: "gwart", goal_id: "g1" })]), usage: {} as never, goals: [goal("g1", {})] });
     t.flush();
   };
   answer(asking);
   const host = new TestElement("section", fake);
-  mountFloor(host as unknown as HTMLElement, store, t.env);
+  const leave = mountFloor(host as unknown as HTMLElement, store, t.env);
   t.flush();
   const elapse = (ms: number, slice = 50) => {
     for (let spent = 0; spent < ms - 1e-6; spent += slice) {
@@ -60,7 +73,7 @@ function open(asking: Asking[], options: Options = {}) {
   const at = (id: string): string => tag(id).style.transform;
   const label = (id: string): string => tag(id).getAttribute("aria-label")!;
   const says = (id: string, words: string) => label(id).includes(words);
-  return { t, store, host, elapse, tag, at, label, says, answer };
+  return { t, store, host, elapse, tag, at, label, says, answer, read, leave };
 }
 
 const WALKED = 15_000;
@@ -101,6 +114,11 @@ test("the popup says walking and then waiting, and a click on the figure in line
   const h = open([["dinesh", MINUTE - 1000]]);
   h.elapse(1200);
   const popup = () => h.host.find("p").map((node) => node.textContent);
+  h.tag("dinesh").fire("click", { detail: 1 });
+  h.t.flush();
+  assert.ok(popup().includes(QUEUE_GOING), popup().join("|"));
+  h.tag("dinesh").fire("click", { detail: 1 });
+  h.t.flush();
   h.elapse(WALKED);
   const plan = planOf(showPack);
   const [x, y] = project(layoutOf(plan, 1000, 760, fitCamera(plan)), ...showPack.queue[0].place, FIGURE_HEIGHT / 2);
@@ -188,4 +206,173 @@ test("a line where nobody moves asks for no frames and no timer, and someone sti
   h.elapse(2000);
   assert.equal(h.t.frames.length, 0);
   assert.equal(h.t.timers.length, 0);
+});
+
+const five: Asking[] = [["dinesh", 140_000], ["carla", 130_000], ["gabe", 120_000], ["monica", 110_000], ["jared", 100_000]];
+const spot = (h: ReturnType<typeof open>, id: string) => h.at(id).match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+const inDoor = (h: ReturnType<typeof open>, id: string) => h.label(id).includes("door");
+
+test("an old question that is read after the desk is placed at the door without walking", () => {
+  const h = open([], { unread: true });
+  h.answer([]);
+  assert.equal(inDoor(h, "dinesh"), false);
+  h.read([questionWire("dinesh", 120_000)]);
+  h.answer([]);
+  assert.equal(h.says("dinesh", QUEUE_TEXT), true, h.label("dinesh"));
+  const first = h.at("dinesh");
+  h.elapse(2000);
+  assert.equal(h.at("dinesh"), first);
+});
+
+test("a permission that a later read says is snoozed is never put in line", () => {
+  const home = desk();
+  const h = open([["dinesh", 120_000]], { unread: true });
+  assert.equal(inDoor(h, "dinesh"), false);
+  assert.equal(h.at("dinesh"), home.get("dinesh"));
+  h.store.snoozes = new Map([["approval:a-dinesh", new Date(WALL + 3_600_000).toISOString()]]);
+  h.read();
+  h.answer([["dinesh", 120_000]]);
+  h.elapse(WALKED);
+  assert.equal(inDoor(h, "dinesh"), false, h.label("dinesh"));
+});
+
+test("the line still forms when the reads of asks, confirmations and snoozes fail", async (context) => {
+  const real = globalThis.fetch;
+  context.after(() => void (globalThis.fetch = real));
+  globalThis.fetch = () => Promise.reject(new Error("offline"));
+  const h = open([["dinesh", 120_000]], { unread: true });
+  assert.equal(inDoor(h, "dinesh"), false);
+  await h.store.refreshAsks();
+  await h.store.refreshConfirmations();
+  assert.equal(inDoor(h, "dinesh"), false);
+  await h.store.refreshSnoozes();
+  h.t.flush();
+  assert.equal(h.says("dinesh", QUEUE_TEXT), true, h.label("dinesh"));
+});
+
+test("an answer the app cannot read also lets the line form", async (context) => {
+  const real = globalThis.fetch;
+  context.after(() => void (globalThis.fetch = real));
+  globalThis.fetch = () => Promise.resolve(new Response("{}", { status: 200 }));
+  const h = open([["dinesh", 120_000]], { unread: true });
+  h.store.snoozesRead = true;
+  await h.store.refreshAsks();
+  await h.store.refreshConfirmations();
+  h.t.flush();
+  assert.equal(h.says("dinesh", QUEUE_TEXT), true, h.label("dinesh"));
+});
+
+test("Motion turned on after a long hidden page sends people walking", () => {
+  const home = desk();
+  const h = open([["dinesh", 120_000]], { motion: "reduced" });
+  h.t.state.visible = false;
+  h.t.changed();
+  h.t.state.time = (h.t.state.time ?? 0) + HIDDEN_SNAP * 1000 + 4000;
+  h.t.state.visible = true;
+  h.t.changed();
+  h.t.flush();
+  assert.equal(h.at("dinesh"), home.get("dinesh"));
+  h.host.find("button").find((node) => node.className.split(" ").includes("floor-motion"))!.fire("click");
+  h.t.flush();
+  assert.equal(h.says("dinesh", QUEUE_GOING), true, h.label("dinesh"));
+});
+
+test("a need answered while its person walks turns them round and sends them home", () => {
+  const rested = open([]).at("dinesh");
+  const h = open([["dinesh", MINUTE - 1000]]);
+  h.elapse(4000);
+  assert.equal(h.says("dinesh", QUEUE_GOING), true);
+  h.answer([]);
+  assert.equal(inDoor(h, "dinesh"), false);
+  assert.notEqual(h.at("dinesh"), rested, "still on the way back, not teleported");
+  h.elapse(WALKED);
+  assert.equal(h.at("dinesh"), rested);
+});
+
+test("a person lifted while walking to the door leaves the line and walks there again once put down", () => {
+  const h = open([["dinesh", MINUTE - 1000]]);
+  h.elapse(4000);
+  const [x, y] = spot(h, "dinesh");
+  const stage = h.host.find("div").find((node) => node.className === "floor-stage")!;
+  const event = (clientX: number, clientY: number) => ({ clientX, clientY, pointerId: 1, pointerType: "mouse", button: 0 });
+  h.tag("dinesh").fire("pointerdown", event(x, y));
+  stage.fire("pointermove", event(x + 40, y + 40));
+  h.t.flush();
+  assert.equal(inDoor(h, "dinesh"), false, h.label("dinesh"));
+  stage.fire("pointerup", event(x + 40, y + 40));
+  h.elapse(WALKED);
+  assert.equal(h.says("dinesh", QUEUE_TEXT), true, h.label("dinesh"));
+});
+
+test("an older need takes the place of the newest of five", () => {
+  const h = open(five);
+  assert.equal(h.says("jared", QUEUE_TEXT), true);
+  h.answer([...five, ["richard", 300_000]]);
+  h.elapse(WALKED);
+  assert.equal(h.says("richard", QUEUE_TEXT), true, h.label("richard"));
+  assert.equal(inDoor(h, "jared"), false, h.label("jared"));
+});
+
+test("people already in line stay there while a fire drill runs", () => {
+  const h = open([["dinesh", 120_000]]);
+  const where = h.at("dinesh");
+  h.store.ingest({ seq: 900, type: "run.breaker_tripped", v: 1, at: new Date(WALL).toISOString(), data: { run_id: "r9", breaker: "forbidden", action: "freeze", tool: "Read", count: 3, detail: "d", enforced: true } } as never);
+  h.elapse(10_000);
+  assert.ok(h.t.spoken.some((said) => said.includes("drill")), h.t.spoken.join("|"));
+  assert.equal(h.at("dinesh"), where);
+  assert.equal(h.says("dinesh", QUEUE_TEXT), true);
+});
+
+test("a floor that is left and opened again has the line already standing", () => {
+  const h = open([["dinesh", 120_000]]);
+  const where = h.at("dinesh");
+  h.leave();
+  const host = new TestElement("section", fake);
+  mountFloor(host as unknown as HTMLElement, h.store, h.t.env);
+  h.t.flush();
+  const again = host.find("button").find((node) => node.id === "tag-dinesh")!;
+  assert.equal(again.getAttribute("aria-label")!.includes(QUEUE_TEXT), true);
+  assert.equal(again.style.transform, where);
+});
+
+test("the monitor of someone in line zooms to where they stand", () => {
+  const h = open([["dinesh", 120_000]]);
+  h.tag("dinesh").fire("click", { detail: 1 });
+  h.t.flush();
+  h.host.find("button").find((node) => node.getAttribute("data-label") === "Open Dinesh's monitor")!.fire("click");
+  h.t.flush();
+  assert.equal(h.tag("dinesh").getAttribute("data-off"), "false");
+});
+
+const tagBox = (h: ReturnType<typeof open>, node: TestElement) => {
+  const [x, y] = node.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+  const [width, height] = [node.offsetWidth, node.offsetHeight];
+  return { x: x - width / 2, y: y - height, w: width, h: height };
+};
+const touch = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+
+test("at every turn the tags in line cover nobody's tag or each other and no pointer line runs into one", () => {
+  for (const [width, height] of [[1185, 720], [1826, 1080]]) {
+    const h = open(five, { width, height });
+    for (let turn = 0; turn < 4; turn++) {
+      const shown = h.host.find("button").filter((node) => node.id.startsWith("tag-") && node.getAttribute("data-level") !== null && node.getAttribute("data-off") === "false");
+      const queued = shown.filter((node) => node.getAttribute("data-door") !== null);
+      assert.equal(queued.length, 5, `${width} turn ${turn}`);
+      for (const node of queued) {
+        const mine = tagBox(h, node);
+        for (const other of shown) if (other !== node) assert.equal(touch(mine, tagBox(h, other)), false, `${width} turn ${turn}: ${node.id} on ${other.id}`);
+        const cue = node.querySelector(".tag-lead")!;
+        const length = Number.parseFloat(cue.style.width);
+        if (length === 0) continue;
+        const [dx, dy, turned] = cue.style.transform.match(/-?[\d.]+/g)!.map(Number);
+        const from: [number, number] = [mine.x + mine.w / 2 + dx, mine.y + mine.h + dy];
+        const to: [number, number] = [from[0] + length * Math.cos(turned), from[1] + length * Math.sin(turned)];
+        for (const other of queued) if (other !== node) assert.equal(crosses({ from, to }, tagBox(h, other)), false, `${width} turn ${turn}: ${node.id} line into ${other.id}`);
+      }
+      const region = h.host.find("section").find((node) => node.className.split(" ").includes("floor-region"))!;
+      region.fire("keydown", { key: "e", ctrlKey: false, metaKey: false, altKey: false, target: fake.activeElement });
+      h.t.flush();
+    }
+    assert.equal(h.t.spoken.filter((said) => said.startsWith("Floor turned")).length, 4, h.t.spoken.join("|"));
+  }
 });

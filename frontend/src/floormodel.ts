@@ -44,7 +44,7 @@ export type DoneMark = { taskId: string; at: number; cause: DoneCause };
 
 export const DONE_MS = 60_000;
 export type Desk = { personaId: string; name: string; role: string; look: Look; title: string; props: PropId[]; room: RoomId | null; at: [number, number] | null; seat: PackDesk | null; atWarRoom: boolean; state: DeskState; activity: LinePart[]; tool: LinePart[]; doingNow: string; progress: Progress | null; needs: Need[]; warRooms: RoomRef[]; runId: string | null; workingSince: number | null; waitsOnly: boolean };
-export type FloorView = { desks: Desk[]; free: [number, number][]; you: Need[]; waiting: number; wall: WallView; usage: UsageStack; effects: readonly EffectMark[]; ownerLook?: Look; outside?: Outside };
+export type FloorView = { desks: Desk[]; free: [number, number][]; you: Need[]; waiting: number; wall: WallView; usage: UsageStack; effects: readonly EffectMark[]; ownerLook?: Look; outside?: Outside; needsReady: boolean };
 export type FloorInput = {
   roster: Persona[];
   runs: Run[];
@@ -70,6 +70,7 @@ export type FloorInput = {
   outside?: Outside | null;
   asks?: Ask[];
   confirmations?: Confirmation[];
+  needsReady?: boolean;
   progress?: ProgressFacts;
   ownerLook?: Look | null;
   seen?: ReadonlyMap<string, number>;
@@ -343,6 +344,7 @@ export function floorOf(input: FloorInput): FloorView {
     effects: input.effects ?? [],
     ...(input.ownerLook ? { ownerLook: input.ownerLook } : {}),
     ...(input.outside ? { outside: input.outside } : {}),
+    needsReady: input.needsReady ?? true,
     waiting: (input.asks ?? []).length + standalone(input.confirmations ?? []).length + unconfirmedCards(input.cards, input.confirmations ?? []).length + input.tasksWaiting.length + input.goalsWaiting.length + (input.hiresWaiting ?? []).length + (input.roomsWaiting ?? roomsNeedingYou(input.rooms)).length + (input.blockedRuntimes ?? []).length + input.suggestionsWaiting.length + input.notesWaiting.length + (input.redPulls ?? []).length,
   };
 }
