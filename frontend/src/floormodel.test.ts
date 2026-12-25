@@ -6,11 +6,8 @@ import type { Board, Desk as Snapshot, GoalList, Persona } from "./api.ts";
 import { clockTime } from "./format.ts";
 import { byAttention, deskHref, deskLine, deskName, deskParts, describeFloor, floorOf, floorSignature, stateWord, waitingText, type Desk, type FloorView } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
-import { parseAskList, type AskList } from "./askmodel.ts";
-import { parseConfirmation, type Confirmation } from "./confirmmodel.ts";
-import { confirmationWire } from "./testing/confirmkit.ts";
 import { Store } from "./store.ts";
-import { approval, boardOf, deskOf, goal, inputOf, noLane, run, task, team, type World, everySeat, spareSeats, note, room } from "./testing/floorkit.ts";
+import { approval, boardOf, deskOf, goal, inputOf, noLane, run, task, team, type World, everySeat, spareSeats, note } from "./testing/floorkit.ts";
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 
@@ -568,7 +565,7 @@ test("a suggested goal is a need of the host's desk, shown with its own words", 
   const view = floor({ suggestions: [{ id: "s1", brief: "Add a logo\nand more", at: null }] });
   const erlich = deskOfPersona(view, "erlich");
 
-  assert.deepEqual(erlich.needs, [{ key: "suggestion:s1", text: "Suggests a goal", href: "#/inbox", source: "app", about: "Add a logo", reason: "Decision", since: Date.parse("2026-11-27T12:00:00Z") }]);
+  assert.deepEqual(erlich.needs, [{ key: "suggestion:s1", text: "Suggests a goal", href: "#/inbox", source: "app", about: "Add a logo" }]);
   assert.equal(erlich.state.kind, "needs_you");
   assert.deepEqual(view.you, []);
   assert.equal(view.waiting, 1);
@@ -577,101 +574,8 @@ test("a suggested goal is a need of the host's desk, shown with its own words", 
 test("a waiting note sits on the owner's own figure and leaves its author's desk as it was", () => {
   const view = floor({ notes: [note("n1", "dinesh", { title: "Deploys on Friday" })] });
 
-  assert.deepEqual(view.you, [{ key: "note:n1", text: "A note waits for you to accept", href: "#/inbox", source: "app", about: "Deploys on Friday", reason: "Decision", since: Date.parse("2026-12-01T12:00:00Z") }]);
+  assert.deepEqual(view.you, [{ key: "note:n1", text: "A note waits for you to accept", href: "#/inbox", source: "app", about: "Deploys on Friday" }]);
   assert.equal(deskOfPersona(view, "dinesh").state.kind, "idle");
   assert.deepEqual(deskOfPersona(view, "dinesh").needs, []);
   assert.equal(view.waiting, 1);
-});
-
-const asksWire = parseAskList(JSON.parse(readFileSync(new URL("./testdata/asks_wire.json", import.meta.url), "utf8"))) as AskList;
-const askOf = (id: string) => asksWire.open.find((candidate) => candidate.id === id)!;
-const confirmationOf = (extra: Parameters<typeof confirmationWire>[0]) => parseConfirmation(confirmationWire(extra)) as Confirmation;
-
-test("every kind of need carries the reason it waits", () => {
-  const input = inputOf({
-    roster,
-    runs: [run("r1", "dinesh", { approvals: [approval("a1")] })],
-    tasks: [task("t1", { persona_id: "carla", state: "active", attention: "blocked" }), task("t9", { goal_id: "cancelled" })],
-    goals: [
-      goal("plan", { state: "proposed" }),
-      goal("ship", { state: "ready_to_ship" }),
-      goal("failed", { problem: "no plan" }),
-      goal("answered", { answered: true }),
-      goal("amended", { state: "ready_to_ship", amendment: { reason: "r", brief: "", added: [], dropped: [] } }),
-      goal("cancelled", { state: "cancelled", tasks: [{ task_id: "t9", key: "k", title: "t", state: "ready", persona_id: "", kind: "code", attempts: 0, attention: "" }] }),
-    ],
-    hires: [{ role: "builder", reason: "1 task is waiting for a builder.", tasks: [], candidates: [] }],
-    rooms: [room("rm1", { state: "escalated" })],
-    suggestions: [{ id: "s1", brief: "Add a logo", at: null }],
-    notes: [note("n1", "dinesh")],
-  });
-  const view = floorOf({
-    ...input,
-    asks: [askOf("ask-db"), askOf("ask-plan")],
-    confirmations: [confirmationOf({ id: "c1", command: "approval.decide", approval_id: "a9", persona_id: "dinesh" }), confirmationOf({ id: "c2", command: "git.push", persona_id: "dinesh" })],
-    redPulls: [{ address: "o/r#1", repo: "o/r", number: 1, title: "t", tries: 0, reason: "host_off" }],
-  });
-  const needs = [...view.desks.flatMap((desk) => desk.needs), ...view.you];
-
-  assert.deepEqual(Object.fromEntries(needs.map((need) => [need.key, need.reason])), {
-    "card:a1": "Permission",
-    "confirmation:c1": "Permission",
-    "confirmation:c2": "Decision",
-    "ask:ask-db": "Question",
-    "ask:ask-plan": "Plan",
-    "task:t1": "Stuck",
-    "goal:plan:plan": "Plan",
-    "goal:ship:ship": "Push",
-    "goal:failed:plan_failed": "Stuck",
-    "goal:answered:answered": "Decision",
-    "goal:amended:amendment": "Decision",
-    "goal:cancelled:cancel_open": "Decision",
-    "hire:builder": "Hire",
-    "room:rm1": "Decision",
-    "suggestion:s1": "Decision",
-    "note:n1": "Decision",
-    "pull:o/r#1": "Decision",
-  });
-});
-
-test("a need with a time on the wire is as old as that time", () => {
-  const view = floorOf({
-    ...inputOf({ roster, runs: [run("r1", "dinesh", { approvals: [approval("a1", { opened_at: "2026-11-27T11:00:00Z" })] })] }),
-    asks: [askOf("ask-db")],
-    confirmations: [confirmationOf({ id: "c2", command: "git.push", persona_id: "dinesh", requested_at: "2026-11-27T11:30:00Z" })],
-    seen: new Map([["card:a1", 5]]),
-  });
-
-  assert.deepEqual(Object.fromEntries(view.desks.flatMap((desk) => desk.needs).map((need) => [need.key, need.since])), {
-    "card:a1": Date.parse("2026-11-27T11:00:00Z"),
-    "confirmation:c2": Date.parse("2026-11-27T11:30:00Z"),
-    "ask:ask-db": Date.parse(askOf("ask-db").askedAt),
-  });
-});
-
-test("a suggestion, a note and a task waiting for approval are as old as their time on the wire", () => {
-  const before = "2026-11-27T09:00:00Z";
-  const view = floor({
-    tasks: [task("t1", { persona_id: "carla", state: "verified", attention: "approve", state_since: before }), task("t2", { persona_id: "gabe", state: "active", attention: "blocked", state_since: before })],
-    suggestions: [{ id: "s1", brief: "Add a logo", at: before }],
-    notes: [note("n1", "dinesh", { proposed_at: before })],
-  });
-  const since = Object.fromEntries([...view.desks.flatMap((desk) => desk.needs), ...view.you].map((need) => [need.key, need.since]));
-
-  assert.deepEqual(since, { "task:t1": Date.parse(before), "task:t2": Date.parse("2026-11-27T12:00:00Z"), "suggestion:s1": Date.parse(before), "note:n1": Date.parse(before) });
-});
-
-test("a person only waits when none of their runs is busy with a turn", () => {
-  const waitsOnly = (runs: ReturnType<typeof run>[], asks = [] as ReturnType<typeof askOf>[]) => deskOfPersona(floorOf({ ...inputOf({ roster, runs, tasks: [task("t1", { persona_id: "dinesh", state: "active", attention: "blocked" })] }), asks }), "dinesh").waitsOnly;
-  const asking = (blocking: boolean) => [{ ...askOf("ask-db"), runId: "r1", blocking }];
-
-  assert.equal(waitsOnly([]), true);
-  assert.equal(waitsOnly([run("r1", "dinesh")]), false);
-  assert.equal(waitsOnly([run("r1", "dinesh", { turn_running: false })]), true);
-  assert.equal(waitsOnly([run("r1", "dinesh", { waiting: true })]), true);
-  assert.equal(waitsOnly([run("r1", "dinesh", { approvals: [approval("a1")] })]), true);
-  assert.equal(waitsOnly([run("r1", "dinesh")], asking(true)), true);
-  assert.equal(waitsOnly([run("r1", "dinesh")], asking(false)), false);
-  assert.equal(waitsOnly([run("r1", "dinesh", { waiting: true }), run("r2", "dinesh")]), false);
-  assert.equal(waitsOnly([run("r2", "carla")]), true);
 });

@@ -210,11 +210,10 @@ test("the spot comes from the generator: another draw, another spot, and the sta
 });
 
 test("the moment their state is anything but idle they head back to the desk, and an asked-for card does the same", () => {
-  const changes: ((wall: number) => Partial<World>)[] = [() => ({ runs: [run("r1", "dinesh", { turn_running: true })] }), (wall) => ({ runs: [run("r2", "dinesh", { approvals: [approval("a1", { opened_at: new Date(wall).toISOString() })] })] }), () => ({ rooms: [room("r1")] })];
-  for (const changeAt of changes) {
+  const changes: Partial<World>[] = [{ runs: [run("r1", "dinesh", { turn_running: true })] }, { runs: [run("r2", "dinesh", { approvals: [approval("a1")] })] }, { rooms: [room("r1")] }];
+  for (const change of changes) {
     const h = open();
     onBreak(h);
-    const change = changeAt(h.t.state.wall);
     h.set(change);
     assert.match(line(h.host) ?? "", change.rooms === undefined ? /^Walking to their desk$/ : /^Walking to the Fishbowl$/);
     h.elapse(12);

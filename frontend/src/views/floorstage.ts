@@ -9,7 +9,6 @@ import { NoContextError, type MakeCanvas } from "../floorpaint.ts";
 import type { FloorView, StateKind } from "../floormodel.ts";
 import { animating, arrivalsOf, cameraAt, frameKey, glideMix, glowAt, kindsOf, loopWanted, MAX_GLOWS, motionOn, PAN_MS, walkText, type Arrival } from "../floormotion.ts";
 import { officeOf } from "../flooroffice.ts";
-import { doorWords, lineOf, lineSpots, nextDue, queueTargets, QUEUE_GOING, QUEUE_TEXT, type Doorway, type Lead, type Point, type Size, type Spot } from "../floorqueue.ts";
 import { choiceOf, type PetChoice } from "../petmodel.ts";
 import { createPetRun } from "./floorpetrun.ts";
 import { pathFinder, type PathFinder } from "../floorpath.ts";
@@ -31,7 +30,7 @@ import { createCursor, type HandArt } from "./floorcursor.ts";
 import { loadHands } from "./pagehand.ts";
 import { createDrag, type DragHost } from "./floordrag.ts";
 import { edgeId, groupLabel, nearestId, roomStep, selectionOf, type Command } from "../floornav.ts";
-import { boxOf, clampTag, figureFoot, FIGURE_HEIGHT, fitCamera, footOf, inCircle, isAttention, layoutOf, lodOf, highAt, planOf, project, rectOf, roomAt, roomTagsOf, sceneOf, sceneSignature, shownThing, tagLevel, tagRaise, tagsOf, thingsOf, petFoot, petHeight, withBall, withCarried, withPet, withWalkers, ZOOMED, type Area, type Camera, type Carried, type Layout, type Scene, type Tag, type Thing, type ThingId } from "../floorscene.ts";
+import { boxOf, clampTag, figureFoot, FIGURE_HEIGHT, fitCamera, footOf, inCircle, isAttention, layoutOf, lodOf, planOf, project, rectOf, roomAt, roomTagsOf, sceneOf, sceneSignature, shownThing, tagsOf, thingsOf, petFoot, petHeight, withBall, withCarried, withPet, withWalkers, ZOOMED, type Area, type Camera, type Carried, type Layout, type Scene, type Tag, type Thing, type ThingId } from "../floorscene.ts";
 import { TICK_MS } from "../floorpose.ts";
 import { admit as admitEffects, effectText, KEEP_MS, nothing, NOTE_MS, remainingMs, showAt, showing, showKey, type EffectMark, type Show } from "../floorcelebrate.ts";
 import { confettiOf, type Piece } from "../floorconfetti.ts";
@@ -68,7 +67,6 @@ export type StageEnv = {
   alt?: (changed: (held: boolean) => void) => () => void;
   canvas: MakeCanvas;
   drawn: (ms: number) => void;
-  laid: (ms: number) => void;
   open: (href: string) => void;
   speak: (text: string) => void;
   later: (ms: number, run: () => void) => () => void;
@@ -149,11 +147,6 @@ const HINT_MS = 1600;
 const LANDING_REACH = 2;
 const MIN_TARGET = 28;
 const TAG_ROOM = 30;
-const DOOR_GAP = 3;
-const DESK_DOT = { w: 24, h: 24 };
-const DESK_CARD = { w: 216, h: 60 };
-const HIRE_BADGE = { w: 26, h: 26 };
-const CONE_COUNT = { w: 28, h: 22 };
 
 export const clientSize = (stage: { clientWidth: number; clientHeight: number }) => ({ width: stage.clientWidth, height: stage.clientHeight });
 
@@ -206,7 +199,6 @@ export function browserEnv(prefs: PrefStore = sitePrefs): StageEnv {
       return canvas;
     },
     drawn: (ms) => void performance.measure("floor.draw", { start: performance.now() - ms, duration: ms }),
-    laid: (ms) => void performance.measure("floor.labels", { start: performance.now() - ms, duration: ms }),
     open: (href) => void (window.location.hash = href),
     speak: announce,
     later: (ms, run) => {
@@ -363,12 +355,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   let drill: Drill | null = null;
   let cancelDrill: (() => void) | null = null;
   let wakeAt: number | null = null;
-  let inLine: readonly string[] = [];
-  let arriving = true;
-  const restSizes = new WeakMap<HTMLElement, { text: string; size: Size }>();
-  let lineLayout: { key: string; spots: Spot[] } = { key: "", spots: [] };
-  let cancelDue: (() => void) | null = null;
-  let dueAt: number | null = null;
   let cancelSky: (() => void) | null = null;
   let skyAt: number | null = null;
   let restSig = "";
@@ -449,7 +435,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return [
       h("span", { class: "tag-dot" }, glyph(pack.glyphs[tag.state])),
       h("span", { class: "tag-txt" }, h("span", { class: "tag-row" }, h("span", { class: "tag-name" }, bdi(tag.name)), h("span", { class: "tag-state" }, tag.word)), h("span", { class: "tag-line" }, ...tag.parts.map(partNode)), h("span", { class: "tag-doing", id: `doing-${tag.personaId}` }, ...tag.activity.map(partNode))),
-      h("span", { class: "tag-lead", "aria-hidden": "true" }),
     ];
   }
 
@@ -692,11 +677,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function settleTags(tags: Tag[], layout: Layout) {
-    const door = doorNow();
-    for (const [key, node] of tagNodes) {
-      if (door.has(key.slice("tag-".length))) node.setAttribute("data-door", "");
-      else node.removeAttribute("data-door");
-    }
     const lifted = new Set(carriedList.map((entry) => entry.personaId));
     const placed = tags.flatMap((tag) => {
       const node = tagNodes.get(`tag-${tag.personaId}`);
@@ -707,86 +687,9 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       node.setAttribute("data-level", level);
       node.setAttribute("data-off", String(off));
     }
-    const spots = new Map(placed.map(({ node, at, free }) => [node, free ? at : clampTag(at, { width: node.offsetWidth, height: node.offsetHeight }, layout)]));
-    stackDoor(tags, spots, layout);
-    for (const [node, spot] of spots) place(node, spot.x, spot.y, centred);
-  }
-
-  function restSize(node: HTMLElement, tag: Tag): Size {
-    const text = `${tag.name}\u0000${tag.word}\u0000${tag.level}`;
-    const known = restSizes.get(node);
-    if (known?.text === text) return known.size;
-    node.setAttribute("data-measure", "");
-    const size = { w: node.offsetWidth, h: node.offsetHeight };
-    node.removeAttribute("data-measure");
-    restSizes.set(node, { text, size });
-    return size;
-  }
-
-  function doorwayOf(layout: Layout, line: readonly string[]): Doorway {
-    const headAt = (x: number, y: number): Point => project(layout, x, y, FIGURE_HEIGHT);
-    const thingArea = (id: ThingId): Area => {
-      const { thing } = things.find((entry) => entry.thing.id === id)!;
-      return padded(boxOf(layout, thing.foot, thing.low, thing.high));
-    };
-    const cone = thingArea("cone");
-    const you = thingArea("you");
-    const desks = (view?.desks ?? []).flatMap((desk) => {
-      const own = desk.seat?.at ?? desk.at;
-      if (own === null || line.includes(desk.personaId)) return [];
-      const head = headAt(own[0] + 1, own[1] - 0.5);
-      const level = tagLevel(lodOf(layout.scale), desk.state.kind);
-      const node = tagNodes.get(`tag-${desk.personaId}`);
-      const { w, h } = level === "card" ? DESK_CARD : level === "dot" || node === undefined ? DESK_DOT : { w: node.offsetWidth, h: node.offsetHeight };
-      return [{ head, tag: { x: head[0] - w / 2, y: head[1] - tagRaise(desk.state.kind, level, Number(highAt(pack, own))) - h, w, h } }];
-    });
-    const hireAreas = hiringNeeded
-      ? [...hireNodes.values()].map(({ desk }) => {
-          const [x, y] = project(layout, desk.at[0] + 1, desk.at[1] + 0.5, 9);
-          return { x: x - HIRE_BADGE.w / 2, y: y - HIRE_BADGE.h / 2, ...HIRE_BADGE };
-        })
-      : [];
-    return {
-      scale: layout.scale,
-      line: line.map((_, i) => headAt(...pack.queue[i].place)),
-      desks: desks.map((desk) => desk.head),
-      tags: [...desks.map((desk) => desk.tag), ...hireAreas],
-      count: { x: cone.x + cone.w - CONE_COUNT.w, y: cone.y, ...CONE_COUNT },
-      cone,
-      owner: { x: you.x - 1.5 * layout.scale, y: you.y - layout.scale, w: you.w + 3 * layout.scale, h: you.h + layout.scale },
-    };
-  }
-
-  function stackDoor(tags: readonly Tag[], spots: Map<HTMLElement, { x: number; y: number }>, layout: Layout) {
-    const standing = standersNow();
-    const ids = [...doorNow().keys()];
-    const line = ids.flatMap((id) => {
-      const node = tagNodes.get(`tag-${id}`);
-      const tag = tags.find((candidate) => candidate.personaId === id);
-      return node === undefined || tag === undefined ? [] : [{ id, node, size: restSize(node, tag) }];
-    });
-    const leads = new Map<HTMLElement, Lead>();
-    if (line.length > 0) {
-      const doorway = doorwayOf(layout, line.map(({ id }) => id));
-      const sizes = line.map(({ size }) => size);
-      const key = JSON.stringify([sizes, doorway]);
-      if (lineLayout.key !== key) {
-        const started = env.clock();
-        lineLayout = { key, spots: lineSpots(doorway, sizes, layout, DOOR_GAP) };
-        env.laid(env.clock() - started);
-      }
-      for (const [i, { id, node, size }] of line.entries()) {
-        if (!standing.has(id) || !spots.has(node)) continue;
-        const { left, top, lead } = lineLayout.spots[i];
-        spots.set(node, { x: left + size.w / 2, y: top + size.h });
-        if (lead !== null) leads.set(node, lead);
-      }
-    }
-    for (const node of tagNodes.values()) {
-      const lead = leads.get(node);
-      const cue = node.querySelector<HTMLElement>(".tag-lead")!;
-      cue.style.width = `${(lead?.length ?? 0).toFixed(1)}px`;
-      cue.style.transform = `translate(${(lead?.dx ?? 0).toFixed(1)}px, ${(lead?.dy ?? 0).toFixed(1)}px) rotate(${(lead?.turn ?? 0).toFixed(3)}rad)`;
+    for (const { node, at, free } of placed) {
+      const spot = free ? at : clampTag(at, { width: node.offsetWidth, height: node.offsetHeight }, layout);
+      place(node, spot.x, spot.y, centred);
     }
   }
 
@@ -881,16 +784,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return out;
   }
 
-  function standersNow(): Map<string, Walking> {
-    const out = new Map<string, Walking>();
-    for (const [id, { walk, goal, pos, facing, heading }] of walkState.figures)
-      if (walk === null && !goal.seated && homes.has(id) && !trips.has(id)) out.set(id, { pos, facing, heading, pose: "still", from: pos, progress: 1 });
-    return out;
-  }
-
-  const shownAt = (at: number): ReadonlyMap<string, Walking> => new Map([...standersNow(), ...walkMap, ...(restSig === "" ? [] : restsAt(at))]);
-
-  const doorNow = () => (view === null ? new Map<string, string>() : doorWords(view, inLine));
+  const shownAt = (at: number): ReadonlyMap<string, Walking> => (restSig === "" ? walkMap : new Map([...walkMap, ...restsAt(at)]));
 
   const fxShow = (): Show => (visible && env.visible() && moving() ? showAt(held, env.wall()) : nothing);
 
@@ -909,7 +803,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function keyOf(layout: Layout, theme: Theme, dpr: number): string {
-    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick, standersNow()) : -1, walkMap.size === 0 ? 0 : walkRev, [...standersNow()].map(([id, stander]) => [id, stander.pos, stander.facing]), moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos])), ringed]);
+    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick) : -1, walkMap.size === 0 ? 0 : walkRev, moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos])), ringed]);
   }
 
   function shownNow(): Layout | null {
@@ -964,11 +858,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     element.dataset.lod = lod;
     element.dataset.zoomed = String(camera.k > ZOOMED);
     const began = camera;
-    const door = doorNow();
-    latest = tagsOf(pack, view, layout, selected, live, tagWalkers(), focusedId()).map((tag) => {
-      const reason = door.get(tag.personaId);
-      return reason === undefined ? tag : { ...tag, word: reason, level: tag.level === "dot" ? "pill" : tag.level, label: `${tag.label} ${destinations.get(tag.personaId) ?? QUEUE_TEXT}: ${reason}.` };
-    });
+    latest = tagsOf(pack, view, layout, selected, live, tagWalkers(), focusedId());
     syncTags(latest, view);
     syncThings(view);
     syncHires(view);
@@ -1007,7 +897,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
 
   function syncLoop() {
     const open = !stopped && visible && env.visible();
-    const want = loopWanted({ motion: moving(), animating: view !== null && (animating(view, standersNow()) || playing(trips) || game !== null), walking: false, visible: open });
+    const want = loopWanted({ motion: moving(), animating: view !== null && (animating(view) || playing(trips) || game !== null), walking: false, visible: open });
     if (want && cancelTick === null) cancelTick = env.later(TICK_MS, onTick);
     if (!want && cancelTick !== null) {
       cancelTick();
@@ -1235,7 +1125,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       if (desk !== undefined) wanted.set(id, trip !== undefined && !trip.there ? goingText(trip.spot) : drill?.ids.includes(id) ? DRILL_TEXT : walkText(pack, desk));
     }
     for (const [id, { spot, there }] of trips) if (there && known(id) !== undefined) wanted.set(id, spot.circle === undefined ? breakText(spot) : circleText(id));
-    for (const [id, target] of queueTargets(pack, inLine)) wanted.set(id, reached(walkState, id, target) ? QUEUE_TEXT : QUEUE_GOING);
     return wanted;
   }
 
@@ -1324,7 +1213,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     new Map<string, Target>([
       ...homes,
       ...[...trips].flatMap(([id, trip]) => (homes.has(id) ? [[id, spotTarget(trip.spot)] as const] : [])),
-      ...[...queueTargets(pack, inLine)].filter(([id]) => homes.has(id)),
       ...[...drillTargets(drill, env.clock() / 1000, entrance)].filter(([id]) => homes.has(id)),
       ...[...ghosts.keys()].map((id) => [id, exit] as const),
     ]);
@@ -1339,43 +1227,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     setLife(env.wander === null || view === null ? calm : stepLife(life, env.clock() / 1000, peopleNow(view), pack.leisure, env.wander, game !== null, isFriday(env.wall())));
   }
 
-  function putAt(at: ReadonlyMap<string, Target>) {
-    if (at.size === 0) return;
-    const figures = new Map(walkState.figures);
-    for (const [id, target] of at) if (homes.has(id)) figures.set(id, placed(target));
-    walkState = { ...walkState, figures };
-    walkMap = walkingOf(walkState);
-    walkRev += 1;
-  }
-
-  function wakeFor(due: number | null) {
-    if (due === dueAt) return;
-    cancelDue?.();
-    dueAt = due;
-    cancelDue =
-      due === null
-        ? null
-        : env.later(Math.max(WAKE_MIN_MS, due - env.wall()), () => {
-            dueAt = null;
-            if (!stopped && !broken) update();
-          });
-  }
-
-  function stepQueue(open: boolean) {
-    const away = new Set([...carriedList.map((entry) => entry.personaId), ...cursor.falling().keys(), ...(drill?.ids ?? [])]);
-    const now = env.wall();
-    const ready = view?.needsReady === true;
-    const next = open && ready ? lineOf(view!, now, away, new Set(inLine)) : [];
-    if (!open) putAt(new Map(inLine.flatMap((id) => (homes.has(id) ? [[id, homes.get(id)!] as const] : []))));
-    else if (arriving) putAt(queueTargets(pack, next));
-    arriving = !open || (arriving && !ready);
-    inLine = next;
-    wakeFor(open && view !== null ? nextDue(view, now, away) : null);
-  }
-
   function calmDown() {
-    inLine = [];
-    wakeFor(null);
     drill = null;
     cancelDrill?.();
     cancelDrill = null;
@@ -1407,27 +1259,15 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       hiddenSince = null;
       if (gone > HIDDEN_SNAP) {
         calmDown();
-        arriving = moving();
-        if (moving()) {
-          stepIdle();
-          stepQueue(true);
-          targets = compose();
-          refreshWording();
-        }
+        if (moving()) stepIdle();
         return;
       }
     }
-    if (!moving()) {
-      if (open) arriving = false;
-      calmDown();
-      return refreshWording();
-    }
+    if (!moving()) return calmDown();
     admitCrowd(open);
     if (open) stepIdle();
-    stepQueue(open);
     syncGame();
     targets = compose();
-    refreshWording();
     if (planQueued) return;
     planQueued = true;
     env.frame(planFrame);
@@ -1575,7 +1415,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
         glowNodes.delete(id);
         continue;
       }
-      const walker = shownAt(0).get(id);
+      const walker = walkMap.get(id);
       const at = glowAt(layout, walker === undefined ? desk.at : deskOfPlace(walker.pos));
       place(node, at.x, at.y, ` scale(${at.sx.toFixed(3)}, ${at.sy.toFixed(3)})`);
     }
@@ -1585,13 +1425,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return id === null ? null : (view?.desks.find((desk) => desk.personaId === id)?.at ?? null);
   }
 
-  function whereIs(id: string | null): [number, number] | null {
-    const figure = id === null ? undefined : shownAt(0).get(id);
-    return figure === undefined ? seatOf(id) : deskOfPlace(figure.pos);
-  }
-
   function keepSelectionInView(next: Camera): Camera {
-    const at = whereIs(focusedId() ?? selected);
+    const at = seatOf(focusedId() ?? selected);
     const { width, height } = env.measure(element);
     if (at === null || next.k <= ZOOMED || width <= 0 || height <= 0) return next;
     return revealCamera(plan, layoutOf(plan, width, height, next), at);
@@ -1602,7 +1437,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function deskZoom(id: string) {
-    const at = whereIs(id);
+    const at = seatOf(id);
     if (at === null) return;
     moveCamera(clampCamera(plan, { ...camera, x: at[0] + 1, y: at[1], k: DESK_ZOOM }));
   }
@@ -1691,10 +1526,10 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   });
 
   const standingFigures = (current: FloorView) => {
-    const figures = shownAt(0);
+    const resting = restsAt(0);
     return current.desks.flatMap((desk) => {
       if (desk.at === null) return [];
-      const [x, y] = figures.get(desk.personaId)?.pos ?? [desk.at[0] + 1, desk.at[1] - 0.5];
+      const [x, y] = walkMap.get(desk.personaId)?.pos ?? resting.get(desk.personaId)?.pos ?? [desk.at[0] + 1, desk.at[1] - 0.5];
       return [{ id: desk.personaId, x, y }];
     });
   };
@@ -2023,7 +1858,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       if (needed === hiringNeeded) return;
       hiringNeeded = needed;
       applyHireRoving();
-      update();
     },
     zoom: zoomBy,
     deskZoom,
@@ -2053,7 +1887,6 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       cancelDrill = null;
       cancelHint?.();
       cancelHint = null;
-      wakeFor(null);
       petRun.stop();
       clearGlows();
       stopWatching();

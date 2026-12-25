@@ -479,9 +479,7 @@ export function lifted(pack: Pack, at: [number, number]): boolean {
   return index >= 0 && (index & 1) === 1;
 }
 
-export const highAt = (pack: Pack, at: [number, number]): boolean => spotKey(at) === spotKey(pack.warRoomSeats.host.at) || lifted(pack, at);
-
-export const tagRaise = (kind: StateKind, level: Lod, lift: number, crowded = false): number => (kind === "needs_you" ? 4 : 2) + (level === "pill" && (isAttention(kind) || crowded) ? lift * LIFT_PIXELS : 0) + (level === "card" ? 4 : 0);
+const highAt = (pack: Pack, at: [number, number]): boolean => spotKey(at) === spotKey(pack.warRoomSeats.host.at) || lifted(pack, at);
 
 const gliding = (layout: Layout, shown: Layout): boolean => shown.cam.x !== layout.cam.x || shown.cam.y !== layout.cam.y || shown.cam.k !== layout.cam.k || shown.cam.r !== layout.cam.r;
 
@@ -510,7 +508,7 @@ function tagsWith(pack: Pack, view: FloorView, layout: Layout, selected: string 
       const rest = project(layout, fx, fy, FIGURE_HEIGHT);
       const head = project(shown, fx, fy, FIGURE_HEIGHT);
       const lift = walker === undefined ? Number(highAt(pack, at)) : (1 - walker.progress) * Number(highAt(pack, deskOfPlace(walker.from))) + walker.progress * Number(highAt(pack, at));
-      const raise = tagRaise(kind, level, lift, crowded.has(desk.personaId));
+      const raise = (kind === "needs_you" ? 4 : 2) + (level === "pill" && (isAttention(kind) || crowded.has(desk.personaId)) ? lift * LIFT_PIXELS : 0) + (level === "card" ? 4 : 0);
       return {
         personaId: desk.personaId,
         name: desk.name,

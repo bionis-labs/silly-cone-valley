@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CELL, describeFindings, DOOR_MIN, enclosureOf, findingsOf, FRONT, keysOf, mapOf, turned, WALKER, walkOf, type Block, type Box, type Door, type Office } from "./floorwalk.ts";
+import { CELL, describeFindings, DOOR_MIN, enclosureOf, findingsOf, keysOf, mapOf, turned, WALKER, walkOf, type Block, type Box, type Door, type Office } from "./floorwalk.ts";
 import { deskSpots, showPack } from "./pack.ts";
 import { hostSeat } from "./testing/floorkit.ts";
-import { doorsOfPack, officeOf, wallBox } from "./flooroffice.ts";
-import { entranceOf } from "./floorcast.ts";
-import { DRILL_MAX, spotsOf } from "./floordrill.ts";
-import { groundOf } from "./floorpetlife.ts";
-import { pathFinder } from "./floorpath.ts";
+import { wallBox } from "./flooroffice.ts";
 const QUARTERS = [0, 1, 2, 3];
 
 const block = (name: string, x0: number, y0: number, x1: number, y1: number): Block => ({ name, x0, y0, x1, y1 });
@@ -95,33 +91,4 @@ test("a quarter turn keeps the findings of a blocked hall: the same spaces fail 
   const upright = keysOf(findingsOf(blocked));
   assert.ok(upright.length >= 3, upright.join("\n"));
   for (const turns of QUARTERS) assert.deepEqual(keysOf(findingsOf(turned(blocked, turns))), upright, `turned ${turns}`);
-});
-
-test("every place in the queue can be walked to and keeps clear of doorways, desk fronts and the spots of drills, breaks and the pet", () => {
-  const office = officeOf(showPack);
-  const walk = walkOf(office);
-  const { doors } = doorsOfPack(showPack);
-  const taken = [...spotsOf(entranceOf(showPack), DRILL_MAX), ...showPack.leisure.map((spot) => spot.at), ...groundOf(showPack, walk, pathFinder(office)).spots.map((spot) => spot.at)];
-  assert.equal(showPack.queue.length, 5);
-  for (const { place: [x, y] } of showPack.queue) {
-    const cell = Math.floor(y / CELL) * walk.grid.nx + Math.floor(x / CELL);
-    assert.ok(walk.reached[cell] && walk.grid.free[cell], `${x},${y} is not free and reached`);
-    for (const { a, b } of doors) {
-      const [alongX, from, to, line, along, across] = a[1] === b[1] ? [true, a[0], b[0], a[1], x, y] : [false, a[1], b[1], a[0], y, x];
-      assert.ok(!(along > from && along < to && Math.abs(across - line) < FRONT - 1e-6), `${x},${y} stands in the ${alongX ? "north or south" : "east or west"} doorway at ${line}`);
-    }
-    for (const [a, b] of taken) assert.ok(Math.hypot(a - x, b - y) >= 0.7, `${x},${y} is on the spot at ${a},${b}`);
-    for (const [a, b] of deskSpots(showPack)) assert.ok(!(x > a - 0.5 && x < a + 2.5 && y > b + 0.5 && y < b + 2.5), `${x},${y} is in front of the desk at ${a},${b}`);
-  }
-});
-
-test("moving up from a place to the next one stays on the hall, the walkway and the hallway and takes the short way", () => {
-  const finder = pathFinder(officeOf(showPack));
-  const places = showPack.queue.map(({ place }) => place);
-  for (const [i, from] of places.entries()) {
-    if (i === 0) continue;
-    const path = finder.pathOf(from, places[i - 1])!;
-    assert.ok(finder.lengthOf(path) <= 1.2 * Math.hypot(from[0] - places[i - 1][0], from[1] - places[i - 1][1]), `${from}: ${finder.lengthOf(path)}`);
-    for (const [x, y] of path) assert.ok((x < 11 && y > 7.6 && y < 9.6) || (x > 9 && x < 11) || (y > 17.4 && y < 19.4), `${from} goes by ${x},${y}`);
-  }
 });

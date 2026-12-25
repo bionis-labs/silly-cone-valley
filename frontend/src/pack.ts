@@ -72,7 +72,6 @@ export type Pack = {
   warRoomSeats: WarRoomSeats;
   leisure: LeisureSpot[];
   you: [number, number];
-  queue: { place: [number, number]; facing: 0 | 1 | 2 | 3 }[];
   glyphs: Record<StateKind, string>;
   looks: Record<string, Look>;
   youLook: Look;
@@ -139,13 +138,6 @@ export const showPack: Pack = {
     { id: "always-blue-se", room: "conjoined-triangles", at: [6.75, 22.45], facing: 1, activity: "ball", where: "the Always Blue circle", circle: "always-blue" },
   ],
   you: [4.4, 2.2],
-  queue: [
-    { place: [5.5, 8.6], facing: 2 },
-    { place: [10, 8.6], facing: 1 },
-    { place: [10, 14], facing: 2 },
-    { place: [11.5, 18.2], facing: 2 },
-    { place: [17.5, 18.2], facing: 1 },
-  ],
   glyphs: {
     needs_you: "M8 3v6.2M8 12.3v.4",
     coned_off: "M8 2.6l5.2 10.4H2.8zM5.2 8.6h5.6",

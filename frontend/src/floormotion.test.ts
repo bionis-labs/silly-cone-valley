@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { eventTypes, type AnyEvent } from "./events.ts";
 import { deskHref, deskParts, DONE_MS, doneDue, floorOf, noteDone, stateWord, type Desk, type DoneMark, type FloorView, type StateKind } from "./floormodel.ts";
 import { detailsOf } from "./floornav.ts";
-import { animating, arrivalsOf, cameraAt, frameKey, glowAt, kindsOf, loopWanted, motionOn, PAN_MS } from "./floormotion.ts";
+import { animating, arrivalsOf, cameraAt, glowAt, kindsOf, loopWanted, motionOn, PAN_MS } from "./floormotion.ts";
 import { animates, phaseOf, poseFor, TICK_MS } from "./floorpose.ts";
 import { fitCamera, layoutOf, planOf, project } from "./floorscene.ts";
 import { deskSpots, showPack, type Seat } from "./pack.ts";
@@ -289,15 +289,4 @@ test("the Details of a done desk say what finished and link to its task", () => 
   assert.deepEqual(details.parts.map((part) => part.text), ["Alpha", ", all checks passed"]);
   assert.deepEqual(details.links.map((link) => link.label), ["Open profile", "Open conversation", "Open the task", "Open a war room"]);
   assert.equal(details.links[2].href, hrefOf.task("t1"));
-});
-
-test("a person standing away from the desk keeps no tick alive and changes no frame", () => {
-  const waiting = view({ runs: [run("r1", "dinesh", { waiting: true, approvals: [approval("a1")] })] });
-  const standing = new Set(["dinesh"]);
-
-  assert.equal(animating(waiting), true);
-  assert.equal(animating(waiting, standing), false);
-  const frames = (still?: Set<string>) => new Set(Array.from({ length: 60 }, (_, tick) => frameKey(waiting, showPack, tick, still))).size;
-  assert.equal(frames(), 2);
-  assert.equal(frames(standing), 1);
 });

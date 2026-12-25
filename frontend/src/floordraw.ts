@@ -40,7 +40,7 @@ import { paintBay, paintWallGlow, type SkyKit } from "./floorskydraw.ts";
 import { conditionsKey, type Conditions } from "./floorweather.ts";
 import { skyForTheme, type Sky } from "./floorsky.ts";
 import { boardOf, NOTE_COLOURS, placeNotes, type Board, type WallView } from "./floorwall.ts";
-import { canvasKit, INK, markBox, paintGlow, sleepInk, speechBubble, TAPE, type MakeCanvas } from "./floorpaint.ts";
+import { canvasKit, INK, paintGlow, sleepInk, speechBubble, TAPE, type MakeCanvas } from "./floorpaint.ts";
 import type { Art, FloorPattern, Pack, Pair, Palette, PropModel, Rect, RoomId, Side, Theme, WallKind } from "./pack.ts";
 import { charVox, type Look, type Pose, type VoxelModel } from "./voxel.js";
 import { ownerVox, type OwnerPose } from "./voxelowner.ts";
@@ -864,7 +864,7 @@ export function createDrawer(make: MakeCanvas): Drawer {
       const kind = desk.state.kind;
       const seat = walking ?? home;
       if (kind === "idle" && walking === undefined && !(motion && input.effects?.touched.has(desk.personaId))) sleepMarks(seat);
-      if (kind === "needs_you") bubble(seat, ringOf(pack, "needs_you", theme), walking !== undefined);
+      if (kind === "needs_you") bubble(seat, ringOf(pack, "needs_you", theme));
       if (kind === "done" && motion) sparkles(seat, phaseOf(pack, desk.seat));
     }
 
@@ -903,10 +903,13 @@ export function createDrawer(make: MakeCanvas): Drawer {
     }
     ctx.globalCompositeOperation = "source-over";
 
-    function bubble(seat: [number, number], colour: string, away: boolean) {
+    function bubble(seat: [number, number], colour: string) {
       const head = at(seat[0] + 1.0, seat[1] - 0.5, FIGURE_HEIGHT);
-      const { x, y, w, h } = markBox(head[0], head[1], S, away);
-      speechBubble(ctx, colour, x, y, w, h);
+      const bx = head[0] + S * 0.45;
+      const by = head[1] - S * 0.55;
+      const bw = S * 0.8;
+      const bh = S * 0.7;
+      speechBubble(ctx, colour, bx, by, bw, bh);
     }
 
     function sparkles(seat: [number, number], phase: number) {

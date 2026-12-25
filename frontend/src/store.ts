@@ -7,7 +7,7 @@ import { bannerRuntime, blockedRuntimes } from "./runtimemodel.ts";
 import type { ConnectionState } from "./connection.ts";
 import { decodeEvent, type AnyEvent, type WireEvent } from "./events.ts";
 import { noteActivity, type ActivityMark } from "./floordoing.ts";
-import { firstSeen, noteDone, type DoneMark } from "./floormodel.ts";
+import { noteDone, type DoneMark } from "./floormodel.ts";
 import { noteEffect, type EffectMark, type Names } from "./floorcelebrate.ts";
 import { Feed } from "./feed.ts";
 import { Barcode } from "./runbarcode.ts";
@@ -69,7 +69,6 @@ export class Store {
   effectEnv = { wall: (): number => Date.now() };
   say: (text: string) => void = () => {};
   activityMarks: ActivityMark[] = [];
-  private seenNeeds: ReadonlyMap<string, number> = new Map();
   private confirmationsTimer: number | undefined;
   private confirmationRequests = new Latest();
   private liveAfter = 0;
@@ -101,7 +100,6 @@ export class Store {
   sharesListed = false;
   snoozes = new Map<string, string>();
   snoozesRead = false;
-  private needsFailed = new Set<"asks" | "confirmations" | "snoozes">();
   private snoozeTimer: number | undefined;
   private snoozeRequests = new Latest();
   private githubRequests = new Latest();
@@ -137,29 +135,7 @@ export class Store {
     return () => this.listeners.delete(listener);
   }
 
-  get needsSeen(): ReadonlyMap<string, number> {
-    return this.seenNeeds;
-  }
-
-  private noteNeeds() {
-    const untimed = (wire: string) => Number.isNaN(Date.parse(wire));
-    const keys = [
-      ...this.rawAsksWaiting.filter((ask) => untimed(ask.askedAt)).map((ask) => needKeyOf.ask(ask.id)),
-      ...this.rawOpenConfirmations.filter((confirmation) => untimed(confirmation.requestedAt)).map((confirmation) => needKeyOf.confirmation(confirmation.id)),
-      ...this.rawOpenCards.filter(({ approval }) => untimed(approval.opened_at)).map(({ approval }) => `card:${approval.id}`),
-      ...this.rawTasksWaiting.map((task) => needKeyOf.task(task.id)),
-      ...this.rawGoalsWaiting.map(({ goal, need }) => needKeyOf.goal(goal.id, need.kind)),
-      ...this.rawHiresWaiting.map((hire) => needKeyOf.hire(hire.role)),
-      ...this.rawRoomsWaiting.map((room) => needKeyOf.room(room.id)),
-      ...this.rawSuggestionsWaiting.map(({ suggestion }) => needKeyOf.suggestion(suggestion.id)),
-      ...this.rawNotesWaiting.map((proposal) => needKeyOf.note(proposal.id)),
-      ...this.redPulls.map((pull) => `pull:${pull.address}`),
-    ];
-    this.seenNeeds = firstSeen(this.seenNeeds, keys, this.now());
-  }
-
   private changed() {
-    this.noteNeeds();
     for (const listener of [...this.listeners]) {
       try {
         listener();
@@ -467,12 +443,11 @@ export class Store {
     const ticket = this.askRequests.begin();
     try {
       const list = await fetchAsks();
-      if (list === null) return this.needsReadFailed("asks");
-      if (!this.askRequests.accept(ticket, list.asOfSeq)) return;
+      if (list === null || !this.askRequests.accept(ticket, list.asOfSeq)) return;
       this.asks = list;
       this.changed();
     } catch {
-      if (this.askRequests.isCurrent(ticket)) this.needsReadFailed("asks");
+      return;
     }
   }
 
@@ -511,15 +486,6 @@ export class Store {
     } catch {
       return;
     }
-  }
-
-  get needsReady(): boolean {
-    return (this.asks !== null || this.needsFailed.has("asks")) && (this.confirmations !== null || this.needsFailed.has("confirmations")) && (this.snoozesRead || this.needsFailed.has("snoozes"));
-  }
-
-  private needsReadFailed(kind: "asks" | "confirmations" | "snoozes") {
-    this.needsFailed.add(kind);
-    this.changed();
   }
 
   isSnoozed(key: string): boolean {
@@ -584,7 +550,7 @@ export class Store {
       this.armSnoozeTimer();
       this.changed();
     } catch {
-      if (this.snoozeRequests.isCurrent(ticket)) this.needsReadFailed("snoozes");
+      return;
     }
   }
 
@@ -660,12 +626,11 @@ export class Store {
     const ticket = this.confirmationRequests.begin();
     try {
       const list = await fetchConfirmations();
-      if (list === null) return this.needsReadFailed("confirmations");
-      if (!this.confirmationRequests.accept(ticket, list.asOfSeq)) return;
+      if (list === null || !this.confirmationRequests.accept(ticket, list.asOfSeq)) return;
       this.confirmations = list;
       this.changed();
     } catch {
-      if (this.confirmationRequests.isCurrent(ticket)) this.needsReadFailed("confirmations");
+      return;
     }
   }
 

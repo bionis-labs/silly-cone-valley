@@ -124,12 +124,3 @@ test("a colleague question is the owner's need only while it waits for a hire, a
   assert.deepEqual(store.asksOf("erlich").map((ask) => ask.id), ["c-host"]);
   assert.equal(store.asksOf("dinesh").length, 3);
 });
-
-test("the needs are ready only once asks, confirmations and snoozes have each been read or failed", async () => {
-  const store = loaded({ "/api/v1/snapshot/confirmations": () => ({ status: 500, body: { error: { code: "internal", message: "no" } } }) });
-  await store.refreshAsks();
-  store.snoozesRead = true;
-  assert.equal(store.needsReady, false);
-  await store.refreshConfirmations();
-  assert.equal(store.needsReady, true);
-});

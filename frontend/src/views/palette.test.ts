@@ -19,7 +19,7 @@ function open(setup: Setup = {}) {
   store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
   const projects = (setup.projects ?? [{ id: "p1", name: "Pied Piper" }]).map((project) => ({ ...project, roots: [] }));
   const board = { ...boardOf([]), projects } as never;
-  store.load(deskOf([]), null, { board, usage: {} as never, goals: [{ id: "g1", project_id: "p1", brief: "Ship the compression library", state: "running", tasks: [] } as unknown as Goal] });
+  store.load(deskOf([]), null, { board, usage: {} as never, goals: [{ id: "g1", project_id: "p1", brief: "Ship the compression library", state: "running" } as unknown as Goal] });
   const prefs = memoryPrefs().prefs;
   const went: string[] = setup.go ?? [];
   const submitted: [string, string][] = setup.submitted ?? [];

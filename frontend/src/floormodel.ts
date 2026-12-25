@@ -19,8 +19,7 @@ import type { Look } from "./voxel.js";
 import { isLive, liveRoomsOf, needText, roleIn, roomsNeedingYou, withWhom, type Role } from "./roommodel.ts";
 
 export type Source = "app" | "model";
-export type NeedReason = "Permission" | "Question" | "Plan" | "Push" | "Hire" | "Stuck" | "Decision";
-export type Need = { key: string; text: string; href: string; source: Source; reason: NeedReason; since: number; label?: string; about?: string; coned?: true };
+export type Need = { key: string; text: string; href: string; source: Source; label?: string; about?: string };
 export type LinePart = { kind: Source; text: string };
 export type TaskRef = { id: string; title: string };
 export type Doing =
@@ -43,8 +42,8 @@ export type DoneCause = "verified" | "pushed";
 export type DoneMark = { taskId: string; at: number; cause: DoneCause };
 
 export const DONE_MS = 60_000;
-export type Desk = { personaId: string; name: string; role: string; look: Look; title: string; props: PropId[]; room: RoomId | null; at: [number, number] | null; seat: PackDesk | null; atWarRoom: boolean; state: DeskState; activity: LinePart[]; tool: LinePart[]; doingNow: string; progress: Progress | null; needs: Need[]; warRooms: RoomRef[]; runId: string | null; workingSince: number | null; waitsOnly: boolean };
-export type FloorView = { desks: Desk[]; free: [number, number][]; you: Need[]; waiting: number; wall: WallView; usage: UsageStack; effects: readonly EffectMark[]; ownerLook?: Look; outside?: Outside; needsReady: boolean };
+export type Desk = { personaId: string; name: string; role: string; look: Look; title: string; props: PropId[]; room: RoomId | null; at: [number, number] | null; seat: PackDesk | null; atWarRoom: boolean; state: DeskState; activity: LinePart[]; tool: LinePart[]; doingNow: string; progress: Progress | null; needs: Need[]; warRooms: RoomRef[]; runId: string | null; workingSince: number | null };
+export type FloorView = { desks: Desk[]; free: [number, number][]; you: Need[]; waiting: number; wall: WallView; usage: UsageStack; effects: readonly EffectMark[]; ownerLook?: Look; outside?: Outside };
 export type FloorInput = {
   roster: Persona[];
   runs: Run[];
@@ -70,23 +69,12 @@ export type FloorInput = {
   outside?: Outside | null;
   asks?: Ask[];
   confirmations?: Confirmation[];
-  needsReady?: boolean;
   progress?: ProgressFacts;
   ownerLook?: Look | null;
-  seen?: ReadonlyMap<string, number>;
 };
 
 type Cone = { task: TaskRef; reason: string };
 type Pending = { need: Need; frozen: Cone | null };
-type Untimed = Omit<Need, "since">;
-
-const goalReasons: Partial<Record<GoalNeed["kind"], NeedReason>> = { plan: "Plan", ship: "Push", plan_failed: "Stuck" };
-const seenIn = (input: FloorInput) => (need: Untimed, wire: string | null = null): Need => {
-  const at = Date.parse(wire ?? "");
-  return { ...need, since: Number.isNaN(at) ? (input.seen?.get(need.key) ?? input.now) : at };
-};
-
-export const firstSeen = (seen: ReadonlyMap<string, number>, keys: readonly string[], now: number): Map<string, number> => new Map(keys.map((key) => [key, seen.get(key) ?? now]));
 
 const reviewerOf = <T extends { role: string }>(roster: readonly T[]): T | undefined => roster.find((persona) => persona.role === "reviewer");
 
@@ -128,23 +116,18 @@ function pendingOf(input: FloorInput): { byPersona: Map<string, Pending[]>; unow
     if (known.has(personaId)) owned.byPersona.set(personaId, [...(owned.byPersona.get(personaId) ?? []), pending]);
     else owned.unowned.push(pending);
   };
-  const seen = seenIn(input);
-  for (const ask of orderAsks(input.asks ?? [])) {
-    const plan = ask.body.kind === "plan";
-    put(ask.personaId, { need: seen({ key: `ask:${ask.id}`, text: tagLine(ask), href: hrefOf.question(ask.id), source: "model", reason: plan ? "Plan" : "Question", label: plan ? "Open the plan" : "Open the question" }, ask.askedAt), frozen: null });
-  }
-  for (const confirmation of standalone(input.confirmations ?? [])) put(confirmation.personaId, { need: seen({ key: `confirmation:${confirmation.id}`, text: "A request waits for your confirmation", href: hrefOf.inbox, source: "app", reason: confirmation.approvalId === "" ? "Decision" : "Permission", label: "Open the request" }, confirmation.requestedAt), frozen: null });
-  for (const { run, approval } of unconfirmedCards(input.cards, input.confirmations ?? [])) put(run.persona_id, { need: seen({ key: `card:${approval.id}`, text: requestWords(approval), href: hrefOf.inbox, source: "model", reason: "Permission" }, approval.opened_at), frozen: null });
+  for (const ask of orderAsks(input.asks ?? [])) put(ask.personaId, { need: { key: `ask:${ask.id}`, text: tagLine(ask), href: hrefOf.question(ask.id), source: "model", label: ask.body.kind === "plan" ? "Open the plan" : "Open the question" }, frozen: null });
+  for (const confirmation of standalone(input.confirmations ?? [])) put(confirmation.personaId, { need: { key: `confirmation:${confirmation.id}`, text: "A request waits for your confirmation", href: hrefOf.inbox, source: "app", label: "Open the request" }, frozen: null });
+  for (const { run, approval } of unconfirmedCards(input.cards, input.confirmations ?? [])) put(run.persona_id, { need: { key: `card:${approval.id}`, text: requestWords(approval), href: hrefOf.inbox, source: "model" }, frozen: null });
   for (const task of input.tasksWaiting) {
     const text = taskNeedText(task) || "Waiting for you";
-    const frozen = task.attention === "frozen" ? { task: { id: task.id, title: task.title }, reason: task.frozen } : null;
-    put(task.persona_id, { need: seen({ key: `task:${task.id}`, text, href: hrefOf.task(task.id), source: "model", reason: "Stuck", about: visible(task.title), ...(frozen ? { coned: true } : {}) }, task.attention === "approve" ? task.state_since : null), frozen });
+    put(task.persona_id, { need: { key: `task:${task.id}`, text, href: hrefOf.task(task.id), source: "model", about: visible(task.title) }, frozen: task.attention === "frozen" ? { task: { id: task.id, title: task.title }, reason: task.frozen } : null });
   }
-  for (const { goal, need } of input.goalsWaiting) put(hostId, { need: seen({ key: `goal:${goal.id}:${need.kind}`, text: need.text, href: hrefOf.goal(goal.id), source: "app", reason: goalReasons[need.kind] ?? "Decision", about: visible(firstLine(goal.brief)) }), frozen: null });
-  for (const need of input.hiresWaiting ?? []) put(hostId, { need: seen({ key: `hire:${need.role}`, text: need.reason, href: hrefOf.inbox, source: "app", reason: "Hire" }), frozen: null });
-  for (const room of input.roomsWaiting ?? roomsNeedingYou(input.rooms)) put(hostId, { need: seen({ key: `room:${room.id}`, text: needText(room), href: hrefOf.room(room.id), source: "model", reason: "Decision" }), frozen: null });
-  for (const { suggestion } of input.suggestionsWaiting) put(hostId, { need: seen({ key: `suggestion:${suggestion.id}`, text: "Suggests a goal", href: hrefOf.inbox, source: "app", reason: "Decision", about: visible(firstLine(suggestion.brief)) }, suggestion.at), frozen: null });
-  for (const proposal of input.notesWaiting) owned.unowned.push({ need: seen({ key: `note:${proposal.id}`, text: "A note waits for you to accept", href: hrefOf.inbox, source: "app", reason: "Decision", about: titleOf(proposal) }, proposal.proposed_at), frozen: null });
+  for (const { goal, need } of input.goalsWaiting) put(hostId, { need: { key: `goal:${goal.id}:${need.kind}`, text: need.text, href: hrefOf.goal(goal.id), source: "app", about: visible(firstLine(goal.brief)) }, frozen: null });
+  for (const need of input.hiresWaiting ?? []) put(hostId, { need: { key: `hire:${need.role}`, text: need.reason, href: hrefOf.inbox, source: "app" }, frozen: null });
+  for (const room of input.roomsWaiting ?? roomsNeedingYou(input.rooms)) put(hostId, { need: { key: `room:${room.id}`, text: needText(room), href: hrefOf.room(room.id), source: "model" }, frozen: null });
+  for (const { suggestion } of input.suggestionsWaiting) put(hostId, { need: { key: `suggestion:${suggestion.id}`, text: "Suggests a goal", href: hrefOf.inbox, source: "app", about: visible(firstLine(suggestion.brief)) }, frozen: null });
+  for (const proposal of input.notesWaiting) owned.unowned.push({ need: { key: `note:${proposal.id}`, text: "A note waits for you to accept", href: hrefOf.inbox, source: "app", about: titleOf(proposal) }, frozen: null });
   return owned;
 }
 
@@ -164,8 +147,6 @@ export function warRoomPlaces(input: FloorInput): Map<string, Seat> {
   for (const [id, seat] of wanted) if (known.has(id) && !places.has(id)) places.set(id, seat);
   return places;
 }
-
-const waits = (run: Run, asks: readonly Ask[]): boolean => run.waiting || run.approvals.length > 0 || asks.some((ask) => ask.blocking && ask.runId === run.id);
 
 const holdsActiveTask = (runId: string, tasks: Task[]) => tasks.some((task) => task.run_id === runId && task.state === "active");
 
@@ -293,12 +274,11 @@ function workingSinceOf(state: DeskState, tasks: Task[]): number | null {
   return Number.isNaN(since) ? null : since;
 }
 
-const redNeedOf = ({ address, repo, number, reason, tries }: RedPullWire): Untimed => ({
+const redNeedOf = ({ address, repo, number, reason, tries }: RedPullWire): Need => ({
   key: `pull:${address}`,
   text: reason === "tries_spent" ? `${tries} fixes failed on a pull request` : reason === "not_finished" ? "Checks did not finish on a pull request" : "Checks are failing on a pull request",
   href: hrefOf.inbox,
   source: "app",
-  reason: "Decision",
   about: `${repo}#${number}`,
 });
 
@@ -312,8 +292,7 @@ export function floorOf(input: FloorInput): FloorView {
     const place = places.get(persona.id) ?? seat;
     const sorted = [...mine.filter((p) => p.frozen === null), ...mine.filter((p) => p.frozen !== null)];
     const state = stateOf(persona, mine, input);
-    const runs = input.runs.filter((run) => run.persona_id === persona.id);
-    const runIds = new Set(runs.map((run) => run.id));
+    const runIds = new Set(input.runs.filter((run) => run.persona_id === persona.id).map((run) => run.id));
     return {
       personaId: persona.id,
       name: persona.name,
@@ -332,19 +311,17 @@ export function floorOf(input: FloorInput): FloorView {
       warRooms: liveRoomsOf(input.rooms, persona.id).map((room) => roomRefOf(room, persona, input)),
       runId: input.runs.find((run) => run.persona_id === persona.id && isActive(run))?.id ?? null,
       workingSince: workingSinceOf(state, input.tasks),
-      waitsOnly: !runs.some((run) => run.turn_running && !waits(run, input.asks ?? [])),
     };
   });
   return {
     desks,
     free: free.map((seat) => seat.at),
-    you: [...pending.unowned.map((p) => p.need), ...(input.redPulls ?? []).map((pull) => seenIn(input)(redNeedOf(pull)))],
+    you: [...pending.unowned.map((p) => p.need), ...(input.redPulls ?? []).map(redNeedOf)],
     wall: wallOf(input.tasks),
     usage: stackOf(input.usage, input.now),
     effects: input.effects ?? [],
     ...(input.ownerLook ? { ownerLook: input.ownerLook } : {}),
     ...(input.outside ? { outside: input.outside } : {}),
-    needsReady: input.needsReady ?? true,
     waiting: (input.asks ?? []).length + standalone(input.confirmations ?? []).length + unconfirmedCards(input.cards, input.confirmations ?? []).length + input.tasksWaiting.length + input.goalsWaiting.length + (input.hiresWaiting ?? []).length + (input.roomsWaiting ?? roomsNeedingYou(input.rooms)).length + (input.blockedRuntimes ?? []).length + input.suggestionsWaiting.length + input.notesWaiting.length + (input.redPulls ?? []).length,
   };
 }

@@ -29,10 +29,6 @@ export function paintGlow(ctx: CanvasRenderingContext2D, colour: string): void {
   ctx.fillRect(0, 0, 64, 64);
 }
 
-export function markBox(headX: number, headY: number, scale: number, away = false): { x: number; y: number; w: number; h: number } {
-  return { x: headX + scale * (away ? -0.4 : 0.45), y: headY - scale * 0.55, w: scale * 0.8, h: scale * 0.7 };
-}
-
 export function speechBubble(ctx: CanvasRenderingContext2D, colour: string, bx: number, by: number, width: number, height: number): void {
   ctx.save();
   ctx.shadowColor = "rgba(0,0,0,0.4)";

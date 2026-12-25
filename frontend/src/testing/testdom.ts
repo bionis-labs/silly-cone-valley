@@ -203,7 +203,6 @@ export class TestElement {
 
   querySelector(selector: string): TestElement | null {
     if (/^[a-z][a-z0-9]*$/.test(selector)) return this.find(selector)[0] ?? null;
-    if (selector.startsWith(".")) return this.find("*").find((node) => node.className.split(" ").includes(selector.slice(1))) ?? null;
     if (!selector.startsWith("#")) throw new Error(`the test document only finds an id or a tag, got ${selector}`);
     return this.byId(selector.slice(1));
   }
