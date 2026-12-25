@@ -124,10 +124,14 @@ func (s *Service) WithDecisions(d Decisions) *Service {
 	return s
 }
 
+const pastDecisionsWait = 5 * time.Second
+
 func (s *Service) pastOf(ctx context.Context, g domain.Goal) []PastDecision {
 	if s.decisions == nil {
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, pastDecisionsWait)
+	defer cancel()
 	past, err := s.decisions.PastDecisions(ctx, g.ProjectID(), maxPastDecisions)
 	if err != nil {
 		s.settings.Logger.Warn("goal: the past decisions could not be read, planning without them", "goal", g.ID().String(), "error", err)

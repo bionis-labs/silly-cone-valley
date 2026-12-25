@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -633,7 +634,7 @@ func (w *warnings) lines() int {
 	return strings.Count(w.logs.String(), "level=WARN")
 }
 
-func planWithDecisions(t *testing.T, records *pastRecords) (prompt string, warned *warnings) {
+func planWithDecisions(t *testing.T, records goal.Decisions) (prompt string, warned *warnings) {
 	t.Helper()
 	r := newRig(t)
 	warned = &warnings{}
@@ -645,8 +646,9 @@ func planWithDecisions(t *testing.T, records *pastRecords) (prompt string, warne
 		require.NoError(t, err)
 	}
 	view := r.submit(t)
+	prompt = <-prompts
 	r.awaitGoal(t, view.ID, domain.GoalStateProposed)
-	return <-prompts, warned
+	return prompt, warned
 }
 
 func TestPlanListsTheProjectsLastDecisions(t *testing.T) {
@@ -664,4 +666,24 @@ func TestPlanWithoutDecisions(t *testing.T) {
 
 	require.NotContains(t, prompt, "Decided before")
 	require.Equal(t, 1, warned.lines())
+}
+
+type stuckRecords struct{}
+
+func (stuckRecords) PastDecisions(ctx context.Context, _ domain.ProjectID, _ int) ([]goal.PastDecision, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestPlanDoesNotWaitForDecisionsThatNeverCome(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		started := time.Now()
+
+		prompt, warned := planWithDecisions(t, stuckRecords{})
+
+		require.NotContains(t, prompt, "Decided before")
+		require.Equal(t, 1, warned.lines())
+		require.Less(t, time.Since(started), 10*time.Second)
+		require.GreaterOrEqual(t, time.Since(started), 5*time.Second)
+	})
 }
