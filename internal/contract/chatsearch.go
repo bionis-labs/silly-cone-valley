@@ -271,6 +271,13 @@ func chatSearchAround(t *testing.T, newStore StoreFactory) {
 	say(t, s, mine, domain.RoleOwner, "line one", at)
 	say(t, s, mine, domain.RoleAssistant, "line two", at)
 	say(t, s, other, domain.RoleAssistant, "line elsewhere", at)
+	opened, events := newRoom(t, roomTrigger(sampleTaskID, 2))
+	_, _, err := s.OpenRoom(t.Context(), opened, events...)
+	require.NoError(t, err)
+	_, err = s.UpdateRoom(t.Context(), opened.ID(), func(room domain.Room) (domain.Room, []domain.Event, error) {
+		return room, []domain.Event{domain.RoomSaid{RoomID: room.ID(), Part: domain.RoomPartStatement, Persona: "dinesh", Run: chatRunID1, Text: "line in a room", At: at}}, nil
+	})
+	require.NoError(t, err)
 	say(t, s, mine, domain.RoleOwner, "line three", at)
 	say(t, s, mine, domain.RoleAssistant, "line four", at)
 	say(t, s, mine, domain.RoleOwner, "line five", at)
@@ -297,7 +304,7 @@ func chatSearchAround(t *testing.T, newStore StoreFactory) {
 	require.Equal(t, []string{"line four", "line five"}, around(seqs["line five"], 1))
 	require.Equal(t, []string{"line one", "line two", "line three", "line four", "line five"}, around(seqs["line three"], 9))
 
-	for _, seq := range []uint64{0, seqs["line one"] - 1, seqs["line five"] + 100, math.MaxUint64} {
+	for _, seq := range []uint64{0, seqs["line one"] - 1, seqs["line in a room"], seqs["line five"] + 100, math.MaxUint64} {
 		_, err := s.ChatAround(t.Context(), seq, 1)
 		require.ErrorIs(t, err, domain.ErrNotFound, "seq %d", seq)
 	}

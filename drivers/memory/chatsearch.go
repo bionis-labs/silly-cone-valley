@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/chatsearch"
@@ -19,7 +18,7 @@ func (s *Store) ChatLines(_ context.Context, terms []string, before uint64, visi
 	}
 	for seq := from; seq > 0; seq-- {
 		line, said := s.chatLine(seq)
-		if said && hasEveryTerm(line.Text, terms) && !visit(line) {
+		if said && chatsearch.EveryTermStartsAWord(line.Text, terms) && !visit(line) {
 			return nil
 		}
 	}
@@ -30,17 +29,17 @@ func (s *Store) ChatAround(_ context.Context, seq uint64, each int) ([]chatsearc
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	anchor, said := s.chatLine(seq)
-	if !said || anchor.Run == "" {
+	if !said || anchor.Run == "" || anchor.Room != "" {
 		return nil, fmt.Errorf("%w: message %d", domain.ErrNotFound, seq)
 	}
 	var earlier, later []chatsearch.Line
 	for at := seq - 1; at > 0 && len(earlier) < each; at-- {
-		if line, said := s.chatLine(at); said && line.Run == anchor.Run {
+		if line, said := s.chatLine(at); said && line.Room == "" && line.Run == anchor.Run {
 			earlier = append(earlier, line)
 		}
 	}
 	for at := seq + 1; at <= uint64(len(s.events)) && len(later) < each; at++ {
-		if line, said := s.chatLine(at); said && line.Run == anchor.Run {
+		if line, said := s.chatLine(at); said && line.Room == "" && line.Run == anchor.Run {
 			later = append(later, line)
 		}
 	}
@@ -65,15 +64,4 @@ func (s *Store) chatLine(seq uint64) (chatsearch.Line, bool) {
 		return chatsearch.Line{}, false
 	}
 	return line, true
-}
-
-func hasEveryTerm(text string, terms []string) bool {
-	words := chatsearch.Words([]rune(text))
-	for _, term := range terms {
-		folded := chatsearch.Fold(term)
-		if !slices.ContainsFunc(words, func(w chatsearch.Word) bool { return strings.HasPrefix(chatsearch.Fold(w.Text), folded) }) {
-			return false
-		}
-	}
-	return true
 }

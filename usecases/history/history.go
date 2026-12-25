@@ -113,7 +113,7 @@ func scopeOf(q Query) (types []domain.RecordType, chat bool, err error) {
 func (s *Service) searchRecords(ctx context.Context, types []domain.RecordType, q Query) (Found, error) {
 	var found Found
 	partial, err := s.records.Scan(ctx, types, func(e records.Entry, body string) bool {
-		if q.Project != "" && e.Project != q.Project.String() {
+		if !accepted(e) || q.Project != "" && e.Project != q.Project.String() {
 			return true
 		}
 		if parts, ok := chatsearch.Match(e.Title+"\n"+body, q.Text); ok {
@@ -197,13 +197,15 @@ func (s *Service) Decisions(ctx context.Context, project domain.ProjectID, limit
 		return out, nil
 	}
 	_, err := s.records.Scan(ctx, []domain.RecordType{domain.RecordDecision}, func(e records.Entry, _ string) bool {
-		if e.Project == project.String() {
+		if accepted(e) && e.Project == project.String() {
 			out = append(out, Decision{ID: e.ID, Title: e.Title, At: e.Created})
 		}
 		return len(out) < limit
 	})
 	return out, err
 }
+
+func accepted(e records.Entry) bool { return e.Status == string(domain.RecordAccepted) }
 
 func speaker(owner bool) string {
 	if owner {

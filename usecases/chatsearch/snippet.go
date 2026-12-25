@@ -19,17 +19,21 @@ type Part struct {
 
 func Match(text, query string) (parts []Part, ok bool) {
 	words := terms(query)
-	if len(words) == 0 {
+	if len(words) == 0 || !EveryTermStartsAWord(text, words) {
 		return nil, false
 	}
+	return snippet(text, words), true
+}
+
+func EveryTermStartsAWord(text string, terms []string) bool {
 	found := Words([]rune(text))
-	for _, term := range words {
+	for _, term := range terms {
 		folded := Fold(term)
 		if !slices.ContainsFunc(found, func(w Word) bool { return strings.HasPrefix(Fold(w.Text), folded) }) {
-			return nil, false
+			return false
 		}
 	}
-	return snippet(text, words), true
+	return true
 }
 
 func snippet(text string, query []string) []Part {

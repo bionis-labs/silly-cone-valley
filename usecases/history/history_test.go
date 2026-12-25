@@ -88,7 +88,7 @@ func (c chats) ChatAround(_ context.Context, seq uint64, each int) ([]chatsearch
 }
 
 func record(kind domain.RecordType, id, title, body string, at time.Time) stored {
-	return stored{records.Entry{ID: id, Type: string(kind), Title: title, Author: "owner", Created: at, Readable: true}, body}
+	return stored{records.Entry{ID: id, Type: string(kind), Title: title, Author: "owner", Status: string(domain.RecordAccepted), Created: at, Readable: true}, body}
 }
 
 func in(project string, r stored) stored {
@@ -286,6 +286,24 @@ func TestReadRefuses(t *testing.T) {
 		_, err := s.Read(t.Context(), host, id, 0)
 		require.ErrorIs(t, err, domain.ErrNotFound, "%q", id)
 	}
+}
+
+func TestOnlyAcceptedRecordsAreHitsAndPastDecisions(t *testing.T) {
+	var v vault
+	for i, status := range []domain.RecordStatus{domain.RecordAccepted, domain.RecordDraft, domain.RecordSuperseded, domain.RecordRetired} {
+		r := in("p1", record(domain.RecordDecision, "decisions/"+string(status), "alpha", "beta", day(i)))
+		r.entry.Status = string(status)
+		v = append(v, r)
+	}
+	s := history.New(v, chats{})
+
+	require.Equal(t, []string{"decisions/accepted"}, search(t, s, history.Query{Text: "alpha"}))
+	got, err := s.Decisions(t.Context(), "p1", 10)
+	require.NoError(t, err)
+	require.Equal(t, []history.Decision{{ID: "decisions/accepted", Title: "alpha", At: day(0)}}, got)
+	page, err := s.Read(t.Context(), host, "decisions/superseded", 0)
+	require.NoError(t, err)
+	require.Equal(t, "beta", page.Text)
 }
 
 func TestDecisionsOfAProject(t *testing.T) {

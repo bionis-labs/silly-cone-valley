@@ -181,6 +181,12 @@ func (s *Service) view() (index, bool, string) {
 	return s.index, s.built, cmp.Or(s.scanProblem, s.decisionsProblem)
 }
 
+func (s *Service) scanned() (index, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.index, s.built && s.scanProblem == ""
+}
+
 func (s *Service) List(ctx context.Context, in ListInput) (Listing, error) {
 	f, err := parseFilter(in)
 	if err != nil {
@@ -231,7 +237,10 @@ func (s *Service) Scan(ctx context.Context, types []domain.RecordType, visit fun
 		return false, ctx.Err()
 	}
 	s.syncIfDue(ctx)
-	idx, _, _ := s.view()
+	idx, scanned := s.scanned()
+	if !scanned {
+		return false, ErrScanFailed
+	}
 	candidates := slices.DeleteFunc(slices.Clone(idx.newest), func(e entry) bool { return !slices.Contains(types, e.kind()) })
 	partial = s.scan(ctx, candidates, func(e entry, body string) bool { return visit(entryView(e), body) })
 	return partial, ctx.Err()

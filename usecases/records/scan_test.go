@@ -1,12 +1,14 @@
 package records_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	recall "github.com/bionis-labs/silly-cone-valley/usecases/history"
 	"github.com/bionis-labs/silly-cone-valley/usecases/records"
 )
 
@@ -34,4 +36,39 @@ func TestScan_VisitsReadableRecordsOfTheTypesNewestFirstUntilToldToStop(t *testi
 	titles, _, partial = scan(1)
 	require.Equal(t, []string{"New"}, titles)
 	require.True(t, partial)
+}
+
+func TestScan_AFailedVaultScanIsAnErrorAndNotAnEmptyVault(t *testing.T) {
+	r := newRig(t)
+	r.v.plant(t, decisionInput("decisions/2026-11-01-old", "Old", "body", morning))
+	r.v.scanErr = errors.New("disk trouble")
+	r.start(t)
+	visited := 0
+
+	_, err := r.svc.Scan(t.Context(), []domain.RecordType{domain.RecordDecision}, func(records.Entry, string) bool {
+		visited++
+		return true
+	})
+
+	require.ErrorIs(t, err, records.ErrScanFailed)
+	require.Zero(t, visited)
+	_, err = recall.New(r.svc, nil).Decisions(t.Context(), "", 10)
+	require.ErrorIs(t, err, records.ErrScanFailed)
+}
+
+func TestScan_HistorySearchLeavesOutAnUnreadableRecord(t *testing.T) {
+	r := newRig(t)
+	r.v.plant(t, decisionInput("decisions/2026-11-01-good", "secret kept", "body", morning))
+	r.v.plant(t, decisionInput("decisions/2026-11-02-spoiled", "secret spoiled", "body", morning))
+	r.v.broken["decisions/2026-11-03-broken.md"] = true
+	r.v.raw["decisions/2026-11-03-broken.md"] = "secret"
+	r.start(t)
+	r.v.broken["decisions/2026-11-02-spoiled.md"] = true
+	delete(r.v.files, "decisions/2026-11-02-spoiled.md")
+
+	found, err := recall.New(r.svc, nil).Search(t.Context(), "richard", recall.Query{Text: "secret", Kind: recall.KindDecision})
+
+	require.NoError(t, err)
+	require.Len(t, found.Hits, 1)
+	require.Equal(t, "decisions/2026-11-01-good", found.Hits[0].ID)
 }

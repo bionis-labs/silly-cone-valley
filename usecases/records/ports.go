@@ -17,6 +17,8 @@ const (
 	ReasonKnowledge  = "This is a knowledge entry. Change it on the Knowledge page."
 )
 
+var ErrScanFailed = errors.New(ProblemScan)
+
 var ErrReadOnly = errors.New("the record is read-only here")
 
 type ReadOnlyError struct{ Reason string }
