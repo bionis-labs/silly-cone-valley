@@ -47,7 +47,7 @@ export function queueTargets(pack: Pack, line: readonly string[]): ReadonlyMap<s
 
 export type Point = readonly [number, number];
 export type Size = { w: number; h: number };
-export type Doorway = { scale: number; line: readonly Point[]; desks: readonly Point[]; tags: readonly Area[]; wide: readonly Area[]; count: Area; cone: Area; owner: Area };
+export type Doorway = { scale: number; line: readonly Point[]; desks: readonly Point[]; tags: readonly Area[]; count: Area; cone: Area; owner: Area };
 export type Kept = { area: Area; weight: number };
 export type Head = { mark: Area; feet: Area; w: number; h: number };
 export type Lead = { dx: number; dy: number; length: number; turn: number };
@@ -55,7 +55,7 @@ export type Spot = { left: number; top: number; lead: Lead | null };
 
 const KEEP = { tags: 1_000_000, count: 100_000, owner: 10_000, heads: 1_000, bodies: 300, rest: 100 };
 const STEM = 10;
-const CLEAR = 4;
+const NOT_ABOVE = 30;
 const UNCLEAR = 2_000;
 const CROSSING = 500_000;
 const NOWHERE = 1e9;
@@ -64,7 +64,6 @@ type Joint = { from: [number, number]; to: [number, number]; length: number };
 
 const within = (value: number, low: number, high: number): number => Math.min(Math.max(value, low), high);
 const overlaps = (a: Area, b: Area, gap: number): boolean => a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
-const grown = ({ x, y, w, h }: Area): Area => ({ x: x - CLEAR, y: y - CLEAR, w: w + 2 * CLEAR, h: h + 2 * CLEAR });
 const clearance = (a: Area, b: Area): number => Math.hypot(Math.max(b.x - a.x - a.w, a.x - b.x - b.w, 0), Math.max(b.y - a.y - a.h, a.y - b.y - b.h, 0));
 
 export const headBox = ([x, y]: Point, scale: number): Area => ({ x: x - scale * 0.4, y, w: scale * 0.8, h: scale * 1.3 });
@@ -101,7 +100,8 @@ function placeOne(head: Head, rivals: readonly Area[], placed: readonly Placed[]
   const middle = mark.x + mark.w / 2;
   const boxes = [...kept.map((entry) => entry.area), ...placed.map((other) => other.label)];
   const lefts = [middle - w / 2, ...boxes.flatMap((box) => [box.x + box.w + gap, box.x - gap - w])];
-  const tops = [...[0, 1].map((row) => mark.y - STEM - h - row * (h + gap)), mark.y + mark.h + STEM, ...boxes.flatMap((box) => [box.y - gap - h, box.y + box.h + gap])];
+  const tops = [mark.y - STEM - h, mark.y + mark.h + STEM, ...boxes.flatMap((box) => [box.y - gap - h, box.y + box.h + gap])];
+  const barred = [...kept.flatMap((entry) => (entry.weight === KEEP.tags || (entry.weight === KEEP.heads && entry.area !== mark) ? [entry.area] : [])), ...placed.map((other) => other.label)];
   const first = { x: middle - w / 2, y: mark.y - gap - h, w, h };
   let best: Placed = { label: first, joint: joint(first, mark), drawn: false, cost: NOWHERE };
   for (const left of lefts) {
@@ -109,17 +109,12 @@ function placeOne(head: Head, rivals: readonly Area[], placed: readonly Placed[]
       const at = clampTag({ x: left + w / 2, y: top + h }, { width: w, height: h }, stage);
       const label = { x: at.x - w / 2, y: at.y - h, w, h };
       const link = joint(label, label.y >= mark.y + mark.h ? feet : mark);
-      let cost = link.length + Math.abs(at.x - middle) * 0.05;
+      let cost = link.length + Math.abs(at.x - middle) * 0.05 + (label.y + label.h > mark.y ? NOT_ABOVE : 0);
       if (cost >= best.cost || placed.some((other) => overlaps(label, other.label, gap))) continue;
       const drawn = link.length > 2 * gap;
       for (const entry of kept) if (overlaps(label, entry.area, 0)) cost += entry.weight;
-      if (drawn) {
-        for (const rival of rivals) if (crosses(link, grown(rival))) cost += CROSSING;
-      } else if (rivals.some((rival) => clearance(label, rival) <= clearance(label, mark) + gap)) cost += UNCLEAR;
-      for (const other of placed) {
-        if (drawn && crosses(link, grown(other.label))) cost += CROSSING;
-        if (other.drawn && crosses(other.joint, grown(label))) cost += CROSSING;
-      }
+      if (!drawn && rivals.some((rival) => clearance(label, rival) <= clearance(label, mark) + gap)) cost += UNCLEAR;
+      if (drawn) for (const area of barred) if (crosses(link, area)) cost += CROSSING;
       if (cost < best.cost) best = { label, joint: link, drawn, cost };
     }
   }
@@ -139,7 +134,7 @@ export function labelSpots(heads: readonly Head[], kept: readonly Kept[], stage:
   }));
 }
 
-export function lineSpots({ scale, line, desks, tags, wide, count, cone, owner }: Doorway, sizes: readonly Size[], stage: { w: number; h: number }, gap: number): Spot[] {
+export function lineSpots({ scale, line, desks, tags, count, cone, owner }: Doorway, sizes: readonly Size[], stage: { w: number; h: number }, gap: number): Spot[] {
   const heads = line.map(([x, y], i): Head => ({
     mark: markBox(x, y, scale, true),
     feet: { x: x - scale * 0.4, y: y + scale * 2, w: scale * 0.8, h: scale * 0.3 },
@@ -153,7 +148,7 @@ export function lineSpots({ scale, line, desks, tags, wide, count, cone, owner }
     ...keep(KEEP.owner, [owner]),
     ...keep(KEEP.heads, [...[...desks, ...line].map((at) => headBox(at, scale)), ...heads.map((head) => head.mark)]),
     ...keep(KEEP.bodies, bodies),
-    ...keep(KEEP.rest, [cone, ...wide]),
+    ...keep(KEEP.rest, [cone]),
   ];
   return labelSpots(heads, kept, stage, gap);
 }

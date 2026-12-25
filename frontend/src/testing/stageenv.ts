@@ -26,6 +26,7 @@ export function testStage(fake: ReturnType<typeof installDocument>, settings: Pa
   let clock = 0;
   let games = 0;
   const draws: number[] = [];
+  const labels: number[] = [];
   const opened: string[] = [];
   const spoken: string[] = [];
   const guards: boolean[] = [];
@@ -55,6 +56,7 @@ export function testStage(fake: ReturnType<typeof installDocument>, settings: Pa
     canvas: make,
     narrow: () => state.narrow,
     drawn: (ms) => void draws.push(ms),
+    laid: (ms) => void labels.push(ms),
     open: (href) => void opened.push(href),
     speak: (text) => void spoken.push(text),
     later: (ms, run) => {
@@ -88,6 +90,7 @@ export function testStage(fake: ReturnType<typeof installDocument>, settings: Pa
     made,
     frames,
     draws,
+    labels,
     opened,
     spoken,
     guards,

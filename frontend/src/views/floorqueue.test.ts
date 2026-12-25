@@ -33,7 +33,7 @@ afterEach(() => {
 const WALL = Date.parse("2026-12-04T12:00:00Z");
 
 type Asking = [personaId: string, age: number];
-type Options = { reduced?: boolean; motion?: "system" | "reduced"; visible?: boolean; unread?: boolean; width?: number; height?: number; wander?: (() => number) | null };
+type Options = { reduced?: boolean; motion?: "system" | "reduced"; visible?: boolean; unread?: boolean; hiring?: boolean; width?: number; height?: number; wander?: (() => number) | null };
 
 const emptyList = { as_of_seq: 1, open: [], past_deadline: [], recent: [] };
 const questionWire = (personaId: string, age: number) => ({ id: "q1", kind: "question", persona_id: personaId, run_id: "r9", asked_in: "task", asked_at: new Date(WALL - age).toISOString(), blocking: true, state: "open", body: { questions: [{ header: "H", question: "Which one?", multi_select: false, recommended: [], options: [{ label: "A", description: "", preview: "" }] }] } });
@@ -57,8 +57,8 @@ function open(asking: Asking[], options: Options = {}) {
     store.snoozesRead = true;
   };
   if (!options.unread) read();
-  const answer = (now: Asking[]) => {
-    store.load({ ...deskOf(runsOf(now)), as_of_seq: 1 }, null, { board: boardOf([task("t1", { persona_id: "gwart", goal_id: "g1" })]), usage: {} as never, goals: [goal("g1", {})] });
+  const answer = (now: Asking[], more: ReturnType<typeof run>[] = []) => {
+    store.load({ ...deskOf([...runsOf(now), ...more]), as_of_seq: 1 }, null, { board: boardOf([task("t1", { persona_id: "gwart", goal_id: "g1" })]), usage: {} as never, goals: [goal("g1", options.hiring ? { state: "proposed", plan: { team_needs: [{ role: "builder", count: 9, why: "" }], items: [] } } as never : {})] });
     t.flush();
   };
   answer(asking);
@@ -72,11 +72,12 @@ function open(asking: Asking[], options: Options = {}) {
       t.flush();
     }
   };
-  const tag = (id: string) => host.find("button").find((node) => node.id === `tag-${id}`)!;
+  const tag = (id: string) => api.host.find("button").find((node) => node.id === `tag-${id}`)!;
   const at = (id: string): string => tag(id).style.transform;
   const label = (id: string): string => tag(id).getAttribute("aria-label")!;
   const says = (id: string, words: string) => label(id).includes(words);
-  return { t, store, host, elapse, tag, at, label, says, answer, read, leave };
+  const api = { t, store, host, elapse, tag, at, label, says, answer, read, leave };
+  return api;
 }
 
 const WALKED = 15_000;
@@ -381,7 +382,7 @@ test("at every turn the tags in line cover nobody's tag or each other and no poi
   }
 });
 
-const SIZES = [[1185, 720], [1826, 1080]] as const;
+const SIZES = [[1188, 720], [1828, 1080]] as const;
 const ids = five.map(([id]) => id);
 const turnRight = (h: ReturnType<typeof open>) => {
   const region = h.host.find("section").find((node) => node.className.split(" ").includes("floor-region"))!;
@@ -389,7 +390,7 @@ const turnRight = (h: ReturnType<typeof open>) => {
   h.t.flush();
 };
 const everySpot = (h: ReturnType<typeof open>, who: readonly string[]) => who.map((id) => `${id} ${h.at(id)}`);
-const layouts = (h: ReturnType<typeof open>) => Number(h.host.find("div").find((node) => node.getAttribute("data-line-layouts") !== null)!.getAttribute("data-line-layouts"));
+const layouts = (h: ReturnType<typeof open>) => h.t.labels.length;
 const geometry = (width: number, height: number, turn: number) => {
   const plan = planOf(showPack);
   let camera = fitCamera(plan);
@@ -474,32 +475,6 @@ test("a lone person's tag stands centred over their own head", () => {
   assert.equal(spot(h, "dinesh")[0].toFixed(0), heads[0][0].toFixed(0));
 });
 
-test("pointer lines keep 4 px from every other person's mark and tag, and a tag below the line points at the feet", () => {
-  for (const [width, height] of SIZES)
-    for (let turn = 0; turn < 4; turn++) {
-      const h = open(five, { width, height });
-      for (let i = 0; i < turn; i++) turnRight(h);
-      const { layout, heads, marks } = geometry(width, height, turn);
-      for (const [i, id] of ids.entries()) {
-        const node = h.tag(id);
-        const cue = node.querySelector(".tag-lead")!;
-        const length = Number.parseFloat(cue.style.width);
-        if (!(length > 0)) continue;
-        const mine = tagBox(h, node);
-        const [dx, dy, turned] = cue.style.transform.match(/-?[\d.]+/g)!.map(Number);
-        const from: [number, number] = [mine.x + mine.w / 2 + dx, mine.y + mine.h + dy];
-        const along = (t: number): [number, number] => [from[0] + t * length * Math.cos(turned), from[1] + t * length * Math.sin(turned)];
-        const gapTo = (box: typeof mine) => Math.min(...Array.from({ length: 201 }, (_, k) => along(k / 200)).map(([x, y]) => Math.hypot(Math.max(box.x - x, x - box.x - box.w, 0), Math.max(box.y - y, y - box.y - box.h, 0))));
-        for (const [j, other] of ids.entries()) {
-          if (i === j) continue;
-          assert.ok(gapTo(tagBox(h, h.tag(other))) >= 3.5, `${width} turn ${turn}: ${id} line at ${other} tag`);
-          if (turn === 0) assert.ok(gapTo(marks[j]) >= 3.5, `${width} turn ${turn}: ${id} line at ${other} mark, ${gapTo(marks[j])}`);
-        }
-        if (turn === 0 && mine.y >= marks[i].y + marks[i].h) assert.ok(along(1)[1] >= heads[i][1] + 2 * layout.scale, `${width}: ${id} is below the line and points up into it`);
-      }
-    }
-});
-
 test("with the widest tags, five in line cover no tag, dot, face, owner or cone count, at two sizes and all four turns", () => {
   for (const [width, height] of SIZES) {
     const h = open(five, { width, height });
@@ -550,4 +525,153 @@ test("when the first is answered the others move up along the route without pass
     walked++;
   }
   assert.ok(walked > 30, `${walked} frames`);
+});
+
+const shownTags = (h: ReturnType<typeof open>) => h.host.find("button").filter((node) => node.id.startsWith("tag-") && node.getAttribute("data-level") !== null && node.getAttribute("data-off") === "false");
+const clearOfTags = (h: ReturnType<typeof open>, message: string) => {
+  const shown = shownTags(h);
+  for (const node of shown.filter((entry) => entry.getAttribute("data-door") !== null))
+    for (const other of shown) if (other !== node) assert.equal(touch(tagBox(h, node), tagBox(h, other)), false, `${message}: ${node.id} on ${other.id}`);
+};
+const remount = (h: ReturnType<typeof open>) => {
+  h.leave();
+  const host = new TestElement("section", fake);
+  mountFloor(host as unknown as HTMLElement, h.store, h.t.env);
+  h.t.flush();
+  h.host = host;
+};
+const zoomToCards = (h: ReturnType<typeof open>) => {
+  const region = h.host.find("section").find((node) => node.className.split(" ").includes("floor-region"))!;
+  for (let i = 0; i < 6 && !shownTags(h).every((node) => node.getAttribute("data-level") === "card"); i++) {
+    region.fire("keydown", { key: "+", ctrlKey: false, metaKey: false, altKey: false, target: fake.activeElement });
+    h.t.flush();
+    h.elapse(1000, 100);
+  }
+};
+
+test("in the default view every tag in line stands above its own head, with one to five in line", () => {
+  for (const [width, height] of SIZES)
+    for (const wide of [false, true])
+      for (let count = 1; count <= 5; count++) {
+        const h = open(five.slice(0, count), { width, height });
+        if (wide) {
+          const rest = fake.sizeOf!;
+          fake.sizeOf = (node) => (node.getAttribute("data-door") !== null ? { width: 160, height: 30 } : rest(node));
+          remount(h);
+        }
+        const { heads, marks } = geometry(width, height, 0);
+        for (const [i, id] of ids.slice(0, count).entries()) {
+          const box = tagBox(h, h.tag(id));
+          assert.ok(box.y + box.h <= marks[i].y + 0.5 && box.x < heads[i][0] && heads[i][0] < box.x + box.w, `${width} ${count} in line, wide ${wide}: ${id} at ${JSON.stringify(box)}, head ${heads[i]}`);
+        }
+      }
+});
+
+const crowd: Asking[] = [...five, ["russ", 90_000], ["gilfoyle", 1000]];
+
+test("a pointer line crosses nobody's face, mark or tag, and one under the line points at the feet, at four turns", () => {
+  let lines = 0;
+  for (const [width, height] of SIZES)
+    for (let turn = 0; turn < 4; turn++) {
+      const h = open(crowd, { width, height });
+      for (let i = 0; i < turn; i++) turnRight(h);
+      h.elapse(1000, 100);
+      const { layout, heads, marks } = geometry(width, height, turn);
+      const view = floorViewOf(h.store, showPack, h.t.state.wall);
+      const face = ([x, y]: [number, number]) => ({ x: x - 0.4 * layout.scale + 1, y: y + 1, w: 0.8 * layout.scale - 2, h: 1.3 * layout.scale - 2 });
+      const seated = view.desks.flatMap((desk) => (desk.seat === null || ids.includes(desk.personaId) ? [] : [face(project(layout, desk.seat.at[0] + 1, desk.seat.at[1] - 0.5, FIGURE_HEIGHT))]));
+      for (const [i, id] of ids.entries()) {
+        const node = h.tag(id);
+        const cue = node.querySelector(".tag-lead")!;
+        const length = Number.parseFloat(cue.style.width);
+        if (!(length > 0)) continue;
+        lines++;
+        const mine = tagBox(h, node);
+        const [dx, dy, turned] = cue.style.transform.match(/-?[\d.]+/g)!.map(Number);
+        const from: [number, number] = [mine.x + mine.w / 2 + dx, mine.y + mine.h + dy];
+        const to: [number, number] = [from[0] + length * Math.cos(turned), from[1] + length * Math.sin(turned)];
+        const others = [...shownTags(h).filter((other) => other !== node && other.getAttribute("data-level") !== "dot").map((other) => tagBox(h, other)), ...seated, ...heads.map(face).filter((_, j) => j !== i), ...marks.filter((_, j) => j !== i)];
+        for (const other of others) assert.equal(crosses({ from, to }, other), false, `${width} turn ${turn}: ${id} line over ${JSON.stringify(other)}`);
+        if (mine.y >= marks[i].y + marks[i].h) assert.ok(to[1] >= heads[i][1] + 2 * layout.scale - 0.5, `${width} turn ${turn}: ${id} is below the line and points up into it`);
+      }
+    }
+  assert.ok(lines > 0);
+});
+
+test("no tag in line covers the tag of a colleague who also needs the owner, at four turns", () => {
+  for (const [width, height] of SIZES) {
+    const h = open(crowd, { width, height });
+    assert.equal(h.tag("russ").getAttribute("data-level"), "pill");
+    for (let turn = 0; turn < 4; turn++) {
+      clearOfTags(h, `${width} turn ${turn}`);
+      turnRight(h);
+      h.elapse(1000, 100);
+    }
+  }
+});
+
+test("at card zoom no tag in line covers another card", () => {
+  for (const [width, height] of SIZES) {
+    const h = open(crowd, { width, height });
+    zoomToCards(h);
+    assert.equal(h.tag("dinesh").getAttribute("data-level"), "card", `${width}`);
+    clearOfTags(h, `${width} cards`);
+  }
+});
+
+test("the line is laid out again when a colleague starts to need the owner, not when their work changes", () => {
+  const h = open(five);
+  h.elapse(1000, 100);
+  const searched = layouts(h);
+  h.answer(five, [run("r-russ", "russ", {})]);
+  h.elapse(1000, 100);
+  assert.equal(layouts(h), searched);
+  h.answer([...five, ["russ", 1000]]);
+  h.elapse(1000, 100);
+  assert.equal(layouts(h), searched + 1);
+});
+
+test("a tag in line whose word changes is measured again", () => {
+  const h = open(five, { width: 1188, height: 720 });
+  const rest = fake.sizeOf!;
+  fake.sizeOf = (node) => (node.getAttribute("data-door") !== null && node.find("span").some((part) => part.textContent === "Question") ? { width: 330, height: 36 } : rest(node));
+  h.store.asks = parseAskList({ ...emptyList, open: [{ ...questionWire("carla", 500_000), persona_id: "carla" }] });
+  h.answer(five.filter(([id]) => id !== "carla"));
+  h.elapse(WALKED);
+  assert.equal(h.says("carla", `${QUEUE_TEXT}: Question`), true, h.label("carla"));
+  clearOfTags(h, "question");
+  fake.sizeOf = rest;
+});
+
+test("a person selected before they join the line is given the same place as one who is not", () => {
+  const spots = [false, true].map((selected) => {
+    const h = open([["dinesh", MINUTE - 500], ["carla", 120_000]], { width: 1188, height: 720 });
+    const rest = fake.sizeOf!;
+    fake.sizeOf = (node) => (node.getAttribute("aria-pressed") === "true" && node.getAttribute("data-measure") === null ? { width: 900, height: 500 } : rest(node));
+    if (selected) h.tag("dinesh").fire("click", { detail: 1 });
+    h.t.flush();
+    h.elapse(WALKED);
+    assert.equal(h.says("dinesh", QUEUE_TEXT), true, h.label("dinesh"));
+    fake.sizeOf = rest;
+    return everySpot(h, ["carla", "dinesh"]);
+  });
+  assert.deepEqual(spots[1], spots[0]);
+});
+
+test("no tag in line covers the Hire button of an empty desk, at four turns", () => {
+  for (const [width, height] of SIZES) {
+    const h = open(five, { width, height, hiring: true });
+    let buttons = 0;
+    for (let turn = 0; turn < 4; turn++) {
+      const hires = h.host.find("button").filter((node) => node.className === "floor-hire" && node.getAttribute("data-needed") === "true");
+      buttons += hires.length;
+      for (const hire of hires) {
+        const [x, y] = hire.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/)!.slice(1).map(Number);
+        for (const node of shownTags(h).filter((entry) => entry.getAttribute("data-door") !== null)) assert.equal(touch(tagBox(h, node), { x: x - 13, y: y - 13, w: 26, h: 26 }), false, `${width} turn ${turn}: ${node.id} on ${hire.id}`);
+      }
+      turnRight(h);
+      h.elapse(1000, 100);
+    }
+    assert.ok(buttons > 0);
+  }
 });

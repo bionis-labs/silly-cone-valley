@@ -31,7 +31,7 @@ import { createCursor, type HandArt } from "./floorcursor.ts";
 import { loadHands } from "./pagehand.ts";
 import { createDrag, type DragHost } from "./floordrag.ts";
 import { edgeId, groupLabel, nearestId, roomStep, selectionOf, type Command } from "../floornav.ts";
-import { boxOf, clampTag, figureFoot, FIGURE_HEIGHT, fitCamera, footOf, inCircle, isAttention, layoutOf, lodOf, planOf, project, rectOf, roomAt, roomTagsOf, sceneOf, sceneSignature, shownThing, tagsOf, thingsOf, petFoot, petHeight, withBall, withCarried, withPet, withWalkers, ZOOMED, type Area, type Camera, type Carried, type Layout, type Scene, type Tag, type Thing, type ThingId } from "../floorscene.ts";
+import { boxOf, clampTag, figureFoot, FIGURE_HEIGHT, fitCamera, footOf, inCircle, isAttention, layoutOf, lodOf, highAt, planOf, project, rectOf, roomAt, roomTagsOf, sceneOf, sceneSignature, shownThing, tagLevel, tagRaise, tagsOf, thingsOf, petFoot, petHeight, withBall, withCarried, withPet, withWalkers, ZOOMED, type Area, type Camera, type Carried, type Layout, type Scene, type Tag, type Thing, type ThingId } from "../floorscene.ts";
 import { TICK_MS } from "../floorpose.ts";
 import { admit as admitEffects, effectText, KEEP_MS, nothing, NOTE_MS, remainingMs, showAt, showing, showKey, type EffectMark, type Show } from "../floorcelebrate.ts";
 import { confettiOf, type Piece } from "../floorconfetti.ts";
@@ -68,6 +68,7 @@ export type StageEnv = {
   alt?: (changed: (held: boolean) => void) => () => void;
   canvas: MakeCanvas;
   drawn: (ms: number) => void;
+  laid: (ms: number) => void;
   open: (href: string) => void;
   speak: (text: string) => void;
   later: (ms: number, run: () => void) => () => void;
@@ -150,7 +151,8 @@ const MIN_TARGET = 28;
 const TAG_ROOM = 30;
 const DOOR_GAP = 3;
 const DESK_DOT = { w: 24, h: 24 };
-const DESK_PILL = { w: 150, h: 32 };
+const DESK_CARD = { w: 216, h: 60 };
+const HIRE_BADGE = { w: 26, h: 26 };
 const CONE_COUNT = { w: 28, h: 22 };
 
 export const clientSize = (stage: { clientWidth: number; clientHeight: number }) => ({ width: stage.clientWidth, height: stage.clientHeight });
@@ -204,6 +206,7 @@ export function browserEnv(prefs: PrefStore = sitePrefs): StageEnv {
       return canvas;
     },
     drawn: (ms) => void performance.measure("floor.draw", { start: performance.now() - ms, duration: ms }),
+    laid: (ms) => void performance.measure("floor.labels", { start: performance.now() - ms, duration: ms }),
     open: (href) => void (window.location.hash = href),
     speak: announce,
     later: (ms, run) => {
@@ -363,7 +366,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   let inLine: readonly string[] = [];
   let arriving = true;
   const restSizes = new WeakMap<HTMLElement, { text: string; size: Size }>();
-  let lineLayout: { key: string; spots: Spot[]; runs: number } = { key: "", spots: [], runs: 0 };
+  let lineLayout: { key: string; spots: Spot[] } = { key: "", spots: [] };
   let cancelDue: (() => void) | null = null;
   let dueAt: number | null = null;
   let cancelSky: (() => void) | null = null;
@@ -730,15 +733,24 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     const you = thingArea("you");
     const desks = (view?.desks ?? []).flatMap((desk) => {
       const own = desk.seat?.at ?? desk.at;
-      return own === null || line.includes(desk.personaId) ? [] : [headAt(own[0] + 1, own[1] - 0.5)];
+      if (own === null || line.includes(desk.personaId)) return [];
+      const head = headAt(own[0] + 1, own[1] - 0.5);
+      const level = tagLevel(lodOf(layout.scale), desk.state.kind);
+      const node = tagNodes.get(`tag-${desk.personaId}`);
+      const { w, h } = level === "card" ? DESK_CARD : level === "dot" || node === undefined ? DESK_DOT : { w: node.offsetWidth, h: node.offsetHeight };
+      return [{ head, tag: { x: head[0] - w / 2, y: head[1] - tagRaise(desk.state.kind, level, Number(highAt(pack, own))) - h, w, h } }];
     });
-    const tagsAt = ({ w, h }: Size) => desks.map(([x, y]) => ({ x: x - w / 2, y: y - h - 2, w, h }));
+    const hireAreas = hiringNeeded
+      ? [...hireNodes.values()].map(({ desk }) => {
+          const [x, y] = project(layout, desk.at[0] + 1, desk.at[1] + 0.5, 9);
+          return { x: x - HIRE_BADGE.w / 2, y: y - HIRE_BADGE.h / 2, ...HIRE_BADGE };
+        })
+      : [];
     return {
       scale: layout.scale,
       line: line.map((_, i) => headAt(...pack.queue[i].place)),
-      desks,
-      tags: tagsAt(lodOf(layout.scale) === "card" ? DESK_PILL : DESK_DOT),
-      wide: tagsAt(DESK_PILL),
+      desks: desks.map((desk) => desk.head),
+      tags: [...desks.map((desk) => desk.tag), ...hireAreas],
       count: { x: cone.x + cone.w - CONE_COUNT.w, y: cone.y, ...CONE_COUNT },
       cone,
       owner: { x: you.x - 1.5 * layout.scale, y: you.y - layout.scale, w: you.w + 3 * layout.scale, h: you.h + layout.scale },
@@ -757,10 +769,11 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     if (line.length > 0) {
       const doorway = doorwayOf(layout, line.map(({ id }) => id));
       const sizes = line.map(({ size }) => size);
-      const key = JSON.stringify([line.map(({ id }) => id), sizes, doorway, layout.w, layout.h]);
+      const key = JSON.stringify([sizes, doorway]);
       if (lineLayout.key !== key) {
-        lineLayout = { key, spots: lineSpots(doorway, sizes, layout, DOOR_GAP), runs: lineLayout.runs + 1 };
-        element.setAttribute("data-line-layouts", String(lineLayout.runs));
+        const started = env.clock();
+        lineLayout = { key, spots: lineSpots(doorway, sizes, layout, DOOR_GAP) };
+        env.laid(env.clock() - started);
       }
       for (const [i, { id, node, size }] of line.entries()) {
         if (!standing.has(id) || !spots.has(node)) continue;
@@ -2010,6 +2023,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       if (needed === hiringNeeded) return;
       hiringNeeded = needed;
       applyHireRoving();
+      update();
     },
     zoom: zoomBy,
     deskZoom,

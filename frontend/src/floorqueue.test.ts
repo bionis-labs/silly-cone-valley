@@ -253,7 +253,7 @@ test("one person in line has their tag right above, without a lead", () => {
 const S = 40;
 const ROOM = { w: 108, h: 400 };
 const nowhere = { x: -500, y: -500, w: 1, h: 1 };
-const doorway_ = (extra: Partial<Doorway> = {}): Doorway => ({ scale: S, line: [[54, 100]], desks: [], tags: [], wide: [], count: nowhere, cone: nowhere, owner: nowhere, ...extra });
+const doorway_ = (extra: Partial<Doorway> = {}): Doorway => ({ scale: S, line: [[54, 100]], desks: [], tags: [], count: nowhere, cone: nowhere, owner: nowhere, ...extra });
 const only = (scene: Doorway) => {
   const [spot] = lineSpots(scene, [{ w: 100, h: 30 }], ROOM, 3);
   return { x: spot.left, y: spot.top, w: 100, h: 30 };
@@ -283,4 +283,18 @@ test("a line that leaves a tag from its side starts on the drawn pill", () => {
   const from = [spot.left + 50 + spot.lead!.dx, spot.top + 30 + spot.lead!.dy];
   const core = Math.min(Math.max(from[0], spot.left + 15), spot.left + 85);
   assert.ok(Math.abs(Math.hypot(from[0] - core, from[1] - spot.top - 15) - 15) < 0.5, JSON.stringify({ spot, from }));
+});
+
+test("a line goes round another tag and another head rather than across it", () => {
+  const strip: Area = { x: 0, y: 100, w: 300, h: 52 };
+  const seated = Array.from({ length: 10 }, (_, i): [number, number] => [16 + i * 0.8 * S, 100]);
+  for (const blocked of [{ tags: [strip] }, { desks: seated }]) {
+    const [spot] = lineSpots(doorway_({ line: [[200, 250]], count: { x: 0, y: 152, w: 400, h: 248 }, ...blocked }), [{ w: 100, h: 30 }], { w: 400, h: 400 }, 3);
+    assert.equal(spot.lead !== null && crosses(linkOf(spot), strip), false, `${Object.keys(blocked)}: ${JSON.stringify(spot)}`);
+  }
+});
+
+test("a tag keeps off the body of someone in line and off the cone", () => {
+  assert.equal(touch(only(doorway_({ count: above })), { x: 54 - 0.4 * S, y: 100 + 1.3 * S, w: 0.8 * S, h: S }), false);
+  assert.equal(touch(only(doorway_({ cone: natural })), natural), false);
 });
