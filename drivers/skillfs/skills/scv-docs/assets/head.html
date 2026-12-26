@@ -291,7 +291,6 @@ button {
 @media (hover: hover) {
 button:where(:hover:not(:disabled, [aria-disabled="true"])) { --fill: var(--hover); }
 button:where(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]), .card button:where(:not(.make-host, .send-home)):hover:not(:disabled), .link-button:hover { --edge: var(--text); }
-button.quiet:hover:not(:disabled, [aria-disabled="true"]) { --fill: var(--hover); }
 }
 button:active:not(:disabled, [aria-disabled="true"]), .link-button:active { --press: var(--face); }
 button:disabled, button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
@@ -300,7 +299,6 @@ button, input:not([type="checkbox"], [type="radio"], [type="range"], [type="colo
 input, select, textarea { font-size: 1rem; }
 }
 button.primary { --fill: var(--primary-fill); --edge: var(--primary-fill); --lo: var(--primary-lo); color: var(--on-primary); }
-button.quiet { --fill: transparent; --edge: transparent; --lo: transparent; color: var(--primary); }
 button.quiet-danger { --edge: color-mix(in oklab, var(--danger) 70%, var(--raised)); color: var(--danger); }
 button:is(.primary, .danger):is(:disabled, [aria-disabled="true"]) { --fill: var(--raised); --edge: var(--border-strong); --lo: var(--surface-lo); color: var(--text-2); }
 @media (hover: hover) {
@@ -485,6 +483,7 @@ mark { color: var(--text); background: var(--warning-subtle); font-weight: 600; 
   --lo: var(--primary-lo);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 2.25rem;
   padding: calc(0.25rem + var(--press)) 0.875rem calc(0.25rem + var(--face) - var(--press));
   color: var(--on-primary);
