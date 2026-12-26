@@ -770,7 +770,8 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .share-panel > * + *, .share-body > * + * { margin-top: 0.5rem; }
 .share-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .share-panel > :is(.share-body, .share-text) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.share-body > .share-switch, .share-text > :is(.hint, button) { flex: none; align-self: flex-start; }
+.share-body > .share-tools { flex: none; }
+.share-text > :is(.hint, button) { flex: none; align-self: flex-start; }
 .share-text > .hint { align-self: stretch; }
 .share-zoom { display: block; padding: 0; max-width: 100%; background: var(--sunken); border: 1px solid var(--border); cursor: zoom-in; }
 .share-image { display: block; max-width: min(100%, 30rem); max-height: 24rem; height: auto; margin: 0 auto; }
@@ -787,12 +788,14 @@ html:has(.lightbox[open]) { overflow: hidden; }
 .lightbox-stage { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0 max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 .lightbox-stage:not(:has(.lightbox-step)) { grid-template-columns: minmax(0, 1fr); }
 .lightbox-image { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.lightbox-page { display: block; width: 100%; height: 100%; min-height: 0; background: #fff; border: 1px solid var(--border-strong); border-radius: 2px; }
 .lightbox-step { display: grid; place-items: center; min-width: 3rem; min-height: 4rem; padding: 0; }
 .lightbox-step .px-icon { width: 20px; height: 20px; }
 .lightbox-step[data-way="previous"] .px-icon { transform: scaleX(-1); }
 .share-pre { flex: 1 1 auto; min-height: 6rem; margin: 0; padding: 0.5rem 0.75rem; overflow: auto; background: var(--sunken); border: 1px solid var(--border); border-radius: 2px; font-family: var(--mono); font-size: 0.8125rem; white-space: pre; unicode-bidi: isolate; }
 .share-text .md-table { flex: 1 1 auto; min-height: 6rem; max-height: none; }
 .share-md { flex: 1 1 auto; min-height: 6rem; overflow: auto; }
+.share-tools { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .share-switch { display: flex; gap: 0.5rem; }
 .share-switch button[aria-pressed="true"] { --fill: var(--selected); --edge: var(--accent); }
 .share-frame { display: block; flex: 1 1 auto; width: 100%; height: min(26rem, 60dvh); min-height: 12rem; background: #fff; border: 1px solid var(--border-strong); border-radius: 2px; }
@@ -1873,8 +1876,8 @@ button.floor-details-link[data-danger] { color: var(--danger); }
 .floor-popup-close { position: sticky; top: -0.25rem; z-index: 1; display: grid; place-items: center; width: 2rem; min-width: 2rem; min-height: 2rem; margin-block: -0.25rem calc(0.25rem - 2rem); margin-inline: auto 0; padding: var(--press) 0 calc(var(--face) - var(--press)); color: var(--text-2); }
 .floor-popup > .floor-popup-close + * { margin-top: 0; }
 .floor-popup-close .px-icon { width: 12px; height: 12px; }
-:is(.dock-close, .dock-open, .dialog-close, .toast-close) { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: var(--press) 0 calc(var(--face) - var(--press)); color: var(--text-2); }
-:is(.dock-close, .dock-open, .dialog-close, .toast-close) .px-icon { width: 12px; height: 12px; }
+:is(.dock-close, .dock-open, .dialog-close, .toast-close, .share-expand) { display: grid; place-items: center; min-width: 2rem; min-height: 2rem; padding: var(--press) 0 calc(var(--face) - var(--press)); color: var(--text-2); }
+:is(.dock-close, .dock-open, .dialog-close, .toast-close, .share-expand) .px-icon { width: 12px; height: 12px; }
 .link-button.dock-open { display: grid; min-height: 2rem; padding: var(--press) 0 calc(var(--face) - var(--press)); }
 .floor-popup-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; font-weight: 600; }
 .floor-needs-list { display: grid; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; overflow-wrap: anywhere; }

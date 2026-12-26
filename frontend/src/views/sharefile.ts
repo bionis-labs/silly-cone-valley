@@ -2,7 +2,8 @@ import { fetchSharedText } from "../api.ts";
 import { h } from "../dom.ts";
 import { markdownBody } from "../markdown.ts";
 import { linesOf, moreLabel, separatorOf, sizeText, tableRows, urlWith, viewOf, viewWord, type ShareFile } from "../sharemodel.ts";
-import { openLightbox, type SaveFile } from "./lightbox.ts";
+import { openLightbox, pageFrame, type SaveFile } from "./lightbox.ts";
+import { pixelIcon } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
 
 const failure = (file: ShareFile) => h("p", { class: "field-error", role: "alert" }, "This file could not be read. ", h("a", { href: urlWith(file.url, "download=1"), download: file.name }, "Download it instead"), ".");
@@ -80,11 +81,17 @@ export function createFilePanel(panel: HTMLElement, galleryOf: (file: ShareFile)
         });
         switcher.append(choice);
       }
-      body.append(switcher);
+      const tools = h("div", { class: "share-tools" }, switcher);
+      if (source === "preview") {
+        const expand = h("button", { type: "button", class: "quiet share-expand", "aria-label": `Open ${file.name} full screen`, title: "Open full screen" }, pixelIcon("openOut"));
+        expand.addEventListener("click", () => openLightbox([file], 0, expand, galleryOf(file).save));
+        tools.append(expand);
+      }
+      body.append(tools);
     }
     panel.replaceChildren(lead(file, galleryOf), body);
     if (view === "html" && source === "preview") {
-      body.append(h("iframe", { class: "share-frame", sandbox: "allow-scripts allow-forms allow-popups allow-modals", src: urlWith(file.url, "frame=1"), title: `Preview of ${file.name}`, referrerpolicy: "no-referrer" }));
+      body.append(pageFrame(file, "share-frame", `Preview of ${file.name}`));
       return;
     }
     if (view === "pdf") {

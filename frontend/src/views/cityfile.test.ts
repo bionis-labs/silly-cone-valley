@@ -44,6 +44,11 @@ test("previews a web page in a sandboxed frame without same-origin rights", asyn
   const frame = dialog.find("iframe")[0];
   assert.match(frame.getAttribute("src") ?? "", /&frame=1$/);
   assert.doesNotMatch(frame.getAttribute("sandbox") ?? "", /allow-same-origin/);
+
+  dialog.find("button").find((node) => node.getAttribute("aria-label") === "Open index.html full screen")!.fire("click");
+  const full = page.body.find("dialog").find((node) => node.className === "lightbox")!;
+  assert.match(full.find("iframe")[0].getAttribute("src") ?? "", /&frame=1$/);
+  assert.match(full.find("a")[0].getAttribute("href") ?? "", /&download=1$/);
 });
 
 test("says plainly when the file cannot be opened", async () => {

@@ -53,6 +53,27 @@ test("one picture alone has no arrows and ignores the arrow keys", () => {
   assert.equal(title(), "quote.png");
 });
 
+test("a web page opens in the same sandboxed frame as its preview, filling the view, with the same download and close", async () => {
+  const report: ShareFile = { n: 4, name: "report.html", kind: "html", media: "text/html", size: 2_300, table: false, url: "/shared/s1/4/report.html" };
+  const saved: string[] = [];
+  const { dialog, opener, title } = open([report], 0, async (file) => (saved.push(file.name), file.name));
+  const frame = dialog.find("iframe")[0]!;
+  assert.equal(title(), "report.html");
+  assert.equal(frame.className, "lightbox-page");
+  assert.equal(frame.getAttribute("src"), "/shared/s1/4/report.html?frame=1");
+  assert.equal(frame.getAttribute("sandbox"), "allow-scripts allow-forms allow-popups allow-modals");
+  assert.equal(dialog.find("img").length, 0);
+  dialog.find("button").find((button) => button.className === "lightbox-save")!.fire("click");
+  await page.settle();
+  assert.deepEqual(saved, ["report.html"]);
+  const close = dialog.find("button").find((button) => button.className === "lightbox-close")!;
+  assert.equal(close.getAttribute("aria-label"), "Close the page");
+  close.fire("click");
+  await page.settle();
+  assert.equal(page.body.find("dialog").length, 0);
+  assert.equal(page.fake.activeElement, opener);
+});
+
 test("the X closes it", () => {
   const { dialog } = open(three, 0);
   dialog.find("button").find((button) => button.className === "lightbox-close")!.fire("click");

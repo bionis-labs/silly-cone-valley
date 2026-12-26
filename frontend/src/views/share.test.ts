@@ -123,9 +123,16 @@ test("arrow keys move between tabs, a csv is a table with its first 40 lines and
   const frame = viewer.find("iframe")[0];
   assert.equal(frame.getAttribute("sandbox"), "allow-scripts allow-forms allow-popups allow-modals");
   assert.equal(frame.getAttribute("src"), "/shared/s1/3/report.html?frame=1");
+  const expand = () => viewer.find("button").find((node) => node.getAttribute("aria-label") === "Open report.html full screen");
+  expand()!.fire("click");
+  const full = page.body.find("dialog").find((node) => node.className === "lightbox")!;
+  assert.equal(full.find("iframe")[0].getAttribute("src"), "/shared/s1/3/report.html?frame=1");
+  assert.ok(full.find("button").some((node) => node.className === "lightbox-save"));
+  full.find("button").find((node) => node.className === "lightbox-close")!.fire("click");
   named(viewer, "Show source").fire("click");
   await page.settle();
   assert.equal(viewer.find("iframe").length, 0);
+  assert.equal(expand(), undefined);
   assert.ok(viewer.find("pre")[0].textContent.includes("<h1>source</h1>"));
 
   tabs()[2].fire("keydown", { key: "ArrowRight" });
