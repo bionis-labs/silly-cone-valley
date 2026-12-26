@@ -166,6 +166,9 @@ function guardedPage() {
   const store = new Store();
   store.setPersonas([{ id: "dinesh", name: "Dinesh", role: "builder" }]);
   store.load(deskOf([]), null, { board: boardOf([]), usage: {} as never, goals: [] });
+  const shelf = page.fake.createElement("div");
+  shelf.setAttribute("id", "toasts");
+  page.body.append(shelf);
   return store;
 }
 
@@ -198,9 +201,10 @@ test("Escape on the confirmation gives the focus back to the allow the owner pre
   await page.settle();
 
   assert.equal(page.fake.activeElement, press(card, "Allow for this task"));
+  assert.match(page.body.textContent, /This request still waits for your confirmation\./);
 });
 
-test("a push the engine refused after Allow shows its sentence on the card once the confirmation is closed, and does not say it waits in the Inbox", async () => {
+test("a push the engine refused after Allow shows its sentence on the card once the confirmation is closed, and does not say it still waits", async () => {
   const store = guardedPage();
   const refusal = "The push failed: the remote refused it.";
   page.answers["/api/v1/commands"] = () => (JSON.parse(page.calls.at(-1)!.body).type === "confirmation.decide" ? { status: 409, body: { error: { code: "conflict", message: refusal } } } : parked({ command: "approval.decide", text: "Dinesh asks to push.", persona_id: "dinesh", approval_id: "a1" })());
@@ -218,7 +222,7 @@ test("a push the engine refused after Allow shows its sentence on the card once 
   const problem = card.find("p").find((node) => node.className === "field-error")!;
   assert.equal(problem.textContent, refusal);
   assert.equal(problem.hidden, false);
-  assert.equal(page.body.textContent.includes("waits for your confirmation in the Inbox"), false);
+  assert.equal(page.body.textContent.includes("still waits for your confirmation"), false);
 });
 
 test("Allow once is the only primary button and Always allow, which writes to the repository, is the warning one", () => {

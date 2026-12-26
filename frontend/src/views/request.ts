@@ -107,7 +107,7 @@ function sameButton(approvalId: string, from: HTMLButtonElement): HTMLElement | 
   return [...(card?.querySelectorAll<HTMLElement>("button") ?? [])].find((button) => button.textContent === from.textContent) ?? null;
 }
 
-export const waitsInInbox = "This request waits for your confirmation in the Inbox.";
+const stillWaits = "This request still waits for your confirmation.";
 
 function sender(approval: Approval, buttons: HTMLButtonElement[], problem: HTMLElement, onDecided: () => void, store: Store | undefined) {
   const attempt = onceKey();
@@ -124,7 +124,7 @@ function sender(approval: Approval, buttons: HTMLButtonElement[], problem: HTMLE
         onDecided();
         return;
       }
-      if (outcome.kind === "left") toast(waitsInInbox, { tone: "info" });
+      if (outcome.kind === "left") toast(stillWaits, { tone: "info" });
       if (outcome.kind === "failed") {
         problem.textContent = outcome.reason;
         problem.hidden = false;
