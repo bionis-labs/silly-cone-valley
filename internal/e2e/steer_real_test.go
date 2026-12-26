@@ -1,6 +1,8 @@
 package e2e_test
 
 import (
+	"crypto/sha1"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -146,4 +148,64 @@ func TestRealClaude_AMessageIsReadWhileACommandThatNeverEndsRunsAndTheOwnerStops
 		return view.Live && len(view.Background) == 0
 	}, time.Minute, 100*time.Millisecond, "the command is still listed")
 	require.NoError(t, b.Run.Stop(t.Context(), runID))
+}
+
+func TestRealClaude_APersonaCanTellHowItsBackgroundCommandEndedAndWhatItPrinted(t *testing.T) {
+	t.Parallel()
+	requireRealCLI(t, "to end a background command in three ways")
+	cases := map[string]struct {
+		run, command, hashed string
+		ownerStops           bool
+	}{
+		"it ends":            {"5e7e0000-0000-4000-8000-000000000011", "sleep 6; printf lantern-7731 | shasum", "lantern-7731", false},
+		"it fails":           {"5e7e0000-0000-4000-8000-000000000012", "sleep 6; printf lantern-7732 | shasum; exit 3", "lantern-7732", false},
+		"the owner stops it": {"5e7e0000-0000-4000-8000-000000000013", "printf lantern-7733 | shasum; sleep 595", "lantern-7733", true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			lastLine := fmt.Sprintf("%x", sha1.Sum([]byte(tc.hashed)))
+			b, workspace, _ := newRealSteer(t, tc.hashed)
+			_, err := b.Run.StartIn(t.Context(), run.StartInRequest{
+				RunID: tc.run, PersonaID: "dinesh", Workspace: workspace,
+				Prompt: "Use the Bash tool once with run_in_background true to run this command: " + tc.command + " . Then reply STARTED and end your turn. When you are told that it ended, reply with how it ended and the last line it printed.",
+				Task:   run.TaskRun{Regular: true, ForTask: true, Model: "haiku", ModelPinned: true},
+			})
+			require.NoError(t, err)
+			cards := 0
+			allow := func() {
+				desk, err := b.Run.Snapshot(t.Context())
+				require.NoError(t, err)
+				for _, r := range desk.Runs {
+					for _, card := range r.Approvals {
+						t.Logf("card: %s %s %s", card.Tool, card.Reason, card.Input)
+						cards++
+						require.NoError(t, b.Run.Decide(t.Context(), card.ID, run.DecideInput{Decision: "allow"}))
+					}
+				}
+			}
+			if tc.ownerStops {
+				eventually.Until(t, func() bool {
+					allow()
+					view, err := b.Thread.Thread(t.Context(), "dinesh")
+					require.NoError(t, err)
+					return len(view.Background) == 1 && strings.Contains(strings.Join(personaReplies(t, b, tc.run), "\n"), "STARTED")
+				}, 2*time.Minute, 250*time.Millisecond, "the command never went to the background")
+				view, err := b.Thread.Thread(t.Context(), "dinesh")
+				require.NoError(t, err)
+				require.NoError(t, b.Run.StopBackground(t.Context(), tc.run, view.Background[0].ID))
+				said := len(personaReplies(t, b, tc.run))
+				eventually.Never(t, func() bool { return len(personaReplies(t, b, tc.run)) > said }, 10*time.Second, 250*time.Millisecond, "a stop by the owner started a turn")
+				_, err = b.Thread.Send(t.Context(), "dinesh", "How did that command end, and what was the last line it printed?")
+				require.NoError(t, err)
+			}
+			eventually.Until(t, func() bool {
+				allow()
+				return strings.Contains(strings.Join(personaReplies(t, b, tc.run), "\n"), lastLine)
+			}, 2*time.Minute, 250*time.Millisecond, "the persona never told the last line")
+			require.Zero(t, cards, "reading its own log asked the owner")
+			t.Logf("replies: %q", personaReplies(t, b, tc.run))
+			require.NoError(t, b.Run.Stop(t.Context(), tc.run))
+		})
+	}
 }
