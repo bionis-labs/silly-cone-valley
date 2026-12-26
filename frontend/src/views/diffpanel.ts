@@ -1,6 +1,6 @@
 import type { Review, Task } from "../api.ts";
 import { codeTokens, familyOf, fileStyleOf, isImagePath, markdownLineOf, markdownTokens, type CodeToken, type FileStyle } from "../codesyntax.ts";
-import { h, keepFocus, swapChildren } from "../dom.ts";
+import { h, keepFocus, pathText, swapChildren } from "../dom.ts";
 import { redlineOf, type DiffMode, type DiffText, type RedlineBlock, type RedlineFile, type RedlineRow } from "../redlinemodel.ts";
 import { gitHeaderPath, pathOf } from "../diffparse.ts";
 import { quoteOf, type LineAnchor } from "../linecommentsmodel.ts";
@@ -117,7 +117,7 @@ function statusNote(file: RedlineFile): string {
 function fileNode(file: RedlineFile, imageOf: ImageOf | undefined, lines: DiffLineNode[]): HTMLElement {
   const style = fileStyleOf(file.path);
   const note = style === "binary" ? "Binary file, its bytes are not shown here." : statusNote(file);
-  const node = h("div", { class: "redline-file" }, h("h3", { class: "mono" }, file.path || "Changed text"));
+  const node = h("div", { class: "redline-file" }, h("h3", { class: "mono" }, ...pathText(file.path || "Changed text")));
   if (note) node.append(h("p", { class: "row-meta" }, note));
   if (style === "binary") {
     const picture = imageNode(file.path, imageOf, file.status === "deleted");

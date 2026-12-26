@@ -1,5 +1,5 @@
 import type { Receipt } from "../api.ts";
-import { chip, h, iconChip } from "../dom.ts";
+import { chip, h, iconChip, pathText } from "../dom.ts";
 import { gateLabel, shortHash, verdictLabel } from "../format.ts";
 import { inRoot } from "../rootsmodel.ts";
 import { sectionHead } from "./ui.ts";
@@ -37,7 +37,7 @@ export function reviewBody(receipt: Receipt, who = "The reviewer"): HTMLElement[
               {},
               h("span", { class: "check" }, h("strong", {}, sentence(c.category)), iconChip(result.icon, result.label, result.tone)),
               c.evidence.length > 0
-                ? h("ul", { class: "evidence", "aria-label": `Evidence for ${c.category}` }, ...c.evidence.map((e) => h("li", {}, h("span", { class: "mono" }, findingPlace(e)), e.quote ? h("span", { class: "row-meta" }, ` ${e.quote}`) : null)))
+                ? h("ul", { class: "evidence", "aria-label": `Evidence for ${c.category}` }, ...c.evidence.map((e) => h("li", {}, h("span", { class: "mono" }, ...pathText(findingPlace(e))), e.quote ? h("span", { class: "row-meta" }, ` ${e.quote}`) : null)))
                 : null,
             );
           }),
@@ -56,7 +56,7 @@ export function reviewBody(receipt: Receipt, who = "The reviewer"): HTMLElement[
               return h(
                 "li",
                 { class: "finding" },
-                h("p", { class: "chips" }, iconChip(severity.icon, severity.label, severity.tone), chip(sentence(f.category), "idle"), h("span", { class: "mono" }, findingPlace(f))),
+                h("p", { class: "chips" }, iconChip(severity.icon, severity.label, severity.tone), chip(sentence(f.category), "idle"), h("span", { class: "mono" }, ...pathText(findingPlace(f)))),
                 h("p", {}, f.text),
                 f.fix ? h("p", { class: "row-meta" }, `Suggested fix: ${f.fix}`) : null,
               );

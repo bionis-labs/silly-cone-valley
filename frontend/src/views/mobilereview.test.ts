@@ -51,6 +51,8 @@ test("a task with work to judge shows the review, the checks and what changed", 
   assert.ok(node.textContent.includes("The limit changed and nothing checks it."));
   assert.ok(node.textContent.includes("The new limit has no test."));
   assert.ok(node.find("span").some((part) => part.textContent === "api/limit.go"));
+  const place = node.find("span").find((part) => part.textContent === "api/limit.go:2")!;
+  assert.equal(place.find("wbr").length, 1, "the path may break after its slash");
   screen.stop();
 });
 

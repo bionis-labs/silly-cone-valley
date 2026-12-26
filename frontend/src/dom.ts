@@ -25,6 +25,8 @@ export function bdi(text: string): HTMLElement {
   return h("bdi", {}, text);
 }
 
+export const pathText = (path: string): (Node | string)[] => path.split(/(?<=\/)/).flatMap((part, index) => (index === 0 ? [part] : [h("wbr"), part]));
+
 export const partNode = (part: { kind: "app" | "model"; text: string }): Node | string => (part.kind === "model" ? bdi(part.text) : part.text);
 
 export function chip(text: string, tone: string): HTMLElement {

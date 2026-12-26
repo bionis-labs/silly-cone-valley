@@ -1,5 +1,5 @@
 import { ApiError, inputMessage, messageOf, stopAutoApproval, type FileChange, type FolderChanges, type Landing, type LinkKind, type TaskKind } from "../api.ts";
-import { announce, h, sendsOnEnter, type Child } from "../dom.ts";
+import { announce, h, pathText, sendsOnEnter, type Child } from "../dom.ts";
 import { pixelIcon } from "../pixelsvg.ts";
 import { conflictText, goalFailureText, isActive, noRemoteText, noteParts, visible } from "../format.ts";
 import { firstLine, kindLabel } from "../goalmodel.ts";
@@ -95,7 +95,7 @@ const inPlaceKind: Record<string, string> = { added: "added", modified: "changed
 export const fileMeta = (f: FileChange): string => (f.in_place ? (inPlaceKind[f.kind] ?? f.kind) : `${f.kind}, +${f.added} −${f.removed}`);
 
 export function fileList(files: FileChange[]): HTMLElement {
-  return h("ul", { class: "files" }, ...files.map((f) => h("li", {}, h("span", { class: "mono" }, f.path), h("span", { class: "row-meta" }, fileMeta(f)))));
+  return h("ul", { class: "files" }, ...files.map((f) => h("li", {}, h("span", { class: "mono" }, ...pathText(f.path)), h("span", { class: "row-meta" }, fileMeta(f)))));
 }
 
 export function folderFileList(changes: FolderChanges): HTMLElement {
@@ -103,7 +103,7 @@ export function folderFileList(changes: FolderChanges): HTMLElement {
     "details",
     {},
     h("summary", {}, "Show the files"),
-    h("ul", { class: "files" }, ...changedFilesOf(changes).map((f) => h("li", {}, h("span", { class: "mono" }, f.path), h("span", { class: "row-meta" }, f.kind)))),
+    h("ul", { class: "files" }, ...changedFilesOf(changes).map((f) => h("li", {}, h("span", { class: "mono" }, ...pathText(f.path)), h("span", { class: "row-meta" }, f.kind)))),
     changes.left === 0 ? null : h("p", { class: "hint" }, `${changes.left} more ${changes.left === 1 ? "file" : "files"} changed and ${changes.left === 1 ? "is" : "are"} not listed.`),
   );
 }
