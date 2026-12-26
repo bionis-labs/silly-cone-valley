@@ -111,3 +111,19 @@ func TestGoalAmend_TheOwnerRejectsAWaitingAmendmentWithANote(t *testing.T) {
 	require.Equal(t, 0, view.Cancelled)
 	require.Equal(t, "conflict", h.code(t, h.send(t, "goal.reject_amendment", fmt.Sprintf(`{"goal_id":%q}`, running.ID)), http.StatusConflict))
 }
+
+func TestCommands_ARefusalSaysWhyInItsOwnWords(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	project := h.addProject(t)
+	running := h.runningGoal(t, project.ID)
+	proposed := h.savedGoal(t, project.ID, proposeTwoSteps)
+	goal := func(id any) string { return fmt.Sprintf(`{"goal_id":%q}`, id) }
+
+	_, nothingWaits, _ := h.refusal(t, "goal.approve_amendment", goal(running.ID), http.StatusConflict)
+	_, tooSoon, _ := h.refusal(t, "goal.amend", fmt.Sprintf(addCommand, proposed.ID()), http.StatusConflict)
+
+	require.Equal(t, "this goal has no amendment waiting to be decided", nothingWaits)
+	require.Contains(t, tooSoon, "goal cannot be amended")
+	require.NotContains(t, tooSoon, "reload")
+}

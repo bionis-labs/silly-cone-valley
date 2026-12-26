@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/asks"
@@ -133,9 +134,16 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrNotFound):
 		s.problem(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, domain.ErrConflict):
-		s.problem(w, http.StatusConflict, "conflict", "the state changed, reload and try again")
+		s.problem(w, http.StatusConflict, "conflict", conflictReason(err))
 	default:
 		s.opts.Logger.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "error", err)
 		s.problem(w, http.StatusInternalServerError, "internal", "something went wrong, see the engine log")
 	}
+}
+
+func conflictReason(err error) string {
+	if reason, ok := strings.CutPrefix(err.Error(), domain.ErrConflict.Error()+": "); ok && reason != "" {
+		return reason
+	}
+	return "the state changed, reload and try again"
 }
