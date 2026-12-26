@@ -203,9 +203,12 @@ export function createComposer(options: { id: string; placeholder?: string; labe
   const hint = h("p", { class: "hint", role: options.status ? "status" : undefined });
   const form = h("form", { class: "composer" }, text, options.attach === undefined ? send : h("div", { class: "composer-actions" }, ...options.attach, send), hint);
   function fit() {
+    form.style.minHeight = `${form.offsetHeight}px`;
     text.style.height = "auto";
     const height = Number(text.scrollHeight) + (Number(text.offsetHeight) - Number(text.clientHeight) || 0);
     if (Number.isFinite(height) && height > 0) text.style.height = `${height}px`;
+    form.style.minHeight = "";
+    if (text.selectionEnd === text.value.length) text.scrollTop = text.scrollHeight;
   }
   let sending = false;
   let queuing = false;
