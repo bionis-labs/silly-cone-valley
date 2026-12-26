@@ -131,7 +131,7 @@ func (p AskPlace) theirs() string {
 
 func (a Ask) HandedText(asker string, askerRole Role, place AskPlace) string {
 	id := a.id.String()
-	head := "Question " + id + " for " + a.to.Colleague() + ", from " + asker + " (" + askerRole.Colleague() + ")"
+	head := handedQuestion + id + handedFor + a.to.Colleague() + ", from " + asker + " (" + askerRole.Colleague() + ")"
 	if phrase := place.theirs(); phrase != "" {
 		head += ", " + phrase
 	}

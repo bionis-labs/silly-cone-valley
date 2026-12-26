@@ -54,6 +54,7 @@ type Result struct {
 	Run     domain.RunID
 	Room    domain.RoomID
 	Role    string
+	Engine  domain.EngineMessage
 	Snippet []Part
 }
 
@@ -117,11 +118,15 @@ func ownChat(l Line) bool {
 	if l.Room != "" {
 		return false
 	}
+	return l.Engine().Kind != domain.EngineBriefing
+}
+
+func (l Line) Engine() domain.EngineMessage {
 	if !l.Owner {
-		return true
+		return domain.EngineMessage{}
 	}
-	_, scheduled := domain.ScheduleNoticeOf(l.Text)
-	return !scheduled
+	message, _ := domain.EngineMessageOf(l.Text)
+	return message
 }
 
 func onAPage(l Line) bool {
@@ -132,7 +137,7 @@ func onAPage(l Line) bool {
 }
 
 func resultOf(l Line, words []string) Result {
-	out := Result{Seq: l.Seq, At: l.At, Kind: KindChat, Persona: l.Persona, Run: l.Run, Room: l.Room, Role: RolePersona, Snippet: snippet(l.Text, words)}
+	out := Result{Seq: l.Seq, At: l.At, Kind: KindChat, Persona: l.Persona, Run: l.Run, Room: l.Room, Role: RolePersona, Engine: l.Engine(), Snippet: snippet(l.Text, words)}
 	if l.Room != "" {
 		out.Kind = KindRoom
 	}

@@ -151,7 +151,7 @@ func (s *Service) searchChat(ctx context.Context, host domain.PersonaID, text st
 	}
 	found := Found{Partial: recent.cut || len(page.Results) > maxHits}
 	for _, r := range page.Results[:min(maxHits, len(page.Results))] {
-		found.Hits = append(found.Hits, Hit{ID: chatPrefix + strconv.FormatUint(r.Seq, 10), Kind: KindChat, Who: speaker(r.Role == chatsearch.RoleOwner), At: r.At, Snippet: joined(r.Snippet)})
+		found.Hits = append(found.Hits, Hit{ID: chatPrefix + strconv.FormatUint(r.Seq, 10), Kind: KindChat, Who: speaker(r.Role == chatsearch.RoleOwner, r.Engine), At: r.At, Snippet: joined(r.Snippet)})
 	}
 	return found, nil
 }
@@ -192,7 +192,7 @@ func (s *Service) readChat(ctx context.Context, host domain.PersonaID, rawSeq st
 	}
 	said := make([]string, len(lines))
 	for i, l := range lines {
-		said[i] = speaker(l.Owner) + ": " + domain.LocalStamp(l.At, time.Local) + " " + lineBreaks.Replace(l.Text)
+		said[i] = speaker(l.Owner, l.Engine()) + ": " + domain.LocalStamp(l.At, time.Local) + " " + lineBreaks.Replace(l.Text)
 	}
 	return domain.PageOfRecord(strings.Join(said, "\n\n"), offset)
 }
@@ -213,11 +213,16 @@ func (s *Service) Decisions(ctx context.Context, project domain.ProjectID, limit
 
 func accepted(e records.Entry) bool { return e.Status == string(domain.RecordAccepted) }
 
-func speaker(owner bool) string {
-	if owner {
-		return "Owner"
+func speaker(owner bool, engine domain.EngineMessage) string {
+	switch {
+	case !owner:
+		return "You"
+	case engine.Kind == domain.ColleagueAnswer:
+		return engine.From
+	case engine.Kind == domain.EngineNews:
+		return "Engine"
 	}
-	return "You"
+	return "Owner"
 }
 
 func joined(parts []chatsearch.Part) string {

@@ -184,6 +184,10 @@ func TestRequest_TheAskerIsToldHowItEndedAndTheHostsOwnSuggestionsTellNobody(t *
 		{"dinesh", "The owner took up your request: \"Redo the header\". It is now a goal and the host plans it. Carry on with what you can do meanwhile."},
 		{"gwart", "The owner did not take up your request: \"Write the docs\". Carry on without it, or ask a colleague with a question."},
 	}, messages.messages)
+	for _, message := range messages.messages {
+		got, _ := domain.EngineMessageOf(message[1])
+		require.Equal(t, domain.EngineNews, got.Kind, message[1])
+	}
 }
 
 func TestMayRequest_EveryoneButTheHost(t *testing.T) {

@@ -29,7 +29,7 @@ func (b *Bridges) startAmendments(team hostTeam, toolbox *mcpgateway.Toolbox, lo
 func amendmentText(o goal.AmendmentOutcome) string {
 	var out strings.Builder
 	if o.Decision == goal.AmendmentRejected {
-		fmt.Fprintf(&out, "The change you proposed to goal %s (%q) was rejected", o.Goal.ID, o.Reason)
+		fmt.Fprintf(&out, "%s%s (%q) was rejected", domain.AmendmentRejectedOpening, o.Goal.ID, o.Reason)
 		if o.Note != "" {
 			fmt.Fprintf(&out, ": %s", o.Note)
 		}
@@ -40,7 +40,7 @@ func amendmentText(o goal.AmendmentOutcome) string {
 	if o.By == domain.ApprovedByEngine {
 		by = "the project's auto-approval"
 	}
-	fmt.Fprintf(&out, "The change to goal %s (%q) was approved by %s.", o.Goal.ID, o.Reason, by)
+	fmt.Fprintf(&out, "%s%s (%q) was approved by %s.", domain.AmendmentApprovedOpening, o.Goal.ID, o.Reason, by)
 	if len(o.Added) > 0 {
 		fmt.Fprintf(&out, " Added: %s.", strings.Join(o.Added, ", "))
 	}

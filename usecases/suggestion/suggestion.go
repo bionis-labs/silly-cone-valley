@@ -165,7 +165,7 @@ func (s *Service) Accept(ctx context.Context, personaID, suggestionID, projectID
 	}
 	view, suggested, err := s.accepted(ctx, persona, id, projectID)
 	if err == nil {
-		s.told(ctx, suggested.From, "The owner took up your request: "+requestTitle(suggested.Brief)+" It is now a goal and the host plans it. Carry on with what you can do meanwhile.")
+		s.told(ctx, suggested.From, domain.RequestTakenUpOpening+requestTitle(suggested.Brief)+" It is now a goal and the host plans it. Carry on with what you can do meanwhile.")
 	}
 	return view, err
 }
@@ -201,7 +201,7 @@ func (s *Service) Dismiss(ctx context.Context, personaID, suggestionID string) e
 	}
 	suggested, err := s.dismissed(ctx, persona, id)
 	if err == nil {
-		s.told(ctx, suggested.From, "The owner did not take up your request: "+requestTitle(suggested.Brief)+" Carry on without it, or ask a colleague with a question.")
+		s.told(ctx, suggested.From, domain.RequestNotTakenUpOpening+requestTitle(suggested.Brief)+" Carry on without it, or ask a colleague with a question.")
 	}
 	return err
 }

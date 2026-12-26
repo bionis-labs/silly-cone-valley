@@ -508,7 +508,7 @@ func (s *Service) deliver(ctx context.Context, settings Settings) error {
 
 func Briefing(events []domain.PullEvent, settings Settings) string {
 	var b strings.Builder
-	b.WriteString("GitHub activity the owner's watch just saw:\n")
+	b.WriteString(domain.PullBriefingOpening + "\n")
 	for _, e := range events {
 		b.WriteString("- " + e.Line() + "\n")
 	}

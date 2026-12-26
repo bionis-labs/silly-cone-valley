@@ -186,6 +186,8 @@ func TestBriefing_TheToolIsOfferedOnlyWhereTheOwnerLetsTheHostActAndTheEngineOnl
 	}
 	for _, c := range cases {
 		text := pullwatch.Briefing(events, c.settings)
+		known, _ := domain.EngineMessageOf(text)
+		require.Equal(t, domain.EngineBriefing, known.Kind, text)
 		require.Equal(t, c.tool, strings.Contains(text, "pull_request_work"), text)
 		require.Equal(t, c.push, strings.Contains(text, "pushed to the pull request by the engine"), text)
 		require.Equal(t, c.refuse, strings.Contains(text, "Do not start any work"), text)

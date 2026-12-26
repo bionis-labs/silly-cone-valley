@@ -669,7 +669,7 @@ type AskPlace struct {
 
 func (p AskPlace) answerer() string {
 	if p.By == "" {
-		return "the owner"
+		return askAnsweredByOwner
 	}
 	return p.By
 }
@@ -698,12 +698,12 @@ func (a Ask) AnswerText(place AskPlace, zone *time.Location) string {
 	var lines []string
 	switch {
 	case a.state == AskStateDismissed && a.to != "":
-		lines = append(lines, "The owner dismissed your question "+id+" to "+a.to.Colleague()+" without an answer. Go on with your own judgement and say what you chose.")
+		lines = append(lines, askDismissed+string(a.kind)+" "+id+" to "+a.to.Colleague()+" without an answer. Go on with your own judgement and say what you chose.")
 		if a.answer.Note != "" {
 			lines = append(lines, "The owner's note: "+quoted(a.answer.Note))
 		}
 	case a.state == AskStateDismissed:
-		lines = append(lines, "The owner dismissed your "+string(a.kind)+" "+id+" without an answer. Go on with your own judgement and say what you chose.")
+		lines = append(lines, askDismissed+string(a.kind)+" "+id+" without an answer. Go on with your own judgement and say what you chose.")
 		if a.answer.Note != "" {
 			lines = append(lines, "The owner's note: "+quoted(a.answer.Note))
 		}
@@ -719,16 +719,18 @@ func (a Ask) AnswerText(place AskPlace, zone *time.Location) string {
 		}
 	default:
 		who := place.answerer()
-		where := "you asked at " + LocalClock(a.askedAt, zone)
+		where := answerAskedAt + LocalClock(a.askedAt, zone)
 		if a.to != "" {
-			where = "you asked " + a.to.Colleague() + " at " + LocalClock(a.askedAt, zone)
+			where = a.to.Colleague() + " " + where
 		}
 		if phrase := place.phrase(); phrase != "" {
 			where += ", " + phrase
 		}
-		head := "Answer to question " + id + " (" + where + ")"
-		if a.to != "" {
-			head += ", from " + who
+		head := answerToQuestion + id + answerAsked + where
+		if a.to == "" {
+			head += ")"
+		} else {
+			head += answerFrom + who
 		}
 		lines = append(lines, head+":")
 		for i, item := range a.body.Items {
