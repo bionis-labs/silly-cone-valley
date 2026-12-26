@@ -15,7 +15,7 @@ import (
 
 type Folders struct{}
 
-func (Folders) Read(ctx context.Context, folders []string, path string) ([]byte, error) {
+func (Folders) OpenIn(ctx context.Context, folders []string, path string) (io.ReadSeekCloser, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -35,12 +35,12 @@ func (Folders) Read(ctx context.Context, folders []string, path string) ([]byte,
 		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			continue
 		}
-		return readPlain(folder, rel, path)
+		return openPlain(folder, rel, path)
 	}
 	return nil, fmt.Errorf("%w: files: %s is not inside this run's folders", domain.ErrInvalid, path)
 }
 
-func readPlain(folder, rel, shown string) ([]byte, error) {
+func openPlain(folder, rel, shown string) (_ io.ReadSeekCloser, err error) {
 	root, err := os.OpenRoot(folder)
 	if err != nil {
 		return nil, fmt.Errorf("%w: the folder of %s cannot be opened", domain.ErrNotFound, shown)
@@ -64,13 +64,17 @@ func readPlain(folder, rel, shown string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: files: %s cannot be opened: %v", domain.ErrInvalid, shown, err)
 	}
-	defer file.Close()
+	defer func() {
+		if err != nil {
+			file.Close()
+		}
+	}()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%w: files: %s is not a plain file", domain.ErrInvalid, shown)
 	}
-	if info.Size() > domain.MaxShareFileBytes {
-		return nil, fmt.Errorf("%w: files: %s is %.1f MiB and at most 10.0 MiB a file are shared", domain.ErrInvalid, shown, float64(info.Size())/(1<<20))
+	if info.Size() > domain.MaxShareBytes {
+		return nil, fmt.Errorf("%w: files: %s is %s and at most %s a share are allowed", domain.ErrInvalid, shown, domain.ShareSizeText(int(info.Size())), domain.ShareSizeText(domain.MaxShareBytes))
 	}
-	return io.ReadAll(io.LimitReader(file, domain.MaxShareFileBytes+1))
+	return file, nil
 }

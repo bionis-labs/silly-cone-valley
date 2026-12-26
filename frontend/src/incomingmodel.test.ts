@@ -40,7 +40,7 @@ test("shared text joins an existing draft after a blank line", () => {
 });
 
 test("each refusal says why the file was left out", () => {
-  assert.equal(refusalText({ name: "big.mov", reason: "too_large" }), "big.mov is over 25 MB and was left out.");
+  assert.equal(refusalText({ name: "big.mov", reason: "too_large" }), "big.mov is too large and was left out.");
   assert.match(refusalText({ name: "x", reason: "too_many" }), /20 files at most/);
   assert.match(refusalText({ name: "x", reason: "unreadable" }), /could not be read/);
   assert.match(refusalText({ name: "x", reason: "not_shareable" }), /belongs to another app/);

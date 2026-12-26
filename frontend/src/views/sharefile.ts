@@ -1,5 +1,5 @@
 import { h } from "../dom.ts";
-import { sizeText, urlWith, viewOf, viewWord, type ShareFile } from "../sharemodel.ts";
+import { readable, sizeText, urlWith, viewOf, viewWord, type ShareFile } from "../sharemodel.ts";
 import { failure, frameOf, textOf } from "./filebody.ts";
 import { openLightbox, type SaveFile } from "./lightbox.ts";
 import { pixelIcon } from "./ui.ts";
@@ -54,10 +54,10 @@ export function createFilePanel(panel: HTMLElement, galleryOf: (file: ShareFile)
 
   async function fill(file: ShareFile, mine: number) {
     const view = viewOf(file);
-    const body = h("div", { class: "share-body" }, view === "html" ? switcher(file) : null);
+    const body = h("div", { class: "share-body" }, view === "html" ? (readable(file) ? switcher(file) : h("div", { class: "share-tools" }, expand(file))) : null);
     panel.replaceChildren(lead(file), body);
     if (view === "image" || view === "svg" || view === "file") return;
-    const frame = view === "html" && source === "source" ? null : frameOf(file, "share-frame");
+    const frame = view === "html" && source === "source" && readable(file) ? null : frameOf(file, "share-frame");
     if (frame !== null) return body.append(frame);
     const wait = h("p", { class: "hint", role: "status" }, "Loading…");
     if (!texts.has(file.url)) body.append(wait);

@@ -23,7 +23,7 @@ import java.util.Locale;
 
 final class ShareTarget {
     private static final String SERVE = "/__scvshare__/";
-    private static final long MAX_BYTES = 25L << 20;
+    private static final long MAX_BYTES = 512L << 20;
     private static final int MAX_FILES = 20;
     private static final int MAX_NAME = 120;
     private static final Object LOCK = new Object();

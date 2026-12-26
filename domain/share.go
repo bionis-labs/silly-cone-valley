@@ -1,12 +1,13 @@
 package domain
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
-	"fmt"
+	"io"
 	"path"
 	"slices"
 	"strconv"
@@ -18,14 +19,13 @@ import (
 
 const (
 	MaxShareFiles     = 10
-	MaxShareFileBytes = 10 << 20
-	MaxShareBytes     = 25 << 20
+	MaxShareBytes     = 512 << 20
 	MaxShareTitle     = 120
 	MaxShareNote      = 1000
 	MaxShareNameRunes = 80
 	MaxShareLabel     = 60
 
-	shareSniffBytes = 64 << 10
+	ShareHeadBytes = 64 << 10
 )
 
 type ShareID string
@@ -78,9 +78,44 @@ type SharedFile struct {
 
 func (f SharedFile) StoredName() string { return strconv.Itoa(f.N) + "-" + f.Name }
 
+type ShareContent struct {
+	Size  int
+	Hash  string
+	Head  []byte
+	Plain bool
+}
+
+func ReadShareContent(r io.Reader) (ShareContent, error) {
+	sum := sha256.New()
+	reader := bufio.NewReaderSize(io.TeeReader(r, sum), ShareHeadBytes)
+	head, err := reader.Peek(ShareHeadBytes)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return ShareContent{}, err
+	}
+	content := ShareContent{Head: bytes.Clone(head), Plain: true}
+	for content.Plain {
+		char, size, err := reader.ReadRune()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return ShareContent{}, err
+		}
+		content.Size += size
+		content.Plain = plainRune(char, size)
+	}
+	rest, err := io.Copy(io.Discard, reader)
+	if err != nil {
+		return ShareContent{}, err
+	}
+	content.Size += int(rest)
+	content.Hash = hex.EncodeToString(sum.Sum(nil))
+	return content, nil
+}
+
 type ShareFileInput struct {
-	Name string
-	Data []byte
+	Name    string
+	Content ShareContent
 }
 
 type ShareInput struct {
@@ -136,19 +171,14 @@ func (in ShareInput) entries() []shareEntry {
 	return out
 }
 
-func (in ShareInput) Data(n int) []byte { return in.entries()[n-1].file.Data }
-
 func (e shareEntry) parse() (SharedFile, error) {
 	if e.pair == 0 {
-		return ParseShareFile(e.file.Name, e.file.Data)
+		return ParseShareFile(e.file.Name, e.file.Content), nil
 	}
 	if e.file.Name == "" {
 		return SharedFile{}, invalid("pairs", strconv.Quote(e.label)+" has no "+string(e.side)+" picture")
 	}
-	file, err := ParseShareFile(e.file.Name, e.file.Data)
-	if err != nil {
-		return SharedFile{}, fmt.Errorf("pairs: %q: %w", e.label, err)
-	}
+	file := ParseShareFile(e.file.Name, e.file.Content)
 	if file.Kind != ShareKindImage {
 		return SharedFile{}, invalid("pairs", strconv.Quote(e.label)+": the "+string(e.side)+" file "+file.Name+" is not a PNG, JPEG, GIF or WebP picture")
 	}
@@ -156,7 +186,7 @@ func (e shareEntry) parse() (SharedFile, error) {
 	return file, nil
 }
 
-func sizeText(n int) string {
+func ShareSizeText(n int) string {
 	return strconv.FormatFloat(float64(n)/(1<<20), 'f', 1, 64) + " MiB"
 }
 
@@ -171,30 +201,25 @@ func cleanShareName(name string) string {
 	return ClipRunes(name, MaxShareNameRunes)
 }
 
-func ParseShareFile(name string, data []byte) (SharedFile, error) {
-	name = cleanShareName(name)
-	if len(data) > MaxShareFileBytes {
-		return SharedFile{}, invalid("files", name+" is "+sizeText(len(data))+" and at most "+sizeText(MaxShareFileBytes)+" a file are shared")
-	}
-	sum := sha256.Sum256(data)
-	file := SharedFile{Name: name, Size: len(data), Hash: hex.EncodeToString(sum[:])}
-	file.Kind, file.Media, file.Table = shareKindOf(name, data)
-	return file, nil
+func ParseShareFile(name string, content ShareContent) SharedFile {
+	file := SharedFile{Name: cleanShareName(name), Size: content.Size, Hash: content.Hash}
+	file.Kind, file.Media, file.Table = shareKindOf(file.Name, content)
+	return file
 }
 
-func shareKindOf(name string, data []byte) (ShareKind, string, bool) {
-	if media := imageMedia(data); media != "" {
+func shareKindOf(name string, content ShareContent) (ShareKind, string, bool) {
+	if media := imageMedia(content.Head); media != "" {
 		return ShareKindImage, media, false
 	}
-	if looksLikeSVG(data) {
+	if looksLikeSVG(content.Head) {
 		return ShareKindSVG, "image/svg+xml", false
 	}
-	if !plainText(data) {
+	if !content.Plain {
 		return ShareKindFile, "application/octet-stream", false
 	}
 	ext := strings.ToLower(path.Ext(name))
 	switch {
-	case ext == ".html" || ext == ".htm" || looksLikeHTML(data):
+	case ext == ".html" || ext == ".htm" || looksLikeHTML(content.Head):
 		return ShareKindHTML, "text/html", false
 	case ext == ".md" || ext == ".markdown":
 		return ShareKindMarkdown, "text/markdown", false
@@ -226,16 +251,11 @@ func ImageMediaOf(data []byte) (string, bool) {
 	return "", false
 }
 
-func plainText(data []byte) bool {
-	if !utf8.Valid(data) {
+func plainRune(char rune, size int) bool {
+	if char == utf8.RuneError && size == 1 {
 		return false
 	}
-	for _, r := range string(data) {
-		if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' {
-			return false
-		}
-	}
-	return true
+	return !unicode.IsControl(char) || char == '\n' || char == '\r' || char == '\t'
 }
 
 func looksLikeHTML(data []byte) bool {
@@ -245,7 +265,7 @@ func looksLikeHTML(data []byte) bool {
 }
 
 func looksLikeSVG(data []byte) bool {
-	data = bytes.TrimPrefix(data[:min(len(data), shareSniffBytes)], []byte("\xef\xbb\xbf"))
+	data = bytes.TrimPrefix(data[:min(len(data), ShareHeadBytes)], []byte("\xef\xbb\xbf"))
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	for {
 		token, err := decoder.Token()
@@ -328,7 +348,7 @@ func AddShare(id ShareID, origin ShareOrigin, in ShareInput, at time.Time) (Shar
 		files = append(files, parsed)
 	}
 	if total > MaxShareBytes {
-		problems = append(problems, invalid("files", "the files add up to "+sizeText(total)+" and at most "+sizeText(MaxShareBytes)+" a share are allowed"))
+		problems = append(problems, invalid("files", "the files add up to "+ShareSizeText(total)+" and at most "+ShareSizeText(MaxShareBytes)+" a share are allowed"))
 	}
 	if err := errors.Join(problems...); err != nil {
 		return Share{}, nil, err

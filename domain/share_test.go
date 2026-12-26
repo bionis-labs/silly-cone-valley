@@ -2,8 +2,11 @@ package domain_test
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -17,6 +20,17 @@ var (
 	gifBytes  = []byte("GIF89a\x01\x00")
 	webpBytes = []byte("RIFF\x10\x00\x00\x00WEBPVP8 ")
 )
+
+func contentOf(data []byte) domain.ShareContent {
+	content, _ := domain.ReadShareContent(bytes.NewReader(data))
+	return content
+}
+
+func sized(name string, size int) domain.ShareFileInput {
+	content := contentOf(pngBytes)
+	content.Size = size
+	return domain.ShareFileInput{Name: name, Content: content}
+}
 
 func TestParseShareFile_TellsAFileByItsContent(t *testing.T) {
 	cases := []struct {
@@ -51,9 +65,8 @@ func TestParseShareFile_TellsAFileByItsContent(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := domain.ParseShareFile(c.file, c.data)
+			got := domain.ParseShareFile(c.file, contentOf(c.data))
 
-			require.NoError(t, err)
 			require.Equal(t, c.kind, got.Kind)
 			require.Equal(t, c.media, got.Media)
 			require.Equal(t, c.table, got.Table)
@@ -74,20 +87,37 @@ func TestParseShareFile_CleansTheName(t *testing.T) {
 		strings.Repeat("x", 90): strings.Repeat("x", 80),
 	}
 	for in, want := range cases {
-		got, err := domain.ParseShareFile(in, nil)
+		got := domain.ParseShareFile(in, contentOf(nil))
 
-		require.NoError(t, err)
 		require.Equal(t, want, got.Name, in)
 	}
 }
 
-func TestParseShareFile_RefusesAFileOverTheLimitWithItsSize(t *testing.T) {
-	_, err := domain.ParseShareFile("big.bin", make([]byte, domain.MaxShareFileBytes+1))
+func TestReadShareContent_ReadsTheWholeStreamButKeepsOnlyItsHead(t *testing.T) {
+	late := strings.Repeat("a line of text\n", 20_000)
+	split := strings.Repeat("é", domain.ShareHeadBytes)
+	cases := map[string]struct {
+		data  string
+		plain bool
+	}{
+		"empty":                              {"", true},
+		"text longer than the head":          {late, true},
+		"a control character past the head":  {late + "\x00" + late, false},
+		"a cut character at the end":         {late + "\xc3", false},
+		"characters split between two reads": {"x" + split, true},
+	}
+	for name, c := range cases {
+		content, err := domain.ReadShareContent(iotest.HalfReader(strings.NewReader(c.data)))
 
-	require.ErrorIs(t, err, domain.ErrInvalid)
-	require.Contains(t, err.Error(), "10.0 MiB")
-	_, err = domain.ParseShareFile("ok.bin", make([]byte, domain.MaxShareFileBytes))
-	require.NoError(t, err)
+		require.NoError(t, err, name)
+		sum := sha256.Sum256([]byte(c.data))
+		require.Equal(t, hex.EncodeToString(sum[:]), content.Hash, name)
+		require.Equal(t, len(c.data), content.Size, name)
+		require.Equal(t, c.plain, content.Plain, name)
+		require.Equal(t, c.data[:min(len(c.data), domain.ShareHeadBytes)], string(content.Head), name)
+	}
+	_, err := domain.ReadShareContent(iotest.TimeoutReader(strings.NewReader(late)))
+	require.ErrorIs(t, err, iotest.ErrTimeout)
 }
 
 func shareAt() time.Time { return time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC) }
@@ -96,7 +126,7 @@ const shareUUID = "00000000-0000-4000-9000-000000000001"
 
 func TestAddShare_NumbersAndRenamesDuplicates(t *testing.T) {
 	in := domain.ShareInput{Title: " Report ", Note: "n", Files: []domain.ShareFileInput{
-		{Name: "a.png", Data: pngBytes}, {Name: "dir/a.png", Data: pngBytes}, {Name: "A.png", Data: pngBytes}, {Name: "b.md", Data: []byte("x")},
+		{Name: "a.png", Content: contentOf(pngBytes)}, {Name: "dir/a.png", Content: contentOf(pngBytes)}, {Name: "A.png", Content: contentOf(pngBytes)}, {Name: "b.md", Content: contentOf([]byte("x"))},
 	}}
 
 	s, events, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh", Run: "run-1", Task: "task-1"}, in, shareAt())
@@ -114,12 +144,12 @@ func TestAddShare_NumbersAndRenamesDuplicates(t *testing.T) {
 }
 
 func TestAddShare_RefusesWithTheCountAndNeverClips(t *testing.T) {
-	file := domain.ShareFileInput{Name: "a.txt", Data: []byte("x")}
+	file := domain.ShareFileInput{Name: "a.txt", Content: contentOf([]byte("x"))}
 	many := make([]domain.ShareFileInput, domain.MaxShareFiles+1)
 	for i := range many {
 		many[i] = file
 	}
-	big := domain.ShareFileInput{Name: "b.bin", Data: bytes.Repeat([]byte{0}, domain.MaxShareFileBytes)}
+	big := sized("b.png", 200<<20)
 	cases := map[string]struct {
 		in   domain.ShareInput
 		want string
@@ -130,8 +160,10 @@ func TestAddShare_RefusesWithTheCountAndNeverClips(t *testing.T) {
 		"long title":   {domain.ShareInput{Title: strings.Repeat("é", 121), Files: []domain.ShareFileInput{file}}, "has 121 characters and at most 120"},
 		"long note":    {domain.ShareInput{Title: "t", Note: strings.Repeat("x", 1001), Files: []domain.ShareFileInput{file}}, "has 1001 characters and at most 1000"},
 		"two lines":    {domain.ShareInput{Title: "a\nb", Files: []domain.ShareFileInput{file}}, "must be one line"},
-		"over a share": {domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{big, big, big}}, "add up to 30.0 MiB and at most 25.0 MiB"},
+		"over a share": {domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{big, big, big}}, "add up to 600.0 MiB and at most 512.0 MiB"},
 	}
+	_, _, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh"}, domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{sized("a.png", domain.MaxShareBytes)}}, shareAt())
+	require.NoError(t, err)
 	for name, c := range cases {
 		_, events, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh"}, c.in, shareAt())
 
@@ -142,7 +174,7 @@ func TestAddShare_RefusesWithTheCountAndNeverClips(t *testing.T) {
 }
 
 func TestShare_RemoveIsIdempotentAndRestoreRoundTrips(t *testing.T) {
-	s, _, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh", Run: "r"}, domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "a.png", Data: pngBytes}}}, shareAt())
+	s, _, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh", Run: "r"}, domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "a.png", Content: contentOf(pngBytes)}}}, shareAt())
 	require.NoError(t, err)
 
 	removed, events := s.Remove(shareAt().Add(time.Hour))
@@ -171,11 +203,11 @@ func TestImageMediaOf_OnlyPicturesPass(t *testing.T) {
 }
 
 func pair(label string) domain.SharePairInput {
-	return domain.SharePairInput{Label: label, Before: domain.ShareFileInput{Name: "old/shot.png", Data: pngBytes}, After: domain.ShareFileInput{Name: "new/shot.png", Data: jpegBytes}}
+	return domain.SharePairInput{Label: label, Before: domain.ShareFileInput{Name: "old/shot.png", Content: contentOf(pngBytes)}, After: domain.ShareFileInput{Name: "new/shot.png", Content: contentOf(jpegBytes)}}
 }
 
 func TestAddShare_PairsFollowThePlainFilesAndCountAsTwoFilesEach(t *testing.T) {
-	in := domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "shot.png", Data: gifBytes}}, Pairs: []domain.SharePairInput{pair(" Settings, dark "), pair("Settings, dark")}}
+	in := domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "shot.png", Content: contentOf(gifBytes)}}, Pairs: []domain.SharePairInput{pair(" Settings, dark "), pair("Settings, dark")}}
 
 	s, events, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh", Run: "r"}, in, shareAt())
 
@@ -197,8 +229,8 @@ func TestAddShare_PairsFollowThePlainFilesAndCountAsTwoFilesEach(t *testing.T) {
 		{4, 2, domain.ShareSideBefore, "Settings, dark", "shot-4.png"},
 		{5, 2, domain.ShareSideAfter, "Settings, dark", "shot-5.png"},
 	}, files)
-	for n, data := range [][]byte{gifBytes, pngBytes, jpegBytes, pngBytes, jpegBytes} {
-		require.Equal(t, data, in.Data(n+1))
+	for i, data := range [][]byte{gifBytes, pngBytes, jpegBytes, pngBytes, jpegBytes} {
+		require.Equal(t, contentOf(data).Hash, s.Files()[i].Hash)
 	}
 	require.Equal(t, s.Files(), events[0].(domain.ShareAdded).Files)
 	require.Equal(t, "Shared 1 file and 2 before and after pairs with the owner.", s.AddedText())
@@ -208,7 +240,7 @@ func TestAddShare_PairsFollowThePlainFilesAndCountAsTwoFilesEach(t *testing.T) {
 }
 
 func TestAddShare_SaysWhatItSharedForOneAndManyOfEach(t *testing.T) {
-	file := domain.ShareFileInput{Name: "a.txt", Data: []byte("x")}
+	file := domain.ShareFileInput{Name: "a.txt", Content: contentOf([]byte("x"))}
 	cases := []struct {
 		files, pairs int
 		want         string
@@ -239,13 +271,13 @@ func TestAddShare_RefusesABadPairAndSharesNothing(t *testing.T) {
 	spoil := func(change func(*domain.SharePairInput)) domain.ShareInput {
 		p := pair("Settings, dark")
 		change(&p)
-		return domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "a.txt", Data: []byte("x")}}, Pairs: []domain.SharePairInput{p}}
+		return domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "a.txt", Content: contentOf([]byte("x"))}}, Pairs: []domain.SharePairInput{p}}
 	}
 	six := domain.ShareInput{Title: "t"}
 	for range 6 {
 		six.Pairs = append(six.Pairs, pair("p"))
 	}
-	half := domain.ShareFileInput{Name: "h.png", Data: append(bytes.Clone(pngBytes), make([]byte, 9<<20)...)}
+	half := sized("h.png", 200<<20)
 	big := domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{half}, Pairs: []domain.SharePairInput{{Label: "p", Before: half, After: half}}}
 	cases := map[string]struct {
 		in   domain.ShareInput
@@ -255,16 +287,15 @@ func TestAddShare_RefusesABadPairAndSharesNothing(t *testing.T) {
 		"no before": {spoil(func(p *domain.SharePairInput) { p.Before = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no before picture`},
 		"no after":  {spoil(func(p *domain.SharePairInput) { p.After = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no after picture`},
 		"text": {spoil(func(p *domain.SharePairInput) {
-			p.After = domain.ShareFileInput{Name: "docs/notes.md", Data: []byte("# x")}
+			p.After = domain.ShareFileInput{Name: "docs/notes.md", Content: contentOf([]byte("# x"))}
 		}), `pairs: "Settings, dark": the after file notes.md is not a PNG, JPEG, GIF or WebP picture`},
 		"an svg": {spoil(func(p *domain.SharePairInput) {
-			p.Before = domain.ShareFileInput{Name: "a.png", Data: []byte("<svg/>")}
+			p.Before = domain.ShareFileInput{Name: "a.png", Content: contentOf([]byte("<svg/>"))}
 		}), `pairs: "Settings, dark": the before file a.png is not a PNG, JPEG, GIF or WebP picture`},
-		"too big":      {spoil(func(p *domain.SharePairInput) { p.After.Data = make([]byte, domain.MaxShareFileBytes+1) }), `pairs: "Settings, dark": files: shot.png is 10.0 MiB`},
 		"no label":     {spoil(func(p *domain.SharePairInput) { p.Label = "  " }), "label of pair 1: is empty"},
 		"long label":   {spoil(func(p *domain.SharePairInput) { p.Label = strings.Repeat("é", 61) }), "label of pair 1: has 61 characters and at most 60"},
 		"two lines":    {spoil(func(p *domain.SharePairInput) { p.Label = "a\nb" }), "label of pair 1: must be one line"},
-		"over a share": {big, "add up to 27.0 MiB and at most 25.0 MiB"},
+		"over a share": {big, "add up to 600.0 MiB and at most 512.0 MiB"},
 	}
 	for name, c := range cases {
 		s, events, err := domain.AddShare(shareUUID, domain.ShareOrigin{Persona: "dinesh"}, c.in, shareAt())

@@ -60,7 +60,7 @@ test("a link joins the draft the persona already has, and shared files travel wi
   drafts.set("dinesh", "Look at this.");
   receiveShare({ text: "https://example.com", files: [{ id: 3, name: "notes.pdf", type: "application/pdf", size: 5 }], refused: [{ name: "big.mov", reason: "too_large" }] }, () => {});
   assert.match(node.textContent, /notes\.pdf, 5 B/);
-  assert.match(node.textContent, /big\.mov is over 25 MB and was left out\./);
+  assert.match(node.textContent, /big\.mov is too large and was left out\./);
 
   rowOf(node, "dinesh").click();
   await page.settle();

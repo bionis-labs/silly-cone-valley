@@ -266,7 +266,8 @@ func TestShares_SaveCopiesTheFileIntoDownloadsOnceAndNeverOverwrites(t *testing.
 
 func TestShares_ARefusedShareIsAnErrorWithTheCountAndStoresNothing(t *testing.T) {
 	h := start(t)
-	h.plant(t, "big.bin", make([]byte, domain.MaxShareFileBytes+1))
+	h.plant(t, "big.bin", nil)
+	require.NoError(t, os.Truncate(filepath.Join(h.shared, "big.bin"), domain.MaxShareBytes+1))
 
 	_, err := h.shares.Share(t.Context(), "run-1", domain.ShareRequest{Title: "Big", Files: []string{"big.bin"}})
 

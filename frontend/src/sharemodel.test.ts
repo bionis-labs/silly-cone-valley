@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CARD_PAIRS, cellsOfLine, imageRefUrl, linesOf, pairsForCard, pairsOf, parseShare, parseShareList, pillMeta, plainFilesOf, sharedOfTask, sizeText, tableRows, viewOf, type Share } from "./sharemodel.ts";
+import { CARD_PAIRS, MAX_TEXT_BYTES, cellsOfLine, imageRefUrl, linesOf, pairsForCard, pairsOf, parseShare, parseShareList, pillMeta, plainFilesOf, sharedOfTask, sizeText, tableRows, viewOf, type Share } from "./sharemodel.ts";
 import { pairFiles, sideFile } from "./testing/pairs.ts";
 
 const file = (n: number, name: string, kind: string, extra: Record<string, unknown> = {}) => ({ n, name, kind, media: "x/y", size: 1500, hash: "h", table: false, url: `/shared/s1/${n}/${name}`, ...extra });
@@ -22,6 +22,12 @@ test("the wire becomes a share with its files in the order they were shared, and
 test("a file is shown by its kind, and a text file marked as a table is a table", () => {
   const views = [file(1, "a.png", "image"), file(2, "a.svg", "svg"), file(3, "a.md", "markdown"), file(4, "a.csv", "text", { table: true }), file(5, "a.txt", "text"), file(6, "a.html", "html"), file(7, "a.zip", "file")];
   assert.deepEqual(shareOf(views).files.map(viewOf), ["image", "svg", "markdown", "table", "text", "html", "file"]);
+});
+
+test("text too long to read in the window is a file to download, and a picture of any size is still shown", () => {
+  const over = { size: MAX_TEXT_BYTES + 1 };
+  const views = [file(1, "a.md", "markdown", over), file(2, "a.csv", "text", { ...over, table: true }), file(3, "a.log", "text", over), file(4, "a.log", "text", { size: MAX_TEXT_BYTES }), file(5, "a.png", "image", over), file(6, "a.html", "html", over)];
+  assert.deepEqual(shareOf(views).files.map(viewOf), ["file", "file", "file", "text", "image", "html"]);
 });
 
 test("the pill says the kind and size of one file, and the count and total of several", () => {

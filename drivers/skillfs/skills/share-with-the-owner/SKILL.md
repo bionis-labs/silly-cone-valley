@@ -17,7 +17,7 @@ Your worktree is removed when the task ends. A file the owner would otherwise ha
 
 1. Call `owner_share` once per thing, with a `title` on one line that says what it is and a `note` that says what to look at.
 2. Plain files go in `files`, before and after pairs in `pairs`. Send either or both, one to ten files in all, where a pair counts as two. Every path names a regular file inside your own folders and may be relative to your folder. Links and files outside your folders are refused.
-3. Name each file for what it is: `login-error.png`, not `shot2.png`. Keep each file under 10 MiB and the share under 25 MiB. A refusal says what is wrong; fix it and call again.
+3. Name each file for what it is: `login-error.png`, not `shot2.png`. Keep the whole share under 512 MiB. A refusal says what is wrong; fix it and call again.
 4. Share a file once. Do not share the same file again unless it changed, and then say what changed.
 5. Never share a secret, a credential, a token or the contents of an environment file.
 

@@ -16,6 +16,8 @@ import (
 const (
 	KindPDF  = "pdf"
 	pdfMedia = "application/pdf"
+
+	maxFileBytes = 10 << 20
 )
 
 type FileData struct {
@@ -50,7 +52,7 @@ func (s *Service) File(ctx context.Context, id domain.ProjectID, rootID, file st
 		if root.ID().String() != rootID {
 			continue
 		}
-		got, err := s.folders.Read(ctx, root.Repository().String(), rel, domain.MaxShareFileBytes)
+		got, err := s.folders.Read(ctx, root.Repository().String(), rel, maxFileBytes)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			return FileView{}, domain.NotFound("file", written(rel))
@@ -71,10 +73,11 @@ func relative(file string) (string, error) {
 }
 
 func viewOf(rel string, got FileData) (FileView, error) {
-	shared, err := domain.ParseShareFile(path.Base(rel), got.Data)
+	content, err := domain.ReadShareContent(bytes.NewReader(got.Data))
 	if err != nil {
 		return FileView{}, err
 	}
+	shared := domain.ParseShareFile(path.Base(rel), content)
 	view := FileView{Name: shared.Name, Kind: string(shared.Kind), Media: shared.Media, Table: shared.Table, Size: shared.Size, ModTime: got.ModTime, Data: got.Data}
 	if bytes.HasPrefix(got.Data, []byte("%PDF-")) {
 		view.Kind, view.Media, view.Table = KindPDF, pdfMedia, false

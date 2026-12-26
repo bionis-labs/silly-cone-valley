@@ -196,11 +196,11 @@ func (s *Server) shareReference(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	defer picture.Body.Close()
 	kind := domain.ShareKindImage
 	if picture.Media == "image/svg+xml" {
 		kind = domain.ShareKindSVG
 	}
 	shareHeadersFor(domain.SharedFile{Kind: kind, Media: picture.Media}, false, false).apply(w, "")
-	w.Header().Set("Content-Length", strconv.Itoa(len(picture.Data)))
-	_, _ = w.Write(picture.Data)
+	http.ServeContent(w, r, "", time.Time{}, picture.Body)
 }

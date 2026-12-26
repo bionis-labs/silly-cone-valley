@@ -31,8 +31,8 @@ type Listing struct {
 }
 
 type Stored struct {
-	Name string
-	Data []byte
+	File domain.SharedFile
+	Body io.ReadSeeker
 }
 
 type Files interface {
@@ -42,7 +42,7 @@ type Files interface {
 }
 
 type RunFolders interface {
-	Read(ctx context.Context, folders []string, path string) ([]byte, error)
+	OpenIn(ctx context.Context, folders []string, path string) (io.ReadSeekCloser, error)
 }
 
 type Disk interface {

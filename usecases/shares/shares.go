@@ -56,7 +56,12 @@ func (s *Service) Share(ctx context.Context, run domain.RunID, in domain.ShareRe
 	if err != nil {
 		return "", err
 	}
-	input, err := s.read(ctx, folders, in)
+	input, bodies, err := s.read(ctx, folders, in)
+	defer func() {
+		for _, body := range bodies {
+			body.Close()
+		}
+	}()
 	if err != nil {
 		return "", err
 	}
@@ -70,8 +75,8 @@ func (s *Service) Share(ctx context.Context, run domain.RunID, in domain.ShareRe
 	}
 	files := share.Files()
 	stored := make([]Stored, 0, len(files))
-	for _, f := range files {
-		stored = append(stored, Stored{Name: f.StoredName(), Data: input.Data(f.N)})
+	for i, f := range files {
+		stored = append(stored, Stored{File: f, Body: bodies[i]})
 	}
 	if err := s.disk.Put(ctx, id, stored); err != nil {
 		return "", err
@@ -82,32 +87,43 @@ func (s *Service) Share(ctx context.Context, run domain.RunID, in domain.ShareRe
 	return share.AddedText(), nil
 }
 
-func (s *Service) read(ctx context.Context, folders []string, in domain.ShareRequest) (domain.ShareInput, error) {
+func (s *Service) read(ctx context.Context, folders []string, in domain.ShareRequest) (domain.ShareInput, []io.ReadSeekCloser, error) {
 	out := domain.ShareInput{Title: in.Title, Note: in.Note}
-	for _, path := range in.Files {
-		data, err := s.disk.Read(ctx, folders, path)
+	var bodies []io.ReadSeekCloser
+	scan := func(path string) (domain.ShareFileInput, error) {
+		body, err := s.disk.OpenIn(ctx, folders, path)
 		if err != nil {
-			return domain.ShareInput{}, err
+			return domain.ShareFileInput{}, err
 		}
-		out.Files = append(out.Files, domain.ShareFileInput{Name: path, Data: data})
+		bodies = append(bodies, body)
+		content, err := domain.ReadShareContent(io.LimitReader(body, domain.MaxShareBytes+1))
+		if err != nil {
+			return domain.ShareFileInput{}, fmt.Errorf("%w: files: %s cannot be read: %v", domain.ErrInvalid, path, err)
+		}
+		return domain.ShareFileInput{Name: path, Content: content}, nil
+	}
+	side := func(path string) (domain.ShareFileInput, error) {
+		if strings.TrimSpace(path) == "" {
+			return domain.ShareFileInput{}, nil
+		}
+		return scan(path)
+	}
+	for _, path := range in.Files {
+		file, err := scan(path)
+		if err != nil {
+			return domain.ShareInput{}, bodies, err
+		}
+		out.Files = append(out.Files, file)
 	}
 	for _, p := range in.Pairs {
-		before, beforeErr := s.readSide(ctx, folders, p.Before)
-		after, afterErr := s.readSide(ctx, folders, p.After)
+		before, beforeErr := side(p.Before)
+		after, afterErr := side(p.After)
 		if err := cmp.Or(beforeErr, afterErr); err != nil {
-			return domain.ShareInput{}, fmt.Errorf("pairs: %q: %w", strings.TrimSpace(p.Label), err)
+			return domain.ShareInput{}, bodies, fmt.Errorf("pairs: %q: %w", strings.TrimSpace(p.Label), err)
 		}
 		out.Pairs = append(out.Pairs, domain.SharePairInput{Label: p.Label, Before: before, After: after})
 	}
-	return out, nil
-}
-
-func (s *Service) readSide(ctx context.Context, folders []string, path string) (domain.ShareFileInput, error) {
-	if strings.TrimSpace(path) == "" {
-		return domain.ShareFileInput{}, nil
-	}
-	data, err := s.disk.Read(ctx, folders, path)
-	return domain.ShareFileInput{Name: path, Data: data}, err
+	return out, bodies, nil
 }
 
 func (s *Service) Remove(ctx context.Context, id string) (domain.Share, error) {
@@ -204,7 +220,7 @@ func (s *Service) Save(ctx context.Context, id, n string) (string, error) {
 
 type Picture struct {
 	Media string
-	Data  []byte
+	Body  io.ReadSeekCloser
 }
 
 func (s *Service) Reference(ctx context.Context, run, path string) (Picture, error) {
@@ -213,13 +229,26 @@ func (s *Service) Reference(ctx context.Context, run, path string) (Picture, err
 	if err != nil {
 		return Picture{}, err
 	}
-	data, err := s.disk.Read(ctx, folders, path)
+	body, err := s.disk.OpenIn(ctx, folders, path)
 	if err != nil {
 		return Picture{}, err
 	}
-	media, ok := domain.ImageMediaOf(data)
-	if !ok {
-		return Picture{}, fmt.Errorf("%w: that file is not a picture", domain.ErrNotFound)
+	media, err := pictureMedia(body)
+	if err != nil {
+		return Picture{}, errors.Join(err, body.Close())
 	}
-	return Picture{Media: media, Data: data}, nil
+	return Picture{Media: media, Body: body}, nil
+}
+
+func pictureMedia(body io.ReadSeeker) (string, error) {
+	head, err := io.ReadAll(io.LimitReader(body, domain.ShareHeadBytes))
+	if err != nil {
+		return "", err
+	}
+	media, ok := domain.ImageMediaOf(head)
+	if !ok {
+		return "", fmt.Errorf("%w: that file is not a picture", domain.ErrNotFound)
+	}
+	_, err = body.Seek(0, io.SeekStart)
+	return media, err
 }

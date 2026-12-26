@@ -1,6 +1,7 @@
 package sharefs_test
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,11 +17,51 @@ import (
 
 const id = domain.ShareID("00000000-0000-4000-9000-000000000001")
 
+func storedText(t *testing.T, text string) shares.Stored {
+	t.Helper()
+	content, err := domain.ReadShareContent(strings.NewReader(text))
+	require.NoError(t, err)
+	file := domain.ParseShareFile("a.txt", content)
+	file.N = 1
+	return shares.Stored{File: file, Body: strings.NewReader(text)}
+}
+
+func TestStore_AFileThatChangedSinceItWasReadIsRefusedAndLeavesNothing(t *testing.T) {
+	for name, now := range map[string]string{"shorter": "hel", "rewritten": "jello"} {
+		dir := t.TempDir()
+		file := storedText(t, "hello")
+		file.Body = strings.NewReader(now)
+
+		err := sharefs.New(dir).Put(t.Context(), id, []shares.Stored{file})
+
+		require.ErrorIs(t, err, domain.ErrInvalid, name)
+		require.ErrorContains(t, err, "a.txt changed while it was shared", name)
+		entries, err := os.ReadDir(dir)
+		require.NoError(t, err)
+		require.Empty(t, entries, name)
+	}
+}
+
+func TestStore_AFileThatGrewIsKeptAsItWasRead(t *testing.T) {
+	store := sharefs.New(t.TempDir())
+	file := storedText(t, "hello")
+	file.Body = strings.NewReader("hello again")
+
+	require.NoError(t, store.Put(t.Context(), id, []shares.Stored{file}))
+
+	body, err := store.Open(t.Context(), id, "1-a.txt")
+	require.NoError(t, err)
+	defer body.Close()
+	data, err := io.ReadAll(body)
+	require.NoError(t, err)
+	require.Equal(t, "hello", string(data))
+}
+
 func TestStore_PutsReadOnlyFilesAndOpensThemAndRemovesThem(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "shared")
 	store := sharefs.New(dir)
 
-	require.NoError(t, store.Put(t.Context(), id, []shares.Stored{{Name: "1-a.txt", Data: []byte("hello")}}))
+	require.NoError(t, store.Put(t.Context(), id, []shares.Stored{storedText(t, "hello")}))
 
 	info, err := os.Stat(filepath.Join(dir, id.String(), "1-a.txt"))
 	require.NoError(t, err)
@@ -44,9 +85,9 @@ func TestStore_PutsReadOnlyFilesAndOpensThemAndRemovesThem(t *testing.T) {
 
 func TestStore_ASecondPutOfOneShareIsRefusedAndLeavesTheFirst(t *testing.T) {
 	store := sharefs.New(filepath.Join(t.TempDir(), "shared"))
-	require.NoError(t, store.Put(t.Context(), id, []shares.Stored{{Name: "1-a.txt", Data: []byte("one")}}))
+	require.NoError(t, store.Put(t.Context(), id, []shares.Stored{storedText(t, "one")}))
 
-	require.Error(t, store.Put(t.Context(), id, []shares.Stored{{Name: "1-a.txt", Data: []byte("two")}}))
+	require.Error(t, store.Put(t.Context(), id, []shares.Stored{storedText(t, "two")}))
 
 	body, err := store.Open(t.Context(), id, "1-a.txt")
 	require.NoError(t, err)
@@ -65,14 +106,22 @@ func TestFolders_ReadsPlainFilesInsideTheRunsFoldersOnly(t *testing.T) {
 	require.NoError(t, os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(home, "secret-link.txt")))
 	require.NoError(t, os.Symlink(filepath.Join(home, "out", "a.txt"), filepath.Join(home, "inner-link.txt")))
 	folders := []string{home, extra}
-	var read sharefs.Folders
+	read := func(ctx context.Context, folders []string, path string) (string, error) {
+		body, err := sharefs.Folders{}.OpenIn(ctx, folders, path)
+		if err != nil {
+			return "", err
+		}
+		defer body.Close()
+		data, err := io.ReadAll(body)
+		return string(data), err
+	}
 
-	got, err := read.Read(t.Context(), folders, "out/a.txt")
+	got, err := read(t.Context(), folders, "out/a.txt")
 	require.NoError(t, err)
-	require.Equal(t, "A", string(got))
-	got, err = read.Read(t.Context(), folders, filepath.Join(extra, "b.txt"))
+	require.Equal(t, "A", got)
+	got, err = read(t.Context(), folders, filepath.Join(extra, "b.txt"))
 	require.NoError(t, err)
-	require.Equal(t, "B", string(got))
+	require.Equal(t, "B", got)
 
 	for name, path := range map[string]string{
 		"outside, absolute":      filepath.Join(outside, "secret.txt"),
@@ -84,12 +133,12 @@ func TestFolders_ReadsPlainFilesInsideTheRunsFoldersOnly(t *testing.T) {
 		"the folder itself":      ".",
 		"empty":                  "",
 	} {
-		_, err := read.Read(t.Context(), folders, path)
+		_, err := read(t.Context(), folders, path)
 		require.ErrorIs(t, err, domain.ErrInvalid, name)
 	}
-	_, err = read.Read(t.Context(), folders, "missing.txt")
+	_, err = read(t.Context(), folders, "missing.txt")
 	require.ErrorIs(t, err, domain.ErrNotFound)
-	_, err = read.Read(t.Context(), nil, "a")
+	_, err = read(t.Context(), nil, "a")
 	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 
@@ -97,13 +146,13 @@ func TestFolders_RefusesAFileOverTheLimitWithItsSize(t *testing.T) {
 	home := t.TempDir()
 	file, err := os.Create(filepath.Join(home, "big.bin"))
 	require.NoError(t, err)
-	require.NoError(t, file.Truncate(domain.MaxShareFileBytes+1))
+	require.NoError(t, file.Truncate(domain.MaxShareBytes+1))
 	require.NoError(t, file.Close())
 
-	_, err = sharefs.Folders{}.Read(t.Context(), []string{home}, "big.bin")
+	_, err = sharefs.Folders{}.OpenIn(t.Context(), []string{home}, "big.bin")
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	require.Contains(t, err.Error(), "10.0 MiB")
+	require.Contains(t, err.Error(), "at most 512.0 MiB")
 }
 
 type failingReader struct{ sent bool }

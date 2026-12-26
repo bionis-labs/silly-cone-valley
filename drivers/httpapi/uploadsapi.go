@@ -10,7 +10,7 @@ import (
 	"unicode"
 )
 
-const maxUpload = 25 << 20
+const maxUpload = 512 << 20
 
 type Uploader interface {
 	Save(ctx context.Context, name string, body io.Reader) (string, error)
@@ -31,10 +31,14 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, http.StatusBadRequest, "invalid", "an upload needs a file name")
 		return
 	}
+	if r.ContentLength > maxUpload {
+		s.tooLarge(w)
+		return
+	}
 	path, err := s.opts.Uploads.Save(r.Context(), name, http.MaxBytesReader(w, r.Body, maxUpload))
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		s.problem(w, http.StatusRequestEntityTooLarge, "too_large", "a file may be at most 25 MB")
+		s.tooLarge(w)
 		return
 	}
 	if err != nil {
@@ -42,4 +46,8 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, uploadedDTO{Path: path})
+}
+
+func (s *Server) tooLarge(w http.ResponseWriter) {
+	s.problem(w, http.StatusRequestEntityTooLarge, "too_large", "a file may be at most 512 MB")
 }

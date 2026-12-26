@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -51,7 +52,15 @@ func TestUploads_AFileOverTheLimitIsRefusedAndLeavesNothingBehind(t *testing.T) 
 	h := start(t)
 	h.login(t)
 
-	resp := h.upload(t, "big.bin", strings.Repeat("x", 25<<20+1))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, h.base+"/api/v1/uploads?name=big.bin", io.NopCloser(strings.NewReader("")))
+	require.NoError(t, err)
+	req.ContentLength = 512<<20 + 1
+	for name, value := range map[string]string{"Origin": h.origin, "X-SCV-Client": "1", "Expect": "100-continue"} {
+		req.Header.Set(name, value)
+	}
+	resp, err := h.client.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
 
 	require.Equal(t, http.StatusRequestEntityTooLarge, resp.StatusCode)
 	entries, err := os.ReadDir(h.uploadDir)

@@ -2,6 +2,8 @@ package sharefs
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -41,11 +43,37 @@ func (s *Store) Put(ctx context.Context, id domain.ShareID, files []shares.Store
 		return fmt.Errorf("sharefs: make the folder of share %s: %w", id, err)
 	}
 	for _, f := range files {
-		if err := root.WriteFile(id.String()+"/"+f.Name, f.Data, fileMode); err != nil {
-			return errors.Join(fmt.Errorf("sharefs: write %s: %w", f.Name, err), root.RemoveAll(id.String()))
+		if err := write(root, id.String()+"/"+f.File.StoredName(), f); err != nil {
+			return errors.Join(fmt.Errorf("sharefs: write %s: %w", f.File.Name, err), root.RemoveAll(id.String()))
 		}
 	}
 	return nil
+}
+
+func write(root *os.Root, name string, f shares.Stored) error {
+	if _, err := f.Body.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	out, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
+	if err != nil {
+		return err
+	}
+	sum := sha256.New()
+	_, err = io.CopyN(io.MultiWriter(out, sum), f.Body, int64(f.File.Size))
+	if err := errors.Join(ignoreEnd(err), out.Close()); err != nil {
+		return err
+	}
+	if hex.EncodeToString(sum.Sum(nil)) != f.File.Hash {
+		return fmt.Errorf("%w: files: %s changed while it was shared", domain.ErrInvalid, f.File.Name)
+	}
+	return nil
+}
+
+func ignoreEnd(err error) error {
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+	return err
 }
 
 func (s *Store) Open(ctx context.Context, id domain.ShareID, name string) (io.ReadSeekCloser, error) {

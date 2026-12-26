@@ -10,6 +10,7 @@ export type ShareList = { asOfSeq: number; shares: Share[] };
 export const SHOWN_LINES = 40;
 export const MAX_LINES = 2000;
 export const MAX_CHARS = 200_000;
+export const MAX_TEXT_BYTES = 10 << 20;
 
 const kinds: readonly ShareKind[] = ["image", "svg", "markdown", "text", "html", "pdf", "file"];
 
@@ -52,7 +53,10 @@ export function parseShareList(raw: unknown): ShareList | null {
   return { asOfSeq: raw.as_of_seq, shares: (Array.isArray(raw.shares) ? raw.shares : []).map(parseShare).filter((share): share is Share => share !== null) };
 }
 
+export const readable = (file: ShareFile): boolean => file.size <= MAX_TEXT_BYTES;
+
 export function viewOf(file: ShareFile): ShareView {
+  if ((file.kind === "text" || file.kind === "markdown") && !readable(file)) return "file";
   return file.kind === "text" && file.table ? "table" : file.kind;
 }
 

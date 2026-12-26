@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"bytes"
 	"fmt"
 	"testing"
 	"time"
@@ -17,10 +18,15 @@ func shareIDOf(n int) domain.ShareID {
 
 var sharePNG = append([]byte("\x89PNG\r\n\x1a\n"), 1, 2, 3)
 
+func contentOf(data []byte) domain.ShareContent {
+	content, _ := domain.ReadShareContent(bytes.NewReader(data))
+	return content
+}
+
 func shareOf(t *testing.T, n int, persona domain.PersonaID, task domain.TaskID) (domain.Share, []domain.Event) {
 	t.Helper()
-	in := domain.ShareInput{Title: "Result", Note: "Look at <this>.", Files: []domain.ShareFileInput{{Name: "shot.png", Data: sharePNG}, {Name: "t.csv", Data: []byte("a,b\n")}},
-		Pairs: []domain.SharePairInput{{Label: "Settings, dark", Before: domain.ShareFileInput{Name: "before.png", Data: sharePNG}, After: domain.ShareFileInput{Name: "after.png", Data: sharePNG}}}}
+	in := domain.ShareInput{Title: "Result", Note: "Look at <this>.", Files: []domain.ShareFileInput{{Name: "shot.png", Content: contentOf(sharePNG)}, {Name: "t.csv", Content: contentOf([]byte("a,b\n"))}},
+		Pairs: []domain.SharePairInput{{Label: "Settings, dark", Before: domain.ShareFileInput{Name: "before.png", Content: contentOf(sharePNG)}, After: domain.ShareFileInput{Name: "after.png", Content: contentOf(sharePNG)}}}}
 	s, events, err := domain.AddShare(shareIDOf(n), domain.ShareOrigin{Persona: persona, Run: "run-1", Task: task}, in, at.Add(time.Duration(n)*time.Minute))
 	require.NoError(t, err)
 	return s, events

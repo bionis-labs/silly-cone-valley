@@ -46,7 +46,7 @@ export const linkOf = (share: Share): string | null => /https?:\/\/\S+/.exec(sha
 export const joinDraft = (current: string, added: string): string => (current.trim() === "" ? added : added === "" ? current : `${current.trimEnd()}\n\n${added}`);
 
 export function refusalText(refusal: Refusal): string {
-  if (refusal.reason === "too_large") return `${refusal.name} is over 25 MB and was left out.`;
+  if (refusal.reason === "too_large") return `${refusal.name} is too large and was left out.`;
   if (refusal.reason === "too_many") return `${refusal.name} was left out. A message carries 20 files at most.`;
   if (refusal.reason === "unreadable") return `${refusal.name} could not be read and was left out.`;
   return `${refusal.name} belongs to another app and was left out.`;
