@@ -72,11 +72,12 @@ function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: bo
     const cancel = h("button", { type: "button", class: "quiet" }, folderWords.cancel);
     const choose = h("button", { type: "button", class: "primary", disabled: true }, files ? (one ? fileWords.chooseOne : attachLabel(0)) : folderWords.choose);
     const attachFolder = files && !one ? h("button", { type: "button" }, fileWords.attachFolder) : null;
+    const trail = h("nav", { class: "folder-crumbs", "aria-label": folderWords.path }, crumbs);
     const dialog = h(
       "dialog",
       { class: "move-dialog folder-dialog", "aria-labelledby": heading.id },
       heading,
-      h("nav", { class: "folder-crumbs", "aria-label": folderWords.path }, crumbs),
+      trail,
       h("div", { class: "folder-tools" }, home, up),
       h("div", {}, h("label", { class: "field-label", for: find.id }, files ? fileWords.find : folderWords.find), find),
       h("label", { class: "choice", for: showHidden.id }, showHidden, files ? fileWords.hidden : folderWords.hidden),
@@ -151,6 +152,7 @@ function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: bo
       if (listing === null) return;
       const current = listing;
       crumbs.replaceChildren(...current.crumbs.map((crumb, i) => crumbNode(crumb, i === current.crumbs.length - 1)));
+      trail.scrollLeft = trail.scrollWidth;
       up.disabled = current.parent === "";
       const searching = search.query.trim() !== "";
       const here = matching(current.entries, search.query);
@@ -259,7 +261,8 @@ function runPicker(start: string, kind: RootKind, opener: HTMLElement, files: bo
 
     document.body.append(dialog);
     dialog.showModal();
-    (files ? heading : find).focus();
+    const touch = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+    (files || touch ? heading : find).focus();
     void load(start);
   });
 }

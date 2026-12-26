@@ -115,7 +115,7 @@ function createItem(store: Store, projectId: string, rootId: string, heading: ()
 
 export type RootsSection = { node: HTMLElement; render: (project: Project) => void };
 
-export function createRootsSection(store: Store, projectId: string): RootsSection {
+export function createRootsSection(store: Store, projectId: string, folded = false): RootsSection {
   const heading = h("h2", { id: "roots-title", tabindex: -1 }, rootWords.heading);
   const list = h("ul", { class: "root-items" });
   const items = new Map<string, Item>();
@@ -126,14 +126,33 @@ export function createRootsSection(store: Store, projectId: string): RootsSectio
   const fields = createRootFields(() => paintAdd());
   fields.setLegend("Repository");
   fields.showName(true);
-  const addForm = h("form", { class: "root-add", novalidate: true, "aria-labelledby": "root-add-title" }, h("h3", { id: "root-add-title" }, "Add a repository or a folder"), fields.node, h("div", { class: "actions" }, submit));
-  const node = h("section", { class: "panel project-roots", "aria-labelledby": heading.id }, heading, list, addForm);
+  const addTitle = h("h3", { id: "root-add-title", tabindex: -1 }, "Add a repository or a folder");
+  const cancel = h("button", { type: "button", class: "quiet" }, "Cancel");
+  const addForm = h("form", { class: "root-add", novalidate: true, "aria-labelledby": "root-add-title" }, addTitle, fields.node, h("div", { class: "actions" }, submit, folded ? cancel : null));
+  const openAdd = h("button", { type: "button", id: "root-add-open" }, "Add a repository or a folder");
+  const node = h("section", { class: "panel project-roots", "aria-labelledby": heading.id }, heading, list, folded ? openAdd : null, addForm);
+
+  function fold(on: boolean) {
+    addForm.hidden = on;
+    openAdd.hidden = !on;
+  }
+
+  fold(folded);
+  openAdd.addEventListener("click", () => {
+    fold(false);
+    addTitle.focus();
+  });
+  cancel.addEventListener("click", () => {
+    fields.clear();
+    fold(true);
+    openAdd.focus();
+  });
 
   function paintAdd() {
     const folder = fields.kind() === "folder";
     fields.setLegend(legendOf(0, 1, fields.kind()));
     submit.textContent = folder ? "Add folder" : rootWords.add;
-    submit.disabled = !store.can("project.root_add");
+    submit.disabled = openAdd.disabled = !store.can("project.root_add");
     if (adding) submit.setAttribute("aria-disabled", "true");
     else submit.removeAttribute("aria-disabled");
   }
@@ -150,6 +169,10 @@ export function createRootsSection(store: Store, projectId: string): RootsSectio
       const added = project.roots.at(-1);
       if (added !== undefined) toast(rootAddedText(added));
       fields.clear();
+      if (folded) {
+        fold(true);
+        openAdd.focus();
+      }
       await store.refreshBoard();
     } catch (error) {
       fields.setProblem(inputMessage(error));

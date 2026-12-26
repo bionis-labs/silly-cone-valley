@@ -114,6 +114,38 @@ test("a project's page shows its name and repositories, and changes a branch, ad
   assert.equal(node.byId("root-shop-api-remove")!.hidden, true);
 });
 
+test("the add form on a project's page is closed until its button opens it, Cancel empties and closes it, and an add closes it", async () => {
+  const node = openProject();
+  const open = node.byId("root-add-open")!;
+  const form = node.find("form").find((item) => item.className === "root-add")!;
+  const shown = () => ({ button: !open.hidden, form: !form.hidden });
+  assert.deepEqual(shown(), { button: true, form: false });
+  open.fire("click");
+  assert.deepEqual(shown(), { button: false, form: true });
+  ending(node, "-repository")[0]!.value = "/r/shop-docs";
+  form.find("button").find((button) => button.textContent === "Cancel")!.fire("click");
+  assert.deepEqual(shown(), { button: true, form: false });
+  assert.equal(ending(node, "-repository")[0]!.value, "");
+  assert.deepEqual(sent(), []);
+  open.fire("click");
+  ending(node, "-repository")[0]!.value = "/r/shop-docs";
+  form.fire("submit");
+  await page.settle();
+  assert.deepEqual(sent().map((call) => call.type), ["project.root_add"]);
+  assert.deepEqual(shown(), { button: true, form: false });
+});
+
+test("a refused repository keeps the add form open with the reason", async () => {
+  const node = openProject({ refuse: "project.root_add", reason: "/r/shop-docs is not a git repository." });
+  const form = node.find("form").find((item) => item.className === "root-add")!;
+  node.byId("root-add-open")!.fire("click");
+  ending(node, "-repository")[0]!.value = "/r/shop-docs";
+  form.fire("submit");
+  await page.settle();
+  assert.equal(form.hidden, false);
+  assert.deepEqual(alerts(node), ["/r/shop-docs is not a git repository."]);
+});
+
 test("a project's page saves the auto-approval limits, and its last check links to the phone's goal", async () => {
   const checked: Project = { ...shop, last_check: { goal_id: "g1", brief: "Add a cart", state: "running", qualified: true, reason: "", held: false, approved_by: "engine" } };
   const node = openProject({ projects: [checked], result: { ...checked, ended_holds: 0 } });

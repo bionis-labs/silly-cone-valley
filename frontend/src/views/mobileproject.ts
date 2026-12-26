@@ -12,7 +12,7 @@ export function createMobileProject(store: Store, id: string): MobileProject {
   const head = screenHead({ title: "Project", back: { to: "Projects", href: routeHref("projects") } });
   const loading = skeleton(3, "Loading the project");
   const missing = emptyState({ icon: "projects", title: "This project is gone.", body: "Go back and choose another one." });
-  const roots = createRootsSection(store, id);
+  const roots = createRootsSection(store, id, true);
   const auto = createAutoApproval(store, id, (goalId) => routeHref("goal", goalId));
   const content = h("div", { class: "mobile-project" }, roots.node, auto.form);
   const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head.node, loading, missing, content);

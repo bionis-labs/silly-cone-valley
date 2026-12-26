@@ -2891,7 +2891,28 @@ html[data-mobile] .confirm-dialog { width: 100vw; max-width: none; margin: auto 
 html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0; }
 .mobile-project { display: grid; gap: 1rem; }
 .mobile-project > * { min-width: 0; margin: 0; }
+.mobile-project > .panel { padding: 1rem; }
+.mobile-project #auto-summary { display: none; }
+.mobile-project #root-add-open:not([hidden]) { margin-block-start: 1rem; }
+.mobile-project .auto-approval .field-grid { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.mobile-project .auto-approval .field-grid > .field { grid-template-columns: minmax(0, 1fr) 7.5rem; align-items: center; gap: 0.75rem; }
+.mobile-project #auto-kinds { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.mobile-project .root-add > .root-block, html[data-mobile] .project-form .root-block:only-child { padding: 0; background: none; border: 0; }
+.mobile-project .root-add > .root-block > legend, html[data-mobile] .project-form .root-block:only-child > legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 html[data-mobile] :is(.mobile-project, .project-form, .folder-dialog) .choice, html[data-mobile] .folder-note .folder-use { min-height: var(--touch); }
+html[data-mobile] .root-block .seg .choice { flex: 1 1 0; justify-content: center; }
+html[data-mobile] :is(.project-form, .root-add, .auto-approval, .folder-dialog) > .actions > button { flex: 1 1 100%; width: 100%; margin: 0; }
+.mobile-project #root-add-open { width: 100%; }
+html[data-mobile] .folder-dialog[open] { box-sizing: border-box; display: flex; flex-direction: column; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); border: 0; }
+html[data-mobile] .folder-dialog > * { flex: none; }
+html[data-mobile] .folder-dialog > .folder-lists { flex: 1 1 0; min-height: 6rem; max-height: none; overscroll-behavior: contain; }
+html[data-mobile] .folder-dialog > .folder-crumbs { overflow-x: auto; scrollbar-width: none; }
+html[data-mobile] .folder-crumbs ol { flex-wrap: nowrap; width: max-content; }
+html[data-mobile] .folder-crumbs :is(li, .folder-crumb) { flex: none; white-space: nowrap; }
+html[data-mobile] .folder-tools > button { flex: 1 1 0; }
+.project-card { background: var(--surface); border: 1px solid var(--border); }
+.project-card > .work-row { border: 0; }
+.project-card > button { justify-content: flex-start; width: 100%; padding-inline: 0.75rem; text-align: start; border-block-start: 1px solid var(--border); }
 .mobile-goal { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .mobile-goal > * { min-width: 0; margin: 0; }
 .mobile-goal-body { display: grid; gap: 0.75rem; min-width: 0; }

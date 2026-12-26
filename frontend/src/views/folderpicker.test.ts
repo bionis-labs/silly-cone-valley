@@ -394,3 +394,21 @@ test("the single-file picker keeps one choice, a second click replaces the first
 
   assert.deepEqual((await chosen)?.map((item) => item.path), ["/home/u/notes/todo.md"]);
 });
+
+test("on a touch screen the folder browser opens on its title, so the keyboard stays away, and with a mouse on the search box", async () => {
+  const host = window as unknown as { matchMedia?: (query: string) => { matches: boolean } };
+  const before = host.matchMedia;
+  for (const coarse of [true, false]) {
+    reset();
+    host.matchMedia = (query) => ({ matches: coarse && query === "(pointer: coarse)" });
+    const opener = document.createElement("button");
+    const picked = openFolderPicker("/home/u", "repository", opener);
+    assert.equal((document.activeElement as unknown as TestElement).tag, coarse ? "h2" : "input");
+    await page.settle();
+    assert.notEqual((document.activeElement as unknown as TestElement).tag, coarse ? "input" : "h2");
+    buttonsOf(dialogNode()!).find((button) => button.textContent === "Cancel")!.fire("click");
+    await picked;
+  }
+  if (before === undefined) delete host.matchMedia;
+  else host.matchMedia = before;
+});

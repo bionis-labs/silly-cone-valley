@@ -50,7 +50,7 @@ export function createMobileProjects(store: Store): MobileProjects {
     });
     return h(
       "li",
-      { "data-id": row.id },
+      { class: "project-card", "data-id": row.id },
       h(
         "a",
         { class: "work-row", href: routeHref("project", row.id), "aria-label": `${row.name}, auto-approval ${row.auto ? "on" : "off"}, ${row.open} open` },
