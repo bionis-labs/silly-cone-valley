@@ -11,8 +11,8 @@ const page = installPage();
 const picture = (n: number, name: string): ShareFile => ({ n, name, kind: "image", media: "image/png", size: 712_800, table: false, url: `/shared/s1/${n}/${name}` });
 const three = [picture(1, "quote.png"), picture(2, "blocks.png"), picture(3, "chat.png")];
 
-function open(pictures: readonly ShareFile[], at: number, save: ((file: ShareFile) => Promise<string>) | null = null) {
-  page.reset({});
+function open(pictures: readonly ShareFile[], at: number, save: ((file: ShareFile) => Promise<string>) | null = null, answers: Parameters<typeof page.reset>[0] = {}) {
+  page.reset(answers);
   const opener = new TestElement("button", page.fake);
   page.body.append(opener);
   openLightbox(pictures, at, opener as unknown as HTMLElement, save);
@@ -67,11 +67,53 @@ test("a web page opens in the same sandboxed frame as its preview, filling the v
   await page.settle();
   assert.deepEqual(saved, ["report.html"]);
   const close = dialog.find("button").find((button) => button.className === "lightbox-close")!;
-  assert.equal(close.getAttribute("aria-label"), "Close the page");
+  assert.equal(close.getAttribute("aria-label"), "Close the file");
   close.fire("click");
   await page.settle();
   assert.equal(page.body.find("dialog").length, 0);
   assert.equal(page.fake.activeElement, opener);
+});
+
+test("the arrows go through pictures, pages, documents, tables and PDFs in one view, and a picture comes back after them", async () => {
+  const other = (n: number, name: string, kind: ShareFile["kind"], table = false): ShareFile => ({ n, name, kind, media: "", size: 10, table, url: `/shared/s1/${n}/${name}` });
+  const files = [picture(1, "quote.png"), other(2, "report.html", "html"), other(3, "notes.md", "markdown"), other(4, "numbers.csv", "text", true), other(5, "cv.pdf", "pdf"), other(6, "gone.txt", "text")];
+  const { dialog, title, press } = open(files, 0, null, {
+    "/shared/s1/3/notes.md": () => ({ status: 200, body: "# Notes" }),
+    "/shared/s1/4/numbers.csv": () => ({ status: 200, body: "name,score\na,1" }),
+    "/shared/s1/6/gone.txt": () => ({ status: 500, body: {} }),
+  });
+  const stage = () => dialog.find("div").find((node) => node.className === "lightbox-stage")!;
+  const content = () => stage().children[1] as TestElement;
+  const step = async () => (press("ArrowRight"), await page.settle());
+  await step();
+  assert.equal(title(), "report.html (2 of 6)");
+  assert.equal(content().getAttribute("src"), "/shared/s1/2/report.html?frame=1");
+  await step();
+  assert.equal(content().className, "lightbox-text");
+  assert.match(content().textContent, /Notes/);
+  await step();
+  assert.equal(content().find("th")[0]!.textContent, "name");
+  await step();
+  assert.equal(content().getAttribute("src"), "/shared/s1/5/cv.pdf");
+  assert.equal(content().getAttribute("sandbox"), null);
+  await step();
+  assert.match(content().textContent, /could not be read/);
+  await step();
+  assert.equal(title(), "quote.png (1 of 6)");
+  assert.equal(content().getAttribute("src"), "/shared/s1/1/quote.png");
+  assert.equal(stage().children.length, 3);
+});
+
+test("the arrow keys scroll a wide text that has the focus and step everywhere else", async () => {
+  const wide: ShareFile = { n: 1, name: "wide.txt", kind: "text", media: "", size: 10, table: false, url: "/shared/s1/1/wide.txt" };
+  const { dialog, title } = open([wide, picture(2, "quote.png")], 0, null, { "/shared/s1/1/wide.txt": () => ({ status: 200, body: "long line" }) });
+  await page.settle();
+  const text = dialog.find("div").find((node) => node.className === "lightbox-text")!;
+  Object.assign(text, { scrollWidth: 900, clientWidth: 400 });
+  dialog.fire("keydown", { key: "ArrowRight", target: dialog.find("pre")[0]! });
+  assert.equal(title(), "wide.txt (1 of 2)");
+  dialog.fire("keydown", { key: "ArrowRight", target: dialog.find("h2")[0]! });
+  assert.equal(title(), "quote.png (2 of 2)");
 });
 
 test("the X closes it", () => {

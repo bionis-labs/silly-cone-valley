@@ -114,6 +114,7 @@ test("arrow keys move between tabs, a csv is a table with its first 40 lines and
   assert.equal(tabs()[1].getAttribute("aria-selected"), "true");
   assert.equal(tabs()[1].getAttribute("tabindex"), "0");
   assert.equal(viewer.find("tr").length, 40);
+  assert.ok(viewer.find("button").some((node) => node.getAttribute("aria-label") === "Open numbers.csv full screen"));
   assert.ok(viewer.find("th")[0].textContent === "name");
   named(viewer, "Show all 60 lines").fire("click");
   assert.equal(viewer.find("tr").length, 60);
@@ -127,6 +128,7 @@ test("arrow keys move between tabs, a csv is a table with its first 40 lines and
   expand()!.fire("click");
   const full = page.body.find("dialog").find((node) => node.className === "lightbox")!;
   assert.equal(full.find("iframe")[0].getAttribute("src"), "/shared/s1/3/report.html?frame=1");
+  assert.equal(full.find("h2")[0].textContent, "report.html (3 of 3)");
   assert.ok(full.find("button").some((node) => node.className === "lightbox-save"));
   full.find("button").find((node) => node.className === "lightbox-close")!.fire("click");
   named(viewer, "Show source").fire("click");
@@ -325,7 +327,7 @@ test("Shared with you shows the sliders, keeps them through a new share and drop
   shared.close();
 });
 
-test("a plain picture's full size view steps through the plain pictures only", async () => {
+test("a plain picture's full size view leaves out the pictures of a pair", async () => {
   const { root, stop } = await mounted(shareWire({ files: [file(1, "chart.png", "image"), ...pairFiles(2, 1, "Menu")] }));
   pillOf(root).fire("click");
   await page.settle();

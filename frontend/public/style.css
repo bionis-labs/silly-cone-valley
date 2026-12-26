@@ -764,7 +764,11 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .share-confirm { align-items: center; }
 .share-foot:has(> button[hidden]) { display: none; }
 .share-confirm .hint { flex: 1 1 100%; margin: 0; }
-.share-tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.strip { flex: none; display: flex; align-items: center; gap: 0.375rem; border-bottom: 1px solid var(--border); }
+.strip-step { flex: none; display: grid; place-items: center; min-width: 2rem; min-height: 2.25rem; padding: var(--press) 0 calc(var(--face) - var(--press)); }
+.strip-step .px-icon { width: 12px; height: 12px; }
+.strip-step[data-way="previous"] .px-icon { transform: scaleX(-1); }
+.share-tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }
 .share-tab { flex: none; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 2.25rem; }
 .share-tab[aria-selected="true"] { --fill: var(--selected); --edge: var(--accent); }
 .share-panel > * + *, .share-body > * + * { margin-top: 0.5rem; }
@@ -780,7 +784,8 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .lightbox::backdrop { background: #000; }
 html:has(.lightbox[open]) { overflow: hidden; }
 .lightbox-bar { flex: none; display: flex; align-items: center; gap: 0.75rem; padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.75rem max(1rem, env(safe-area-inset-left)); }
-.lightbox-head { flex: 1 1 auto; min-width: 0; }
+.lightbox-head { flex: 1 1 auto; min-width: 0; color: #fff; }
+.lightbox-head .lightbox-meta { color: #b9bfd4; }
 .lightbox-title { margin: 0; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lightbox-meta { margin: 0; }
 .lightbox-close { display: grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; padding: 0; }
@@ -788,10 +793,20 @@ html:has(.lightbox[open]) { overflow: hidden; }
 .lightbox-stage { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0 max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 .lightbox-stage:not(:has(.lightbox-step)) { grid-template-columns: minmax(0, 1fr); }
 .lightbox-image { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.lightbox-page { display: block; width: 100%; height: 100%; min-height: 0; background: #fff; border: 1px solid var(--border-strong); border-radius: 2px; }
+.lightbox-page, .lightbox-text { display: block; width: 100%; height: 100%; min-height: 0; border: 1px solid var(--border-strong); border-radius: 2px; }
+.lightbox-page { background: #fff; }
+.lightbox-text { padding: 1rem 1.25rem; overflow: auto; overscroll-behavior: contain; background: var(--surface); }
+.lightbox-text .share-md { max-width: 48rem; margin-inline: auto; overflow: visible; }
+.lightbox-text :is(.share-pre, .md-table):not(.share-md *) { width: max-content; min-width: 100%; max-width: none; overflow: visible; padding: 0; background: none; border: 0; }
+.lightbox-text .share-more { margin-top: 0.75rem; }
 .lightbox-step { display: grid; place-items: center; min-width: 3rem; min-height: 4rem; padding: 0; }
 .lightbox-step .px-icon { width: 20px; height: 20px; }
 .lightbox-step[data-way="previous"] .px-icon { transform: scaleX(-1); }
+@media (max-width: 40rem) {
+  .lightbox-stage:has(.lightbox-step) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto; }
+  .lightbox-stage:has(.lightbox-step) > :not(.lightbox-step) { grid-area: 1 / 1 / 2 / -1; }
+  .lightbox-step { min-height: 3rem; }
+}
 .share-pre { flex: 1 1 auto; min-height: 6rem; margin: 0; padding: 0.5rem 0.75rem; overflow: auto; background: var(--sunken); border: 1px solid var(--border); border-radius: 2px; font-family: var(--mono); font-size: 0.8125rem; white-space: pre; unicode-bidi: isolate; }
 .share-text .md-table { flex: 1 1 auto; min-height: 6rem; max-height: none; }
 .share-md { flex: 1 1 auto; min-height: 6rem; overflow: auto; }

@@ -5,6 +5,7 @@ import { pairsOf, plainFilesOf, removeWarning, viewOf, type Share, type ShareFil
 import type { Store } from "../store.ts";
 import { beforeAfter } from "./beforeafter.ts";
 import { createFilePanel } from "./sharefile.ts";
+import { createTabStrip } from "./tabstrip.ts";
 import { toast } from "./ui.ts";
 
 export type ShareViewer = {
@@ -34,18 +35,18 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
   const confirmRow = h("div", { class: "actions share-confirm", hidden: true }, confirmText, confirmYes, confirmNo);
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const tabs = h("div", { class: "share-tabs", role: "tablist", "aria-label": "Files in this share" });
+  const strip = createTabStrip(tabs, "files");
   const panel = h("div", { class: "share-panel", id: "share-panel", role: "tabpanel", tabindex: -1 });
   const element = h("aside", { class: "share-pane", "aria-labelledby": "share-pane-title", hidden: true });
-  const content = [h("div", { class: "ask-panel-head" }, heading, h("div", { class: "actions" }, closeButton)), meta, note, tabs, panel, problem, confirmRow, h("div", { class: "actions share-foot" }, removeButton)];
+  const content = [h("div", { class: "ask-panel-head" }, heading, h("div", { class: "actions" }, closeButton)), meta, note, strip.element, panel, problem, confirmRow, h("div", { class: "actions share-foot" }, removeButton)];
 
   let current: Share | null = null;
   let entries: Tab[] = [];
   const compared = new Map<number, HTMLElement>();
-  const isPicture = (file: ShareFile) => ["image", "svg"].includes(viewOf(file));
   const filePanel = createFilePanel(panel, (file) => {
     const share = current;
-    if (share === null) return { pictures: [file], save: null };
-    return { pictures: plainFilesOf(share).filter(isPicture), save: (picture) => saveShareFile(share.id, picture.n) };
+    if (share === null) return { files: [file], save: null };
+    return { files: plainFilesOf(share).filter((other) => viewOf(other) !== "file"), save: (other) => saveShareFile(share.id, other.n) };
   });
   const attempt = onceKey();
   let busy = false;
@@ -59,6 +60,7 @@ export function createShareViewer(store: Store, options: ViewerOptions): ShareVi
       tab.setAttribute("aria-selected", String(index === at));
       tab.setAttribute("tabindex", index === at ? "0" : "-1");
     }
+    if (tabs.children[at] !== undefined) strip.reveal(tabs.children[at]);
     panel.setAttribute("aria-labelledby", `share-tab-${at}`);
     const { pair, file } = entry;
     if (pair === undefined) return filePanel.show(file, focusLabel);

@@ -68,3 +68,8 @@ test("the open picture stays inside the safe area, and by exactly today's spacin
 test("the page behind the open picture cannot be scrolled", () => {
   assert.equal(declaration(only("html:has(.lightbox[open])"), "overflow"), "hidden");
 });
+
+test("the open file's name and size are light in both themes, because the bar is always dark", () => {
+  assert.equal(declaration(only(".lightbox-head"), "color"), "#fff");
+  assert.equal(declaration(only(".lightbox-head .lightbox-meta"), "color"), "#b9bfd4");
+});
