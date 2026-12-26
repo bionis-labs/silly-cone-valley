@@ -17,6 +17,7 @@ import { startPlaceText } from "../rootsmodel.ts";
 import { checkWord } from "../reviewmodel.ts";
 import { createActions, notDone, personaBusy, taskFailure } from "./shared.ts";
 import { screenHead } from "./pagehead.ts";
+import { longText } from "./longtext.ts";
 import { emptyState, sectionHead, toast } from "./ui.ts";
 
 export type MobileTask = { node: HTMLElement; render: () => void; stop: () => void };
@@ -198,7 +199,7 @@ export function createMobileTask(store: Store, id: string): MobileTask {
       task.attention === "stalled" ? h("p", { class: "mobile-note" }, `The ${checkWord(task.stalled)} check stopped before it gave an answer.`) : null,
       task.blocker === "" ? null : h("p", { class: "mobile-note" }, task.blocker),
       task.merge === "" ? null : h("section", { class: "panel", "aria-label": "Merge" }, sectionHead("Sent back by the merge").head, h("p", {}, "The checks passed, but the engine could not merge this task into the goal branch."), h("pre", { class: "command", tabindex: 0, "aria-label": "The merge report" }, task.merge)),
-      task.objective === "" ? null : h("p", { class: "mobile-brief" }, task.objective),
+      task.objective === "" ? null : longText("mobile-brief", task.objective),
       task.checklist.length === 0
         ? null
         : h("ul", { class: "work-list" }, ...task.checklist.map((item) => h("li", {}, h("div", { class: "work-row" }, h("span", { class: "work-title" }, task.criteria.find((criterion) => criterion.id === item.criterion)?.text ?? item.criterion), chip(item.met ? "Met" : "Open", item.met ? "ok" : "idle"))))),

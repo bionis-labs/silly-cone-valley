@@ -31,7 +31,7 @@ Others can change the level later. The builder may ask for more at hand-in. The 
 
 ## Consults
 
-A consult is one light pass by another role after the review, on one question: `consults` is a list of `role` and `ask` (one question of at most 200 characters). Add one only when another craft would catch what the reviewer would not: `ux` on anything a person sees or uses ("Does the empty state say what to do next?"), `qa` on a parser, a limit or an edge case, `legal` on a licence or personal data, `pm` when the criteria came from a product brief.
+A consult is one light pass by another role after the review, on one question: `consults` is a list of `role` and `ask` (one question of at most 4000 characters). Add one only when another craft would catch what the reviewer would not: `ux` on anything a person sees or uses ("Does the empty state say what to do next?"), `qa` on a parser, a limit or an edge case, `legal` on a licence or personal data, `pm` when the criteria came from a product brief.
 
 One consult per role, never the task's own role, the host or the reviewer, and none on research. A consult that approved is not asked again on that task. A consult role nobody holds waits for the owner to hire, and a plan with one never approves by itself, so do not add consults to be thorough.
 

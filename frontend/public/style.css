@@ -1524,6 +1524,9 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .thread-card .chips { margin-top: 0.25rem; }
 .msg.queued, .msg.owner.queued { border: 1px dashed var(--signal); background: transparent; }
 .thread-link { font-size: 0.8125rem; }
+.long-text { min-width: 0; }
+.long-text[data-open="false"] > p { max-height: 12lh; overflow: hidden; mask-image: linear-gradient(black 75%, transparent); }
+.long-text > button { margin-inline-start: -0.875rem; }
 .background-work { flex: none; max-width: 52rem; max-height: 9rem; margin: 0.5rem 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; border-top: 1px solid var(--border); }
 .background-work > li { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.125rem; font-size: 0.8125rem; }
 .background-state { flex: none; color: var(--working); font-weight: 600; }

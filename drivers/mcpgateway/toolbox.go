@@ -125,7 +125,7 @@ func consultInputs(args []consultArg) []domain.ConsultInput {
 	return out
 }
 
-var consultSchema = `{"type":"object","additionalProperties":false,"properties":{"role":{"type":"string","enum":` + roleEnum(domain.ConsultRoles()) + `},"ask":{"type":"string","maxLength":200}},"required":["role","ask"]}`
+var consultSchema = `{"type":"object","additionalProperties":false,"properties":{"role":{"type":"string","enum":` + roleEnum(domain.ConsultRoles()) + `},"ask":{"type":"string","maxLength":4000}},"required":["role","ask"]}`
 
 type reviewArg struct {
 	Level  string `json:"level"`
@@ -137,7 +137,7 @@ func (a reviewArg) input() domain.ReviewChoiceInput {
 }
 
 const (
-	reviewProperty     = `"review":{"type":"object","additionalProperties":false,"properties":{"level":{"type":"string","enum":["none","light","full"]},"reason":{"type":"string","maxLength":200}},"required":["level","reason"]}`
+	reviewProperty     = `"review":{"type":"object","additionalProperties":false,"properties":{"level":{"type":"string","enum":["none","light","full"]},"reason":{"type":"string","maxLength":1000}},"required":["level","reason"]}`
 	reviewDescription  = "If the change turns out riskier than the task's review level, add review {level, reason} to ask for a light or a full review; a hand-in can only raise it. "
 	consultDescription = "If another craft should look at one question, add consult {role, ask}: a light pass by that role after the review, never your own role, the host or the reviewer. "
 )

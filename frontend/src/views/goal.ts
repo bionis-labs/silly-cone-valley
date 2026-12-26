@@ -33,6 +33,7 @@ import { deliverySteps } from "./deliverysteps.ts";
 import { createActions, fileList, goalFailure, holdCountdown, kindChip, notDone, publishedPanel, pushedPanel, pushList, startHoldTicker } from "./shared.ts";
 import { issueFact } from "./issuepicker.ts";
 import { pageHead } from "./pagehead.ts";
+import { longText } from "./longtext.ts";
 import { sectionHead, skeleton, toast } from "./ui.ts";
 import { pullRequestActions } from "./pullrequests.ts";
 import { webLinks } from "./weblink.ts";
@@ -61,7 +62,7 @@ function planItem(item: PlanItem, index: number, roster: Pick<Persona, "role">[]
     "li",
     { class: "plan-item" },
     h("div", { class: "plan-head" }, h("span", { class: "plan-num", "aria-hidden": "true" }, String(index + 1)), h("h3", {}, item.title), h("span", { class: "chips" }, sizeChip(item.size), kindChip(item.kind), chip(sentence(item.role), "idle"))),
-    h("p", { class: "objective" }, item.objective),
+    longText("objective", item.objective),
     h("p", { class: "field-label" }, "Acceptance criteria"),
     h("ul", { class: "plain-list" }, ...item.criteria.map((criterion) => h("li", {}, criterion))),
     h(
@@ -706,7 +707,7 @@ export function mountGoal(host: HTMLElement, store: Store, id: string): () => vo
         scheduleLine(goal),
         goal.state === "cancelled" ? h("p", { class: "banner", role: "status" }, goal.problem !== "" ? goal.problem : goal.answered ? "You closed this goal after the answer. It is read-only." : "This goal was cancelled. It is read-only.") : null,
         goal.state === "cancelled" && goal.problem !== "" ? h("div", { class: "actions" }, act("Cancel again", () => cancelGoal(goal.id), "Cancelling again.", { id: "goal-cancel-again", classes: "danger" })) : null,
-        briefBeyondTitle(goal.brief) ? h("section", { "aria-label": "The goal" }, sectionHead("The goal").head, h("p", { class: "brief" }, goal.brief.trim())) : null,
+        briefBeyondTitle(goal.brief) ? h("section", { "aria-label": "The goal" }, sectionHead("The goal").head, longText("brief", goal.brief.trim())) : null,
         ...panels,
       ].filter((node): node is HTMLElement => node !== null));
     });

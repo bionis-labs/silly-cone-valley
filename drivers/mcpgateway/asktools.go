@@ -33,8 +33,8 @@ const (
 	ownerWithdrawDescription = "Take back a question or plan you put to the owner or a colleague that no longer matters, by its id, with a short reason. Nobody sees it any more."
 
 	colleagueAnswerSchema = `{"type":"object","properties":{"ask_id":{"type":"string"},` +
-		`"answers":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","properties":{"picked":{"type":"array","items":{"type":"string"}},"other":{"type":"string","maxLength":4000}}}},` +
-		`"note":{"type":"string","maxLength":1000}},"required":["ask_id","answers"]}`
+		`"answers":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","properties":{"picked":{"type":"array","items":{"type":"string"}},"other":{"type":"string","maxLength":10000}}}},` +
+		`"note":{"type":"string","maxLength":10000}},"required":["ask_id","answers"]}`
 
 	colleagueAskDescription = "Ask another role a question, the same way as owner_ask, with role naming who should answer: a PM, a UX designer, the host, any role but your own. " +
 		"The engine hands it to a persona of that role who is free, or waits for one; the owner sees it too and may answer it instead, and with nobody of that role on the floor it waits for the owner to hire one. " +
@@ -224,9 +224,9 @@ func (b *Toolbox) asks(run domain.RunID, propose bool) []Tool {
 
 const workRequestDescription = "Ask the host to get work done by another role, such as a design pass by a UX designer or a PM's answer written up as a document. " +
 	"Say what you want done in what, why it matters in why, and the role that should do it in role if you know it. The host and the owner decide; the owner sees your request as a card with your name on it and you get a message when they have decided. " +
-	"For a question you only need answered, use colleague_ask instead. At most three requests of yours wait at a time."
+	"For a question you only need answered, use colleague_ask instead. At most ten requests of yours wait at a time."
 
-var workRequestSchema = `{"type":"object","properties":{"what":{"type":"string","maxLength":1000},"why":{"type":"string","maxLength":500},"role":{"type":"string","enum":` +
+var workRequestSchema = `{"type":"object","properties":{"what":{"type":"string","maxLength":4000},"why":{"type":"string","maxLength":2000},"role":{"type":"string","enum":` +
 	roleEnum(slices.DeleteFunc(slices.Clone(domain.Roles()), func(r domain.Role) bool { return r == domain.RoleHost })) + `}},"required":["what"]}`
 
 type Requester interface {

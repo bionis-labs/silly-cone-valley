@@ -1,3 +1,4 @@
+import { longText } from "./longtext.ts";
 import { acceptSuggestion, dismissSuggestion, isSessionEnded, messageOf, type GoalSuggestion, type SuggestionWaiting } from "../api.ts";
 import { announce, h } from "../dom.ts";
 import { suggestionLabel } from "../needlabel.ts";
@@ -40,7 +41,7 @@ export function suggestionBody(g: GoalSuggestion, { store, who, prefix, busy, ch
     "div",
     { class: "thread-card", "data-kind": "suggestion" },
     h("p", { class: "who" }, suggestionTitle(store, g, who)),
-    h("p", { class: "said" }, g.brief),
+    longText("said", g.brief),
     h("div", { class: "actions" }, projects.length === 0 ? h("span", { class: "hint" }, "Add a project first.") : select, start, dismiss, snooze, reason),
   );
 }

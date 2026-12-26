@@ -123,7 +123,7 @@ var scheduleSaveSchema = `{"type":"object","additionalProperties":false,"propert
 	`"days":{"type":"array","items":{"type":"string","enum":["mon","tue","wed","thu","fri","sat","sun"]}},` +
 	`"time":{"type":"string","description":"HH:MM in the Mac's local time."},` +
 	`"path":{"type":"string","description":"Absolute path of a .jsonl file to watch. Leave out to run on the time alone."},` +
-	`"rules":{"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,"properties":{` +
+	`"rules":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":false,"properties":{` +
 	`"measure":{"type":"string","enum":["count","sum","avg","min","max","silence"]},"field":{"type":"string"},"minus":{"type":"string"},"where":{"type":"string"},` +
 	`"within":{"type":"integer","minimum":1,"description":"Minutes."},"operator":{"type":"string","enum":[">",">=","<","<=","=","!="]},"number":{"type":"number"}},"required":["measure","operator","number"]}},` +
 	`"match":{"type":"string","enum":["all","any"]},` +
@@ -131,7 +131,7 @@ var scheduleSaveSchema = `{"type":"object","additionalProperties":false,"propert
 	`"pause":{"type":"integer","minimum":1,"maximum":1000,"description":"Checks to skip, only with repeat pause."},` +
 	`"action":{"type":"string","enum":["tell","goal"]},` +
 	`"project":{"type":"string","description":"Project name, needed for action goal."},` +
-	`"instructions":{"type":"string","maxLength":3000,"description":"What to do when it runs, written for whoever reads it then."}},` +
+	`"instructions":{"type":"string","maxLength":20000,"description":"What to do when it runs, written for whoever reads it then."}},` +
 	`"required":["name","action","instructions"]}`
 
 const scheduleRemoveSchema = `{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"]}`

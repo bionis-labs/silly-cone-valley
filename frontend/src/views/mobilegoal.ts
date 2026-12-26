@@ -15,6 +15,7 @@ import { confirmed } from "./confirmdialog.ts";
 import { deliverySteps } from "./deliverysteps.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLanding, stageOfLandings, stageStatus } from "../deliverymodel.ts";
 import { createActions, holdCountdown, notDone, pushList, startHoldTicker } from "./shared.ts";
+import { longText } from "./longtext.ts";
 import { toast } from "./ui.ts";
 import { webLinks } from "./weblink.ts";
 import { issueFact } from "./issuepicker.ts";
@@ -302,7 +303,7 @@ export function createMobileGoal(store: Store, id: string): MobileGoal {
     swapChildren(body, [
       h("p", { class: "chips" }, chip(goalStateLabel(goal), goalStateTone(goal)), h("span", { class: "work-line" }, store.projectNameOf(goal.project_id))),
       ...(goal.issue ? [issueFact(goal.issue, true)] : []),
-      ...(goal.brief.trim() === goalTitle(goal.brief) ? [] : [h("p", { class: "mobile-brief" }, goal.brief)]),
+      ...(goal.brief.trim() === goalTitle(goal.brief) ? [] : [longText("mobile-brief", goal.brief)]),
       ...panelsOf(detail).filter((part): part is HTMLElement => typeof part === "object" && part !== null),
     ]);
   }

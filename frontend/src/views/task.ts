@@ -34,6 +34,7 @@ import { createEditTaskForm } from "./taskforms.ts";
 import { createTaskKnowledge } from "./taskknowledge.ts";
 import { createTaskShares } from "./taskshares.ts";
 import { pageHead } from "./pagehead.ts";
+import { longText } from "./longtext.ts";
 import { moreActions, sectionHead, skeleton, toast } from "./ui.ts";
 
 function visible(children: (HTMLElement | null)[]): HTMLElement[] {
@@ -355,7 +356,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
       "section",
       { class: "panel", "aria-label": "Contract" },
       sectionHead("Contract", { actions: can.has("edit") ? [edit] : [] }).head,
-      h("p", { class: "objective" }, task.objective),
+      longText("objective", task.objective),
       h(
         "ol",
         { class: "criteria" },

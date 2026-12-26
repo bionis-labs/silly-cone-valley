@@ -20,7 +20,7 @@ Two places hold what you learn. The engine already logs commits and verdicts, so
 
 ## Saving shared knowledge
 
-1. `title` (at most 80 characters), `text` (Markdown, at most 1500) and optionally `when`, one line (at most 160) on when it applies.
+1. `title` (at most 80 characters), `text` (Markdown, at most 8000) and optionally `when`, one line (at most 160) on when it applies.
 2. `level`: `root` for one repository or folder, `project` for the whole project, `global` for all projects. Choose the narrowest level that is true. In a task the project is the task's; in a conversation, name `project`.
 3. To change an entry, pass its `id`. If it changed after your run started, the engine refuses and shows the current text: read it and decide again.
 

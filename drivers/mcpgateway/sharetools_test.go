@@ -101,7 +101,7 @@ func TestShareTools_AnUnknownFieldNeverReachesTheEngine(t *testing.T) {
 	require.Empty(t, sharer.runs)
 }
 
-func TestShareTools_TheSchemaAsksForATitleAndTakesUpToFivePairsThatNeedOnlyALabel(t *testing.T) {
+func TestShareTools_TheSchemaAsksForATitleAndTakesPairsThatNeedOnlyALabel(t *testing.T) {
 	box, client, builder := toolboxRig(t)
 	box.WithShares(&stubSharer{})
 	access, err := box.Open(t.Context(), "run-7", builder)
@@ -112,6 +112,6 @@ func TestShareTools_TheSchemaAsksForATitleAndTakesUpToFivePairsThatNeedOnlyALabe
 	schema := listedTool(t, body, "owner_share")["inputSchema"].(map[string]any)
 	require.Equal(t, []any{"title"}, schema["required"])
 	pairs := schema["properties"].(map[string]any)["pairs"].(map[string]any)
-	require.Equal(t, float64(5), pairs["maxItems"])
+	require.Equal(t, float64(domain.MaxShareFiles/2), pairs["maxItems"])
 	require.Equal(t, []any{"label"}, pairs["items"].(map[string]any)["required"])
 }
