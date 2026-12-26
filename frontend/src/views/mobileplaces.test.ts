@@ -60,7 +60,8 @@ test("the Projects screen lists each project and switching auto-approval sends p
   assert.equal(node.find("h1")[0]!.textContent, "Projects");
   assert.ok(node.textContent.includes("Demo"));
   assert.ok(node.textContent.includes("1 open task"));
-  const button = node.find("button").find((candidate) => candidate.textContent === "Turn auto-approval off")!;
+  const button = node.find("button").find((candidate) => candidate.getAttribute("role") === "switch")!;
+  assert.deepEqual([button.textContent, button.getAttribute("aria-checked"), button.getAttribute("aria-label")], ["Auto on", "true", "Auto on, Demo"]);
   button.click();
   await page.settle();
   const sent = page.commands().map((call) => String(call.body)).find((body) => body.includes("project.set_auto_approval"))!;

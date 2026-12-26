@@ -22,10 +22,10 @@ import { contextParts, controlsKey, newConversationWarning } from "../threadmode
 const WAITING = "Waiting for you";
 
 export function mountPersona(host: HTMLElement, store: Store, personaId: string, at?: number): () => void {
-  const profileLink = h("a", { id: "open-profile", href: hrefOf.profile(personaId) }, "Open profile");
-  const tasksLink = h("a", { id: "open-persona-tasks", href: hrefOf.tasksWhere({ persona: personaId }) }, "Their tasks");
-  const recordsLink = h("a", { id: "open-persona-records", href: hrefOf.recordsOf(personaId) }, "Records");
-  const runLink = h("a", { id: "open-persona-run", hidden: true });
+  const profileLink = h("a", { class: "link-button quiet", id: "open-profile", href: hrefOf.profile(personaId) }, "Open profile");
+  const tasksLink = h("a", { class: "link-button quiet", id: "open-persona-tasks", href: hrefOf.tasksWhere({ persona: personaId }) }, "Their tasks");
+  const recordsLink = h("a", { class: "link-button quiet", id: "open-persona-records", href: hrefOf.recordsOf(personaId) }, "Records");
+  const runLink = h("a", { class: "link-button quiet", id: "open-persona-run", hidden: true });
   const links = h("nav", { class: "persona-links", "aria-label": "More about this persona" }, profileLink, tasksLink, recordsLink, runLink);
   const controls = h("div", { class: "persona-menu" });
   const confirmRow = h("div", { class: "actions new-conversation-confirm", hidden: true });

@@ -377,7 +377,7 @@ test("Edit keeps the text, Remove drops it and Discard asks when there is more t
   comment(host, "Comment on line 2", "third");
   assert.ok(button(host, "Send comment"));
   const remove = button(host, "Remove");
-  assert.equal(remove.className, "quiet lc-remove");
+  assert.equal(remove.className, "quiet-danger");
   assert.equal(remove.getAttribute("aria-label"), "Remove comment on docs/café notes.md line 2");
   remove.click();
   assert.equal(saved(host).length, 0);

@@ -5,7 +5,7 @@ import { homeLabel } from "../rootsmodel.ts";
 import type { Store } from "../store.ts";
 import { confirmed } from "./confirmdialog.ts";
 import { screenHead } from "./pagehead.ts";
-import { emptyState, skeleton, toast } from "./ui.ts";
+import { emptyState, pixelIcon, skeleton, toast } from "./ui.ts";
 
 export type MobileProjects = { node: HTMLElement; render: () => void; stop: () => void };
 
@@ -39,10 +39,12 @@ export function createMobileProjects(store: Store): MobileProjects {
     }
     saving = "";
     render();
+    document.getElementById(`auto-toggle-${project.id}`)?.focus();
   };
 
   const rowOf = (row: ProjectRow): HTMLLIElement => {
-    const button = h("button", { type: "button", class: "quiet" }, row.auto ? "Turn auto-approval off" : "Turn auto-approval on");
+    const word = `Auto ${row.auto ? "on" : "off"}`;
+    const button = h("button", { type: "button", id: `auto-toggle-${row.id}`, class: "auto-toggle has-icon", role: "switch", "aria-checked": String(row.auto), "aria-label": `${word}, ${row.name}` }, pixelIcon(row.auto ? "check" : "close"), word);
     button.disabled = saving !== "" || !store.can("project.set_auto_approval");
     button.addEventListener("click", () => {
       const project = store.board?.projects.find((candidate) => candidate.id === row.id);
@@ -53,9 +55,8 @@ export function createMobileProjects(store: Store): MobileProjects {
       { class: "project-card", "data-id": row.id },
       h(
         "a",
-        { class: "work-row", href: routeHref("project", row.id), "aria-label": `${row.name}, auto-approval ${row.auto ? "on" : "off"}, ${row.open} open` },
+        { class: "work-row", href: routeHref("project", row.id), "aria-label": `${row.name}, ${row.open} open` },
         h("span", { class: "work-title" }, row.name),
-        h("span", { class: "chip", "data-tone": row.auto ? "ok" : "idle" }, row.auto ? "Auto on" : "Auto off"),
         h("span", { class: "work-line" }, [row.home, `${row.open} open ${row.open === 1 ? "task" : "tasks"}`].filter((part) => part !== "").join(" · ")),
       ),
       button,

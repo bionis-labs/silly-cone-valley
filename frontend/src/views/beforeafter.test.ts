@@ -175,10 +175,6 @@ test("the side words stand on a solid ground with a light edge", () => {
   assert.match(ruleOf(".ba-word"), /border: 1px solid rgb\(255 255 255 \/ [\d.]+\);.*background: #06040e;/);
 });
 
-test("the open buttons' words start at the picture's edge, on touch targets as large as before", () => {
-  assert.match(ruleOf(".ba-actions"), /margin-inline-start: calc\(-0\.375rem - 1px\)/);
-});
-
 test("on a push card four pictures stay low enough to keep the buttons near", () => {
   assert.match(ruleOf('.ba-card li .ba[data-shape="one"] .ba-frame'), /width: min\(100%, var\(--natural\), 34dvh \* var\(--ratio\)\)/);
   assert.match(ruleOf(".ba-card .ba .ba-side"), /34dvh \* var\(--ratio\)/);
@@ -193,7 +189,7 @@ test("on a push card four pictures stay low enough to keep the buttons near", ()
 test("on a push card the caption is no wider than its picture, and Show more starts at the picture's edge", () => {
   assert.match(ruleOf('.ba-card .ba[data-shape="one"]'), /max-width: max\(22rem, min\(var\(--natural\), 34dvh \* var\(--ratio\)\)\)/);
   assert.match(ruleOf('.ba-card .ba[data-shape="apart"]'), /max-width: none/);
-  assert.match(ruleOf(".ba-more"), /padding-inline: 0\.375rem; margin-inline-start: calc\(-0\.375rem - 1px\)/);
+  assert.match(ruleOf(".ba-more"), /justify-self: start/);
 });
 
 test("pictures standing apart are in the page in the order they are seen", () => {

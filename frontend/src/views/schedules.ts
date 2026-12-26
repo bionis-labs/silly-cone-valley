@@ -142,7 +142,7 @@ export function mountSchedules(host: HTMLElement, store: Store, phoneTitle: HTML
       }, `Ran ${name}.`),
     );
     const edit = onPhone ? null : h("a", { class: "link-button quiet", id: `schedule-edit-${id}`, href: hrefOf.schedule(id), "aria-label": `Edit ${name}` }, "Edit");
-    const remove = h("button", { type: "button", id: `schedule-remove-${id}`, class: "quiet schedule-remove", "aria-label": `Remove ${name}` }, "Remove");
+    const remove = h("button", { type: "button", id: `schedule-remove-${id}`, class: "quiet-danger", "aria-label": `Remove ${name}` }, "Remove");
     remove.addEventListener("click", () => {
       removing = id;
       render();

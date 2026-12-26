@@ -41,3 +41,8 @@ test("the check sees a button whose padding forgets the face, and lets the right
   assert.deepEqual(offCentre(".ask-open { padding: var(--press) 0.625rem calc(var(--face) - var(--press)); }", classes), []);
   assert.deepEqual(offCentre(".ask-open { padding-inline: 1rem; }\n.ask-open span { padding: 0; }", classes), []);
 });
+
+test("a button never looks like a link: only menu items and the floor's own things have no face", () => {
+  const faceless = [...css.matchAll(/([^{};]+)\{([^{}]*--edge: transparent[^{}]*)\}/g)].map((match) => match[1].trim());
+  assert.deepEqual(faceless, [".nav-more-button", ".more-list > :is(button, a)", ".floor-thing"]);
+});

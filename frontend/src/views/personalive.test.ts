@@ -299,12 +299,12 @@ test("the conversation page puts the title under the name as text, and drops it 
   stop();
 });
 
-test("the header links are plain text links in one nav, and New conversation and Open a war room wait in the More menu", async () => {
+test("the header links are buttons in one nav, and New conversation and Open a war room wait in the More menu", async () => {
   const { host, stop } = await personaWith([]);
 
   const nav = host.find("nav").find((node) => node.className === "persona-links")!;
   assert.deepEqual(nav.find("a").map((node) => node.id), ["open-profile", "open-persona-tasks", "open-persona-records", "open-persona-run"]);
-  assert.equal(nav.find("a").some((node) => node.className.includes("link-button")), false, "no boxed buttons for navigation");
+  assert.ok(nav.find("a").every((node) => node.className.includes("link-button")), "no bare links in the header");
   const menu = host.find("details").find((node) => node.className === "more-actions")!;
   assert.ok(menu.contains(host.byId("new-conversation")));
   assert.ok(menu.contains(host.byId("open-war-room")));

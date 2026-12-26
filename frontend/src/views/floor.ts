@@ -195,7 +195,7 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
     { class: "panel setup-prompt", hidden: true, "data-notice": "first-project", "aria-labelledby": "no-project-title" },
     h("h2", { id: "no-project-title" }, "Nobody is working yet"),
     h("p", {}, "The team needs a repository to work on. Add a project, then give the host a goal."),
-    h("div", { class: "actions" }, h("a", { class: "link-button", href: hrefOf.projects }, "Add a project"), h("a", { href: hrefOf.welcome() }, "Setup guide")),
+    h("div", { class: "actions" }, h("a", { class: "link-button", href: hrefOf.projects }, "Add a project"), h("a", { class: "link-button quiet", href: hrefOf.welcome() }, "Setup guide")),
   );
   const heading = h("h1", { tabindex: -1 }, "Floor");
   const table = h("table", { class: "table floor-table" });

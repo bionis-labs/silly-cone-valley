@@ -164,7 +164,7 @@ export function createLineComments({ taskId, touch, builderName, links, storage 
         "div",
         { class: "lc-actions" },
         h("button", { type: "button", id: `${id}-edit`, class: "quiet", "aria-label": `Edit ${where}`, onclick: () => open(draft) }, "Edit"),
-        h("button", { type: "button", id: `${id}-remove`, class: "quiet lc-remove", "aria-label": `Remove ${where}`, onclick: () => remove(key) }, "Remove"),
+        h("button", { type: "button", id: `${id}-remove`, class: "quiet-danger", "aria-label": `Remove ${where}`, onclick: () => remove(key) }, "Remove"),
       ),
     );
   }
