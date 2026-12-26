@@ -67,7 +67,7 @@ func TestParseSchedule_EachRefusalNamesItsField(t *testing.T) {
 		"an unclean path":            {"path", func(in *domain.ScheduleInput) { in.Path = "/var/../errors.jsonl" }},
 		"another extension":          {"path", func(in *domain.ScheduleInput) { in.Path = "/var/errors.log" }},
 		"no rules":                   {"rules", func(in *domain.ScheduleInput) { in.Rules = nil }},
-		"six rules":                  {"rules", func(in *domain.ScheduleInput) { in.Rules = slices.Repeat(in.Rules, 6) }},
+		"too many rules":             {"rules", func(in *domain.ScheduleInput) { in.Rules = slices.Repeat(in.Rules, 21) }},
 		"rules with no file":         {"path", func(in *domain.ScheduleInput) { in.Path = "" }},
 		"an unknown match":           {"match", func(in *domain.ScheduleInput) { in.Match = "most" }},
 		"an unknown repeat":          {"repeat", func(in *domain.ScheduleInput) { in.Repeat = "twice" }},

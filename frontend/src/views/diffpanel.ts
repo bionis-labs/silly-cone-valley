@@ -142,6 +142,9 @@ export const longDiffLines = 160;
 
 const hunkStart = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
+const CHUNKED_LINES = 1000;
+const CHUNK_LINES = 200;
+
 function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
   const lines = text.split("\n");
   const pre = h("pre", { class: "command diff", tabindex: 0, "aria-label": "The full diff" });
@@ -156,7 +159,12 @@ function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
   let oldPath = "";
   let deleted = false;
   const listed: DiffLineNode[] = [];
+  let holder: HTMLElement = pre;
   lines.forEach((line, at) => {
+    if (lines.length > CHUNKED_LINES && at % CHUNK_LINES === 0) {
+      holder = h("span", { class: "df-chunk" });
+      pre.append(holder);
+    }
     const end = at < lines.length - 1 ? "\n" : "";
     const file = line.startsWith("diff --git ");
     if (file) {
@@ -184,9 +192,9 @@ function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
     else if (line.startsWith("-")) kind = "del";
     if (style === "binary" && kind !== "meta" && kind !== "hunk") {
       if (!hidingBinary) {
-        pre.append(h("span", { class: "df df-meta" }, `Binary file, its bytes are not shown here.${end}`));
+        holder.append(h("span", { class: "df df-meta" }, `Binary file, its bytes are not shown here.${end}`));
         const picture = imageNode(path, imageOf, deleted);
-        if (picture !== null) pre.append(picture);
+        if (picture !== null) holder.append(picture);
       }
       hidingBinary = true;
       return;
@@ -207,7 +215,7 @@ function plainDiff(text: string, imageOf: ImageOf | undefined): HTMLElement {
       const change = kind === "add" ? "added" : kind === "del" ? "removed" : "unchanged";
       listed.push({ node, anchors: [{ path: file, side, line: Number(attrs[`data-${side}`]), quote: quoteOf(line.slice(1)) }], spoken: `${change} in ${file}: ${line.slice(1)}` });
     }
-    pre.append(node);
+    holder.append(node);
   });
   linesOfBody.set(pre, listed);
   return pre;

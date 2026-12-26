@@ -15,7 +15,7 @@ const (
 	MaxKnowledgeTitleRunes  = 80
 	MaxKnowledgeWhenRunes   = 160
 	MaxKnowledgeTextRunes   = 8000
-	MaxKnowledgeReasonRunes = 200
+	MaxKnowledgeReasonRunes = 1000
 	KnowledgeWholeBudget    = 8000
 	KnowledgeLineBudget     = 4000
 	KnowledgeStaleAfter     = 60 * 24 * time.Hour

@@ -1,7 +1,7 @@
 import type { NoteProposal } from "./api.ts";
 import { visible } from "./format.ts";
 
-export const maxReasonCharacters = 300;
+export const maxReasonCharacters = 2000;
 
 export const pendingOf = (proposals: readonly NoteProposal[], personaId?: string): NoteProposal[] =>
   proposals.filter((proposal) => proposal.state === "pending" && (personaId === undefined || proposal.persona_id === personaId)).sort((a, b) => Date.parse(a.proposed_at) - Date.parse(b.proposed_at));

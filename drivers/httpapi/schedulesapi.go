@@ -10,8 +10,6 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/schedules"
 )
 
-const maxScheduleDraft = 64 << 10
-
 type scheduleRuleDTO struct {
 	Measure  string  `json:"measure"`
 	Field    string  `json:"field,omitempty"`
@@ -188,7 +186,7 @@ func (s *Server) schedulesSnapshot(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) previewSchedule(w http.ResponseWriter, r *http.Request) {
 	var draft scheduleDefinition
-	if err := json.UnmarshalRead(http.MaxBytesReader(w, r.Body, maxScheduleDraft), &draft, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.UnmarshalRead(http.MaxBytesReader(w, r.Body, maxCommandBody), &draft, json.RejectUnknownMembers(true)); err != nil {
 		s.problem(w, http.StatusBadRequest, "invalid", "expected the path, rules and match of a schedule")
 		return
 	}

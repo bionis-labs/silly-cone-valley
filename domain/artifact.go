@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	MaxMarkdownBytes = 1 << 20
+	MaxMarkdownBytes = 10 << 20
 	maxLinkEcho      = 80
 	maxPathEcho      = 200
 	maxFenceIndent   = 3
@@ -64,7 +64,7 @@ type MarkdownCheck struct {
 func CheckMarkdown(file string, size int64, content []byte) MarkdownCheck {
 	switch {
 	case size > MaxMarkdownBytes:
-		return MarkdownCheck{Problems: []string{EchoPath(file) + " is larger than 1 MiB"}}
+		return MarkdownCheck{Problems: []string{EchoPath(file) + " is larger than 10 MiB"}}
 	case !utf8.Valid(content):
 		return MarkdownCheck{Problems: []string{EchoPath(file) + " is not valid UTF-8"}}
 	}

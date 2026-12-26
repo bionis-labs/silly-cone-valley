@@ -13,7 +13,7 @@ import { openFilePicker } from "./folderpicker.ts";
 import { pageHead } from "./pagehead.ts";
 import { alertBox, skeleton, toast } from "./ui.ts";
 
-const MAX_RULES = 5;
+const MAX_RULES = 20;
 
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Slot = { control: HTMLElement; error: HTMLElement };

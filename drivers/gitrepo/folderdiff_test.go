@@ -37,7 +37,7 @@ func TestFolderDiff_ShowsEachChangedFileAgainstItsKeptCopyOrWholeAndNamesWhatItC
 	}, diff.Files, "a folder's files carry no line counts, so each is marked in place")
 	for _, want := range []string{
 		"diff --git a/new.md b/new.md\nnew file mode 100644\n--- /dev/null\n+++ b/new.md\n@@ -0,0 +1 @@\n+fresh\n",
-		"diff --git a/big.txt b/big.txt\nno copy was kept before the change, so this is the whole file as it is now\nover 64 KiB, not shown\n",
+		"diff --git a/big.txt b/big.txt\nno copy was kept before the change, so this is the whole file as it is now\nover 1024 KiB, not shown\n",
 		"diff --git a/plan.md b/plan.md\n--- a/plan.md\n+++ b/plan.md\n@@ -1,2 +1,2 @@\n one\n-two\n+three\n",
 		"diff --git a/same.md b/same.md\nthe same content as the copy kept before the change (its time or mode changed)\n",
 		"diff --git a/unkept.md b/unkept.md\nno copy was kept before the change, so this is the whole file as it is now\nnew file mode 100644\n--- /dev/null\n+++ b/unkept.md\n@@ -0,0 +1 @@\n+now\n",

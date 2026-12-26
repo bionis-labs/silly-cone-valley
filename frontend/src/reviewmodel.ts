@@ -125,7 +125,7 @@ export function changeLine(change: { from?: string; to: string; by: string; reas
 
 export const verifiedLine = (level: string | undefined): string => (level === "none" ? "Verified without a review" : "All checks passed");
 
-export const maxConsultAsk = 1000;
+export const maxConsultAsk = 4000;
 
 const everyRole = ["architect", "builder", "researcher", "pm", "qa", "legal", "growth", "devops", "ux"];
 

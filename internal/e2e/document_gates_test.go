@@ -164,7 +164,7 @@ func TestDocumentGates_AnArtifactProblemIsFoundInTheCommitAndNotTheFolder(t *tes
 		"a climb written with escapes":  {"docs/a.md", "[x](%2e%2e/%2e%2e/outside.md)", `climbs out of the repository`},
 		"a link to a symlink":           {"docs/a.md", "[x](../link.md)", `names a symlink or a submodule, which is neither a file nor a folder (link.md)`},
 		"bytes that are not text":       {"docs/a.md", "ok \xff\xfe", `docs/a.md is not valid UTF-8`},
-		"a file over a mebibyte":        {"docs/a.md", strings.Repeat("a", 1<<20+1), `docs/a.md is larger than 1 MiB`},
+		"a file over ten mebibytes":     {"docs/a.md", strings.Repeat("a", 10<<20+1), `docs/a.md is larger than 10 MiB`},
 		"an image that is not in place": {"docs/a.md", "![x](missing.png)", `the link "missing.png" names no file or folder at this commit`},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -274,15 +274,15 @@ func (w *gateWorld) restartAtHead(t *testing.T) {
 
 func TestDocumentGates_RealImagesAndBinaryFilesGetAVerdictInsteadOfAStalledCheck(t *testing.T) {
 	t.Parallel()
-	huge := strings.Repeat("\x00\xff", 3<<20)
+	huge := strings.Repeat("\x00\xff", 6<<20)
 	for name, tt := range map[string]struct {
 		files   map[string]string
 		verdict string
 		summary string
 	}{
 		"a real 1x1 png added":       {map[string]string{"docs/img/dot.png": onePixelPNG, "docs/a.md": "![dot](img/dot.png)\n"}, "artifact:pass", "2 documents and 1 links checked"},
-		"a 6 MB png added":           {map[string]string{"docs/img/huge.png": huge}, "artifact:pass", "1 documents and 0 links checked"},
-		"a 6 MB markdown file":       {map[string]string{"docs/huge.md": huge}, "artifact:fail", "docs/huge.md is larger than 1 MiB"},
+		"a 12 MB png added":          {map[string]string{"docs/img/huge.png": huge}, "artifact:pass", "1 documents and 0 links checked"},
+		"a 12 MB markdown file":      {map[string]string{"docs/huge.md": huge}, "artifact:fail", "docs/huge.md is larger than 10 MiB"},
 		"a markdown file with a NUL": {map[string]string{"docs/nul.md": "text\x00more\n"}, "artifact:pass", "1 documents and 0 links checked"},
 	} {
 		t.Run(name, func(t *testing.T) {

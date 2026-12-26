@@ -45,9 +45,9 @@ test("the byte count is the one the engine caps: UTF-8 bytes of the trimmed text
 });
 
 test("the counter says how much of the cap is used and, over it, by how much, and the problem text stays the same as the count changes", () => {
-  assert.equal(counterText("abc"), "3 of 262,144 bytes");
-  assert.equal(counterText("x".repeat(BODY_LIMIT_BYTES)), "262,144 of 262,144 bytes");
-  assert.equal(counterText("x".repeat(BODY_LIMIT_BYTES + 5)), "5 bytes over the limit of 262,144");
+  assert.equal(counterText("abc"), "3 of 523,264 bytes");
+  assert.equal(counterText("x".repeat(BODY_LIMIT_BYTES)), "523,264 of 523,264 bytes");
+  assert.equal(counterText("x".repeat(BODY_LIMIT_BYTES + 5)), "5 bytes over the limit of 523,264");
   assert.equal(bodyProblem("x".repeat(BODY_LIMIT_BYTES)), "");
   assert.equal(bodyProblem("x".repeat(BODY_LIMIT_BYTES + 1)), bodyProblem("x".repeat(BODY_LIMIT_BYTES + 900)), "an alert region is not re-read on every key");
   assert.equal(bodyProblem("é".repeat(BODY_LIMIT_BYTES / 2 + 1)).length > 0, true, "two bytes a character count as two");
@@ -89,7 +89,7 @@ test("every failure keeps the typed text and says what happened in the words the
     [error(400, "invalid", "invalid: title: must be 1 to 200 characters on one line", "title"), { text: "title: must be 1 to 200 characters on one line", field: "title", retry: false }],
     [error(400, "invalid", "invalid: body: is too long or holds characters that are not text", "body"), { field: "body", retry: false }],
     [error(400, "invalid", "invalid: base_hash: must be the 64 character hash", "base_hash"), { terminal: true, retry: false }],
-    [error(413, "too_large"), { field: "body", retry: false, text: "The text is over the limit of 262,144 bytes. Cut it and save again." }],
+    [error(413, "too_large"), { field: "body", retry: false, text: "The text is over the limit of 523,264 bytes. Cut it and save again." }],
     [error(409, "read_only", "This note was saved in an older format and cannot be edited here. Open it in the vault folder."), { terminal: true, text: "This note was saved in an older format and cannot be edited here. Open it in the vault folder." }],
     [error(404, "not_found"), { terminal: true, text: "This record is no longer in the vault. Copy your text before you leave." }],
     [error(500, "internal"), { retry: true, text: "Couldn't save. Your text is still here. Try again." }],

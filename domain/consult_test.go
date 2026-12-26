@@ -85,8 +85,8 @@ func TestParseConsults_OneQuestionPerRoleNeverTheAuthorsRoleTheHostOrTheReviewer
 		"the reviewer":    {domain.KindDocument, domain.RoleArchitect, []domain.ConsultInput{{Role: "reviewer", Ask: uxAsk}}, "cannot ask the reviewer"},
 		"twice":           {domain.KindCode, domain.RoleBuilder, []domain.ConsultInput{ux, {Role: "ux", Ask: "Another?"}}, "one consult per role"},
 		"no such role":    {domain.KindCode, domain.RoleBuilder, []domain.ConsultInput{{Role: "designer", Ask: uxAsk}}, `"designer" is not a role`},
-		"no question":     {domain.KindCode, domain.RoleBuilder, []domain.ConsultInput{{Role: "ux", Ask: "  "}}, "one question of 1 to 1000 characters"},
-		"a long question": {domain.KindCode, domain.RoleBuilder, []domain.ConsultInput{{Role: "ux", Ask: strings.Repeat("é", 1001)}}, "one question of 1 to 1000 characters"},
+		"no question":     {domain.KindCode, domain.RoleBuilder, []domain.ConsultInput{{Role: "ux", Ask: "  "}}, "one question of 1 to 4000 characters"},
+		"a long question": {domain.KindCode, domain.RoleBuilder, []domain.ConsultInput{{Role: "ux", Ask: strings.Repeat("é", 4001)}}, "one question of 1 to 4000 characters"},
 		"two lines":       {domain.KindCode, domain.RoleBuilder, []domain.ConsultInput{{Role: "ux", Ask: "One?\nTwo?"}}, "on one line"},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	maxScheduleRules   = 5
+	maxScheduleRules   = 20
 	maxRuleFieldRunes  = 100
 	maxRuleWhereRunes  = 500
 	maxRuleWithinMins  = 365 * minutesPerDay

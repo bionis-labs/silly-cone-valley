@@ -420,7 +420,7 @@ func TestImage_ServesAnImageFromTheSubmittedCommitWithItsType(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, task.ImageView{Type: "image/png", Bytes: []byte(pngBytes)}, got)
-	require.Equal(t, []string{"/home/me/repo " + commitB + ":assets/logo.png limit 8388608"}, r.git.blobReads)
+	require.Equal(t, []string{"/home/me/repo " + commitB + ":assets/logo.png limit 67108864"}, r.git.blobReads)
 }
 
 func TestImage_RefusesWhatIsNotAnImageBeforeAskingGitOrAfterReadingIt(t *testing.T) {

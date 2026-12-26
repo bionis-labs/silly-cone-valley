@@ -220,7 +220,7 @@ func TestRun_AMarkdownFileThatIsNotUTF8OrIsOverAMebibyteFailsInPathOrder(t *test
 	receipt := runArtifact(t, r)
 
 	require.Equal(t, domain.VerdictFail, receipt.Verdict())
-	require.Equal(t, "bad.md is not valid UTF-8\nbig.md is larger than 1 MiB\nlater.md is not valid UTF-8", receipt.Evidence()[0].Summary)
+	require.Equal(t, "bad.md is not valid UTF-8\nbig.md is larger than 10 MiB\nlater.md is not valid UTF-8", receipt.Evidence()[0].Summary)
 	require.Equal(t, []string{"bad.md", "later.md"}, r.tree.read, "a file over the limit is never read")
 }
 

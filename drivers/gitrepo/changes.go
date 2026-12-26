@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	maxDiffBytes     = 1 << 20
+	maxDiffBytes     = 4 << 20
 	maxCountedBlob   = 2 << 20
 	estimatedLineLen = 40
 	zeroOID          = "0000000000000000000000000000000000000000"

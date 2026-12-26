@@ -189,7 +189,7 @@ func TestCheckMarkdown_AFileThatIsNotUTF8OrIsOverAMebibyteIsAProblemAndItsLinksA
 	require.Empty(t, got.Targets)
 
 	got = domain.CheckMarkdown("big.md", domain.MaxMarkdownBytes+1, nil)
-	require.Equal(t, []string{"big.md is larger than 1 MiB"}, got.Problems)
+	require.Equal(t, []string{"big.md is larger than 10 MiB"}, got.Problems)
 
 	exact := []byte(strings.Repeat("a", domain.MaxMarkdownBytes))
 	require.Empty(t, domain.CheckMarkdown("exact.md", int64(len(exact)), exact).Problems)

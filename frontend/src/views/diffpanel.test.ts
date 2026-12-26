@@ -388,3 +388,15 @@ test("a plain diff of many lines is marked long so the stylesheet caps it, and a
   assert.equal(diffBlock(short.host)?.dataset.long, undefined);
   short.stop();
 });
+
+test("a very long diff keeps every line, its number and its text, held in groups the browser can skip", async () => {
+  const lines = Array.from({ length: 1500 }, (_, at) => `+line ${at + 1}`);
+  const text = `diff --git a/a.txt b/a.txt\nnew file mode 100644\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1,1500 @@\n${lines.join("\n")}\n`;
+  const { host, stop } = await open(codeTask(), guideReview({ files: [{ path: "a.txt", kind: "added", added: 1500, removed: 0 }], text }));
+
+  const pre = diffBlock(host)!;
+  assert.equal(pre.textContent, text);
+  assert.ok(pre.children.length < 10);
+  assert.deepEqual(pre.find("span").filter((node) => node.getAttribute("data-new") !== null).map((node) => Number(node.getAttribute("data-new"))), lines.map((_, at) => at + 1));
+  stop();
+});

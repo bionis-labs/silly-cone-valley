@@ -52,12 +52,12 @@ test("the words count one note and many, and never show a hidden character", () 
   assert.equal(decidedLine(proposal("x", { state: "rejected", reason: "no‮" })), "Rejected: no<U+202E>");
   assert.equal(decidedLine(proposal("x", { state: "rejected" })), "Rejected.");
   assert.equal(decidedLine(proposal("x", { state: "accepted" })), "Accepted, now a note in Records.");
-  assert.equal(reasonCount("héé"), "3 of 300 characters");
+  assert.equal(reasonCount("héé"), "3 of 2000 characters");
 });
 
 test("the switch's saved text, and one-line reasons", () => {
   assert.equal(oneLine("a\tb\nc"), "a b c");
-  assert.equal([...oneLine("😀".repeat(400))].length, 300);
+  assert.equal([...oneLine("😀".repeat(2100))].length, 2000);
   assert.equal(proposalsSavedText("Dinesh", true), "Dinesh's new notes will wait for you.");
   assert.equal(proposalsSavedText("Dinesh", false), "Dinesh's new notes are saved at once.");
 });

@@ -17,7 +17,7 @@ const (
 	KindPDF  = "pdf"
 	pdfMedia = "application/pdf"
 
-	maxFileBytes = 10 << 20
+	maxFileBytes = 64 << 20
 )
 
 type FileData struct {

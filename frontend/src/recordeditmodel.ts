@@ -2,7 +2,7 @@ import { ApiError, inputMessage, messageOf, type EditResult, type RecordDetail, 
 import type { DiffText } from "./redlinemodel.ts";
 import { lcsOps } from "./worddiff.ts";
 
-export const BODY_LIMIT_BYTES = 262144;
+export const BODY_LIMIT_BYTES = 523264;
 export const TITLE_LIMIT = 200;
 export const DIFF_CELLS = 1_000_000;
 

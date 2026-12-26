@@ -776,7 +776,7 @@ func (s *Service) Review(ctx context.Context, id string) (ReviewView, error) {
 	return view, nil
 }
 
-const maxImageBytes = 8 << 20
+const maxImageBytes = 64 << 20
 
 var imageTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp", ".ico": "image/x-icon"}
 

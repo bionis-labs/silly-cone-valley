@@ -8,8 +8,8 @@ export type Share = { id: string; personaId: string; runId: string; taskId: stri
 export type ShareList = { asOfSeq: number; shares: Share[] };
 
 export const SHOWN_LINES = 40;
-export const MAX_LINES = 2000;
-export const MAX_CHARS = 200_000;
+export const MAX_LINES = 10_000;
+export const MAX_CHARS = 2_000_000;
 export const MAX_TEXT_BYTES = 10 << 20;
 
 const kinds: readonly ShareKind[] = ["image", "svg", "markdown", "text", "html", "pdf", "file"];

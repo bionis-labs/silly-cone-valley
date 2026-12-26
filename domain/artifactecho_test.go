@@ -18,7 +18,7 @@ func TestCheckMarkdown_EveryMessageNamesTheFileInPlainASCIIOnOneLine(t *testing.
 
 	require.Equal(t, []string{want + `: the link "/etc/passwd" is an absolute path, a link must be relative to the file`}, link.Problems)
 	require.Equal(t, []string{want + " is not valid UTF-8"}, bad.Problems)
-	require.Equal(t, []string{want + " is larger than 1 MiB"}, big.Problems)
+	require.Equal(t, []string{want + " is larger than 10 MiB"}, big.Problems)
 }
 
 func TestEchoPath_ALongOrBrokenPathIsClippedAndMadeASCIIAndAPlainOneIsUnchanged(t *testing.T) {

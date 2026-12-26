@@ -147,14 +147,14 @@ test("consults are taken until the task is verified, and never on research", () 
   assert.equal(takesConsults({ kind: "research", state: "ready" }), false);
 });
 
-test("the question is counted in characters and must be one non-empty line of at most 1000", () => {
-  assert.equal(askCountText("  héllo "), "5 of 1000");
-  assert.equal(askCountText("😀😀"), "2 of 1000");
+test("the question is counted in characters and must be one non-empty line of at most 4000", () => {
+  assert.equal(askCountText("  héllo "), "5 of 4000");
+  assert.equal(askCountText("😀😀"), "2 of 4000");
   assert.equal(askProblem(""), "Write the question the consult answers.");
   assert.equal(askProblem("   "), "Write the question the consult answers.");
   assert.equal(askProblem("a\nb"), "The question must be on one line.");
-  assert.equal(askProblem("x".repeat(1000)), "");
-  assert.equal(askProblem("x".repeat(1003)), "The question is 3 characters too long. It takes 1000.");
+  assert.equal(askProblem("x".repeat(4000)), "");
+  assert.equal(askProblem("x".repeat(4003)), "The question is 3 characters too long. It takes 4000.");
 });
 
 test("adding and removing a consult builds the whole list and its words", () => {

@@ -156,7 +156,7 @@ func TestNoteProposals_RefusalsAreStructured(t *testing.T) {
 
 	notFound, _, _ := h.refusal(t, "memory.accept", `{"proposal_id":"00000000-0000-4000-8000-000000000042"}`, http.StatusNotFound)
 	badID, _, field := h.refusal(t, "memory.reject", `{"proposal_id":"nope"}`, http.StatusBadRequest)
-	longReason, _, reasonField := h.refusal(t, "memory.reject", fmt.Sprintf(`{"proposal_id":%q,"reason":%q}`, id, strings.Repeat("a", 400)), http.StatusBadRequest)
+	longReason, _, reasonField := h.refusal(t, "memory.reject", fmt.Sprintf(`{"proposal_id":%q,"reason":%q}`, id, strings.Repeat("a", 2001)), http.StatusBadRequest)
 	_, _, _ = h.refusal(t, "memory.accept", fmt.Sprintf(`{"proposal_id":%q,"extra":1}`, id), http.StatusBadRequest)
 
 	require.Equal(t, "not_found", notFound)

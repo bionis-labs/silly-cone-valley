@@ -11,7 +11,7 @@ import (
 const (
 	MaxPendingProposalsPerPersona = 100
 	MaxPendingProposals           = 500
-	MaxProposalReasonRunes        = 300
+	MaxProposalReasonRunes        = 2000
 )
 
 type NotesMode string

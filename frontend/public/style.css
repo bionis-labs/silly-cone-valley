@@ -1281,6 +1281,7 @@ html[data-mobile] .msg.is-schedule summary { padding-block: calc((var(--touch) -
 .cx-mark { color: var(--muted); }
 .cx-code { font-family: var(--mono); font-size: 0.9em; padding: 0 0.25em; color: var(--text); background: var(--sunken); border-radius: 2px; }
 .cx-bold { font-weight: 600; }
+.df-chunk { display: block; content-visibility: auto; contain-intrinsic-block-size: auto 244rem; }
 .command.diff .df { display: block; padding-inline-start: 6.25rem; position: relative; }
 .command.diff .df::before, .command.diff .df::after { position: absolute; top: 0; width: 2.5rem; padding-inline-end: 0.5rem; text-align: end; color: var(--muted); user-select: none; font-variant-numeric: tabular-nums; }
 .command.diff .df::before { inset-inline-start: 0; content: attr(data-old); }

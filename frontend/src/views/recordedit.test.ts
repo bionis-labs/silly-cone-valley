@@ -118,7 +118,7 @@ test("Edit replaces the text in place with a labelled title and a monospace text
   assert.equal(field(host, "record-edit-body").value, "Ship it on Friday.");
   assert.equal(field(host, "record-edit-body").tag, "textarea");
   assert.ok(field(host, "record-edit-body").className.split(" ").includes("mono"));
-  assert.equal(host.byId("record-edit-counter")!.textContent, "18 of 262,144 bytes");
+  assert.equal(host.byId("record-edit-counter")!.textContent, "18 of 523,264 bytes");
   assert.match(field(host, "record-edit-body").getAttribute("aria-describedby") ?? "", /record-edit-counter/);
   assert.equal(fake.activeElement, field(host, "record-edit-body"));
   assert.equal(host.byId("record-edit-save")!.getAttribute("aria-disabled"), "true", "nothing to save yet");
@@ -131,17 +131,17 @@ test("the counter follows the text in bytes and turns into a problem past the ca
   press(host, "record-edit");
 
   type(host, "record-edit-body", "é".repeat(10));
-  assert.equal(host.byId("record-edit-counter")!.textContent, "20 of 262,144 bytes");
-  type(host, "record-edit-body", "x".repeat(262145));
+  assert.equal(host.byId("record-edit-counter")!.textContent, "20 of 523,264 bytes");
+  type(host, "record-edit-body", "x".repeat(523265));
   await page.settle();
 
-  assert.equal(host.byId("record-edit-counter")!.textContent, "1 bytes over the limit of 262,144");
+  assert.equal(host.byId("record-edit-counter")!.textContent, "1 bytes over the limit of 523,264");
   assert.equal(host.byId("record-edit-counter")!.dataset.tone, "over");
-  assert.equal(problem(host).textContent, "The text is over the limit of 262,144 bytes. Cut it to save.");
+  assert.equal(problem(host).textContent, "The text is over the limit of 523,264 bytes. Cut it to save.");
   assert.equal(host.byId("record-edit-save")!.getAttribute("aria-disabled"), "true");
   assert.equal(field(host, "record-edit-body").getAttribute("aria-invalid"), "true");
   assert.equal(region.textContent, "The text is over the limit. Saving is off until it is shorter.");
-  type(host, "record-edit-body", "x".repeat(262144));
+  type(host, "record-edit-body", "x".repeat(523264));
   await page.settle();
   assert.equal(host.byId("record-edit-save")!.getAttribute("aria-disabled"), "false");
   assert.equal(region.textContent, "The text fits again.");
@@ -409,7 +409,7 @@ test("each error the engine can answer keeps the text and puts the person where 
   const cases: [Answer, string, string | RegExp, string][] = [
     [failure(400, "invalid", "invalid: title: must be 1 to 200 characters on one line", { field: "title" }), "record-edit-title", "title: must be 1 to 200 characters on one line", "title"],
     [failure(400, "invalid", "invalid: body: is too long or holds characters that are not text", { field: "body" }), "record-edit-body", /body: is too long/, "body"],
-    [failure(413, "too_large", "too large: the body is 300000 bytes"), "record-edit-body", "The text is over the limit of 262,144 bytes. Cut it and save again.", "body"],
+    [failure(413, "too_large", "too large: the body is 300000 bytes"), "record-edit-body", "The text is over the limit of 523,264 bytes. Cut it and save again.", "body"],
   ];
   for (const [answer, focused, text, invalidField] of cases) {
     const { host, stop } = await open(detail(), () => answer);

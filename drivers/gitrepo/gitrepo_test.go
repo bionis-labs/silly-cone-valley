@@ -299,7 +299,7 @@ func TestDiff_HasPlainTextAndPerFileStats(t *testing.T) {
 func TestDiff_ABigDiffIsCutAndSaysSo(t *testing.T) {
 	f := newFixture(t)
 	wt := f.prepare(t)
-	write(t, wt.Root, "big.txt", strings.Repeat("0123456789abcdef\n", 100_000))
+	write(t, wt.Root, "big.txt", strings.Repeat("0123456789abcdef\n", 300_000))
 	commitAll(t, wt.Root, "work")
 	head, _ := f.git.Head(t.Context(), wt.Root, f.branch(t))
 
@@ -307,8 +307,8 @@ func TestDiff_ABigDiffIsCutAndSaysSo(t *testing.T) {
 
 	require.NoError(t, err)
 	require.True(t, got.Truncated)
-	require.LessOrEqual(t, len(got.Text), 1<<20)
-	require.Equal(t, 100_000, got.Files[0].Added)
+	require.LessOrEqual(t, len(got.Text), 4<<20)
+	require.Equal(t, 300_000, got.Files[0].Added)
 }
 
 func hostileScript(t *testing.T) (script, marker string) {

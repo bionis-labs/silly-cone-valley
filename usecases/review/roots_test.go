@@ -125,7 +125,7 @@ func TestReview_AFolderRootIsReviewedInPlaceFromWhatChangedWithNoCheckout(t *tes
 	require.Equal(t, []domain.RootPlace{{Root: "notes", Folder: "/home/me/notes", InPlace: true}}, started[0].Roots)
 	require.True(t, run.TaskRun{}.InRoots(started[0].Roots).InPlace, "the reviewer shares the folder with the builders")
 	require.Contains(t, started[0].Prompt, "- notes: /home/me/notes, the owner's own folder, changed in place (no commit)")
-	require.Contains(t, started[0].Prompt, "up to 256 KiB in all")
+	require.Contains(t, started[0].Prompt, "up to 4 MiB in all")
 	require.Equal(t, []task.FileStat{{Path: "notes/plan.md", Kind: domain.ChangeAdded}, {Path: "notes/old.md", Kind: domain.ChangeDeleted}}, brief.Changed)
 	require.Equal(t, []review.BriefRoot{{Root: "repo"}, {Root: "notes", Folder: "/home/me/notes"}}, brief.Roots)
 	require.Contains(t, page.Text, "diff --git a/notes/plan.md b/notes/plan.md\n+added")

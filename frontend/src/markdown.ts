@@ -128,8 +128,8 @@ const item = /^( *)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/s;
 const quote = /^ {0,3}>[ ]?(.*)$/s;
 const tableLine = /^ {0,3}\|/;
 
-const MAX_TABLE_ROWS = 200;
-const MAX_TABLE_COLUMNS = 20;
+const MAX_TABLE_ROWS = 2000;
+const MAX_TABLE_COLUMNS = 60;
 const alignment = /^:?-+:?$/;
 
 function cellsOf(line: string): string[] | null {

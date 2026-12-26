@@ -78,15 +78,15 @@ test("a GFM table is a real table with header cells, body cells and alignment cl
   assert.equal(cells[3].getAttribute("scope"), null);
 });
 
-test("a table over 200 rows or 20 columns, or one with a bad rule line or a ragged header, stays preformatted text", () => {
+test("a table over 2000 rows or 60 columns, or one with a bad rule line or a ragged header, stays preformatted text", () => {
   const rows = (count: number) => Array.from({ length: count }, () => "| 1 | 2 |").join("\n");
-  assert.equal(tableOf(`| a | b |\n|---|---|\n${rows(200)}`).tag, "div");
-  assert.equal(tableOf(`| a | b |\n|---|---|\n${rows(200)}`).getAttribute("aria-label"), "Table");
-  const long = tableOf(`| a | b |\n|---|---|\n${rows(201)}`);
+  assert.equal(tableOf(`| a | b |\n|---|---|\n${rows(2000)}`).tag, "div");
+  assert.equal(tableOf(`| a | b |\n|---|---|\n${rows(2000)}`).getAttribute("aria-label"), "Table");
+  const long = tableOf(`| a | b |\n|---|---|\n${rows(2001)}`);
   assert.equal(long.tag, "pre");
   const wide = (count: number) => `|${" a |".repeat(count)}\n|${"---|".repeat(count)}`;
-  assert.equal(tableOf(wide(20)).tag, "div");
-  assert.equal(tableOf(wide(21)).tag, "pre");
+  assert.equal(tableOf(wide(60)).tag, "div");
+  assert.equal(tableOf(wide(61)).tag, "pre");
   assert.equal(tableOf("| a | b |\n| x | y |").tag, "pre");
   assert.equal(tableOf("| a | b |\n|---|").tag, "pre");
   assert.equal(tableOf("| a |\n|---|\n| 1 |\n").tag, "div");

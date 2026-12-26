@@ -26,4 +26,4 @@ Two places hold what you learn. The engine already logs commits and verdicts, so
 
 ## Retiring
 
-When an entry is wrong or no longer applies, call `knowledge_retire` with its `id` and a `reason` (one line, at most 200 characters). The owner can still read it.
+When an entry is wrong or no longer applies, call `knowledge_retire` with its `id` and a `reason` (one line, at most 1000 characters). The owner can still read it.

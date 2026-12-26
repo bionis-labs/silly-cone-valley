@@ -217,8 +217,8 @@ func TestParseKnowledgeReason_IsOneLineAndRequiredOnlyWhenAsked(t *testing.T) {
 	require.Empty(t, none)
 	_, err = domain.ParseKnowledgeReason("a\nb", false)
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	_, err = domain.ParseKnowledgeReason(strings.Repeat("x", 201), false)
-	require.EqualError(t, err, "reason: The reason is 201 characters; it may have at most 200.")
+	_, err = domain.ParseKnowledgeReason(strings.Repeat("x", 1001), false)
+	require.EqualError(t, err, "reason: The reason is 1,001 characters; it may have at most 1,000.")
 }
 
 func TestThousands_GroupsDigitsInThrees(t *testing.T) {

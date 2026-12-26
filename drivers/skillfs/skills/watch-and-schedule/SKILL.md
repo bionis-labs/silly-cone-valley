@@ -22,7 +22,7 @@ Every schedule repeats. For something that happens once, tell the owner it canno
 ## Watching
 
 - The file is JSON Lines at an absolute path ending in `.jsonl`, usually in the signals folder that `schedules_read` names. Every line needs a `time` like `2026-12-24T10:00:00Z`, or `within` (last N minutes) is refused. A missing file has no lines.
-- Read a real line of the file first. 1 to 5 rules of `measure`, `operator`, `number`; `match` is `all` (default) or `any`.
+- Read a real line of the file first. 1 to 20 rules of `measure`, `operator`, `number`; `match` is `all` (default) or `any`.
 - `count` of lines; `sum`, `avg`, `min`, `max` of `field` (with `minus`, one field less another: timestamps give seconds, two Unix millisecond numbers give milliseconds); `silence`, seconds since the newest line (no `within`; a missing file counts as silent; never empty that file).
 - Unless something empties the file when all is well, give every `count`, `sum`, `avg`, `min` and `max` a `within`, or the rule stays true.
 - There are no percentiles. Use `max` of a field that already is a p95; else tell the owner and offer `avg` or a `count` of slow lines.

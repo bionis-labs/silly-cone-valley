@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	MaxFolderFileBytes = 64 << 10
-	MaxFolderDiffBytes = 256 << 10
+	MaxFolderFileBytes = 1 << 20
+	MaxFolderDiffBytes = 4 << 20
 )
 
 func (g *Git) FolderDiff(ctx context.Context, folder, backup string, changes domain.FolderChanges) (task.Diff, error) {

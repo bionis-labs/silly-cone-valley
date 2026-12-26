@@ -48,8 +48,8 @@ test("a text file shows 40 lines until Show all, and Show all stops at a limit i
   const source = Array.from({ length: 100 }, (_, at) => `line ${at}`).join("\n") + "\n";
   assert.deepEqual([linesOf(source, false).lines.length, linesOf(source, false).total], [40, 100]);
   assert.equal(linesOf(source, true).lines.length, 100);
-  const huge = Array.from({ length: 3000 }, () => "x").join("\n");
-  assert.deepEqual([linesOf(huge, true).lines.length, linesOf(huge, true).cut], [2000, true]);
+  const huge = Array.from({ length: 11000 }, () => "x").join("\n");
+  assert.deepEqual([linesOf(huge, true).lines.length, linesOf(huge, true).cut], [10000, true]);
   assert.equal(linesOf("a\r\nb\rc", false).lines.length, 3);
 });
 

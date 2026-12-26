@@ -17,7 +17,7 @@ const (
 	maxRecordTitleRunes    = 200
 	maxRecordItemBytes     = 64
 	MaxRecordBodyBytes     = 1 << 19
-	MaxRecordEditBodyBytes = 1 << 18
+	MaxRecordEditBodyBytes = MaxRecordBodyBytes - 1<<10
 	RecordUnset            = "none"
 	recordFolderPersonas   = "personas"
 	recordFolderDecisions  = "decisions"

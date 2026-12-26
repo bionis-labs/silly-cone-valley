@@ -216,15 +216,15 @@ test("what was typed in the reason field survives a redraw", () => {
   assert.equal(cardsIn(root).length, 3);
 });
 
-test("the reason is kept to one line and 300 characters counted as people count them", () => {
+test("the reason is kept to one line and 2000 characters counted as people count them", () => {
   const { root } = open([proposal("a")]);
 
-  control(root, "t-a-reason").value = `x\ty${"😀".repeat(400)}`;
+  control(root, "t-a-reason").value = `x\ty${"😀".repeat(2100)}`;
   control(root, "t-a-reason").fire("input");
 
-  assert.equal([...control(root, "t-a-reason").value].length, 300);
+  assert.equal([...control(root, "t-a-reason").value].length, 2000);
   assert.equal(control(root, "t-a-reason").value.startsWith("x y"), true);
-  assert.equal(root.byId("t-a-reason-count")?.textContent, "300 of 300 characters");
+  assert.equal(root.byId("t-a-reason-count")?.textContent, "2000 of 2000 characters");
 });
 
 test("a decision refused by an ended session leaves the card's buttons usable", async () => {
