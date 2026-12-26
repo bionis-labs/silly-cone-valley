@@ -12,7 +12,7 @@ export type VoxelContract = [
   Expect<Equal<typeof bustTop, (model: VoxelModel) => number>>,
   Expect<Equal<VoxelModel, { wd: number; dd: number; hd: number; vox: Voxel[][][] }>>,
   Expect<Equal<Voxel, string | null>>,
-  Expect<Equal<Pose, "work0" | "work1" | "wave0" | "wave1" | "still" | "sleep" | "done0" | "done1" | "freeze" | "walk0" | "walk1" | "carry0" | "carry1">>,
+  Expect<Equal<Pose, "work0" | "work1" | "wave0" | "wave1" | "still" | "sleep" | "done0" | "done1" | "freeze" | "walk0" | "walk1">>,
   Expect<Equal<keyof Look, Required_ | Optional_>>,
   Expect<Equal<Required<Pick<Look, Required_>>, Pick<Look, Required_>>>,
   Expect<Equal<Partial<Pick<Look, Optional_>>, Pick<Look, Optional_>>>,

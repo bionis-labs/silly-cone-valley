@@ -17,7 +17,6 @@ import {
   roomTagsOf,
   sceneOf,
   sceneSignature,
-  footOf,
   depthOrder,
   drawOrder,
   segmentsOf,
@@ -45,8 +44,7 @@ import { modelsOf, SIZES, type ModelName } from "./floormodels.ts";
 import { zoomAt } from "./floorcamera.ts";
 import type { Look, Usage } from "./api.ts";
 import { showPack, type Monitor, type Rect, type RoomId, type Theme } from "./pack.ts";
-import { goal, inputOf, room, run, task, team, everySeat, spareSeats } from "./testing/floorkit.ts";
-import { PROP_DEPTH, PROP_WIDTH, slotsOf } from "./floorprops.ts";
+import { goal, inputOf, run, task, team, everySeat, spareSeats } from "./testing/floorkit.ts";
 import { wallStyleOf } from "./floordraw.ts";
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
@@ -811,20 +809,4 @@ test("a point on the floor is in the first room whose rectangle holds it, and ou
   assert.equal(roomAt(showPack, plan.w + 5, plan.h + 5), null);
   const owner = showPack.rooms.find((room) => room.id === "office")!;
   assert.equal(roomAt(showPack, owner.rect.x + 0.1, owner.rect.y + 0.1), "office");
-});
-
-test("a folder lies on the reviewer's own desk on the right, clear of every desk prop, and changes the scene signature", () => {
-  const people = team("gilfoyle\tGilfoyle\treviewer\ndinesh\tDinesh\tbuilder\n");
-  const idle = floorOf(inputOf({ roster: people }));
-  const busy = floorOf(inputOf({ roster: people, tasks: [task("t1", { state: "verifying", persona_id: "dinesh" })], rooms: [room("w", { parties: [{ id: "gilfoyle", name: "Gilfoyle", role: "reviewer" }] })] }));
-  const folders = (view: typeof idle) => sceneOf(showPack, view).objects.flatMap((object) => (object.kind === "model" && object.model === "folder" ? [object] : []));
-  assert.equal(folders(idle).length, 0);
-  const [folder] = folders(busy);
-  const [x, y] = busy.desks.find((desk) => desk.personaId === "gilfoyle")!.seat!.at;
-  assert.deepEqual(folder.foot, { x0: x + 1.5, y0: y + 0.625, x1: x + 2, y1: y + 1 });
-  for (const slot of slotsOf(["plant", "mug", "lamp", "books"], [x, y])) {
-    const prop = footOf(slot.x, slot.y, PROP_WIDTH, PROP_DEPTH);
-    assert.ok(prop.x1 <= folder.foot.x0 || prop.y1 <= folder.foot.y0 || prop.y0 >= folder.foot.y1, slot.id);
-  }
-  assert.notEqual(sceneSignature(idle), sceneSignature(busy));
 });

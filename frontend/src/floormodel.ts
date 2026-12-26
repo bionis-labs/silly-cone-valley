@@ -10,8 +10,6 @@ import { activityFor, shownName, type ActivityMark } from "./floordoing.ts";
 import { stackOf, type UsageStack } from "./floorusage.ts";
 import type { Outside } from "./floorweather.ts";
 import { wallOf, type WallView } from "./floorwall.ts";
-import type { HandMark } from "./floorhandover.ts";
-import { canSetReview, levelOf } from "./reviewmodel.ts";
 import { knownProps, type PropId } from "./deskmodel.ts";
 import { assignDesks, lookOfPersona, type Pack, type PackDesk, type RoomId, type Seat } from "./pack.ts";
 import { currentList, doingNow, NOW_LIMIT, settled, type Progress, type ProgressFacts } from "./progressmodel.ts";
@@ -44,9 +42,8 @@ export type DoneCause = "verified" | "pushed";
 export type DoneMark = { taskId: string; at: number; cause: DoneCause };
 
 export const DONE_MS = 60_000;
-export type Desk = { personaId: string; name: string; role: string; look: Look; title: string; props: PropId[]; room: RoomId | null; at: [number, number] | null; seat: PackDesk | null; atWarRoom: boolean; state: DeskState; activity: LinePart[]; tool: LinePart[]; doingNow: string; progress: Progress | null; needs: Need[]; warRooms: RoomRef[]; runId: string | null; workingSince: number | null; folder: boolean };
-export type Reviewable = { taskId: string; personaId: string; verifying: boolean };
-export type FloorView = { desks: Desk[]; free: [number, number][]; you: Need[]; waiting: number; wall: WallView; usage: UsageStack; effects: readonly EffectMark[]; hands: readonly HandMark[]; reviewables: readonly Reviewable[]; ownerLook?: Look; outside?: Outside };
+export type Desk = { personaId: string; name: string; role: string; look: Look; title: string; props: PropId[]; room: RoomId | null; at: [number, number] | null; seat: PackDesk | null; atWarRoom: boolean; state: DeskState; activity: LinePart[]; tool: LinePart[]; doingNow: string; progress: Progress | null; needs: Need[]; warRooms: RoomRef[]; runId: string | null; workingSince: number | null };
+export type FloorView = { desks: Desk[]; free: [number, number][]; you: Need[]; waiting: number; wall: WallView; usage: UsageStack; effects: readonly EffectMark[]; ownerLook?: Look; outside?: Outside };
 export type FloorInput = {
   roster: Persona[];
   runs: Run[];
@@ -69,7 +66,6 @@ export type FloorInput = {
   activity?: ActivityMark[];
   usage?: Usage | null;
   effects?: readonly EffectMark[];
-  hands?: readonly HandMark[];
   outside?: Outside | null;
   asks?: Ask[];
   confirmations?: Confirmation[];
@@ -290,8 +286,6 @@ export function floorOf(input: FloorInput): FloorView {
   const pending = pendingOf(input);
   const { seats, free } = assignDesks(input.pack, input.roster);
   const places = warRoomPlaces(input);
-  const reviewables = input.tasks.filter((task) => canSetReview(task) && levelOf(task.review) !== "none").map((task): Reviewable => ({ taskId: task.id, personaId: task.persona_id, verifying: task.state === "verifying" }));
-  const reviewer = reviewerOf(input.roster)?.id;
   const desks = input.roster.map((persona): Desk => {
     const mine = pending.byPersona.get(persona.id) ?? [];
     const seat = seats.get(persona.id) ?? null;
@@ -317,7 +311,6 @@ export function floorOf(input: FloorInput): FloorView {
       warRooms: liveRoomsOf(input.rooms, persona.id).map((room) => roomRefOf(room, persona, input)),
       runId: input.runs.find((run) => run.persona_id === persona.id && isActive(run))?.id ?? null,
       workingSince: workingSinceOf(state, input.tasks),
-      folder: persona.id === reviewer && reviewables.some((task) => task.verifying),
     };
   });
   return {
@@ -327,8 +320,6 @@ export function floorOf(input: FloorInput): FloorView {
     wall: wallOf(input.tasks),
     usage: stackOf(input.usage, input.now),
     effects: input.effects ?? [],
-    hands: input.hands ?? [],
-    reviewables,
     ...(input.ownerLook ? { ownerLook: input.ownerLook } : {}),
     ...(input.outside ? { outside: input.outside } : {}),
     waiting: (input.asks ?? []).length + standalone(input.confirmations ?? []).length + unconfirmedCards(input.cards, input.confirmations ?? []).length + input.tasksWaiting.length + input.goalsWaiting.length + (input.hiresWaiting ?? []).length + (input.roomsWaiting ?? roomsNeedingYou(input.rooms)).length + (input.blockedRuntimes ?? []).length + input.suggestionsWaiting.length + input.notesWaiting.length + (input.redPulls ?? []).length,

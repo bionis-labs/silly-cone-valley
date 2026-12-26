@@ -1,4 +1,4 @@
-export type Pose = "work0" | "work1" | "wave0" | "wave1" | "still" | "sleep" | "done0" | "done1" | "freeze" | "walk0" | "walk1" | "carry0" | "carry1";
+export type Pose = "work0" | "work1" | "wave0" | "wave1" | "still" | "sleep" | "done0" | "done1" | "freeze" | "walk0" | "walk1";
 
 export type Look = {
   skin: string;

@@ -28,7 +28,6 @@ export function floorViewOf(store: Store, pack: Pack, now: number, progress: Pro
     usage: store.usage,
     outside: outsideOf(store.weather),
     effects: store.effectMarks,
-    hands: store.handMarks,
     asks: store.asksWaiting,
     confirmations: store.openConfirmations,
     ownerLook: store.ownerLook,

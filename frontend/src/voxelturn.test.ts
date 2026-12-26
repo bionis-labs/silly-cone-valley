@@ -11,7 +11,7 @@ const SIDE_STEPS = [
   [-1, 0],
   [0, -1],
 ] as const;
-const everyPose: Pose[] = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1", "carry0", "carry1"];
+const everyPose: Pose[] = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1"];
 const looks: Look[] = [...Object.values(showPack.looks), showPack.youLook, showPack.fallbackLook];
 const plain: Look = { skin: "#f6d6bd", hair: "#4a3426", style: "part", shirt: "#4b5a86", acc: [] };
 

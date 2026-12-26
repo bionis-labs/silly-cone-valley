@@ -27,7 +27,7 @@ test("every owner pose of every pack look, the owner's look and the plain look i
 test("no owner pose is a persona pose: the two lists share no name", () => {
   const declared = readFileSync(new URL("./voxel.d.ts", import.meta.url), "utf8");
   const personaPoses = [...declared.match(/export type Pose = ([^;]*);/)![1].matchAll(/"(\w+)"/g)].map((match) => match[1]);
-  assert.equal(personaPoses.length, 13);
+  assert.equal(personaPoses.length, 11);
   assert.deepEqual(OWNER_POSES.filter((pose) => personaPoses.includes(pose)), []);
   assert.equal(OWNER_POSES.length, 13);
 });

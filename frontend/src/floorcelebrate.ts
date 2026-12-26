@@ -64,9 +64,9 @@ export function noteEffect(marks: readonly EffectMark[], event: AnyEvent, receip
   return [...marks.filter((known) => receipt.wall - known.at < KEEP_MS), mark].slice(-MAX_MARKS);
 }
 
-export type Admission<T> = { seen: ReadonlySet<string>; fresh: T[] };
+export type Admission = { seen: ReadonlySet<string>; fresh: EffectMark[] };
 
-export function admit<T extends { id: string }>(seen: ReadonlySet<string> | null, marks: readonly T[], open: boolean): Admission<T> {
+export function admit(seen: ReadonlySet<string> | null, marks: readonly EffectMark[], open: boolean): Admission {
   const now = new Set(marks.map((mark) => mark.id));
   if (seen === null || !open) return { seen: now, fresh: [] };
   return { seen: now, fresh: marks.filter((mark) => !seen.has(mark.id)) };

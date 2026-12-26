@@ -9,7 +9,6 @@ import { decodeEvent, type AnyEvent, type WireEvent } from "./events.ts";
 import { noteActivity, type ActivityMark } from "./floordoing.ts";
 import { noteDone, type DoneMark } from "./floormodel.ts";
 import { noteEffect, type EffectMark, type Names } from "./floorcelebrate.ts";
-import { noteHand, type HandMark } from "./floorhandover.ts";
 import { Feed } from "./feed.ts";
 import { Barcode } from "./runbarcode.ts";
 import { visible } from "./format.ts";
@@ -67,7 +66,6 @@ export class Store {
   confirmations: ConfirmationList | null = null;
   doneMarks: DoneMark[] = [];
   effectMarks: readonly EffectMark[] = [];
-  handMarks: readonly HandMark[] = [];
   effectEnv = { wall: (): number => Date.now() };
   say: (text: string) => void = () => {};
   activityMarks: ActivityMark[] = [];
@@ -1142,11 +1140,9 @@ export class Store {
   private noteFinished(event: AnyEvent) {
     const marks = noteDone(this.doneMarks, event);
     const effects = noteEffect(this.effectMarks, event, { wall: this.effectEnv.wall(), names: this.effectNames() });
-    const hands = noteHand(this.handMarks, event, this.effectEnv.wall());
-    if (marks === this.doneMarks && effects === this.effectMarks && hands === this.handMarks) return;
+    if (marks === this.doneMarks && effects === this.effectMarks) return;
     this.doneMarks = marks;
     this.effectMarks = effects;
-    this.handMarks = hands;
     this.changed();
   }
 

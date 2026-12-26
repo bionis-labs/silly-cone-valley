@@ -13,7 +13,7 @@ export function build(wd: number, dd: number, hd: number, fn: Fn): VoxelModel {
 
 const disc = (i: number, j: number, wd: number, dd: number, radius: number): boolean => (i + 0.5 - wd / 2) ** 2 + (j + 0.5 - dd / 2) ** 2 <= radius * radius;
 
-export type ModelName = "desk" | "chair" | "chairS" | "chairW" | "chairE" | "cone" | "beanSmall" | "beanV" | "plant" | "lamp" | "crate" | "fridge" | "serve" | "neon" | "stoolW" | "stool" | "bench" | "pend" | "pong" | "pod" | "sofaD" | "arcade" | "womb" | "diamond" | "ottoman" | "globe" | "sidelamp" | "folder";
+export type ModelName = "desk" | "chair" | "chairS" | "chairW" | "chairE" | "cone" | "beanSmall" | "beanV" | "plant" | "lamp" | "crate" | "fridge" | "serve" | "neon" | "stoolW" | "stool" | "bench" | "pend" | "pong" | "pod" | "sofaD" | "arcade" | "womb" | "diamond" | "ottoman" | "globe" | "sidelamp";
 
 export const SIZES: Record<ModelName, [number, number, number]> = {
   desk: [16, 8, 8],
@@ -43,7 +43,6 @@ export const SIZES: Record<ModelName, [number, number, number]> = {
   ottoman: [10, 10, 4],
   globe: [10, 4, 18],
   sidelamp: [6, 6, 11],
-  folder: [4, 3, 1],
 };
 
 export type Models = Record<ModelName, VoxelModel> & { monitors: Record<Monitor, VoxelModel>; table: (wd: number, dd: number, fit: number) => VoxelModel };
@@ -96,7 +95,6 @@ export function modelsOf(art: Art, theme: Theme, tint: Tint = blueTint): Models 
     if (z === 7 && x >= 12 && x <= 13 && y >= 2 && y <= 3) return "#f4f1ea";
     return null;
   });
-  const folder = build(4, 3, 1, (x, y) => (y === 0 && x > 1 ? "#f4f1ea" : "#e3c48a"));
   const chair = build(6, 6, 8, (x, y, z) => {
     if (z <= 1) return (x === 2 || x === 3) && (y === 2 || y === 3) ? ink : null;
     if (z <= 3) return (x > 0 && x < 5 && y > 0 && y < 5) || (x === 0 && y > 0 && y < 5) ? palette.chair : null;
@@ -227,7 +225,6 @@ export function modelsOf(art: Art, theme: Theme, tint: Tint = blueTint): Models 
   };
   return {
     desk,
-    folder,
     chair,
     chairS: chairBacked("S"),
     chairW: chairBacked("W"),

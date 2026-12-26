@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { showPack } from "./pack.ts";
 import { charVox, LOOK, type Look, type Pose, type VoxelModel } from "./voxel.js";
 
-const poses: Pose[] = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1", "carry0", "carry1"];
+const poses: Pose[] = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1"];
 const skin = "#f6d6bd";
 const blue = "#5fa3d6";
 const ombre = "#2f5d9a";
@@ -75,7 +75,7 @@ test("the wavy style is well formed in every pose and frame with every outfit, b
               assert.ok(hair.length > 60, `${who} draws hardly any hair`);
               assert.deepEqual(unreachedFromHead(model, hair), [], `${who} has hair that is not joined to the head`);
             }
-  assert.equal(figures, 18 * 2 * 6 * 2 * 13 * 2);
+  assert.equal(figures, 18 * 2 * 6 * 2 * 11 * 2);
 });
 
 test("the hair never takes a voxel from the face, the eyes, the brows, the freckles, the ear cups, the headphones, the mic or the glasses", () => {
