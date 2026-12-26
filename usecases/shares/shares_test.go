@@ -110,9 +110,9 @@ func TestShare_RefusesAndWritesNothing(t *testing.T) {
 	side := func(before, after string) domain.ShareRequest {
 		return domain.ShareRequest{Title: "t", Files: []string{"plain.txt"}, Pairs: []domain.SharePairPaths{{Label: "Settings, dark", Before: before, After: after}}}
 	}
-	six := domain.ShareRequest{Title: "t"}
-	for range 6 {
-		six.Pairs = append(six.Pairs, domain.SharePairPaths{Label: "p", Before: "a/shot.png", After: "b/shot.png"})
+	many := domain.ShareRequest{Title: "t"}
+	for range 26 {
+		many.Pairs = append(many.Pairs, domain.SharePairPaths{Label: "p", Before: "a/shot.png", After: "b/shot.png"})
 	}
 	cases := map[string]struct {
 		in    domain.ShareRequest
@@ -120,13 +120,13 @@ func TestShare_RefusesAndWritesNothing(t *testing.T) {
 		want  string
 		reads bool
 	}{
-		"nothing":       {domain.ShareRequest{Title: "t"}, domain.ErrInvalid, "must have 1 to 10 files, not 0", false},
-		"six pairs":     {six, domain.ErrInvalid, "must have 1 to 10 files, not 12", false},
-		"no before":     {side("", "b/shot.png"), domain.ErrInvalid, `pairs: "Settings, dark" has no before picture`, true},
-		"no after":      {side("a/shot.png", ""), domain.ErrInvalid, `pairs: "Settings, dark" has no after picture`, true},
-		"blank after":   {side("a/shot.png", "   "), domain.ErrInvalid, `pairs: "Settings, dark" has no after picture`, true},
-		"not a picture": {side("a/shot.png", "notes.md"), domain.ErrInvalid, `pairs: "Settings, dark": the after file notes.md is not`, true},
-		"unreadable":    {side("a/shot.png", "gone.png"), domain.ErrNotFound, `pairs: "Settings, dark": not found: gone.png does not exist`, true},
+		"nothing":        {domain.ShareRequest{Title: "t"}, domain.ErrInvalid, "must have 1 to 50 files, not 0", false},
+		"too many pairs": {many, domain.ErrInvalid, "must have 1 to 50 files, not 52", false},
+		"no before":      {side("", "b/shot.png"), domain.ErrInvalid, `pairs: "Settings, dark" has no before picture`, true},
+		"no after":       {side("a/shot.png", ""), domain.ErrInvalid, `pairs: "Settings, dark" has no after picture`, true},
+		"blank after":    {side("a/shot.png", "   "), domain.ErrInvalid, `pairs: "Settings, dark" has no after picture`, true},
+		"not a picture":  {side("a/shot.png", "notes.md"), domain.ErrInvalid, `pairs: "Settings, dark": the after file notes.md is not`, true},
+		"unreadable":     {side("a/shot.png", "gone.png"), domain.ErrNotFound, `pairs: "Settings, dark": not found: gone.png does not exist`, true},
 	}
 	for name, c := range cases {
 		service, store, kept := rig()

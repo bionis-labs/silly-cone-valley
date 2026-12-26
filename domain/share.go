@@ -18,10 +18,10 @@ import (
 )
 
 const (
-	MaxShareFiles     = 10
+	MaxShareFiles     = 50
 	MaxShareBytes     = 512 << 20
 	MaxShareTitle     = 120
-	MaxShareNote      = 1000
+	MaxShareNote      = 4000
 	MaxShareNameRunes = 80
 	MaxShareLabel     = 60
 

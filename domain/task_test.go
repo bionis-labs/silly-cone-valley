@@ -499,11 +499,11 @@ func TestParseContract_RejectsWhatCannotBeStored(t *testing.T) {
 		"long title":       {Title: strings.Repeat("t", 121)},
 		"title control":    {Title: "a\x00b"},
 		"empty criterion":  {Title: "t", Criteria: []string{"ok", " "}},
-		"too many":         {Title: "t", Criteria: make([]string, 21)},
+		"too many":         {Title: "t", Criteria: make([]string, 51)},
 		"bad scope":        {Title: "t", Scope: []string{"../x"}},
 		"absolute scope":   {Title: "t", Scope: []string{"/etc"}},
-		"long objective":   {Title: "t", Objective: strings.Repeat("o", 4001)},
-		"long constraint":  {Title: "t", Constraints: []string{strings.Repeat("c", 501)}},
+		"long objective":   {Title: "t", Objective: strings.Repeat("o", 50001)},
+		"long constraint":  {Title: "t", Constraints: []string{strings.Repeat("c", 2001)}},
 		"empty constraint": {Title: "t", Constraints: []string{""}},
 	}
 	for name, in := range cases {
@@ -535,7 +535,7 @@ func TestTask_ANoteChangesNothingButIsRecordedAndTrimmed(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, task, after)
 	require.Equal(t, []domain.Event{domain.TaskNoted{TaskID: task.ID(), RunID: runID("r1"), Text: "halfway", At: at}}, events)
-	for _, bad := range []string{"", "  ", strings.Repeat("n", 1001)} {
+	for _, bad := range []string{"", "  ", strings.Repeat("n", 4001)} {
 		_, _, err := task.Note(runID("r1"), bad, at)
 		require.ErrorIs(t, err, domain.ErrInvalid)
 	}

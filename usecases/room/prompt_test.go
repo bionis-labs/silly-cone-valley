@@ -294,7 +294,7 @@ func TestPackets_TheLargestLegalRoomStillFitsEveryPacketInARun(t *testing.T) {
 }
 
 func largestRoomFits(t *testing.T, filler string, trigger domain.RoomTrigger) {
-	topic, err := domain.ParseRoomTopic(strings.Repeat(`"`, 200))
+	topic, err := domain.ParseRoomTopic(strings.Repeat(`"`, 500))
 	require.NoError(t, err)
 	facts, err := domain.ParseRoomFacts(heaviestFacts(t, filler))
 	require.NoError(t, err)
@@ -307,7 +307,7 @@ func largestRoomFits(t *testing.T, filler string, trigger domain.RoomTrigger) {
 	}, fixtureAt)
 	require.NoError(t, err)
 	f := &fixture{t: t, room: opened, files: true, copies: trigger.Kind == domain.RoomTriggerMergeConflict, roles: [2]domain.Role{domain.RoleResearcher, domain.RoleReviewer}}
-	f.post(quotedPost(2500)).post(quotedPost(2500))
+	f.post(quotedPost(20000)).post(quotedPost(20000)).post(quotedPost(20000))
 	_, _, err = f.room.Post("one more", fixtureAt)
 	require.ErrorIs(t, err, domain.ErrInvalid, "the owner's posts are at their limit")
 	saying := func(turn int, who domain.PersonaID, stance string) string {
@@ -351,6 +351,6 @@ func largestRoomFits(t *testing.T, filler string, trigger domain.RoomTrigger) {
 	fits(7)
 	fits(8)
 
-	t.Logf("%q: the largest packet has %d characters of 20000", filler, biggest)
-	require.LessOrEqual(t, biggest, 19800, "the plan keeps a margin of about 200 characters")
+	t.Logf("%q: the largest packet has %d characters of 200000", filler, biggest)
+	require.LessOrEqual(t, biggest, 199800, "the plan keeps a margin of about 200 characters")
 }

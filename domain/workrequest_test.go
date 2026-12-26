@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -29,8 +30,8 @@ func TestParseWorkRequest_RefusesWhatItCannotUse(t *testing.T) {
 	for name, args := range map[string][3]string{
 		"nothing wanted":       {"  ", "", ""},
 		"a NUL":                {"a\x00b", "", ""},
-		"too much wanted":      {strings.Repeat("x", 1001), "", ""},
-		"too much explanation": {"x", strings.Repeat("y", 501), ""},
+		"too much wanted":      {strings.Repeat("x", 4001), "", ""},
+		"too much explanation": {"x", strings.Repeat("y", 2001), ""},
 		"a role that is not":   {"x", "", "wizard"},
 		"the host":             {"x", "", "host"},
 	} {
@@ -41,7 +42,7 @@ func TestParseWorkRequest_RefusesWhatItCannotUse(t *testing.T) {
 	}
 }
 
-func TestRequestGoal_OnlyTheHostTakesRequestsAndEachAskerHasThree(t *testing.T) {
+func TestRequestGoal_OnlyTheHostTakesRequestsAndEachAskerHasTen(t *testing.T) {
 	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	team := domain.Cast()
 	var host, builder domain.Persona
@@ -59,21 +60,22 @@ func TestRequestGoal_OnlyTheHostTakesRequestsAndEachAskerHasThree(t *testing.T) 
 	_, _, err = builder.RequestGoal("00000000-0000-4000-8000-000000000001", "jared", "", brief, at)
 	require.ErrorIs(t, err, domain.ErrConflict)
 
-	for i := range 3 {
+	for i := range 10 {
 		var events []domain.Event
-		host, events, err = host.RequestGoal(domain.SuggestionID("00000000-0000-4000-8000-00000000000"+string(rune('1'+i))), "dinesh", "proj-1", brief, at)
+		host, events, err = host.RequestGoal(domain.SuggestionID(fmt.Sprintf("00000000-0000-4000-8000-%012d", 100+i)), "dinesh", "proj-1", brief, at)
 		require.NoError(t, err)
-		require.Equal(t, domain.GoalSuggested{PersonaID: "erlich", SuggestionID: domain.SuggestionID("00000000-0000-4000-8000-00000000000" + string(rune('1'+i))), Brief: "Redo the header", From: "dinesh", ProjectID: "proj-1", At: at}, events[0])
+		require.Equal(t, domain.GoalSuggested{PersonaID: "erlich", SuggestionID: domain.SuggestionID(fmt.Sprintf("00000000-0000-4000-8000-%012d", 100+i)), Brief: "Redo the header", From: "dinesh", ProjectID: "proj-1", At: at}, events[0])
 	}
 	_, _, err = host.RequestGoal("00000000-0000-4000-8000-000000000009", "dinesh", "", brief, at)
 	require.ErrorIs(t, err, domain.ErrConflict)
-	require.ErrorContains(t, err, "3 requests waiting")
+	require.ErrorContains(t, err, "10 requests waiting")
 
-	host, _, err = host.RequestGoal("00000000-0000-4000-8000-000000000008", "jared", "", brief, at)
-	require.NoError(t, err)
-	require.Len(t, host.Suggestions(), 4)
-	full, _, err := host.RequestGoal("00000000-0000-4000-8000-000000000007", "jared", "", brief, at)
-	require.NoError(t, err)
-	_, _, err = full.RequestGoal("00000000-0000-4000-8000-000000000006", "jared", "", brief, at)
-	require.ErrorContains(t, err, "5 goal suggestions waiting")
+	for i := range 20 {
+		asker := domain.PersonaID([]string{"jared", "monica"}[i/10])
+		host, _, err = host.RequestGoal(domain.SuggestionID(fmt.Sprintf("00000000-0000-4000-8000-%012d", 200+i)), asker, "", brief, at)
+		require.NoError(t, err)
+	}
+	require.Len(t, host.Suggestions(), 30)
+	_, _, err = host.RequestGoal("00000000-0000-4000-8000-000000000006", "richard", "", brief, at)
+	require.ErrorContains(t, err, "30 goal suggestions waiting")
 }

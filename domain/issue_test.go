@@ -52,7 +52,7 @@ func TestNewIssue_CleansControlCharactersAndCutsALongBody(t *testing.T) {
 
 	require.Equal(t, "A[31m title", issue.Title)
 	require.True(t, strings.HasPrefix(issue.Body, "**bold**\néé"), issue.Body[:20])
-	require.Len(t, []rune(issue.Body), 8000)
+	require.Len(t, []rune(issue.Body), 48000)
 	require.Equal(t, "who", issue.Author)
 	require.Equal(t, []string{"bug"}, issue.Labels)
 }
@@ -68,13 +68,13 @@ func TestMarkedBrief_KeepsTablesTabsAndEmojiAsWrittenSoNothingIsLost(t *testing.
 
 func TestMarkedBrief_ABriefThatGrowsOverTheLimitIsCutAtALineEndAndSaysSo(t *testing.T) {
 	line := strings.Repeat("\u202e", 30) + "\n"
-	marked := domain.IssueRef{Repo: "o/r", Number: 7}.MarkedBrief(strings.Repeat(line, 100))
+	marked := domain.IssueRef{Repo: "o/r", Number: 7}.MarkedBrief(strings.Repeat(line, 1000))
 
 	_, rest, _ := strings.Cut(marked, " BEGIN =====\n")
 	block, after, found := strings.Cut(rest, "\n===== ISSUE ")
 	require.True(t, found)
 	require.Contains(t, after, " END =====\n")
-	require.LessOrEqual(t, len([]rune(block)), 4000)
+	require.LessOrEqual(t, len([]rune(block)), 50000)
 	lines := strings.Split(block, "\n")
 	require.Equal(t, strings.Repeat("<U+202E>", 30), lines[len(lines)-2])
 	require.Regexp(t, `^\[cut here: \d+ characters are missing\]$`, lines[len(lines)-1])

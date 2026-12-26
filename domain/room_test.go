@@ -619,23 +619,23 @@ func quotedPostOf(runes int) string {
 }
 
 func TestRoomPost_CountsAPostAfterQuotingAndRefusesOneOverTheLimitWithTheCountAndTheLimit(t *testing.T) {
-	atTheLimit := quotedPostOf(2500)
+	atTheLimit := quotedPostOf(20000)
 	posted, _, err := openRoom(t).Post(atTheLimit, at)
-	require.NoError(t, err, "a post of exactly 2500 characters once quoted is kept")
+	require.NoError(t, err, "a post of exactly 20000 characters once quoted is kept")
 	require.Len(t, posted.Said(), 1)
 
-	overTheLimit := quotedPostOf(2502)
+	overTheLimit := quotedPostOf(20002)
 	_, _, err = openRoom(t).Post(overTheLimit, at)
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	require.ErrorContains(t, err, "has 2502 characters once quoted for the turn packets and the limit is 2500")
-	require.Less(t, len([]rune(overTheLimit)), 1300, "the raw post is far shorter than the quoted one")
+	require.ErrorContains(t, err, "has 20002 characters once quoted for the turn packets and the limit is 20000")
+	require.Less(t, len([]rune(overTheLimit)), 10100, "the raw post is far shorter than the quoted one")
 }
 
 func TestRoomPost_KeepsTheTotalOfTheOwnersPostsUnderTheLimitWithTheCountAndTheLimit(t *testing.T) {
 	r := openRoom(t)
-	for range 2 {
-		next, _, err := r.Post(quotedPostOf(2500), at)
+	for range 3 {
+		next, _, err := r.Post(quotedPostOf(20000), at)
 		require.NoError(t, err)
 		r = next
 	}
@@ -643,15 +643,15 @@ func TestRoomPost_KeepsTheTotalOfTheOwnersPostsUnderTheLimitWithTheCountAndTheLi
 	_, _, err := r.Post("one word more", at)
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	require.ErrorContains(t, err, "would bring the owner's posts in this room to 5015 characters once quoted and the limit is 5000")
-	require.Len(t, r.Said(), 2)
+	require.ErrorContains(t, err, "would bring the owner's posts in this room to 60015 characters once quoted and the limit is 60000")
+	require.Len(t, r.Said(), 3)
 }
 
 func TestRoomPost_DoesNotCountTheStatementsOfThePartiesAgainstTheOwnersPosts(t *testing.T) {
 	r, _, err := openRoom(t).Say(say(1, partyA, domain.RoomStancePropose, strings.TrimSpace(strings.Repeat("abcdefghi ", 150))), at)
 	require.NoError(t, err)
 	for range 2 {
-		r, _, err = r.Post(quotedPostOf(2500), at)
+		r, _, err = r.Post(quotedPostOf(20000), at)
 		require.NoError(t, err)
 	}
 	require.Len(t, r.Said(), 3)
@@ -815,9 +815,9 @@ func TestRoomTrigger_TheDerivedIdIsOneIdPerFiringAndAVersion5Uuid(t *testing.T) 
 }
 
 func TestRoomTopicAndFacts_AreBounded(t *testing.T) {
-	_, err := domain.ParseRoomTopic(strings.Repeat("x", 200))
+	_, err := domain.ParseRoomTopic(strings.Repeat("x", 500))
 	require.NoError(t, err)
-	for _, bad := range []string{"", " ", strings.Repeat("x", 201), "two\nlines", "tab\tin"} {
+	for _, bad := range []string{"", " ", strings.Repeat("x", 501), "two\nlines", "tab\tin"} {
 		_, err = domain.ParseRoomTopic(bad)
 		require.ErrorIs(t, err, domain.ErrInvalid, bad)
 	}

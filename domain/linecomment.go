@@ -11,10 +11,10 @@ import (
 )
 
 const (
-	MaxLineComments      = 20
+	MaxLineComments      = 50
 	MaxLineQuoteRunes    = 200
-	maxLineCommentRunes  = 600
-	maxLineCommentsRunes = 3500
+	maxLineCommentRunes  = 4000
+	maxLineCommentsRunes = 40000
 )
 
 const (

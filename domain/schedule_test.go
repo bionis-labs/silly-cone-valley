@@ -48,7 +48,7 @@ func TestParseSchedule_EachRefusalNamesItsField(t *testing.T) {
 		"a name of 81":               {"name", func(in *domain.ScheduleInput) { in.Name = strings.Repeat("n", 81) }},
 		"a name over two lines":      {"name", func(in *domain.ScheduleInput) { in.Name = "a\nb" }},
 		"no instructions":            {"instructions", func(in *domain.ScheduleInput) { in.Instructions = "" }},
-		"instructions of 3001":       {"instructions", func(in *domain.ScheduleInput) { in.Instructions = strings.Repeat("i", 3001) }},
+		"instructions of 20001":      {"instructions", func(in *domain.ScheduleInput) { in.Instructions = strings.Repeat("i", 20001) }},
 		"an unknown action":          {"action", func(in *domain.ScheduleInput) { in.Action = "shout" }},
 		"a goal without a project":   {"project", func(in *domain.ScheduleInput) { in.Action = "goal" }},
 		"a project that is no id":    {"project", func(in *domain.ScheduleInput) { in.Project = "web" }},
@@ -124,9 +124,9 @@ func TestParseSchedule_ATimeTriggerKeepsItsDaysInWeekOrderAndNeedsNoFile(t *test
 	require.Empty(t, spec.Input().Repeat)
 }
 
-func TestCheckScheduleCount_RefusesTheFiftyFirst(t *testing.T) {
-	require.NoError(t, domain.CheckScheduleCount(49))
-	require.ErrorIs(t, domain.CheckScheduleCount(50), domain.ErrConflict)
+func TestCheckScheduleCount_RefusesTheTwoHundredAndFirst(t *testing.T) {
+	require.NoError(t, domain.CheckScheduleCount(199))
+	require.ErrorIs(t, domain.CheckScheduleCount(200), domain.ErrConflict)
 }
 
 func TestSchedule_IsMadeByWhoeverWroteItsWordsLast(t *testing.T) {

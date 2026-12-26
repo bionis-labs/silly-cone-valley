@@ -100,7 +100,7 @@ func TestBuildPrompt_ADocumentRetryStillCarriesWhatFailedAndStaysWithinTheLimit(
 
 	require.Contains(t, got, `check artifact: docs/a.md: the link "gone.md" names no file at this commit`)
 	require.Contains(t, got, "Fix this, commit, and submit again.")
-	require.LessOrEqual(t, len([]rune(got)), 18000)
+	require.LessOrEqual(t, len([]rune(got)), 200000)
 }
 
 func TestBuildPrompt_TheListOfDocumentsInThePromptIsTheListTheGuardAccepts(t *testing.T) {

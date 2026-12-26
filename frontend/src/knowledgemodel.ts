@@ -4,7 +4,7 @@ import type { KnowledgeFilter } from "./router.ts";
 
 export const TITLE_LIMIT = 80;
 export const WHEN_LIMIT = 160;
-export const TEXT_LIMIT = 1500;
+export const TEXT_LIMIT = 8000;
 export const STALE_DAYS = 60;
 export const LIST_LIMIT = 500;
 

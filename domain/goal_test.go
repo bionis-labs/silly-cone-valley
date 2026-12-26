@@ -211,10 +211,10 @@ func TestParseBrief_IsTrimmedAndBoundedAndHasNoNUL(t *testing.T) {
 	brief, err := domain.ParseBrief("  build it\n")
 	require.NoError(t, err)
 	require.Equal(t, "build it", brief.String())
-	_, err = domain.ParseBrief(strings.Repeat("é", 4000))
+	_, err = domain.ParseBrief(strings.Repeat("é", 50000))
 	require.NoError(t, err)
 
-	for name, bad := range map[string]string{"empty": " \n", "long": strings.Repeat("é", 4001), "nul": "a\x00b"} {
+	for name, bad := range map[string]string{"empty": " \n", "long": strings.Repeat("é", 50001), "nul": "a\x00b"} {
 		_, err := domain.ParseBrief(bad)
 		require.ErrorIs(t, err, domain.ErrInvalid, name)
 	}
@@ -271,11 +271,11 @@ func TestGoal_SendingBackStoresTheNoteAndKeepsThePreviousPlan(t *testing.T) {
 	require.Len(t, goal.Plan().Items(), 2)
 }
 
-func TestGoal_ANoteIsOneToAThousandRunes(t *testing.T) {
-	_, _, err := goalIn(t, domain.GoalStateProposed).SendBack(strings.Repeat("é", 1000), at)
+func TestGoal_ANoteIsOneToTenThousandRunes(t *testing.T) {
+	_, _, err := goalIn(t, domain.GoalStateProposed).SendBack(strings.Repeat("é", 10000), at)
 	require.NoError(t, err)
 
-	for name, bad := range map[string]string{"empty": "  ", "long": strings.Repeat("é", 1001)} {
+	for name, bad := range map[string]string{"empty": "  ", "long": strings.Repeat("é", 10001)} {
 		_, _, err := goalIn(t, domain.GoalStateProposed).SendBack(bad, at)
 		require.ErrorIs(t, err, domain.ErrInvalid, name)
 	}

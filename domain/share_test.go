@@ -154,11 +154,11 @@ func TestAddShare_RefusesWithTheCountAndNeverClips(t *testing.T) {
 		in   domain.ShareInput
 		want string
 	}{
-		"no files":     {domain.ShareInput{Title: "t"}, "must have 1 to 10 files, not 0"},
-		"eleven":       {domain.ShareInput{Title: "t", Files: many}, "not 11"},
+		"no files":     {domain.ShareInput{Title: "t"}, "must have 1 to 50 files, not 0"},
+		"too many":     {domain.ShareInput{Title: "t", Files: many}, "not 51"},
 		"no title":     {domain.ShareInput{Files: []domain.ShareFileInput{file}}, "title: is empty"},
 		"long title":   {domain.ShareInput{Title: strings.Repeat("é", 121), Files: []domain.ShareFileInput{file}}, "has 121 characters and at most 120"},
-		"long note":    {domain.ShareInput{Title: "t", Note: strings.Repeat("x", 1001), Files: []domain.ShareFileInput{file}}, "has 1001 characters and at most 1000"},
+		"long note":    {domain.ShareInput{Title: "t", Note: strings.Repeat("x", 4001), Files: []domain.ShareFileInput{file}}, "has 4001 characters and at most 4000"},
 		"two lines":    {domain.ShareInput{Title: "a\nb", Files: []domain.ShareFileInput{file}}, "must be one line"},
 		"over a share": {domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{big, big, big}}, "add up to 600.0 MiB and at most 512.0 MiB"},
 	}
@@ -273,9 +273,9 @@ func TestAddShare_RefusesABadPairAndSharesNothing(t *testing.T) {
 		change(&p)
 		return domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{{Name: "a.txt", Content: contentOf([]byte("x"))}}, Pairs: []domain.SharePairInput{p}}
 	}
-	six := domain.ShareInput{Title: "t"}
-	for range 6 {
-		six.Pairs = append(six.Pairs, pair("p"))
+	many := domain.ShareInput{Title: "t"}
+	for range 26 {
+		many.Pairs = append(many.Pairs, pair("p"))
 	}
 	half := sized("h.png", 200<<20)
 	big := domain.ShareInput{Title: "t", Files: []domain.ShareFileInput{half}, Pairs: []domain.SharePairInput{{Label: "p", Before: half, After: half}}}
@@ -283,9 +283,9 @@ func TestAddShare_RefusesABadPairAndSharesNothing(t *testing.T) {
 		in   domain.ShareInput
 		want string
 	}{
-		"six pairs": {six, "must have 1 to 10 files, not 12"},
-		"no before": {spoil(func(p *domain.SharePairInput) { p.Before = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no before picture`},
-		"no after":  {spoil(func(p *domain.SharePairInput) { p.After = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no after picture`},
+		"too many pairs": {many, "must have 1 to 50 files, not 52"},
+		"no before":      {spoil(func(p *domain.SharePairInput) { p.Before = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no before picture`},
+		"no after":       {spoil(func(p *domain.SharePairInput) { p.After = domain.ShareFileInput{} }), `pairs: "Settings, dark" has no after picture`},
 		"text": {spoil(func(p *domain.SharePairInput) {
 			p.After = domain.ShareFileInput{Name: "docs/notes.md", Content: contentOf([]byte("# x"))}
 		}), `pairs: "Settings, dark": the after file notes.md is not a PNG, JPEG, GIF or WebP picture`},

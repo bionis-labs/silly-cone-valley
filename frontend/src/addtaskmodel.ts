@@ -6,8 +6,8 @@ export type AddTaskDraft = { title: string; objective: string; kind: TaskKindNam
 
 const maxKey = 32;
 const maxTitle = 120;
-const maxObjective = 1000;
-const maxCriterion = 500;
+const maxObjective = 50000;
+const maxCriterion = 2000;
 const reviewReason = "Added by the owner.";
 
 const clip = (text: string, most: number): string => [...text.trim()].slice(0, most).join("");

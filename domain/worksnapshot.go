@@ -275,7 +275,7 @@ func (g Goal) checkInvariants() error {
 	case g.note != "" && !hasPlan:
 		return invalid("note", "a plan was sent back, so there is a plan")
 	case !storedTextIsClean(g.problem, maxProblemRunes) || !storedTextIsClean(g.note, maxNoteRunes):
-		return invalid("problem", "the problem and the note must be trimmed text of at most 1000 characters")
+		return invalid("problem", "the problem and the note must be trimmed text within their limits")
 	case (g.problem != "" || g.note != "") && g.state != GoalStatePlanning && g.state != GoalStateCancelled:
 		return invalid("problem", "only a goal that is planning has a problem or a note")
 	case !storedTextIsClean(g.reply, MaxReplyRunes):

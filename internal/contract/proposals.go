@@ -79,12 +79,12 @@ func proposalPersonaCap(t *testing.T, newStore StoreFactory) {
 		require.NoError(t, err)
 		require.Equal(t, n, waiting)
 	}
-	over, events := proposalOf(t, 99, "gilfoyle", "One too many")
+	over, events := proposalOf(t, 9001, "gilfoyle", "One too many")
 	_, err := s.AddProposal(t.Context(), over, events...)
 	require.ErrorIs(t, err, domain.ErrConflict)
 	_, err = s.GetProposal(t.Context(), over.ID())
 	require.ErrorIs(t, err, domain.ErrNotFound)
-	other, otherEvents := proposalOf(t, 100, "dinesh", "Elsewhere")
+	other, otherEvents := proposalOf(t, 9002, "dinesh", "Elsewhere")
 	_, err = s.AddProposal(t.Context(), other, otherEvents...)
 	require.NoError(t, err, "the cap is per persona")
 
@@ -104,7 +104,7 @@ func proposalTotalCap(t *testing.T, newStore StoreFactory) {
 		_, err := s.AddProposal(t.Context(), p, events...)
 		require.NoError(t, err)
 	}
-	over, events := proposalOf(t, 500, "persona-fresh", "One too many")
+	over, events := proposalOf(t, 9003, "persona-fresh", "One too many")
 
 	_, err := s.AddProposal(t.Context(), over, events...)
 
@@ -253,7 +253,7 @@ func proposalLastPlaceRace(t *testing.T, newStore StoreFactory) {
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	for i := range errs {
-		p, events := proposalOf(t, 100+i, "gilfoyle", fmt.Sprintf("Last %d", i))
+		p, events := proposalOf(t, 9100+i, "gilfoyle", fmt.Sprintf("Last %d", i))
 		wg.Go(func() { _, errs[i] = s.AddProposal(t.Context(), p, events...) })
 	}
 	wg.Wait()

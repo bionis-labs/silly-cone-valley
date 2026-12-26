@@ -67,7 +67,7 @@ func TestBuildPrompt_ARetryNamesWhatFailedAndStaysWithinTheLimit(t *testing.T) {
 	require.True(t, strings.Contains(got, "check test: --- FAIL: TestLimit"))
 	require.True(t, strings.Contains(got, "Fix this, commit, and submit again."), "the closing instruction survives a huge failure")
 	require.True(t, strings.Contains(got, "mcp__scv__work_submit"), "so do the finishing steps")
-	require.LessOrEqual(t, len([]rune(got)), 18000)
+	require.LessOrEqual(t, len([]rune(got)), 200000)
 	_, err := domain.ParsePrompt(got)
 	require.NoError(t, err, "the run service must accept the prompt")
 }
@@ -125,7 +125,7 @@ func TestBuildPrompt_AMergeReportAtTheLimitStillLeavesTheFinishingSteps(t *testi
 	got := work.BuildPrompt(task, project, nil, nil)
 
 	require.Contains(t, got, "mcp__scv__work_submit")
-	require.LessOrEqual(t, len([]rune(got)), 18000)
+	require.LessOrEqual(t, len([]rune(got)), 200000)
 }
 
 func reviewFailure(t *testing.T, findings int, text string) work.Failure {
@@ -176,7 +176,7 @@ func TestBuildPrompt_ManyLongFindingsAreCappedAndTheFinishingStepsSurvive(t *tes
 	require.NotContains(t, got, "a.go:13:")
 	require.Contains(t, got, "Fix this, commit, and submit again.")
 	require.Contains(t, got, "mcp__scv__work_submit")
-	require.LessOrEqual(t, len([]rune(got)), 18000)
+	require.LessOrEqual(t, len([]rune(got)), 200000)
 	_, err := domain.ParsePrompt(got)
 	require.NoError(t, err)
 }

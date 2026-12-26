@@ -12,7 +12,7 @@ import (
 const (
 	PromptMarker = "[scv-review]"
 
-	maxPromptRunes = 12000
+	maxPromptRunes = 200000
 )
 
 var categoryGloss = map[string]string{

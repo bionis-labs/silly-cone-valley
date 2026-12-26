@@ -11,7 +11,7 @@ import (
 
 const (
 	ScheduledTitle             = "Scheduled: "
-	MaxUnfinishedScheduleGoals = 3
+	MaxUnfinishedScheduleGoals = 10
 	scheduleLateAfter          = 5 * time.Minute
 	maxScheduleDataRunes       = 4000
 	scheduleRuleRunes          = 120

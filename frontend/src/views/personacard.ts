@@ -23,7 +23,7 @@ const browserEnv = (): PersonCardEnv => ({ doc: document, win: window, onFloorMa
 export function mountPersonCards(store: Store, env: PersonCardEnv = browserEnv()): () => void {
   const { doc, win } = env;
   const head = h("div", { class: "person-card-head" });
-  const input = h("input", { type: "text", class: "person-card-input", autocomplete: "off", placeholder: "Quick message", maxlength: 4000 });
+  const input = h("input", { type: "text", class: "person-card-input", autocomplete: "off", placeholder: "Quick message" });
   const send = h("button", { type: "submit", class: "primary" }, "Send");
   const hint = h("p", { class: "hint person-card-hint", hidden: true });
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });

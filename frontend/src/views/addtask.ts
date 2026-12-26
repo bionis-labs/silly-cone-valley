@@ -23,7 +23,7 @@ export function addTaskPanel(goal: Goal, onFloor: string[], controls: { act: Ame
   if (!afterChoices(goal).some((item) => item.key === draft.after)) draft.after = "";
 
   const title = h("input", { type: "text", id: "goal-add-title", maxlength: 120, autocomplete: "off", "aria-describedby": "goal-add-problem" });
-  const objective = h("textarea", { id: "goal-add-objective", rows: 3, maxlength: 1000, "aria-describedby": "goal-add-problem" });
+  const objective = h("textarea", { id: "goal-add-objective", rows: 3, maxlength: 50000, "aria-describedby": "goal-add-problem" });
   const kind = h("select", { id: "goal-add-kind" }, ...kinds.map((option) => h("option", { value: option.value }, option.label)));
   const after = h("select", { id: "goal-add-after" }, h("option", { value: "" }, "None"), ...afterChoices(goal).map((item) => h("option", { value: item.key }, item.title)));
   const problem = h("p", { class: "field-error", id: "goal-add-problem", role: "alert", hidden: true });

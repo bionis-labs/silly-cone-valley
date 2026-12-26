@@ -12,7 +12,7 @@ import (
 const PromptMarker = "[scv-work]"
 
 const (
-	maxPromptRunes       = 18000
+	maxPromptRunes       = 200000
 	maxFailureRunes      = 1500
 	maxFailures          = 5
 	maxMergeReportRunes  = 4000

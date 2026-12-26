@@ -27,15 +27,15 @@ func TestParseLineComments_BoundsEveryFieldAndTheWhole(t *testing.T) {
 		return out
 	}
 	cases := map[string][]domain.LineComment{
-		"got 0":             nil,
-		"got 21":            many(21, "x"),
-		"the path":          with(func(c *domain.LineComment) { c.Path = strings.Repeat("a", 501) }),
-		"the side":          with(func(c *domain.LineComment) { c.Side = "left" }),
-		"the line is":       with(func(c *domain.LineComment) { c.Line = 0 }),
-		"the quoted line":   with(func(c *domain.LineComment) { c.Quote = strings.Repeat("é", 201) }),
-		"the text is":       with(func(c *domain.LineComment) { c.Text = "  \n " }),
-		"has control":       with(func(c *domain.LineComment) { c.Text = "a\x1b[31m" }),
-		"at most 3500 fit,": many(7, strings.Repeat("x", 600)),
+		"got 0":              nil,
+		"got 51":             many(51, "x"),
+		"the path":           with(func(c *domain.LineComment) { c.Path = strings.Repeat("a", 2001) }),
+		"the side":           with(func(c *domain.LineComment) { c.Side = "left" }),
+		"the line is":        with(func(c *domain.LineComment) { c.Line = 0 }),
+		"the quoted line":    with(func(c *domain.LineComment) { c.Quote = strings.Repeat("é", 201) }),
+		"the text is":        with(func(c *domain.LineComment) { c.Text = "  \n " }),
+		"has control":        with(func(c *domain.LineComment) { c.Text = "a\x1b[31m" }),
+		"at most 40000 fit,": many(11, strings.Repeat("x", 4000)),
 	}
 	for want, in := range cases {
 		_, err := domain.ParseLineComments(in)
@@ -43,10 +43,10 @@ func TestParseLineComments_BoundsEveryFieldAndTheWhole(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrInvalid, want)
 		require.ErrorContains(t, err, want)
 	}
-	got, err := domain.ParseLineComments(many(20, "x"))
+	got, err := domain.ParseLineComments(many(50, "x"))
 	require.NoError(t, err)
-	require.Len(t, got, 20)
-	_, err = domain.ParseLineComments(with(func(c *domain.LineComment) { c.Text, c.Quote = strings.Repeat("é", 600), strings.Repeat("é", 200) }))
+	require.Len(t, got, 50)
+	_, err = domain.ParseLineComments(with(func(c *domain.LineComment) { c.Text, c.Quote = strings.Repeat("é", 4000), strings.Repeat("é", 200) }))
 	require.NoError(t, err)
 }
 

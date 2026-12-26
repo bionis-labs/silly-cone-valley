@@ -23,7 +23,7 @@ var markedLine = regexp.MustCompile(`(?m)^===== (.+) (\S+) (BEGIN|END) =====$`)
 func requireRunnable(t *testing.T, prompt string) {
 	t.Helper()
 	t.Log("runes", utf8.RuneCountInString(prompt))
-	require.LessOrEqual(t, utf8.RuneCountInString(prompt), 20000)
+	require.LessOrEqual(t, utf8.RuneCountInString(prompt), 200000)
 	_, err := domain.ParsePrompt(prompt)
 	require.NoError(t, err, "%d runes", utf8.RuneCountInString(prompt))
 	require.True(t, strings.HasSuffix(strings.TrimSpace(prompt), lastRule), prompt[max(0, len(prompt)-300):])
@@ -55,7 +55,7 @@ func sentBack(t *testing.T, g domain.Goal) domain.Goal {
 	t.Helper()
 	g, _, err := g.Propose(thirtyItemPlan(t), at)
 	require.NoError(t, err)
-	g, _, err = g.SendBack("OWNER-NOTE "+strings.Repeat("n", 980), at)
+	g, _, err = g.SendBack("OWNER-NOTE "+strings.Repeat("n", 9980), at)
 	require.NoError(t, err)
 	return g
 }
@@ -85,7 +85,7 @@ func largestPrompt(t *testing.T, g domain.Goal) string {
 func requireWholeFixedParts(t *testing.T, prompt string) {
 	t.Helper()
 	requireRunnable(t, prompt)
-	for _, want := range []string{"This project has 40 roots", "Who is on the floor now", "OWNER-NOTE " + strings.Repeat("n", 980), "The earlier plan:", decidedHeading, "Rules of a plan:"} {
+	for _, want := range []string{"This project has 40 roots", "Who is on the floor now", "OWNER-NOTE " + strings.Repeat("n", 9980), "The earlier plan:", decidedHeading, "Rules of a plan:"} {
 		require.Contains(t, prompt, want)
 	}
 	for i := range 30 {
@@ -103,7 +103,7 @@ func TestHostPromptWithCheckLogsAndASentBackPlanCanStillRun(t *testing.T) {
 }
 
 func TestHostPromptLeavesCheckLogsOutWholeWhenNothingElseMakesRoom(t *testing.T) {
-	g := sentBack(t, newGoal(t, strings.Repeat("b", 4000)).WithCheckLogs(checkLogs(3, 6000)))
+	g := sentBack(t, newGoal(t, strings.Repeat("b", 50000)).WithCheckLogs(checkLogs(80, 6000)))
 
 	prompt := largestPrompt(t, g)
 
@@ -113,7 +113,7 @@ func TestHostPromptLeavesCheckLogsOutWholeWhenNothingElseMakesRoom(t *testing.T)
 }
 
 func TestHostPromptOfAScheduledGoalAtItsLimitsCanRun(t *testing.T) {
-	brief, err := domain.ParseBrief(("Scheduled: " + strings.Repeat("s", 200) + "\n" + strings.Repeat("b", 4000))[:4000])
+	brief, err := domain.ParseBrief(("Scheduled: " + strings.Repeat("s", 200) + "\n" + strings.Repeat("b", 50000))[:50000])
 	require.NoError(t, err)
 	id, _ := domain.ParseGoalID("9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b")
 	g, _ := domain.SubmitScheduledGoal(id, projectUID, brief, []domain.RootCommit{{Root: "repo", Commit: hash(7)}}, "7c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b", at, nil)
@@ -127,7 +127,7 @@ func TestHostPromptOfAScheduledGoalAtItsLimitsCanRun(t *testing.T) {
 }
 
 func TestHostPromptOfAnIssueGoalAtItsLimitsKeepsTheWholeMarkedBrief(t *testing.T) {
-	brief, err := domain.ParseBrief(strings.Repeat("b", 4000))
+	brief, err := domain.ParseBrief(strings.Repeat("b", 50000))
 	require.NoError(t, err)
 	id, _ := domain.ParseGoalID("9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b")
 	g, _ := domain.SubmitGoalFromIssue(id, projectUID, brief, []domain.RootCommit{{Root: "repo", Commit: hash(7)}}, domain.IssueRef{Repo: "o/r", Number: 7}, at, nil)
@@ -137,13 +137,15 @@ func TestHostPromptOfAnIssueGoalAtItsLimitsKeepsTheWholeMarkedBrief(t *testing.T
 
 	requireWholeFixedParts(t, prompt)
 	require.Contains(t, prompt, "===== ISSUE ")
-	require.Contains(t, prompt, strings.Repeat("b", 4000))
+	require.Contains(t, prompt, strings.Repeat("b", 50000))
 }
 
 func TestHostPromptShortensTheReadmeFirstAndKeepsTheDecisions(t *testing.T) {
-	g := sentBack(t, newGoal(t, strings.Repeat("b", 1800)).WithCheckLogs(checkLogs(1, 6000)))
+	g := sentBack(t, newGoal(t, strings.Repeat("b", 1800)))
 	tree := treeOf(14, 90)
 	past := pastDecisions(10, strings.Repeat("t", 60))
+	bare := goal.BuildHostPrompt(g, "Demo", nil, goal.RepoSummary{Tree: tree}, fullFloor(t), nil, nil, past...)
+	g = g.WithCheckLogs(domain.CheckLogs("\n" + strings.Repeat("v", 200000-utf8.RuneCountInString(bare)-600) + "\n"))
 
 	prompt := goal.BuildHostPrompt(g, "Demo", nil, goal.RepoSummary{Tree: tree, Readme: strings.Repeat("r", 20000)}, fullFloor(t), nil, nil, past...)
 
@@ -161,16 +163,16 @@ func TestHostPromptOfAProjectWithNoRepositorySummaryAlwaysRuns(t *testing.T) {
 	plan := thirtyItemPlan(t)
 	past := pastDecisions(10, strings.Repeat("t", 100))
 	floor := fullFloor(t)
-	for length := 1; length <= 4000; length += 40 {
+	for length := 1; length <= 50000; length += 500 {
 		g := newGoal(t, strings.Repeat("b", length)).WithCheckLogs(checkLogs(3, 1500))
 		g, _, err := g.Propose(plan, at)
 		require.NoError(t, err)
-		g, _, err = g.SendBack(strings.Repeat("n", 990), at)
+		g, _, err = g.SendBack(strings.Repeat("n", 9990), at)
 		require.NoError(t, err)
 
 		prompt := goal.BuildHostPrompt(g, "Demo", nil, goal.RepoSummary{}, floor, domain.Hirable(nil, nil), everyRoleLoaded(), past...)
 
-		require.LessOrEqual(t, utf8.RuneCountInString(prompt), 20000, "brief of %d", length)
+		require.LessOrEqual(t, utf8.RuneCountInString(prompt), 200000, "brief of %d", length)
 		_, err = domain.ParsePrompt(prompt)
 		require.NoError(t, err, "brief of %d", length)
 	}

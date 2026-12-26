@@ -13,7 +13,7 @@ import (
 
 const (
 	ApprovalLifetime = 24 * time.Hour
-	maxNoteLength    = 500
+	maxNoteLength    = 10000
 	maxEventInput    = 2048
 	maxEventPreview  = 2048
 )

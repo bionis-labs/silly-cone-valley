@@ -87,16 +87,16 @@ test("Send home says who was sent home and that their history, notes and memory 
 });
 
 test("the brief counts characters, not bytes, trims like the engine and saves only a change within the limit", () => {
-  assert.deepEqual(briefStatus("", ""), { count: "0 of 4,000 characters", length: 0, over: false, dirty: false, canSave: false, problem: "" });
+  assert.deepEqual(briefStatus("", ""), { count: "0 of 20,000 characters", length: 0, over: false, dirty: false, canSave: false, problem: "" });
   assert.equal(briefStatus("  héllo 🙂 ", "").length, 7);
   assert.equal(briefStatus("héllo", "héllo ").canSave, false);
   assert.equal(briefStatus("new", "old").canSave, true);
   assert.equal(briefStatus("", "old").canSave, true, "clearing is a change");
-  const over = briefStatus("x".repeat(4001), "");
+  const over = briefStatus("x".repeat(20001), "");
   assert.equal(over.over, true);
   assert.equal(over.canSave, false);
-  assert.equal(over.problem, "The brief is 4,001 characters. The limit is 4,000.");
-  assert.equal(briefStatus("x".repeat(4000), "").canSave, true);
+  assert.equal(over.problem, "The brief is 20,001 characters. The limit is 20,000.");
+  assert.equal(briefStatus("x".repeat(20000), "").canSave, true);
 });
 
 test("custom is read from the persona and absent means not custom", () => {

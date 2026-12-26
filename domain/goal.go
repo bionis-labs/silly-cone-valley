@@ -8,9 +8,9 @@ import (
 )
 
 const (
-	maxBriefRunes   = 4000
+	maxBriefRunes   = 50000
 	maxProblemRunes = 1000
-	maxNoteRunes    = 1000
+	maxNoteRunes    = 10000
 	MaxReplyRunes   = 20000
 	goalBranchLabel = "goal-"
 )

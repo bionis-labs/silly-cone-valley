@@ -94,7 +94,7 @@ func TestParseReviewChoice_TheHostAndTheBuilderGiveAReasonAndTheOwnerMay(t *test
 
 	for name, in := range map[string]domain.ReviewChoiceInput{
 		"an unknown level": {Level: "medium", Reason: "why"},
-		"a long reason":    {Level: "full", Reason: strings.Repeat("x", 201)},
+		"a long reason":    {Level: "full", Reason: strings.Repeat("x", 1001)},
 		"two lines":        {Level: "full", Reason: "one\ntwo"},
 	} {
 		_, err := domain.ParseReviewChoice(in, domain.ChosenByOwner)

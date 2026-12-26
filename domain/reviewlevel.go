@@ -19,7 +19,7 @@ const (
 
 var reviewLevels = []ReviewLevel{ReviewNone, ReviewLight, ReviewFull}
 
-const maxReviewReasonRunes = 200
+const maxReviewReasonRunes = 1000
 
 func ParseReviewLevel(s string) (ReviewLevel, error) {
 	if level := ReviewLevel(strings.TrimSpace(s)); slices.Contains(reviewLevels, level) {
@@ -89,7 +89,7 @@ func reviewReason(s string, required bool) (string, error) {
 	case s == "" && !required:
 		return "", nil
 	case s == "" || utf8.RuneCountInString(s) > maxReviewReasonRunes || strings.ContainsFunc(s, unicode.IsControl):
-		return "", invalid("review", "needs a reason of 1 to 200 characters on one line")
+		return "", invalid("review", "needs a reason of 1 to 1000 characters on one line")
 	}
 	return s, nil
 }

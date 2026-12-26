@@ -50,7 +50,7 @@ export function requestCard(run: Run, approval: Approval, nameOf: Names, onDecid
   const name = nameOf(run.persona_id);
   const key = `${approval.id}-${++made}`;
   const noteId = `note-${key}`;
-  const note = h("textarea", { id: noteId, rows: 2, maxlength: 500, autocomplete: "off" });
+  const note = h("textarea", { id: noteId, rows: 2, maxlength: 10000, autocomplete: "off" });
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const allow = h("button", { type: "button", class: "primary" }, "Allow once");
   const forTask = approval.keeps.includes("task") ? h("button", { type: "button" }, "Allow for this task") : null;

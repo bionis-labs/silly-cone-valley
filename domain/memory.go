@@ -9,7 +9,7 @@ import (
 
 const (
 	MaxNoteTitleRunes = 80
-	MaxNoteTextRunes  = 4000
+	MaxNoteTextRunes  = 20000
 )
 
 type Note struct {

@@ -45,8 +45,8 @@ test("typing is kept beside the saved text, and a send keeps only what was not s
 });
 
 test("the length is counted in code points after trimming", () => {
-  assert.equal(lengthProblem(` ${"🍑".repeat(600)} `), "");
-  assert.equal(lengthProblem("x".repeat(612)), "A comment takes 600 characters at most. This one has 612.");
+  assert.equal(lengthProblem(` ${"🍑".repeat(4000)} `), "");
+  assert.equal(lengthProblem("x".repeat(4012)), "A comment takes 4000 characters at most. This one has 4012.");
 });
 
 test("drafts are kept by task and commit, each change reads storage again, and anything unreadable is left out", () => {

@@ -77,11 +77,11 @@ test("a task that waits for nothing has no depends_on", () => {
 });
 
 test("the title and objective are trimmed and clipped to the plan limits", () => {
-  const input = addTaskInput(goal(), draft({ title: `  ${"t".repeat(200)}  `, objective: ` ${"o".repeat(1500)} ` }), ["builder"]);
+  const input = addTaskInput(goal(), draft({ title: `  ${"t".repeat(200)}  `, objective: ` ${"o".repeat(60000)} ` }), ["builder"]);
   const added = input.add![0]!;
   assert.equal(added.title.length, 120);
-  assert.equal(added.objective.length, 1000);
-  assert.equal(added.criteria[0]!.length, 500);
+  assert.equal(added.objective.length, 50000);
+  assert.equal(added.criteria[0]!.length, 2000);
 });
 
 test("the key avoids the keys of the plan and of the goal's tasks", () => {

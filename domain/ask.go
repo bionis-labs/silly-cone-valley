@@ -24,9 +24,9 @@ const (
 	maxAskWhyRunes         = 1000
 	maxAskTitleRunes       = 120
 	maxAskPlanRunes        = 20000
-	maxAskOtherRunes       = 4000
-	maxAskNoteRunes        = 1000
-	maxAskOwnWordsRunes    = 12000
+	maxAskOtherRunes       = 10000
+	maxAskNoteRunes        = 10000
+	maxAskOwnWordsRunes    = 40000
 )
 
 type AskID string

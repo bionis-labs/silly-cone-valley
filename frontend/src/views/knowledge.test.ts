@@ -150,7 +150,7 @@ test("New entry opens the editor with live counts, refuses an over-long title in
   assert.equal(host.byId("knowledge-edit-save")!.getAttribute("aria-disabled"), "true");
   type(host, "knowledge-edit-title", "Use pg-test");
   type(host, "knowledge-edit-text", "Run it with docker.");
-  assert.equal(host.byId("knowledge-edit-text-count")!.textContent, "19 of 1,500");
+  assert.equal(host.byId("knowledge-edit-text-count")!.textContent, "19 of 8,000");
   press(host, "knowledge-edit-save");
   await page.settle();
   const [command] = sent();
@@ -161,7 +161,7 @@ test("New entry opens the editor with live counts, refuses an over-long title in
 });
 
 test("the reader shows the text through the safe renderer: no tag outside its set, no anchor from the text, a long hostile line in time", async () => {
-  const text = `<script>alert(1)</script> [x](javascript:alert(1)) ‮ bidi\n\n${" ".repeat(90_000)}tail\n\n${"é".repeat(1500)}`;
+  const text = `<script>alert(1)</script> [x](javascript:alert(1)) ‮ bidi\n\n${" ".repeat(90_000)}tail\n\n${"é".repeat(8000)}`;
   const { host, stop } = await openEntry(entry({ text }), () => ({ status: 200, body: { accepted: true, result: {} } }));
 
   const body = host.byId("knowledge-text")!;

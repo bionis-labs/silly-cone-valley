@@ -194,7 +194,7 @@ function scheduleForm(store: Store, id: string, { start, signalsFolder, asOf, sa
   action.set([start.action]);
   const project = h("select", {});
   const projectSlot = slot("schedule-project", "Project", project, "is-repeat");
-  const instructions = h("textarea", { rows: "5", maxlength: "3000", dir: "auto" });
+  const instructions = h("textarea", { rows: "5", maxlength: "20000", dir: "auto" });
   instructions.value = start.instructions;
   const instructionsSlot = slot("schedule-instructions", "Instructions", instructions);
 

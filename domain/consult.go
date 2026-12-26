@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	maxConsultAskRunes = 200
+	maxConsultAskRunes = 1000
 	consultGatePrefix  = "consult-"
 	consultCategory    = "question"
 )
@@ -98,7 +98,7 @@ func parseConsult(raw ConsultInput, own Role) (Consult, error) {
 func consultAsk(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	if s == "" || utf8.RuneCountInString(s) > maxConsultAskRunes || strings.ContainsFunc(s, unicode.IsControl) {
-		return "", invalid("consults", "each consult needs one question of 1 to 200 characters on one line")
+		return "", invalid("consults", "each consult needs one question of 1 to 1000 characters on one line")
 	}
 	return s, nil
 }

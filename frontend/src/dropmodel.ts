@@ -2,7 +2,7 @@ export type DropKind = "file" | "folder" | "unknown";
 
 export type DropItem = { name: string; path: string | null; kind: DropKind; size: number | null; file?: Blob };
 
-export const MAX_DROPPED = 20;
+export const MAX_DROPPED = 200;
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 

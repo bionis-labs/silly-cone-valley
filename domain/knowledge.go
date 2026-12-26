@@ -14,7 +14,7 @@ import (
 const (
 	MaxKnowledgeTitleRunes  = 80
 	MaxKnowledgeWhenRunes   = 160
-	MaxKnowledgeTextRunes   = 1500
+	MaxKnowledgeTextRunes   = 8000
 	MaxKnowledgeReasonRunes = 200
 	KnowledgeWholeBudget    = 8000
 	KnowledgeLineBudget     = 4000
@@ -29,7 +29,7 @@ const (
 
 const (
 	KnowledgeSaveDescription = "Keep a short entry for whoever works here next: anyone on the team, in this task or a later one. " +
-		"Give it a title, a level (root, project or global for all projects), optionally one line on when it applies, and the text (Markdown, at most 1,500 characters). " +
+		"Give it a title, a level (root, project or global for all projects), optionally one line on when it applies, and the text (Markdown, at most 8,000 characters). " +
 		"In a task the project is your task's, and the root defaults to its only root; in a conversation, name the project. " +
 		"To change an entry, pass its id. If everyone who clones the repository should know it, change the repository's docs in your task instead."
 	KnowledgeRetireDescription = "Take an entry out of what every run starts with, when it is wrong or no longer applies. Say why in one line. The owner can still read it."

@@ -112,8 +112,8 @@ func TestMergeFailedOn_RecordsTheConflictingPathsAndMergeFailedRecordsNone(t *te
 
 	for name, paths := range map[string][]string{
 		"an empty path": {""},
-		"too long":      {strings.Repeat("x", 501)},
-		"too many":      make([]string, 51),
+		"too long":      {strings.Repeat("x", 2001)},
+		"too many":      make([]string, 201),
 	} {
 		if name == "too many" {
 			for i := range paths {

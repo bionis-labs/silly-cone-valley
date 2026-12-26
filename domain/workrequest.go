@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	maxRequestWhatRunes = 1000
-	maxRequestWhyRunes  = 500
-	maxOpenRequests     = 3
+	maxRequestWhatRunes = 4000
+	maxRequestWhyRunes  = 2000
+	maxOpenRequests     = 10
 )
 
 type WorkRequest struct {

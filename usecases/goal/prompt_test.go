@@ -155,7 +155,7 @@ func TestBuildHostPrompt_EverySectionIsCappedSoThePromptStaysUnderTheRunLimit(t 
 
 	prompt := goal.BuildHostPrompt(g, strings.Repeat("N", 500), nil, summary, nil, nil, nil)
 
-	require.LessOrEqual(t, utf8.RuneCountInString(prompt), 20000)
+	require.LessOrEqual(t, utf8.RuneCountInString(prompt), 200000)
 	_, err := domain.ParsePrompt(prompt)
 	require.NoError(t, err)
 	require.Contains(t, prompt, "Rules of a plan", "the rules survive the caps")
@@ -210,7 +210,7 @@ func TestBuildHostPrompt_ABacktickHeavyReadmeAndALongTreeNeverCutTheOwnersNoteOr
 
 	prompt := goal.BuildHostPrompt(g, "Demo", nil, goal.RepoSummary{Tree: tree, Readme: strings.Repeat("`", 2999)}, nil, nil, nil)
 
-	require.LessOrEqual(t, utf8.RuneCountInString(prompt), 20000)
+	require.LessOrEqual(t, utf8.RuneCountInString(prompt), 200000)
 	require.Contains(t, prompt, "OWNER-NOTE: drop task b, it touches billing")
 	require.Contains(t, prompt, "The earlier plan:")
 	for i := range 30 {
@@ -226,14 +226,14 @@ func TestBuildHostPrompt_ABacktickHeavyReadmeAndALongTreeNeverCutTheOwnersNoteOr
 func TestBuildHostPrompt_EveryPartAtItsLargestStillFitsWithoutAnyTailBeingCutOff(t *testing.T) {
 	for name, filler := range map[string]string{"plain text": "x", "backticks": "`", "backtick and text": "`x"} {
 		t.Run(name, func(t *testing.T) {
-			g := newGoal(t, strings.Repeat(filler, 4000/len(filler)))
+			g := newGoal(t, strings.Repeat(filler, 50000/len(filler)))
 			g, _, err := g.Reply(strings.Repeat(filler, 20000/len(filler)), at)
 			require.NoError(t, err)
 			g, _, err = g.Replan(at)
 			require.NoError(t, err)
 			g, _, err = g.Propose(thirtyItemPlan(t), at)
 			require.NoError(t, err)
-			g, _, err = g.SendBack(strings.Repeat(filler, 1000/len(filler)), at)
+			g, _, err = g.SendBack(strings.Repeat(filler, 10000/len(filler)), at)
 			require.NoError(t, err)
 			var tree []string
 			for range 400 {
@@ -247,7 +247,7 @@ func TestBuildHostPrompt_EveryPartAtItsLargestStillFitsWithoutAnyTailBeingCutOff
 
 			prompt := goal.BuildHostPrompt(g, strings.Repeat("N", 500), many, goal.RepoSummary{Tree: tree, Readme: strings.Repeat(filler, 20000)}, fullFloor(t), domain.Hirable(nil, nil), everyRoleLoaded(), pastDecisions(12, strings.Repeat(filler, 500))...)
 
-			require.LessOrEqual(t, utf8.RuneCountInString(prompt), 20000)
+			require.LessOrEqual(t, utf8.RuneCountInString(prompt), 200000)
 			require.True(t, strings.HasSuffix(strings.TrimSpace(prompt), "When it accepts, stop: the owner decides."))
 			require.Contains(t, prompt, "Every task has a review and a reason the owner reads")
 			require.Contains(t, prompt, "The owner read your answer and wants a plan.")

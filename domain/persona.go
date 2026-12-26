@@ -352,7 +352,7 @@ func withoutIndex[T any](items []T, i int) []T {
 	return rest
 }
 
-const maxPendingSuggestions = 5
+const maxPendingSuggestions = 30
 
 type SuggestionID string
 

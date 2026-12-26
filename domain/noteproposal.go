@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	MaxPendingProposalsPerPersona = 20
-	MaxPendingProposals           = 100
+	MaxPendingProposalsPerPersona = 100
+	MaxPendingProposals           = 500
 	MaxProposalReasonRunes        = 300
 )
 

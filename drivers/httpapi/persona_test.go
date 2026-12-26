@@ -154,7 +154,7 @@ func TestPersonaAdd_RefusesBadInput(t *testing.T) {
 		{"empty name", `{"id":"c","name":" ","role":"pm"}`, "name"},
 		{"bad id", `{"id":"Big Head","name":"C","role":"pm"}`, "persona_id"},
 		{"empty id", `{"id":"","name":"C","role":"pm"}`, "persona_id"},
-		{"brief over the limit", fmt.Sprintf(`{"id":"c","name":"C","role":"pm","brief":%q}`, strings.Repeat("x", 4001)), "brief"},
+		{"brief over the limit", fmt.Sprintf(`{"id":"c","name":"C","role":"pm","brief":%q}`, strings.Repeat("x", 20001)), "brief"},
 		{"brief with a control character", `{"id":"c","name":"C","role":"pm","brief":"a\u0000b"}`, "brief"},
 	}
 	for _, tt := range tests {
@@ -403,7 +403,7 @@ func TestPersonaSetBrief_ChangesACustomPersonasBriefOnly(t *testing.T) {
 	resp = h.send(t, "persona.set_brief", `{"persona_id":"richard","brief":"Keep the plan short."}`)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Equal(t, "Keep the plan short.", h.persona(t, "richard").Brief)
-	_, _, field := h.refusal(t, "persona.set_brief", fmt.Sprintf(`{"persona_id":"celeste","brief":%q}`, strings.Repeat("x", 4001)), http.StatusBadRequest)
+	_, _, field := h.refusal(t, "persona.set_brief", fmt.Sprintf(`{"persona_id":"celeste","brief":%q}`, strings.Repeat("x", 20001)), http.StatusBadRequest)
 	require.Equal(t, "brief", field)
 }
 

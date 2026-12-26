@@ -145,7 +145,7 @@ func TestDecide_Refusals(t *testing.T) {
 	require.ErrorIs(t, r.svc.Decide(t.Context(), "nope", run.DecideInput{Decision: "allow"}), domain.ErrInvalid)
 	require.ErrorIs(t, r.svc.Decide(t.Context(), card.ID, run.DecideInput{Decision: "maybe"}), domain.ErrInvalid)
 	require.ErrorIs(t, r.svc.Decide(t.Context(), "00000000-0000-4000-8000-0000000000ff", run.DecideInput{Decision: "allow"}), domain.ErrNotFound)
-	require.ErrorIs(t, r.svc.Decide(t.Context(), card.ID, run.DecideInput{Decision: "deny", Note: string(make([]byte, 2000))}), domain.ErrInvalid)
+	require.ErrorIs(t, r.svc.Decide(t.Context(), card.ID, run.DecideInput{Decision: "deny", Note: string(make([]byte, 20000))}), domain.ErrInvalid)
 	require.True(t, r.view(t, view.ID).Waiting)
 
 	require.NoError(t, r.svc.Decide(t.Context(), card.ID, run.DecideInput{Decision: "allow"}))

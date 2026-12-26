@@ -1,15 +1,15 @@
 import type { IssueWire } from "./api.ts";
-import { maxBrief } from "./teammodel.ts";
 
+export const maxGoalBrief = 50000;
 const LABELS_SHOWN = 5;
 
 export function briefOfIssue(title: string, body: string): string {
   const characters = [...[title, body].filter((part) => part !== "").join("\n\n")];
-  if (characters.length <= maxBrief) return characters.join("");
-  const enough = Math.ceil((maxBrief * 3) / 4);
-  const lineEnd = characters.lastIndexOf("\n", maxBrief);
-  const wordEnd = characters.findLastIndex((character, at) => at <= maxBrief && /\s/.test(character));
-  const end = [lineEnd, wordEnd].find((at) => at >= enough) ?? maxBrief;
+  if (characters.length <= maxGoalBrief) return characters.join("");
+  const enough = Math.ceil((maxGoalBrief * 3) / 4);
+  const lineEnd = characters.lastIndexOf("\n", maxGoalBrief);
+  const wordEnd = characters.findLastIndex((character, at) => at <= maxGoalBrief && /\s/.test(character));
+  const end = [lineEnd, wordEnd].find((at) => at >= enough) ?? maxGoalBrief;
   return characters.slice(0, end).join("").trimEnd();
 }
 

@@ -36,7 +36,7 @@ test("two pickers list everyone but the host, the persona you came from is alrea
   assert.deepEqual(optionsOf(control("room-first")), ["Pick a persona", "Dinesh, builder", "Gilfoyle, reviewer", "Carla, builder"]);
   assert.equal(control("room-first").value, "dinesh");
   assert.equal(control("room-second").value, "");
-  assert.equal(control("room-topic").getAttribute("maxlength"), "200");
+  assert.equal(control("room-topic").getAttribute("maxlength"), "500");
   assert.equal(host.find("h1")[0].textContent, "Open a war room");
   stop();
 });

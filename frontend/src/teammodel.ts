@@ -4,7 +4,7 @@ import { deskSpots, showPack } from "./pack.ts";
 import { roleFacts } from "./profilemodel.ts";
 import type { Look } from "./voxel.js";
 
-export const maxBrief = 4000;
+export const maxBrief = 20000;
 export const maxIdLength = 32;
 export const deskCount = deskSpots(showPack).length;
 export const reservedIds = ["owner", "engine", "none"];

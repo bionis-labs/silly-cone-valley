@@ -281,19 +281,15 @@ func TestRecordEdit_TheSnapshotOfAnEditableRecordCarriesTheHashOfTheStoredFile(t
 	}
 }
 
-func TestRecordEdit_OnlyThisCommandMayCarryMoreThan64KBAndEveryOtherCommandRefusesIt(t *testing.T) {
+func TestRecordEdit_AnyCommandMayCarryALongTextAndNothingIsReadPastTwoMegabytes(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	hash := h.openRecord(t, editNote).BaseHash
 
-	other := h.command(t, "big-other", `{"type":"standup.write","payload":{"pad":"`+strings.Repeat("x", 70<<10)+`"}}`)
-	renameBig := h.command(t, "big-rename", `{"type":"persona.rename","payload":{"persona_id":"dinesh","name":"`+strings.Repeat("x", 70<<10)+`"}}`)
+	sent := h.send(t, "thread.send", `{"persona_id":"dinesh","text":"`+strings.Repeat("x", 190_000)+`"}`)
 	large := h.editRecord(t, "big-edit", edit(editNote, hash, "T", strings.Repeat("x", domain.MaxRecordEditBodyBytes)))
 
-	require.Equal(t, "invalid", h.code(t, other, http.StatusBadRequest))
-	failed := decode[failure](t, renameBig)
-	require.Equal(t, "invalid", failed.Error.Code)
-	require.Equal(t, "a command may be at most 64 KB", failed.Error.Message)
+	require.Equal(t, http.StatusOK, sent.StatusCode, "a long paste is an ordinary message")
 	require.Equal(t, http.StatusOK, large.StatusCode, "a 256 KB text is accepted by record.edit")
 	tooBig := h.command(t, "huge-edit", `{"type":"record.edit","payload":{"id":"`+editNote+`","base_hash":"`+hash+`","title":"T","body":"`+strings.Repeat("x", 3<<20)+`"}}`)
 	require.Equal(t, http.StatusBadRequest, tooBig.StatusCode, "and nothing is read past 2 MiB")

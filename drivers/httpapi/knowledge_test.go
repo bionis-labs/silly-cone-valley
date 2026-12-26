@@ -182,7 +182,7 @@ func TestKnowledgeSave_AChangeFromAnOlderVersionGetsTheConflictWithTheCurrentEnt
 	long["text"] = strings.Repeat("a", domain.MaxKnowledgeTextRunes+1)
 	tooLong := h.knowledgeCommand(t, "long", "knowledge.save", long)
 	require.Equal(t, http.StatusBadRequest, tooLong.StatusCode)
-	require.Contains(t, decode[failure](t, tooLong).Error.Message, "The text is 1,501 characters; it may have at most 1,500.")
+	require.Contains(t, decode[failure](t, tooLong).Error.Message, "The text is 8,001 characters; it may have at most 8,000.")
 }
 
 func TestKnowledgeRetireDeleteAndRestore_TheDeleteNamesItsCommitAndUndoBringsTheEntryBack(t *testing.T) {

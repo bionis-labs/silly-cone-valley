@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -279,7 +280,7 @@ func TestRestorePersona_ASnapshotOfEveryShapeSurvivesAndTheImpossibleOnesAreRefu
 		return s
 	}
 	cases := map[string]domain.PersonaSnapshot{
-		"six suggestions waiting":      suggestions(6, domain.RoleHost),
+		"too many suggestions waiting": suggestions(31, domain.RoleHost),
 		"a builder with a suggestion":  suggestions(1, domain.RoleBuilder),
 		"the same suggestion twice":    {ID: "erlich", Name: name, Role: domain.RoleHost, Suggestions: []domain.GoalSuggestion{{ID: "1", Brief: brief}, {ID: "1", Brief: brief}}},
 		"a suggestion without a brief": {ID: "erlich", Name: name, Role: domain.RoleHost, Suggestions: []domain.GoalSuggestion{{ID: "1"}}},
@@ -296,20 +297,19 @@ func TestRestorePersona_ASnapshotOfEveryShapeSurvivesAndTheImpossibleOnesAreRefu
 	}
 }
 
-func TestPersona_AHostHasAtMostFiveSuggestionsWaiting(t *testing.T) {
+func TestPersona_AHostHasAtMostThirtySuggestionsWaiting(t *testing.T) {
 	at := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 	name, err := domain.ParseName("Erlich")
 	require.NoError(t, err)
 	host := domain.NewPersona("erlich", name, domain.RoleHost)
 	brief, err := domain.ParseBrief("Add a logo")
 	require.NoError(t, err)
-	ids := []string{"11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555", "66666666-6666-4666-8666-666666666666"}
-	for i, raw := range ids {
-		id, err := domain.ParseSuggestionID(raw)
+	for i := range 31 {
+		id, err := domain.ParseSuggestionID(fmt.Sprintf("11111111-1111-4111-8111-%012d", i))
 		require.NoError(t, err)
 		var next domain.Persona
 		next, _, err = host.SuggestGoal(id, brief, "", at)
-		if i < 5 {
+		if i < 30 {
 			require.NoError(t, err)
 			host = next
 			continue

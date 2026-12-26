@@ -178,13 +178,13 @@ test("the counter follows the brief, and a brief over the limit is refused befor
   const { root } = open();
   type(root, "add-name", "Ada");
   type(root, "add-brief", "héllo");
-  assert.equal(root.byId("add-brief-count")!.textContent, "5 of 4,000 characters");
+  assert.equal(root.byId("add-brief-count")!.textContent, "5 of 20,000 characters");
 
-  type(root, "add-brief", "x".repeat(4001));
+  type(root, "add-brief", "x".repeat(20001));
   await submit(root);
 
-  assert.equal(root.byId("add-brief-count")!.textContent, "4,001 of 4,000 characters");
-  assert.equal(problem(root).textContent, "The brief is 4,001 characters. The limit is 4,000.");
+  assert.equal(root.byId("add-brief-count")!.textContent, "20,001 of 20,000 characters");
+  assert.equal(problem(root).textContent, "The brief is 20,001 characters. The limit is 20,000.");
   assert.deepEqual(sent(), []);
 });
 

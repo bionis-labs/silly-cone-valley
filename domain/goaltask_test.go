@@ -351,12 +351,12 @@ func TestGoalTask_ASubmitClearsTheMergeReport(t *testing.T) {
 	require.Empty(t, submitted.MergeReport())
 }
 
-func TestGoalTask_AMergeReportIsOneToFourThousandRunesAndNeedsABase(t *testing.T) {
+func TestGoalTask_AMergeReportIsBoundedAndNeedsABase(t *testing.T) {
 	verified := goalTaskIn(t, domain.TaskStateVerified)
-	_, _, err := verified.MergeFailed(strings.Repeat("é", 4000), hash(t, commitC), at)
+	_, _, err := verified.MergeFailed(strings.Repeat("é", 50000), hash(t, commitC), at)
 	require.NoError(t, err)
 
-	for name, report := range map[string]string{"empty": " ", "long": strings.Repeat("é", 4001), "nul": "a\x00"} {
+	for name, report := range map[string]string{"empty": " ", "long": strings.Repeat("é", 50001), "nul": "a\x00"} {
 		_, _, err := verified.MergeFailed(report, hash(t, commitC), at)
 		require.ErrorIs(t, err, domain.ErrInvalid, name)
 	}

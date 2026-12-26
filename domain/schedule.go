@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	MaxSchedules                 = 50
+	MaxSchedules                 = 200
 	maxScheduleNameRunes         = 80
-	maxScheduleInstructionsRunes = 3000
+	maxScheduleInstructionsRunes = 20000
 )
 
 type ScheduleID string

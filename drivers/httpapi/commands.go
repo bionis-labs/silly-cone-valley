@@ -17,8 +17,7 @@ import (
 )
 
 const (
-	maxCommandBody = 64 << 10
-	maxEditBody    = 2 << 20
+	maxCommandBody = 2 << 20
 )
 
 type commandRequest struct {
@@ -45,16 +44,12 @@ func decodeStrict(data []byte, into any) error {
 
 func (s *Server) commands(w http.ResponseWriter, r *http.Request) {
 	var req commandRequest
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxEditBody))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCommandBody))
 	if err == nil {
 		err = json.Unmarshal(data, &req, json.RejectUnknownMembers(true))
 	}
 	if err != nil {
 		s.problem(w, http.StatusBadRequest, "invalid", "expected {\"type\": \"...\", \"payload\": {...}}")
-		return
-	}
-	if len(data) > maxCommandBody && req.Type != "record.edit" && req.Type != "skill.preview" && req.Type != "skill.install" {
-		s.problem(w, http.StatusBadRequest, "invalid", "a command may be at most 64 KB")
 		return
 	}
 	req.key, req.raw = r.Header.Get("Idempotency-Key"), data

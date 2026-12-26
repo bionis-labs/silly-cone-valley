@@ -105,7 +105,7 @@ func TestHostTools_ThePlanProposeDescriptionNamesTheReviewLevelsAndWhoMayChangeT
 	_, body := client.post(tokenOf(t, access), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
 
 	tool := listedTool(t, body, "plan_propose")
-	require.Contains(t, tool["description"], "Each task also has review {level: none, light or full, reason: one line of at most 200 characters that the owner reads}, which the builder and the engine may raise and the owner may change.")
+	require.Contains(t, tool["description"], "Each task also has review {level: none, light or full, reason: one line of at most 1000 characters that the owner reads}, which the builder and the engine may raise and the owner may change.")
 	require.Contains(t, tool["description"], "A code or document task may have consults [{role, ask}]")
 	item := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)["items"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
 	consult := item["consults"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)

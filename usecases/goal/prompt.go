@@ -14,14 +14,14 @@ import (
 const (
 	PromptMarker = "[scv-host]"
 
-	maxPromptRunes   = 20000
-	maxBriefBlock    = 4400
+	maxPromptRunes   = 200000
+	maxBriefBlock    = 51000
 	maxTreeBlock     = 1400
 	maxReadmeBlock   = 1400
-	maxPlanBlock     = 4100
+	maxPlanBlock     = 16000
 	minPlanBlock     = 1500
 	minSummaryBlock  = 100
-	maxNoteBlock     = 1200
+	maxNoteBlock     = 11000
 	maxRootsBlock    = 800
 	maxRootLine      = 200
 	maxLoadBlock     = 500

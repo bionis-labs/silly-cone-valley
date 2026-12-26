@@ -547,7 +547,7 @@ func TestTheFiftyFirstScheduleIsRefused(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrConflict)
 }
 
-func TestAScheduleStartsNoFourthGoalUntilOneOfItsThreeIsFinished(t *testing.T) {
+func TestAScheduleStopsAtItsGoalLimitUntilOneIsFinishedAndRunNowStillRuns(t *testing.T) {
 	repeats := map[string]func(in *domain.ScheduleInput){
 		"every":        func(in *domain.ScheduleInput) { in.Repeat = "every" },
 		"no watch":     func(in *domain.ScheduleInput) { in.Path, in.Rules = "", nil },
@@ -561,7 +561,7 @@ func TestAScheduleStartsNoFourthGoalUntilOneOfItsThreeIsFinished(t *testing.T) {
 			shape(&in)
 			s := r.save(t, in)
 			r.files.read(5)
-			for range 20 {
+			for range 40 {
 				r.pass(t, 5*time.Minute)
 				if name == "no open goal" && r.goals.count() > 0 {
 					break
@@ -572,12 +572,12 @@ func TestAScheduleStartsNoFourthGoalUntilOneOfItsThreeIsFinished(t *testing.T) {
 				return
 			}
 
-			require.Equal(t, 3, r.goals.count())
-			require.Equal(t, "3 goals of this schedule are not finished. Finish or cancel one.", r.get(t, s.ID()).Progress().Failure)
+			require.Equal(t, domain.MaxUnfinishedScheduleGoals, r.goals.count())
+			require.Equal(t, "10 goals of this schedule are not finished. Finish or cancel one.", r.get(t, s.ID()).Progress().Failure)
 			require.Len(t, r.host.told, 1)
 			_, err := r.service.RunNow(t.Context(), s.ID().String())
 			require.NoError(t, err)
-			require.Equal(t, 4, r.goals.count())
+			require.Equal(t, domain.MaxUnfinishedScheduleGoals+1, r.goals.count())
 
 			for _, made := range r.goals.made {
 				r.goals.finish(made.id)
@@ -586,7 +586,7 @@ func TestAScheduleStartsNoFourthGoalUntilOneOfItsThreeIsFinished(t *testing.T) {
 				r.pass(t, 5*time.Minute)
 			}
 			require.Empty(t, r.get(t, s.ID()).Progress().Failure)
-			require.Greater(t, r.goals.count(), 4)
+			require.Greater(t, r.goals.count(), domain.MaxUnfinishedScheduleGoals+1)
 		})
 	}
 }
@@ -597,7 +597,7 @@ func TestAScheduleAtItsGoalLimitFailsOnlyWhileItsRulesHold(t *testing.T) {
 	in.Repeat = "every"
 	s := r.save(t, in)
 	r.files.read(5)
-	for range 4 {
+	for range domain.MaxUnfinishedScheduleGoals + 1 {
 		r.pass(t, 5*time.Minute)
 	}
 	require.NotEmpty(t, r.get(t, s.ID()).Progress().Failure)
@@ -605,7 +605,7 @@ func TestAScheduleAtItsGoalLimitFailsOnlyWhileItsRulesHold(t *testing.T) {
 	r.files.read(0)
 	r.pass(t, 5*time.Minute)
 
-	require.Equal(t, 3, r.goals.count())
+	require.Equal(t, domain.MaxUnfinishedScheduleGoals, r.goals.count())
 	require.Empty(t, r.get(t, s.ID()).Progress().Failure)
 	require.False(t, r.get(t, s.ID()).Progress().Firing)
 }

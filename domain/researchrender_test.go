@@ -303,16 +303,16 @@ func TestRenderResearch_TheAuthorIsOneShortInertName(t *testing.T) {
 }
 
 func TestRenderResearch_TheQuestionIsCutAtTheLimitOfAContractObjective(t *testing.T) {
-	long := strings.Repeat("word ", 1000)
+	long := strings.Repeat("word ", 11000)
 
 	got := domain.NewResearchDocument(long, "Laurie", parsedDesignReport(t))
 
-	require.InDelta(t, 4000, len([]rune(got.Question())), 1, "a space that the cut leaves at the end is dropped")
-	require.Len(t, []rune(domain.NewResearchDocument(strings.Repeat("a", 4000), "L", parsedDesignReport(t)).Question()), 4000)
-	require.Len(t, []rune(domain.NewResearchDocument(strings.Repeat("a", 4001), "L", parsedDesignReport(t)).Question()), 4000)
-	manyLines := strings.Repeat("ab\n", 3000)
+	require.InDelta(t, 50000, len([]rune(got.Question())), 1, "a space that the cut leaves at the end is dropped")
+	require.Len(t, []rune(domain.NewResearchDocument(strings.Repeat("a", 50000), "L", parsedDesignReport(t)).Question()), 50000)
+	require.Len(t, []rune(domain.NewResearchDocument(strings.Repeat("a", 50001), "L", parsedDesignReport(t)).Question()), 50000)
+	manyLines := strings.Repeat("ab\n", 30000)
 	lines := strings.Split(domain.NewResearchDocument(manyLines, "L", parsedDesignReport(t)).Question(), "\n")
-	require.Len(t, lines, 2000, "two characters and a break per line, 4000 characters counted without the breaks")
+	require.Len(t, lines, 25000, "two characters and a break per line, 50000 characters counted without the breaks")
 	parsed, err := domain.ParseResearchMarkdown(got.Markdown())
 	require.NoError(t, err)
 	require.Equal(t, got, parsed)

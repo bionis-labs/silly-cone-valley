@@ -380,7 +380,7 @@ test("a code task offers a role select without its own role, the host, the revie
 
   const roles = host.byId("task-consult-role")!.find("option").map((node) => node.getAttribute("value"));
   assert.deepEqual(roles, ["architect", "researcher", "pm", "qa", "legal", "growth", "devops"]);
-  assert.equal(host.byId("task-consult-count")!.textContent, "0 of 200");
+  assert.equal(host.byId("task-consult-count")!.textContent, "0 of 1000");
   assert.ok(host.byId("task-consult-remove-ux"));
   assert.equal(host.byId("task-consult-add")!.disabled, false, "Enter and the button both answer an empty question with the message");
   stop();
@@ -406,7 +406,7 @@ test("Add consult keeps the level and reason, adds the role with the trimmed que
   const ask = opened.host.byId("task-consult-ask")!;
   ask.value = "  Which inputs break it?  ";
   ask.fire("input");
-  assert.equal(opened.host.byId("task-consult-count")!.textContent, "22 of 200");
+  assert.equal(opened.host.byId("task-consult-count")!.textContent, "22 of 1000");
   consultFormOf(opened.host).fire("submit");
   await page.settle();
 
@@ -418,14 +418,14 @@ test("Add consult keeps the level and reason, adds the role with the trimmed que
 
 test("a question that is empty or too long sends nothing and says why beside the question", async () => {
   const opened = await open(blankTask("task-1", { state: "ready", role: "builder", kind: "code" }));
-  opened.host.byId("task-consult-ask")!.value = "x".repeat(201);
+  opened.host.byId("task-consult-ask")!.value = "x".repeat(1001);
   opened.host.byId("task-consult-ask")!.fire("input");
   assert.equal(opened.host.byId("task-consult-add")!.disabled, false);
-  assert.equal(opened.host.byId("task-consult-problem")!.textContent, "The question is 1 characters too long. It takes 200.", "shown as it is typed");
+  assert.equal(opened.host.byId("task-consult-problem")!.textContent, "The question is 1 characters too long. It takes 1000.", "shown as it is typed");
   consultFormOf(opened.host).fire("submit");
   await page.settle();
   assert.equal(page.commands().length, 0);
-  assert.equal(opened.host.byId("task-consult-problem")!.textContent, "The question is 1 characters too long. It takes 200.");
+  assert.equal(opened.host.byId("task-consult-problem")!.textContent, "The question is 1 characters too long. It takes 1000.");
   opened.stop();
 });
 

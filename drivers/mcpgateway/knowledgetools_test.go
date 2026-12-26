@@ -84,10 +84,10 @@ func TestKnowledgeTools_ASaveReachesTheEngineAsTheRunOfTheTokenAndARefusalIsAToo
 	require.Equal(t, "Kept for the root api of Storefront: API tests need Postgres on port 5433 (knowledge/p/api/x).", text)
 	require.Equal(t, []mcpgateway.KnowledgeSave{{Level: "root", Root: "api", Title: "API tests need Postgres on port 5433", When: "Running the API tests", Text: "Use the pg-test container."}}, keeper.saves)
 
-	_, body = call(client, token, "knowledge_save", `{"level":"global","title":"Long","text":"`+strings.Repeat("a", 1501)+`"}`)
+	_, body = call(client, token, "knowledge_save", `{"level":"global","title":"Long","text":"`+strings.Repeat("a", 8001)+`"}`)
 	text, isError = resultText(t, body)
 	require.True(t, isError)
-	require.Contains(t, text, "The text is 1,501 characters; it may have at most 1,500.")
+	require.Contains(t, text, "The text is 8,001 characters; it may have at most 8,000.")
 
 	_, body = call(client, token, "knowledge_save", `{"level":"global","title":"Kind","text":"x","kind":"tip"}`)
 	_, isError = resultText(t, body)

@@ -241,8 +241,8 @@ func TestAnAnswerMustFitTheQuestion(t *testing.T) {
 		"a pick and other":   {domain.AskAnswer{Picks: []domain.AskPick{{Picked: []string{"SQLite"}, Other: "x"}}}, "not both"},
 		"too few answers":    {domain.AskAnswer{}, "needs one answer for each of the 1 questions"},
 		"a verdict":          {domain.AskAnswer{Picks: []domain.AskPick{{Picked: []string{"SQLite"}}}, Verdict: domain.AskApprove}, "not a verdict"},
-		"a long other":       {domain.AskAnswer{Picks: []domain.AskPick{{Other: strings.Repeat("o", 4001)}}}, "at most 4000"},
-		"a very long answer": {domain.AskAnswer{Picks: []domain.AskPick{{Other: strings.Repeat("o", 4000)}}, Note: strings.Repeat("n", 1001)}, "at most 1000"},
+		"a long other":       {domain.AskAnswer{Picks: []domain.AskPick{{Other: strings.Repeat("o", 10001)}}}, "at most 10000"},
+		"a very long answer": {domain.AskAnswer{Picks: []domain.AskPick{{Other: strings.Repeat("o", 10000)}}, Note: strings.Repeat("n", 10001)}, "at most 10000"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

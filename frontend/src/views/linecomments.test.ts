@@ -264,19 +264,19 @@ test("Add on an empty field says why, and a comment or a count over the limit is
   assert.deepEqual(alerts(host), ["Write a comment first."]);
   assert.equal(field.getAttribute("aria-invalid"), "true");
   assert.equal(host.find("p").find((node) => node.id === field.getAttribute("aria-describedby"))?.textContent, "Write a comment first.");
-  type(field, "x".repeat(601));
-  assert.deepEqual(alerts(host), ["A comment takes 600 characters at most. This one has 601."]);
+  type(field, "x".repeat(4001));
+  assert.deepEqual(alerts(host), ["A comment takes 4000 characters at most. This one has 4001."]);
   button(host, "Add comment").click();
   assert.equal(saved(host).length, 0);
-  type(field, "\u{1F600}".repeat(600));
+  type(field, "\u{1F600}".repeat(4000));
   assert.deepEqual(alerts(host), []);
   press(field, "Escape");
-  memory.set(key, JSON.stringify({ [commit]: Array.from({ length: 20 }, (_, i) => other(100 + i, `n${i}`)) }));
+  memory.set(key, JSON.stringify({ [commit]: Array.from({ length: 50 }, (_, i) => other(100 + i, `n${i}`)) }));
   press(lineNamed(host, "Comment on line 2"), "Enter");
   type(fields(host)[0]!, "one too many");
   button(host, "Add comment").click();
-  assert.deepEqual(alerts(host), ["One send takes 20 comments at most."]);
-  assert.equal(stored().filter((c: { text: string }) => c.text !== "").length, 20);
+  assert.deepEqual(alerts(host), ["One send takes 50 comments at most."]);
+  assert.equal(stored().filter((c: { text: string }) => c.text !== "").length, 50);
   stop();
 });
 

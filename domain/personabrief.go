@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-const maxPersonaBriefRunes = 4000
+const maxPersonaBriefRunes = 20000
 
 type PersonaBrief struct{ text string }
 

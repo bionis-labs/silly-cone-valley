@@ -34,8 +34,8 @@ export type Ask = {
 export type AskList = { asOfSeq: number; open: Ask[]; recent: Ask[] };
 export type AskCard = { id: string; kind: AskKind; title: string; state: AskState; to: string; from: string };
 
-export const OTHER_LIMIT = 4000;
-export const NOTE_LIMIT = 4000;
+export const OTHER_LIMIT = 10000;
+export const NOTE_LIMIT = 10000;
 const LINE_LIMIT = 60;
 const OUTCOME_LIMIT = 80;
 

@@ -51,7 +51,7 @@ func ParseModel(s string) (Model, error) {
 
 func (m Model) String() string { return m.value }
 
-const maxPromptRunes = 20000
+const maxPromptRunes = 200000
 
 type Prompt struct{ text string }
 

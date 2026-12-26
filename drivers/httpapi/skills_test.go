@@ -528,17 +528,13 @@ func TestSkills_TheHelloNamesTheCommandsAndTheSnapshot(t *testing.T) {
 	require.Subset(t, got, []string{"skill.preview", "skill.install", "skill.remove", "persona.set_skill", "snapshot.skills"})
 }
 
-func TestSkills_ASkillOfFiftyKilobytesOfLinesPassesTheCommandBodyCapThatOtherCommandsKeep(t *testing.T) {
+func TestSkills_ASkillOfFiftyKilobytesOfLinesIsInstalledFromItsText(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	text := skillText("big-skill", "d", strings.Repeat("a\n", 24000))
-	require.Greater(t, len(quote(text)), 64<<10, "the escaped text is over the 64 KB a command may carry")
 
 	review := h.previewText(t, "big-1", text)
 	require.Equal(t, "big-skill", review.Skill.ID)
 	hash := review.Skill.Hash
 	require.Equal(t, http.StatusOK, h.command(t, "big-2", skillCommand("skill.install", map[string]any{"source": "text", "value": text, "hash": hash})).StatusCode)
-
-	tooBig := h.command(t, "big-3", skillCommand("skill.remove", map[string]any{"skill_id": strings.Repeat("x", 70<<10)}))
-	require.Equal(t, "invalid", h.code(t, tooBig, http.StatusBadRequest))
 }

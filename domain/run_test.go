@@ -315,7 +315,7 @@ func TestRun_ANoteHasALimit(t *testing.T) {
 	r, _, err := runIn(t, domain.RunStateLive).OpenApproval(request("a"), at)
 	require.NoError(t, err)
 
-	_, _, err = r.DecideApproval(r.OpenApprovals()[0].ID(), domain.ApprovalDenied, strings.Repeat("é", 501), at)
+	_, _, err = r.DecideApproval(r.OpenApprovals()[0].ID(), domain.ApprovalDenied, strings.Repeat("é", 10001), at)
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
 }
@@ -443,13 +443,13 @@ func TestRun_TheApprovalInputCannotBeChangedFromOutside(t *testing.T) {
 func TestRun_FactsThatChangeNothingStillCarryTheRunAndClipLongText(t *testing.T) {
 	r := runIn(t, domain.RunStateLive)
 
-	said := r.Said(domain.RoleAssistant, strings.Repeat("a", 200000), at)
+	said := r.Said(domain.RoleAssistant, strings.Repeat("a", 400000), at)
 	whole := r.Said(domain.RoleAssistant, strings.Repeat("a", 5000), at)
 	requested := r.ToolWasRequested("toolu_1", "Bash", []byte(`{"command":"ls"}`), domain.PolicyDecision{Verdict: domain.VerdictAllow, Tier: domain.TierT0}, at)
 	unknown := r.RuntimeSaidSomethingUnknown([]byte(strings.Repeat("z", 5000)), at)
 
 	require.Equal(t, r.ID(), said.RunID)
-	require.LessOrEqual(t, len(said.Text), 128<<10+len("…"))
+	require.LessOrEqual(t, len(said.Text), 256<<10+len("…"))
 	require.Len(t, whole.Text, 5000, "a long answer is kept whole, not cut at a few thousand characters")
 	require.Equal(t, domain.VerdictAllow, requested.Verdict)
 	require.Len(t, requested.InputHash, 64)
@@ -487,7 +487,7 @@ func TestParseRunValueObjects(t *testing.T) {
 		_, err := domain.ParseModel(bad)
 		require.ErrorIs(t, err, domain.ErrInvalid, bad)
 	}
-	for _, bad := range []string{"", "   ", strings.Repeat("é", 20001), "nul\x00byte"} {
+	for _, bad := range []string{"", "   ", strings.Repeat("é", 200001), "nul\x00byte"} {
 		_, err := domain.ParsePrompt(bad)
 		require.ErrorIs(t, err, domain.ErrInvalid, bad)
 	}

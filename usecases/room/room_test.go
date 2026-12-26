@@ -510,7 +510,7 @@ func TestOpen_RefusesWhatNoRoomCanBeMadeOf(t *testing.T) {
 	require.ErrorIs(t, open("Topic", partyA, hostID), domain.ErrInvalid, "the host moderates and cannot be a party")
 	require.ErrorIs(t, open("Topic", partyA, "nobody"), domain.ErrNotFound)
 	require.ErrorIs(t, open("", partyA, partyB), domain.ErrInvalid)
-	require.ErrorIs(t, open(strings.Repeat("x", 201), partyA, partyB), domain.ErrInvalid)
+	require.ErrorIs(t, open(strings.Repeat("x", 501), partyA, partyB), domain.ErrInvalid)
 	require.ErrorIs(t, open("Topic", partyA, "Bad Id"), domain.ErrInvalid)
 	require.Empty(t, r.runs.runs())
 }

@@ -35,7 +35,7 @@ test("the editor loads the saved brief into a labelled text box and shows the co
   assert.equal(root.find("label")[0].textContent, "Brief");
   assert.equal(part(root, "profile-brief-text").value, "héllo");
   assert.equal(part(root, "profile-brief-text").disabled, false);
-  assert.equal(part(root, "profile-brief-count").textContent, "5 of 4,000 characters");
+  assert.equal(part(root, "profile-brief-count").textContent, "5 of 20,000 characters");
   assert.equal(part(root, "profile-brief-text").getAttribute("aria-describedby"), "profile-brief-count");
   assert.equal(part(root, "profile-brief-status").getAttribute("role"), "status");
   assert.equal(part(root, "profile-brief-status").textContent, "Saved.");
@@ -48,7 +48,7 @@ test("Save brief is off until the text changes, and the count follows every keys
   type(root, "old, then more");
 
   assert.equal(part(root, "profile-brief-save").disabled, false);
-  assert.equal(part(root, "profile-brief-count").textContent, "14 of 4,000 characters");
+  assert.equal(part(root, "profile-brief-count").textContent, "14 of 20,000 characters");
   type(root, "old");
   assert.equal(part(root, "profile-brief-save").disabled, true);
 });
@@ -83,15 +83,15 @@ test("clearing the brief is a change and is announced as a clear", async () => {
 test("a brief over the limit shows the problem in an alert, marks the box and cannot be saved", async () => {
   const { root } = await open("old");
 
-  type(root, "x".repeat(4001));
+  type(root, "x".repeat(20001));
 
-  assert.equal(part(root, "profile-brief-count").textContent, "4,001 of 4,000 characters");
+  assert.equal(part(root, "profile-brief-count").textContent, "20,001 of 20,000 characters");
   assert.equal(part(root, "profile-brief-problem").getAttribute("role"), "alert");
   assert.equal(part(root, "profile-brief-problem").hidden, false);
-  assert.equal(part(root, "profile-brief-problem").textContent, "The brief is 4,001 characters. The limit is 4,000.");
+  assert.equal(part(root, "profile-brief-problem").textContent, "The brief is 20,001 characters. The limit is 20,000.");
   assert.equal(part(root, "profile-brief-text").getAttribute("aria-invalid"), "true");
   assert.equal(part(root, "profile-brief-save").disabled, true);
-  type(root, "x".repeat(4000));
+  type(root, "x".repeat(20000));
   assert.equal(part(root, "profile-brief-problem").hidden, true);
   assert.equal(part(root, "profile-brief-text").getAttribute("aria-invalid"), null);
   assert.equal(part(root, "profile-brief-save").disabled, false);

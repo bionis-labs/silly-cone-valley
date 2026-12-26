@@ -110,8 +110,8 @@ test("every question needs an answer, an option or the owner's own words", () =>
   assert.deepEqual(checkAnswer(ask, { items: [{ picked: [], other: true, otherText: "  " }], note: "" }), { problem: "Write your own answer to “What should the cache package be called?”, or choose an option.", item: 0 });
   assert.deepEqual(checkAnswer(ask, { items: [{ picked: ["cache"], other: true, otherText: "kv" }], note: " thanks " }), { payload: { ask_id: "ask-name", answers: [{ picked: [], other: "kv" }], note: "thanks" } });
   assert.deepEqual(checkAnswer(ask, { items: [{ picked: ["ghost"], other: false, otherText: "" }], note: "" }), { problem: "Choose an answer to “What should the cache package be called?”, or write your own.", item: 0 });
-  const long = "é".repeat(4001);
-  assert.deepEqual(checkAnswer(ask, { items: [{ picked: [], other: true, otherText: long }], note: "" }), { problem: "Your answer to “What should the cache package be called?” is over 4000 characters.", item: 0 });
+  const long = "é".repeat(10001);
+  assert.deepEqual(checkAnswer(ask, { items: [{ picked: [], other: true, otherText: long }], note: "" }), { problem: "Your answer to “What should the cache package be called?” is over 10000 characters.", item: 0 });
   assert.ok("payload" in checkAnswer(ask, { items: [{ picked: [], other: true, otherText: long.slice(1) }], note: "" }));
 });
 

@@ -13,7 +13,7 @@ import (
 
 const (
 	MaxListedIssues    = 100
-	maxIssueBodyRunes  = 8000
+	maxIssueBodyRunes  = 48000
 	maxIssueTitleRunes = 300
 	maxIssueLabelRunes = 60
 )

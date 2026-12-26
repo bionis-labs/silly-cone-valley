@@ -14,12 +14,12 @@ import (
 
 const (
 	maxTitleRunes     = 120
-	maxObjectiveRunes = 4000
-	maxLineRunes      = 500
-	maxCriteria       = 20
-	maxConstraints    = 20
-	maxScopePaths     = 50
-	maxBlockRunes     = 1000
+	maxObjectiveRunes = 50000
+	maxLineRunes      = 2000
+	maxCriteria       = 50
+	maxConstraints    = 50
+	maxScopePaths     = 200
+	maxBlockRunes     = 4000
 	maxURLLength      = 500
 )
 
@@ -737,7 +737,7 @@ func checkConflictPaths(paths []string) error {
 	}
 	for _, path := range paths {
 		if path == "" || utf8.RuneCountInString(path) > maxLineRunes || strings.ContainsRune(path, 0) {
-			return invalid("conflicts", "each path is 1 to 500 characters")
+			return invalid("conflicts", "each path is 1 to 2000 characters")
 		}
 	}
 	return nil

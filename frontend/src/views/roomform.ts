@@ -13,7 +13,7 @@ export function createRoomForm(store: Store, options: RoomFormOptions): RoomForm
   let sending = false;
   const first = h("select", { id: "room-first" });
   const second = h("select", { id: "room-second" });
-  const topic = h("input", { id: "room-topic", maxlength: 200, autocomplete: "off", placeholder: "For example: who owns the rate limiter" });
+  const topic = h("input", { id: "room-topic", maxlength: 500, autocomplete: "off", placeholder: "For example: who owns the rate limiter" });
   const problem = h("p", { class: "field-error", role: "alert", hidden: true });
   const submit = h("button", { type: "submit", class: "primary", id: "room-open" }, "Open the war room");
   const cancel = h("button", { type: "button", class: "quiet", id: "room-cancel" }, "Cancel");

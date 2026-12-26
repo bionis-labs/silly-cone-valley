@@ -11,7 +11,7 @@ const (
 
 const (
 	maxMessageText    = 4096
-	maxRunMessageText = 128 << 10
+	maxRunMessageText = 256 << 10
 )
 
 type RunScope struct{ RunID RunID }

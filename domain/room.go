@@ -10,15 +10,15 @@ import (
 )
 
 const (
-	maxRoomTopicRunes  = 200
+	maxRoomTopicRunes  = 500
 	maxRoomFactsQuoted = 2800
 	maxRoomTextRunes   = 2000
 	maxRoomEndingRunes = 500
 	maxRoomRecordRunes = 200
 	maxRoomRefRunes    = 200
 
-	maxRoomPostRunes  = 2500
-	maxRoomPostsRunes = 5000
+	maxRoomPostRunes  = 20000
+	maxRoomPostsRunes = 60000
 	roomRunesPerWord  = 11
 )
 
@@ -39,7 +39,7 @@ func ParseRoomTopic(s string) (RoomTopic, error) {
 	case s == "":
 		return RoomTopic{}, invalid("topic", "is empty")
 	case utf8.RuneCountInString(s) > maxRoomTopicRunes:
-		return RoomTopic{}, invalid("topic", "is longer than 200 characters")
+		return RoomTopic{}, invalid("topic", "is longer than 500 characters")
 	case strings.ContainsFunc(s, func(r rune) bool { return !strconv.IsPrint(r) }):
 		return RoomTopic{}, invalid("topic", "is one line of printable characters")
 	}

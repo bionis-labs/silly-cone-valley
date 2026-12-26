@@ -6,8 +6,8 @@ export type DraftComment = LineAnchor & { text: string; typing?: string };
 export type DraftsByCommit = Record<string, DraftComment[]>;
 export type CommentRoute = "task" | "goal" | "pull_request";
 
-export const maxCommentLength = 600;
-export const maxComments = 20;
+export const maxCommentLength = 4000;
+export const maxComments = 50;
 const quoteLength = 200;
 
 export const quoteOf = (line: string): string => [...line.replace(/\r$/, "")].slice(0, quoteLength).join("");

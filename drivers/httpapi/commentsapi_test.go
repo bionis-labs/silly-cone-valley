@@ -68,7 +68,7 @@ func TestTaskComment_AVerifiedTaskGoesBackToItsBuilderOnce(t *testing.T) {
 	}{
 		"older commit": {commentOn(created.ID, baseCommit, 1), "conflict", "older commit", http.StatusConflict},
 		"no such line": {commentOn(created.ID, commentedCommit, 9), "conflict", `"internal/limit.go" line 9 is not in the changes`, http.StatusConflict},
-		"no comments":  {fmt.Sprintf(`{"task_id":%q,"commit":%q,"comments":[]}`, created.ID, commentedCommit), "invalid", "send 1 to 20", http.StatusBadRequest},
+		"no comments":  {fmt.Sprintf(`{"task_id":%q,"commit":%q,"comments":[]}`, created.ID, commentedCommit), "invalid", "send 1 to 50", http.StatusBadRequest},
 	} {
 		resp := h.send(t, "task.comment", c.params)
 		require.Equal(t, c.status, resp.StatusCode, name)

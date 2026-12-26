@@ -597,7 +597,7 @@ test("a persona the owner added and a pack persona both have a Brief section wit
   assert.ok(brief, "the Brief section exists");
   assert.equal(brief.find("h3")[0].textContent, "Brief");
   assert.equal((mine.host.byId("profile-brief-text") as unknown as { value: string }).value, "Plain words.");
-  assert.equal(mine.host.byId("profile-brief-count")!.textContent, "12 of 4,000 characters");
+  assert.equal(mine.host.byId("profile-brief-count")!.textContent, "12 of 20,000 characters");
   const order = mine.host.find("section").filter((node) => node.getAttribute("aria-labelledby") !== null).map((node) => node.getAttribute("aria-labelledby"));
   assert.deepEqual(order, ["profile-identity", "profile-lookdesk", "profile-settings", "profile-memory"]);
   mine.stop();

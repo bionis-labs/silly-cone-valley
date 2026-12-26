@@ -312,7 +312,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     if (current === "none" && !open) body.push(h("p", { class: "row-meta" }, "No reviewer read this task."));
     if (open) {
       const select = reviewSelect("task-review-level", level);
-      const reason = h("input", { id: "task-review-reason", name: "reason", autocomplete: "off", maxlength: 200, value: draftReason });
+      const reason = h("input", { id: "task-review-reason", name: "reason", autocomplete: "off", maxlength: 1000, value: draftReason });
       const save = h("button", { type: "submit", class: "primary" }, "Save review");
       save.disabled = actions.state.busy || level === current;
       select.disabled = actions.state.busy;

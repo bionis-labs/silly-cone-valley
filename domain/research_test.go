@@ -452,13 +452,13 @@ func TestParseResearchReport_ChecklistRules(t *testing.T) {
 	}
 	runReportCases(t, []reportCase{
 		{"no checklist", func(in *domain.ResearchInput) { in.Checklist = nil }, nil, false, nil},
-		{"20 entries", func(in *domain.ResearchInput) { in.Checklist = entries(20) }, nil, false, nil},
-		{"21 entries", func(in *domain.ResearchInput) { in.Checklist = entries(21) }, nil, false, []string{
-			"checklist: has 21 entries and at most 20 are allowed",
-			`checklist entry 21 criterion: must be a1 to a20, got "a21"`,
+		{"50 entries", func(in *domain.ResearchInput) { in.Checklist = entries(50) }, nil, false, nil},
+		{"51 entries", func(in *domain.ResearchInput) { in.Checklist = entries(51) }, nil, false, []string{
+			"checklist: has 51 entries and at most 50 are allowed",
+			`checklist entry 51 criterion: must be a1 to a50, got "a51"`,
 		}},
-		{"an id of another shape", func(in *domain.ResearchInput) { in.Checklist[0].Criterion = "criterion 1" }, nil, false, []string{`checklist entry 1 criterion: must be a1 to a20, got "criterion 1"`}},
-		{"an id with a leading zero", func(in *domain.ResearchInput) { in.Checklist[0].Criterion = "a01" }, nil, false, []string{`checklist entry 1 criterion: must be a1 to a20, got "a01"`}},
+		{"an id of another shape", func(in *domain.ResearchInput) { in.Checklist[0].Criterion = "criterion 1" }, nil, false, []string{`checklist entry 1 criterion: must be a1 to a50, got "criterion 1"`}},
+		{"an id with a leading zero", func(in *domain.ResearchInput) { in.Checklist[0].Criterion = "a01" }, nil, false, []string{`checklist entry 1 criterion: must be a1 to a50, got "a01"`}},
 		{"a duplicate id", func(in *domain.ResearchInput) { in.Checklist = append(in.Checklist, in.Checklist[0]) }, nil, false, []string{`checklist entry "a1" criterion: is listed twice`}},
 		{"empty evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = "  " }, nil, false, []string{`checklist entry "a1" evidence: must be 1 to 500 characters`}},
 		{"500 characters of evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = strings.Repeat("e", 500) }, nil, false, nil},
