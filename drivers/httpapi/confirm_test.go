@@ -370,26 +370,10 @@ func TestConfirm_ACommandThatPanicsAfterAllowDoesNotLeaveTheCardRunningForever(t
 	require.NotEqual(t, parked.ID, again.ID)
 }
 
-func TestConfirm_ARequestTooLongToShowIsRefusedBeforeAnythingWaits(t *testing.T) {
+func TestConfirm_ALongRequestIsShownWhole(t *testing.T) {
 	r := startConfirming(t)
 	r.addCeleste(t)
-	long := "git push origin main && echo " + strings.Repeat("x", 20_000)
-	card := r.seedCard(t, 1, "celeste", domain.CauseRuntimeAsk, "Bash", fmt.Sprintf(`{"command":%q}`, long))
-
-	resp := r.command(t, "long-1", cardDecision(card, "allow"))
-
-	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
-	message := decode[failure](t, resp).Error.Message
-	require.Contains(t, message, "This request is too long to confirm here (")
-	require.Contains(t, message, "at most 20 000). Nothing was done.")
-	require.Empty(t, r.confirmations(t).Open)
-	require.Zero(t, r.eventsNamed(t, "confirmation.requested"))
-}
-
-func TestConfirm_ALongRequestUnderTheLimitIsShownWhole(t *testing.T) {
-	r := startConfirming(t)
-	r.addCeleste(t)
-	long := strings.Repeat("echo ok; ", 400) + "npm publish"
+	long := strings.Repeat("echo ok; ", 20_000) + "npm publish"
 	card := r.seedCard(t, 1, "celeste", domain.CauseRuntimeAsk, "Bash", fmt.Sprintf(`{"command":%q}`, long))
 
 	parked := r.park(t, "long-1", cardDecision(card, "allow"))

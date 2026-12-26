@@ -131,19 +131,6 @@ func TestHeld_ASecondKeyMergedIntoAnOpenCardGetsItsRecordedResultOnceItRanAndNot
 	require.Equal(t, int64(1), r.runs.Load())
 }
 
-func TestPark_ATextOverTheLimitIsRefusedAndNothingIsKept(t *testing.T) {
-	r := newRig(t)
-	req := request("k1", "g1")
-	req.Text = string(make([]rune, domain.MaxConfirmationRunes+1))
-
-	_, err := r.svc.Park(t.Context(), req)
-
-	require.ErrorIs(t, err, domain.ErrInvalid)
-	list, err := r.svc.List(t.Context())
-	require.NoError(t, err)
-	require.Empty(t, list.Open)
-}
-
 func TestDecide_AllowRunsTheRequestOnceAndASecondAllowReturnsTheSameResult(t *testing.T) {
 	r := newRig(t)
 	c := r.park(t, request("k1", "g1"))

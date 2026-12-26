@@ -189,7 +189,7 @@ func TestConfirmWalk_ANewRepositoryRootIsAddedAtOnceWithNoConfirmation(t *testin
 	require.Empty(t, a.openIDs(), "no confirmation waits for it")
 }
 
-func TestConfirmWalk_AnAgentsPushCardTurnsIntoAConfirmationAndATooLongOneIsRefusedWhole(t *testing.T) {
+func TestConfirmWalk_AnAgentsPushCardTurnsIntoAConfirmationAndALongOneIsShownWhole(t *testing.T) {
 	t.Parallel()
 	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=autoapprove")
 	a := serveAPI(t, w)
@@ -226,15 +226,9 @@ func TestConfirmWalk_AnAgentsPushCardTurnsIntoAConfirmationAndATooLongOneIsRefus
 	repliesOf("dinesh", "ran Bash")
 
 	a.ok("thread.send", `{"persona_id":"gilfoyle","text":"fake:pushlong"}`)
-	long := cardOf("gilfoyle")
-	status, body := a.raw("approval.decide", fmt.Sprintf(`{"approval_id":%q,"decision":"allow","note":""}`, long))
+	long := a.park("approval.decide", fmt.Sprintf(`{"approval_id":%q,"decision":"allow","note":""}`, cardOf("gilfoyle")))
 
-	require.Equal(t, http.StatusBadRequest, status, "%s", body)
-	require.Contains(t, string(body), "This request is too long to confirm here (")
-	require.Contains(t, string(body), "at most 20")
-	for _, open := range a.openIDs() {
-		require.NotEqual(t, long, open)
-	}
-	a.ok("approval.decide", fmt.Sprintf(`{"approval_id":%q,"decision":"deny","note":"too long to read"}`, long))
-	repliesOf("gilfoyle", "the owner said no")
+	require.Contains(t, long.Text, "git push origin main && echo "+strings.Repeat("x", 20_001))
+	a.decideConfirmation(long.ID, "allow")
+	repliesOf("gilfoyle", "ran Bash")
 }

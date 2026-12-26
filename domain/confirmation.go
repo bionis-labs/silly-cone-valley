@@ -4,9 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"strconv"
 	"time"
-	"unicode/utf8"
 )
 
 type ArgsDigest [sha256.Size]byte
@@ -98,21 +96,6 @@ type Confirmation struct {
 	FinishedAt  time.Time
 }
 
-func groupedDigits(n int) string {
-	s := strconv.Itoa(n)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + " " + s[i:]
-	}
-	return s
-}
-
-func CheckConfirmationText(text string) error {
-	if n := utf8.RuneCountInString(text); n > MaxConfirmationRunes {
-		return invalid("request", fmt.Sprintf("This request is too long to confirm here (%s characters; at most %s). Nothing was done.", groupedDigits(n), groupedDigits(MaxConfirmationRunes)))
-	}
-	return nil
-}
-
 func RequestConfirmation(id ConfirmationID, req ConfirmationRequest, at time.Time) (Confirmation, []Event, error) {
 	if _, err := ParseConfirmationID(id.String()); err != nil {
 		return Confirmation{}, nil, err
@@ -122,9 +105,6 @@ func RequestConfirmation(id ConfirmationID, req ConfirmationRequest, at time.Tim
 	}
 	if req.Key == "" {
 		return Confirmation{}, nil, invalid("key", "a confirmation needs the request's idempotency key")
-	}
-	if err := CheckConfirmationText(req.Text); err != nil {
-		return Confirmation{}, nil, err
 	}
 	c := Confirmation{
 		ID: id, Key: req.Key, Command: req.Command, Payload: req.Payload, Digest: req.Digest, Text: req.Text,

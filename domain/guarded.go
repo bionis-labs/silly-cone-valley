@@ -58,8 +58,6 @@ func IsGuarded(command string) bool {
 	return slices.ContainsFunc(guardedCommands, func(g GuardedCommand) bool { return g.Name == command })
 }
 
-const MaxConfirmationRunes = 20_000
-
 type ConfirmFacts struct {
 	Persona string
 	Project string

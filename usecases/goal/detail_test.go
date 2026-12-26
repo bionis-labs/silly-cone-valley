@@ -231,6 +231,23 @@ func TestDetail_TheShipCardKeepsTheGatesOfEveryRootOfATask(t *testing.T) {
 	require.ElementsMatch(t, []string{"api guard", "web guard"}, where(first.Own))
 }
 
+func TestDetail_TheShipCardNamesEveryRepositoryAnyTaskChangedEvenOnesTheLastTaskNeverHad(t *testing.T) {
+	r := newRig(t)
+	approved := r.runningGoal(t)
+	r.readyToShip(t, approved)
+	roots := []domain.RootSubject{{Root: "api", Subject: subjectOf(40)}, {Root: "web", Subject: subjectOf(41)}}
+	r.setTask(t, approved.Tasks[0].Task, func(s *domain.TaskSnapshot) {
+		s.Pin = domain.NewPin([]domain.RootCommit{{Root: "api", Commit: hash(1)}, {Root: "web", Commit: hash(2)}})
+		s.Delivery, _ = domain.NewDelivery(roots)
+	})
+
+	detail, err := r.svc.Detail(t.Context(), approved.ID)
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"api", "web", "repo"}, detail.Ship.Roots)
+	require.Equal(t, detail.Ship.Roots, detail.Goal.ShipRoots)
+}
+
 func TestDetail_TheDiffOfTheShipCardIsCappedAndAFailureToReadItIsAProblemOnTheCardNotAFailedPage(t *testing.T) {
 	r := newRig(t)
 	approved := r.runningGoal(t)

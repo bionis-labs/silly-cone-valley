@@ -26,16 +26,6 @@ func TestRequestConfirmation_ParksAnOpenCardWithItsEvent(t *testing.T) {
 	require.Equal(t, []domain.Event{domain.ConfirmationRequested{ConfirmationID: confirmationID, Command: "goal.ship", Payload: `{"goal_id":"g1"}`, ArgsDigest: c.Digest, Text: "Push it.", At: asked}}, events)
 }
 
-func TestRequestConfirmation_AcceptsTwentyThousandCharactersAndRefusesOneMoreWithoutClipping(t *testing.T) {
-	_, _, err := domain.RequestConfirmation(confirmationID, shipRequest(strings.Repeat("é", domain.MaxConfirmationRunes)), asked)
-	require.NoError(t, err)
-
-	_, _, err = domain.RequestConfirmation(confirmationID, shipRequest(strings.Repeat("é", 31_204)), asked)
-
-	require.ErrorIs(t, err, domain.ErrInvalid)
-	require.ErrorContains(t, err, "This request is too long to confirm here (31 204 characters; at most 20 000). Nothing was done.")
-}
-
 func TestRequestConfirmation_OnlyAGuardedCommandWithAKeyParks(t *testing.T) {
 	req := shipRequest("x")
 	req.Command = "persona.rename"

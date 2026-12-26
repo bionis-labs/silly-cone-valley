@@ -153,21 +153,23 @@ func folderRoots(g domain.Goal, tasks map[domain.TaskID]domain.Task) []string {
 
 func changedRoots(g domain.Goal, tasks map[domain.TaskID]domain.Task, inFolder bool) []string {
 	changed := map[domain.RootID]bool{}
-	var order []domain.RootSubject
+	var order []domain.RootID
 	for _, id := range g.Tasks() {
 		t, found := tasks[id]
 		if !found || t.State() != domain.TaskStateDone || !t.Kind().InRepository() {
 			continue
 		}
-		order = t.Delivery().Roots()
-		for _, d := range order {
+		for _, d := range t.Delivery().Roots() {
+			if _, seen := changed[d.Root]; !seen {
+				order = append(order, d.Root)
+			}
 			changed[d.Root] = changed[d.Root] || d.Changed() && d.InFolder() == inFolder
 		}
 	}
 	var roots []string
-	for _, d := range order {
-		if changed[d.Root] {
-			roots = append(roots, d.Root.String())
+	for _, id := range order {
+		if changed[id] {
+			roots = append(roots, id.String())
 		}
 	}
 	return roots
