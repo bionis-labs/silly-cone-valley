@@ -76,6 +76,14 @@ test("the phone styles keep touch targets, the safe area and one spacing mechani
   assert.doesNotMatch(phone, /style=/);
 });
 
+test("the tab bar is drawn over everything that scrolls under it", () => {
+  const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
+  const layer = (rule: RegExp) => Number(css.match(rule)?.[1]);
+  const tabs = layer(/\n\.mobile-tabs \{[^}]*z-index: (\d+)/);
+  assert.ok(tabs > layer(/\.ask-option > \.ask-other-text \{[^}]*z-index: (\d+)/), "the Other box of a question");
+  assert.ok(tabs > layer(/\n\.lc-bar \{[^}]*z-index: (\d+)/), "the bar of a line comment");
+});
+
 test("the notice is a row of its own that takes no room while closed and pushes the screen down while open", () => {
   const css = readFileSync(new URL("../public/style.css", import.meta.url), "utf8");
   assert.match(css, /\.mobile-notice \{[^}]*grid-template-rows: 0fr[^}]*margin-block-end: -1rem/);
