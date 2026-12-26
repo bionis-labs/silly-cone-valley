@@ -64,6 +64,14 @@ type Decision struct {
 	At    time.Time
 }
 
+type Reading struct {
+	domain.TextPage
+	Kind    Kind
+	By      string
+	Project string
+	Status  domain.RecordStatus
+}
+
 type Service struct {
 	records Records
 	chats   Chats
@@ -100,13 +108,23 @@ func (s *Service) Search(ctx context.Context, host domain.PersonaID, q Query) (F
 }
 
 func scopeOf(q Query) (types []domain.RecordType, chat bool, err error) {
+	inProject := q.Project != ""
 	switch q.Kind {
 	case "":
-		return domain.HistoryRecordTypes(), q.Project == "", nil
-	case KindDecision, KindStandup, KindNote:
+		if inProject {
+			return []domain.RecordType{domain.RecordDecision}, false, nil
+		}
+		return domain.HistoryRecordTypes(), true, nil
+	case KindDecision:
+		return []domain.RecordType{domain.RecordDecision}, false, nil
+	case KindStandup, KindNote, KindChat:
+		if inProject {
+			return nil, false, &domain.ValidationError{Field: "project", Reason: "must be left out: only decisions belong to a project"}
+		}
+		if q.Kind == KindChat {
+			return nil, true, nil
+		}
 		return []domain.RecordType{domain.RecordType(q.Kind)}, false, nil
-	case KindChat:
-		return nil, q.Project == "", nil
 	}
 	return nil, false, &domain.ValidationError{Field: "kind", Reason: "must be decision, standup, note or chat"}
 }
@@ -156,45 +174,55 @@ func (s *Service) searchChat(ctx context.Context, host domain.PersonaID, text st
 	return found, nil
 }
 
-func (s *Service) Read(ctx context.Context, host domain.PersonaID, id string, offset int) (domain.TextPage, error) {
+func (s *Service) Read(ctx context.Context, host domain.PersonaID, id string, offset int) (Reading, error) {
 	if seq, ok := strings.CutPrefix(id, chatPrefix); ok {
 		return s.readChat(ctx, host, seq, offset)
 	}
 	recordID, err := domain.ParseRecordID(id)
 	if err != nil {
-		return domain.TextPage{}, fmt.Errorf("%w: record %q", domain.ErrNotFound, id)
+		return Reading{}, fmt.Errorf("%w: record %q", domain.ErrNotFound, id)
 	}
 	content, err := s.records.Body(ctx, recordID.String())
 	if errors.Is(err, domain.ErrNotFound) {
 		if _, unread := s.records.Scan(ctx, nil, func(records.Entry, string) bool { return false }); unread != nil {
-			return domain.TextPage{}, unread
+			return Reading{}, unread
 		}
 	}
 	if err != nil {
-		return domain.TextPage{}, err
+		return Reading{}, err
 	}
 	if !slices.Contains(domain.HistoryRecordTypes(), content.Type) {
-		return domain.TextPage{}, domain.NotFound("record", recordID)
+		return Reading{}, domain.NotFound("record", recordID)
 	}
-	return domain.PageOfRecord(content.Body, offset)
+	page, err := domain.PageOfRecord(content.Body, offset)
+	return Reading{TextPage: page, Kind: Kind(content.Type), By: content.Author, Project: content.Project, Status: content.Status}, err
 }
 
 var lineBreaks = strings.NewReplacer("\r\n", "\n  ", "\n", "\n  ", "\r", "\n  ", "\v", "\n  ", "\f", "\n  ", "\u0085", "\n  ", "\u2028", "\n  ", "\u2029", "\n  ")
 
-func (s *Service) readChat(ctx context.Context, host domain.PersonaID, rawSeq string, offset int) (domain.TextPage, error) {
+func (s *Service) readChat(ctx context.Context, host domain.PersonaID, rawSeq string, offset int) (Reading, error) {
 	seq, err := strconv.ParseUint(rawSeq, 10, 64)
 	if err != nil {
-		return domain.TextPage{}, fmt.Errorf("%w: message %q", domain.ErrNotFound, rawSeq)
+		return Reading{}, fmt.Errorf("%w: message %q", domain.ErrNotFound, rawSeq)
 	}
 	lines, err := chatsearch.New(s.chats).Around(ctx, host, seq, aroundEach)
 	if err != nil {
-		return domain.TextPage{}, err
+		return Reading{}, err
 	}
-	said := make([]string, len(lines))
-	for i, l := range lines {
-		said[i] = speaker(l.Owner, l.Engine()) + ": " + domain.LocalStamp(l.At, time.Local) + " " + lineBreaks.Replace(l.Text)
+	asked := slices.IndexFunc(lines, func(l chatsearch.Line) bool { return l.Seq == seq })
+	said := make([]string, 0, len(lines))
+	add := func(mark string, l chatsearch.Line) {
+		said = append(said, mark+" "+speaker(l.Owner, l.Engine())+": "+domain.LocalStamp(l.At, time.Local)+" "+lineBreaks.Replace(l.Text))
 	}
-	return domain.PageOfRecord(strings.Join(said, "\n\n"), offset)
+	add("[the message asked for]", lines[asked])
+	for _, l := range lines[:asked] {
+		add("[before it]", l)
+	}
+	for _, l := range lines[asked+1:] {
+		add("[after it]", l)
+	}
+	page, err := domain.PageOfRecord(strings.Join(said, "\n\n"), offset)
+	return Reading{TextPage: page, Kind: KindChat}, err
 }
 
 func (s *Service) Decisions(ctx context.Context, project domain.ProjectID, limit int) ([]Decision, error) {

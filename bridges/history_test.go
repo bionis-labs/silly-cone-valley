@@ -105,11 +105,14 @@ func TestHostSearchesPastDecisions(t *testing.T) {
 		return !failed && strings.Contains(text, "kind: decision")
 	}, 30*time.Second, 50*time.Millisecond, "the approved plan never shows up in the search")
 
+	require.Contains(t, found, "\nby: erlich\nproject: Demo\n")
+	require.True(t, strings.HasSuffix(found, "\nOnly that project's decisions were searched. Search without a project for notes, standups and your chat."), found)
 	_, rest, ok := strings.Cut(found, "\nid: ")
 	require.True(t, ok, found)
 	id, _, _ := strings.Cut(rest, "\n")
 	read, failed := host("history_read", `{"id":"`+id+`"}`)
 	require.False(t, failed, read)
+	require.Contains(t, read, " BEGIN =====\nby: erlich\nproject: Demo\n\n")
 	require.Contains(t, read, "Charge one flat price, never per seat")
 	require.True(t, strings.HasSuffix(read, "\nnext: none"), read)
 

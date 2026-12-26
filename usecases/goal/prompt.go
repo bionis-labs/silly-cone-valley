@@ -220,7 +220,7 @@ func planRules(tool string, repliable bool) string {
 	b.WriteString("- Keep tasks independent only when they really do not need each other, so personas can work in parallel. When work is small or tightly connected, make it one task: a goal that touches one area is usually one or two tasks, not five.\n")
 	b.WriteString("- constraints and scope are optional: scope lists the path patterns a task may touch, only when you are sure of them.\n")
 	b.WriteString("- Do not plan work the goal did not ask for: no refactors, extras or cleanups on the side.\n")
-	fmt.Fprintf(&b, "- Before you plan or ask the owner something, search what was already settled with %shistory_search, and open what matters with %shistory_read. Do not ask about something a decision already answers.\n", domain.GatewayToolPrefix, domain.GatewayToolPrefix)
+	fmt.Fprintf(&b, "- Before you plan or ask the owner something, search what was already settled with %shistory_search, first with this project's name as project and then without one, and open what matters with %shistory_read. Do not ask about something a decision already answers. A decision of another project does not settle this one.\n", domain.GatewayToolPrefix, domain.GatewayToolPrefix)
 	b.WriteString("- When the plan follows an earlier decision, name its id in the rationale.\n")
 	b.WriteString("- The owner's latest word wins: when this goal or an answer goes against an older decision, follow the newer one and say so in the rationale.\n")
 	if repliable {

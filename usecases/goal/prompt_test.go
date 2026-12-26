@@ -524,7 +524,7 @@ func TestHostPromptRules(t *testing.T) {
 			prompt := goal.BuildHostPrompt(newGoal(t, "do it"), "Demo", nil, goal.RepoSummary{}, nil, nil, nil, past...)
 
 			for _, want := range []string{
-				"\n- Before you plan or ask the owner something, search what was already settled with mcp__scv__history_search, and open what matters with mcp__scv__history_read. Do not ask about something a decision already answers.\n",
+				"\n- Before you plan or ask the owner something, search what was already settled with mcp__scv__history_search, first with this project's name as project and then without one, and open what matters with mcp__scv__history_read. Do not ask about something a decision already answers. A decision of another project does not settle this one.\n",
 				"\n- When the plan follows an earlier decision, name its id in the rationale.\n",
 				"\n- The owner's latest word wins: when this goal or an answer goes against an older decision, follow the newer one and say so in the rationale.\n",
 			} {

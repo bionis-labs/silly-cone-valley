@@ -50,3 +50,15 @@ func (d historyDesk) ProjectNamed(ctx context.Context, name string) (domain.Proj
 	}
 	return domain.PickProject(board.Projects, name)
 }
+
+func (d historyDesk) ProjectNames(ctx context.Context) (map[domain.ProjectID]string, error) {
+	board, err := d.projects.Board(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[domain.ProjectID]string, len(board.Projects))
+	for _, p := range board.Projects {
+		names[p.ID()] = p.Name().String()
+	}
+	return names, nil
+}

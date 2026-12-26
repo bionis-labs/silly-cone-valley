@@ -1,6 +1,7 @@
 package mcpgateway
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -26,7 +27,7 @@ const (
 	historySearchSchema = `{"type":"object","additionalProperties":false,"properties":{` +
 		`"words":{"type":"string","maxLength":200,"description":"A few words, at most 32."},` +
 		`"kind":{"type":"string","enum":["decision","standup","note","chat"]},` +
-		`"project":{"type":"string","description":"A project's name. It narrows to records and leaves your chat out."}},` +
+		`"project":{"type":"string","description":"A project's name. It narrows the search to that project's decisions: leave it out for notes, standups and your chat."}},` +
 		`"required":["words"]}`
 	historyReadSchema = `{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string"},"offset":{"type":"integer","minimum":0}},"required":["id"]}`
 )
@@ -38,20 +39,24 @@ const (
 )
 
 const (
-	historyHostOnly = "Only the host can search past decisions, and you are no longer the host."
-	historyTooLong  = "Give at most 200 characters and 32 words: a search needs only a few words."
-	historyNoWords  = "Give at least one word."
-	historyNoChat   = "Your chat belongs to no project. Search it without one."
-	historyNothing  = "Nothing found for those words. Try fewer or other words."
-	historyUnread   = `The records could not be read. Search with kind "chat" and no project: that still searches your conversation with the owner.`
+	historyHostOnly      = "Only the host can search past decisions, and you are no longer the host."
+	historyNoOwnProject  = "Notes and standups belong to no project. Search them without one."
+	historyOnlyDecisions = "Only that project's decisions were searched. Search without a project for notes, standups and your chat."
+	historyMore          = "There may be more. Search again with a more exact word."
+	historyTooLong       = "Give at most 200 characters and 32 words: a search needs only a few words."
+	historyNoWords       = "Give at least one word."
+	historyNoChat        = "Your chat belongs to no project. Search it without one."
+	historyNothing       = "Nothing found for those words. Try fewer or other words."
+	historyUnread        = `The records could not be read. Search with kind "chat" and no project: that still searches your conversation with the owner.`
 )
 
 type HistoryDesk interface {
 	IsHost(ctx context.Context, persona domain.PersonaID) bool
 	PersonaOf(ctx context.Context, run domain.RunID) (domain.PersonaID, error)
 	ProjectNamed(ctx context.Context, name string) (domain.ProjectID, error)
+	ProjectNames(ctx context.Context) (map[domain.ProjectID]string, error)
 	Search(ctx context.Context, host domain.PersonaID, q history.Query) (history.Found, error)
-	Read(ctx context.Context, host domain.PersonaID, id string, offset int) (domain.TextPage, error)
+	Read(ctx context.Context, host domain.PersonaID, id string, offset int) (history.Reading, error)
 }
 
 func (b *Toolbox) WithHistory(desk HistoryDesk) *Toolbox {
@@ -96,11 +101,11 @@ type historian struct {
 func (h historian) tools() []Tool {
 	return []Tool{{
 		Name: historySearchName, InputSchema: jsontext.Value(historySearchSchema),
-		Description: "Search what was already settled: approved plans, war room decisions, standups, the owner's notes and your own conversation with the owner. Call it before you plan and before you ask the owner something. Every word must match, in any order. Read only.",
+		Description: "Search what was already settled: approved plans, war room decisions, standups, notes the team saved and your own conversation with the owner. Call it before you plan and before you ask the owner something. Every word must match, in any order. Read only.",
 		Call:        h.asHost(h.search),
 	}, {
 		Name: historyReadName, InputSchema: jsontext.Value(historyReadSchema),
-		Description: "Open one hit of history_search in full, " + strconv.Itoa(domain.RecordPageRunes) + " characters at a time. Give its id and an offset (0 for the start, then the next offset the answer names). A message comes with the few before and after it. Read only.",
+		Description: "Open one hit of history_search in full, " + strconv.Itoa(domain.RecordPageRunes) + " characters at a time. Give its id and an offset (0 for the start, then the next offset the answer names). A record says who saved it and its project. A message comes first, then the few before and after it. Read only.",
 		Call:        h.asHost(h.read),
 	}}
 }
@@ -134,8 +139,13 @@ func (h historian) search(ctx context.Context, host domain.PersonaID, raw jsonte
 	if words == 0 {
 		return failed(historyNoWords)
 	}
-	if history.Kind(args.Kind) == history.KindChat && strings.TrimSpace(args.Project) != "" {
-		return failed(historyNoChat)
+	if strings.TrimSpace(args.Project) != "" {
+		switch history.Kind(args.Kind) {
+		case history.KindChat:
+			return failed(historyNoChat)
+		case history.KindNote, history.KindStandup:
+			return failed(historyNoOwnProject)
+		}
 	}
 	project, err := h.desk.ProjectNamed(ctx, args.Project)
 	if err != nil {
@@ -148,19 +158,24 @@ func (h historian) search(ctx context.Context, host domain.PersonaID, raw jsonte
 	if err != nil {
 		return refusal(err)
 	}
-	return foundHistory(found)
-}
-
-func foundHistory(found history.Found) (Result, error) {
+	onlyDecisions := project != "" && args.Kind == ""
 	if len(found.Hits) == 0 {
+		text := historyNothing
 		if found.Partial {
-			return Result{Text: historyNothing + " Some older items were not searched."}, nil
+			text += " Some older items were not searched."
 		}
-		return Result{Text: historyNothing}, nil
+		if onlyDecisions {
+			text += " " + historyOnlyDecisions
+		}
+		return Result{Text: text}, nil
+	}
+	names, err := h.desk.ProjectNames(ctx)
+	if err != nil {
+		return refusal(err)
 	}
 	blocks := make([]string, len(found.Hits))
 	for i, hit := range found.Hits {
-		named := "title: " + domain.OneLine(hit.Title)
+		named := "title: " + domain.OneLine(hit.Title) + "\n" + savedBy(hit.Who, hit.Project, names)
 		if hit.Kind == history.KindChat {
 			named = "who: " + hit.Who
 		}
@@ -171,9 +186,20 @@ func foundHistory(found history.Found) (Result, error) {
 		return Result{}, err
 	}
 	if found.Partial {
-		text += "\nThere may be more. Add a word, a kind or a project."
+		text += "\n" + historyMore
+	}
+	if onlyDecisions {
+		text += "\n" + historyOnlyDecisions
 	}
 	return Result{Text: text}, nil
+}
+
+func savedBy(author, project string, names map[domain.ProjectID]string) string {
+	name := "none"
+	if project != "" {
+		name = cmp.Or(names[domain.ProjectID(project)], project)
+	}
+	return "by: " + domain.OneLine(author) + "\nproject: " + domain.OneLine(name)
 }
 
 func (h historian) read(ctx context.Context, host domain.PersonaID, raw jsontext.Value) (Result, error) {
@@ -184,7 +210,7 @@ func (h historian) read(ctx context.Context, host domain.PersonaID, raw jsontext
 	if err := decodeArgs(raw, &args); err != nil {
 		return failed(err.Error())
 	}
-	page, err := h.desk.Read(ctx, host, args.ID, args.Offset)
+	got, err := h.desk.Read(ctx, host, args.ID, args.Offset)
 	if errors.Is(err, records.ErrScanFailed) {
 		return failed(historyUnread)
 	}
@@ -194,14 +220,26 @@ func (h historian) read(ctx context.Context, host domain.PersonaID, raw jsontext
 	if err != nil {
 		return refusal(err)
 	}
-	text, err := framedHistory(page.Text)
+	body := got.Text
+	if got.Kind != history.KindChat {
+		names, err := h.desk.ProjectNames(ctx)
+		if err != nil {
+			return refusal(err)
+		}
+		saved := savedBy(got.By, got.Project, names)
+		if got.Status != domain.RecordAccepted {
+			saved += "\nstatus: " + domain.OneLine(string(got.Status))
+		}
+		body = saved + "\n\n" + body
+	}
+	text, err := framedHistory(body)
 	if err != nil {
 		return Result{}, err
 	}
-	if page.Last() {
+	if got.Last() {
 		return Result{Text: text + "\nnext: none"}, nil
 	}
-	return Result{Text: text + "\nnext: " + strconv.Itoa(page.To)}, nil
+	return Result{Text: text + "\nnext: " + strconv.Itoa(got.To)}, nil
 }
 
 func failed(text string) (Result, error) { return Result{Text: text, IsError: true}, nil }

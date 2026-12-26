@@ -417,9 +417,12 @@ func (s *Service) withHistory(ctx context.Context, e entry, detail Detail) Detai
 }
 
 type Content struct {
-	Type domain.RecordType
-	Item string
-	Body string
+	Type    domain.RecordType
+	Item    string
+	Author  string
+	Project string
+	Status  domain.RecordStatus
+	Body    string
 }
 
 func (s *Service) Body(ctx context.Context, rawID string) (Content, error) {
@@ -448,7 +451,7 @@ func (s *Service) Body(ctx context.Context, rawID string) (Content, error) {
 		return Content{}, err
 	}
 	front := found.Record.Front()
-	return Content{Type: front.Type, Item: front.Item, Body: found.Record.Body()}, nil
+	return Content{Type: front.Type, Item: front.Item, Author: front.Author.String(), Project: front.Project.String(), Status: front.Status, Body: found.Record.Body()}, nil
 }
 
 var ErrBusy = fmt.Errorf("%w: git is busy", domain.ErrConflict)

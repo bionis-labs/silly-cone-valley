@@ -22,6 +22,11 @@ func TestBody_AnswersTheEntryAndTheBodyOfAWrittenRecordByteForByteWithoutAskingF
 	require.Equal(t, researchBody(t), content.Body)
 	require.Equal(t, domain.RecordResearch, content.Type)
 	require.Equal(t, taskOneUUID, content.Item)
+	require.Equal(t, view.Author, content.Author)
+	require.NotEmpty(t, content.Author)
+	require.Equal(t, view.Project, content.Project)
+	require.NotEmpty(t, content.Project)
+	require.Equal(t, domain.RecordAccepted, content.Status)
 }
 
 func TestBody_TheTypeAndTheItemAreThoseOfTheFileThatWasReadAndNotOfTheCatalogueEntryOfEarlier(t *testing.T) {
