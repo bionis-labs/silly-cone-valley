@@ -3,6 +3,7 @@ import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { createGoalForm } from "./goalform.ts";
 import { createPersonaForm } from "./personaform.ts";
+import { createProjectForm } from "./projectform.ts";
 import { createRoomForm } from "./roomform.ts";
 import { createTaskForm } from "./taskforms.ts";
 import { screenHead } from "./pagehead.ts";
@@ -91,4 +92,18 @@ export function createMobileNewPerson(store: Store): MobileNew {
   });
   const { node } = screenOf("Add a persona", back, personaForm.root);
   return { node, render: personaForm.render, stop: () => {} };
+}
+
+export function createMobileNewProject(store: Store): MobileNew {
+  const back = { to: "Projects", href: routeHref("projects") };
+  const projectForm = createProjectForm(
+    store,
+    (project, missed) => {
+      if (missed === "") window.location.hash = routeHref("project", project.id);
+    },
+    false,
+    (id) => routeHref("project", id),
+  );
+  const { node } = screenOf("Add a project", back, projectForm.form);
+  return { node, render: projectForm.render, stop: () => {} };
 }

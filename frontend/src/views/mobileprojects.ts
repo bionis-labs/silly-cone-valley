@@ -11,11 +11,15 @@ export type MobileProjects = { node: HTMLElement; render: () => void; stop: () =
 
 export function createMobileProjects(store: Store): MobileProjects {
   const head = screenHead({ title: "Projects", back: { to: "More", href: routeHref("more") } });
+  const create = h("button", { type: "button", class: "primary", id: "mobile-project-new" }, "Add a project");
+  create.addEventListener("click", () => {
+    window.location.hash = routeHref("projectnew");
+  });
   const problem = h("p", { class: "banner", role: "alert", hidden: true });
   const loading = skeleton(3, "Loading the projects");
-  const empty = emptyState({ icon: "projects", title: "No projects yet.", body: "Add a repository or a folder on the Remote." });
+  const empty = emptyState({ icon: "projects", title: "No projects yet.", body: "Add a repository or a folder, and personas can work on tasks in it." });
   const list = h("ul", { class: "work-list" });
-  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head.node, problem, loading, empty, list);
+  const node = h("section", { class: "mobile-screen mobile-work", "aria-labelledby": "mobile-title" }, head.node, create, problem, loading, empty, list);
   let shown = "";
   let saving = "";
 
@@ -48,8 +52,8 @@ export function createMobileProjects(store: Store): MobileProjects {
       "li",
       { "data-id": row.id },
       h(
-        "div",
-        { class: "work-row", "aria-label": `${row.name}, auto-approval ${row.auto ? "on" : "off"}, ${row.open} open` },
+        "a",
+        { class: "work-row", href: routeHref("project", row.id), "aria-label": `${row.name}, auto-approval ${row.auto ? "on" : "off"}, ${row.open} open` },
         h("span", { class: "work-title" }, row.name),
         h("span", { class: "chip", "data-tone": row.auto ? "ok" : "idle" }, row.auto ? "Auto on" : "Auto off"),
         h("span", { class: "work-line" }, [row.home, `${row.open} open ${row.open === 1 ? "task" : "tasks"}`].filter((part) => part !== "").join(" · ")),
@@ -61,6 +65,7 @@ export function createMobileProjects(store: Store): MobileProjects {
   function render() {
     const loaded = store.board !== null;
     const rows = projectRowsOf(store.board?.projects ?? [], store.tasks, homeLabel);
+    create.disabled = !store.can("project.add");
     loading.hidden = loaded;
     empty.hidden = !loaded || rows.length > 0;
     list.hidden = rows.length === 0;

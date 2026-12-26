@@ -14,7 +14,7 @@ export type ProjectForm = { form: HTMLFormElement; render: () => void; focus: ()
 
 type Block = { fields: RootFields; remove: HTMLButtonElement | null; attempt: AttemptKey };
 
-export function createProjectForm(store: Store, onAdded: (project: Project, missed: string) => void, heading: boolean): ProjectForm {
+export function createProjectForm(store: Store, onAdded: (project: Project, missed: string) => void, heading: boolean, projectHref: (id: string) => string = hrefOf.project): ProjectForm {
   let adding = false;
   const attempt = onceKey();
   const name = h("input", { id: "project-name", name: "name", autocomplete: "off", placeholder: rootWords.projectNameEmpty });
@@ -125,7 +125,7 @@ export function createProjectForm(store: Store, onAdded: (project: Project, miss
       name.value = "";
       blocks[0].fields.clear();
       reset();
-      added.replaceChildren(missed, ...(missed === "" ? [] : [" ", h("a", { href: hrefOf.project(project.id) }, "Add it on the project's page")]));
+      added.replaceChildren(missed, ...(missed === "" ? [] : [" ", h("a", { href: projectHref(project.id) }, "Add it on the project's page")]));
       added.hidden = missed === "";
       await store.refreshBoard();
       onAdded(done.project, missed);

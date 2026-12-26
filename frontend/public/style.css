@@ -2265,13 +2265,14 @@ html { font-size: calc(100% * var(--text-scale, 1)); }
 .auto-approval.start { max-width: none; }
 .project-roots .field, .auto-approval > :not(h2, .actions) { max-width: 48rem; }
 main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margin-top: 1rem; }
-.root-items { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.root-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
 .root-item > section { padding-top: 0.875rem; border-top: 1px solid var(--border); }
 .root-item > section > * + * { margin-top: 0.5rem; }
 .root-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
 .root-head h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .root-head > .quiet-danger { margin-inline-start: auto; align-self: center; }
 .root-branch > * + * { margin-top: 0.25rem; }
+.root-item .field-error { overflow-wrap: anywhere; }
 .root-branch-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .root-branch-row input { flex: 1 1 12rem; max-width: 20rem; }
 .root-add { margin-top: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--border); }
@@ -2888,6 +2889,9 @@ html[data-mobile] .ask-key { display: none; }
 .mobile-seg .choice[aria-current="page"] { --fill: var(--primary-fill); --edge: var(--primary-fill); --lo: var(--primary-lo); color: var(--on-primary); }
 html[data-mobile] .confirm-dialog { width: 100vw; max-width: none; margin: auto 0 0; max-height: 85dvh; }
 html[data-mobile] .confirm-dialog > .ask { border-inline: 0; border-block-end: 0; }
+.mobile-project { display: grid; gap: 1rem; }
+.mobile-project > * { min-width: 0; margin: 0; }
+html[data-mobile] :is(.mobile-project, .project-form, .folder-dialog) .choice, html[data-mobile] .folder-note .folder-use { min-height: var(--touch); }
 .mobile-goal { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .mobile-goal > * { min-width: 0; margin: 0; }
 .mobile-goal-body { display: grid; gap: 0.75rem; min-width: 0; }

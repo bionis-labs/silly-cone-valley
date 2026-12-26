@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { floorOf } from "./floormodel.ts";
-import { currentTab, parseRoute, resolveRoute, rowsOf, routeHref, tabsOf } from "./mobilemodel.ts";
+import { currentTab, parseRoute, phoneHrefOf, resolveRoute, rowsOf, routeHref, tabsOf } from "./mobilemodel.ts";
 import { approval, inputOf, run, team } from "./testing/floorkit.ts";
 
 test("the route is the first part of the hash and anything else is the inbox", () => {
@@ -153,4 +153,14 @@ test("the phone reads the search screen and a talk screen opened at a message", 
 test("a talk route that opens at a message is kept for someone who is not on the floor", () => {
   const route = parseRoute("#/talk/gone?at=12");
   assert.deepEqual(resolveRoute(route, new Set(["dinesh"])), route);
+});
+
+test("the project routes parse, build back, sit under More, and a desktop project link opens the phone's page", () => {
+  assert.deepEqual(parseRoute("#/new/project"), { screen: "projectnew", persona: null, part: null, item: null });
+  assert.equal(routeHref("projectnew"), "#/new/project");
+  assert.deepEqual(parseRoute("#/project/p%201"), { screen: "project", persona: null, part: null, item: "p 1" });
+  assert.equal(routeHref("project", "p 1"), "#/project/p%201");
+  assert.equal(parseRoute("#/project/").screen, "projects");
+  assert.equal(phoneHrefOf("#/projects/p"), "#/project/p");
+  for (const screen of ["project", "projectnew"] as const) assert.equal(currentTab({ screen, persona: null, part: null, item: null }, "erlich"), "more");
 });
