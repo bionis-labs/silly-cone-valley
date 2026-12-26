@@ -202,6 +202,7 @@ type View struct {
 	Chat          bool
 	TakesMessages bool
 	TurnRunning   bool
+	Background    []domain.BackgroundWork
 	Context       int
 	Window        int
 	Items         []Item
@@ -261,7 +262,7 @@ func (s *Service) ThreadPage(ctx context.Context, personaID string, page Page) (
 	if err != nil {
 		return View{}, err
 	}
-	view.Live, view.LiveRun, view.Chat, view.TakesMessages, view.TurnRunning = held, live.ID, live.Chat, live.TakesMessages, live.TurnRunning
+	view.Live, view.LiveRun, view.Chat, view.TakesMessages, view.TurnRunning, view.Background = held, live.ID, live.Chat, live.TakesMessages, live.TurnRunning, live.Background
 	var liveRun *run.RunView
 	if held && live.ID != "" {
 		liveRun = &live.RunView

@@ -112,20 +112,21 @@ type suggestionDismissPayload struct {
 }
 
 type threadResponse struct {
-	PersonaID     string          `json:"persona_id"`
-	Role          string          `json:"role"`
-	Conversation  string          `json:"conversation"`
-	Live          bool            `json:"live"`
-	LiveRunID     string          `json:"live_run_id"`
-	Chat          bool            `json:"chat"`
-	TakesMessages bool            `json:"takes_messages"`
-	TurnRunning   bool            `json:"turn_running"`
-	ContextTokens int             `json:"context_tokens"`
-	ContextWindow int             `json:"context_window"`
-	Items         []threadItemDTO `json:"items"`
-	Suggestions   []suggestionDTO `json:"suggestions"`
-	Next          string          `json:"next,omitempty"`
-	FromSeq       uint64          `json:"from_seq"`
+	PersonaID     string              `json:"persona_id"`
+	Role          string              `json:"role"`
+	Conversation  string              `json:"conversation"`
+	Live          bool                `json:"live"`
+	LiveRunID     string              `json:"live_run_id"`
+	Chat          bool                `json:"chat"`
+	TakesMessages bool                `json:"takes_messages"`
+	TurnRunning   bool                `json:"turn_running"`
+	Background    []backgroundWorkDTO `json:"background"`
+	ContextTokens int                 `json:"context_tokens"`
+	ContextWindow int                 `json:"context_window"`
+	Items         []threadItemDTO     `json:"items"`
+	Suggestions   []suggestionDTO     `json:"suggestions"`
+	Next          string              `json:"next,omitempty"`
+	FromSeq       uint64              `json:"from_seq"`
 }
 
 func (s *Server) sendToThread(ctx context.Context, p threadSendPayload) (any, error) {
@@ -174,7 +175,7 @@ func (s *Server) threadSnapshot(w http.ResponseWriter, r *http.Request) {
 }
 
 func toThreadResponse(v thread.View) threadResponse {
-	out := threadResponse{PersonaID: v.Persona, Role: v.Role, Conversation: v.Conversation, Live: v.Live, LiveRunID: v.LiveRun, Chat: v.Chat, TakesMessages: v.TakesMessages, TurnRunning: v.TurnRunning, ContextTokens: v.Context, ContextWindow: v.Window, Items: []threadItemDTO{}, Suggestions: []suggestionDTO{}, Next: v.Next.String(), FromSeq: v.Floor}
+	out := threadResponse{PersonaID: v.Persona, Role: v.Role, Conversation: v.Conversation, Live: v.Live, LiveRunID: v.LiveRun, Chat: v.Chat, TakesMessages: v.TakesMessages, TurnRunning: v.TurnRunning, Background: backgroundDTOs(v.Background), ContextTokens: v.Context, ContextWindow: v.Window, Items: []threadItemDTO{}, Suggestions: []suggestionDTO{}, Next: v.Next.String(), FromSeq: v.Floor}
 	for _, item := range v.Items {
 		dto := threadItemDTO{Kind: item.Kind, Seq: item.Seq, At: instant(item.At), RunID: item.Run, MessageID: item.MessageID, Text: item.Text}
 		if item.Goal != nil {

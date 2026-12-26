@@ -27,6 +27,7 @@ type LiveRun struct {
 	RunView
 	Chat          bool
 	TakesMessages bool
+	Background    []domain.BackgroundWork
 }
 
 type ApprovalView struct {

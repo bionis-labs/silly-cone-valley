@@ -1524,14 +1524,19 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .thread-card .chips { margin-top: 0.25rem; }
 .msg.queued, .msg.owner.queued { border: 1px dashed var(--signal); background: transparent; }
 .thread-link { font-size: 0.8125rem; }
+.background-work { flex: none; max-width: 52rem; max-height: 9rem; margin: 0.5rem 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; border-top: 1px solid var(--border); }
+.background-work > li { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.125rem; font-size: 0.8125rem; }
+.background-state { flex: none; color: var(--working); font-weight: 600; }
+.background-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.background-work time { flex: 1 0 auto; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .scroll-frame { display: flex; align-items: stretch; gap: 0.25rem; min-height: 0; }
 .scroll-frame > .scroller { flex: 1 1 auto; min-width: 0; scrollbar-width: none; }
 .scroll-frame > .scroller::-webkit-scrollbar { display: none; }
 .persona-body > .thread .scroll-frame, .dock .thread .scroll-frame { flex: 1 1 auto; }
 .dock .thread .scroll-frame { min-height: 5rem; }
-.persona-body > .thread :is(.scroll-frame, .composer-row, .drop-chips) { max-width: 47.5rem; }
+.persona-body > .thread :is(.scroll-frame, .composer-row, .drop-chips, .background-work) { max-width: 47.5rem; }
 .persona-body > .thread .jump { margin-inline-end: max(1.25rem, calc(100% - 46rem)); }
-.persona-body:has(> .side-pane[hidden]) > .thread :is(.scroll-frame, .composer-row, .drop-chips) { margin-inline: auto; width: 100%; }
+.persona-body:has(> .side-pane[hidden]) > .thread :is(.scroll-frame, .composer-row, .drop-chips, .background-work) { margin-inline: auto; width: 100%; }
 .persona-body:has(> .side-pane[hidden]) > .thread .jump { margin-inline-end: max(1.25rem, calc((100% - 44.5rem) / 2)); }
 .minimap { position: relative; flex: 0 0 0.75rem; width: 0.75rem; touch-action: none; cursor: pointer; user-select: none; background: var(--surface-lo); border-inline: 1px solid var(--border); }
 .minimap-ticks { position: absolute; inset: 0; }

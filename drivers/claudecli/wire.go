@@ -4,6 +4,7 @@ import "encoding/json/jsontext"
 
 type line struct {
 	Type      string         `json:"type"`
+	Parent    string         `json:"parent_tool_use_id"`
 	Subtype   string         `json:"subtype"`
 	RequestID string         `json:"request_id"`
 	Request   jsontext.Value `json:"request"`
@@ -89,6 +90,19 @@ type statusLine struct {
 	Status        string `json:"status"`
 	CompactResult string `json:"compact_result"`
 	CompactError  string `json:"compact_error"`
+}
+
+type taskStartedLine struct {
+	Backgrounded bool `json:"is_backgrounded"`
+}
+
+type backgroundLine struct {
+	Tasks []struct {
+		ID          string `json:"task_id"`
+		Description string `json:"description"`
+		StartTime   int64  `json:"start_time"`
+		Ambient     bool   `json:"ambient"`
+	} `json:"tasks"`
 }
 
 type compactBoundaryLine struct {

@@ -26,7 +26,7 @@ const item = (seq: number, kind: string, text: string, extra: Record<string, unk
 const share = { id: "s1", persona_id: "dinesh", run_id: "r1", task_id: "", title: "Report", note: "", created_at: "2026-12-03T10:00:00Z", removed_at: "", files: [{ n: 1, name: "report.html", kind: "html", media: "text/html", size: 2048, table: false, url: "/shared/s1/1/report.html" }] };
 
 const threadOf = (items: ThreadItem[], liveRun = ""): Thread => ({
-  persona_id: "dinesh", role: "builder", conversation: "c1", live: liveRun !== "", live_run_id: liveRun, chat: false, turn_running: false,
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: liveRun !== "", live_run_id: liveRun, chat: false, takes_messages: false, turn_running: false, background: [],
   context_tokens: 0, context_window: 0, suggestions: [], items,
 });
 

@@ -150,6 +150,7 @@ var accountCommands = map[string]commandSpec{
 	"persona.new_conversation": spec(`{"persona_id": "..."}`, bound((*Server).newConversation)),
 	"run.send":                 spec(`{"run_id": "...", "text": "..."}`, bound((*Server).sendToRun)),
 	"run.interrupt":            spec(`{"run_id": "..."}`, bound((*Server).interruptRun)),
+	"run.stop_background":      spec(`{"run_id": "...", "work_id": "..."}`, bound((*Server).stopBackground)),
 	"run.stop":                 spec(`{"run_id": "..."}`, bound((*Server).stopRun)),
 	"run.resume":               spec(`{"run_id": "..."}`, bound((*Server).resumeRun)),
 	"approval.decide":          spec(`{"approval_id": "...", "decision": "allow|deny", "note": "...", "keep": "task|always", "answers": {"<question>": "<answer>"}}`, bound((*Server).decideApproval)),

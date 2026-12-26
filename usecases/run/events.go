@@ -1,6 +1,10 @@
 package run
 
-import "time"
+import (
+	"time"
+
+	"github.com/bionis-labs/silly-cone-valley/domain"
+)
 
 type Event interface {
 	isEvent()
@@ -61,6 +65,10 @@ type TurnCompleted struct {
 	Result         string
 }
 
+type BackgroundChanged struct {
+	Work []domain.BackgroundWork
+}
+
 type StatusKind string
 
 const (
@@ -97,14 +105,15 @@ type Exited struct {
 	Err    string
 }
 
-func (SessionStarted) isEvent() {}
-func (Message) isEvent()        {}
-func (Context) isEvent()        {}
-func (Delta) isEvent()          {}
-func (ToolRequested) isEvent()  {}
-func (ToolCompleted) isEvent()  {}
-func (Usage) isEvent()          {}
-func (TurnCompleted) isEvent()  {}
-func (Status) isEvent()         {}
-func (Unknown) isEvent()        {}
-func (Exited) isEvent()         {}
+func (SessionStarted) isEvent()    {}
+func (BackgroundChanged) isEvent() {}
+func (Message) isEvent()           {}
+func (Context) isEvent()           {}
+func (Delta) isEvent()             {}
+func (ToolRequested) isEvent()     {}
+func (ToolCompleted) isEvent()     {}
+func (Usage) isEvent()             {}
+func (TurnCompleted) isEvent()     {}
+func (Status) isEvent()            {}
+func (Unknown) isEvent()           {}
+func (Exited) isEvent()            {}

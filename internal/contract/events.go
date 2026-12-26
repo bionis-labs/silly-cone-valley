@@ -370,6 +370,8 @@ func progressSamples(run domain.RunID) []domain.Event {
 	return []domain.Event{
 		domain.ProgressSet{PersonaID: "dinesh", RunID: run, TaskID: "task-1", Items: items, At: sampleAt},
 		domain.ProgressSet{PersonaID: "erlich", RunID: run, Items: items[:1], At: sampleAt},
+		domain.RunBackgroundChanged{RunID: run, Work: []domain.BackgroundWork{{ID: "b1", Description: "npm run dev", StartedAt: sampleAt}}, At: sampleAt},
+		domain.RunBackgroundChanged{RunID: run, Work: []domain.BackgroundWork{}, At: sampleAt},
 	}
 }
 

@@ -13,7 +13,7 @@ const t0 = Date.parse("2026-11-27T12:00:00Z");
 
 const cardOf = (id: string, world: Parameters<typeof inputOf>[0] extends infer W ? Partial<W> : never = {}, extra = {}) => personCardOf(floorOf({ ...inputOf({ roster, now: t0, ...world }), ...extra }), id, showPack);
 
-const thread = (extra: Partial<Thread> = {}): Thread => ({ persona_id: "dinesh", role: "builder", conversation: "c", live: false, live_run_id: "", chat: false, takes_messages: true, turn_running: false, context_tokens: 0, context_window: 0, suggestions: [], items: [], ...extra }) as Thread;
+const thread = (extra: Partial<Thread> = {}): Thread => ({ persona_id: "dinesh", role: "builder", conversation: "c", live: false, live_run_id: "", chat: false, takes_messages: true, turn_running: false, background: [], context_tokens: 0, context_window: 0, suggestions: [], items: [], ...extra }) as Thread;
 
 test("an idle person shows their name, role and state, and nothing under it", () => {
   const card = cardOf("dinesh")!;

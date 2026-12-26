@@ -268,6 +268,7 @@ func (s *Service) specFor(ctx context.Context, a *actor, r domain.Run, resume bo
 		a.gateway = task.Gateway
 		a.inPlace = task.InPlace
 		spec.Regular, spec.InPlace = true, task.InPlace
+		spec.YieldsToMessages = a.owner || task.ForTask
 		spec.OwnSetup = p.OwnSetup()
 		spec.Kind, spec.Model = p.Runtime(), s.sessionModel(ctx, p, r.Model())
 		spec.Chrome = p.Runtime() == domain.RuntimeClaude && p.Chrome().Allowed(s.settings.Live().Chrome)
@@ -373,7 +374,7 @@ func (s *Service) LiveOf(ctx context.Context, persona domain.PersonaID) (LiveRun
 	if err != nil {
 		return LiveRun{}, false, err
 	}
-	return LiveRun{RunView: viewOf(r), Chat: a.owner, TakesMessages: (a.owner || a.forTask) && r.State() == domain.RunStateLive}, true, nil
+	return LiveRun{RunView: viewOf(r), Chat: a.owner, TakesMessages: (a.owner || a.forTask) && r.State() == domain.RunStateLive, Background: a.backgroundWork()}, true, nil
 }
 
 func (s *Service) WhileIdle(persona domain.PersonaID, do func() error) (bool, error) {

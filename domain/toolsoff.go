@@ -55,6 +55,9 @@ func SessionToolsGuidance(gateway []string) string {
 	if slices.Contains(gateway, GatewayToolPrefix+"schedule_save") {
 		off += " When the owner wants something done again and again, or when a file shows something, make it with " + GatewayToolPrefix + "schedule_save; the watch-and-schedule skill says how. Every schedule repeats. For something that happens once, tell the owner it cannot be scheduled yet."
 	}
+	if KeepsChecklist(gateway) {
+		off += " Start a server, a watcher or any other command that keeps running with run_in_background, so the owner's messages still reach you, and stop it with TaskStop when it is no longer needed."
+	}
 	if asks := AskGuidance(gateway); asks != "" {
 		return asks + " " + off
 	}

@@ -25,7 +25,7 @@ class QuietEventSource {
 (globalThis as unknown as { EventSource: typeof QuietEventSource }).EventSource = QuietEventSource;
 
 const threadOf = (chat: boolean): Thread => ({
-  persona_id: "dinesh", role: "builder", conversation: "c1", live: true, live_run_id: "r1", chat, turn_running: true,
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: true, live_run_id: "r1", chat, turn_running: true, background: [],
   context_tokens: 0, context_window: 0, suggestions: [], items: [],
 });
 

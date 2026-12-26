@@ -254,6 +254,30 @@ func (r Run) Compacted(result string, preTokens int, detail string, at time.Time
 	return RunCompacted{RunID: r.id, Result: result, PreTokens: preTokens, Detail: clip(detail, maxMessageText), At: at}
 }
 
+type BackgroundWork struct {
+	ID          string
+	Description string
+	StartedAt   time.Time
+}
+
+type RunBackgroundChanged struct {
+	RunScope
+	Work []BackgroundWork
+	At   time.Time
+}
+
+func (RunBackgroundChanged) EventName() string { return "run.background_changed" }
+
+func (e RunBackgroundChanged) OccurredAt() time.Time { return e.At }
+
+func (r Run) BackgroundChanged(work []BackgroundWork, at time.Time) RunBackgroundChanged {
+	shown := make([]BackgroundWork, len(work))
+	for i, w := range work {
+		shown[i] = BackgroundWork{ID: w.ID, Description: clip(scrubSecrets(w.Description), maxEventPreview), StartedAt: w.StartedAt}
+	}
+	return RunBackgroundChanged{RunID: r.id, Work: shown, At: at}
+}
+
 func (r Run) BreakerTripped(trip BreakerTrip, enforced bool, at time.Time) RunBreakerTripped {
 	return RunBreakerTripped{RunID: r.id, Breaker: trip.Breaker, Action: trip.Action, Tool: trip.Tool, Count: trip.Count, Detail: clip(trip.Detail, maxMessageText), Enforced: enforced, At: at}
 }

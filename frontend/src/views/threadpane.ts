@@ -20,6 +20,7 @@ import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { Latest } from "../snapshot.ts";
 import { fold } from "./fold.ts";
+import { createBackgroundList } from "./backgroundwork.ts";
 import { callsLine, noteLine, type DetailOf } from "./callsline.ts";
 import { placeCalls, recentRuns, skippedRuns, skippedText, type Anchor } from "../callsline.ts";
 import { pixelIcon } from "./ui.ts";
@@ -283,8 +284,15 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
         shown: (open, title) => options.viewerShown?.(open, title),
       });
   const chips = createChips(personaId);
+  const background = createBackgroundList(
+    (error) => {
+      problem.textContent = messageOf(error);
+      problem.hidden = false;
+    },
+    () => scroller.focus({ preventScroll: true }),
+  );
   const presence = options.presence === false ? null : createPresenceBust(store, personaId);
-  const node = h("div", { class: "thread", "data-drop-persona": personaId }, frame, jump, empty, options.suggestionsOutside ? null : suggestions, chips.node, h("div", { class: "composer-row" }, presence?.node ?? null, composer.form));
+  const node = h("div", { class: "thread", "data-drop-persona": personaId }, frame, jump, empty, options.suggestionsOutside ? null : suggestions, background.node, chips.node, h("div", { class: "composer-row" }, presence?.node ?? null, composer.form));
 
   presence?.update();
   let thread: Thread | null = null;
@@ -591,6 +599,7 @@ export function createThreadPane(store: Store, personaId: string, options: Threa
     viewer.sync();
     olderBar.hidden = older.hidden = olderCursor === "";
     renderSuggestions(who);
+    background.render(thread.live_run_id, thread.background, store.can("run.stop_background"));
     empty.hidden = thread.items.length > 0;
     reply.show(thread.chat && thread.live_run_id ? store.liveTextOf(thread.live_run_id) : "");
     composer.queued(willQueue(thread, runtimeBlocked(store.desk?.runtimes, store.roster.find((persona) => persona.id === personaId)?.runtime)));

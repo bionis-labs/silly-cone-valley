@@ -60,6 +60,7 @@ const shapes = {
     input: "number", output: "number", cache_read: "number", cache_write: "number", cost_usd: "number", context_tokens: "number",
   },
   "run.compacted": { run_id: "string", result: "string", pre_tokens: "number", detail: "string" },
+  "run.background_changed": { run_id: "string", work: "background_work" },
   "run.breaker_tripped": { run_id: "string", breaker: "string", action: "string", tool: "string", count: "number", detail: "string", enforced: "boolean" },
   "run.turn.interrupted": { run_id: "string", escalated: "boolean" },
   "run.interrupted": { run_id: "string", reason: "string" },
@@ -201,6 +202,7 @@ type Kinds = {
   ask_body: AskBody;
   ask_picks: AskPick[];
   progress_items: ProgressItem[];
+  background_work: { id: string; description: string; started_at: string }[];
   share_files: ShareFileRef[];
   review: ReviewChoice;
   consults: Consult[];
@@ -288,6 +290,7 @@ const checks: Record<keyof Kinds, (value: unknown) => boolean> = {
         (file.label === undefined || typeof file.label === "string"),
     ),
   progress_items: (value) => Array.isArray(value) && value.every((item) => isRecord(item) && typeof item.text === "string" && typeof item.state === "string"),
+  background_work: (value) => Array.isArray(value) && value.every((item) => isRecord(item) && typeof item.id === "string" && typeof item.description === "string" && typeof item.started_at === "string"),
   room_trigger: (value) =>
     isRecord(value) &&
     typeof value.kind === "string" &&

@@ -73,9 +73,10 @@ func TestSessionToolsGuidance_NamesTheEngineToolsTheRunHasAndEveryToolThatIsOff(
 	off := "Claude Code's AskUserQuestion, EnterPlanMode, ExitPlanMode, TodoWrite, TaskCreate, TaskGet, TaskList, TaskUpdate, CronCreate, CronDelete, CronList, ScheduleWakeup, RemoteTrigger, EnterWorktree and ExitWorktree are off in this app." +
 		" There is no plan mode: when you plan before you build, do it in your reply and go on." +
 		" The app schedules work itself and gives you your worktree."
+	background := " Start a server, a watcher or any other command that keeps running with run_in_background, so the owner's messages still reach you, and stop it with TaskStop when it is no longer needed."
 	every := []string{"mcp__scv__owner_ask", "mcp__scv__owner_propose", "mcp__scv__owner_ask_withdraw", "mcp__scv__task_progress", "mcp__scv__work_submit"}
 
-	require.Equal(t, domain.AskGuidance(every)+" "+off, domain.SessionToolsGuidance(every))
+	require.Equal(t, domain.AskGuidance(every)+" "+off+background, domain.SessionToolsGuidance(every))
 	require.Equal(t, domain.AskGuidance(every[:1])+" "+off, domain.SessionToolsGuidance(every[:1]))
 	require.Equal(t, off, domain.SessionToolsGuidance(nil), "a regular run with no way to ask is still told the tools are off")
 	require.Equal(t, off, domain.SessionToolsGuidance([]string{"mcp__scv__room_say"}))

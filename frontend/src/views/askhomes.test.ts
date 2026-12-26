@@ -28,7 +28,7 @@ type Wire = { as_of_seq: number; open: { id: string }[]; past_deadline: unknown[
 const wire = JSON.parse(readFileSync(new URL("../testdata/asks_wire.json", import.meta.url), "utf8")) as Wire;
 
 const thread: Thread = {
-  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [],
   context_tokens: 0, context_window: 0, suggestions: [],
   items: [{ seq: 4, at: "2026-12-08T14:02:00Z", run_id: "run-7", message_id: "", text: "", kind: "ask", goal: null, task: null, ask: { id: "ask-db", kind: "question", title: "Database", state: "open" } }],
 };

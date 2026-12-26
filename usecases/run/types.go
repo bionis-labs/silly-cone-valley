@@ -31,27 +31,28 @@ type AgentSpec struct {
 }
 
 type SessionSpec struct {
-	ID           string
-	Session      string
-	Resume       bool
-	Dir          string
-	Model        string
-	Tools        []string
-	Env          []string
-	MCPConfig    string
-	Autocompact  int
-	Agents       []AgentSpec
-	Kind         domain.RuntimeKind
-	Regular      bool
-	InPlace      bool
-	OwnSetup     bool
-	Chrome       bool
-	Prompt       string
-	AddDirs      []string
-	Allowed      []string
-	Excludes     []string
-	HiddenSkills []string
-	Controller   Controller
+	ID               string
+	Session          string
+	Resume           bool
+	Dir              string
+	Model            string
+	Tools            []string
+	Env              []string
+	MCPConfig        string
+	Autocompact      int
+	Agents           []AgentSpec
+	Kind             domain.RuntimeKind
+	Regular          bool
+	InPlace          bool
+	OwnSetup         bool
+	Chrome           bool
+	Prompt           string
+	AddDirs          []string
+	Allowed          []string
+	Excludes         []string
+	HiddenSkills     []string
+	Controller       Controller
+	YieldsToMessages bool
 }
 
 type CompactSpec struct {

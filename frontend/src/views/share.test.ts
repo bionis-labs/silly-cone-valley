@@ -30,7 +30,7 @@ const shareWire = (extra: Record<string, unknown> = {}) => ({
 });
 
 const thread = (share: unknown): Thread => ({
-  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, takes_messages: true,
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [], takes_messages: true,
   context_tokens: 0, context_window: 0, suggestions: [],
   items: [
     { seq: 3, at: "2026-12-10T10:00:00Z", run_id: "run-7", message_id: "m1", text: "Here you go ![chart](out/chart.png) and ![web](https://x.example/a.png)", kind: "persona", goal: null, task: null },

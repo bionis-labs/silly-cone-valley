@@ -31,7 +31,7 @@ const jared: Persona = { id: "jared", name: "Jared", role: "builder" };
 const said = (seq: number, text: string, kind: ThreadItem["kind"] = "persona") => ({ seq, at: "2026-12-03T10:00:00Z", run_id: "r1", message_id: `m${seq}`, text, kind, goal: null, task: null }) as ThreadItem;
 
 const threadOf = (items: ThreadItem[], extra: Partial<Thread> = {}): Thread => ({
-  persona_id: "celeste", role: "host", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+  persona_id: "celeste", role: "host", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [],
   context_tokens: 0, context_window: 0, suggestions: [], items, ...extra,
 });
 

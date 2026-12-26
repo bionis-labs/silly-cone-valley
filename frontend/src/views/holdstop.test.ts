@@ -57,7 +57,7 @@ test("a Stop the engine refuses on the Inbox leaves the button usable and says w
 
 test("a Stop the engine refuses in the host's thread leaves the button usable and says why", async () => {
   const thread: Thread = {
-    persona_id: "erlich", role: "host", conversation: "c1", live: false, live_run_id: "", chat: true, turn_running: false,
+    persona_id: "erlich", role: "host", conversation: "c1", live: false, live_run_id: "", chat: true, turn_running: false, background: [],
     context_tokens: 0, context_window: 0, suggestions: [],
     items: [{ seq: 1, at: null, run_id: "", message_id: "", text: "", kind: "goal", goal: held(), task: null }],
   };

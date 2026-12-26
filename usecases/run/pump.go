@@ -24,6 +24,10 @@ func (a *actor) onEvent(e Event) bool {
 		a.turnEnded(e)
 	case Status:
 		a.onStatus(e)
+	case BackgroundChanged:
+		changed := a.run.BackgroundChanged(e.Work, a.svc.env.Now())
+		a.background.Store(&changed.Work)
+		a.save(changed)
 	case Unknown:
 		a.save(a.run.RuntimeSaidSomethingUnknown(e.Raw, a.svc.env.Now()))
 	case Exited:

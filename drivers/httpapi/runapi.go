@@ -16,6 +16,11 @@ type runRef struct {
 	RunID string `json:"run_id"`
 }
 
+type backgroundRef struct {
+	RunID  string `json:"run_id"`
+	WorkID string `json:"work_id"`
+}
+
 type sendPayload struct {
 	RunID string `json:"run_id"`
 	Text  string `json:"text"`
@@ -130,6 +135,10 @@ func (s *Server) interruptRun(ctx context.Context, p runRef) (any, error) {
 		return nil, err
 	}
 	return interruptDTO{Cancelled: view.Cancelled, Escalated: view.Escalated}, nil
+}
+
+func (s *Server) stopBackground(ctx context.Context, p backgroundRef) (any, error) {
+	return none{}, s.opts.Run.StopBackground(ctx, p.RunID, p.WorkID)
 }
 
 func (s *Server) stopRun(ctx context.Context, p runRef) (any, error) {

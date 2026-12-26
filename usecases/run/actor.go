@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
@@ -58,6 +59,7 @@ type actor struct {
 	parked           []func(*actor)
 	watch            domain.BreakerWatch
 	halted           string
+	background       atomic.Pointer[[]domain.BackgroundWork]
 	tripped          map[tripKey]struct{}
 }
 

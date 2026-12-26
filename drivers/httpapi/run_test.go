@@ -134,6 +134,7 @@ func TestRunCommands_RefusalsCarryTheirOwnCodes(t *testing.T) {
 		{"send to an unknown run", "run.send", `{"run_id":"` + missing + `","text":"x"}`, "unknown_run", http.StatusNotFound},
 		{"interrupt an unknown run", "run.interrupt", `{"run_id":"` + missing + `"}`, "unknown_run", http.StatusNotFound},
 		{"stop an unknown run", "run.stop", `{"run_id":"` + missing + `"}`, "unknown_run", http.StatusNotFound},
+		{"stop background work of an unknown run", "run.stop_background", `{"run_id":"` + missing + `","work_id":"b1"}`, "unknown_run", http.StatusNotFound},
 		{"resume an unknown run", "run.resume", `{"run_id":"` + missing + `"}`, "unknown_run", http.StatusNotFound},
 		{"decide an unknown approval", "approval.decide", `{"approval_id":"` + missing + `","decision":"allow"}`, "not_found", http.StatusNotFound},
 		{"decide with an unknown decision", "approval.decide", `{"approval_id":"` + missing + `","decision":"maybe"}`, "invalid", http.StatusBadRequest},

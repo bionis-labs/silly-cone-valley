@@ -870,6 +870,7 @@ task .task.title string
 task .task.waiting string
 task .task.waiting_needs_you bool
 task .task.work_type string
+thread room .background[] empty
 thread room .chat bool
 thread room .context_tokens number
 thread room .context_window number

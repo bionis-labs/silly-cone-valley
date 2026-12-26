@@ -30,7 +30,7 @@ const kept = (runId: string, items: Item[]) => ({ run_id: runId, at, items });
 const cache: Item[] = [{ text: "Read the store", state: "done" }, { text: "Write the cache tests", state: "doing" }, { text: "Wire it", state: "pending" }];
 
 const thread = (personaId: string, role: string): Thread => ({
-  persona_id: personaId, role, conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, context_tokens: 0, context_window: 0, suggestions: [], items: [],
+  persona_id: personaId, role, conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [], context_tokens: 0, context_window: 0, suggestions: [], items: [],
 });
 
 const listSet = (personaId: string, runId: string, items: Item[], taskId = "", seq = 30): AnyEvent => ({

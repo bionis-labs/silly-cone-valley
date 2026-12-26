@@ -28,7 +28,7 @@ class QuietEventSource {
 }
 (globalThis as unknown as { EventSource: typeof QuietEventSource }).EventSource = QuietEventSource;
 
-const thread: Thread = { persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, context_tokens: 0, context_window: 0, suggestions: [], items: [] };
+const thread: Thread = { persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [], context_tokens: 0, context_window: 0, suggestions: [], items: [] };
 
 const open = [
   confirmationWire({ id: "c1", command: "project.set_auto_approval", text: "Push the goal \"Add a cache\"." }),

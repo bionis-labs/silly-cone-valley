@@ -86,7 +86,7 @@ test("a sheet dock leaves room under the Team page, and the run page collapses t
 
 test("with no side pane the capped chat frame and composer are centred, and the jump button follows the frame instead of a fixed composer height", () => {
   const sheet = sheetText();
-  assert.match(sheet, /^\.persona-body:has\(> \.side-pane\[hidden\]\) > \.thread :is\(\.scroll-frame, \.composer-row, \.drop-chips\) \{ margin-inline: auto; width: 100%; \}$/m);
+  assert.match(sheet, /^\.persona-body:has\(> \.side-pane\[hidden\]\) > \.thread :is\(\.scroll-frame, \.composer-row, \.drop-chips, \.background-work\) \{ margin-inline: auto; width: 100%; \}$/m);
   assert.doesNotMatch(sheet, /\.jump \{[^}]*bottom: \d/);
   assert.doesNotMatch(sheet, /\.jump \{[^}]*inset-inline-end/);
   assert.match(sheet, /^\.jump \{ position: relative; top: -3\.25rem;[^}]*margin-block: 0 -2\.25rem;/m);

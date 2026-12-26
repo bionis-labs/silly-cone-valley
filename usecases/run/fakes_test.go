@@ -12,22 +12,23 @@ import (
 )
 
 type fakeSession struct {
-	id       string
-	spec     run.SessionSpec
-	events   chan run.Event
-	info     run.RuntimeInfo
-	mu       sync.Mutex
-	sent     []string
-	sendErr  error
-	stopped  []time.Duration
-	exit     run.ExitInfo
-	once     sync.Once
-	cancels  []context.CancelCauseFunc
-	cut      run.InterruptResult
-	cutErr   error
-	cuts     int
-	cutGate  chan struct{}
-	stopGate chan struct{}
+	id              string
+	spec            run.SessionSpec
+	events          chan run.Event
+	info            run.RuntimeInfo
+	mu              sync.Mutex
+	sent            []string
+	sendErr         error
+	stopped         []time.Duration
+	exit            run.ExitInfo
+	once            sync.Once
+	cancels         []context.CancelCauseFunc
+	cut             run.InterruptResult
+	cutErr          error
+	cuts            int
+	cutGate         chan struct{}
+	stopGate        chan struct{}
+	backgroundStops []string
 }
 
 func newFakeSession(spec run.SessionSpec) *fakeSession {

@@ -15,18 +15,19 @@ import (
 const scenarioEnv = "SCV_FAKE_CLAUDE"
 
 type fake struct {
-	scenario  string
-	sessionID string
-	in        chan map[string]any
-	later     []map[string]any
-	outMu     sync.Mutex
-	requests  int
-	command   string
-	toolID    string
-	picked    bool
-	research  bool
-	mode      string
-	eof       chan struct{}
+	scenario   string
+	sessionID  string
+	in         chan map[string]any
+	later      []map[string]any
+	outMu      sync.Mutex
+	requests   int
+	command    string
+	toolID     string
+	picked     bool
+	research   bool
+	mode       string
+	eof        chan struct{}
+	background map[string]map[string]any
 }
 
 func main() {
@@ -37,7 +38,7 @@ func main() {
 }
 
 func serve(scenario string) {
-	f := &fake{scenario: scenario, sessionID: argAfter("--session-id", "--resume"), in: make(chan map[string]any, 64), mode: "default", eof: make(chan struct{})}
+	f := &fake{scenario: scenario, sessionID: argAfter("--session-id", "--resume"), in: make(chan map[string]any, 64), mode: "default", background: map[string]map[string]any{}, eof: make(chan struct{})}
 	if scenario == "planmode" || scenario == "stuckinplan" {
 		f.mode = "plan"
 	}
@@ -154,6 +155,10 @@ func (f *fake) handleControl(msg map[string]any) {
 		}
 		f.mode, _ = req["mode"].(string)
 		f.respond(id, map[string]any{"mode": f.mode})
+	case "stop_task":
+		task, _ := req["task_id"].(string)
+		f.stopTask(task)
+		f.respond(id, map[string]any{})
 	default:
 		f.respond(id, map[string]any{})
 	}

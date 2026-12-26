@@ -28,7 +28,7 @@ class QuietEventSource {
 const said = (seq: number, kind: string, text: string) => ({ seq, at: null, run_id: "r1", message_id: `m${seq}`, text, kind, goal: null, task: null, room: null }) as unknown as ThreadItem;
 
 const threadOf = (items: ThreadItem[], extra: Partial<Thread> = {}): Thread => ({
-  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [],
   context_tokens: 0, context_window: 0, suggestions: [], items, ...extra,
 });
 

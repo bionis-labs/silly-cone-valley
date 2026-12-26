@@ -204,3 +204,16 @@ func TestSend_AChatIsKeptWhileItRepliesOrWhenItStartedAfterTheTeamChanged(t *tes
 	require.Empty(t, r.runs.stopped)
 	require.Empty(t, r.runs.started)
 }
+
+func TestSend_AChatWithSomethingRunningInTheBackgroundIsNotRestartedForANewTeam(t *testing.T) {
+	r := newRig(t)
+	live := run.LiveRun{RunView: run.RunView{ID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", State: "live"}, Chat: true, TakesMessages: true, Background: []domain.BackgroundWork{{ID: "b1"}}}
+	r.runs.live["erlich"] = live
+	r.svc.TeamChanged()
+
+	sent, err := r.svc.Send(t.Context(), "erlich", "is the server up?")
+
+	require.NoError(t, err)
+	require.Equal(t, live.ID, sent.RunID)
+	require.Empty(t, r.runs.stopped)
+}

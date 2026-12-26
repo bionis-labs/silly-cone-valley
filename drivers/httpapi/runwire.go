@@ -123,6 +123,25 @@ type approvalOpenedData struct {
 	ExpiresAt  string   `json:"expires_at"`
 }
 
+type backgroundWorkDTO struct {
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	StartedAt   string `json:"started_at"`
+}
+
+type runBackgroundChangedData struct {
+	RunID string              `json:"run_id"`
+	Work  []backgroundWorkDTO `json:"work"`
+}
+
+func backgroundDTOs(work []domain.BackgroundWork) []backgroundWorkDTO {
+	out := make([]backgroundWorkDTO, len(work))
+	for i, w := range work {
+		out[i] = backgroundWorkDTO{ID: w.ID, Description: w.Description, StartedAt: wireTime(w.StartedAt)}
+	}
+	return out
+}
+
 type approvalDecidedData struct {
 	RunID      string   `json:"run_id"`
 	ApprovalID string   `json:"approval_id"`
@@ -166,6 +185,8 @@ func runEventData(e domain.Event) (any, bool) {
 		return runTurnCompletedData{run, e.IsError, e.TerminalReason, e.Turns, e.Usage.Input, e.Usage.Output, e.Usage.CacheRead, e.Usage.CacheWrite, e.Usage.CostUSD, e.Context}, true
 	case domain.RunCompacted:
 		return runCompactedData{run, e.Result, e.PreTokens, e.Detail}, true
+	case domain.RunBackgroundChanged:
+		return runBackgroundChangedData{run, backgroundDTOs(e.Work)}, true
 	case domain.RunBreakerTripped:
 		return runBreakerTrippedData{run, string(e.Breaker), string(e.Action), e.Tool, e.Count, e.Detail, e.Enforced}, true
 	case domain.RunTurnInterrupted:

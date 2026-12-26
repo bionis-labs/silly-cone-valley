@@ -47,6 +47,7 @@ type session struct {
 	mu             sync.Mutex
 	turn           *turn
 	inflight       int
+	unread         unread
 	stopOnce       sync.Once
 	stopInfo       run.ExitInfo
 	initWait       time.Duration
@@ -85,8 +86,11 @@ func (s *session) Send(_ context.Context, text string) error {
 		return run.ErrSessionClosed
 	}
 	s.mu.Lock()
-	if s.inflight == 0 {
+	during := s.inflight > 0
+	if !during {
 		s.turn = newTurn()
+	} else if s.spec.YieldsToMessages {
+		s.unread = unreadSent
 	}
 	s.inflight++
 	s.mu.Unlock()
@@ -95,13 +99,20 @@ func (s *session) Send(_ context.Context, text string) error {
 		s.finishTurn(nil)
 		return fmt.Errorf("%w: %v", run.ErrSessionClosed, err)
 	}
+	if during && s.spec.YieldsToMessages {
+		s.freeForeground()
+	}
 	return nil
 }
 
 func (s *session) markInit() {
-	if t := s.currentTurn(); t != nil {
-		t.initOnce.Do(func() { close(t.init) })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.turn == nil {
+		s.turn, s.inflight = newTurn(), 1
 	}
+	t := s.turn
+	t.initOnce.Do(func() { close(t.init) })
 }
 
 func (s *session) finishTurn(queued *int) {
@@ -111,7 +122,7 @@ func (s *session) finishTurn(queued *int) {
 		return
 	}
 	close(s.turn.done)
-	s.turn = nil
+	s.turn, s.unread = nil, unreadNone
 	if queued != nil {
 		s.inflight = *queued
 	} else {
@@ -141,9 +152,14 @@ func (s *session) onLine(raw []byte) {
 		s.cancelRequest(l.RequestID)
 		return
 	case "system":
-		if l.Subtype == "init" {
+		switch l.Subtype {
+		case "init":
 			s.markInit()
+		case "task_started":
+			s.foregroundStarted(raw)
 		}
+	case "user", "assistant":
+		s.noteRead(l)
 	case "result":
 		s.finishTurn(queuedTurns(raw))
 	}

@@ -57,6 +57,17 @@ type runTurnCompletedPayload struct {
 	Context        int     `json:"context,omitempty"`
 }
 
+type backgroundWorkPayload struct {
+	ID          string    `json:"id"`
+	Description string    `json:"description"`
+	StartedAt   time.Time `json:"started_at"`
+}
+
+type runBackgroundChangedPayload struct {
+	runPayload
+	Work []backgroundWorkPayload `json:"work"`
+}
+
 type runCompactedPayload struct {
 	runPayload
 	Result    string `json:"result"`
@@ -169,6 +180,12 @@ func encodeRunEvent(e domain.Event) (any, bool) {
 		return runTurnCompletedPayload{run, e.IsError, e.TerminalReason, e.Turns, e.Usage.Input, e.Usage.Output, e.Usage.CacheRead, e.Usage.CacheWrite, e.Usage.CostUSD, e.Context}, true
 	case domain.RunCompacted:
 		return runCompactedPayload{run, e.Result, e.PreTokens, e.Detail}, true
+	case domain.RunBackgroundChanged:
+		work := make([]backgroundWorkPayload, len(e.Work))
+		for i, w := range e.Work {
+			work[i] = backgroundWorkPayload(w)
+		}
+		return runBackgroundChangedPayload{run, work}, true
 	case domain.RunBreakerTripped:
 		return runBreakerTrippedPayload{run, string(e.Breaker), string(e.Action), e.Tool, e.Count, e.Detail, e.Enforced}, true
 	case domain.RunTurnInterrupted:
@@ -209,23 +226,24 @@ func decodeRunEvent(eventType, payload string, at time.Time) (domain.Event, bool
 type decoder func(payload string, at time.Time) (domain.Event, error)
 
 var runDecoders = map[string]decoder{
-	"run.started":           decodeRunStarted,
-	"run.init.validated":    decodeScoped(runInitValidated),
-	"run.message":           decodeScoped(runMessage),
-	"run.turn.completed":    decodeScoped(runTurnCompleted),
-	"run.compacted":         decodeScoped(runCompacted),
-	"run.breaker_tripped":   decodeScoped(runBreakerTripped),
-	"run.turn.interrupted":  decodeScoped(runTurnInterrupted),
-	"run.interrupted":       decodeScoped(runInterrupted),
-	"run.hibernated":        decodeScoped(runHibernated),
-	"run.resumed":           decodeScoped(runResumed),
-	"run.ended":             decodeScoped(runEnded),
-	"tool.requested":        decodeScoped(toolRequested),
-	"tool.completed":        decodeScoped(toolCompleted),
-	"approval.opened":       decodeScoped(approvalOpened),
-	"approval.decided":      decodeScoped(approvalDecided),
-	"approval.expired":      decodeScoped(approvalExpired),
-	"runtime.unknown_event": decodeScoped(runtimeUnknown),
+	"run.started":            decodeRunStarted,
+	"run.init.validated":     decodeScoped(runInitValidated),
+	"run.message":            decodeScoped(runMessage),
+	"run.turn.completed":     decodeScoped(runTurnCompleted),
+	"run.compacted":          decodeScoped(runCompacted),
+	"run.background_changed": decodeScoped(runBackgroundChanged),
+	"run.breaker_tripped":    decodeScoped(runBreakerTripped),
+	"run.turn.interrupted":   decodeScoped(runTurnInterrupted),
+	"run.interrupted":        decodeScoped(runInterrupted),
+	"run.hibernated":         decodeScoped(runHibernated),
+	"run.resumed":            decodeScoped(runResumed),
+	"run.ended":              decodeScoped(runEnded),
+	"tool.requested":         decodeScoped(toolRequested),
+	"tool.completed":         decodeScoped(toolCompleted),
+	"approval.opened":        decodeScoped(approvalOpened),
+	"approval.decided":       decodeScoped(approvalDecided),
+	"approval.expired":       decodeScoped(approvalExpired),
+	"runtime.unknown_event":  decodeScoped(runtimeUnknown),
 }
 
 type scoped interface{ runID() string }
@@ -315,6 +333,14 @@ func runTurnCompleted(p runTurnCompletedPayload, s domain.RunScope, at time.Time
 
 func runCompacted(p runCompactedPayload, s domain.RunScope, at time.Time) (domain.Event, error) {
 	return domain.RunCompacted{RunScope: s, Result: p.Result, PreTokens: p.PreTokens, Detail: p.Detail, At: at}, nil
+}
+
+func runBackgroundChanged(p runBackgroundChangedPayload, s domain.RunScope, at time.Time) (domain.Event, error) {
+	work := make([]domain.BackgroundWork, len(p.Work))
+	for i, w := range p.Work {
+		work[i] = domain.BackgroundWork(w)
+	}
+	return domain.RunBackgroundChanged{RunScope: s, Work: work, At: at}, nil
 }
 
 func runBreakerTripped(p runBreakerTrippedPayload, s domain.RunScope, at time.Time) (domain.Event, error) {

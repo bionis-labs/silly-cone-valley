@@ -9,7 +9,7 @@ const blank = (id: string): Goal => ({
   id, project_id: "p1", brief: "ship it", state: "planning", branch: "", problem: "", note: "", answer: "", answered: false, plan: { rationale: "", items: [] }, tasks: [],
   total: 0, merged: 0, cancelled: 0, pull_request: "", compare: "", published: false, plan_wait: "",
 });
-const thread = (over: Partial<Thread> = {}): Thread => ({ persona_id: "erlich", role: "host", conversation: "", live: false, live_run_id: "", chat: false, takes_messages: false, turn_running: false, context_tokens: 0, context_window: 0, items: [], suggestions: [], ...over });
+const thread = (over: Partial<Thread> = {}): Thread => ({ persona_id: "erlich", role: "host", conversation: "", live: false, live_run_id: "", chat: false, takes_messages: false, turn_running: false, background: [], context_tokens: 0, context_window: 0, items: [], suggestions: [], ...over });
 const message = (kind: ThreadItem["kind"], seq: number, text: string): ThreadItem => ({ kind, seq, at: null, run_id: "", message_id: "", text, goal: null, task: null });
 
 test("a goal that waits for the host says why, and one that plans says it is planning", () => {
@@ -43,7 +43,7 @@ test("the thread signature changes with a new message, a state change or a queue
   assert.equal(sign(base), sign(thread({ items: [message("owner", 1, "hello")] })));
   assert.notEqual(sign(base), sign(thread({ items: [message("owner", 1, "hello"), message("persona", 2, "hi")] })));
   assert.notEqual(sign(base), sign(thread({ items: [message("owner", 1, "hello"), message("queued", 0, "later")] })));
-  assert.equal(sign(base), sign({ ...base, turn_running: true, context_tokens: 5 }), "what the list does not draw does not redraw it");
+  assert.equal(sign(base), sign({ ...base, turn_running: true, background: [], context_tokens: 5 }), "what the list does not draw does not redraw it");
 });
 
 test("a goal card is redrawn when its goal is cancelled, and a task card when its review verdict arrives", () => {

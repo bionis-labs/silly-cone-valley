@@ -28,7 +28,7 @@ const goalCard = (seq: number, state: string) => ({ seq, at: null, run_id: "", m
 const queued = (text: string) => ({ seq: 0, at: null, run_id: "", message_id: "q1", text, kind: "queued", goal: null, task: null }) as ThreadItem;
 
 const threadOf = (items: ThreadItem[], next?: string): Thread => ({
-  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+  persona_id: "dinesh", role: "builder", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [],
   context_tokens: 0, context_window: 0, suggestions: [], items, ...(next === undefined ? {} : { next }),
 });
 

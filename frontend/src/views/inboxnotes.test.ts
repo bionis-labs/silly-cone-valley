@@ -174,7 +174,7 @@ test("the Records page's note cards have no Snooze, and a snoozed note stays the
 
 test("a persona's page says how many notes are to accept and links to the Inbox", async () => {
   const thread: Thread = {
-    persona_id: "gilfoyle", role: "reviewer", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false,
+    persona_id: "gilfoyle", role: "reviewer", conversation: "c1", live: false, live_run_id: "", chat: false, turn_running: false, background: [],
     context_tokens: 0, context_window: 0, suggestions: [], items: [],
   };
   page.reset({

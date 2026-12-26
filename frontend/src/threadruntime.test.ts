@@ -8,7 +8,7 @@ const planning = (wait: Goal["plan_wait"]): Goal => ({
   id: "g1", project_id: "p1", brief: "ship it", state: "planning", branch: "", problem: "", note: "", answer: "", answered: false, plan: { rationale: "", items: [] }, tasks: [],
   total: 0, merged: 0, cancelled: 0, pull_request: "", compare: "", published: false, plan_wait: wait,
 });
-const thread = (over: Partial<Thread> = {}): Thread => ({ persona_id: "erlich", role: "host", conversation: "", live: false, live_run_id: "", chat: false, takes_messages: false, turn_running: false, context_tokens: 0, context_window: 0, items: [], suggestions: [], ...over });
+const thread = (over: Partial<Thread> = {}): Thread => ({ persona_id: "erlich", role: "host", conversation: "", live: false, live_run_id: "", chat: false, takes_messages: false, turn_running: false, background: [], context_tokens: 0, context_window: 0, items: [], suggestions: [], ...over });
 
 test("a goal that waits for Claude Code says so and does not say runs are paused", () => {
   const note = planningNote(planning("runtime_unusable"), "Erlich")!;

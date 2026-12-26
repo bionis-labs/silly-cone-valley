@@ -23,6 +23,10 @@ type Session interface {
 	Stop(ctx context.Context, grace time.Duration) (ExitInfo, error)
 }
 
+type BackgroundStopper interface {
+	StopBackground(ctx context.Context, id string) error
+}
+
 const PolicyWait = 30 * time.Second
 
 type Controller interface {

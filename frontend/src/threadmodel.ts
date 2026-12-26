@@ -72,7 +72,7 @@ export type ThreadScope = {
 };
 
 const runEventsOfAThread = new Set<EventType>([
-  "run.started", "run.init.validated", "run.message", "run.turn.completed", "run.compacted", "run.turn.interrupted", "run.interrupted", "run.hibernated", "run.resumed", "run.ended",
+  "run.started", "run.init.validated", "run.message", "run.turn.completed", "run.compacted", "run.background_changed", "run.turn.interrupted", "run.interrupted", "run.hibernated", "run.resumed", "run.ended",
 ]);
 
 function aboutTasks(type: EventType): boolean {

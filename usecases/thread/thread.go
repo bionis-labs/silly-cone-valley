@@ -261,7 +261,7 @@ func (s *Service) knowsAnOldTeam(live run.LiveRun) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idle := live.Chat && !live.TurnRunning && live.State == string(domain.RunStateLive)
-	return idle && live.StartedAt.Before(s.teamChanged)
+	return idle && len(live.Background) == 0 && live.StartedAt.Before(s.teamChanged)
 }
 
 func (s *Service) startConversation(ctx context.Context, persona domain.Persona, message domain.MessageID, prompt domain.Prompt) (Sent, bool, error) {

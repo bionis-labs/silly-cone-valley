@@ -179,9 +179,10 @@ export type ThreadItem = { seq: number; at: string | null; run_id: string; messa
   | { kind: "schedule_notice"; goal: null; task: null; notice: { name: string; read?: string } }
   | { kind: "owner" | "persona" | "queued" | "compaction"; goal: null; task: null }
 );
+export type BackgroundWork = { id: string; description: string; started_at: string };
 export type Thread = {
   persona_id: string; role: string; conversation: string; live: boolean; live_run_id: string; chat: boolean; takes_messages: boolean; turn_running: boolean;
-  context_tokens: number; context_window: number; items: ThreadItem[]; suggestions: GoalSuggestion[];
+  background: BackgroundWork[]; context_tokens: number; context_window: number; items: ThreadItem[]; suggestions: GoalSuggestion[];
   next?: string;
   from_seq?: number;
 };
@@ -417,7 +418,7 @@ export async function fetchRunPage(runId: string, after: number): Promise<RunPag
 
 type CommandType =
   | "persona.rename" | "persona.add" | "persona.hire" | "persona.set_desk" | "persona.swap_desks" | "persona.dismiss" | "persona.cancel_pending" | "persona.make_host" | "persona.set_role" | "persona.set_brief" | "persona.set_look" | "owner.set_look" | "persona.set_title" | "persona.set_props" | "persona.set_model" | "persona.set_memory" | "persona.set_setup" | "persona.set_chrome" | "persona.set_runtime" | "team.set_runtime" | "memory.accept" | "memory.reject" | "persona.new_conversation" | "thread.send" | "suggestion.accept" | "suggestion.dismiss"
-  | "run.send" | "run.interrupt" | "run.stop" | "run.resume" | "approval.decide"
+  | "run.send" | "run.interrupt" | "run.stop" | "run.stop_background" | "run.resume" | "approval.decide"
   | "lane.confirm_login" | "runtime.check" | "audit.verify" | "firstrun.close" | "lane.hold" | "lane.resume" | "project.add" | "project.root_add" | "project.root_remove" | "project.root_set" | "project.set_auto_approval"
   | "task.create" | "task.set_review" | "task.edit" | "task.ready" | "task.defer" | "task.undefer" | "task.cancel" | "task.unfreeze"
   | "task.start" | "task.resume" | "task.stop" | "task.open_link" | "task.approve" | "task.recheck" | "task.comment"
@@ -614,6 +615,8 @@ export const approveTask = (taskId: string, stage?: DeliveryStage) => guarded<{ 
 export const sendToRun = (runId: string, text: string, key?: string) => command("run.send", { run_id: runId, text }, key);
 
 export const moveRun = (kind: "interrupt" | "resume" | "stop", runId: string) => command(`run.${kind}`, { run_id: runId });
+
+export const stopBackground = (runId: string, workId: string) => command("run.stop_background", { run_id: runId, work_id: workId });
 
 export type ApprovalDecision = { approval_id: string; decision: "allow" | "deny"; note: string; keep?: ApprovalKeep };
 

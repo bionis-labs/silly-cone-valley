@@ -9,12 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 )
 
 var quietSystem = []string{
 	"hook_started", "hook_progress", "hook_response", "informational",
-	"permission_denied", "task_started", "task_progress", "task_notification", "task_updated",
+	"permission_denied", "task_started", "task_progress", "task_notification", "task_updated", "task_summary",
 	"model_refusal_fallback", "model_refusal_no_fallback", "worker_shutting_down",
 }
 
@@ -57,6 +58,8 @@ func translateSystem(l line, raw []byte) ([]run.Event, error) {
 		return []run.Event{run.Status{Kind: run.StatusRetrying, Detail: fmt.Sprintf("attempt %d: %s", r.Attempt, r.Error)}}, nil
 	case l.Subtype == "status":
 		return translateStatus(raw)
+	case l.Subtype == "background_tasks_changed":
+		return translateBackground(raw)
 	case l.Subtype == "compact_boundary":
 		var c compactBoundaryLine
 		if err := json.Unmarshal(raw, &c); err != nil {
@@ -67,6 +70,20 @@ func translateSystem(l line, raw []byte) ([]run.Event, error) {
 		return nil, nil
 	}
 	return []run.Event{run.Unknown{Raw: raw}}, nil
+}
+
+func translateBackground(raw []byte) ([]run.Event, error) {
+	var b backgroundLine
+	if err := json.Unmarshal(raw, &b); err != nil {
+		return nil, err
+	}
+	var changed run.BackgroundChanged
+	for _, t := range b.Tasks {
+		if !t.Ambient {
+			changed.Work = append(changed.Work, domain.BackgroundWork{ID: t.ID, Description: t.Description, StartedAt: time.UnixMilli(t.StartTime).UTC()})
+		}
+	}
+	return []run.Event{changed}, nil
 }
 
 func translateStatus(raw []byte) ([]run.Event, error) {

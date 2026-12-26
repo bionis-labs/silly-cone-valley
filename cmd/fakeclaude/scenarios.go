@@ -75,6 +75,7 @@ var turns = map[string]func(f *fake, text string){
 	"autoapprove":      func(f *fake, text string) { f.autoApproveTurn(text) },
 	"web":              func(f *fake, text string) { f.webTurn(text) },
 	"warroom":          func(f *fake, text string) { f.roomTurn(text) },
+	"server":           func(f *fake, _ string) { f.serverTurn() },
 	"loop":             func(f *fake, _ string) { f.loopTurn() },
 	"errors":           func(f *fake, _ string) { f.errorsTurn() },
 	"badagent":         func(f *fake, _ string) { f.badAgentTurn() },

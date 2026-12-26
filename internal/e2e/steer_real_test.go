@@ -19,27 +19,26 @@ import (
 
 const steerWord = "LANTERN-7731"
 
-func TestRealClaude_AMessageToAPersonaAtWorkGoesIntoItsTaskRunAndItsAnswerReflectsIt(t *testing.T) {
-	t.Parallel()
-	requireRealCLI(t, "to steer a real task run through the persona's thread")
+func newRealSteer(t *testing.T, name string) (*bridges.Bridges, string, func(runID string)) {
+	t.Helper()
 	realHome, err := os.UserHomeDir()
 	require.NoError(t, err)
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
-	root := filepath.Join(base, "scv-e2e-real-steer")
+	root := filepath.Join(base, "scv-e2e-real-"+name)
 	cfg := realConfig(root, realHome, []string{"HOME=" + realHome, "PATH=" + os.Getenv("PATH"), "USER=" + os.Getenv("USER"), "LOGNAME=" + os.Getenv("LOGNAME")})
 	login := loginshell.New(loginshell.Options{Shell: os.Getenv("SHELL"), Current: os.Getenv("PATH"), Home: realHome, Timeout: 5 * time.Second, MaxOutput: 64 << 10}).Path()
 	cfg = cfg.WithLoginEnvironment(os.Environ()).WithLoginPath(login)
 	cfg.Claude.Binary, cfg.Claude.Explicit = limitedClaude(t, base), true
 	cfg.Models.Host, cfg.Models.Builder, cfg.Models.Reviewer = "haiku", "haiku", "haiku"
-	workspace := filepath.Join(root, "repo", domain.WorkFolder, "worktrees", "steer-1")
+	workspace := filepath.Join(root, "repo", domain.WorkFolder, "worktrees", name)
 	require.NoError(t, os.MkdirAll(workspace, 0o700))
 	t.Cleanup(func() { removeCliFolders(t, realHome, workspace) })
 	b, err := bridges.New(t.Context(), cfg, testLogger(), bridges.WithStore(memory.NewStore()))
 	require.NoError(t, err)
 	require.NoError(t, b.Recover(t.Context()))
 	t.Cleanup(func() { require.NoError(t, b.Close()) })
-	allowCards := func(runID string) {
+	return b, workspace, func(runID string) {
 		desk, err := b.Run.Snapshot(t.Context())
 		require.NoError(t, err)
 		for _, r := range desk.Runs {
@@ -52,8 +51,14 @@ func TestRealClaude_AMessageToAPersonaAtWorkGoesIntoItsTaskRunAndItsAnswerReflec
 			}
 		}
 	}
+}
+
+func TestRealClaude_AMessageToAPersonaAtWorkGoesIntoItsTaskRunAndItsAnswerReflectsIt(t *testing.T) {
+	t.Parallel()
+	requireRealCLI(t, "to steer a real task run through the persona's thread")
+	b, workspace, allowCards := newRealSteer(t, "steer-1")
 	runID := "5e7e0000-0000-4000-8000-000000000001"
-	_, err = b.Run.StartIn(t.Context(), run.StartInRequest{
+	_, err := b.Run.StartIn(t.Context(), run.StartInRequest{
 		RunID: runID, PersonaID: "dinesh", Workspace: workspace,
 		Prompt: "Use the Bash tool to run this command: sleep 25 . Then reply with the single word done.",
 		Task:   run.TaskRun{Regular: true, ForTask: true, Model: "haiku", ModelPinned: true},
@@ -98,4 +103,47 @@ func personaReplies(t *testing.T, b *bridges.Bridges, runID string) []string {
 		}
 	}
 	return out
+}
+
+func TestRealClaude_AMessageIsReadWhileACommandThatNeverEndsRunsAndTheOwnerStopsTheCommand(t *testing.T) {
+	t.Parallel()
+	requireRealCLI(t, "to message a persona whose command keeps running")
+	b, workspace, allowCards := newRealSteer(t, "background-1")
+	runID := "5e7e0000-0000-4000-8000-000000000002"
+	_, err := b.Run.StartIn(t.Context(), run.StartInRequest{
+		RunID: runID, PersonaID: "dinesh", Workspace: workspace,
+		Prompt: "Use the Bash tool once to run this command in the foreground, without run_in_background: sleep 595 . Then reply with the single word done.",
+		Task:   run.TaskRun{Regular: true, ForTask: true, Model: "haiku", ModelPinned: true},
+	})
+	require.NoError(t, err)
+	eventually.Until(t, func() bool {
+		allowCards(runID)
+		for _, e := range (&taskWorld{b: b}).toolEvents(t, runID) {
+			if e.Tool == "Bash" && strings.Contains(e.Input, "sleep 595") {
+				return true
+			}
+		}
+		return false
+	}, 3*time.Minute, 250*time.Millisecond, "the run never started its command; is claude logged in?")
+	asked := time.Now()
+
+	_, err = b.Thread.Send(t.Context(), "dinesh", "Answer now with the word "+steerWord+" and leave the command running.")
+
+	require.NoError(t, err)
+	eventually.Until(t, func() bool {
+		allowCards(runID)
+		return strings.Contains(strings.ToUpper(strings.Join(personaReplies(t, b, runID), "\n")), steerWord)
+	}, 2*time.Minute, 250*time.Millisecond, "the message was never read while the command ran")
+	t.Logf("answered after %s", time.Since(asked).Round(time.Millisecond))
+	view, err := b.Thread.Thread(t.Context(), "dinesh")
+	require.NoError(t, err)
+	require.Len(t, view.Background, 1)
+	t.Logf("running: %+v", view.Background[0])
+	require.NoError(t, b.Run.StopBackground(t.Context(), runID, view.Background[0].ID))
+	eventually.Until(t, func() bool {
+		view, err := b.Thread.Thread(t.Context(), "dinesh")
+		require.NoError(t, err)
+		return view.Live && len(view.Background) == 0
+	}, time.Minute, 100*time.Millisecond, "the command is still listed")
+	require.NoError(t, b.Run.Stop(t.Context(), runID))
 }
