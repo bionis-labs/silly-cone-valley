@@ -302,7 +302,7 @@ func TestPersonaMakeHost_WaitsWhileTheHostHasALiveRunAndTheOwnerCanCancelIt(t *t
 	require.Equal(t, "pm", h.persona(t, "celeste").Role)
 }
 
-func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerAreListedOnTheHostAndRefuseTheSwap(t *testing.T) {
+func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerMoveToTheNewHost(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	h.addCeleste(t)
@@ -312,15 +312,17 @@ func TestPersonaMakeHost_SuggestionsWaitingForTheOwnerAreListedOnTheHostAndRefus
 	_, err = h.ideas.Suggest(t.Context(), "erlich", "Write the launch post", "")
 	require.NoError(t, err)
 
-	code, message, _ := h.refusal(t, "persona.make_host", `{"persona_id":"celeste"}`, http.StatusConflict)
+	require.Len(t, h.pendingOf(t, "erlich").Suggestions, 2)
 
-	require.Equal(t, "conflict", code)
-	require.Equal(t, "Erlich has goal suggestions waiting. Accept or dismiss them first.", message)
-	waiting := h.pendingOf(t, "erlich").Suggestions
+	resp := h.send(t, "persona.make_host", `{"persona_id":"celeste"}`)
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Nil(t, h.pendingOf(t, "erlich").Suggestions)
+	waiting := h.pendingOf(t, "celeste").Suggestions
 	require.Len(t, waiting, 2)
 	require.Equal(t, "Add a logo to the landing page", waiting[0].Brief)
-	require.NotEmpty(t, waiting[0].ID)
-	require.Nil(t, h.pendingOf(t, "celeste").HostSwap)
+	dismissed := h.send(t, "suggestion.dismiss", fmt.Sprintf(`{"persona_id":"celeste","suggestion_id":%q}`, waiting[0].ID))
+	require.Equal(t, http.StatusOK, dismissed.StatusCode)
 }
 
 func TestPersonaDismiss_WaitsForALiveRunAndTheOwnerCanCancelIt(t *testing.T) {

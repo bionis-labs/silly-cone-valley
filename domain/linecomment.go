@@ -82,6 +82,7 @@ const (
 	CommentsToTask        CommentRoute = "task"
 	CommentsToGoal        CommentRoute = "goal"
 	CommentsToPullRequest CommentRoute = "pull_request"
+	CommentsToNewGoal     CommentRoute = "new_goal"
 )
 
 func (t Task) CommentsRoute(g Goal) (CommentRoute, error) {
@@ -91,44 +92,42 @@ func (t Task) CommentsRoute(g Goal) (CommentRoute, error) {
 	case t.delivery.InFolders():
 		return "", conflict("this task changed a folder and not a commit, so it takes no comments")
 	}
+	switch {
+	case t.state == TaskStateCancelled:
+		return "", conflict("this task is cancelled, so it takes no comments")
+	case t.InGoal():
+		return t.routeInGoal(g)
+	}
 	switch t.state {
-	case TaskStateVerified:
-		if t.InGoal() {
-			return "", conflict("this task is still being checked, so send the comments when it has finished")
-		}
-		return CommentsToTask, nil
-	case TaskStateVerifying:
-		return "", conflict("this task is still being checked, so send the comments when it has finished")
+	case TaskStateDone:
+		return routeOfLandings(t.landings), nil
 	case TaskStateActive:
 		return "", conflict("the builder is working on this task now, so send the comments when it hands in")
-	case TaskStateDone:
-		return t.routeWhenDone(g)
-	case TaskStateCancelled:
-		return "", conflict("this task is cancelled, so it takes no comments")
 	case TaskStateFrozen:
 		return "", conflict("this task is frozen, so unfreeze it first")
+	case TaskStateDeferred:
+		return "", conflict("this task is set aside, so take it up again first")
 	}
-	return "", conflict("this task has nothing waiting for your comments, so wait until it hands in again")
+	return CommentsToTask, nil
 }
 
-func (t Task) routeWhenDone(g Goal) (CommentRoute, error) {
-	landings := t.landings
-	if t.InGoal() {
-		if t.Kind() == KindResearch {
-			return "", conflict("a research report is kept in Records, so it takes no comments here")
-		}
-		if g.Amendable() {
-			return CommentsToGoal, nil
-		}
-		if g.state == GoalStateCancelled {
-			return "", conflict("the goal of this task is cancelled, so it takes no comments")
-		}
-		landings = g.landings
+func (t Task) routeInGoal(g Goal) (CommentRoute, error) {
+	switch {
+	case t.Kind() == KindResearch:
+		return "", conflict("a research report is kept in Records, so it takes no comments here")
+	case g.Amendable():
+		return CommentsToGoal, nil
+	case g.state == GoalStateShipped:
+		return routeOfLandings(g.landings), nil
 	}
+	return "", conflict("the goal of this task is cancelled, so it takes no comments")
+}
+
+func routeOfLandings(landings []RootLanding) CommentRoute {
 	if slices.ContainsFunc(landings, func(l RootLanding) bool { return l.Landing.pullRequest != "" }) {
-		return CommentsToPullRequest, nil
+		return CommentsToPullRequest
 	}
-	return "", conflict("this work is finished and has no open pull request, so it takes no comments")
+	return CommentsToNewGoal
 }
 
 type OwnerAsk struct {
@@ -144,7 +143,7 @@ func (t Task) OwnerAsk() OwnerAsk {
 func (t Task) OwnerAskWaits() bool { return len(t.ask.Comments) > 0 && t.attempts == t.ask.After }
 
 func (t Task) SendBack(commit string, comments []LineComment, at time.Time) (Task, []Event, error) {
-	if err := t.require("be sent back with comments", TaskStateVerified); err != nil {
+	if err := t.require("be sent back with comments", TaskStateVerified, TaskStateVerifying, TaskStateChangesRequested, TaskStateReady); err != nil {
 		return t, nil, err
 	}
 	switch {
@@ -153,8 +152,8 @@ func (t Task) SendBack(commit string, comments []LineComment, at time.Time) (Tas
 	case commit != t.delivery.Subject().Commit().String():
 		return t, nil, ErrOlderCommit
 	}
-	t.state, t.stalled = TaskStateChangesRequested, ""
-	t.ask = OwnerAsk{After: t.attempts, Commit: commit, Comments: slices.Clone(comments)}
+	t.state, t.stalled, t.blocker = TaskStateChangesRequested, "", ""
+	t.ask = OwnerAsk{After: t.attempts, Commit: commit, Comments: slices.Concat(t.ask.Comments, comments)}
 	return t, []Event{TaskSentBack{TaskScope: TaskScope{TaskID: t.id}, Commit: commit, Comments: slices.Clone(comments), At: at}}, nil
 }
 

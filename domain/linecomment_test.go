@@ -104,16 +104,34 @@ func TestTask_CommentsRouteNamesTheWayBackOrSaysWhyNot(t *testing.T) {
 	route, err = taskIn(t, domain.TaskStateDone).CommentsRoute(domain.Goal{})
 	require.NoError(t, err)
 	require.Equal(t, domain.CommentsToPullRequest, route)
+	route, err = taskIn(t, domain.TaskStateVerifying).CommentsRoute(domain.Goal{})
+	require.NoError(t, err)
+	require.Equal(t, domain.CommentsToTask, route)
+	_, err = taskIn(t, domain.TaskStateReady).CommentsRoute(domain.Goal{})
+	require.ErrorContains(t, err, "nothing has been handed in")
 
-	for state, want := range map[domain.TaskState]string{
-		domain.TaskStateReady: "nothing has been handed in", domain.TaskStateActive: "nothing has been handed in",
-		domain.TaskStateVerifying: "still being checked", domain.TaskStateChangesRequested: "nothing waiting for your comments",
-	} {
-		_, err := taskIn(t, state).CommentsRoute(domain.Goal{})
-
-		require.ErrorIs(t, err, domain.ErrConflict, state)
-		require.ErrorContains(t, err, want, state)
+	for _, state := range []domain.TaskState{domain.TaskStateVerifying, domain.TaskStateVerified, domain.TaskStateDone} {
+		route, err := goalTaskIn(t, state).CommentsRoute(goalIn(t, domain.GoalStateRunning))
+		require.NoError(t, err, state)
+		require.Equal(t, domain.CommentsToGoal, route, state)
 	}
-	_, err = goalTaskIn(t, domain.TaskStateVerified).CommentsRoute(domain.Goal{})
-	require.ErrorContains(t, err, "still being checked")
+	_, err = goalTaskIn(t, domain.TaskStateDone).CommentsRoute(goalIn(t, domain.GoalStateCancelled))
+	require.ErrorContains(t, err, "is cancelled")
+}
+
+func TestTask_CommentsSentWhileTheChecksRunGoBackAtOnceAndMoreCanFollow(t *testing.T) {
+	first, second := oneComment(), oneComment()
+	second.Text = "And this one."
+
+	task, events, err := taskIn(t, domain.TaskStateVerifying).SendBack(commitB, []domain.LineComment{first}, at)
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	require.Equal(t, domain.TaskStateChangesRequested, task.State())
+	task, _, err = task.SendBack(commitB, []domain.LineComment{second}, at)
+	require.NoError(t, err)
+
+	require.Equal(t, []domain.LineComment{first, second}, task.OwnerAsk().Comments)
+	require.True(t, task.OwnerAskWaits())
+	_, err = domain.RestoreTask(task.Snapshot())
+	require.NoError(t, err)
 }

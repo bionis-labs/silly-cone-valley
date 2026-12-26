@@ -359,8 +359,11 @@ type PullStates interface {
 
 func (s *Service) commentsTo(t domain.Task, g domain.Goal) string {
 	route, err := t.CommentsRoute(g)
-	if err != nil || route == domain.CommentsToPullRequest && s.allMerged(t, g) {
+	if err != nil {
 		return ""
+	}
+	if route == domain.CommentsToPullRequest && s.allMerged(t, g) {
+		route = domain.CommentsToNewGoal
 	}
 	return string(route)
 }

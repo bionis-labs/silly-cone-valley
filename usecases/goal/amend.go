@@ -91,9 +91,6 @@ func (s *Service) Amend(ctx context.Context, id string, in domain.AmendmentInput
 	if err != nil {
 		return GoalView{}, err
 	}
-	if _, waiting := g.Amendment(); waiting {
-		return GoalView{}, &domain.ConflictError{Reason: "an amendment of this goal waits to be decided, so decide it first"}
-	}
 	return s.apply(ctx, g, a, domain.ApprovedByOwner, func(g domain.Goal, ids []domain.TaskID, at time.Time) (domain.Goal, []domain.Event, error) {
 		return g.Amend(a, ids, at)
 	})
@@ -119,9 +116,20 @@ func (s *Service) ApproveAmendment(ctx context.Context, id string) (GoalView, er
 	if !waiting {
 		return GoalView{}, fmt.Errorf("%w: this goal has no amendment waiting to be decided", domain.ErrConflict)
 	}
+	if err := s.checkAmendment(ctx, g); err != nil {
+		return GoalView{}, err
+	}
 	return s.apply(ctx, g, a, domain.ApprovedByOwner, func(g domain.Goal, ids []domain.TaskID, at time.Time) (domain.Goal, []domain.Event, error) {
 		return g.ApproveAmendment(ids, at)
 	})
+}
+
+func (s *Service) checkAmendment(ctx context.Context, g domain.Goal) error {
+	states, err := s.taskStates(ctx, g)
+	if err != nil {
+		return err
+	}
+	return g.CheckAmendment(states)
 }
 
 func (s *Service) RejectAmendment(ctx context.Context, id, note string) (GoalView, error) {
@@ -380,9 +388,11 @@ func (s *Service) approveHeldAmendment(ctx context.Context, g domain.Goal, now t
 	if err != nil {
 		return err
 	}
-	_, err = s.apply(ctx, g, a, domain.ApprovedByEngine, func(g domain.Goal, ids []domain.TaskID, _ time.Time) (domain.Goal, []domain.Event, error) {
-		return g.ApproveHeldAmendment(ids, host.Name(), now)
-	})
+	if err = s.checkAmendment(ctx, g); err == nil {
+		_, err = s.apply(ctx, g, a, domain.ApprovedByEngine, func(g domain.Goal, ids []domain.TaskID, _ time.Time) (domain.Goal, []domain.Event, error) {
+			return g.ApproveHeldAmendment(ids, host.Name(), now)
+		})
+	}
 	if errors.Is(err, domain.ErrInvalid) {
 		return s.dropHold(ctx, g.ID(), now, err.Error())
 	}

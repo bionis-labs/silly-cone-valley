@@ -61,15 +61,15 @@ test("a running goal offers to drop only the task that has not started", async (
   stop();
 });
 
-test("a goal with a waiting change shows what it adds and drops, offers Approve change and Reject change, and no other drops", async () => {
+test("a goal with a waiting change shows what it adds and drops, offers Approve change and Reject change, and the owner can still change the plan", async () => {
   const { host, stop } = await openDesktop(detailOf({ amendment: pending }));
 
   const panel = host.find("section").find((node) => node.getAttribute("aria-labelledby") === "goal-amendment-title")!;
   assert.ok(panel.textContent.includes("A change to the plan"));
   assert.ok(panel.textContent.includes("Write the FAQ"));
   assert.ok(panel.textContent.includes("Task guide"));
-  assert.equal(button(host, "Drop task"), undefined);
-  assert.equal(button(host, "Edit brief"), undefined);
+  assert.ok(button(host, "Drop task"));
+  assert.ok(button(host, "Edit brief"));
   button(host, "Approve change")!.click();
   await page.settle();
   assert.deepEqual(commands(), [{ type: "goal.approve_amendment", payload: { goal_id: "g1" } }]);
@@ -132,7 +132,7 @@ test("the phone shows the same change with Approve change and Reject change and 
   assert.ok(node.textContent.includes("Write the FAQ"));
   assert.ok(button(node, "Approve change"));
   assert.ok(button(node, "Reject change"));
-  assert.equal(button(node, "Drop task"), undefined);
+  assert.ok(button(node, "Drop task"));
   screen.stop();
 
   page.reset({

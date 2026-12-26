@@ -376,6 +376,7 @@ type SuggestionOutcome string
 const (
 	SuggestionAccepted  SuggestionOutcome = "accepted"
 	SuggestionDismissed SuggestionOutcome = "dismissed"
+	SuggestionMoved     SuggestionOutcome = "moved"
 )
 
 func (p Persona) Suggestions() []GoalSuggestion { return slices.Clone(p.suggestions) }

@@ -192,19 +192,6 @@ func TestSwapHost(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, swap.OldHost.Queued(), 1, "the old host keeps the message")
 	})
-
-	t.Run("refused while the host has goal suggestions waiting, so the demoted persona stays restorable", func(t *testing.T) {
-		team, _ := withCeleste(t)
-		brief, err := domain.ParseBrief("Add a logo")
-		require.NoError(t, err)
-		suggesting, _, err := team[0].SuggestGoal("22222222-2222-4222-8222-222222222222", brief, "", teamAt)
-		require.NoError(t, err)
-		team[0] = suggesting
-
-		_, err = domain.SwapHost(team, "celeste", domain.RolePM, teamAt)
-
-		require.ErrorIs(t, err, domain.ErrConflict)
-	})
 }
 
 func TestSetBrief(t *testing.T) {

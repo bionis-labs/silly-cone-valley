@@ -5,10 +5,10 @@ const unstarted: TaskState[] = ["draft", "ready", "deferred", "frozen"];
 
 export const amendable = (goal: Goal): boolean => goal.state === "running" || goal.state === "ready_to_ship";
 
-export const canEditBrief = (goal: Goal): boolean => amendable(goal) && !goal.amendment;
+export const canEditBrief = (goal: Goal): boolean => amendable(goal);
 
 export const canDropTask = (goal: Goal, task: Pick<GoalTask, "state" | "key">): boolean =>
-  goal.state === "running" && !goal.amendment && task.key !== "" && unstarted.includes(task.state) && goal.plan.items.some((item) => item.key === task.key);
+  goal.state === "running" && task.key !== "" && unstarted.includes(task.state) && goal.plan.items.some((item) => item.key === task.key);
 
 export const dropInput = (task: Pick<GoalTask, "key" | "title">): AmendInput => ({ reason: `Dropped “${task.title}”`, drop: [task.key] });
 

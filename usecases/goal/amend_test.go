@@ -270,8 +270,6 @@ func TestProposeAmendment_OneAmendmentWaitsAtATime(t *testing.T) {
 	_, err = r.svc.ProposeAmendment(t.Context(), r.goalID, domain.AmendmentInput{Reason: "Another.", Add: []domain.PlanItemInput{newItem("e")}})
 	require.ErrorIs(t, err, domain.ErrConflict)
 
-	_, err = r.svc.Amend(t.Context(), r.goalID, domain.AmendmentInput{Reason: "Mine.", Add: []domain.PlanItemInput{newItem("e")}})
-	require.ErrorIs(t, err, domain.ErrConflict)
 }
 
 func TestProposeAmendment_TurningAutoApprovalOffDuringTheHoldLeavesItToTheOwner(t *testing.T) {

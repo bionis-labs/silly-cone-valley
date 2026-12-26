@@ -63,7 +63,6 @@ const panelOf = (goal: Goal, floor: string[] = ["builder"], controls = stubContr
 test("a goal that cannot take a task has no form", () => {
   assert.equal(panelOf(goalOf({ state: "proposed" })).panel, null);
   assert.equal(panelOf(goalOf({ state: "shipped" })).panel, null);
-  assert.equal(panelOf(goalOf({ amendment: waiting })).panel, null);
 });
 
 test("a running goal has a title, What to do, Kind, After and one Add task button", () => {
@@ -200,10 +199,10 @@ test("the goal page adds a task through goal.amend", async () => {
   stop();
 });
 
-test("the goal page hides the form while a change waits", async () => {
+test("the goal page keeps the form while a change waits", async () => {
   const { host, stop } = await openDesktop(goalOf({ amendment: waiting, auto_approval: noAutoApproval }));
 
-  assert.equal(host.find("form").some((form) => form.getAttribute("aria-label") === "Add a task"), false);
+  assert.equal(host.find("form").some((form) => form.getAttribute("aria-label") === "Add a task"), true);
   stop();
 });
 

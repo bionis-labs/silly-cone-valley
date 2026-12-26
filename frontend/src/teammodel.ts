@@ -138,7 +138,7 @@ export function pendingOf(persona: Persona, roster: readonly Persona[]): Pending
   if (persona.host_swap !== undefined) {
     const host = roster.find((other) => other.role === "host");
     return {
-      text: host === undefined ? `${persona.name} becomes the host once the host is free.` : `${persona.name} takes over as host from ${host.name} once both are free.${(host.suggestions?.length ?? 0) > 0 ? ` First accept or dismiss ${host.name}'s goal suggestions.` : ""}`,
+      text: host === undefined ? `${persona.name} becomes the host once the host is free.` : `${persona.name} takes over as host from ${host.name} once both are free.`,
       cancel: `Cancel making ${persona.name} the host`,
       cancelled: `${persona.name} will not become the host.`,
     };

@@ -43,9 +43,6 @@ func (s *Service) MakeHost(ctx context.Context, in MakeHostInput) (HostChange, e
 	}
 	oldRole := cmp.Or(domain.Role(in.OldHostRole), incoming.Role())
 	current, incoming, err := domain.CheckHostSwap(snap.Personas, id, oldRole)
-	if err == nil {
-		err = current.SuggestionsHoldSwap()
-	}
 	if err != nil {
 		return HostChange{}, refused(err)
 	}
@@ -96,7 +93,6 @@ func (s *Service) swapWaitsFor(ctx context.Context, current, incoming domain.Per
 	if err != nil {
 		return nil, err
 	}
-	hostBusy = hostBusy || current.SuggestionsHoldSwap() != nil
 	if !hostBusy {
 		ran, err := s.activity.WhileNotPlanning(ctx, func() error { return nil })
 		if err != nil {
@@ -138,7 +134,7 @@ func (s *Service) applySwap(ctx context.Context, snap Snapshot, current, incomin
 		_, err := s.activity.WhileNotPlanning(ctx, func() error {
 			swapped, err := s.commitWithPins(ctx, snap, []domain.Persona{planned.NewHost, planned.OldHost}, read, func(rows map[domain.PersonaID]domain.Persona) ([]domain.Persona, []domain.Event, error) {
 				host := rows[current.ID()]
-				if len(host.Queued()) > 0 || host.SuggestionsHoldSwap() != nil {
+				if len(host.Queued()) > 0 {
 					return nil, nil, errBusy
 				}
 				swap, err := domain.SwapHost([]domain.Persona{rows[incoming.ID()], host}, incoming.ID(), oldRole, s.now())

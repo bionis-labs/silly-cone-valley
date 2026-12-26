@@ -107,10 +107,10 @@ test("a dropped task is not offered after, and picking it is a problem", () => {
   assert.equal(addTaskProblem(dropped, draft({ after: "api" })), "");
 });
 
-test("a task can be added to a running or ready goal while no change waits", () => {
+test("a task can be added to a running or ready goal, also while a change waits", () => {
   assert.equal(canAddTask(goal()), true);
   assert.equal(canAddTask(goal({ state: "ready_to_ship" })), true);
-  assert.equal(canAddTask(goal({ amendment: waiting })), false);
+  assert.equal(canAddTask(goal({ amendment: waiting })), true);
   assert.equal(canAddTask(goal({ state: "proposed" })), false);
   assert.equal(canAddTask(goal({ state: "shipped" })), false);
 });

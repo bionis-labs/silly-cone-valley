@@ -154,7 +154,7 @@ func TestTaskComment_AnOpenApprovalOfTheOldCommitIsClosed(t *testing.T) {
 	require.Empty(t, h.confirmations(t).Open)
 }
 
-func TestTaskComment_AGoalWithAChangeWaitingRefusesAndMakesNoTask(t *testing.T) {
+func TestTaskComment_AGoalWithAChangeWaitingStillGetsItsTask(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	running := h.runningGoal(t, h.addProject(t).ID)
@@ -171,7 +171,6 @@ func TestTaskComment_AGoalWithAChangeWaitingRefusesAndMakesNoTask(t *testing.T) 
 
 	resp := h.send(t, "task.comment", commentOn(first, commentedCommit, 1))
 
-	require.Equal(t, http.StatusConflict, resp.StatusCode)
-	require.Contains(t, decode[failure](t, resp).Error.Message, "waits to be decided")
-	require.Len(t, h.goalDetail(t, running.ID).Tasks, 2)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Len(t, h.goalDetail(t, running.ID).Tasks, 3)
 }

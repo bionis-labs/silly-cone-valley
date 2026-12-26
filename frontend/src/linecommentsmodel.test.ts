@@ -30,6 +30,7 @@ test("the destination and the count read as words", () => {
   assert.equal(`${commentCount(1)} ${destinationWords("task", "Dinesh")}`, "1 comment to Dinesh");
   assert.equal(`${commentCount(3)} ${destinationWords("goal", "Dinesh")}`, "3 comments as a new task in this goal");
   assert.equal(destinationWords("pull_request", ""), "as a goal on the pull request");
+  assert.equal(destinationWords("new_goal", "Dinesh"), "as a new goal");
   assert.equal(destinationWords("task", ""), "to the builder");
 });
 

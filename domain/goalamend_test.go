@@ -141,8 +141,29 @@ func TestGoal_OneAmendmentWaitsAtATime(t *testing.T) {
 	_, _, err = proposed.ProposeAmendment(addWarmUp(t, g), refused(), at)
 	require.ErrorIs(t, err, domain.ErrConflict)
 
+}
+
+func TestGoal_TheOwnersOwnChangeAppliesWhileTheHostsWaits(t *testing.T) {
+	g := goalIn(t, domain.GoalStateRunning)
+	proposed, _, err := g.ProposeAmendment(addWarmUp(t, g), qualifying(), at)
+	require.NoError(t, err)
+	mine := amendmentOf(t, g.Plan(), openStates, domain.AmendmentInput{Reason: "Mine.", Add: []domain.PlanItemInput{planItem("mine")}})
+
+	amended, events, err := proposed.Amend(mine, newTaskIDs(t, taskUID3), at)
+
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	require.Len(t, amended.Plan().Items(), 3)
+	waiting, found := amended.Amendment()
+	require.True(t, found)
+	require.Equal(t, "A warm-up.", waiting.Reason())
+	require.Equal(t, proposed.HeldUntil(), amended.HeldUntil())
+	restored, err := domain.RestoreGoal(amended.Snapshot())
+	require.NoError(t, err)
+	require.Equal(t, amended, restored)
+
 	_, _, err = proposed.Amend(addWarmUp(t, g), newTaskIDs(t, taskUID3), at)
-	require.ErrorIs(t, err, domain.ErrConflict)
+	require.ErrorContains(t, err, "already used by a task of the change that waits")
 }
 
 func TestGoal_AHeldAmendmentIsApprovedAfterItsHoldByTheEngine(t *testing.T) {

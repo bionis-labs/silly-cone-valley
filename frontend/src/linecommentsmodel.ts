@@ -4,7 +4,7 @@ export type Side = "new" | "old";
 export type LineAnchor = { path: string; side: Side; line: number; quote: string };
 export type DraftComment = LineAnchor & { text: string; typing?: string };
 export type DraftsByCommit = Record<string, DraftComment[]>;
-export type CommentRoute = "task" | "goal" | "pull_request";
+export type CommentRoute = "task" | "goal" | "pull_request" | "new_goal";
 
 export const maxCommentLength = 4000;
 export const maxComments = 50;
@@ -55,7 +55,8 @@ export const commentCount = (count: number): string => `${count} ${count === 1 ?
 
 export function destinationWords(route: CommentRoute, builder: string): string {
   if (route === "task") return `to ${builder || "the builder"}`;
-  return route === "goal" ? "as a new task in this goal" : "as a goal on the pull request";
+  if (route === "goal") return "as a new task in this goal";
+  return route === "pull_request" ? "as a goal on the pull request" : "as a new goal";
 }
 
 const isDraft = (value: unknown): value is DraftComment => {

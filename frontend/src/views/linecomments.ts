@@ -320,7 +320,7 @@ export function createLineComments({ taskId, touch, builderName, links, storage 
 
   function sentToast(result: CommentsSent, builder: string) {
     if (result.outcome === "task") return void toast(`Sent back to ${builder || "the builder"}`);
-    const [text, label, href] = result.outcome === "goal" ? ["Added a task to the goal", "Open the new task", links.task(result.task_id)] : ["Started a goal on the pull request", "Open the goal", links.goal(result.goal_id)];
+    const [text, label, href] = result.outcome === "goal" ? ["Added a task to the goal", "Open the new task", links.task(result.task_id)] : [result.outcome === "pull_request" ? "Started a goal on the pull request" : "Started a new goal", "Open the goal", links.goal(result.goal_id)];
     toast(text!, { action: { label: label!, run: () => void (window.location.hash = href!) } });
   }
 

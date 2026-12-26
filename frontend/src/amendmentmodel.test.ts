@@ -24,17 +24,17 @@ test("only a running or ready goal can change", () => {
   for (const state of ["planning", "proposed", "shipped", "cancelled"] as const) assert.equal(amendable(goal({ state })), false, state);
 });
 
-test("a task can be dropped only while it has not started and no other change waits", () => {
+test("a task can be dropped only while it has not started, also while another change waits", () => {
   for (const state of ["draft", "ready", "deferred", "frozen"] as const) assert.equal(canDropTask(goal(), task("api", state)), true, state);
   for (const state of ["active", "verifying", "changes_requested", "verified", "done", "cancelled"] as const) assert.equal(canDropTask(goal(), task("api", state)), false, state);
-  assert.equal(canDropTask(goal({ amendment: pending }), task("api", "ready")), false);
+  assert.equal(canDropTask(goal({ amendment: pending }), task("api", "ready")), true);
   assert.equal(canDropTask(goal({ state: "ready_to_ship" }), task("api", "ready")), false);
   assert.equal(canDropTask(goal(), task("missing", "ready")), false);
 });
 
-test("the brief can be edited while no other change waits", () => {
+test("the brief can be edited also while another change waits", () => {
   assert.equal(canEditBrief(goal()), true);
-  assert.equal(canEditBrief(goal({ amendment: pending })), false);
+  assert.equal(canEditBrief(goal({ amendment: pending })), true);
   assert.equal(canEditBrief(goal({ state: "proposed" })), false);
 });
 

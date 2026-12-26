@@ -234,7 +234,7 @@ func taskTriggers() []taskTrigger {
 		}, S(domain.TaskStateDone)(domain.TaskStateDone)},
 		{"send back", func(_ *testing.T, k domain.Task) (domain.Task, []domain.Event, error) {
 			return k.SendBack(commitB, []domain.LineComment{{Path: "a.go", Side: "new", Line: 1, Text: "Rename it"}}, at)
-		}, S(domain.TaskStateVerified)(domain.TaskStateChangesRequested)},
+		}, S(domain.TaskStateVerified, domain.TaskStateVerifying, domain.TaskStateChangesRequested)(domain.TaskStateChangesRequested)},
 		{"check stalled", func(_ *testing.T, k domain.Task) (domain.Task, []domain.Event, error) {
 			gate, _ := domain.ParseGateID("review")
 			return k.CheckStalled(gate, "no reviewer is free", at)

@@ -346,7 +346,7 @@ func TestMakeHost_WaitsForTheIncomingPersonasOwnLiveRunAndTakesNobodysSlotMeanwh
 	require.Equal(t, []string{"celeste"}, hostsOf(t, store))
 }
 
-func TestSettle_ASuggestionThatArrivesWhileTheSwapWaitsHoldsItUntilTheOwnerClearsIt(t *testing.T) {
+func TestSettle_ASuggestionThatArrivesWhileTheSwapWaitsMovesToTheNewHost(t *testing.T) {
 	svc, store, activity := teamService(t)
 	activity.live["erlich"] = true
 	_, err := svc.MakeHost(t.Context(), roster.MakeHostInput{PersonaID: "celeste"})
@@ -359,18 +359,14 @@ func TestSettle_ASuggestionThatArrivesWhileTheSwapWaitsHoldsItUntilTheOwnerClear
 	})
 	require.NoError(t, err)
 	activity.live["erlich"] = false
-	seq := lastSeq(t, store)
 
 	svc.Settle(t.Context())
 
-	require.Equal(t, []string{"erlich"}, hostsOf(t, store))
-	require.Empty(t, eventsSince(t, store, seq), "the swap still waits and is not dropped")
-	_, err = store.UpdatePersona(t.Context(), "erlich", func(p domain.Persona) (domain.Persona, []domain.Event, error) {
-		return p.DismissSuggestion(suggestion, fixedNow)
-	})
-	require.NoError(t, err)
-	svc.Settle(t.Context())
 	require.Equal(t, []string{"celeste"}, hostsOf(t, store))
+	celeste, err := store.Get(t.Context(), "celeste")
+	require.NoError(t, err)
+	require.Len(t, celeste.Suggestions(), 1)
+	require.Equal(t, suggestion, celeste.Suggestions()[0].ID)
 }
 
 func TestSendHome_WaitsWhileTheyAreInARoomModerateOneOrHaveATaskRunToResumeAndNotForAPlainAssignment(t *testing.T) {

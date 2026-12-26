@@ -91,6 +91,7 @@ func (b *Bridges) startPullWatch(cfg config.Config, team hostTeam, toolbox *mcpg
 	b.Integrate.WithPushPolicy(policy)
 	b.Land.WithDeliveryTargets(policy)
 	b.Task.WithPullStates(b.PullWatch)
+	b.Comments.WithPullStates(b.PullWatch)
 	toolbox.WithPullWork(pullWorker{pullPolicy: policy, goals: b.Goal, watch: b.PullWatch})
 	toolbox.WithPullReview(pullreview.New(policy, b.pullHost))
 	b.startAmendments(team, toolbox, logger)

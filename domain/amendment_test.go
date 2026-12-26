@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -67,15 +68,36 @@ func TestParseAmendment_NewTasksFollowTheRulesOfAPlan(t *testing.T) {
 	require.ErrorContains(t, err, "needs a level")
 }
 
-func TestParseAmendment_TheGoalStaysWithinTheLimitOfAPlan(t *testing.T) {
-	var add []domain.PlanItemInput
-	for i := range 29 {
-		add = append(add, planItem("extra-"+string(rune('a'+i%26))+string(rune('a'+i/26))))
+func TestParseAmendment_AddsThirtyTasksAtATimeAndAGoalGrowsToTwoHundred(t *testing.T) {
+	extra := func(from, count int) []domain.PlanItemInput {
+		var add []domain.PlanItemInput
+		for i := range count {
+			add = append(add, planItem(fmt.Sprintf("extra-%d", from+i)))
+		}
+		return add
 	}
+	plan := goodPlan(t)
 
-	_, err := domain.ParseAmendment(goodPlan(t), openStates, domain.AmendmentInput{Reason: "Too many.", Add: add})
-
+	_, err := domain.ParseAmendment(plan, openStates, domain.AmendmentInput{Reason: "Many.", Add: extra(0, 30)})
+	require.NoError(t, err)
+	_, err = domain.ParseAmendment(plan, openStates, domain.AmendmentInput{Reason: "Too many.", Add: extra(0, 31)})
 	require.ErrorContains(t, err, "at most 30")
+
+	g := goalIn(t, domain.GoalStateRunning)
+	for from := 0; from < 180; from += 30 {
+		added := amendmentOf(t, g.Plan(), openStates, domain.AmendmentInput{Reason: "More.", Add: extra(from, 30)})
+		var ids []domain.TaskID
+		for i := range 30 {
+			ids = append(ids, newTaskIDs(t, fmt.Sprintf("5b1c2b3a-1d4e-4f50-8a9b-%012d", from+i))...)
+		}
+		g, _, err = g.Amend(added, ids, at)
+		require.NoError(t, err)
+	}
+	restored, err := domain.RestoreGoal(g.Snapshot())
+	require.NoError(t, err)
+	require.Len(t, restored.Plan().Items(), 182)
+	_, err = domain.ParseAmendment(g.Plan(), openStates, domain.AmendmentInput{Reason: "Too many.", Add: extra(180, 19)})
+	require.ErrorContains(t, err, "at most 200")
 }
 
 func TestParseAmendment_OnlyATaskThatHasNotStartedCanBeDropped(t *testing.T) {

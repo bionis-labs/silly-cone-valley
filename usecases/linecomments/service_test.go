@@ -73,6 +73,15 @@ func (g goals) SubmitOnPullRequest(_ context.Context, address, brief string) (go
 	return goal.GoalView{ID: goalID}, nil
 }
 
+func (g goals) Submit(ctx context.Context, _, brief string) (goal.GoalView, error) {
+	g.w.submitted = append(g.w.submitted, brief)
+	return goal.GoalView{ID: goalID}, nil
+}
+
+type mergedPull struct{}
+
+func (mergedPull) Merged(address string) bool { return address == pull }
+
 func finished(t *testing.T) domain.Task {
 	t.Helper()
 	id, err := domain.ParseTaskID(taskID)
@@ -119,6 +128,20 @@ func TestSend_WorkInAPullRequestOpensOneGoalOnItWithTheCommentsAsTheBrief(t *tes
 	require.Equal(t, first, again)
 	require.Len(t, w.submitted, 1)
 	require.Contains(t, w.submitted[0], `"x.go" line 1 of the old file`)
+	require.Contains(t, w.submitted[0], "Keep it")
+}
+
+func TestSend_WorkWhosePullRequestIsMergedOpensANewGoal(t *testing.T) {
+	w, svc := newWorld(t)
+	svc.WithPullStates(mergedPull{})
+
+	sent, err := svc.Send(t.Context(), comment(1, "old", "old"))
+
+	require.NoError(t, err)
+	require.Equal(t, domain.CommentsToNewGoal, sent.Outcome)
+	require.Equal(t, goalID, sent.GoalID.String())
+	require.Len(t, w.submitted, 1)
+	require.Contains(t, w.submitted[0], `the finished task "Add the limit"`)
 	require.Contains(t, w.submitted[0], "Keep it")
 }
 

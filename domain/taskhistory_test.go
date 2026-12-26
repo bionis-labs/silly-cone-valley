@@ -25,7 +25,8 @@ func TestStateAfter_NamesTheStateEveryTaskMoveLeavesItIn(t *testing.T) {
 				state, changes := domain.StateAfter(events[0])
 
 				require.Equal(t, want, task.State())
-				require.Equal(t, want != from, changes, "an event that does not change the state must not claim a state")
+				sentAgain := tr.name == "send back" && want == from
+				require.Equal(t, want != from || sentAgain, changes, "an event that does not change the state must not claim a state, except more comments, which start the wait again")
 				if changes {
 					require.Equal(t, want, state)
 				}

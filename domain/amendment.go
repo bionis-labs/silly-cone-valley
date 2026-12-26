@@ -106,9 +106,12 @@ func parseAdditions(plan Plan, add []PlanItemInput, rules itemRules, proposed bo
 	if len(add) == 0 {
 		return nil, nil
 	}
+	if proposed && len(add) > maxPlanItems {
+		return nil, invalid("add", "has "+strconv.Itoa(len(add))+" tasks and at most "+strconv.Itoa(maxPlanItems)+" are allowed at a time")
+	}
 	combined := plan.Input()
 	combined.Items = append(combined.Items, add...)
-	amended, err := parsePlan(combined, rules, proposed)
+	amended, err := parsePlan(combined, rules, proposed, maxGoalTasks)
 	if err != nil {
 		return nil, err
 	}

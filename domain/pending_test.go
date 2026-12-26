@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -88,21 +89,23 @@ func TestCheckHostSwap_KeepsTheRoleRuleAndTheRefusalsOfSwapHost(t *testing.T) {
 	require.Equal(t, domain.PersonaID("dinesh"), incoming.ID())
 }
 
-func TestCheckHostSwap_LeavesSuggestionsToTheWaitWhileSwapHostStillRefusesThem(t *testing.T) {
+func TestSwapHost_GivesTheNewHostTheGoalSuggestionsThatWait(t *testing.T) {
 	team := domain.Cast()
 	brief, err := domain.ParseBrief("Add a changelog")
 	require.NoError(t, err)
-	suggested, _, err := team[0].SuggestGoal("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", brief, "", teamAt)
+	const id = domain.SuggestionID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+	suggested, _, err := team[0].RequestGoal(id, "jared", "proj-1", brief, teamAt)
 	require.NoError(t, err)
 	team[0] = suggested
+	later := teamAt.Add(time.Hour)
 
-	current, _, err := domain.CheckHostSwap(team, "dinesh", domain.RoleBuilder)
-	_, swapErr := domain.SwapHost(team, "dinesh", domain.RoleBuilder, teamAt)
+	swap, err := domain.SwapHost(team, "dinesh", domain.RoleBuilder, later)
 
 	require.NoError(t, err)
-	require.ErrorContains(t, current.SuggestionsHoldSwap(), "Erlich has goal suggestions waiting. Accept or dismiss them first.")
-	require.ErrorIs(t, swapErr, domain.ErrConflict)
-	require.NoError(t, team[3].SuggestionsHoldSwap())
+	require.Empty(t, swap.OldHost.Suggestions())
+	require.Equal(t, suggested.Suggestions(), swap.NewHost.Suggestions())
+	require.Equal(t, domain.SuggestionResolved{PersonaID: "erlich", SuggestionID: id, Outcome: domain.SuggestionMoved, At: later}, swap.Events[0])
+	require.Equal(t, domain.GoalSuggested{PersonaID: "dinesh", SuggestionID: id, Brief: "Add a changelog", From: "jared", ProjectID: "proj-1", At: later}, swap.Events[len(swap.Events)-1])
 }
 
 func TestChangeWaits_IsTrueWhileASendHomeOrASwapWaitsForThePerson(t *testing.T) {

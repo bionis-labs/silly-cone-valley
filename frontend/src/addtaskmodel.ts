@@ -33,7 +33,7 @@ export function roleFor(kind: TaskKindName, onFloor: string[]): string {
   return roles.find((role) => onFloor.includes(role)) ?? roles[0]!;
 }
 
-export const canAddTask = (goal: Goal): boolean => amendable(goal) && !goal.amendment;
+export const canAddTask = (goal: Goal): boolean => amendable(goal);
 
 export const afterChoices = (goal: Goal): PlanItem[] => goal.plan.items.filter((item) => !goal.tasks.some((task) => task.key === item.key && task.state === "cancelled"));
 
@@ -47,7 +47,7 @@ export function addTaskProblem(goal: Goal, draft: AddTaskDraft): string {
 export function addTaskInput(goal: Goal, draft: AddTaskDraft, onFloor: string[]): AmendInput {
   const title = clip(draft.title, maxTitle);
   const objective = clip(draft.objective, maxObjective);
-  const taken = [...goal.plan.items.map((item) => item.key), ...goal.tasks.map((task) => task.key)];
+  const taken = [...goal.plan.items.map((item) => item.key), ...(goal.amendment?.added ?? []).map((item) => item.key), ...goal.tasks.map((task) => task.key)];
   return {
     reason: "Task added",
     add: [

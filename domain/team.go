@@ -141,11 +141,13 @@ func swapPair(team []Persona, to PersonaID, oldHostRole Role) (current, incoming
 	return current, incoming, nil
 }
 
-func (p Persona) SuggestionsHoldSwap() error {
-	if len(p.suggestions) == 0 {
-		return nil
+func (p Persona) giveSuggestions(to Persona, at time.Time) (left, heir Persona, gone, moved []Event) {
+	for _, g := range p.suggestions {
+		gone = append(gone, SuggestionResolved{PersonaID: p.id, SuggestionID: g.ID, Outcome: SuggestionMoved, At: at})
+		moved = append(moved, GoalSuggested{PersonaID: to.id, SuggestionID: g.ID, Brief: g.Brief.String(), From: g.From, ProjectID: g.Project, At: at})
 	}
-	return conflict(p.name.String() + " has goal suggestions waiting. Accept or dismiss them first.")
+	to.suggestions, p.suggestions = slices.Concat(to.suggestions, p.suggestions), nil
+	return p, to, gone, moved
 }
 
 func SwapHost(team []Persona, to PersonaID, oldHostRole Role, at time.Time) (HostSwap, error) {
@@ -153,15 +155,12 @@ func SwapHost(team []Persona, to PersonaID, oldHostRole Role, at time.Time) (Hos
 	if err != nil {
 		return HostSwap{}, err
 	}
-	if err := current.SuggestionsHoldSwap(); err != nil {
-		return HostSwap{}, err
-	}
+	current, incoming, gone, moved := current.giveSuggestions(incoming, at)
 	demoted, down := current.ChangeRole(oldHostRole, at)
 	promoted, up := incoming.ChangeRole(RoleHost, at)
 	promoted, unseated := promoted.SetDesk("", at)
 	promoted, kept := promoted.StayOnFloor(DropMadeHost, at)
-	up = append(append(up, unseated...), kept...)
-	return HostSwap{NewHost: promoted, OldHost: demoted, Events: append(down, up...)}, nil
+	return HostSwap{NewHost: promoted, OldHost: demoted, Events: slices.Concat(gone, down, up, unseated, kept, moved)}, nil
 }
 
 func StartingTeam() []Persona {

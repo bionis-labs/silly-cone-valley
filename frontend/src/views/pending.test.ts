@@ -48,10 +48,10 @@ test("the pending line names the change, and its Cancel button's name starts wit
   assert.equal(pendingOf({ ...celeste, host_swap: { old_host_role: "pm" } }, [dinesh])?.text, "Celeste becomes the host once the host is free.");
 });
 
-test("a swap held by the host's goal suggestions says what the owner has to do first", () => {
+test("a swap waits for both people and never for the host's goal suggestions", () => {
   const swap = pendingOf({ ...celeste, host_swap: { old_host_role: "pm" } }, [{ ...erlich, suggestions: [{ id: "s1", brief: "Add a logo", at: null }] }, dinesh]);
 
-  assert.equal(swap?.text, "Celeste takes over as host from Erlich once both are free. First accept or dismiss Erlich's goal suggestions.");
+  assert.equal(swap?.text, "Celeste takes over as host from Erlich once both are free.");
 });
 
 test("the engine applying or refusing a change that waited is said once, and nothing else is", () => {

@@ -11,6 +11,7 @@ import (
 
 const (
 	maxPlanItems      = 30
+	maxGoalTasks      = 200
 	maxPlanKeyLength  = 32
 	maxRationaleRunes = 1000
 	maxKeyEcho        = 40
@@ -204,11 +205,15 @@ func (p *planParser) add(item, field, reason string) {
 	p.problems = append(p.problems, PlanProblem{Item: item, Field: field, Reason: reason})
 }
 
-func ParsePlan(in PlanInput) (Plan, error) { return parsePlan(in, proposedItemRules, true) }
+func ParsePlan(in PlanInput) (Plan, error) {
+	return parsePlan(in, proposedItemRules, true, maxPlanItems)
+}
 
-func restorePlan(in PlanInput) (Plan, error) { return parsePlan(in, storedItemRules, false) }
+func restorePlan(in PlanInput) (Plan, error) {
+	return parsePlan(in, storedItemRules, false, maxGoalTasks)
+}
 
-func parsePlan(in PlanInput, rules itemRules, proposed bool) (Plan, error) {
+func parsePlan(in PlanInput, rules itemRules, proposed bool, most int) (Plan, error) {
 	p := &planParser{labels: make([]string, len(in.Items)), items: make([]PlanItem, len(in.Items)), keys: map[PlanKey]bool{}, rules: rules, proposed: proposed}
 	rationale := strings.TrimSpace(in.Rationale)
 	if utf8.RuneCountInString(rationale) > maxRationaleRunes || strings.ContainsRune(rationale, 0) {
@@ -217,8 +222,8 @@ func parsePlan(in PlanInput, rules itemRules, proposed bool) (Plan, error) {
 	switch n := len(in.Items); {
 	case n == 0:
 		p.add("", "items", "needs at least one item")
-	case n > maxPlanItems:
-		p.add("", "items", "has "+strconv.Itoa(n)+" items and at most "+strconv.Itoa(maxPlanItems)+" are allowed")
+	case n > most:
+		p.add("", "items", "has "+strconv.Itoa(n)+" items and at most "+strconv.Itoa(most)+" are allowed")
 	}
 	for i, raw := range in.Items {
 		p.labels[i] = itemLabel(i, raw.Key)

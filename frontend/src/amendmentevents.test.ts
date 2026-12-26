@@ -62,10 +62,20 @@ test("a rejected change leaves the goal as it was", () => {
   assert.equal(needOf(goals[0]!, []), null);
 });
 
+const sameChange = { reason: "More pages", brief: "", add: [{ key: "faq", contract: { title: "Write the FAQ", objective: "o", criteria: ["c"], constraints: [], scope: [] }, kind: "document", role: "writer", size: "S", depends_on: ["api"] }], drop: ["guide"] };
+
+test("the owner's own change keeps the host's waiting", () => {
+  const withChange = applyGoalEvent([running()], proposed).goals;
+  const { goals, refresh } = applyGoalEvent(withChange, event("goal.amended", { goal_id: "g1", amendment: { reason: "Task added", brief: "", add: [], drop: [] }, task_ids: [], approved_by: "owner", note: "" }));
+
+  assert.equal(goals[0]!.amendment?.reason, "More pages");
+  assert.equal(refresh, true);
+});
+
 test("an applied change clears the waiting change and asks for the goal to be read again", () => {
   const withChange = applyGoalEvent([running()], proposed).goals;
   const { goals, refresh } = applyGoalEvent(withChange, event("goal.amended", {
-    goal_id: "g1", amendment: { reason: "More pages", brief: "", add: [], drop: ["guide"] }, task_ids: [], approved_by: "owner", note: "",
+    goal_id: "g1", amendment: sameChange, task_ids: [], approved_by: "owner", note: "",
   }));
 
   assert.equal(goals[0]!.amendment, null);
@@ -83,7 +93,7 @@ test("the hold of a change counts down to applying it and the owner is told when
   assert.equal(countdownText(0, "apply"), "Applying now");
   const waiting = applyGoalEvent([running()], proposed).goals;
   const held = applyGoalEvent(waiting, event("goal.auto_approval_held", { goal_id: "g1", until })).goals;
-  const applied = applyGoalEvent(held, event("goal.amended", { goal_id: "g1", amendment: { reason: "x", brief: "", add: [], drop: [] }, task_ids: [], approved_by: "engine", note: "" })).goals;
+  const applied = applyGoalEvent(held, event("goal.amended", { goal_id: "g1", amendment: sameChange, task_ids: [], approved_by: "engine", note: "" })).goals;
   const stopped = applyGoalEvent(held, event("goal.auto_approval_stopped", { goal_id: "g1" })).goals;
 
   assert.deepEqual(holdTransitions(waiting, held), ["A change to “Ship the docs” qualified for auto-approval. It applies when its hold ends unless you stop it."]);

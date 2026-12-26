@@ -339,7 +339,10 @@ export function applyGoalEvent(goals: Goal[], event: AnyEvent): GoalChange {
     case "goal.amendment_rejected":
       return withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, amendment: null, auto_approval: { ...(goal.auto_approval ?? noAutoApproval), held_until: null } }));
     case "goal.amended": {
-      const change = withGoal(goals, event.data.goal_id, (goal) => ({ ...goal, amendment: null, auto_approval: { ...(goal.auto_approval ?? noAutoApproval), held_until: null } }));
+      const applied = (event.data.amendment.add ?? []).map((item) => item.key).join();
+      const change = withGoal(goals, event.data.goal_id, (goal) =>
+        goal.amendment?.reason === event.data.amendment.reason && goal.amendment.added.map((item) => item.key).join() === applied ? { ...goal, amendment: null, auto_approval: { ...(goal.auto_approval ?? noAutoApproval), held_until: null } } : goal,
+      );
       return { goals: change.goals, refresh: true };
     }
     case "goal.plan_failed":

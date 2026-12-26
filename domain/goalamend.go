@@ -73,10 +73,25 @@ func (g Goal) withoutPending() Goal {
 }
 
 func (g Goal) Amend(a Amendment, tasks []TaskID, at time.Time) (Goal, []Event, error) {
-	if !g.pending.Empty() {
-		return g, nil, conflict("an amendment of this goal waits to be decided, so decide it first")
+	waiting := g
+	if len(g.plan.items)+len(g.pending.added)+len(a.added) > maxGoalTasks {
+		return g, nil, invalid("add", "would give the goal more than "+strconv.Itoa(maxGoalTasks)+" tasks with the change that waits")
 	}
-	return g.amend(a, tasks, ApprovedByOwner, "", at)
+	for _, added := range a.added {
+		if slices.ContainsFunc(g.pending.added, func(item PlanItem) bool { return item.key == added.key }) {
+			return g, nil, invalid("add", "the key "+strconv.Quote(added.key.String())+" is already used by a task of the change that waits")
+		}
+	}
+	g, events, err := g.amend(a, tasks, ApprovedByOwner, "", at)
+	if err != nil {
+		return waiting, nil, err
+	}
+	g.pending, g.check, g.checkedAt, g.heldUntil = waiting.pending, waiting.check, waiting.checkedAt, waiting.heldUntil
+	return g, events, nil
+}
+
+func (g Goal) CheckAmendment(states map[PlanKey]TaskState) error {
+	return checkAmendedDependencies(g.plan, g.pending, states)
 }
 
 func (g Goal) ApproveAmendment(tasks []TaskID, at time.Time) (Goal, []Event, error) {
@@ -117,8 +132,8 @@ func (g Goal) amend(a Amendment, tasks []TaskID, by Approver, note string, at ti
 		return g, nil, invalid("tasks", "has an empty task id")
 	case hasDuplicates(tasks) || slices.ContainsFunc(tasks, func(id TaskID) bool { return slices.Contains(g.tasks, id) }):
 		return g, nil, invalid("tasks", "has a task id the goal already has")
-	case len(g.plan.items)+len(a.added) > maxPlanItems:
-		return g, nil, invalid("add", "would give the goal more than "+strconv.Itoa(maxPlanItems)+" tasks")
+	case len(g.plan.items)+len(a.added) > maxGoalTasks:
+		return g, nil, invalid("add", "would give the goal more than "+strconv.Itoa(maxGoalTasks)+" tasks")
 	}
 	for _, added := range a.added {
 		if slices.ContainsFunc(g.plan.items, func(item PlanItem) bool { return item.key == added.key }) {

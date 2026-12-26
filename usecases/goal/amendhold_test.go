@@ -32,15 +32,35 @@ func TestAmend_AGoalBeingPushedIsNotAmendedAndNoTaskIsMade(t *testing.T) {
 	require.Empty(t, ships.held)
 }
 
-func TestAmend_WhileAChangeWaitsToBeDecidedNoTaskIsMade(t *testing.T) {
+func TestAmend_TheOwnersChangeAppliesWhileTheHostsWaitsAndBothEndUpInTheGoal(t *testing.T) {
 	r := newAmendRig(t)
 	_, err := r.svc.ProposeAmendment(t.Context(), r.goalID, addStep("d"))
 	require.NoError(t, err)
 	before := len(r.goalTasks(t, r.goalID))
 
-	_, err = r.svc.Amend(t.Context(), r.goalID, addStep("e"))
+	mine, err := r.svc.Amend(t.Context(), r.goalID, addStep("e"))
+	require.NoError(t, err)
+	require.NotNil(t, mine.Amendment)
+	require.Len(t, r.goalTasks(t, r.goalID), before+1)
 
-	require.ErrorContains(t, err, "waits to be decided, so decide it first")
+	both, err := r.svc.ApproveAmendment(t.Context(), r.goalID)
+	require.NoError(t, err)
+	require.Nil(t, both.Amendment)
+	require.Len(t, r.goalTasks(t, r.goalID), before+2)
+}
+
+func TestApproveAmendment_ATaskThatWouldWaitForOneTheOwnerDroppedMeanwhileIsRefusedWithAReason(t *testing.T) {
+	r := newAmendRig(t)
+	_, err := r.svc.ProposeAmendment(t.Context(), r.goalID, addStep("d"))
+	require.NoError(t, err)
+	_, err = r.svc.Amend(t.Context(), r.goalID, domain.AmendmentInput{Reason: "Not needed.", Drop: []string{"c"}})
+	require.NoError(t, err)
+	before := len(r.goalTasks(t, r.goalID))
+
+	_, err = r.svc.ApproveAmendment(t.Context(), r.goalID)
+
+	require.ErrorIs(t, err, domain.ErrInvalid)
+	require.ErrorContains(t, err, `would wait for "c", which is dropped`)
 	require.Len(t, r.goalTasks(t, r.goalID), before)
 }
 
