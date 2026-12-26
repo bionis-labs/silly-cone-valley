@@ -486,7 +486,7 @@ func approvedReview(t *testing.T, categories []string) domain.Review {
 
 func (r *rig) settle(t *testing.T, submitted domain.Task) (domain.Task, []domain.Receipt) {
 	t.Helper()
-	profile := r.project.Profile(submitted.Kind(), domain.ReviewChoice{})
+	profile := domain.ProfileFor(submitted.Kind(), r.project.Roots(), domain.ReviewChoice{})
 	var receipts []domain.Receipt
 	for _, g := range profile.Gates() {
 		subject := submitted.Delivery().Of(g.Root())

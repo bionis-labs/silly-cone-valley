@@ -347,15 +347,15 @@ test("after a refusal the button points at the message, a new attempt clears it,
   stop();
 });
 
-test("a repository that is already a project says so in the product's words", async () => {
-  answer({ commands: () => ({ status: 409, body: { error: { code: "conflict", message: "conflict: project exists" } } }) });
+test("a repository the engine refuses says why in the engine's own sentence", async () => {
+  answer({ commands: () => ({ status: 409, body: { error: { code: "conflict", message: "This repository and branch are already a root of a project." } } }) });
   const { host, stop } = open(storeOf(), "project");
   host.find("input").forEach((node) => (node.value = "x"));
 
   host.find("form")[0].fire("submit");
   await page.settle();
 
-  assert.ok(host.textContent.includes("This repository and branch are already a project."));
+  assert.ok(host.textContent.includes("This repository and branch are already a root of a project."));
   stop();
 });
 

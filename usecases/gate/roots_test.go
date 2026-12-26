@@ -28,7 +28,7 @@ func projectWith(t *testing.T, extra ...domain.Root) domain.Project {
 func twoRootRig(t *testing.T, repo, web domain.Subject) (*rig, gate.Job) {
 	t.Helper()
 	project := projectWith(t, rootAt(t, "docs"), rootAt(t, "web"))
-	r := newRigOn(t, project.Profile(domain.KindCode, domain.ReviewChoice{}), nil)
+	r := newRigOn(t, domain.ProfileFor(domain.KindCode, project.Roots(), domain.ReviewChoice{}), nil)
 	base, err := domain.ParseGitHash(commitA)
 	require.NoError(t, err)
 	snap := r.task.Snapshot()
@@ -74,7 +74,7 @@ func TestRun_AFolderRootRunsItsChecksInTheFolderItselfAndItsGuardReadsWhatTheLis
 	notes, err := domain.ParseRepository("/data/notes")
 	require.NoError(t, err)
 	project := projectWith(t, domain.NewFolderRoot("notes", notes))
-	r := newRigOn(t, project.Profile(domain.KindCode, domain.ReviewChoice{}), []string{"notes/plans/**"})
+	r := newRigOn(t, domain.ProfileFor(domain.KindCode, project.Roots(), domain.ReviewChoice{}), []string{"notes/plans/**"})
 	before, err := domain.NewManifest([]domain.ManifestEntry{{Path: "plans/a.md", Size: 1, ModTime: 1, Mode: 0o644}})
 	require.NoError(t, err)
 	after, err := domain.NewManifest([]domain.ManifestEntry{{Path: "plans/a.md", Size: 2, ModTime: 2, Mode: 0o644}, {Path: "todo.md", Size: 1, ModTime: 2, Mode: 0o644}})

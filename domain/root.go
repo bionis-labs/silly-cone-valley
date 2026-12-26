@@ -75,6 +75,7 @@ type Root struct {
 	kind       RootKind
 	repository Repository
 	branch     Branch
+	removed    bool
 }
 
 func NewRepositoryRoot(id RootID, repository Repository, branch Branch) Root {
@@ -95,19 +96,22 @@ func (r Root) Repository() Repository { return r.repository }
 
 func (r Root) Branch() Branch { return r.branch }
 
+func (r Root) Removed() bool { return r.removed }
+
 type RootSnapshot struct {
 	ID         RootID
 	Kind       RootKind
 	Repository Repository
 	Branch     Branch
+	Removed    bool
 }
 
 func (r Root) Snapshot() RootSnapshot {
-	return RootSnapshot{ID: r.id, Kind: r.kind, Repository: r.repository, Branch: r.branch}
+	return RootSnapshot{ID: r.id, Kind: r.kind, Repository: r.repository, Branch: r.branch, Removed: r.removed}
 }
 
 func RestoreRoot(s RootSnapshot) Root {
-	return Root{id: s.ID, kind: s.Kind, repository: s.Repository, branch: s.Branch}
+	return Root{id: s.ID, kind: s.Kind, repository: s.Repository, branch: s.Branch, removed: s.Removed}
 }
 
 func OutsideTheEngine(r Repository, engineRoot string) error {
@@ -118,8 +122,6 @@ func OutsideTheEngine(r Repository, engineRoot string) error {
 }
 
 func Nested(a, b Repository) bool { return nested(a.path, b.path) }
-
-func Holds(outer, inner Repository) bool { return outer == inner || within(inner.path, outer.path) }
 
 func nested(a, b string) bool { return a == b || within(a, b) || within(b, a) }
 
@@ -135,7 +137,11 @@ func (p Project) Home() Root {
 	return p.roots[0]
 }
 
-func (p Project) Roots() []Root { return slices.Clone(p.roots) }
+func (p Project) Roots() []Root {
+	return slices.DeleteFunc(p.KnownRoots(), Root.Removed)
+}
+
+func (p Project) KnownRoots() []Root { return slices.Clone(p.roots) }
 
 func (p Project) Root(id RootID) (Root, bool) {
 	i := p.rootIndex(id)
@@ -151,28 +157,48 @@ func (p Project) rootIndex(id RootID) int {
 
 func (p Project) knownRoot(id RootID) (int, error) {
 	i := p.rootIndex(id)
-	if i < 0 {
+	if i < 0 || p.roots[i].removed {
 		return i, invalid("root", fmt.Sprintf("%s is not a root of this project", id))
 	}
 	return i, nil
+}
+
+func (p Project) FreeRootID(r Repository) RootID {
+	id := RootIDOf(r)
+	for n := 2; p.rootIndex(id) >= 0; n++ {
+		suffix := fmt.Sprintf("-%d", n)
+		base := RootIDOf(r).String()
+		id = RootID(strings.TrimRight(base[:min(len(base), maxRootIDLength-len(suffix))], "-") + suffix)
+	}
+	return id
 }
 
 func (p Project) AddRoot(r Root, at time.Time) (Project, []Event, error) {
 	if r.id == "" {
 		return p, nil, invalid("root", "is empty")
 	}
-	for _, other := range p.roots {
+	known := p.KnownRoots()
+	if i := slices.IndexFunc(known, func(other Root) bool {
+		return other.removed && other.repository == r.repository && other.kind == r.kind
+	}); i >= 0 {
+		r.id = known[i].id
+		known = slices.Delete(known, i, i+1)
+	}
+	for _, other := range known {
 		if other.id == r.id {
 			return p, nil, conflict(fmt.Sprintf("the project already has a root named %s. Give this one another name.", r.id))
+		}
+		if other.removed {
+			continue
 		}
 		if other.repository == r.repository {
 			return p, nil, conflict(fmt.Sprintf("this folder is already the root %s of this project", other.id))
 		}
-		if (other.IsFolder() || r.IsFolder()) && Nested(other.repository, r.repository) {
-			return p, nil, conflict(fmt.Sprintf("this folder is inside or above the root %s, and tasks change the files of a folder root in place. Only git repositories may sit inside each other in one project.", other.id))
+		if other.IsFolder() && r.IsFolder() && Nested(other.repository, r.repository) {
+			return p, nil, conflict(fmt.Sprintf("this folder is inside or above the folder root %s, so every change in it would count twice", other.id))
 		}
 	}
-	p.roots = append(slices.Clone(p.roots), r)
+	p.roots = append(known, r)
 	return p, []Event{ProjectRootAdded{ProjectID: p.id, Root: r.id, Kind: r.kind, Repository: r.repository.String(), Branch: r.branch.String(), At: at}}, nil
 }
 
@@ -184,7 +210,8 @@ func (p Project) RemoveRoot(id RootID, at time.Time) (Project, []Event, error) {
 	if i == 0 {
 		return p, nil, conflict(fmt.Sprintf("%s is the home root, where every run of the project starts, so it stays. Add a new project to start from another folder.", id))
 	}
-	p.roots = slices.Delete(slices.Clone(p.roots), i, i+1)
+	p.roots = slices.Clone(p.roots)
+	p.roots[i].removed = true
 	return p, []Event{ProjectRootRemoved{ProjectID: p.id, Root: id, At: at}}, nil
 }
 
@@ -213,31 +240,15 @@ func (p Project) RootsFor(kind TaskKind) []Root {
 	return p.Roots()
 }
 
-func TasksAtRest(tasks []Task, what string) error {
-	started := 0
-	for _, t := range tasks {
-		if !t.Pin().IsZero() && t.State() != TaskStateDone && t.State() != TaskStateCancelled {
-			started++
+func (p Project) RootsOf(t Task) []Root {
+	if t.pin.IsZero() {
+		return p.RootsFor(t.Kind())
+	}
+	var roots []Root
+	for _, base := range t.pin.bases {
+		if r, ok := p.Root(base.Root); ok {
+			roots = append(roots, r)
 		}
 	}
-	if started > 0 {
-		return conflict(fmt.Sprintf("%d tasks of this project started under the current %s. Let them finish or cancel them, then change the %s.", started, what, what))
-	}
-	return nil
-}
-
-func RootsAtRest(tasks []Task, goals []Goal) error {
-	if err := TasksAtRest(tasks, "roots"); err != nil {
-		return err
-	}
-	open := 0
-	for _, g := range goals {
-		if !g.State().Terminal() {
-			open++
-		}
-	}
-	if open > 0 {
-		return conflict(fmt.Sprintf("%d goals of this project are open, and each one started from the current roots. Let them ship or cancel them, then change the roots.", open))
-	}
-	return nil
+	return roots
 }

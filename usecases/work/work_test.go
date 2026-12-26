@@ -73,6 +73,10 @@ type committedReport struct {
 	body   string
 }
 
+func (s *source) BaseCommit(context.Context, domain.Root) (domain.GitHash, error) {
+	return domain.ParseGitHash(commitA)
+}
+
 func (s *source) Prepare(_ context.Context, t domain.Task, p domain.Project, persona domain.Persona, goal domain.Goal) (work.Prepared, error) {
 	s.mu.Lock()
 	hook := s.prepareHook
@@ -218,7 +222,7 @@ func newRig(t *testing.T) *rig {
 	require.NoError(t, store.SaveProject(t.Context(), project))
 	r := &rig{
 		store: store, source: &source{pin: domain.NewPin([]domain.RootCommit{{Root: project.Home().ID(), Commit: base}}), head: head}, runs: &runs{states: map[domain.RunID]string{}},
-		queued: make(chan domain.TaskID, 8), profile: project.Profile(domain.KindCode, domain.ReviewChoice{}), project: project,
+		queued: make(chan domain.TaskID, 8), profile: domain.ProfileFor(domain.KindCode, project.Roots(), domain.ReviewChoice{}), project: project,
 	}
 	r.svc = work.New(store, r.source, r.runs, &counterEnv{}).AfterSubmit(func(id domain.TaskID) { r.queued <- id })
 	t.Cleanup(r.svc.Drain)

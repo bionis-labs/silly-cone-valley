@@ -361,7 +361,7 @@ func newRig(t *testing.T, personas ...domain.Persona) *rig {
 	projectID, _ := domain.ParseProjectID(projectUID)
 	project, events := domain.AddProject(projectID, name, domain.NewRepositoryRoot(domain.RootIDOf(repository), repository, branch), at)
 	require.NoError(t, store.SaveProject(t.Context(), project, events...))
-	profile := project.Profile(domain.KindCode, domain.ReviewChoice{})
+	profile := domain.ProfileFor(domain.KindCode, project.Roots(), domain.ReviewChoice{})
 	clock := fakeclock.New(at)
 	r := &rig{roster: &fakeRoster{personas: personas}, store: store, git: newFakeGit(), runs: newFakeRuns(), project: project, profile: profile, clock: clock, env: &counterEnv{clock: clock}}
 	for _, g := range profile.Gates() {

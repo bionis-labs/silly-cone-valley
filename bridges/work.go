@@ -74,6 +74,10 @@ func (s workSource) researchView(ctx context.Context, t domain.Task, p domain.Pr
 	return tip.Commit(), err
 }
 
+func (s workSource) BaseCommit(ctx context.Context, root domain.Root) (domain.GitHash, error) {
+	return s.git.BaseCommit(ctx, root.Repository(), root.Branch())
+}
+
 func (s workSource) startAt(ctx context.Context, t domain.Task, root domain.Root, goal domain.Goal) (domain.GitHash, error) {
 	if !t.InGoal() {
 		return s.git.BaseCommit(ctx, root.Repository(), root.Branch())
@@ -103,7 +107,7 @@ func (s workSource) Prepare(ctx context.Context, t domain.Task, p domain.Project
 		return s.prepareResearch(ctx, t, p, goal)
 	}
 	var bases []domain.RootCommit
-	for _, root := range p.RootsFor(t.Kind()) {
+	for _, root := range p.RootsOf(t) {
 		if root.IsFolder() {
 			base, err := s.prepareFolder(ctx, t, root, root.ID() == p.Home().ID())
 			if err != nil {

@@ -136,7 +136,7 @@ func TestTask_AStandaloneTaskThatChangedOnlyFoldersIsDoneWhenVerifiedAndAGoalOfO
 	require.Equal(t, domain.GoalStateReadyToShip, ready.State(), "a repository task of the goal still ships")
 }
 
-func TestFolderRoot_HasNoBranchToMoveAndNestsLikeAnyRoot(t *testing.T) {
+func TestFolderRoot_HasNoBranchToMoveAndHoldsARepositoryButNotAnotherFolder(t *testing.T) {
 	notes := folderRoot(t, "notes", "/home/me/notes")
 	require.True(t, notes.IsFolder())
 	require.Equal(t, domain.RootFolder, notes.Kind())
@@ -147,7 +147,9 @@ func TestFolderRoot_HasNoBranchToMoveAndNestsLikeAnyRoot(t *testing.T) {
 	_, _, err = project.ChangeRoot("notes", repositoryRoot(t, "notes", "/home/me/notes", "main").Branch(), at)
 	require.ErrorContains(t, err, "is a folder, so it has no branch")
 	_, _, err = project.AddRoot(repositoryRoot(t, "inner", "/home/me/notes/site", "main"), at)
-	require.ErrorIs(t, err, domain.ErrConflict)
+	require.NoError(t, err)
+	_, _, err = project.AddRoot(folderRoot(t, "inner", "/home/me/notes/site"), at)
+	require.ErrorIs(t, err, domain.ErrConflict, "a change in it would be listed twice")
 	kind, err := domain.ParseRootKind("folder")
 	require.NoError(t, err)
 	require.Equal(t, domain.RootFolder, kind)

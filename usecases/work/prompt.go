@@ -88,7 +88,7 @@ func BuildGoalPrompt(t domain.Task, project domain.Project, failures []Failure, 
 		}
 	}
 	b.WriteString(inputsNote(inputs, false))
-	if scope := contract.Scope(); len(scope) > 0 {
+	if scope := t.Scope(); len(scope) > 0 {
 		b.WriteString("\nScope. Change only these paths; the reviewer sees any change outside them and may send the work back:\n")
 		if len(roots) > 1 {
 			fmt.Fprintf(&b, "Each path starts with the root it is in, so %[1]s/src/** is src/** in the root %[1]s.\n", roots[1].Root)

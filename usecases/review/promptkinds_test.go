@@ -67,7 +67,7 @@ func TestBuildReviewPrompt_ADocumentPromptStaysWithinTheLimitWithAHugeContract(t
 
 func TestReview_ADocumentProfileGivesTheReviewerTheDocumentCategories(t *testing.T) {
 	r := newRig(t)
-	profile := r.project.Profile(domain.KindDocument, domain.ReviewChoice{})
+	profile := domain.ProfileFor(domain.KindDocument, r.project.Roots(), domain.ReviewChoice{})
 
 	var categories []string
 	for _, g := range profile.Gates() {

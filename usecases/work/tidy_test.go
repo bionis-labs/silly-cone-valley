@@ -396,3 +396,31 @@ func TestTidyRemovedRoot_RetiresTheWorktreesAndBranchesTheRootHeldForTheProjects
 	require.Equal(t, []work.Retirement{{Dir: removedRepository.TaskWorktree(ready.ID()), Branch: ready.Branch()}}, fake.retired, "a folder a start left in a root that is gone is cleared, as a new start clears it")
 	require.Len(t, fake.aside, 2, "the kept work of the removed root is pruned by the same thirty-day rule")
 }
+
+func TestTidy_ARemovedRootKeepsTheWorktreeOfATaskAtWorkInItAndLosesItOnceTheTaskIsFinished(t *testing.T) {
+	r := newRig(t)
+	started := r.startedOnTwoRoots(t)
+	fake := r.tidying(t)
+	_, err := r.store.UpdateProject(t.Context(), r.project.ID(), func(p domain.Project) (domain.Project, []domain.Event, error) {
+		return p.RemoveRoot("web", at)
+	})
+	require.NoError(t, err)
+	web, err := domain.ParseRepository("/home/me/web")
+	require.NoError(t, err)
+	fake.dirs = []string{web.TaskWorktree(started.ID())}
+	fake.branches = []domain.Branch{started.Branch()}
+
+	require.NoError(t, r.svc.Tidy(t.Context(), false))
+	require.Empty(t, fake.retired)
+
+	_, err = r.store.UpdateTask(t.Context(), started.ID(), func(current domain.Task) (domain.Task, []domain.Event, error) {
+		released, _, err := current.Release(current.Run(), domain.ReleaseRunStopped, at)
+		if err != nil {
+			return current, nil, err
+		}
+		return released.Cancel(at)
+	})
+	require.NoError(t, err)
+	require.NoError(t, r.svc.Tidy(t.Context(), false))
+	require.True(t, slices.ContainsFunc(fake.retired, func(r work.Retirement) bool { return r.Dir == web.TaskWorktree(started.ID()) }), "the worktree in the removed root goes once the task is finished")
+}

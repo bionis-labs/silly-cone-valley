@@ -2,6 +2,8 @@ package domain
 
 import (
 	"fmt"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -55,6 +57,25 @@ var protectedPatterns = []PathPattern{
 
 func projectGuard(documentsOnly bool) GuardSpec {
 	return GuardSpec{protected: protectedPatterns, maxDeletedRatio: protectedDeletedRatio, documentsOnly: documentsOnly}
+}
+
+func (t Task) Scope() []PathPattern {
+	scope := t.contract.Scope()
+	bases := t.pin.bases
+	if len(bases) < 2 {
+		return scope
+	}
+	for i, p := range scope {
+		first, _, _ := strings.Cut(p.text, "/")
+		inRoot := first == "**" || slices.ContainsFunc(bases, func(b RootCommit) bool {
+			ok, _ := path.Match(first, b.Root.String())
+			return ok
+		})
+		if !inRoot {
+			scope[i] = PathPattern{text: bases[0].Root.String() + "/" + p.text}
+		}
+	}
+	return scope
 }
 
 func CheckDiff(spec GuardSpec, scope []PathPattern, root RootID, changes []FileChange) []Violation {

@@ -700,7 +700,7 @@ func mergedInto(root domain.RootID, tasks []domain.Task) map[domain.TaskID]domai
 
 func (s *Service) shipRoots(ctx context.Context, goal domain.Goal, project domain.Project, tasks []domain.Task) ([]shipRoot, error) {
 	var roots []shipRoot
-	for _, root := range project.Roots() {
+	for _, root := range project.KnownRoots() {
 		if len(mergedInto(root.ID(), tasks)) == 0 {
 			continue
 		}
@@ -734,10 +734,10 @@ func (s *Service) GoalChanges(ctx context.Context, goal domain.Goal) ([]domain.F
 	if err != nil {
 		return nil, err
 	}
-	several := len(project.Roots()) > 1
+	several := len(project.KnownRoots()) > 1
 	var changes []domain.FileChange
-	for _, root := range project.Roots() {
-		if root.IsFolder() {
+	for _, root := range project.KnownRoots() {
+		if root.IsFolder() || goal.RootBaseOf(root.ID()) == (domain.GitHash{}) {
 			continue
 		}
 		dir, err := s.git.OpenGoalBranch(ctx, goal.Branch(), root.Repository(), goal.RootBaseOf(root.ID()))

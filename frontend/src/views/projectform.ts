@@ -1,4 +1,4 @@
-import { addProject, addRoot, ApiError, inputMessage, type Project, type RootKind } from "../api.ts";
+import { addProject, addRoot, inputMessage, type Project, type RootKind } from "../api.ts";
 import { h } from "../dom.ts";
 import { visible } from "../format.ts";
 import { onceKey, type AttemptKey } from "../idempotency.ts";
@@ -7,11 +7,6 @@ import { folderName, legendOf, projectAddedText, removeLabel, rootMissedText, ro
 import type { Store } from "../store.ts";
 import { createRootFields, type RootFields, type RootInput } from "./rootfields.ts";
 import { toast } from "./ui.ts";
-
-function projectFailure(error: unknown, kind: RootKind): string {
-  if (error instanceof ApiError && error.code === "conflict" && kind === "repository") return "This repository and branch are already a project.";
-  return inputMessage(error);
-}
 
 const emptyFolder = (kind: RootKind): string => (kind === "folder" ? "Enter the folder, or remove this folder." : "Enter the repository folder, or remove this repository.");
 
@@ -135,7 +130,7 @@ export function createProjectForm(store: Store, onAdded: (project: Project, miss
       await store.refreshBoard();
       onAdded(done.project, missed);
     } catch (error) {
-      problem.textContent = projectFailure(error, blocks[0].fields.kind());
+      problem.textContent = inputMessage(error);
       problem.hidden = false;
     } finally {
       adding = false;

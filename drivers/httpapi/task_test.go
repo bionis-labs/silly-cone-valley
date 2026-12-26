@@ -81,6 +81,10 @@ type stubSource struct {
 	prepareErr error
 }
 
+func (s *stubSource) BaseCommit(context.Context, domain.Root) (domain.GitHash, error) {
+	return domain.ParseGitHash(baseCommit)
+}
+
 func (s *stubSource) Prepare(_ context.Context, t domain.Task, p domain.Project, _ domain.Persona, _ domain.Goal) (work.Prepared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

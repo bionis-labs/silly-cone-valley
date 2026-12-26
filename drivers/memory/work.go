@@ -62,29 +62,14 @@ func (s *Store) GetProject(_ context.Context, id domain.ProjectID) (domain.Proje
 	return p, nil
 }
 
-func (s *Store) UpdateProject(ctx context.Context, id domain.ProjectID, change func(domain.Project) (domain.Project, []domain.Event, error)) (domain.Project, error) {
-	return s.UpdateProjectWithWork(ctx, id, func(p domain.Project, _ task.ProjectWork) (domain.Project, []domain.Event, error) { return change(p) })
-}
-
-func (s *Store) UpdateProjectWithWork(_ context.Context, id domain.ProjectID, change func(domain.Project, task.ProjectWork) (domain.Project, []domain.Event, error)) (domain.Project, error) {
+func (s *Store) UpdateProject(_ context.Context, id domain.ProjectID, change func(domain.Project) (domain.Project, []domain.Event, error)) (domain.Project, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current, ok := s.work.projects[id]
 	if !ok {
 		return domain.Project{}, domain.NotFound("project", id)
 	}
-	var work task.ProjectWork
-	for _, taskID := range s.work.taskOrder {
-		if t := s.work.tasks[taskID]; t.ProjectID() == id {
-			work.Tasks = append(work.Tasks, t)
-		}
-	}
-	for _, goalID := range s.work.goalOrder {
-		if g := s.work.goals[goalID]; g.ProjectID() == id {
-			work.Goals = append(work.Goals, g)
-		}
-	}
-	next, events, err := change(current, work)
+	next, events, err := change(current)
 	if err != nil {
 		return current, err
 	}

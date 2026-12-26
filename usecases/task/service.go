@@ -286,14 +286,8 @@ func refuseOverlap(projects []domain.Project, candidate domain.Root, self domain
 }
 
 func overlap(p domain.Project, r, candidate domain.Root) error {
-	name, path := echoed(p.Name().String()), candidate.Repository()
-	switch {
-	case r.IsFolder() && candidate.IsFolder() && domain.Nested(r.Repository(), path):
-		return &domain.ConflictError{Reason: fmt.Sprintf("this folder is the folder root %s of the project %s, or inside or above it. A folder belongs to one project.", r.ID(), name)}
-	case candidate.IsFolder() && domain.Holds(path, r.Repository()):
-		return &domain.ConflictError{Reason: fmt.Sprintf("this folder holds the repository %s, the root %s of the project %s. A folder root may not hold another project's root, because its tasks change everything in it in place.", echoed(r.Repository().String()), r.ID(), name)}
-	case r.IsFolder() && domain.Holds(r.Repository(), path):
-		return &domain.ConflictError{Reason: fmt.Sprintf("this repository is inside the folder %s, the folder root %s of the project %s, whose tasks change everything in it in place. Choose a repository outside it.", echoed(r.Repository().String()), r.ID(), name)}
+	if r.IsFolder() && candidate.IsFolder() && domain.Nested(r.Repository(), candidate.Repository()) {
+		return &domain.ConflictError{Reason: fmt.Sprintf("this folder is the folder root %s of the project %s, or inside or above it. A folder belongs to one project.", r.ID(), echoed(p.Name().String()))}
 	}
 	return nil
 }
@@ -347,13 +341,8 @@ func (s *Service) projectRoot(ctx context.Context, projectID, rootID string) (do
 	return current, root, nil
 }
 
-func (s *Service) changeProject(ctx context.Context, id domain.ProjectID, atRest func(ProjectWork) error, change func(domain.Project) (domain.Project, []domain.Event, error)) (ProjectView, error) {
-	updated, err := s.repo.UpdateProjectWithWork(ctx, id, func(p domain.Project, work ProjectWork) (domain.Project, []domain.Event, error) {
-		if err := atRest(work); err != nil {
-			return p, nil, err
-		}
-		return change(p)
-	})
+func (s *Service) changeProject(ctx context.Context, id domain.ProjectID, change func(domain.Project) (domain.Project, []domain.Event, error)) (ProjectView, error) {
+	updated, err := s.repo.UpdateProject(ctx, id, change)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -383,10 +372,11 @@ func (s *Service) prepareAddRoot(ctx context.Context, in AddRootInput) (prepared
 	if err != nil {
 		return preparedRoot{}, err
 	}
-	if err := s.refuse(ctx, current, rootsAtRest); err != nil {
-		return preparedRoot{}, err
+	name := in.Root
+	if repository, err := domain.ParseRepository(in.Repository); name == "" && err == nil {
+		name = current.FreeRootID(repository).String()
 	}
-	root, err := s.newRoot(ctx, in.Root, in.Kind, in.Repository, in.Branch)
+	root, err := s.newRoot(ctx, name, in.Kind, in.Repository, in.Branch)
 	if err != nil {
 		return preparedRoot{}, err
 	}
@@ -407,7 +397,7 @@ func (s *Service) AddRoot(ctx context.Context, in AddRootInput) (ProjectView, er
 	if err != nil {
 		return ProjectView{}, err
 	}
-	return s.changeProject(ctx, prepared.project.ID(), rootsAtRest, func(p domain.Project) (domain.Project, []domain.Event, error) {
+	return s.changeProject(ctx, prepared.project.ID(), func(p domain.Project) (domain.Project, []domain.Event, error) {
 		return p.AddRoot(prepared.root, s.env.Now())
 	})
 }
@@ -422,10 +412,7 @@ func (s *Service) RemoveRoot(ctx context.Context, in RootInput) (ProjectView, er
 	if err != nil {
 		return ProjectView{}, err
 	}
-	if err := s.refuse(ctx, current, rootsAtRest); err != nil {
-		return ProjectView{}, err
-	}
-	view, err := s.changeProject(ctx, current.ID(), rootsAtRest, func(p domain.Project) (domain.Project, []domain.Event, error) {
+	view, err := s.changeProject(ctx, current.ID(), func(p domain.Project) (domain.Project, []domain.Event, error) {
 		return p.RemoveRoot(root.ID(), s.env.Now())
 	})
 	if err == nil && s.afterRemove != nil {
@@ -443,9 +430,6 @@ type SetRootInput struct {
 func (s *Service) prepareSetRoot(ctx context.Context, in SetRootInput) (preparedRoot, error) {
 	current, root, err := s.projectRoot(ctx, in.ProjectID, in.Root)
 	if err != nil {
-		return preparedRoot{}, err
-	}
-	if err := s.refuse(ctx, current, rootsAtRest); err != nil {
 		return preparedRoot{}, err
 	}
 	if root.IsFolder() {
@@ -469,30 +453,9 @@ func (s *Service) SetRoot(ctx context.Context, in SetRootInput) (ProjectView, er
 	if err != nil {
 		return ProjectView{}, err
 	}
-	return s.changeProject(ctx, prepared.project.ID(), rootsAtRest, func(p domain.Project) (domain.Project, []domain.Event, error) {
+	return s.changeProject(ctx, prepared.project.ID(), func(p domain.Project) (domain.Project, []domain.Event, error) {
 		return p.ChangeRoot(prepared.root.ID(), prepared.root.Branch(), s.env.Now())
 	})
-}
-
-func rootsAtRest(work ProjectWork) error { return domain.RootsAtRest(work.Tasks, work.Goals) }
-
-func (s *Service) refuse(ctx context.Context, project domain.Project, atRest func(ProjectWork) error) error {
-	board, err := s.repo.Board(ctx)
-	if err != nil {
-		return err
-	}
-	var work ProjectWork
-	for _, t := range board.Tasks {
-		if t.ProjectID() == project.ID() {
-			work.Tasks = append(work.Tasks, t)
-		}
-	}
-	for _, g := range board.Goals {
-		if g.ProjectID() == project.ID() {
-			work.Goals = append(work.Goals, g)
-		}
-	}
-	return atRest(work)
 }
 
 const maxEchoedInput = 120

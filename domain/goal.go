@@ -133,6 +133,14 @@ func (g Goal) RootBases() []RootCommit { return slices.Clone(g.rootBases) }
 
 func (g Goal) RootBaseOf(root RootID) GitHash { return NewPin(g.rootBases).Base(root) }
 
+func (g Goal) AddRootBase(root RootID, commit GitHash, at time.Time) (Goal, []Event) {
+	if g.RootBaseOf(root) != (GitHash{}) {
+		return g, nil
+	}
+	g.rootBases = append(g.RootBases(), RootCommit{Root: root, Commit: commit})
+	return g, []Event{GoalRootAdded{GoalScope: GoalScope{g.id}, Root: root, Commit: commit.String(), At: at}}
+}
+
 func (g Goal) State() GoalState { return g.state }
 
 func (g Goal) Plan() Plan { return g.plan }

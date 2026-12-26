@@ -98,9 +98,9 @@ func (s *Service) TidyRemovedRoot(ctx context.Context, project domain.ProjectID,
 
 func (s *Service) tidyProject(ctx context.Context, p domain.Project, atStart bool) error {
 	var errs []error
-	for _, root := range p.Roots() {
+	for _, root := range p.KnownRoots() {
 		if !root.IsFolder() {
-			errs = append(errs, s.tidyRoot(ctx, p.ID(), root, atStart, false))
+			errs = append(errs, s.tidyRoot(ctx, p.ID(), root, atStart, root.Removed()))
 		}
 	}
 	return errors.Join(errs...)

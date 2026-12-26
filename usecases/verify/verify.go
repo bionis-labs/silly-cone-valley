@@ -117,7 +117,7 @@ func (s *Service) settle(ctx context.Context, current domain.Task) (domain.Task,
 	if err != nil {
 		return domain.Task{}, err
 	}
-	profile := project.Profile(current.Kind(), current.Review())
+	profile := project.Profile(current)
 	known, err := s.repo.Receipts(ctx, id)
 	if err != nil {
 		return domain.Task{}, err
@@ -155,7 +155,7 @@ func (s *Service) settle(ctx context.Context, current domain.Task) (domain.Task,
 		}
 	}
 	settled, err := s.repo.UpdateTask(ctx, id, func(t domain.Task) (domain.Task, []domain.Event, error) {
-		return t.Settle(project.Profile(t.Kind(), t.Review()), all, s.env.Now())
+		return t.Settle(project.Profile(t), all, s.env.Now())
 	})
 	if err != nil {
 		return domain.Task{}, err
@@ -187,7 +187,7 @@ func (s *Service) keep(ctx context.Context, receipts []domain.Receipt) error {
 func (s *Service) reviews(ctx context.Context, t domain.Task, project domain.Project, goal domain.Goal, receipts []domain.Receipt) ([]domain.Receipt, error) {
 	var made []domain.Receipt
 	for {
-		reviewed, err := s.review(ctx, t, project, goal, project.Profile(t.Kind(), t.Review()), slices.Concat(receipts, made))
+		reviewed, err := s.review(ctx, t, project, goal, project.Profile(t), slices.Concat(receipts, made))
 		if errors.Is(err, review.ErrReviewNotNeeded) {
 			if t, err = s.repo.GetTask(ctx, t.ID()); err == nil {
 				continue

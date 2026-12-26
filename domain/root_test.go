@@ -81,10 +81,13 @@ func rootIDs(p domain.Project) []domain.RootID {
 	return out
 }
 
-func TestProject_AddRootTakesARepositoryInsideOrAboveAnother(t *testing.T) {
-	for name, path := range map[string]string{"inside a root": "/work/shop/web", "above every root": "/work"} {
-		root := repositoryRoot(t, "web", path, "main")
-
+func TestProject_AddRootTakesARootInsideOrAboveARepository(t *testing.T) {
+	for name, root := range map[string]domain.Root{
+		"a repository inside a root":    repositoryRoot(t, "web", "/work/shop/web", "main"),
+		"a repository above every root": repositoryRoot(t, "web", "/work", "main"),
+		"a folder inside a root":        folderRoot(t, "web", "/work/shop/notes"),
+		"a folder above every root":     folderRoot(t, "web", "/work"),
+	} {
 		project, events, err := twoRootProject(t).AddRoot(root, at)
 
 		require.NoError(t, err, name)
@@ -93,14 +96,12 @@ func TestProject_AddRootTakesARepositoryInsideOrAboveAnother(t *testing.T) {
 	}
 }
 
-func TestProject_AddRootRefusesATakenNameTheSameFolderAndAFolderRootThatNests(t *testing.T) {
+func TestProject_AddRootRefusesATakenNameAndTheSameFolder(t *testing.T) {
 	project := twoRootProject(t)
 	for name, root := range map[string]domain.Root{
-		"the same name":          repositoryRoot(t, "docs", "/work/other", "main"),
-		"the same folder":        repositoryRoot(t, "again", "/work/shop", "main"),
-		"another branch of it":   repositoryRoot(t, "again", "/work/shop", "release"),
-		"a folder inside a root": folderRoot(t, "notes", "/work/shop/notes"),
-		"a folder above a root":  folderRoot(t, "work", "/work"),
+		"the same name":        repositoryRoot(t, "docs", "/work/other", "main"),
+		"the same folder":      repositoryRoot(t, "again", "/work/shop", "main"),
+		"another branch of it": repositoryRoot(t, "again", "/work/shop", "release"),
 	} {
 		_, events, err := project.AddRoot(root, at)
 		require.ErrorIs(t, err, domain.ErrConflict, name)
@@ -108,8 +109,93 @@ func TestProject_AddRootRefusesATakenNameTheSameFolderAndAFolderRootThatNests(t 
 	}
 	_, _, err := project.AddRoot(repositoryRoot(t, "", "/work/api", "main"), at)
 	require.ErrorIs(t, err, domain.ErrInvalid)
-	_, _, err = project.AddRoot(repositoryRoot(t, "shopping", "/work/shopping", "main"), at)
-	require.NoError(t, err, "a sibling whose name starts like another root's does not nest")
+}
+
+func TestProject_ARemovedRootStaysKnownToTheWorkThatUsesItAndIsGoneForNewWork(t *testing.T) {
+	project := twoRootProject(t)
+	base, err := domain.ParseGitHash(strings.Repeat("a", 40))
+	require.NoError(t, err)
+	unstarted := goalTaskIn(t, domain.TaskStateReady)
+	started, _, err := unstarted.Start("erlich", "11111111-1111-4111-8111-111111111111", domain.NewPin([]domain.RootCommit{{Root: "shop", Commit: base}, {Root: "docs", Commit: base}}), at)
+	require.NoError(t, err)
+	idsOf := func(roots []domain.Root) []domain.RootID {
+		var out []domain.RootID
+		for _, r := range roots {
+			out = append(out, r.ID())
+		}
+		return out
+	}
+
+	project, _, err = project.RemoveRoot("docs", at)
+	require.NoError(t, err)
+	project, _, err = project.AddRoot(repositoryRoot(t, "api", "/work/api", "main"), at)
+	require.NoError(t, err)
+
+	require.Equal(t, []domain.RootID{"shop", "api"}, rootIDs(project))
+	require.Equal(t, []domain.RootID{"shop", "docs", "api"}, idsOf(project.KnownRoots()))
+	require.Equal(t, []domain.RootID{"shop", "docs"}, idsOf(project.RootsOf(started)), "a started task keeps the roots it started with")
+	require.Equal(t, []domain.RootID{"shop", "api"}, idsOf(project.RootsOf(unstarted)))
+	require.Equal(t, project, domain.RestoreProject(project.Snapshot()))
+	docs, ok := project.Root("docs")
+	require.True(t, ok)
+	require.True(t, docs.Removed())
+	_, _, err = project.RemoveRoot("docs", at)
+	require.ErrorIs(t, err, domain.ErrInvalid, "it is already gone")
+	_, _, err = project.ChangeRoot("docs", docs.Branch(), at)
+	require.ErrorIs(t, err, domain.ErrInvalid)
+
+	back, events, err := project.AddRoot(repositoryRoot(t, "handbook", "/work/docs", "main"), at)
+	require.NoError(t, err)
+	require.Equal(t, []domain.RootID{"shop", "api", "docs"}, idsOf(back.KnownRoots()), "the same repository comes back under the name its work knows")
+	require.Equal(t, domain.RootID("docs"), events[0].(domain.ProjectRootAdded).Root)
+	require.Equal(t, []domain.RootID{"shop", "api"}, rootIDs(project), "the change made a new value")
+}
+
+func TestProject_FreeRootIDCountsPastTheNamesInUse(t *testing.T) {
+	project := twoRootProject(t)
+	long := strings.Repeat("a", 40)
+	project, _, err := project.AddRoot(repositoryRoot(t, long, "/work/"+long, "main"), at)
+	require.NoError(t, err)
+
+	for path, want := range map[string]domain.RootID{
+		"/other/api":     "api",
+		"/other/docs":    "docs-2",
+		"/other/" + long: domain.RootID(strings.Repeat("a", 38) + "-2"),
+	} {
+		repository, err := domain.ParseRepository(path)
+		require.NoError(t, err)
+		require.Equal(t, want, project.FreeRootID(repository), path)
+	}
+	second, _, err := project.AddRoot(repositoryRoot(t, "docs-2", "/other/docs", "main"), at)
+	require.NoError(t, err)
+	third, err := domain.ParseRepository("/third/docs")
+	require.NoError(t, err)
+	require.Equal(t, domain.RootID("docs-3"), second.FreeRootID(third))
+}
+
+func TestTask_ScopeOfATaskThatStartedOnSeveralRootsPutsAPathWithoutARootInTheHomeRoot(t *testing.T) {
+	base, err := domain.ParseGitHash(strings.Repeat("a", 40))
+	require.NoError(t, err)
+	snap := goalTaskIn(t, domain.TaskStateReady).Snapshot()
+	snap.Contract.Scope = []string{"src/**", "docs/**", "**/*.md", "*/go.mod", "README.md"}
+	scopeOn := func(roots ...domain.RootID) []string {
+		var bases []domain.RootCommit
+		for _, root := range roots {
+			bases = append(bases, domain.RootCommit{Root: root, Commit: base})
+		}
+		ready, err := domain.RestoreTask(snap)
+		require.NoError(t, err)
+		started, _, err := ready.Start("erlich", "11111111-1111-4111-8111-111111111111", domain.NewPin(bases), at)
+		require.NoError(t, err)
+		var out []string
+		for _, p := range started.Scope() {
+			out = append(out, p.String())
+		}
+		return out
+	}
+
+	require.Equal(t, []string{"src/**", "docs/**", "**/*.md", "*/go.mod", "README.md"}, scopeOn("shop"))
+	require.Equal(t, []string{"shop/src/**", "docs/**", "**/*.md", "*/go.mod", "shop/README.md"}, scopeOn("shop", "docs"))
 }
 
 func TestProject_RemoveRootKeepsTheHomeRootAndRefusesAnUnknownOne(t *testing.T) {

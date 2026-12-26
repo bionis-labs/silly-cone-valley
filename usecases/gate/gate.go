@@ -171,7 +171,7 @@ func (s *Service) guard(ctx context.Context, r *run, g domain.Gate) (domain.Rece
 	if err != nil {
 		return "", nil, err
 	}
-	violations := domain.CheckDiff(g.Guard(), r.job.Task.Contract().Scope(), r.root, changes)
+	violations := domain.CheckDiff(g.Guard(), r.job.Task.Scope(), r.root, changes)
 	evidence := domain.Evidence{Kind: domain.EvidenceDiff, Rules: domain.TallyGuard(g.Guard(), changes, violations), Notes: domain.GuardNotes(violations)}
 	failing := slices.DeleteFunc(violations, func(v domain.Violation) bool { return !v.Fails() })
 	if len(failing) == 0 {

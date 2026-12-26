@@ -133,7 +133,7 @@ func (s *Service) WorkOf(ctx context.Context, id domain.ProjectID) ([]RootWork, 
 	seen := &readings{project: id, failed: map[reading]error{}}
 	for _, root := range project.Roots() {
 		here := slices.DeleteFunc(slices.Clone(open), func(t domain.Task) bool {
-			return !slices.ContainsFunc(project.RootsFor(t.Kind()), func(r domain.Root) bool { return r.ID() == root.ID() })
+			return !slices.ContainsFunc(project.RootsOf(t), func(r domain.Root) bool { return r.ID() == root.ID() })
 		})
 		out := RootWork{Root: root.ID()}
 		if root.IsFolder() {

@@ -49,6 +49,12 @@ type goalPlanFailedData struct {
 	Problem string `json:"problem"`
 }
 
+type goalRootAddedData struct {
+	GoalID string `json:"goal_id"`
+	Root   string `json:"root"`
+	Commit string `json:"commit"`
+}
+
 type goalRepliedData struct {
 	GoalID string `json:"goal_id"`
 	Answer string `json:"answer"`
@@ -176,6 +182,8 @@ func goalEventData(e domain.Event) (any, bool) {
 		switch e := e.(type) {
 		case domain.GoalSubmitted:
 			return goalSubmittedData{goal, e.ProjectID.String(), e.Brief, rootCommitsWire(e.RootBases), e.PullTarget.Address(), e.PullTarget.Branch().String(), e.PullTarget.Root().String(), e.Issue.Address(), e.ScheduleID.String()}, true
+		case domain.GoalRootAdded:
+			return goalRootAddedData{goal, e.Root.String(), e.Commit}, true
 		case domain.GoalPlanProposed:
 			return goalPlanProposedData{goal, planWire(e.Plan)}, true
 		case domain.GoalPlanFailed:

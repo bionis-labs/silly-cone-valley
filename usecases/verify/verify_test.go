@@ -164,7 +164,7 @@ func newRigWith(t *testing.T, kind domain.TaskKind) *rig {
 	submitted, _, err := started.Submit(runUID, subject, []domain.ChecklistEntry{{Criterion: "a1", Met: true, Evidence: "x"}}, at)
 	require.NoError(t, err)
 	require.NoError(t, store.SaveTask(t.Context(), submitted))
-	r := &rig{store: store, checker: &checker{}, observer: &observer{}, reviewer: &reviewer{verdict: approved(t)}, profile: project.Profile(kind, domain.ReviewChoice{}), task: submitted}
+	r := &rig{store: store, checker: &checker{}, observer: &observer{}, reviewer: &reviewer{verdict: approved(t)}, profile: domain.ProfileFor(kind, project.Roots(), domain.ReviewChoice{}), task: submitted}
 	r.svc = verify.New(store, r.checker, env{}).WithObserver(r.observer).WithReviewer(r.reviewer)
 	t.Cleanup(r.svc.Drain)
 	return r

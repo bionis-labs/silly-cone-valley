@@ -90,8 +90,8 @@ var (
 	}
 )
 
-func (p Project) Profile(kind TaskKind, review ReviewChoice) GateProfile {
-	return ProfileFor(kind, p.RootsFor(kind), review)
+func (p Project) Profile(t Task) GateProfile {
+	return ProfileFor(t.Kind(), p.RootsOf(t), t.Review())
 }
 
 func ProfileFor(kind TaskKind, roots []Root, review ReviewChoice) GateProfile {

@@ -37,6 +37,7 @@ type Prepared struct {
 }
 
 type Source interface {
+	BaseCommit(ctx context.Context, root domain.Root) (domain.GitHash, error)
 	Prepare(ctx context.Context, t domain.Task, p domain.Project, persona domain.Persona, goal domain.Goal) (Prepared, error)
 	Head(ctx context.Context, repository domain.Repository, branch domain.Branch) (domain.Subject, error)
 	Folder(ctx context.Context, t domain.Task, root domain.Root) (domain.RootSubject, error)
@@ -53,7 +54,7 @@ type Place struct {
 func PlaceOf(t domain.Task, p domain.Project) Place {
 	repository := p.Home().Repository()
 	place := Place{Shared: repository.Shared(), Backup: repository.Backup(t.ID())}
-	for _, root := range p.RootsFor(t.Kind()) {
+	for _, root := range p.RootsOf(t) {
 		if root.IsFolder() {
 			place.Roots = append(place.Roots, domain.RootPlace{Root: root.ID(), Folder: root.Repository().String(), InPlace: true})
 			continue
@@ -217,6 +218,9 @@ func (s *Service) Start(ctx context.Context, in StartInput) (task.TaskView, erro
 		if err := goal.Admits(id); err != nil {
 			return task.TaskView{}, err
 		}
+		if goal, err = s.coverRoots(ctx, goal, current, project); err != nil {
+			return task.TaskView{}, err
+		}
 	}
 	brief, err := s.briefOf(ctx, current, goal)
 	if err != nil {
@@ -251,6 +255,26 @@ func (s *Service) Start(ctx context.Context, in StartInput) (task.TaskView, erro
 		return task.TaskView{}, fmt.Errorf("%w: the task was stopped or cancelled while its run was starting", domain.ErrConflict)
 	}
 	return task.ViewOfTask(started), nil
+}
+
+func (s *Service) coverRoots(ctx context.Context, goal domain.Goal, t domain.Task, project domain.Project) (domain.Goal, error) {
+	for _, root := range project.RootsOf(t) {
+		if root.IsFolder() || goal.RootBaseOf(root.ID()) != (domain.GitHash{}) {
+			continue
+		}
+		commit, err := s.source.BaseCommit(ctx, root)
+		if err != nil {
+			return goal, fmt.Errorf("work: read the branch of the root %s: %w", root.ID(), err)
+		}
+		goal, err = s.store.UpdateGoal(ctx, goal.ID(), func(g domain.Goal) (domain.Goal, []domain.Event, error) {
+			covered, events := g.AddRootBase(root.ID(), commit, s.env.Now())
+			return covered, events, nil
+		})
+		if err != nil {
+			return goal, err
+		}
+	}
+	return goal, nil
 }
 
 func startable(t domain.Task, project domain.Project) error {

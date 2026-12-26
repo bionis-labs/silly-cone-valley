@@ -18,7 +18,7 @@ func TestSampleWorkEvents_CoverEveryWorkAndGoalEventName(t *testing.T) {
 
 	require.ElementsMatch(t, []string{
 		"goal.submitted", "goal.plan_proposed", "goal.plan_failed", "goal.plan_sent_back", "goal.approved", "goal.ready", "goal.shipped", "goal.delivered", "goal.cancelled",
-		"task.goal_created", "task.merged", "task.merge_failed", "task.review_waiting", "task.check_stalled", "goal.replanning", "goal.replied", "task.published", "goal.published",
+		"task.goal_created", "task.merged", "task.merge_failed", "task.review_waiting", "task.check_stalled", "goal.replanning", "goal.root_added", "goal.replied", "task.published", "goal.published",
 		"project.added", "task.created", "task.edited", "task.ready", "task.started", "task.submitted", "task.blocked", "task.noted", "task.released",
 		"task.changes_requested", "task.verified", "task.sent_back", "task.review_set", "task.landed", "task.delivered", "task.frozen", "task.unfrozen", "task.deferred", "task.undeferred",
 		"task.cancelled", "receipt.recorded", "task.page_fetched", "task.review_page_fetched", "task.breaker_tripped", "firstrun.closed",
@@ -36,6 +36,6 @@ func TestSampleGoalEvents_CoverEveryGoalEventName(t *testing.T) {
 
 	require.ElementsMatch(t, []string{
 		"goal.submitted", "goal.plan_proposed", "goal.plan_failed", "goal.plan_sent_back", "goal.approved", "goal.ready", "goal.shipped", "goal.delivered", "goal.cancelled",
-		"task.goal_created", "task.merged", "task.merge_failed", "task.review_waiting", "task.check_stalled", "goal.replanning", "goal.replied", "task.published", "goal.published",
+		"task.goal_created", "task.merged", "task.merge_failed", "task.review_waiting", "task.check_stalled", "goal.replanning", "goal.root_added", "goal.replied", "task.published", "goal.published",
 	}, slices.Collect(maps.Keys(seen)))
 }

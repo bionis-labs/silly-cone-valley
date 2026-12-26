@@ -40,7 +40,7 @@ func newRootsRig(t *testing.T) *rig {
 	submitted, _, err := started.SubmitDelivery(runUID, delivery, []domain.ChecklistEntry{{Criterion: "a1", Met: true, Evidence: "done"}}, at)
 	require.NoError(t, err)
 	require.NoError(t, store.SaveTask(t.Context(), submitted))
-	profile := project.Profile(domain.KindCode, domain.ReviewChoice{})
+	profile := domain.ProfileFor(domain.KindCode, project.Roots(), domain.ReviewChoice{})
 	receipts := receiptsFor(t, submitted, profile, func(int) string { return "" })
 	for _, receipt := range receipts {
 		require.NoError(t, store.SaveReceipt(t.Context(), receipt))

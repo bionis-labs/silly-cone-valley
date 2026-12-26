@@ -29,6 +29,17 @@ func (GoalSubmitted) EventName() string { return "goal.submitted" }
 
 func (e GoalSubmitted) OccurredAt() time.Time { return e.At }
 
+type GoalRootAdded struct {
+	GoalScope
+	Root   RootID
+	Commit string
+	At     time.Time
+}
+
+func (GoalRootAdded) EventName() string { return "goal.root_added" }
+
+func (e GoalRootAdded) OccurredAt() time.Time { return e.At }
+
 type GoalPlanProposed struct {
 	GoalScope
 	Plan PlanInput

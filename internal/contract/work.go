@@ -9,31 +9,29 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
-	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
 func Work(t *testing.T, newStore StoreFactory) {
 	t.Helper()
 	cases := map[string]func(*testing.T, StoreFactory){
-		"a project is read back and listed on the board in the order it was added":                                               projectsRoundTrip,
-		"a project keeps its auto-approval settings, on by default, and saves the change with its event":                         projectAutoApprovalRoundTrip,
-		"a project keeps its roots in order with their own checks, and a stale save does not drop one":                           projectRootsRoundTrip,
-		"an update of a project with its work sees that project's tasks and goals and no other's, and a refusal changes nothing": projectWorkInTheUpdate,
-		"a task survives storage in every shape it can have":                                                                     tasksRoundTrip,
-		"a task that was cancelled or deferred over a leftover is read back one by one and on the board":                         tasksWithLeftoversRoundTrip,
-		"saving a task again keeps its place and shows its latest state":                                                         taskKeepsItsPlace,
-		"a task of an unknown project or a receipt of an unknown task is not found":                                              unknownParents,
-		"a refused save appends no events":                                                                                       refusedSaveIsAtomic,
-		"updating a task is one atomic step and a refusal changes nothing":                                                       updateIsAtomic,
-		"updates racing on one task lose none of their changes":                                                                  updatesDoNotRace,
-		"task history holds only that task's events, after a cursor, up to a limit":                                              taskHistoryScopes,
-		"the time of a task's last change of state is the same from either store":                                                taskStateSince,
-		"the board carries each task's time of last change of state, the same as its whole history says":                         boardStateTimes,
-		"the board carries each goal's time of last change of state, the same as its whole history says":                         boardGoalStateTimes,
-		"the board is as of the last event":                                                                                      boardAsOf,
-		"a receipt keeps its evidence, saving it twice records it once":                                                          receiptsAreIdempotent,
-		"receipts are kept per task in the order they were saved":                                                                receiptsPerTask,
-		"every work event is stored and comes back from the log exactly as it was sent":                                          workEventsRoundTrip,
+		"a project is read back and listed on the board in the order it was added":                       projectsRoundTrip,
+		"a project keeps its auto-approval settings, on by default, and saves the change with its event": projectAutoApprovalRoundTrip,
+		"a project keeps its roots in order with their own checks, and a stale save does not drop one":   projectRootsRoundTrip,
+		"a task survives storage in every shape it can have":                                             tasksRoundTrip,
+		"a task that was cancelled or deferred over a leftover is read back one by one and on the board": tasksWithLeftoversRoundTrip,
+		"saving a task again keeps its place and shows its latest state":                                 taskKeepsItsPlace,
+		"a task of an unknown project or a receipt of an unknown task is not found":                      unknownParents,
+		"a refused save appends no events":                                                               refusedSaveIsAtomic,
+		"updating a task is one atomic step and a refusal changes nothing":                               updateIsAtomic,
+		"updates racing on one task lose none of their changes":                                          updatesDoNotRace,
+		"task history holds only that task's events, after a cursor, up to a limit":                      taskHistoryScopes,
+		"the time of a task's last change of state is the same from either store":                        taskStateSince,
+		"the board carries each task's time of last change of state, the same as its whole history says": boardStateTimes,
+		"the board carries each goal's time of last change of state, the same as its whole history says": boardGoalStateTimes,
+		"the board is as of the last event":                                                              boardAsOf,
+		"a receipt keeps its evidence, saving it twice records it once":                                  receiptsAreIdempotent,
+		"receipts are kept per task in the order they were saved":                                        receiptsPerTask,
+		"every work event is stored and comes back from the log exactly as it was sent":                  workEventsRoundTrip,
 	}
 	for name, run := range cases {
 		t.Run(name, func(t *testing.T) { run(t, newStore) })
@@ -58,7 +56,7 @@ func newWork(t *testing.T) workFixture {
 	project, _ := domain.AddProject(id, name, domain.NewRepositoryRoot(domain.RootIDOf(repository), repository, base), sampleAt)
 	subject, err := domain.ParseSubject(sampleCommit, sampleTree)
 	require.NoError(t, err)
-	return workFixture{project: project, profile: project.Profile(domain.KindCode, domain.ReviewChoice{}), subject: subject}
+	return workFixture{project: project, profile: domain.ProfileFor(domain.KindCode, project.Roots(), domain.ReviewChoice{}), subject: subject}
 }
 
 func (w workFixture) task(t *testing.T, id string) domain.Task {
@@ -241,6 +239,9 @@ func projectRootsRoundTrip(t *testing.T, newStore StoreFactory) {
 	got, err = s.GetProject(t.Context(), w.project.ID())
 	require.NoError(t, err)
 	require.Equal(t, []domain.RootID{w.project.Home().ID(), "docs"}, rootsOf(got))
+	gone, ok := got.Root("api")
+	require.True(t, ok, "a removed root stays on record for the work that uses it")
+	require.True(t, gone.Removed())
 	gotDocs, _ := got.Root("docs")
 	require.Equal(t, release, gotDocs.Branch())
 	board, err := s.Board(t.Context())
@@ -253,61 +254,6 @@ func projectRootsRoundTrip(t *testing.T, newStore StoreFactory) {
 		kinds = append(kinds, e.Event.EventName())
 	}
 	require.Equal(t, []string{"project.root_added", "project.root_added", "project.auto_approval_set", "project.root_changed", "project.root_removed"}, kinds)
-}
-
-func projectWorkInTheUpdate(t *testing.T, newStore StoreFactory) {
-	s := newStore(t)
-	w := newWork(t)
-	goal := seedGoal(t, s, w, "9c1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a5b")
-	first := w.task(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a01")
-	require.NoError(t, s.SaveTask(t.Context(), first))
-	otherID, err := domain.ParseProjectID("5b1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a77")
-	require.NoError(t, err)
-	repository, err := domain.ParseRepository("/data/other")
-	require.NoError(t, err)
-	other, _ := domain.AddProject(otherID, w.project.Name(), domain.NewRepositoryRoot("other", repository, w.project.Home().Branch()), sampleAt)
-	require.NoError(t, s.SaveProject(t.Context(), other))
-	elsewhere := workFixture{project: other, profile: w.profile, subject: w.subject}.task(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a02")
-	require.NoError(t, s.SaveTask(t.Context(), elsewhere))
-	docs := sampleRoot(t, "docs", "/data/docs", "trunk")
-	var seen task.ProjectWork
-
-	_, err = s.UpdateProjectWithWork(t.Context(), w.project.ID(), func(p domain.Project, work task.ProjectWork) (domain.Project, []domain.Event, error) {
-		seen = work
-		if err := domain.RootsAtRest(work.Tasks, work.Goals); err != nil {
-			return p, nil, err
-		}
-		return p.AddRoot(docs, sampleAt)
-	})
-
-	require.ErrorIs(t, err, domain.ErrConflict, "the goal of the project is open")
-	require.Equal(t, []domain.TaskID{first.ID()}, taskIDsOf(seen.Tasks))
-	require.Len(t, seen.Goals, 1)
-	require.Equal(t, goal.ID(), seen.Goals[0].ID())
-	got, err := s.GetProject(t.Context(), w.project.ID())
-	require.NoError(t, err)
-	require.Equal(t, []domain.RootID{w.project.Home().ID()}, rootsOf(got), "the refused change was not applied")
-
-	added, err := s.UpdateProjectWithWork(t.Context(), other.ID(), func(p domain.Project, work task.ProjectWork) (domain.Project, []domain.Event, error) {
-		seen = work
-		return p.AddRoot(docs, sampleAt)
-	})
-
-	require.NoError(t, err)
-	require.Equal(t, []domain.TaskID{elsewhere.ID()}, taskIDsOf(seen.Tasks))
-	require.Empty(t, seen.Goals)
-	got, err = s.GetProject(t.Context(), other.ID())
-	require.NoError(t, err)
-	require.Equal(t, added, got)
-	require.Equal(t, []domain.RootID{"other", "docs"}, rootsOf(got))
-}
-
-func taskIDsOf(tasks []domain.Task) []domain.TaskID {
-	var out []domain.TaskID
-	for _, t := range tasks {
-		out = append(out, t.ID())
-	}
-	return out
 }
 
 func sampleRoot(t *testing.T, id, path, branch string) domain.Root {

@@ -196,7 +196,7 @@ func TestDesign_OnlyTheTaskServiceAndTheGoalServicesSettingsReadAndRewriteAProje
 	for _, f := range production(loadSources(t)) {
 		ast.Inspect(f.File, func(n ast.Node) bool {
 			sel, ok := n.(*ast.SelectorExpr)
-			if !ok || (sel.Sel.Name != "UpdateProject" && sel.Sel.Name != "UpdateProjectWithWork") {
+			if !ok || sel.Sel.Name != "UpdateProject" {
 				return true
 			}
 			seen++

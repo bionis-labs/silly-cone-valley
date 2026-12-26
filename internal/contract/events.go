@@ -338,6 +338,7 @@ func SampleGoalEvents(t testing.TB) []domain.Event {
 		domain.TaskReviewWaiting{TaskScope: task, Commit: sampleCommit, Role: domain.RoleUX, At: sampleAt},
 		domain.TaskCheckStalled{TaskScope: task, Gate: "review", Commit: sampleCommit, Reason: "no reviewer is free <now>", At: sampleAt},
 		domain.GoalReplanning{GoalScope: goal, At: sampleAt},
+		domain.GoalRootAdded{GoalScope: goal, Root: "docs", Commit: sampleCommit, At: sampleAt},
 		domain.GoalReplied{GoalScope: goal, Answer: "It lives in `internal/limit`; <b>nothing</b> to build.\n\n- one\n- two", At: sampleAt},
 		domain.GoalPlanProposed{GoalScope: goal, Plan: domain.PlanInput{Rationale: "A contract first.", Items: []domain.PlanItemInput{
 			{Key: "contract", Kind: "document", Role: "architect", Size: "S", Contract: domain.ContractInput{Title: "Write the contract", Objective: "One page.", Criteria: []string{"The page names the limits."}, Scope: []string{"docs/**"}}, Review: domain.ReviewChoiceInput{Level: "full", Reason: "The test plan asks for the whole review."}, Consults: []domain.ConsultInput{{Role: "legal", Ask: "Does the contract name the licence?"}}},

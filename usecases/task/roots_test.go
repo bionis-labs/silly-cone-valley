@@ -99,7 +99,7 @@ func TestSetRoot_MovesARootToAnotherBranch(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrInvalid)
 }
 
-func TestRootChanges_AreRefusedWhileATaskOfTheProjectHasStarted(t *testing.T) {
+func TestRootChanges_ApplyWhileATaskOfTheProjectIsWorking(t *testing.T) {
 	r := newSiteRig(t)
 	project, err := r.add(t)
 	require.NoError(t, err)
@@ -107,20 +107,38 @@ func TestRootChanges_AreRefusedWhileATaskOfTheProjectHasStarted(t *testing.T) {
 	require.NoError(t, err)
 	id, _ := domain.ParseTaskID(draft.ID)
 	base, _ := domain.ParseGitHash(commitA)
-	_, err = r.store.UpdateTask(t.Context(), id, func(current domain.Task) (domain.Task, []domain.Event, error) {
+	started, err := r.store.UpdateTask(t.Context(), id, func(current domain.Task) (domain.Task, []domain.Event, error) {
 		ready, _, err := current.MakeReady(r.env.now)
 		if err != nil {
 			return current, nil, err
 		}
-		return ready.Start("erlich", "11111111-1111-4111-8111-111111111111", domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: base}}), r.env.now)
+		return ready.Start("erlich", "11111111-1111-4111-8111-111111111111", domain.NewPin([]domain.RootCommit{{Root: "site", Commit: base}}), r.env.now)
 	})
 	require.NoError(t, err)
 
-	_, addErr := r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: project.ID, Repository: "/home/me/docs", Branch: "main"})
-	_, setErr := r.svc.SetRoot(t.Context(), task.SetRootInput{ProjectID: project.ID, Root: "site", Branch: "release"})
+	_, err = r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: project.ID, Repository: "/home/me/docs", Branch: "main"})
+	require.NoError(t, err)
+	_, err = r.svc.SetRoot(t.Context(), task.SetRootInput{ProjectID: project.ID, Root: "site", Branch: "release"})
+	require.NoError(t, err)
+	stored, err := r.store.GetProject(t.Context(), started.ProjectID())
+	require.NoError(t, err)
+	require.Len(t, stored.Roots(), 2)
+	require.Len(t, stored.RootsOf(started), 1, "the task at work keeps the roots it started with")
+	view, err := r.svc.RemoveRoot(t.Context(), task.RootInput{ProjectID: project.ID, Root: "docs"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"site"}, rootIDsOf(view))
+}
 
-	require.Equal(t, "conflict: 1 tasks of this project started under the current roots. Let them finish or cancel them, then change the roots.", addErr.Error())
-	require.ErrorIs(t, setErr, domain.ErrConflict)
+func TestAddRoot_ARepositoryWhoseFolderNameIsTakenGetsAFreeNameAndATypedNameIsKeptAsTyped(t *testing.T) {
+	r := newSiteRig(t)
+	project, err := r.add(t)
+	require.NoError(t, err)
+
+	view, err := r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: project.ID, Repository: "/home/me/other/site", Branch: "main"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"site", "site-2"}, rootIDsOf(view))
+	_, err = r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: project.ID, Root: "site", Repository: "/home/me/third/site", Branch: "main"})
+	require.ErrorContains(t, err, "already has a root named site")
 }
 
 type clones struct {
@@ -157,35 +175,6 @@ type staleBoard struct {
 
 func (s staleBoard) Board(context.Context) (task.Snapshot, error) { return s.board, nil }
 
-func TestRootChanges_AreRefusedInTheUpdateItselfWhenATaskStartedAfterTheyReadTheBoard(t *testing.T) {
-	r := newSiteRig(t)
-	project, err := r.add(t)
-	require.NoError(t, err)
-	draft, err := r.svc.CreateTask(t.Context(), task.CreateTaskInput{ProjectID: project.ID, Contract: goodContract()})
-	require.NoError(t, err)
-	before, err := r.store.Board(t.Context())
-	require.NoError(t, err)
-	id, _ := domain.ParseTaskID(draft.ID)
-	base, _ := domain.ParseGitHash(commitA)
-	_, err = r.store.UpdateTask(t.Context(), id, func(current domain.Task) (domain.Task, []domain.Event, error) {
-		ready, _, err := current.MakeReady(r.env.now)
-		if err != nil {
-			return current, nil, err
-		}
-		return ready.Start("erlich", "11111111-1111-4111-8111-111111111111", domain.NewPin([]domain.RootCommit{{Root: "site", Commit: base}}), r.env.now)
-	})
-	require.NoError(t, err)
-	svc := task.New(staleBoard{Store: r.store, board: before}, r.git, r.env)
-	events := len(r.events(t))
-
-	_, addErr := svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: project.ID, Repository: "/home/me/docs", Branch: "main"})
-	_, setErr := svc.SetRoot(t.Context(), task.SetRootInput{ProjectID: project.ID, Root: "site", Branch: "release"})
-
-	require.EqualError(t, addErr, "conflict: 1 tasks of this project started under the current roots. Let them finish or cancel them, then change the roots.")
-	require.ErrorIs(t, setErr, domain.ErrConflict)
-	require.Len(t, r.events(t), events, "nothing was written")
-}
-
 func TestAddProject_AFolderBecomesAFolderHomeRootWithNoBranch(t *testing.T) {
 	r := newSiteRig(t)
 	r.svc = r.svc.WithEngineRoot("/home/me/.scv")
@@ -213,35 +202,26 @@ func TestAddRoot_AFolderIsRefusedWithABranchInsideTheAppAtTheTopOfARepositoryOrI
 	require.ErrorContains(t, add("/home/me/docs", "main"), "a folder has no branch")
 	require.ErrorContains(t, add("/home/me/.scv/x", ""), "the app's own folder")
 	require.ErrorContains(t, add("/home/me/notes/2026", ""), "A folder belongs to one project.")
-	require.ErrorContains(t, add("/home/me/site/web", ""), "conflict", "it nests in the home root")
 	_, err = r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: project.ID, Kind: "plain", Repository: "/home/me/docs"})
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	r.git.folderErr = fmt.Errorf("%w: /home/me/api", task.ErrRepositoryTop)
 	require.ErrorContains(t, add("/home/me/api", ""), "/home/me/api is a git repository. Add it as a repository with its branch")
 	r.git.folderErr = nil
 	require.NoError(t, add("/home/me/docs", ""))
+	require.NoError(t, add("/home/me/site/web", ""), "a folder inside the home repository")
 }
 
-func TestAddRoot_AFolderNeverHoldsAnotherProjectsRootAndARepositoryNeverSitsInAnotherProjectsFolder(t *testing.T) {
+func TestAddRoot_AFolderMayHoldAnotherProjectsRepositoryAndOnlyFoldersOfTwoProjectsNeverOverlap(t *testing.T) {
 	r := newSiteRig(t)
 	site, err := r.add(t)
 	require.NoError(t, err)
-	notes, err := r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Notes", Kind: "folder", Repository: "/home/me/notes"})
+	_, err = r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Home", Kind: "folder", Repository: "/home/me"})
 	require.NoError(t, err)
-	events := len(r.events(t))
 
-	_, holds := r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Home", Kind: "folder", Repository: "/home/me"})
-	_, holdsAsRoot := r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: notes.ID, Kind: "folder", Repository: "/home/me/work"})
-	_, inside := r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Inner", Repository: "/home/me/notes/inner", BaseBranch: "main"})
-	_, insideAsRoot := r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: site.ID, Repository: "/home/me/notes/inner", Branch: "main"})
-	_, same := r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Same", Repository: "/home/me/notes", BaseBranch: "main"})
-
-	require.EqualError(t, holds, `conflict: this folder holds the repository /home/me/site, the root site of the project Portfolio. A folder root may not hold another project's root, because its tasks change everything in it in place.`)
-	require.NoError(t, holdsAsRoot, "a folder beside the other project's roots is fine")
-	require.EqualError(t, inside, `conflict: this repository is inside the folder /home/me/notes, the folder root notes of the project Notes, whose tasks change everything in it in place. Choose a repository outside it.`)
-	require.ErrorContains(t, insideAsRoot, "the folder root notes of the project")
-	require.ErrorContains(t, same, "this repository is inside the folder")
-	require.Len(t, r.events(t), events+1, "only the folder beside them was added")
+	_, err = r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Inner", Repository: "/home/me/notes/inner", BaseBranch: "main"})
+	require.NoError(t, err)
+	_, err = r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: site.ID, Kind: "folder", Repository: "/home/me/notes"})
+	require.EqualError(t, err, "conflict: this folder is the folder root me of the project Home, or inside or above it. A folder belongs to one project.")
 }
 
 func TestReview_AFolderRootShowsItsChangesAgainstTheCopiesKeptInTheHomeRootsBackupFolder(t *testing.T) {

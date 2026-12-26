@@ -107,6 +107,7 @@ const shapes = {
   "goal.submitted": { goal_id: "string", project_id: "string", brief: "string" },
   "goal.plan_proposed": { goal_id: "string", plan: "plan" },
   "goal.plan_failed": { goal_id: "string", problem: "string" },
+  "goal.root_added": { goal_id: "string", root: "string", commit: "string" },
   "goal.replied": { goal_id: "string", answer: "string" },
   "goal.plan_sent_back": { goal_id: "string", note: "string" },
   "goal.approved": { goal_id: "string", task_ids: "string[]", approved_by: "string", note: "string" },

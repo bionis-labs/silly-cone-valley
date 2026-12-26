@@ -35,7 +35,7 @@ func pingPongFacts(t domain.Task, receipts []domain.Receipt, shared []string) st
 	reviews := domain.MainReviews(receipts)
 	older, newer := reviews[len(reviews)-2], reviews[len(reviews)-1]
 	var b strings.Builder
-	fmt.Fprintf(&b, "Contract of the task. %s\n", domain.ClipRunes(contractOf(t.Contract()), contractFactsRunes))
+	fmt.Fprintf(&b, "Contract of the task. %s\n", domain.ClipRunes(contractOf(t), contractFactsRunes))
 	fmt.Fprintf(&b, "The reviewer asked for changes on two commits in a row and both reviews found something in: %s.\n", strings.Join(shared, ", "))
 	fmt.Fprintf(&b, "The newer review, of commit %s:\n%s", short(newer.Subject().Commit().String()), findingsIn(newer.Review(), shared, findingFactsRunes))
 	if reasoning := strings.TrimSpace(newer.Review().Reasoning()); reasoning != "" {
@@ -48,8 +48,8 @@ func pingPongFacts(t domain.Task, receipts []domain.Receipt, shared []string) st
 func blockFacts(blocked, named domain.Task, reason string) string {
 	sections := []string{
 		clipQuoted("Why the builder blocked: "+domain.OneLine(reason), reasonFactsQuoted),
-		clipQuoted("Party A's task, the blocked one. "+contractOf(blocked.Contract()), contractFactsQuoted),
-		clipQuoted("Party B's task, the one that was named. "+contractOf(named.Contract()), contractFactsQuoted),
+		clipQuoted("Party A's task, the blocked one. "+contractOf(blocked), contractFactsQuoted),
+		clipQuoted("Party B's task, the one that was named. "+contractOf(named), contractFactsQuoted),
 	}
 	return strings.Join(sections, "\n")
 }
@@ -117,13 +117,14 @@ func conflictSource(facts string) (tip domain.GitHash, root domain.RootID, paths
 	return tip, root, paths
 }
 
-func contractOf(c domain.Contract) string {
+func contractOf(t domain.Task) string {
+	c := t.Contract()
 	var b strings.Builder
 	fmt.Fprintf(&b, "Title: %s. Objective: %s.", c.Title(), domain.OneLine(c.Objective()))
 	for _, criterion := range c.Criteria() {
 		fmt.Fprintf(&b, " %s. %s.", criterion.ID, domain.OneLine(criterion.Text))
 	}
-	if scope := c.Scope(); len(scope) > 0 {
+	if scope := t.Scope(); len(scope) > 0 {
 		patterns := make([]string, len(scope))
 		for i, p := range scope {
 			patterns[i] = p.String()

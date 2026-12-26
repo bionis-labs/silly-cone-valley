@@ -97,9 +97,9 @@ func upsertProject(ctx context.Context, tx *sql.Tx, p domain.Project, writeRoots
 	if _, err := tx.ExecContext(ctx, `DELETE FROM project_roots WHERE project_id = ?`, p.ID().String()); err != nil {
 		return wrap("save project: clear the roots", err)
 	}
-	for i, r := range p.Roots() {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO project_roots(project_id, root_id, position, kind, path, branch) VALUES(?, ?, ?, ?, ?, ?)`,
-			p.ID().String(), r.ID().String(), i, string(r.Kind()), r.Repository().String(), r.Branch().String()); err != nil {
+	for i, r := range p.KnownRoots() {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO project_roots(project_id, root_id, position, kind, path, branch, removed) VALUES(?, ?, ?, ?, ?, ?, ?)`,
+			p.ID().String(), r.ID().String(), i, string(r.Kind()), r.Repository().String(), r.Branch().String(), r.Removed()); err != nil {
 			return wrap("save project: write a root", err)
 		}
 	}
@@ -107,23 +107,6 @@ func upsertProject(ctx context.Context, tx *sql.Tx, p domain.Project, writeRoots
 }
 
 func (s *Store) UpdateProject(ctx context.Context, id domain.ProjectID, change func(domain.Project) (domain.Project, []domain.Event, error)) (domain.Project, error) {
-	return s.updateProject(ctx, id, false, func(p domain.Project, _ task.ProjectWork) (domain.Project, []domain.Event, error) { return change(p) })
-}
-
-func (s *Store) UpdateProjectWithWork(ctx context.Context, id domain.ProjectID, change func(domain.Project, task.ProjectWork) (domain.Project, []domain.Event, error)) (domain.Project, error) {
-	return s.updateProject(ctx, id, true, change)
-}
-
-func projectWork(ctx context.Context, tx *sql.Tx, id domain.ProjectID) (task.ProjectWork, error) {
-	tasks, err := queryTasks(ctx, tx, `WHERE project_id = ?`, id.String())
-	if err != nil {
-		return task.ProjectWork{}, err
-	}
-	goals, err := queryGoals(ctx, tx, `WHERE project_id = ?`, id.String())
-	return task.ProjectWork{Tasks: tasks, Goals: goals}, err
-}
-
-func (s *Store) updateProject(ctx context.Context, id domain.ProjectID, withWork bool, change func(domain.Project, task.ProjectWork) (domain.Project, []domain.Event, error)) (domain.Project, error) {
 	var result domain.Project
 	err := s.commitWorkLate(ctx, "update project", func(tx *sql.Tx) (bool, []domain.Event, error) {
 		projects, err := queryProjects(ctx, tx, `WHERE id = ?`, id.String())
@@ -133,13 +116,7 @@ func (s *Store) updateProject(ctx context.Context, id domain.ProjectID, withWork
 		if len(projects) == 0 {
 			return false, nil, domain.NotFound("project", id)
 		}
-		var work task.ProjectWork
-		if withWork {
-			if work, err = projectWork(ctx, tx, id); err != nil {
-				return false, nil, err
-			}
-		}
-		next, produced, err := change(projects[0], work)
+		next, produced, err := change(projects[0])
 		if err != nil {
 			result = projects[0]
 			return false, nil, err
@@ -198,7 +175,7 @@ func queryProjects(ctx context.Context, q querier, where string, args ...any) ([
 }
 
 func queryRoots(ctx context.Context, q querier, where string, args ...any) (map[string][]domain.RootSnapshot, error) {
-	rows, err := q.QueryContext(ctx, `SELECT project_id, root_id, kind, path, branch FROM project_roots WHERE project_id IN (SELECT id FROM projects `+where+`) ORDER BY project_id, position`, args...)
+	rows, err := q.QueryContext(ctx, `SELECT project_id, root_id, kind, path, branch, removed FROM project_roots WHERE project_id IN (SELECT id FROM projects `+where+`) ORDER BY project_id, position`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: query project roots: %w", err)
 	}
@@ -206,13 +183,15 @@ func queryRoots(ctx context.Context, q querier, where string, args ...any) (map[
 	out := map[string][]domain.RootSnapshot{}
 	for rows.Next() {
 		var project, id, kind, path, branch string
-		if err := rows.Scan(&project, &id, &kind, &path, &branch); err != nil {
+		var removed bool
+		if err := rows.Scan(&project, &id, &kind, &path, &branch, &removed); err != nil {
 			return nil, fmt.Errorf("sqlite: scan project root: %w", err)
 		}
 		root, err := restoreRoot(id, kind, path, branch)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: decode root %q of project %q: %w", id, project, err)
 		}
+		root.Removed = removed
 		out[project] = append(out[project], root)
 	}
 	return out, rows.Err()

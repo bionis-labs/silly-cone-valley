@@ -31,6 +31,12 @@ type goalPlanProposedPayload struct {
 	Plan planPayload `json:"plan"`
 }
 
+type goalRootAddedPayload struct {
+	goalPayload
+	Root   string `json:"root"`
+	Commit string `json:"commit"`
+}
+
 type goalRepliedPayload struct {
 	goalPayload
 	Answer string `json:"answer"`
@@ -155,6 +161,8 @@ func encodeGoalEvent(e domain.Event) (any, bool) {
 		switch e := e.(type) {
 		case domain.GoalSubmitted:
 			return goalSubmittedPayload{goal, e.ProjectID.String(), e.Brief, rootCommitPayloads(e.RootBases), e.PullTarget.Address(), e.PullTarget.Branch().String(), e.PullTarget.Root().String(), e.Issue.Address(), e.ScheduleID.String()}, true
+		case domain.GoalRootAdded:
+			return goalRootAddedPayload{goal, e.Root.String(), e.Commit}, true
 		case domain.GoalPlanProposed:
 			return goalPlanProposedPayload{goal, planPayloadOf(e.Plan)}, true
 		case domain.GoalPlanFailed:
@@ -205,6 +213,9 @@ var goalDecoders = map[string]decoder{
 	"goal.plan_proposed":  decodeGoal(goalPlanProposed),
 	"goal.plan_failed":    decodeGoal(goalPlanFailed),
 	"goal.plan_sent_back": decodeGoal(goalPlanSentBack),
+	"goal.root_added": decodeGoal(func(p goalRootAddedPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
+		return domain.GoalRootAdded{GoalScope: s, Root: domain.RootID(p.Root), Commit: p.Commit, At: at}, nil
+	}),
 	"goal.replied": decodeGoal(func(p goalRepliedPayload, s domain.GoalScope, at time.Time) (domain.Event, error) {
 		return domain.GoalReplied{GoalScope: s, Answer: p.Answer, At: at}, nil
 	}),

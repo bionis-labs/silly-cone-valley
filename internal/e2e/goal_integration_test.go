@@ -83,7 +83,7 @@ func newGoalWorld(t *testing.T) *goalWorld {
 	require.NoError(t, store.SaveProject(t.Context(), project, events...))
 	rootBase, err := git.BaseCommit(t.Context(), repository, branch)
 	require.NoError(t, err)
-	profile := project.Profile(domain.KindCode, domain.ReviewChoice{})
+	profile := domain.ProfileFor(domain.KindCode, project.Roots(), domain.ReviewChoice{})
 
 	w := &goalWorld{
 		t: t, git: git, store: store, source: source, origin: origin, project: project, profile: profile, rootBase: rootBase,

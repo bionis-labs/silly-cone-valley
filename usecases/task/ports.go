@@ -36,16 +36,10 @@ func (s Snapshot) ActiveTaskOfRun(id domain.RunID) (domain.Task, bool) {
 	return s.Tasks[i], true
 }
 
-type ProjectWork struct {
-	Tasks []domain.Task
-	Goals []domain.Goal
-}
-
 type Repository interface {
 	SaveProject(ctx context.Context, p domain.Project, events ...domain.Event) error
 	GetProject(ctx context.Context, id domain.ProjectID) (domain.Project, error)
 	UpdateProject(ctx context.Context, id domain.ProjectID, change func(domain.Project) (domain.Project, []domain.Event, error)) (domain.Project, error)
-	UpdateProjectWithWork(ctx context.Context, id domain.ProjectID, change func(domain.Project, ProjectWork) (domain.Project, []domain.Event, error)) (domain.Project, error)
 	SaveTask(ctx context.Context, t domain.Task, events ...domain.Event) error
 	GetTask(ctx context.Context, id domain.TaskID) (domain.Task, error)
 	UpdateTask(ctx context.Context, id domain.TaskID, change func(domain.Task) (domain.Task, []domain.Event, error)) (domain.Task, error)

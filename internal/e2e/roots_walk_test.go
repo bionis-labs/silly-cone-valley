@@ -11,7 +11,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
-func TestRootsWalk_ASecondRootIsKeptAcrossARestartAndCanBeRemovedUntilATaskStarts(t *testing.T) {
+func TestRootsWalk_ASecondRootIsKeptAcrossARestartAndTheRootsChangeWhileATaskWorks(t *testing.T) {
 	t.Parallel()
 	w := newTaskWorldOn(t, true)
 	docs := filepath.Join(filepath.Dir(w.source), "docs")
@@ -40,8 +40,9 @@ func TestRootsWalk_ASecondRootIsKeptAcrossARestartAndCanBeRemovedUntilATaskStart
 	require.NoError(t, err)
 	require.Equal(t, []string{"source"}, rootsOfView(removed))
 	w.start(t)
-	_, err = w.b.Task.AddRoot(t.Context(), task.AddRootInput{ProjectID: w.project, Repository: docs, Branch: "trunk"})
-	require.ErrorContains(t, err, "started under the current roots", "a task that started on one root keeps the project's roots as they were")
+	back, err := w.b.Task.AddRoot(t.Context(), task.AddRootInput{ProjectID: w.project, Repository: docs, Branch: "trunk"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"source", "docs"}, rootsOfView(back))
 }
 
 func TestRootsWalk_RemovingARootClearsTheFolderAndBranchAStartLeftInItsRepository(t *testing.T) {

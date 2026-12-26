@@ -53,12 +53,17 @@ func isAncestor(t *testing.T, repo, commit, of string) bool {
 
 func TestRootsGoalWalk_AGoalOverTwoRepositoriesMergesEveryRootOfATaskOrNoneAndPushesEachRoot(t *testing.T) {
 	t.Parallel()
-	walkAGoalOverTwoRepositories(t, func(w *taskWorld) (string, string) { return secondRepository(t, w, "web") })
+	walkAGoalOverTwoRepositories(t, false, func(w *taskWorld) (string, string) { return secondRepository(t, w, "web") })
+}
+
+func TestRootsGoalWalk_ARepositoryAddedToAnOpenGoalAndRemovedWhileATaskWorksInItStillShips(t *testing.T) {
+	t.Parallel()
+	walkAGoalOverTwoRepositories(t, true, func(w *taskWorld) (string, string) { return secondRepository(t, w, "web") })
 }
 
 func TestRootsGoalWalk_ARepositoryIgnoredInsideTheHomeRepositoryIsARootLikeAnyOther(t *testing.T) {
 	t.Parallel()
-	walkAGoalOverTwoRepositories(t, func(w *taskWorld) (string, string) {
+	walkAGoalOverTwoRepositories(t, false, func(w *taskWorld) (string, string) {
 		writeFile(t, w.source, ".gitignore", "/web/\n")
 		shell(t, w.source, "git", "add", ".gitignore")
 		shell(t, w.source, "git", "commit", "--quiet", "-m", "ignore the web repository")
@@ -66,18 +71,26 @@ func TestRootsGoalWalk_ARepositoryIgnoredInsideTheHomeRepositoryIsARootLikeAnyOt
 	})
 }
 
-func walkAGoalOverTwoRepositories(t *testing.T, second func(w *taskWorld) (repo, origin string)) {
+func walkAGoalOverTwoRepositories(t *testing.T, whileOpen bool, second func(w *taskWorld) (repo, origin string)) {
 	t.Helper()
 	barrier := t.TempDir()
 	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=roots", "SCV_FAKE_BARRIER="+barrier+",2")
 	web, webOrigin := second(w)
-	_, err := w.b.Task.AddRoot(t.Context(), task.AddRootInput{ProjectID: w.project, Repository: web, Branch: "main"})
-	require.NoError(t, err)
+	addWeb := func() {
+		_, err := w.b.Task.AddRoot(t.Context(), task.AddRootInput{ProjectID: w.project, Repository: web, Branch: "main"})
+		require.NoError(t, err)
+	}
+	if !whileOpen {
+		addWeb()
+	}
 	a := serveAPI(t, w)
 	sourceBase := shell(t, w.source, "git", "rev-parse", "main")
 
 	submitted := a.submitBrief(w, "Add the api and its page")
 	a.awaitGoal(submitted.ID, "proposed")
+	if whileOpen {
+		addWeb()
+	}
 	a.ok("goal.approve", fmt.Sprintf(`{"goal_id":%q}`, submitted.ID))
 	goalBranch := submitted.Branch
 
@@ -117,6 +130,11 @@ func walkAGoalOverTwoRepositories(t *testing.T, second func(w *taskWorld) (repo,
 		require.Equal(t, []domain.RootID{"source", "web"}, []domain.RootID{started.Bases[0].Root, started.Bases[1].Root}, "the task started on every root of its project")
 	})
 
+	if whileOpen {
+		removed, err := w.b.Task.RemoveRoot(t.Context(), task.RootInput{ProjectID: w.project, Root: "web"})
+		require.NoError(t, err)
+		require.Equal(t, []string{"source"}, rootsOfView(removed))
+	}
 	writeFile(t, barrier, "go", "")
 	ready := a.awaitGoal(submitted.ID, "ready_to_ship")
 	require.Equal(t, 2, ready.Goal.Merged)

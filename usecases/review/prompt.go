@@ -81,7 +81,7 @@ func BuildReviewPrompt(t domain.Task, goal domain.Goal, gate domain.Gate, notes 
 			fmt.Fprintf(&b, "- %s\n", c)
 		}
 	}
-	if scope := contract.Scope(); len(scope) > 0 {
+	if scope := t.Scope(); len(scope) > 0 {
 		b.WriteString("\nScope paths:\n")
 		for _, p := range scope {
 			fmt.Fprintf(&b, "- %s\n", p)
