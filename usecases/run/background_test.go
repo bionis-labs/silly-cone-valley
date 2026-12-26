@@ -61,7 +61,15 @@ func TestStartIn_OnlyARunThatTakesMessagesGivesWayToThem(t *testing.T) {
 	}
 }
 
-func TestSessionPrompt_ARunWithAChecklistIsToldToRunServersInTheBackground(t *testing.T) {
-	require.True(t, strings.Contains(domain.SessionToolsGuidance([]string{"mcp__scv__task_progress"}), "run_in_background"))
-	require.False(t, strings.Contains(domain.SessionToolsGuidance([]string{"mcp__scv__room_say"}), "run_in_background"))
+func TestSessionPrompt_OnlyAClaudeRunThatTakesMessagesIsToldToRunSlowCommandsInTheBackground(t *testing.T) {
+	for name, forTask := range map[string]bool{"a task": true, "a review": false} {
+		r := newRig(t)
+		req := regularTaskRequest()
+		req.Task.ForTask = forTask
+
+		_, err := r.svc.StartIn(t.Context(), req)
+
+		require.NoError(t, err)
+		require.Equal(t, forTask, strings.Contains(r.rt.last().spec.Prompt, domain.BackgroundGuidance), name)
+	}
 }

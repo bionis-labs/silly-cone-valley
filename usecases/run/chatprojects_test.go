@@ -21,7 +21,7 @@ func TestStartIn_TheOwnersConversationIsToldWhereItsProjectsAreAfterItsSkillsAnd
 	require.NoError(t, err)
 	require.Equal(t, []string{"do the task\n\nSKILLS-SECTION " + view.ID + "\n\nPROJECTS-SECTION\n\nKNOWLEDGE-SECTION " + view.ID}, r.rt.last().sentTexts())
 	require.Equal(t, "do the task", ownerSaidOf(t, r, view.ID), "the projects are never recorded as the owner's words")
-	require.Equal(t, domain.SessionPrompt(erlich, domain.RunID(view.ID), nil, nil)+"\n\n"+domain.SessionToolsGuidance(nil)+"\n\n"+domain.ConversationGuidance, r.rt.last().spec.Prompt)
+	require.Equal(t, domain.SessionPrompt(erlich, domain.RunID(view.ID), nil, nil)+"\n\n"+domain.SessionToolsGuidance(nil)+"\n\n"+domain.BackgroundGuidance+"\n\n"+domain.ConversationGuidance, r.rt.last().spec.Prompt)
 }
 
 func TestStartIn_ARunThatIsNotTheOwnersConversationGetsNoConversationGuidance(t *testing.T) {

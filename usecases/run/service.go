@@ -278,6 +278,9 @@ func (s *Service) specFor(ctx context.Context, a *actor, r domain.Run, resume bo
 			committed = task.Roots
 		}
 		spec.Prompt = domain.SessionPrompt(p, r.ID(), s.guidanceOf(ctx, r, p, task.Roots), committed) + "\n\n" + domain.SessionToolsGuidance(task.Gateway) + s.teamGuidance(ctx, task.Gateway, p.Role())
+		if spec.YieldsToMessages && spec.Kind == domain.RuntimeClaude {
+			spec.Prompt += "\n\n" + domain.BackgroundGuidance
+		}
 		if a.owner {
 			spec.Prompt += "\n\n" + domain.ConversationGuidance
 		}

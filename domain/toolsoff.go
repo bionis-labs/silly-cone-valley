@@ -55,11 +55,17 @@ func SessionToolsGuidance(gateway []string) string {
 	if slices.Contains(gateway, GatewayToolPrefix+"schedule_save") {
 		off += " When the owner wants something done again and again, or when a file shows something, make it with " + GatewayToolPrefix + "schedule_save; the watch-and-schedule skill says how. Every schedule repeats. For something that happens once, tell the owner it cannot be scheduled yet."
 	}
-	if KeepsChecklist(gateway) {
-		off += " Start a server, a watcher or any other command that keeps running with run_in_background, so the owner's messages still reach you, and stop it with TaskStop when it is no longer needed."
-	}
 	if asks := AskGuidance(gateway); asks != "" {
 		return asks + " " + off
 	}
 	return off
 }
+
+const BackgroundGuidance = `Run commands that take time in the background. You cannot read the owner's messages while a command runs in the foreground.
+
+- Set run_in_background on every command that has no end or may take more than 30 seconds: servers, watchers, followed logs, builds, full test suites, installs, downloads, slow scripts and long requests. If you are not sure, use it.
+- Then go on with other work. If there is none, say what you are waiting for and end your turn.
+- You get a message when the command ends, with how it ended and the path of its log. Read the log before you say what happened.
+- Do not wait with sleep and do not check again and again.
+- Stop what you no longer need with TaskStop.
+- A background command ends when your session ends, and submitting a task ends your session. Have the results you need before you submit.`

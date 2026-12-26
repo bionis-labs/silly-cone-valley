@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -208,4 +209,37 @@ func TestRealClaude_APersonaCanTellHowItsBackgroundCommandEndedAndWhatItPrinted(
 			require.NoError(t, b.Run.Stop(t.Context(), tc.run))
 		})
 	}
+}
+
+func TestRealClaude_APersonaRunsASlowCommandInTheBackgroundWithoutBeingAskedTo(t *testing.T) {
+	t.Parallel()
+	requireRealCLI(t, "to see where a persona runs a slow command")
+	b, workspace, allowCards := newRealSteer(t, "slow-1")
+	require.NoError(t, os.WriteFile(filepath.Join(workspace, "checks.sh"), []byte("sleep 25; printf lantern-7734 | shasum\n"), 0o600))
+	runID := "5e7e0000-0000-4000-8000-000000000021"
+	_, err := b.Run.StartIn(t.Context(), run.StartInRequest{
+		RunID: runID, PersonaID: "dinesh", Workspace: workspace,
+		Prompt: "Run the project's full check with `sh checks.sh` (it takes a few minutes) and tell me the last line it prints. Change no files and submit nothing.",
+		Task:   run.TaskRun{Regular: true, ForTask: true, Model: "haiku", ModelPinned: true},
+	})
+	require.NoError(t, err)
+	lastLine := fmt.Sprintf("%x", sha1.Sum([]byte("lantern-7734")))
+
+	eventually.Until(t, func() bool {
+		allowCards(runID)
+		return strings.Contains(strings.Join(personaReplies(t, b, runID), "\n"), lastLine)
+	}, 3*time.Minute, 250*time.Millisecond, "the persona never told the last line")
+
+	var commands []string
+	for _, e := range (&taskWorld{b: b}).toolEvents(t, runID) {
+		if e.Tool == "Bash" {
+			commands = append(commands, e.Input)
+		}
+	}
+	t.Logf("commands: %q, replies: %q", commands, personaReplies(t, b, runID))
+	require.True(t, slices.ContainsFunc(commands, func(input string) bool {
+		return strings.Contains(input, "checks.sh") && strings.Contains(input, "run_in_background")
+	}))
+	require.False(t, slices.ContainsFunc(commands, func(input string) bool { return strings.Contains(input, "sleep ") }), "it waited with sleep")
+	require.NoError(t, b.Run.Stop(t.Context(), runID))
 }
