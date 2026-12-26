@@ -75,3 +75,18 @@ func TestProjectRoots_AFolderIsAddedAsAProjectOrARootWithNoBranchAndAGitTopIsRef
 	require.Equal(t, "invalid", h.code(t, refused, http.StatusBadRequest))
 	require.Equal(t, "conflict", h.code(t, h.send(t, "project.root_set", fmt.Sprintf(`{"project_id":%q,"root":"notes","branch":"main"}`, notes.ID)), http.StatusConflict))
 }
+
+func TestProjectRoots_ARefusedRootAnswersWithItsOwnSentence(t *testing.T) {
+	h := start(t)
+	h.login(t)
+	project := decode[commandResult[rootedProject]](t, h.send(t, "project.add", `{"name":"Site","repository":"/home/me/repo","base_branch":"main"}`)).Result.ID
+
+	refused := h.send(t, "project.root_add", fmt.Sprintf(`{"project_id":%q,"root":"again","repository":"/home/me/repo","branch":"main"}`, project))
+
+	require.Equal(t, http.StatusConflict, refused.StatusCode)
+	require.Equal(t, "this repository and branch are already a root of a project", decode[struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}](t, refused).Error.Message)
+}

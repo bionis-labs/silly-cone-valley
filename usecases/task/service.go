@@ -264,7 +264,7 @@ func (s *Service) refuseTaken(ctx context.Context, candidate domain.Root, self d
 				continue
 			}
 			if r.Repository() == candidate.Repository() || identity != "" && s.sameRepository(ctx, r.Repository(), identity) {
-				return fmt.Errorf("%w: this repository and branch are already a root of a project", domain.ErrConflict)
+				return &domain.ConflictError{Reason: "this repository and branch are already a root of a project"}
 			}
 		}
 	}
@@ -289,11 +289,11 @@ func overlap(p domain.Project, r, candidate domain.Root) error {
 	name, path := echoed(p.Name().String()), candidate.Repository()
 	switch {
 	case r.IsFolder() && candidate.IsFolder() && domain.Nested(r.Repository(), path):
-		return fmt.Errorf("%w: this folder is the folder root %s of the project %s, or inside or above it. A folder belongs to one project.", domain.ErrConflict, r.ID(), name)
+		return &domain.ConflictError{Reason: fmt.Sprintf("this folder is the folder root %s of the project %s, or inside or above it. A folder belongs to one project.", r.ID(), name)}
 	case candidate.IsFolder() && domain.Holds(path, r.Repository()):
-		return fmt.Errorf("%w: this folder holds the repository %s, the root %s of the project %s. A folder root may not hold another project's root, because its tasks change everything in it in place.", domain.ErrConflict, echoed(r.Repository().String()), r.ID(), name)
+		return &domain.ConflictError{Reason: fmt.Sprintf("this folder holds the repository %s, the root %s of the project %s. A folder root may not hold another project's root, because its tasks change everything in it in place.", echoed(r.Repository().String()), r.ID(), name)}
 	case r.IsFolder() && domain.Holds(r.Repository(), path):
-		return fmt.Errorf("%w: this repository is inside the folder %s, the folder root %s of the project %s, whose tasks change everything in it in place. Choose a repository outside it.", domain.ErrConflict, echoed(r.Repository().String()), r.ID(), name)
+		return &domain.ConflictError{Reason: fmt.Sprintf("this repository is inside the folder %s, the folder root %s of the project %s, whose tasks change everything in it in place. Choose a repository outside it.", echoed(r.Repository().String()), r.ID(), name)}
 	}
 	return nil
 }
@@ -310,10 +310,10 @@ func (s *Service) refuseSameRepository(ctx context.Context, project domain.Proje
 			continue
 		}
 		if identity != "" && s.sameRepository(ctx, r.Repository(), identity) {
-			return fmt.Errorf("%w: %s is the same git repository as the root %s of this project. A project holds each repository once; to work on another branch, move that root.", domain.ErrConflict, echoed(candidate.Repository().String()), r.ID())
+			return &domain.ConflictError{Reason: fmt.Sprintf("%s is the same git repository as the root %s of this project. A project holds each repository once; to work on another branch, move that root.", echoed(candidate.Repository().String()), r.ID())}
 		}
 		if other, err := s.identity.Remote(ctx, r.Repository()); key != "" && err == nil && domain.RemoteKey(other) == key {
-			return fmt.Errorf("%w: %s pushes to the same remote as the root %s of this project, so their goal branches would meet there. Add only one of them.", domain.ErrConflict, echoed(candidate.Repository().String()), r.ID())
+			return &domain.ConflictError{Reason: fmt.Sprintf("%s pushes to the same remote as the root %s of this project, so their goal branches would meet there. Add only one of them.", echoed(candidate.Repository().String()), r.ID())}
 		}
 	}
 	return nil
@@ -449,7 +449,7 @@ func (s *Service) prepareSetRoot(ctx context.Context, in SetRootInput) (prepared
 		return preparedRoot{}, err
 	}
 	if root.IsFolder() {
-		return preparedRoot{}, fmt.Errorf("%w: the root %s is a folder, so it has no branch to change", domain.ErrConflict, root.ID())
+		return preparedRoot{}, &domain.ConflictError{Reason: fmt.Sprintf("the root %s is a folder, so it has no branch to change", root.ID())}
 	}
 	moved, err := s.repositoryRoot(ctx, root.ID().String(), root.Repository().String(), in.Branch)
 	if err != nil {

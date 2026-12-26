@@ -165,8 +165,11 @@ func (p Project) AddRoot(r Root, at time.Time) (Project, []Event, error) {
 		if other.id == r.id {
 			return p, nil, conflict(fmt.Sprintf("the project already has a root named %s. Give this one another name.", r.id))
 		}
-		if nested(other.repository.path, r.repository.path) {
-			return p, nil, conflict(fmt.Sprintf("this folder is the root %s, or inside or above it, and two roots of one project never nest", other.id))
+		if other.repository == r.repository {
+			return p, nil, conflict(fmt.Sprintf("this folder is already the root %s of this project", other.id))
+		}
+		if (other.IsFolder() || r.IsFolder()) && Nested(other.repository, r.repository) {
+			return p, nil, conflict(fmt.Sprintf("this folder is inside or above the root %s, and tasks change the files of a folder root in place. Only git repositories may sit inside each other in one project.", other.id))
 		}
 	}
 	p.roots = append(slices.Clone(p.roots), r)

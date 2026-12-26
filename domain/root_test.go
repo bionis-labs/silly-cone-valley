@@ -81,14 +81,26 @@ func rootIDs(p domain.Project) []domain.RootID {
 	return out
 }
 
-func TestProject_AddRootRefusesATakenNameAndRootsThatNest(t *testing.T) {
+func TestProject_AddRootTakesARepositoryInsideOrAboveAnother(t *testing.T) {
+	for name, path := range map[string]string{"inside a root": "/work/shop/web", "above every root": "/work"} {
+		root := repositoryRoot(t, "web", path, "main")
+
+		project, events, err := twoRootProject(t).AddRoot(root, at)
+
+		require.NoError(t, err, name)
+		require.Len(t, events, 1, name)
+		require.Equal(t, []domain.RootID{"shop", "docs", "web"}, rootIDs(project), name)
+	}
+}
+
+func TestProject_AddRootRefusesATakenNameTheSameFolderAndAFolderRootThatNests(t *testing.T) {
 	project := twoRootProject(t)
 	for name, root := range map[string]domain.Root{
-		"the same name":      repositoryRoot(t, "docs", "/work/other", "main"),
-		"the same folder":    repositoryRoot(t, "again", "/work/shop", "main"),
-		"inside a root":      repositoryRoot(t, "web", "/work/shop/web", "main"),
-		"above a root":       repositoryRoot(t, "work", "/work", "main"),
-		"the filesystem top": repositoryRoot(t, "top", "/", "main"),
+		"the same name":          repositoryRoot(t, "docs", "/work/other", "main"),
+		"the same folder":        repositoryRoot(t, "again", "/work/shop", "main"),
+		"another branch of it":   repositoryRoot(t, "again", "/work/shop", "release"),
+		"a folder inside a root": folderRoot(t, "notes", "/work/shop/notes"),
+		"a folder above a root":  folderRoot(t, "work", "/work"),
 	} {
 		_, events, err := project.AddRoot(root, at)
 		require.ErrorIs(t, err, domain.ErrConflict, name)

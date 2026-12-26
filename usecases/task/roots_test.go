@@ -47,9 +47,9 @@ func TestAddRoot_AddsARepositoryAfterTheHomeRoot(t *testing.T) {
 	require.Equal(t, view.Roots, board.Projects[0].Roots)
 }
 
-func TestAddRoot_RefusesTheSameRepositoryAndBranchTwiceANestedFolderAndTheAppsOwnFolder(t *testing.T) {
+func TestAddRoot_RefusesTheSameRepositoryAndBranchTwiceAPlainFolderInItAndTheAppsOwnFolder(t *testing.T) {
 	r := newSiteRig(t)
-	r.svc = r.svc.WithEngineRoot("/home/me/.scv")
+	r.svc = r.svc.WithEngineRoot("/home/me/.scv").WithIdentity(identities{"/home/me/site": "/home/me/site/.git", "/home/me/site/src": "/home/me/site/.git", "/home/me/site/web": "/home/me/site/web/.git"})
 	project, err := r.add(t)
 	require.NoError(t, err)
 	add := func(path, branch, id string) error {
@@ -58,12 +58,14 @@ func TestAddRoot_RefusesTheSameRepositoryAndBranchTwiceANestedFolderAndTheAppsOw
 	}
 
 	require.ErrorContains(t, add("/home/me/site", "main", "again"), "already a root of a project")
-	require.ErrorIs(t, add("/home/me/site/web", "main", ""), domain.ErrConflict)
+	require.ErrorContains(t, add("/home/me/site/src", "main", ""), "already a root of a project", "a folder the home repository tracks is not a repository of its own")
+	require.ErrorContains(t, add("/home/me/site/src", "release", ""), "the same git repository as the root site")
 	require.ErrorContains(t, add("/home/me/.scv", "main", ""), "the app's own folder")
 	require.ErrorContains(t, add("/home/me", "main", "me"), "the app's own folder")
 	require.ErrorIs(t, add("/home/me/api", "main", "Not An ID"), domain.ErrInvalid)
 	require.ErrorIs(t, add("/home/me/site", "release", "release"), domain.ErrConflict, "another branch of the home root's folder is the same folder")
 	require.NoError(t, add("/home/me/api", "main", ""))
+	require.NoError(t, add("/home/me/site/web", "main", ""), "a repository of its own inside the home repository")
 }
 
 func TestRemoveRoot_TakesAnAddedRootAwayAndKeepsTheHomeRoot(t *testing.T) {

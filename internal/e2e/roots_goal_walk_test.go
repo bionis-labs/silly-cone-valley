@@ -17,8 +17,13 @@ import (
 
 func secondRepository(t *testing.T, w *taskWorld, name string) (repo, origin string) {
 	t.Helper()
+	return repositoryIn(t, w, filepath.Dir(w.source), name)
+}
+
+func repositoryIn(t *testing.T, w *taskWorld, parent, name string) (repo, origin string) {
+	t.Helper()
 	base := filepath.Dir(w.source)
-	repo, origin = filepath.Join(base, name), filepath.Join(base, name+".git")
+	repo, origin = filepath.Join(parent, name), filepath.Join(base, name+".git")
 	shell(t, base, "git", "init", "--quiet", "--bare", origin)
 	shell(t, base, "git", "init", "--quiet", "--initial-branch=main", repo)
 	shell(t, repo, "git", "config", "user.name", "Owner")
@@ -48,9 +53,24 @@ func isAncestor(t *testing.T, repo, commit, of string) bool {
 
 func TestRootsGoalWalk_AGoalOverTwoRepositoriesMergesEveryRootOfATaskOrNoneAndPushesEachRoot(t *testing.T) {
 	t.Parallel()
+	walkAGoalOverTwoRepositories(t, func(w *taskWorld) (string, string) { return secondRepository(t, w, "web") })
+}
+
+func TestRootsGoalWalk_ARepositoryIgnoredInsideTheHomeRepositoryIsARootLikeAnyOther(t *testing.T) {
+	t.Parallel()
+	walkAGoalOverTwoRepositories(t, func(w *taskWorld) (string, string) {
+		writeFile(t, w.source, ".gitignore", "/web/\n")
+		shell(t, w.source, "git", "add", ".gitignore")
+		shell(t, w.source, "git", "commit", "--quiet", "-m", "ignore the web repository")
+		return repositoryIn(t, w, w.source, "web")
+	})
+}
+
+func walkAGoalOverTwoRepositories(t *testing.T, second func(w *taskWorld) (repo, origin string)) {
+	t.Helper()
 	barrier := t.TempDir()
 	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=roots", "SCV_FAKE_BARRIER="+barrier+",2")
-	web, webOrigin := secondRepository(t, w, "web")
+	web, webOrigin := second(w)
 	_, err := w.b.Task.AddRoot(t.Context(), task.AddRootInput{ProjectID: w.project, Repository: web, Branch: "main"})
 	require.NoError(t, err)
 	a := serveAPI(t, w)
@@ -133,4 +153,7 @@ func TestRootsGoalWalk_AGoalOverTwoRepositoriesMergesEveryRootOfATaskOrNoneAndPu
 	require.Equal(t, "source", shipped.Goal.Landings[0].Root)
 	require.Equal(t, "web", shipped.Goal.Landings[1].Root)
 	require.Equal(t, goalBranch, shipped.Goal.Landings[1].Branch)
+	for _, repo := range []string{w.source, web} {
+		require.Empty(t, shell(t, repo, "git", "status", "--porcelain"), "the owner's own checkout of %s is as it was", repo)
+	}
 }
