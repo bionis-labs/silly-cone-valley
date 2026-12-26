@@ -14,7 +14,7 @@ const digestOf = (entries: Record<string, string>) => createHash("sha1").update(
 
 test("every pack look, the owner's look and the plain look draw voxel for voxel as pinned, in every pose and frame", () => {
   const now: Record<string, string> = packLookHashes();
-  assert.equal(poses.length, 11);
+  assert.equal(poses.length, 13);
   assert.equal(Object.keys(pinned).length, 17 * poses.length * 2);
   const changed = Object.keys({ ...pinned, ...now }).filter((key) => pinned[key] !== now[key]);
   assert.deepEqual(changed, [], "A pack look changed. If that is deliberate, run `node scripts/pack-look-hashes.mjs --write` and say why in the build log.");

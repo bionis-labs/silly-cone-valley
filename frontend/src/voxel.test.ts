@@ -39,12 +39,12 @@ test("the declaration file types exactly what voxel.js exports, and every key of
   const keys = [...block.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]);
   assert.deepEqual(keys, Object.keys(LOOK));
   const poses = declarationFile.match(/export type Pose = ([^;]*);/)![1].match(/"(\w+)"/g)!.map((pose) => pose.slice(1, -1));
-  assert.deepEqual(poses, ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1"]);
+  assert.deepEqual(poses, ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1", "carry0", "carry1"]);
   const look = declarationFile.slice(declarationFile.indexOf("export type Look = {"), declarationFile.indexOf("};", declarationFile.indexOf("export type Look = {")));
   assert.deepEqual([...look.matchAll(/^ {2}(\w+)\??:/gm)].map((match) => match[1]), ["skin", "hair", "hair2", "style", "shirt", "outfit", "pattern", "accent", "under", "bottom", "pants", "shoes", "frame", "beard", "beard2", "hair_split", "beard_split", "acc_colours", "acc"]);
 });
 
-const poses = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1"] as const satisfies readonly Pose[];
+const poses = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1", "carry0", "carry1"] as const satisfies readonly Pose[];
 const looks: [string, Look][] = [...Object.entries(showPack.looks), ["you", showPack.youLook], ["fallback", showPack.fallbackLook]];
 const digest = (value: unknown) => createHash("sha1").update(JSON.stringify(value)).digest("hex");
 

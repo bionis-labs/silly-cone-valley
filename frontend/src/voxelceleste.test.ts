@@ -5,7 +5,7 @@ import { showPack } from "./pack.ts";
 import type { Look, Pose, VoxelModel } from "./voxel.js";
 import { charVox, LOOK } from "./voxel.js";
 
-const poses = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1"] as const satisfies readonly Pose[];
+const poses = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1", "carry0", "carry1"] as const satisfies readonly Pose[];
 const sky = "#6fbbe3";
 const pale = "#cde4f1";
 const peach = "#f6ae8c";

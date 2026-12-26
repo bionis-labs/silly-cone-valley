@@ -61,7 +61,7 @@ function charVox(p, pose, f) {
   const armMark = '#arm', sleeve = { blazer: jacket, vest: under, labcoat: coat, tank: p.skin, trackjacket: armMark }[outfit] || p.shirt;
   const legC = pants;
 
-  const walking = pose === 'walk0' || pose === 'walk1', stride = walking ? (f ? 1 : -1) : 0;
+  const carrying = pose === 'carry0' || pose === 'carry1', walking = carrying || pose === 'walk0' || pose === 'walk1', stride = walking ? (f ? 1 : -1) : 0;
   const leg = (x0, x1, d) => {
     if (bottom === 'pants' || bottom === 'shorts') box(x0, x1, 2, 3, 2, 2, legC);
     const lower = bottom === 'pants' ? legC : p.skin;
@@ -302,6 +302,10 @@ function charVox(p, pose, f) {
   } else if (A === 'done0' || A === 'done1') {
     box(0, 0, 2, 3, 5, 10 + k, sl); box(0, 0, 2, 3, 11 + k, 12 + k, p.skin);
     box(7, 7, 2, 3, 5, 11 - k, sl); box(7, 7, 2, 3, 12 - k, 13 - k, p.skin);
+  } else if (carrying) {
+    for (const x of [0, 7]) { box(x, x, 2, 3, 7, 8, sl); box(x, x, 3, 4, 6, 6, sl); box(x, x, 4, 4, 5, 5, sl); }
+    box(0, 1, 5, 5, 5, 5, p.skin); box(6, 7, 5, 5, 5, 5, p.skin);
+    box(2, 5, 5, 5, 4, 6, '#e3c48a'); box(4, 5, 5, 5, 6, 6, '#f4f1ea');
   } else if (walking) {
     for (const [x, d] of [[0, -stride], [7, stride]]) {
       box(x, x, 2, 3, 7, 8, sl); box(x, x, 2 + d, 3 + d, 5, 6, sl); box(x, x, 2 + 2 * d, 3 + 2 * d, 4, 4, sl); box(x, x, 2 + 2 * d, 3 + 2 * d, 3, 3, p.skin);
@@ -320,7 +324,7 @@ function charVox(p, pose, f) {
   }
   const wc = ac('watch', '#3a4156');
   const isHair = c => p.style === 'wavy' && (c === p.hair || c === p.hair2);
-  if (has('watch') && walking) { for (const y of [2 - 2 * stride, 3 - 2 * stride]) if (g[4][y][0] !== p.skin && !isHair(g[4][y][0])) g[4][y][0] = wc; } else if (has('watch')) for (let y = 2; y <= 4; y++) for (let z = 0; z < 9; z++) if (g[z][y][0] && g[z][y][0] !== p.skin && !isHair(g[z][y][0])) { g[z][y][0] = wc; break; }
+  if (has('watch') && carrying) { if (g[5][4][0] !== p.skin && !isHair(g[5][4][0])) g[5][4][0] = wc; } else if (has('watch') && walking) { for (const y of [2 - 2 * stride, 3 - 2 * stride]) if (g[4][y][0] !== p.skin && !isHair(g[4][y][0])) g[4][y][0] = wc; } else if (has('watch')) for (let y = 2; y <= 4; y++) for (let z = 0; z < 9; z++) if (g[z][y][0] && g[z][y][0] !== p.skin && !isHair(g[z][y][0])) { g[z][y][0] = wc; break; }
   if (pattern !== 'none') {
     const main = outfit === 'blazer' ? jacket : p.shirt, second = p.accent || darken(main, 0.4);
     for (let z = 0; z <= 9; z++) for (let y = 0; y < dd; y++) for (let x = 0; x < wd; x++) {

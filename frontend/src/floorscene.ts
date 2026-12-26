@@ -252,6 +252,7 @@ export function sceneOf(pack: Pack, view: FloorView): Scene {
     const [sx, sy] = desk.seat.at;
     for (const slot of slotsOf(desk.props, desk.seat.at)) objects.push({ kind: "prop", id: slot.id, x: slot.x, y: slot.y, zb: PROP_BASE, kx: sx + 1, ky: sy + 0.5, bias: 0.5, foot: footOf(slot.x, slot.y, PROP_WIDTH, PROP_DEPTH), low: PROP_BASE, high: PROP_BASE + PROP_HEIGHT[slot.id] });
     if (desk.title !== "") plates.push({ personaId: desk.personaId, seat: desk.seat.at, title: desk.title });
+    if (desk.folder) objects.push({ kind: "model", model: "folder", x: sx + 1.75, y: sy + 0.8125, zb: PROP_BASE, kx: sx + 1, ky: sy + 0.5, bias: 0.6, foot: footOf(sx + 1.75, sy + 0.8125, SIZES.folder[0], SIZES.folder[1]), low: PROP_BASE, high: PROP_BASE + SIZES.folder[2] });
   }
   const [ux, uy] = pack.you;
   objects.push({ kind: "figure", personaId: null, state: null, phase: 0, look: view.ownerLook ?? pack.youLook, pose: "still", x: ux + 1, y: uy - 0.5, zb: 0, kx: ux + 1, ky: uy - 0.55, bias: 0.5, foot: figureFoot(ux + 1, uy - 0.5), low: 0, high: FIGURE_HEIGHT });
@@ -417,7 +418,7 @@ export const drawOrder = (layout: Layout, objects: SceneObject[]): SceneObject[]
 
 export const stackStands = (view: FloorView): boolean => view.usage.shown.kind !== "unknown";
 
-export const sceneSignature = (view: FloorView): string => JSON.stringify([stackStands(view), view.ownerLook ?? null, view.desks.map((desk) => [desk.personaId, desk.state.kind, desk.room, desk.at, desk.look, desk.title, desk.props])]);
+export const sceneSignature = (view: FloorView): string => JSON.stringify([stackStands(view), view.ownerLook ?? null, view.desks.map((desk) => [desk.personaId, desk.state.kind, desk.room, desk.at, desk.look, desk.title, desk.props, desk.folder])]);
 
 export function ringOf(pack: Pack, kind: StateKind, theme: Theme): string {
   return pack.art.tones[pack.art.states[kind].tone][theme];

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { charVox, LOOK, type Look, type Pose } from "./voxel.js";
 
-const poses: Pose[] = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1"];
+const poses: Pose[] = ["work0", "work1", "wave0", "wave1", "still", "sleep", "done0", "done1", "freeze", "walk0", "walk1", "carry0", "carry1"];
 const base: Look = { skin: "#f6d6bd", hair: "#3a2a22", style: "part", shirt: "#6fbbe3", under: "#cde4f1", accent: "#f6ae8c", frame: "#cde4f1", acc: [] };
 const withPiece = (id: string): Look => ({ ...base, acc: [id] });
 const flat = (look: Look, pose: Pose) => JSON.stringify(charVox(look, pose, 0).vox);

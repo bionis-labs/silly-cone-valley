@@ -146,3 +146,60 @@ test("the track jacket has no marker colour left while walking and the cuffs are
     assert.equal(hands.length, 4);
   }
 });
+
+const FOLDER = ["#e3c48a", "#f4f1ea"];
+const carries = [
+  ["carry0", "walk0", 0],
+  ["carry1", "walk1", 1],
+] as const;
+const inFolder = ({ x, y, z }: { x: number; y: number; z: number }) => y === 5 && x >= 2 && x <= 5 && z >= 4 && z <= 6;
+const joined = (all: { x: number; y: number; z: number }[]): boolean => {
+  const key = ({ x, y, z }: { x: number; y: number; z: number }) => `${x},${y},${z}`;
+  const left = new Set(all.map(key));
+  const open = all.slice(0, 1);
+  left.delete(key(all[0]));
+  while (open.length > 0) {
+    const { x, y, z } = open.pop()!;
+    for (const next of [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]]) {
+      const [a, b, c] = next;
+      if (left.delete(key({ x: a, y: b, z: c }))) open.push({ x: a, y: b, z: c });
+    }
+  }
+  return left.size === 0;
+};
+
+test("carrying, every outfit, bottom and hair style holds a 4 by 1 by 3 folder in front, with both arms unbroken up to the hands, on the legs of the walk", () => {
+  for (const [outfit] of LOOK.outfits)
+    for (const [bottom] of LOOK.bottoms)
+      for (const [style] of LOOK.styles)
+        for (const acc of [[], everything]) {
+          const look: Look = { ...plain, outfit, bottom, style, accent: "#b8323a", under: "#eef1f8", frame: "#6fbbe3", acc };
+          for (const [pose, walk, frame] of carries) {
+            const model = charVox(look, pose, frame);
+            const who = `${outfit} ${bottom} ${style} ${acc.length} ${pose}`;
+            assert.deepEqual([model.wd, model.dd, model.hd], [8, 7, 19], who);
+            assert.ok(model.vox.flat(2).every((voxel) => voxel === null || /^#[0-9a-f]{6}$/.test(voxel)), who);
+            const folder = cells(model).filter(inFolder);
+            assert.ok(folder.length === 12 && folder.every(({ colour }) => FOLDER.includes(colour)), `${who} has no whole folder`);
+            const walking = charVox(look, walk, frame);
+            assert.deepEqual(changedCells(walking, model).filter((cell) => !inFolder(cell) && cell.x !== 0 && cell.x !== 7 && !(cell.y === 5 && cell.z === 5)), [], `${who} changed something besides the arms and the folder`);
+          }
+        }
+});
+
+test("the hands are on the folder and each arm runs from the shoulder to its hand without a gap", () => {
+  for (const [outfit] of LOOK.outfits)
+    for (const [pose, , frame] of carries) {
+      const model = charVox({ ...plain, outfit }, pose, frame);
+      for (const [hand, arm] of [[1, 0], [6, 7]]) {
+        assert.equal(model.vox[5][5][hand], plain.skin, `${outfit} ${pose}`);
+        const limb = cells(model).filter(({ x, y, z }) => z >= 5 && z <= 8 && y >= 2 && (x === arm || (x === hand && y === 5 && z === 5)));
+        assert.ok(limb.some((cell) => cell.z === 8) && limb.some((cell) => cell.x === hand) && joined(limb), `${outfit} ${pose} arm ${arm}`);
+      }
+    }
+});
+
+test("a watch is on the wrist of the arm that carries", () => {
+  const model = charVox({ ...plain, acc: ["watch"] }, "carry0", 0);
+  assert.deepEqual(watchOf(model).map(({ y, z }) => [y, z]), [[4, 5]]);
+});

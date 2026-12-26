@@ -16,6 +16,7 @@ import { advance, deskOfPlace, emptyWalk, HIDDEN_SNAP, isWalking, MAX_FRAME, pla
 import { admit, crowdOf, entranceOf, exitTarget, reap, type Crowd } from "../floorcast.ts";
 import { conditionsDueIn, conditionsKey, conditionsOf } from "../floorweather.ts";
 import { skyDueIn, skyOf } from "../floorsky.ts";
+import { carrierOf, carrying, errandOf, HAND_DELAY, HAND_PAUSE, inWarRoom, roomIn, stepErrands, type Errand, type HandMark } from "../floorhandover.ts";
 import { DRILL_TEXT, drillEnd, drillTargets, startDrill, type Drill } from "../floordrill.ts";
 import { reactionFrame, reactionOf, pushWaiting, type Reaction } from "../floorreact.ts";
 import { dueOf, fidgetText, frameOf, ownerKey, STILL, stepFidget, turningAt, withFidget, type Fidget, type OwnerFrame } from "../floorowner.ts";
@@ -291,7 +292,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
 
   function refusalFor(id: string, spot: LeisureSpot): Refusal | null {
     const desk = view?.desks.find((candidate) => candidate.personaId === id);
-    if (desk === undefined || desk.state.kind !== "idle" || desk.atWarRoom || drill?.ids.includes(id) === true) return "busy";
+    if (desk === undefined || desk.state.kind !== "idle" || desk.atWarRoom || drill?.ids.includes(id) === true || onTrip(id)) return "busy";
     if (takenBy(spot, id)) return "taken";
     return game !== null && spot.circle !== undefined && !game.ring.includes(id) ? "closed" : null;
   }
@@ -354,6 +355,12 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   let reaction: Reaction | null = null;
   let drill: Drill | null = null;
   let cancelDrill: (() => void) | null = null;
+  let seenHands: ReadonlySet<string> | null = null;
+  let pendingHands: HandMark[] = [];
+  let errands: readonly Errand[] = [];
+  const homing = new Set<string>();
+  let cancelHand: (() => void) | null = null;
+  let handAt: number | null = null;
   let wakeAt: number | null = null;
   let cancelSky: (() => void) | null = null;
   let skyAt: number | null = null;
@@ -784,7 +791,16 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return out;
   }
 
-  const shownAt = (at: number): ReadonlyMap<string, Walking> => (restSig === "" ? walkMap : new Map([...walkMap, ...restsAt(at)]));
+  function standersNow(): Map<string, Walking> {
+    const out = new Map<string, Walking>();
+    for (const { carrier } of errands) {
+      const figure = walkState.figures.get(carrier);
+      if (figure !== undefined && figure.walk === null && !figure.goal.seated) out.set(carrier, { pos: figure.pos, facing: figure.facing, heading: figure.heading, pose: "still", from: figure.pos, progress: 1 });
+    }
+    return out;
+  }
+
+  const shownAt = (at: number): ReadonlyMap<string, Walking> => carrying(new Map([...standersNow(), ...walkMap, ...(restSig === "" ? [] : restsAt(at))]), errands);
 
   const fxShow = (): Show => (visible && env.visible() && moving() ? showAt(held, env.wall()) : nothing);
 
@@ -803,7 +819,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function keyOf(layout: Layout, theme: Theme, dpr: number): string {
-    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick) : -1, walkMap.size === 0 ? 0 : walkRev, moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos])), ringed]);
+    return JSON.stringify([view === null ? "" : sceneSignature(view), theme, env.tint().key, layout.w, layout.h, dpr, layout.cam, view !== null && moving() ? frameKey(view, pack, tick) : -1, walkMap.size === 0 ? 0 : walkRev, errands.map(({ carrier, arrived }) => [carrier, arrived === null]), moving() ? restKey(tick) : "", game === null ? "" : ballKey(), view === null ? "" : [view.wall, view.usage, view.waiting, skyOf(env.wall()).key, conditionsKey(conditionsOf(view.outside ?? null, env.wall(), moving()))], showKey(fxShow()), moving() ? ownerKey(ownerNow()) : "", petRun.key(), carriedNow().map((entry) => (entry.hidden ? entry.personaId : [entry.personaId, entry.pos])), ringed]);
   }
 
   function shownNow(): Layout | null {
@@ -1060,6 +1076,84 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     hooks.noticed();
   }
 
+  const onTrip = (id: string): boolean => homing.has(id) || errands.some((errand) => errand.carrier === id);
+
+  const tripping = (): string[] => [...errands.map((errand) => errand.carrier), ...homing];
+
+  function admitHands(next: FloorView) {
+    const { seen, fresh } = admitEffects(seenHands, next.hands, visible && env.visible() && moving());
+    seenHands = seen;
+    pendingHands = [...pendingHands, ...fresh.filter((mark) => !onTrip(carrierOf(mark, next) ?? ""))];
+  }
+
+  function handWake() {
+    const waits = [
+      ...pendingHands.map((mark) => mark.at + HAND_DELAY * 1000 - env.wall()).filter((ms) => ms > 0),
+      ...errands.flatMap((errand) => (errand.arrived === null ? [] : [(errand.arrived + HAND_PAUSE) * 1000 - env.clock()])),
+    ];
+    const due = waits.length === 0 ? null : env.wall() + Math.min(...waits);
+    if (due !== null && handAt !== null && Math.abs(due - handAt) < 1) return;
+    cancelHand?.();
+    handAt = due;
+    cancelHand =
+      due === null
+        ? null
+        : env.later(Math.max(WAKE_MIN_MS, due - env.wall()), () => {
+            cancelHand = null;
+            handAt = null;
+            if (!stopped && !broken) update();
+          });
+  }
+
+  function dropHands() {
+    pendingHands = [];
+    errands = [];
+    homing.clear();
+    handWake();
+  }
+
+  function endTrips(): boolean {
+    const there = new Set(errands.filter((errand) => reached(walkState, errand.carrier, errand.target)).map((errand) => errand.carrier));
+    const before = errands;
+    errands = stepErrands(errands, there, env.clock() / 1000);
+    const left = before.filter((errand) => !errands.some((other) => other.id === errand.id));
+    for (const errand of left) homing.add(errand.carrier);
+    let home = false;
+    for (const id of homing) {
+      const seat = homes.get(id);
+      if (seat !== undefined && !reached(walkState, id, seat)) continue;
+      homing.delete(id);
+      home = true;
+    }
+    return home || left.length > 0;
+  }
+
+  function stepHand(open: boolean) {
+    if (!open || view === null) {
+      putHome(tripping());
+      return dropHands();
+    }
+    const current = view;
+    const held = new Set([...carriedList.map((entry) => entry.personaId), ...cursor.falling().keys()]);
+    const pulledAway = (id: string): boolean => held.has(id) || current.desks.some((desk) => desk.personaId === id && inWarRoom(desk));
+    endTrips();
+    errands = errands.filter((errand) => !pulledAway(errand.carrier));
+    for (const id of homing) if (pulledAway(id)) homing.delete(id);
+    const now = env.wall();
+    const due = pendingHands.filter((mark) => now >= mark.at + HAND_DELAY * 1000);
+    pendingHands = pendingHands.filter((mark) => !due.includes(mark));
+    for (const mark of due) {
+      const errand = errandOf(mark, current, held, roomIn(finderNow()));
+      if (errand === null || onTrip(errand.carrier)) continue;
+      if (errands.some((other) => other.target.place.join() === errand.target.place.join())) pendingHands.push(mark);
+      else {
+        errands = [...errands, errand];
+        setLife(release(life, [errand.carrier]));
+      }
+    }
+    handWake();
+  }
+
   function beginDrill(calmIds: readonly string[]): boolean {
     const now = env.clock() / 1000;
     const started = startDrill(drill, now, calmIds);
@@ -1125,6 +1219,11 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       if (desk !== undefined) wanted.set(id, trip !== undefined && !trip.there ? goingText(trip.spot) : drill?.ids.includes(id) ? DRILL_TEXT : walkText(pack, desk));
     }
     for (const [id, { spot, there }] of trips) if (there && known(id) !== undefined) wanted.set(id, spot.circle === undefined ? breakText(spot) : circleText(id));
+    for (const id of homing) {
+      const desk = known(id);
+      if (desk !== undefined) wanted.set(id, walkText(pack, desk));
+    }
+    for (const { carrier, to } of errands) wanted.set(carrier, `Taking a folder to ${known(to)?.name ?? to}`);
     return wanted;
   }
 
@@ -1150,6 +1249,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     const resting = [...trips].flatMap(([id, trip]) => (trip.there ? [`${id}:${trip.spot.id}`] : [])).join();
     if (was || walkMap.size > 0 || resting !== restSig) walkRev += 1;
     restSig = resting;
+    if (endTrips()) queueUpdate();
+    handWake();
     refreshWording();
     syncGame();
   }
@@ -1214,12 +1315,14 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       ...homes,
       ...[...trips].flatMap(([id, trip]) => (homes.has(id) ? [[id, spotTarget(trip.spot)] as const] : [])),
       ...[...drillTargets(drill, env.clock() / 1000, entrance)].filter(([id]) => homes.has(id)),
+      ...[...homing].flatMap((id) => (homes.has(id) ? [[id, homes.get(id)!] as const] : [])),
+      ...errands.flatMap(({ carrier, target }) => (homes.has(carrier) ? [[carrier, target] as const] : [])),
       ...[...ghosts.keys()].map((id) => [id, exit] as const),
     ]);
 
   const peopleNow = (current: FloorView): Person[] => {
     const held = new Set(carriedList.map((entry) => entry.personaId));
-    const out = new Set(drill?.ids ?? []);
+    const out = new Set([...(drill?.ids ?? []), ...tripping()]);
     return current.desks.flatMap((desk) => (desk.at === null || held.has(desk.personaId) ? [] : [{ id: desk.personaId, idle: desk.state.kind === "idle" && !desk.atWarRoom && !out.has(desk.personaId) }]));
   };
 
@@ -1227,7 +1330,20 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     setLife(env.wander === null || view === null ? calm : stepLife(life, env.clock() / 1000, peopleNow(view), pack.leisure, env.wander, game !== null, isFriday(env.wall())));
   }
 
+  function putHome(ids: readonly string[]) {
+    if (ids.length === 0) return;
+    const figures = new Map(walkState.figures);
+    for (const id of ids) {
+      const home = homes.get(id);
+      if (home !== undefined) figures.set(id, placed(home));
+    }
+    walkState = { ...walkState, figures };
+    walkMap = walkingOf(walkState);
+    walkRev += 1;
+  }
+
   function calmDown() {
+    dropHands();
     drill = null;
     cancelDrill?.();
     cancelDrill = null;
@@ -1266,6 +1382,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     if (!moving()) return calmDown();
     admitCrowd(open);
     if (open) stepIdle();
+    stepHand(open);
     syncGame();
     targets = compose();
     if (planQueued) return;
@@ -1425,8 +1542,13 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
     return id === null ? null : (view?.desks.find((desk) => desk.personaId === id)?.at ?? null);
   }
 
+  function whereIs(id: string | null): [number, number] | null {
+    const figure = id === null ? undefined : shownAt(0).get(id);
+    return figure === undefined ? seatOf(id) : deskOfPlace(figure.pos);
+  }
+
   function keepSelectionInView(next: Camera): Camera {
-    const at = seatOf(focusedId() ?? selected);
+    const at = whereIs(focusedId() ?? selected);
     const { width, height } = env.measure(element);
     if (at === null || next.k <= ZOOMED || width <= 0 || height <= 0) return next;
     return revealCamera(plan, layoutOf(plan, width, height, next), at);
@@ -1437,7 +1559,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
   }
 
   function deskZoom(id: string) {
-    const at = seatOf(id);
+    const at = whereIs(id);
     if (at === null) return;
     moveCamera(clampCamera(plan, { ...camera, x: at[0] + 1, y: at[1], k: DESK_ZOOM }));
   }
@@ -1808,6 +1930,7 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       for (const desk of next.desks) looks.set(desk.personaId, desk.look);
       view = next;
       admitMarks(next);
+      admitHands(next);
       dragging.viewChanged(next);
       if (selectionOf(next, selected) === null && selected !== null) choose(null);
       startGlows(arrivals);
@@ -1887,6 +2010,8 @@ export function createStage(pack: Pack, env: StageEnv, hooks: StageHooks, action
       cancelDrill = null;
       cancelHint?.();
       cancelHint = null;
+      cancelHand?.();
+      cancelHand = null;
       petRun.stop();
       clearGlows();
       stopWatching();
