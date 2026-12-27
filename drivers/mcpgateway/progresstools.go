@@ -12,7 +12,7 @@ const (
 	taskProgressSchema = `{"type":"object","properties":{"items":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{` +
 		`"text":{"type":"string","minLength":1,"maxLength":120},"state":{"type":"string","enum":["pending","doing","done","blocked"]}},"required":["text","state"]}}},"required":["items"]}`
 	taskProgressDescription = "Keep your checklist for this work, which the owner sees: one to 20 items, each a line of at most 120 characters and a state, pending, doing, done or blocked. " +
-		"Each call replaces the whole list, so send every item each time. Keep one item doing while you work on it."
+		"Each call replaces the whole list, so send every item each time. Keep one item doing while you work on it. Handing the work in marks every item that is not blocked as done, so take out what you skipped before you hand in."
 )
 
 type ProgressKeeper interface {

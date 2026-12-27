@@ -1,3 +1,4 @@
+import type { Task } from "./api.ts";
 import type { LinePart } from "./floormodel.ts";
 import { visible } from "./format.ts";
 import type { PixelIcon } from "./pixelart.ts";
@@ -45,6 +46,17 @@ export function currentList(facts: ProgressFacts, personaId: string, runIds: Rea
 }
 
 export const settled = (list: Progress): Progress => ({ ...list, items: list.items.map((item) => (item.state === "doing" ? { ...item, state: "done" } : item)) });
+
+export const closed = (list: Progress): Progress => ({ ...list, items: list.items.map((item) => (item.state === "blocked" ? item : { ...item, state: "done" })) });
+
+const handedIn: ReadonlySet<string> = new Set(["verifying", "changes_requested", "verified", "done"]);
+
+export function progressOfTask(task: Pick<Task, "state" | "attempts" | "run_id" | "progress">): Progress | null {
+  const list = parseProgress(task.progress);
+  if (list === null) return null;
+  if (handedIn.has(task.state)) return closed(list);
+  return task.state === "active" && task.attempts > 1 && task.run_id !== list.runId ? null : list;
+}
 
 const fresh = (list: Progress, now: number): boolean => now - timeOf(list) < PROGRESS_MS;
 

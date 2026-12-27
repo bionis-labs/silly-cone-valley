@@ -13,7 +13,7 @@ import { Feed } from "./feed.ts";
 import { Barcode } from "./runbarcode.ts";
 import { visible } from "./format.ts";
 import { applyGoalEvent, firstLine, goalIdOf, goalsNeedingYou, tasksNeedingYou, type Need } from "./goalmodel.ts";
-import { currentList, parseProgress, type Progress, type ProgressFacts } from "./progressmodel.ts";
+import { currentList, parseProgress, progressOfTask, type Progress, type ProgressFacts } from "./progressmodel.ts";
 import { isLive, roomsNeedingYou } from "./roommodel.ts";
 import { Latest } from "./snapshot.ts";
 import { onceKey, type AttemptKey } from "./idempotency.ts";
@@ -302,7 +302,7 @@ export class Store {
     }
     const tasks = new Map<string, Progress>();
     for (const task of this.tasks) {
-      const list = parseProgress(task.progress);
+      const list = progressOfTask(task);
       if (list !== null) tasks.set(task.id, list);
     }
     return { lists: [...conversations.values(), ...tasks.values()], conversations, tasks };

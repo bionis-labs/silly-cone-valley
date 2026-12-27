@@ -2,11 +2,11 @@ import { approveTask, fetchTaskPullRequests, isGone, setTaskReview, setTaskConsu
 import { legalMoves, startChoices, workTypeFact } from "../board.ts";
 import { defaultDeliveryTarget, hasStepsLeft, stageOfLandings, type DeliveryStage } from "../deliverymodel.ts";
 import { announce, bdi, chip, h, type Child, keepFocus, persistentAlert, swapChildren } from "../dom.ts";
-import { decodeEvents } from "../events.ts";
+import { decodeEvents, type AnyEvent } from "../events.ts";
 import { attentionLabel, dateTime, lines, tabTitle, taskStateLabel, timeOfDay } from "../format.ts";
 import { goalTitle, goalTaskStateLabel, sentence, taskButton, splitReceipts } from "../goalmodel.ts";
 import { placeLine, planPlaceOf, type TaskLink } from "../taskplanmodel.ts";
-import { countText, parseProgress } from "../progressmodel.ts";
+import { closed, countText, parseProgress } from "../progressmodel.ts";
 import { factsOfRole } from "../profilemodel.ts";
 import { holdOf, partiesLine, roomsOfTask, roomStateLabel, roomStateTone } from "../roommodel.ts";
 import { hrefOf } from "../router.ts";
@@ -20,7 +20,7 @@ import { taskViewKey } from "../viewkeys.ts";
 import { defaultDiffMode, type DiffMode } from "../redlinemodel.ts";
 import { diffPanel } from "./diffpanel.ts";
 import { commentList, createLineComments } from "./linecomments.ts";
-import { progressItems, setAtText } from "./progress.ts";
+import { handedInText, progressItems, setAtText } from "./progress.ts";
 import { guardNotesBlock, reviewBody, reviewSection } from "./review.ts";
 import { checksList, needsReading } from "./checks.ts";
 import { choiceNote, reviewSelect } from "./reviewpick.ts";
@@ -62,14 +62,18 @@ function checksPanel(title: string, label: string, receipts: Receipt[], empty: s
   return h("section", { class: "panel", "aria-label": label }, sectionHead(title).head, fold(`checks:${label}`, summary, running || needsReading(receipts), list));
 }
 
-function progressPanel(task: Task): HTMLElement | null {
-  const list = parseProgress(task.progress);
-  if (list === null) return null;
+function progressPanel(task: Task, events: AnyEvent[]): HTMLElement | null {
+  const kept = parseProgress(task.progress);
+  if (kept === null) return null;
+  const handedIn = events.findLast((event) => event.type === "task.submitted" && event.data.run_id === kept.runId);
+  const attempt = events.flatMap((event) => (event.type === "task.started" && event.data.run_id === kept.runId ? [event.data.attempt] : [])).at(-1);
+  const list = handedIn === undefined ? kept : closed(kept);
+  const when = handedIn === undefined ? setAtText(list) : handedInText(handedIn.at, attempt !== undefined && attempt < task.attempts ? attempt : null);
   return h(
     "section",
     { class: "panel", "aria-labelledby": "task-progress-title" },
     sectionHead("Progress", { id: "task-progress-title" }).head,
-    h("p", { class: "row-meta" }, `${countText(list)}. ${setAtText(list)}`),
+    h("p", { class: "row-meta" }, `${countText(list)}. ${when}`),
     progressItems(list),
   );
 }
@@ -637,7 +641,8 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
     const goal = store.goalById(task.goal_id);
     const chips: HTMLElement[] = [chip(inGoal ? goalTaskStateLabel(task) : taskStateLabel(task.state), task.state === "verified" && !inGoal ? "signal" : task.state === "done" ? "ok" : "idle")];
     if (task.attention && task.attention !== "approve") chips.push(chip(attentionLabel(task.attention), "interrupted"));
-    const run = taskRunOf({ task, receipts: page.receipts, events: decodeEvents(page.events), review });
+    const events = decodeEvents(page.events);
+    const run = taskRunOf({ task, receipts: page.receipts, events, review });
     const card = run === null ? null : cardOf([run], store.rootsOf(task.project_id).length);
     if (task.attempts > 0 && card === null) chips.push(chip(`Attempt ${task.attempts}`, "idle"));
     barcode.paint(task.attempts > 0 ? task.run_id : "");
@@ -668,7 +673,7 @@ export function mountTask(host: HTMLElement, store: Store, id: string): () => vo
         contractPanel(task),
         pushPanel(task, split.own, card !== null),
         card === null ? barcode.node : runSummaryCard(store, card, "How it went", "task-summary-title", barcode.node),
-        progressPanel(task),
+        progressPanel(task, events),
         task.commit
           ? diffPanel({
               review,

@@ -79,6 +79,35 @@ test("the task page has a Progress section with the count, when it was set and e
   stopBare();
 });
 
+test("a list handed in with open steps reads as done on the task page, and a later attempt says which one it is from", async () => {
+  const submitted = { seq: 9, type: "task.submitted", v: 1, at, data: { task_id: "task-1", run_id: "r1", commit: "c", tree: "t", checklist: [] } };
+  const started = (run_id: string, attempt: number, seq: number) => ({ seq, type: "task.started", v: 1, at, data: { task_id: "task-1", run_id, persona_id: "dinesh", attempt } });
+  const read = async (over: Partial<Task>, events: object[]) => {
+    const body: TaskPage = { task: blankTask("task-1", { persona_id: "dinesh", progress: kept("r1", [...cache, { text: "Ask for a key", state: "blocked" }]), ...over }), receipts: [], events, next_after: 0, more: false };
+    page.reset({ "/api/v1/snapshot/task/task-1": () => ({ status: 200, body }) });
+    const host = new TestElement("section", page.fake);
+    const stop = mountTask(host as unknown as HTMLElement, storeOf([{ id: "dinesh", name: "Dinesh", role: "builder" }]), "task-1");
+    await page.settle();
+    const section = host.find("section").find((node) => node.getAttribute("aria-labelledby") === "task-progress-title")!;
+    stop();
+    return { meta: section.find("p")[0].textContent, items: itemsOf(section) };
+  };
+  const closed = ["Done, Read the store", "Done, Write the cache tests", "Done, Wire it", "Blocked, Ask for a key"];
+
+  const merged = await read({ state: "done", attempts: 1 }, [started("r1", 1, 8), submitted]);
+  assert.match(merged.meta, /^3 of 4 done, 1 blocked\. Handed in at [^,]+(, [^,]+)*\.$/);
+  assert.doesNotMatch(merged.meta, /attempt/);
+  assert.deepEqual(merged.items, closed);
+
+  const again = await read({ state: "active", attempts: 2, run_id: "r2" }, [started("r1", 1, 8), submitted, started("r2", 2, 10)]);
+  assert.match(again.meta, /^3 of 4 done, 1 blocked\. Handed in at .+, attempt 1\.$/);
+  assert.deepEqual(again.items, closed);
+
+  const cancelled = await read({ state: "cancelled", attempts: 1 }, [started("r1", 1, 8)]);
+  assert.match(cancelled.meta, /^1 of 4 done, 1 blocked\. Set at .+\.$/);
+  assert.deepEqual(cancelled.items.slice(1, 3), ["Doing, Write the cache tests", "To do, Wire it"]);
+});
+
 test("the persona page has one line that opens into the list, keeps itself open across updates and says nothing aloud", async () => {
   page.reset({
     "/api/v1/snapshot/thread/": () => ({ status: 200, body: thread("dinesh", "builder") }),

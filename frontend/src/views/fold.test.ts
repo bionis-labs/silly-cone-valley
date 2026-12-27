@@ -14,4 +14,5 @@ test("a pill is joined to its own card and stands clear of the decision before i
 
 test("Show all and Show less stand in the middle under the text", () => {
   assert.match(rule(".long-text > button"), /display: block; margin: 0\.5rem auto 0;/);
+  assert.match(rule(":is(.goal, .task) .long-text > p"), /max-width: none;/, "the text is as wide as its panel, so the middle of one is the middle of the other");
 });

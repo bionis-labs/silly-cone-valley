@@ -5,6 +5,10 @@ import { countText, progressIcons, stateWordOf, summaryParts, type Progress } fr
 
 export const setAtText = (list: Progress): string => `Set at ${clockTime(list.at)}.`;
 
+export function handedInText(at: string, attempt: number | null): string {
+  return `Handed in at ${clockTime(at)}${attempt === null ? "" : `, attempt ${attempt}`}.`;
+}
+
 export function progressItems(list: Progress): HTMLUListElement {
   return h(
     "ul",

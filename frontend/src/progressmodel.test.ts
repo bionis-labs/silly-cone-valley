@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { countText, currentList, doingNow, parseProgress, progressDue, PROGRESS_MS, summaryParts, summaryText, type Progress } from "./progressmodel.ts";
+import { countText, currentList, doingNow, parseProgress, progressDue, progressOfTask, PROGRESS_MS, summaryParts, summaryText, type Progress } from "./progressmodel.ts";
 
 const t0 = Date.parse("2026-12-08T12:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -66,4 +66,17 @@ test("the Floor is woken when the next fresh doing item gets old, and not for li
   assert.equal(progressDue([second, first, idle], t0 + 6000), t0 + PROGRESS_MS);
   assert.equal(progressDue([first], t0 + PROGRESS_MS), null);
   assert.equal(progressDue([idle], t0), null);
+});
+
+test("handing a task in closes its list, blocked items stay blocked, and a new attempt starts without the old one", () => {
+  const progress = { run_id: "r1", at: iso(t0), items: [{ text: "Build it", state: "done" }, { text: "Test it", state: "doing" }, { text: "Hand it in", state: "pending" }, { text: "Ask for a key", state: "blocked" }] };
+  const states = (state: string, attempts: number, run_id: string) => progressOfTask({ state, attempts, run_id, progress })?.items.map((item) => item.state) ?? null;
+  const asKept = ["done", "doing", "pending", "blocked"];
+  const closed = ["done", "done", "done", "blocked"];
+  for (const state of ["verifying", "changes_requested", "verified", "done"]) assert.deepEqual(states(state, 1, ""), closed, state);
+  assert.deepEqual(states("active", 1, "r1"), asKept);
+  assert.deepEqual(states("active", 1, "r2"), asKept, "a run that carries on after a stop keeps the list");
+  assert.deepEqual(states("active", 2, "r2"), null, "the list of the attempt before is not what they do now");
+  assert.deepEqual(states("active", 2, "r1"), asKept);
+  assert.deepEqual(states("frozen", 1, ""), asKept, "work that was never handed in is not called done");
 });
