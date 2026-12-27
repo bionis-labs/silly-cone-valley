@@ -7,16 +7,13 @@ import (
 	"fmt"
 	"net/url"
 	"sync"
-	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 )
 
 const (
 	busyTimeoutMillis = 5000
 	readerConnections = 4
-	closeWait         = 5 * time.Second
-	closePoll         = 5 * time.Millisecond
 )
 
 type Store struct {
@@ -48,17 +45,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 func (s *Store) Close() error {
 	s.subs.closeAll()
-	return errors.Join(closePool(s.writer), closePool(s.readers))
-}
-
-func closePool(pool *sql.DB) error {
-	err := pool.Close()
-	for deadline := time.Now().Add(closeWait); pool.Stats().OpenConnections > 0; time.Sleep(closePoll) {
-		if time.Now().After(deadline) {
-			return errors.Join(err, fmt.Errorf("sqlite: a query is still running %s after the close", closeWait))
-		}
-	}
-	return err
+	return errors.Join(s.writer.Close(), s.readers.Close())
 }
 
 func openPool(path, txLock string, readOnly bool) (*sql.DB, error) {
@@ -73,9 +60,9 @@ func openPool(path, txLock string, readOnly bool) (*sql.DB, error) {
 		query.Add("_pragma", "journal_mode(WAL)")
 	}
 	dsn := (&url.URL{Scheme: "file", Opaque: url.PathEscape(path), RawQuery: query.Encode()}).String()
-	db, err := sql.Open("sqlite", dsn)
+	connector, err := sqlite.NewConnector(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: open %q: %w", path, err)
 	}
-	return db, nil
+	return sql.OpenDB(&poolConnector{Connector: connector}), nil
 }
