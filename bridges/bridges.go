@@ -434,7 +434,7 @@ func (w *wiring) builders() error {
 	lists := folderlist.New(cfg.FolderListsDir())
 	source := workSource{git: b.Git, lists: lists}
 	builderRuns := workRuns{runs: b.Run, Toolbox: b.Toolbox, model: cfg.Models.Builder, window: cfg.Windows.Builder, researchMemory: cfg.ResearchMemory}
-	b.Work = work.New(w.store, source, builderRuns, b.Environment).WithSettings(work.Settings{Logger: w.logger}).AfterSubmit(b.Verify.Queue).WithWeb(webfetch.New(w.o.web))
+	b.Work = work.New(w.store, source, builderRuns, b.Environment).WithSettings(work.Settings{Logger: w.logger}).AfterSubmit(b.Verify.Queue).WithWeb(webfetch.New(w.o.web)).WithGoals(b.Integrate)
 	w.gates.WithFacts(b.Work)
 	limits, err := diaglog.New(filepath.Join(cfg.LogsDir(), "limits.jsonl"), maxLimitRecords)
 	if err != nil {

@@ -97,7 +97,7 @@ func walkAGoalOverTwoRepositories(t *testing.T, whileOpen bool, second func(w *t
 	eventually.Until(t, func() bool {
 		_, err := os.Stat(filepath.Join(barrier, "resolve"))
 		return err == nil
-	}, 4*time.Minute, 100*time.Millisecond, "the task over both roots is sent back by a conflict in one of them")
+	}, 4*time.Minute, 100*time.Millisecond, "the task over both roots is told at its hand-in that one of them conflicts")
 	ids := map[string]string{}
 	for _, tk := range a.goalPage(submitted.ID).Goal.Tasks {
 		ids[tk.Key] = tk.TaskID
@@ -105,20 +105,9 @@ func walkAGoalOverTwoRepositories(t *testing.T, whileOpen bool, second func(w *t
 	tl := w.timelineOf(t, submitted.ID, ids)
 
 	t.Run("a conflict in one root moves neither goal branch", func(t *testing.T) {
-		failures := tl.mergeFailures()
-		require.Len(t, failures, 1)
-		failed := failures[0].ev.(domain.TaskMergeFailed)
-		require.Equal(t, "both", tl.keys[failed.TaskID])
-		require.Equal(t, domain.RootID("web"), failed.Root)
-		require.Equal(t, []string{"shared.txt"}, failed.Conflicts)
-		require.Contains(t, failed.Report, "of the root web")
-		require.Zero(t, tl.mergedSeq("both"))
-		first := tl.submissions("both")[0].ev.(domain.TaskSubmitted)
-		sourceCommit := deliveredOn(first, "source")
-		require.NotEmpty(t, sourceCommit, "the task changed the root source")
-		require.NotEmpty(t, deliveredOn(first, "web"))
-		require.Equal(t, sourceBase, shell(t, w.source, "git", "rev-parse", goalBranch), "the root that merged cleanly kept its goal branch at its old commit")
-		require.False(t, isAncestor(t, w.source, sourceCommit, goalBranch))
+		require.Empty(t, tl.submissions("both"), "nothing was handed in")
+		require.Empty(t, tl.mergeFailures())
+		require.Equal(t, sourceBase, shell(t, w.source, "git", "rev-parse", goalBranch), "the root with no conflict kept its goal branch at its old commit")
 		require.Equal(t, "web/shared.txt from "+ids["page"], shell(t, web, "git", "show", goalBranch+":shared.txt"), "the conflicting root's goal branch holds only the task merged first")
 	})
 
@@ -138,6 +127,12 @@ func walkAGoalOverTwoRepositories(t *testing.T, whileOpen bool, second func(w *t
 	writeFile(t, barrier, "go", "")
 	ready := a.awaitGoal(submitted.ID, "ready_to_ship")
 	require.Equal(t, 2, ready.Goal.Merged)
+	settled := w.timelineOf(t, submitted.ID, ids)
+	require.Len(t, settled.started("both"), 1, "the conflict was settled in the run that met it")
+	require.Empty(t, settled.mergeFailures())
+	handedIn := settled.submissions("both")
+	require.Len(t, handedIn, 1)
+	require.True(t, isAncestor(t, w.source, deliveredOn(handedIn[0].ev.(domain.TaskSubmitted), "source"), goalBranch))
 	require.Equal(t, "both sides kept", shell(t, web, "git", "show", goalBranch+":shared.txt"))
 	require.Equal(t, "source/both.txt from "+ids["both"], shell(t, w.source, "git", "show", goalBranch+":both.txt"), "the clean root merged once the other root did")
 	receipts, err := w.store.Receipts(t.Context(), domain.TaskID(ids["both"]))

@@ -323,7 +323,7 @@ func TestBuildGoalPrompt_AGoalTaskWithOtherTasksAndADecisionHasAPinnedPrompt(t *
 
 	got := work.BuildGoalPrompt(task, project, nil, nil, siblings, sharedHelper)
 
-	require.Equal(t, "4688f7cd80b306a3bee02f427c4e222bd4fe8f4d26a3b10c71409abdf56c8ca9", fmt.Sprintf("%x", sha256.Sum256([]byte(got))), got)
+	require.Equal(t, "2591bd00b2a9e97afb482957dd2af258c0816616b70fc2364e62001eb5f5a902", fmt.Sprintf("%x", sha256.Sum256([]byte(got))), got)
 }
 
 func (w *threeTasks) retire(t *testing.T, id, how string) {

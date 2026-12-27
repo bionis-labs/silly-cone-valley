@@ -17,7 +17,7 @@ folder and prints the address. Ctrl-C stops the engine and removes everything.
                as SCV_DEMO_SCENARIO=kinds. With --real it only changes the
                goal sentence the script suggests.
   --rooms      run the war rooms demo: goals whose brief starts with a marker
-               ([pingpong], [pingpong] [deadlock], [block], [conflict]) make
+               ([pingpong], [pingpong] [deadlock], [block]) make
                the fake CLI's personas dispute, and an owner room you open by
                hand. Same as SCV_DEMO_SCENARIO=warroom. With --real the triggers
                cannot be forced, so only the owner room is shown: open it by
@@ -247,7 +247,7 @@ if [ "$scenario" = kinds ]; then
 fi
 if [ "$scenario" = warroom ] && [ "$real" = 0 ]; then
   goal_text="[pingpong] Add the alpha module"
-  fake_plan='The fake host plans one task for any sentence, or two for one that starts with [block] or [conflict], and copies the markers into the task titles. [pingpong]: the reviewer asks for changes twice, a war room opens and decides. [pingpong] [deadlock]: the second party objects and the room comes to you. [block] or [conflict]: the builders of two tasks dispute.'
+  fake_plan='The fake host plans one task for any sentence, or two for one that starts with [block], and copies the markers into the task titles. [pingpong]: the reviewer asks for changes twice, a war room opens and decides. [pingpong] [deadlock]: the second party objects and the room comes to you. [block]: the builders of two tasks dispute.'
 fi
 if [ "$team" = host ]; then
   cat <<EOF

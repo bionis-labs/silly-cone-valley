@@ -202,13 +202,6 @@ func TestGoalAPI_AGoalIsSubmittedPlannedApprovedBuiltReviewedMergedAndShippedThr
 		}
 	}
 	require.Equal(t, []int{1, 1}, []int{changes, approvals}, "the seeded bug was caught once and the fix approved")
-	var merges []string
-	for _, e := range a.allTaskEvents(ready.Goal) {
-		if e == "task.merge_failed" {
-			merges = append(merges, e)
-		}
-	}
-	require.NotEmpty(t, merges, "two tasks wrote shared.txt, and the second to merge was sent back with a report")
 	require.Equal(t, "ready", a.taskPage(w.task.ID).Task.State, "the standalone task is untouched")
 
 	var shipped struct {

@@ -31,7 +31,11 @@ func (p Pin) IsZero() bool { return len(p.bases) == 0 }
 
 func (p Pin) Equal(o Pin) bool { return slices.Equal(p.bases, o.bases) }
 
-func (p Pin) withBase(root RootID, commit GitHash) Pin {
+func (p Pin) sameRoots(o Pin) bool {
+	return slices.EqualFunc(p.bases, o.bases, func(a, b RootCommit) bool { return a.Root == b.Root })
+}
+
+func (p Pin) WithBase(root RootID, commit GitHash) Pin {
 	p.bases = slices.Clone(p.bases)
 	if i := p.baseIndex(root); i >= 0 {
 		p.bases[i].Commit = commit

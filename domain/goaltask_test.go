@@ -296,13 +296,14 @@ func TestGoalTask_MergeFailedMovesTheBaseAndStoresTheReport(t *testing.T) {
 	require.Empty(t, verified.MergeReport())
 }
 
-func TestGoalTask_StartAcceptsTheMovedBaseAndRefusesTheOldOne(t *testing.T) {
+func TestGoalTask_StartAcceptsTheMovedBaseAndAnyNewerOne(t *testing.T) {
 	failed, _, err := goalTaskIn(t, domain.TaskStateVerified).MergeFailed("conflict", hash(t, commitC), at)
 	require.NoError(t, err)
 
-	_, _, err = failed.Start("erlich", runID("r2"), domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: hash(t, commitA)}}), at)
-	require.ErrorIs(t, err, domain.ErrConflict)
-	_, _, err = failed.Start("erlich", runID("r2"), domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: hash(t, commitB)}}), at)
+	newer, _, err := failed.Start("erlich", runID("r2"), domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: hash(t, commitB)}}), at)
+	require.NoError(t, err)
+	require.Equal(t, hash(t, commitB), newer.Pin().Base(""))
+	_, _, err = failed.Start("erlich", runID("r2"), domain.NewPin([]domain.RootCommit{{Root: "other", Commit: hash(t, commitC)}}), at)
 	require.ErrorIs(t, err, domain.ErrConflict)
 
 	started, events, err := failed.Start("erlich", runID("r2"), domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: hash(t, commitC)}}), at)
@@ -314,14 +315,38 @@ func TestGoalTask_StartAcceptsTheMovedBaseAndRefusesTheOldOne(t *testing.T) {
 	require.Equal(t, "conflict", started.MergeReport())
 }
 
-func TestGoalTask_AReviewFailureDoesNotMoveTheBase(t *testing.T) {
+func TestGoalTask_AReviewFailureKeepsTheBaseUntilTheNextStartBringsANewerOne(t *testing.T) {
 	failed := goalTaskIn(t, domain.TaskStateChangesRequested)
 
 	require.Equal(t, hash(t, commitA), failed.Pin().Base(""))
-	_, _, err := failed.Start("erlich", runID("r2"), domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: hash(t, commitC)}}), at)
-	require.ErrorIs(t, err, domain.ErrConflict)
-	_, _, err = failed.Start("erlich", runID("r2"), failed.Pin(), at)
+	_, _, err := failed.Start("erlich", runID("r2"), failed.Pin(), at)
 	require.NoError(t, err)
+	started, _, err := failed.Start("erlich", runID("r2"), domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: hash(t, commitC)}}), at)
+	require.NoError(t, err)
+	require.Equal(t, hash(t, commitC), started.Pin().Base(""))
+}
+
+func TestMeetGoal_MovesTheBaseOfAGoalTaskOnTheSameRootsAndTheHandInRecordsIt(t *testing.T) {
+	active := goalTaskIn(t, domain.TaskStateActive)
+	newest := domain.NewPin([]domain.RootCommit{{Root: "repo", Commit: hash(t, commitC)}})
+
+	met, err := active.MeetGoal(newest)
+	require.NoError(t, err)
+	require.Equal(t, newest, met.Pin())
+	submitted, events, err := met.Submit(met.Run(), subjectB(t), fullChecklist(), at)
+	require.NoError(t, err)
+	require.Equal(t, newest, submitted.Pin())
+	require.Equal(t, newest.Bases(), events[0].(domain.TaskSubmitted).Bases)
+
+	_, err = active.MeetGoal(domain.NewPin([]domain.RootCommit{{Root: "other", Commit: hash(t, commitC)}}))
+	require.ErrorIs(t, err, domain.ErrConflict)
+	_, err = taskIn(t, domain.TaskStateActive).MeetGoal(newest)
+	require.ErrorIs(t, err, domain.ErrConflict)
+}
+
+func TestSpentAttempts_AMergeConflictCostsNoAttempt(t *testing.T) {
+	require.Equal(t, 3, domain.SpentAttempts(3, []domain.Event{domain.TaskStarted{}, domain.TaskSubmitted{}}))
+	require.Equal(t, 1, domain.SpentAttempts(3, []domain.Event{domain.TaskStarted{}, mergeFailed("a.go"), domain.TaskStarted{}, mergeFailed()}))
 }
 
 func TestStandaloneTask_TheBaseStillNeverMoves(t *testing.T) {

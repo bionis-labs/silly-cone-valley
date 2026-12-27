@@ -15,6 +15,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
+	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 	"github.com/bionis-labs/silly-cone-valley/usecases/work"
 )
 
@@ -99,6 +100,19 @@ func (s *Service) BeforePass(do func(context.Context)) *Service {
 func (s *Service) WithTick(every time.Duration) *Service {
 	s.tickEvery = every
 	return s
+}
+
+func (s *Service) spentAttempts(ctx context.Context, t domain.Task) int {
+	waits := t.State() == domain.TaskStateReady || t.State() == domain.TaskStateChangesRequested
+	if s.maxAttempts == 0 || t.Attempts() < s.maxAttempts || !waits {
+		return t.Attempts()
+	}
+	spent, err := task.SpentAttempts(ctx, s.reader, t)
+	if err != nil {
+		s.log.WarnContext(ctx, "schedule: the history of a task could not be read, so its merge conflicts count as attempts", "task", t.ID().String(), "error", err)
+		return t.Attempts()
+	}
+	return spent
 }
 
 func (s *Service) WithMaxAttempts(n int) *Service {
@@ -330,8 +344,8 @@ func (s *Service) view(ctx context.Context) (Snapshot, Limits, error) {
 		}
 		snapshot.Tasks = append(snapshot.Tasks, Task{
 			ID: t.ID(), Title: t.Contract().Title().String(), Goal: t.GoalID(), State: t.State(), Deps: t.Deps(), Role: t.Role(), Priority: t.Priority(),
-			Persona: t.Persona(), Blocker: t.Blocker(), Attempts: t.Attempts(), Position: i, Held: s.heldFor(t.ID(), asked, now), Room: rooms.holds[t.ID()],
-			RunStopped: stoppedTasks[t.ID()], Resumes: s.resumesOf(t.ID()),
+			Persona: t.Persona(), Blocker: t.Blocker(), Attempts: s.spentAttempts(ctx, t), Position: i, Held: s.heldFor(t.ID(), asked, now), Room: rooms.holds[t.ID()],
+			Unmerged: t.State() == domain.TaskStateChangesRequested && t.MergeReport() != "", RunStopped: stoppedTasks[t.ID()], Resumes: s.resumesOf(t.ID()),
 		})
 	}
 	for id := range stoppedTasks {

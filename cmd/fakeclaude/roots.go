@@ -41,7 +41,7 @@ func (f *fake) rootsTurn(text string) {
 		f.proposeOnce(rootsPlan)
 		f.result("planned", false, "completed")
 	case strings.Contains(text, reviewMarker):
-		f.floorReviewTurn()
+		f.floorReviewTurn(text)
 	default:
 		f.rootsBuildTurn(text)
 	}
@@ -61,33 +61,34 @@ func (f *fake) rootsBuildTurn(text string) {
 		return
 	}
 	touched := map[string]bool{}
-	if sent := conflictRoot.FindStringSubmatch(text); sent != nil && strings.Contains(text, sentBackByMerge) {
-		f.barrier(rootsResolved)
-		dir := folders[sent[1]]
-		if tip := goalTipHash.FindStringSubmatch(text); tip != nil {
-			_ = gitIn(dir, "merge", "--no-edit", tip[1])
-		}
-		_ = os.WriteFile(filepath.Join(dir, sharedFile), []byte("both sides kept\n"), 0o644)
+	if strings.Contains(text, rootsAfterLanding) {
+		awaitGoalFile(folders["web"], sharedFile)
+	}
+	for file := range strings.FieldsSeq(m[1]) {
+		root, path, _ := strings.Cut(file, "/")
+		dir := folders[root]
+		_ = os.MkdirAll(filepath.Dir(filepath.Join(dir, path)), 0o755)
+		_ = os.WriteFile(filepath.Join(dir, path), []byte(file+" from "+filepath.Base(dir)+"\n"), 0o644)
 		touched[dir] = true
-	} else {
-		if strings.Contains(text, rootsAfterLanding) {
-			awaitGoalFile(folders["web"], sharedFile)
-		}
-		for file := range strings.FieldsSeq(m[1]) {
-			root, path, _ := strings.Cut(file, "/")
-			dir := folders[root]
-			_ = os.MkdirAll(filepath.Dir(filepath.Join(dir, path)), 0o755)
-			_ = os.WriteFile(filepath.Join(dir, path), []byte(file+" from "+filepath.Base(dir)+"\n"), 0o644)
-			touched[dir] = true
-		}
 	}
 	for dir := range touched {
-		if err := gitIn(dir, "add", "-A"); err == nil {
-			_ = gitIn(dir, "commit", "--quiet", "-m", "work in "+filepath.Base(dir))
-		}
+		commitIn(dir)
 	}
-	f.submitFloorWork(text, m[1])
+	reply := f.submitFloorWork(text, m[1])
+	if sent := conflictRoot.FindStringSubmatch(reply.text); sent != nil {
+		f.barrier(rootsResolved)
+		dir := folders[sent[1]]
+		mergeTheGoal(dir, reply.text, "both sides kept\n")
+		commitIn(dir)
+		f.submitFloorWork(text, m[1])
+	}
 	f.result("built", false, "completed")
+}
+
+func commitIn(dir string) {
+	if err := gitIn(dir, "add", "-A"); err == nil {
+		_ = gitIn(dir, "commit", "--quiet", "-m", "work in "+filepath.Base(dir))
+	}
 }
 
 func awaitGoalFile(dir, file string) {

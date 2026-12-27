@@ -258,3 +258,40 @@ func TestWiring_TheSchedulerKnowsTheAttemptLimitOfTheWorkService(t *testing.T) {
 	require.Equal(t, "needs you: it has used its 3 attempts", waiting[spent])
 	require.NotContains(t, waiting, d.ids[1], "the other task is decided, so it is not waiting")
 }
+
+func TestWiring_AConflictIsKnownAtHandInAndTheResolvedWorkMergesWithNoSecondAttempt(t *testing.T) {
+	d := newGoalDesk(t)
+	first, second := d.ids[0], d.ids[1]
+	d.submit(first, "two")
+	d.submit(second, "three")
+	d.b.Verify.Queue(first)
+	d.settle()
+	require.Equal(t, domain.TaskStateDone, d.task(first).State())
+	tip, err := d.b.Git.Tip(t.Context(), d.root, d.goal.Branch())
+	require.NoError(t, err)
+	late := d.task(second)
+
+	met, err := d.b.Integrate.Meet(t.Context(), late, late.Delivery().Roots())
+	require.NoError(t, err)
+	require.Contains(t, met.Report, "- shared.txt")
+	require.Contains(t, met.Report, "git merge "+tip.Commit().String())
+
+	tree := d.project.Home().Repository().TaskWorktree(second)
+	merge := gittest.Command(t.Context(), "merge", tip.Commit().String())
+	merge.Dir = tree
+	require.Error(t, merge.Run(), "the merge conflicts, as the report said")
+	require.NoError(t, os.WriteFile(filepath.Join(tree, "shared.txt"), []byte("two\nthree\n"), 0o644))
+	shellIn(t, tree, "git", "add", "-A")
+	shellIn(t, tree, "git", "commit", "--quiet", "-m", "both")
+	head, err := d.b.Git.Head(t.Context(), tree, second.Branch())
+	require.NoError(t, err)
+
+	met, err = d.b.Integrate.Meet(t.Context(), late, []domain.RootSubject{{Root: d.project.Home().ID(), Subject: head}})
+	require.NoError(t, err)
+	require.Empty(t, met.Report)
+	require.Equal(t, tip.Commit(), met.Pin.Base(""))
+
+	met, err = d.b.Integrate.Meet(t.Context(), late, []domain.RootSubject{{Root: d.project.Home().ID(), Subject: tip}})
+	require.Error(t, err, "a commit that is not the branch's head is refused")
+	require.Empty(t, met.Delivered)
+}

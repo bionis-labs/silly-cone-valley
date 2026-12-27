@@ -112,7 +112,7 @@ func ConflictStreak(history []Event, pending []string) bool {
 	for _, e := range slices.Backward(history) {
 		failed, isFailure := e.(TaskMergeFailed)
 		_, merged := e.(TaskMerged)
-		if merged || isFailure && len(failed.Conflicts) == 0 {
+		if merged || isFailure && !slices.ContainsFunc(failed.Conflicts, func(path string) bool { return slices.Contains(pending, path) }) {
 			break
 		}
 		if isFailure {

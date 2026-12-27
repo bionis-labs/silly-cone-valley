@@ -120,6 +120,11 @@ var roomPairPlan = fakePlan{
 	},
 }
 
+var roomSharedPlan = fakePlan{
+	Rationale: "Three modules that share a file.",
+	Items:     append(slices.Clone(roomPairPlan.Items), builderItem("delta", "Build the delta module", "delta.txt", "S")),
+}
+
 var roomResearchPlan = fakePlan{
 	Rationale: "One question for the researcher.",
 	Items:     []fakeItem{researchItem("survey", "Survey rate-limiting algorithms", "Which rate-limiting algorithm should the public API use?")},
@@ -139,8 +144,10 @@ func (f *fake) roomWorldTurn(text string) {
 			plan = roomResearchPlan
 		case strings.Contains(text, roomFourBrief):
 			plan = roomFourPlan
-		case strings.Contains(text, roomBlock) || strings.Contains(text, roomConflict):
+		case strings.Contains(text, roomBlock):
 			plan = roomPairPlan
+		case strings.Contains(text, roomConflict):
+			plan = roomSharedPlan
 		}
 		f.proposeOnce(markedTitles(plan, text))
 		f.result("planned", false, "completed")
@@ -157,7 +164,7 @@ func (f *fake) roomWorldTurn(text string) {
 
 func (f *fake) pingPongReviewTurn(text string) {
 	if !strings.Contains(text, roomPingPong) && !strings.Contains(text, roomApart) {
-		f.floorReviewTurn()
+		f.floorReviewTurn(text)
 		return
 	}
 	facts, ok := f.reviewStart()

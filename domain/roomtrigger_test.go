@@ -84,14 +84,15 @@ func TestConflictStreak(t *testing.T) {
 		fires   bool
 	}{
 		{"two conflicted merges fire", []domain.Event{mergeFailed("a.go"), started, verified}, []string{"a.go"}, true},
-		{"the same paths or other paths both count", []domain.Event{mergeFailed("a.go")}, []string{"b.go", "c.go"}, true},
+		{"one shared path counts", []domain.Event{mergeFailed("a.go", "b.go")}, []string{"b.go", "c.go"}, true},
+		{"a conflict in other files is a new disagreement", []domain.Event{mergeFailed("a.go")}, []string{"b.go", "c.go"}, false},
 		{"a single conflicted merge does not fire", []domain.Event{started}, []string{"a.go"}, false},
 		{"a check failure between breaks the streak", []domain.Event{mergeFailed("a.go"), mergeFailed()}, []string{"a.go"}, false},
 		{"a moved branch about to be written is not a conflict", []domain.Event{mergeFailed("a.go")}, nil, false},
 		{"old events without conflicts do not fire", []domain.Event{mergeFailed(), mergeFailed()}, []string{"a.go"}, false},
 		{"a merge between ends the streak", []domain.Event{mergeFailed("a.go"), merged}, []string{"a.go"}, false},
 		{"three in a row still fire", []domain.Event{mergeFailed("a.go"), mergeFailed("a.go")}, []string{"a.go"}, true},
-		{"a failure before the break does not count", []domain.Event{mergeFailed("a.go"), mergeFailed(), mergeFailed("a.go")}, []string{"b.go"}, true},
+		{"a failure before the break does not count", []domain.Event{mergeFailed("a.go"), mergeFailed(), mergeFailed("a.go")}, []string{"a.go"}, true},
 		{"no history does not fire", nil, []string{"a.go"}, false},
 	}
 	for _, c := range cases {

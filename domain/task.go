@@ -463,12 +463,20 @@ func (t Task) Start(persona PersonaID, run RunID, pin Pin, at time.Time) (Task, 
 	if len(pin.bases) == 0 {
 		return t, nil, invalid("bases", "a task starts from the base commit of at least one root")
 	}
-	if !t.pin.IsZero() && !t.pin.Equal(pin) {
+	if !t.pin.IsZero() && !t.pin.Equal(pin) && (t.goal == "" || !t.pin.sameRoots(pin)) {
 		return t, nil, conflict("the base commits of a task do not move")
 	}
 	t.state, t.persona, t.run, t.pin, t.blocker = TaskStateActive, persona, run, pin, ""
 	t.attempts++
 	return t, []Event{TaskStarted{TaskID: t.id, RunID: run, PersonaID: persona, Attempt: t.attempts, Bases: pin.Bases(), At: at}}, nil
+}
+
+func (t Task) MeetGoal(pin Pin) (Task, error) {
+	if t.goal == "" || !t.pin.sameRoots(pin) {
+		return t, conflict("only a task of a goal meets the goal's newest commits, on the roots it started with")
+	}
+	t.pin = pin
+	return t, nil
 }
 
 func (t Task) Submit(run RunID, subject Subject, entries []ChecklistEntry, at time.Time) (Task, []Event, error) {
@@ -497,7 +505,7 @@ func (t Task) SubmitDelivery(run RunID, delivery Delivery, entries []ChecklistEn
 	}
 	t.state, t.run, t.delivery, t.checklist, t.merge = TaskStateVerifying, "", delivery, checklist, ""
 	subject := delivery.Subject()
-	return t, []Event{TaskSubmitted{TaskID: t.id, RunID: run, Commit: subject.Commit().String(), Tree: subject.Tree().String(), Delivery: delivery.Roots(), Checklist: checklist.Entries(), At: at}}, nil
+	return t, []Event{TaskSubmitted{TaskID: t.id, RunID: run, Commit: subject.Commit().String(), Tree: subject.Tree().String(), Bases: t.pin.Bases(), Delivery: delivery.Roots(), Checklist: checklist.Entries(), At: at}}, nil
 }
 
 func (t Task) Block(run RunID, reason string, at time.Time) (Task, []Event, error) {
@@ -682,7 +690,7 @@ func (t Task) MergeFailedOn(root RootID, report string, conflicts []string, newB
 	if err := checkConflictPaths(conflicts); err != nil {
 		return t, nil, err
 	}
-	t.state, t.merge, t.pin, t.stalled = TaskStateChangesRequested, report, t.pin.withBase(root, newBase), ""
+	t.state, t.merge, t.pin, t.stalled = TaskStateChangesRequested, report, t.pin.WithBase(root, newBase), ""
 	root = t.pin.bases[t.pin.baseIndex(root)].Root
 	return t, []Event{TaskMergeFailed{TaskID: t.id, Root: root, Report: report, Conflicts: slices.Clone(conflicts), Base: newBase.String(), At: at}}, nil
 }

@@ -334,6 +334,23 @@ func (r *rig) submit(id domain.TaskID) {
 	})
 }
 
+func (r *rig) sendBackByMerge(id domain.TaskID) {
+	r.t.Helper()
+	r.submit(id)
+	r.update(id, func(t domain.Task) (domain.Task, []domain.Event, error) {
+		profile := domain.ProfileFor(t.Kind(), nil, t.Review())
+		var receipts []domain.Receipt
+		for _, g := range profile.Gates() {
+			receipt, err := domain.NewReceipt(id, g.ID(), t.Submitted(), domain.VerdictPass, nil, r.clock.Now(), r.clock.Now())
+			require.NoError(r.t, err)
+			receipts = append(receipts, receipt)
+		}
+		verified, _, err := t.Settle(profile, receipts, r.clock.Now())
+		require.NoError(r.t, err)
+		return verified.MergeFailed("conflict", t.Submitted().Commit(), r.clock.Now())
+	})
+}
+
 func (r *rig) started() []string {
 	var out []string
 	for _, c := range r.starter.started() {
@@ -823,6 +840,22 @@ func TestSnapshot_ATaskThatUsedAllItsAttemptsWaitsForTheOwner(t *testing.T) {
 	require.Empty(t, r.started())
 	require.Equal(t, "needs you: it has used its 3 attempts", r.svc.Waiting(t.Context())[spent])
 	require.True(t, r.svc.Reasons(t.Context())[spent].NeedsYou)
+}
+
+func TestSnapshot_AMergeConflictCostsNoAttempt(t *testing.T) {
+	r := newRig(t)
+	unlucky := r.goalTask("unlucky")
+	for range 2 {
+		r.activate(unlucky, "dinesh")
+		r.release(unlucky)
+	}
+	r.activate(unlucky, "dinesh")
+	r.sendBackByMerge(unlucky)
+	require.NotContains(t, r.svc.Waiting(t.Context()), unlucky)
+
+	r.activate(unlucky, "dinesh")
+	r.release(unlucky)
+	require.Equal(t, "needs you: it has used its 3 attempts", r.svc.Waiting(t.Context())[unlucky], "three runs ended without a merge conflict")
 }
 
 func TestObservers_SettledAndIntegratedKickAPass(t *testing.T) {

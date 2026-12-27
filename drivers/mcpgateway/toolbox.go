@@ -183,7 +183,7 @@ func workTools(run domain.RunID, agent work.Agent) []Tool {
 			Name: submitName, InputSchema: jsontext.Value(submitSchema),
 			Description: "Hand your finished work to the engine for checking. Commit everything on your task branch first. " +
 				"Give one checklist entry for each acceptance criterion of your task: the criterion id (a1, a2, ...), whether it is met, and the evidence (a test name, a file, a command and its result). " +
-				reviewDescription + consultDescription + "Call this once, when the work is done, then stop working.",
+				reviewDescription + consultDescription + "Call this once, when the work is done, then stop working. If it answers that your work conflicts with the goal, nothing was handed in: do what the answer says and call it again.",
 			Call: func(ctx context.Context, raw jsontext.Value) (Result, error) {
 				var args submitArgs
 				if err := decodeArgs(raw, &args); err != nil {

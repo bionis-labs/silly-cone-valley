@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/integrate"
 	"github.com/bionis-labs/silly-cone-valley/usecases/lifecycle"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
@@ -133,6 +134,16 @@ type Service struct {
 	rooms    Decisions
 	disputes Disputes
 	tidier   Tidier
+	goals    Goals
+}
+
+type Goals interface {
+	Meet(ctx context.Context, t domain.Task, delivered []domain.RootSubject) (integrate.Meeting, error)
+}
+
+func (s *Service) WithGoals(goals Goals) *Service {
+	s.goals = goals
+	return s
 }
 
 type Decisions interface {
@@ -244,7 +255,7 @@ func (s *Service) Start(ctx context.Context, in StartInput) (task.TaskView, erro
 	if err != nil {
 		return task.TaskView{}, err
 	}
-	prompt := promptOf(started, project, s.failuresOf(ctx, started), brief)
+	prompt := promptOf(started, project, s.failuresOf(ctx, started), brief, movedBases(current.Pin(), prepared.Pin))
 	err = s.runs.Start(ctx, StartRun{RunID: runID, TaskRuns: append(earlier, runID), Persona: persona, Workspace: prepared.Root, Place: PlaceOf(started, project), Prompt: prompt, Kind: started.Kind(), Inputs: len(brief.inputs) > 0, Agent: s})
 	if err != nil {
 		s.release(context.WithoutCancel(ctx), runID, domain.ReleaseRunNotStarted)
@@ -313,11 +324,18 @@ type startBrief struct {
 	checkLogs domain.CheckLogs
 }
 
-func promptOf(t domain.Task, project domain.Project, failures []Failure, b startBrief) string {
+func movedBases(from, to domain.Pin) []domain.RootCommit {
+	if from.IsZero() {
+		return nil
+	}
+	return slices.DeleteFunc(to.Bases(), func(base domain.RootCommit) bool { return from.Base(base.Root) == base.Commit })
+}
+
+func promptOf(t domain.Task, project domain.Project, failures []Failure, b startBrief, newest []domain.RootCommit) string {
 	if t.Kind() == domain.KindResearch {
 		return BuildResearchPrompt(t, project, failures, b.inputs, b.decisions...)
 	}
-	return BuildGoalPrompt(t, project, failures, b.inputs, b.siblings, b.decisions...) + string(b.checkLogs)
+	return BuildGoalPrompt(t, project, failures, b.inputs, b.siblings, b.decisions...) + newestNote(newest, len(t.Pin().Bases()) > 1) + string(b.checkLogs)
 }
 
 func (s *Service) siblingsOf(ctx context.Context, t domain.Task, goal domain.Goal) ([]Sibling, error) {
@@ -543,11 +561,22 @@ func (s *Service) Submit(ctx context.Context, id domain.RunID, checklist []domai
 	if err != nil {
 		return Submission{}, err
 	}
+	pin := current.Pin()
+	if s.goals != nil && current.InGoal() {
+		met, err := s.goals.Meet(ctx, current, delivered)
+		if err != nil {
+			return Submission{}, err
+		}
+		if met.Report != "" {
+			return Submission{}, fmt.Errorf("%w: %s", domain.ErrConflict, met.Report)
+		}
+		pin, delivered = met.Pin, met.Delivered
+	}
 	delivery, err := domain.NewDelivery(delivered)
 	if err != nil {
 		return Submission{}, fmt.Errorf("%w: %s", domain.ErrInvalid, nothingYet(project, current))
 	}
-	return s.handIn(ctx, id, current, delivery, checklist, review, consult)
+	return s.handIn(ctx, id, current, pin, delivery, checklist, review, consult)
 }
 
 func nothingYet(project domain.Project, t domain.Task) string {
@@ -634,7 +663,7 @@ func (s *Service) SubmitReport(ctx context.Context, id domain.RunID, input domai
 	if err != nil {
 		return Submission{}, err
 	}
-	return s.handIn(ctx, id, current, delivery, report.Checklist(), review, domain.ConsultInput{})
+	return s.handIn(ctx, id, current, current.Pin(), delivery, report.Checklist(), review, domain.ConsultInput{})
 }
 
 func parseReport(current domain.Task, input domain.ResearchInput, evidence domain.ResearchEvidence) (domain.ResearchReport, error) {
@@ -653,7 +682,7 @@ func parseReport(current domain.Task, input domain.ResearchInput, evidence domai
 	return report, nil
 }
 
-func (s *Service) handIn(ctx context.Context, id domain.RunID, current domain.Task, delivery domain.Delivery, checklist []domain.ChecklistEntry, review domain.ReviewChoiceInput, consult domain.ConsultInput) (Submission, error) {
+func (s *Service) handIn(ctx context.Context, id domain.RunID, current domain.Task, pin domain.Pin, delivery domain.Delivery, checklist []domain.ChecklistEntry, review domain.ReviewChoiceInput, consult domain.ConsultInput) (Submission, error) {
 	var asked domain.ReviewChoice
 	if review != (domain.ReviewChoiceInput{}) {
 		var err error
@@ -665,6 +694,11 @@ func (s *Service) handIn(ctx context.Context, id domain.RunID, current domain.Ta
 	handedIn, err := s.store.UpdateTask(ctx, current.ID(), func(t domain.Task) (domain.Task, []domain.Event, error) {
 		var raised, consulted []domain.Event
 		var err error
+		if !pin.Equal(t.Pin()) {
+			if t, err = t.MeetGoal(pin); err != nil {
+				return t, nil, err
+			}
+		}
 		if !asked.IsZero() {
 			if t, raised, err = t.AskForReview(asked, s.env.Now()); err != nil {
 				return t, nil, err

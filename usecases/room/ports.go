@@ -9,6 +9,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
 	"github.com/bionis-labs/silly-cone-valley/usecases/roster"
 	"github.com/bionis-labs/silly-cone-valley/usecases/run"
+	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
 type Filter struct {
@@ -36,6 +37,7 @@ type Board interface {
 	GetTask(ctx context.Context, id domain.TaskID) (domain.Task, error)
 	GetGoal(ctx context.Context, id domain.GoalID) (domain.Goal, error)
 	GetProject(ctx context.Context, id domain.ProjectID) (domain.Project, error)
+	task.HistoryReader
 }
 
 var ErrOtherFolderTaken = errors.New("room: the checkout already has a folder named other")

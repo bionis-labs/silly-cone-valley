@@ -257,8 +257,7 @@ type merged struct {
 	result MergeResult
 }
 
-func (s *Service) attempts(ctx context.Context, t domain.Task, goal domain.Goal, project domain.Project) ([]attempt, error) {
-	delivered := t.Delivery().Roots()
+func (s *Service) attempts(ctx context.Context, t domain.Task, goal domain.Goal, project domain.Project, delivered []domain.RootSubject) ([]attempt, error) {
 	var out []attempt
 	for _, d := range delivered {
 		if !d.Changed() || d.InFolder() {
@@ -286,26 +285,21 @@ func (s *Service) merge(ctx context.Context, t domain.Task, goal domain.Goal) (d
 	if err != nil {
 		return domain.Task{}, err
 	}
-	attempts, err := s.attempts(ctx, t, goal, project)
+	attempts, err := s.attempts(ctx, t, goal, project, t.Delivery().Roots())
 	if err != nil {
 		return domain.Task{}, err
 	}
 	merges := make([]merged, 0, len(attempts))
 	for _, a := range attempts {
-		result, err := s.git.Merge(ctx, MergeRequest{
-			Root: a.dir, Branch: t.Branch(), Onto: a.prev, Verified: a.verified, Base: t.Pin().Base(a.root), Message: mergeMessage(goal, t), Attrs: goal.RootBaseOf(a.root),
-		})
-		switch {
-		case errors.Is(err, ErrBranchMoved):
-			return s.sendBack(ctx, a, movedReport(a), MergeResult{})
-		case errors.Is(err, ErrForkMoved):
-			return s.sendBack(ctx, a, forkReport(a), MergeResult{})
-		case errors.Is(err, ErrUnrelatedHistory):
-			return s.sendBack(ctx, a, unrelatedReport(a), MergeResult{})
-		case err != nil:
-			return domain.Task{}, fmt.Errorf("integrate: merge the task branch: %w", err)
-		case result.Conflicted():
-			return s.sendBack(ctx, a, conflictReport(a, result), result)
+		result, report, err := s.mergeOnto(ctx, a, t.Pin().Base(a.root))
+		if errors.Is(err, ErrBranchMoved) {
+			report, err = movedReport(a), nil
+		}
+		if err != nil {
+			return domain.Task{}, err
+		}
+		if report != "" {
+			return s.sendBack(ctx, a, report, result)
 		}
 		merges = append(merges, merged{attempt: a, result: result})
 	}
@@ -893,7 +887,7 @@ func unrelatedReport(a attempt) string {
 }
 
 func forkReport(a attempt) string {
-	return fmt.Sprintf("Your branch%s meets the goal branch %s at a different commit than the one your review compared it against, so the diff they read is not the change the engine would merge. This happens when your branch holds merged work of other tasks in a way that hides a change, or when its history was rewritten. The engine moved your base to the latest state of the goal, commit %s, which is already in your repository. Run `git merge %s` on your branch%s (do not rebase), make sure no work of other tasks is removed or altered by accident, commit, and submit again.", a.ofRoot(), a.goal.Branch(), a.prev.Commit(), a.prev.Commit(), a.ofRoot())
+	return fmt.Sprintf("Your branch%s meets the goal branch %s at more than one commit, or at a different commit than the one its review compared it against, so the diff a review reads is not the change the engine would merge. This happens when your branch holds merged work of other tasks in a way that hides a change, or when its history was rewritten. The engine moved your base to the latest state of the goal, commit %s, which is already in your repository. Run `git merge %s` on your branch%s (do not rebase), make sure no work of other tasks is removed or altered by accident, commit, and submit again.", a.ofRoot(), a.goal.Branch(), a.prev.Commit(), a.prev.Commit(), a.ofRoot())
 }
 
 func movedReport(a attempt) string {

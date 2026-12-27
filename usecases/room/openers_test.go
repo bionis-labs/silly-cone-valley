@@ -269,7 +269,7 @@ func TestMergeConflict_OpensARoomBetweenTheTwoBuildersWithTheTitlesTheFilesGitsR
 	r.await(opened.ID().String(), "decided")
 }
 
-func TestMergeConflict_TheSameFiringTwiceIsOneRoomAndTheThirdConflictOpensEscalated(t *testing.T) {
+func TestMergeConflict_TheSameFiringTwiceIsOneRoomAndTheThirdConflictGoesBackToTheBuilderWithNoRoom(t *testing.T) {
 	r := newRig(t)
 	r.holdTurns()
 	in := r.conflict(2)
@@ -282,9 +282,17 @@ func TestMergeConflict_TheSameFiringTwiceIsOneRoomAndTheThirdConflictOpensEscala
 	r.board.put(later.Task)
 	require.NoError(t, r.mergeConflict(later))
 
-	rooms := r.roomsOf(in.Task.ID())
-	require.Len(t, rooms, 2)
-	require.Equal(t, domain.RoomStateEscalated, rooms[1].State())
+	require.Len(t, r.roomsOf(in.Task.ID()), 1, "a room that already met cannot talk it out again, so nothing waits for the owner")
+}
+
+func TestMergeConflict_ATaskOnItsLastAttemptStillGetsARoomThatTalks(t *testing.T) {
+	r := newRig(t)
+	r.holdTurns()
+	in := r.conflict(3)
+
+	require.NoError(t, r.mergeConflict(in))
+
+	require.True(t, r.onlyRoomOf(in.Task.ID()).Conversed())
 }
 
 func TestMergeConflict_AnythingThatCannotBeArguedOpensNoRoomAndIsNoError(t *testing.T) {

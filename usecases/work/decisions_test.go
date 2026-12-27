@@ -45,7 +45,7 @@ func TestBuildPrompt_ACodeTaskWithADecisionHasAPinnedPrompt(t *testing.T) {
 
 	got := work.BuildPrompt(task, project, nil, nil, sharedHelper)
 
-	require.Equal(t, "2dd894f233d5438dcdeec672d19e142cdcc4a12db28fbe38c4f1a477c054d6b3", fmt.Sprintf("%x", sha256.Sum256([]byte(got))), got)
+	require.Equal(t, "5573d10805239472f77c73a5fe2386c93dcdc707ae71f8cf4e3922ec2202ba68", fmt.Sprintf("%x", sha256.Sum256([]byte(got))), got)
 }
 
 func TestBuildPrompt_EveryDecisionIsListedNewestFirstAndAnEmptyListChangesNothing(t *testing.T) {

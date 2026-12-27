@@ -58,7 +58,7 @@ func (f *fake) floorTurn(text string) {
 	case strings.Contains(text, reviewMarker) && f.scenario == "floorsilent":
 		f.reviewSilentTurn()
 	case strings.Contains(text, reviewMarker):
-		f.floorReviewTurn()
+		f.floorReviewTurn(text)
 	default:
 		f.floorBuildTurn(text)
 	}
@@ -129,13 +129,12 @@ func (f *fake) floorBuildTurn(text string) {
 		return
 	}
 	switch {
-	case strings.Contains(text, roomConflict) && strings.Contains(text, sentBackByMerge) && !strings.Contains(text, codeDecisionSeen):
-		_ = os.WriteFile(filepath.Join(dir, sharedFile), []byte(file+" insists\n"), 0o644)
 	case strings.Contains(text, sentBackByMerge):
-		if m := goalTipHash.FindStringSubmatch(text); m != nil {
-			_ = gitIn(dir, "merge", "--no-edit", m[1])
+		kept := "both sides kept\n"
+		if strings.Contains(text, roomConflict) && !strings.Contains(text, codeDecisionSeen) {
+			kept = file + " insists\n"
 		}
-		_ = os.WriteFile(filepath.Join(dir, sharedFile), []byte("both sides kept\n"), 0o644)
+		mergeTheGoal(dir, text, kept)
 	case strings.Contains(text, codeDecisionSeen) && strings.Contains(text, "the first one, the newest, holds"):
 		_ = os.WriteFile(filepath.Join(dir, file), []byte("decided twice\n"), 0o644)
 	case strings.Contains(text, codeDecisionSeen):
@@ -158,7 +157,7 @@ func (f *fake) floorBuildTurn(text string) {
 		}
 		_ = os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o755)
 		_ = os.WriteFile(filepath.Join(dir, file), []byte(body), 0o644)
-		if file == "alpha.txt" || file == "gamma.txt" {
+		if file == "alpha.txt" || file == "gamma.txt" || strings.Contains(text, roomConflict) {
 			_ = os.WriteFile(filepath.Join(dir, sharedFile), []byte(strings.TrimSuffix(file, ".txt")+"\n"), 0o644)
 		}
 	}
@@ -168,11 +167,25 @@ func (f *fake) floorBuildTurn(text string) {
 	if err := gitIn(dir, "add", "-A"); err == nil {
 		_ = gitIn(dir, "commit", "--quiet", "-m", "work on "+file)
 	}
-	f.submitFloorWork(text, file)
+	accepted := handingIn(file)
+	if reply := f.submitFloorWork(text, file); strings.Contains(reply.text, sentBackByMerge) {
+		mergeTheGoal(dir, reply.text, "both sides kept\n")
+		_ = gitIn(dir, "add", "-A")
+		_ = gitIn(dir, "commit", "--quiet", "-m", "take in the goal")
+		f.submitFloorWork(text, file)
+	}
+	accepted()
 	f.result("built", false, "completed")
 }
 
-func (f *fake) submitFloorWork(text, file string) {
+func mergeTheGoal(dir, report, kept string) {
+	if m := goalTipHash.FindStringSubmatch(report); m != nil {
+		_ = gitIn(dir, "merge", "--no-edit", m[1])
+	}
+	_ = os.WriteFile(filepath.Join(dir, sharedFile), []byte(kept), 0o644)
+}
+
+func (f *fake) submitFloorWork(text, file string) toolReply {
 	var entries []string
 	for _, m := range criterionLine.FindAllStringSubmatch(text, -1) {
 		entries = append(entries, fmt.Sprintf(`{"criterion":%q,"met":true,"evidence":%q}`, m[1], file))
@@ -190,13 +203,15 @@ func (f *fake) submitFloorWork(text, file string) {
 	default:
 		f.text("work_submit accepted: " + reply.text)
 	}
+	return reply
 }
 
-func (f *fake) floorReviewTurn() {
+func (f *fake) floorReviewTurn(text string) {
 	facts, ok := f.reviewStart()
 	if !ok {
 		return
 	}
+	awaitHandIns(text)
 	f.pace()
 	diff, err := gatewayReply("review_diff", "{}")
 	if err == nil && strings.Contains(diff.text, "BUG:") {

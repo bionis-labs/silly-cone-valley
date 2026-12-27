@@ -129,6 +129,12 @@ func (s workSource) Prepare(ctx context.Context, t domain.Task, p domain.Project
 		if err := s.open(ctx, t, root, t.Branch(), base); err != nil {
 			return work.Prepared{}, err
 		}
+		if t.InGoal() && !t.Pin().IsZero() {
+			var err error
+			if base, err = s.startAt(ctx, t, root, goal); err != nil {
+				return work.Prepared{}, err
+			}
+		}
 		bases = append(bases, domain.RootCommit{Root: root.ID(), Commit: base})
 	}
 	place := work.PlaceOf(t, p)

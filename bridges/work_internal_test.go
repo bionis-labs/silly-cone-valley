@@ -196,7 +196,7 @@ func mustRepository(t *testing.T, path string) domain.Repository {
 	return repository
 }
 
-func TestWorkSource_ALaterAttemptOfAGoalTaskKeepsItsWorktreeAndItsPinWhileTheGoalMovesOn(t *testing.T) {
+func TestWorkSource_ALaterAttemptOfAGoalTaskKeepsItsWorkAndTakesTheNewestGoalAsItsBase(t *testing.T) {
 	w := newSourceWorld(t)
 	goal := w.goal(t)
 	task := w.goalTask(t, goalTaskUID, goal)
@@ -214,7 +214,9 @@ func TestWorkSource_ALaterAttemptOfAGoalTaskKeepsItsWorktreeAndItsPinWhileTheGoa
 	again, err := w.source.Prepare(t.Context(), started, w.project, w.persona, goal)
 
 	require.NoError(t, err)
-	require.Equal(t, first, again)
+	require.Equal(t, first.Root, again.Root)
+	require.Equal(t, git(t, w.repo, "rev-parse", goal.Branch().String()), again.Pin.Base("").String())
+	require.NotEqual(t, first.Pin, again.Pin)
 	require.Equal(t, head, git(t, again.Root, "rev-parse", "HEAD"))
 	require.NoFileExists(t, filepath.Join(again.Root, "merged.txt"))
 }

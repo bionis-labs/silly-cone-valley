@@ -278,7 +278,7 @@ func sampleTaskEvents(t testing.TB) []domain.Event {
 		domain.TaskEdited{TaskScope: task, Contract: domain.ContractRecord{Title: "Renamed"}, Role: domain.RoleQA, At: sampleAt},
 		domain.TaskMadeReady{TaskScope: task, At: sampleAt},
 		domain.TaskStarted{TaskScope: task, RunID: sampleRunID, PersonaID: "erlich", Attempt: 2, Bases: sampleBases(t), At: sampleAt},
-		domain.TaskSubmitted{TaskScope: task, RunID: sampleRunID, Commit: sampleCommit, Tree: sampleTree, Delivery: sampleDelivery(t), At: sampleAt, Checklist: []domain.ChecklistEntry{
+		domain.TaskSubmitted{TaskScope: task, RunID: sampleRunID, Commit: sampleCommit, Tree: sampleTree, Delivery: sampleDelivery(t), Bases: sampleBases(t), At: sampleAt, Checklist: []domain.ChecklistEntry{
 			{Criterion: "a1", Met: true, Evidence: "TestLimit"}, {Criterion: "a2", Met: false, Evidence: "not yet <done>"},
 		}},
 		domain.TaskSubmitted{TaskScope: task, RunID: sampleRunID, Commit: sampleCommit, Tree: sampleTree, Delivery: sampleFolderDelivery(t), At: sampleAt},

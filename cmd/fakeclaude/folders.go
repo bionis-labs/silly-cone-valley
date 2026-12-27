@@ -39,7 +39,7 @@ func (f *fake) foldersTurn(text string) {
 		f.proposeOnce(plan)
 		f.result("planned", false, "completed")
 	case strings.Contains(text, reviewMarker):
-		f.floorReviewTurn()
+		f.floorReviewTurn(text)
 	default:
 		f.foldersBuildTurn(text)
 	}

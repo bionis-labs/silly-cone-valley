@@ -166,7 +166,7 @@ func TestFloorWalk_TheM2DemoGoalRunsFromOneSentenceToOneBranchOnTheRemoteWithEve
 	require.NoError(t, os.Chmod(filepath.Join(ghDir, "gh"), 0o755))
 
 	barrier := t.TempDir()
-	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=floordemo", "SCV_FAKE_BARRIER="+barrier+",3", "PATH="+ghDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=floordemo", "SCV_FAKE_BARRIER="+barrier+",3", "SCV_FAKE_HANDINS="+t.TempDir()+",3", "PATH="+ghDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	a := serveAPI(t, w)
 	shell(t, w.source, "git", "config", "remote.origin.url", "https://github.com/acme/demo.git")
 	shell(t, w.source, "git", "config", "url."+w.origin+".pushInsteadOf", "https://github.com/acme/demo.git")

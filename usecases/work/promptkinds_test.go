@@ -32,7 +32,7 @@ func TestBuildPrompt_ACodeTaskHasAPinnedPrompt(t *testing.T) {
 
 	got := work.BuildPrompt(task, project, nil, nil)
 
-	require.Equal(t, "d01d632a977fbdfe7037accae13106a4fcab9a06357f6dfa1c4aed1f3f31752b", fmt.Sprintf("%x", sha256.Sum256([]byte(got))))
+	require.Equal(t, "eeec160413ecdfe7377f1f2c0b014ad633ed62f229a316803510aa5d1f51f52a", fmt.Sprintf("%x", sha256.Sum256([]byte(got))))
 }
 
 func TestBuildPrompt_AGoalCodeTaskNamesTheBuilderAndNoDocumentRules(t *testing.T) {
@@ -115,4 +115,10 @@ func TestBuildPrompt_TheListOfDocumentsInThePromptIsTheListTheGuardAccepts(t *te
 		require.NotContains(t, got, "ending in "+ext)
 		require.NotContains(t, got, ", "+ext+",")
 	}
+}
+
+func TestSetupNote_AnAgentKnowsItsHandInCanAnswerWithAConflict(t *testing.T) {
+	code, project := kindTask(t, domain.KindCode, domain.RoleBuilder, contractFor)
+
+	require.Contains(t, work.BuildPrompt(code, project, nil, nil), "unless the engine tells you to, in this message or in its answer to your hand-in")
 }

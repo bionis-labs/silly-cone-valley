@@ -12,6 +12,7 @@ import (
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 	"github.com/bionis-labs/silly-cone-valley/internal/eventually"
+	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 )
 
@@ -170,6 +171,17 @@ func TestReviewSettled_ATaskWithNoAttemptLeftOpensEscalatedWithTheReasonInWords(
 	require.False(t, opened.Conversed())
 	require.Equal(t, "The task has used its 3 attempts, so an agreement could not start it again. It is yours to decide.", opened.Ending())
 	require.Empty(t, r.runs.runs())
+}
+
+func TestReviewSettled_AMergeConflictIsNotAnAttemptSoTheRoomStillTalks(t *testing.T) {
+	r := newRig(t)
+	r.holdTurns()
+	task, receipts := r.stuck(1, 3)
+	r.board.history = map[domain.TaskID][]feed.Entry{task.ID(): {{Seq: 1, Event: domain.TaskMergeFailed{TaskScope: domain.TaskScope{TaskID: task.ID()}}}}}
+
+	require.NoError(t, r.settle(task, receipts))
+
+	require.True(t, r.onlyRoomOf(task.ID()).Conversed())
 }
 
 func TestReviewSettled_TheFourthRoomOfAGoalOpensEscalatedAndOwnerRoomsAreNotCounted(t *testing.T) {

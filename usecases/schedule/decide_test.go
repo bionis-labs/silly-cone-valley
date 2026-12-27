@@ -107,6 +107,7 @@ func TestDecide_StartsOnlyReadyAndSentBackTasksOfARunningGoal(t *testing.T) {
 		"the lane paused":              {func(s *schedule.Snapshot) { s.LaneOpen = false }, nil},
 		"a held task":                  {func(s *schedule.Snapshot) { s.Tasks[0].Held = schedule.Reason{Text: "could not start: boom"} }, nil},
 		"all attempts used":            {func(s *schedule.Snapshot) { s.Tasks[0].Attempts = 3 }, nil},
+		"sent back by a merge":         {func(s *schedule.Snapshot) { s.Tasks[0].Attempts, s.Tasks[0].Unmerged = 3, true }, []string{"a>dinesh"}},
 		"attempts left":                {func(s *schedule.Snapshot) { s.Tasks[0].Attempts = 2 }, []string{"a>dinesh"}},
 	}
 	for name, c := range cases {

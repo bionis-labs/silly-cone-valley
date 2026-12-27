@@ -249,6 +249,7 @@ type taskSubmittedPayload struct {
 	RunID     string                  `json:"run_id"`
 	Commit    string                  `json:"commit"`
 	Tree      string                  `json:"tree"`
+	Bases     []rootCommitPayload     `json:"bases,omitempty"`
 	Delivery  []rootSubjectPayload    `json:"delivery"`
 	Checklist []checklistEntryPayload `json:"checklist"`
 }
@@ -405,7 +406,7 @@ func encodeWorkEvent(e domain.Event) (any, bool) {
 	case domain.TaskStarted:
 		return taskStartedPayload{task, e.RunID.String(), e.PersonaID.String(), e.Attempt, rootCommitPayloads(e.Bases)}, true
 	case domain.TaskSubmitted:
-		return taskSubmittedPayload{task, e.RunID.String(), e.Commit, e.Tree, rootSubjectPayloads(e.Delivery), checklistPayloads(e.Checklist)}, true
+		return taskSubmittedPayload{task, e.RunID.String(), e.Commit, e.Tree, rootCommitPayloads(e.Bases), rootSubjectPayloads(e.Delivery), checklistPayloads(e.Checklist)}, true
 	case domain.TaskSentBack:
 		return taskSentBackPayload{task, e.Commit, lineCommentPayloads(e.Comments)}, true
 	case domain.TaskBlocked:
@@ -631,7 +632,13 @@ func taskSubmitted(p taskSubmittedPayload, s domain.TaskScope, at time.Time) (do
 	if _, err := domain.NewDelivery(delivery); err != nil {
 		return nil, err
 	}
-	return domain.TaskSubmitted{TaskScope: s, RunID: run, Commit: p.Commit, Tree: p.Tree, Delivery: delivery, Checklist: checklistEntries(p.Checklist), At: at}, nil
+	var bases []domain.RootCommit
+	if len(p.Bases) > 0 {
+		if bases, err = rootCommits(p.Bases); err != nil {
+			return nil, err
+		}
+	}
+	return domain.TaskSubmitted{TaskScope: s, RunID: run, Commit: p.Commit, Tree: p.Tree, Bases: bases, Delivery: delivery, Checklist: checklistEntries(p.Checklist), At: at}, nil
 }
 
 func taskBlocked(p taskBlockedPayload, s domain.TaskScope, at time.Time) (domain.Event, error) {

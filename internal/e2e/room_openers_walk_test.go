@@ -19,13 +19,17 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 )
 
-func newPairRoomWorld(t *testing.T) *taskRoomWorld {
+func newPairRoomWorld(t *testing.T, rounds string) *taskRoomWorld {
 	t.Helper()
 	dir := t.TempDir()
 	barrier := filepath.Join(dir, "barrier")
 	require.NoError(t, os.MkdirAll(barrier, 0o755))
 	args := filepath.Join(dir, "room-args.jsonl")
-	rw := newScenarioWorld(t, "warroom", nil, nil, "SCV_FAKE_ROOM_ARGS_FILE="+args, "SCV_FAKE_ONCE_FILE="+filepath.Join(dir, "once"), "SCV_FAKE_BARRIER="+barrier+",2")
+	handIns := ""
+	if rounds != "" {
+		handIns = t.TempDir() + "," + rounds
+	}
+	rw := newScenarioWorld(t, "warroom", nil, nil, "SCV_FAKE_ROOM_ARGS_FILE="+args, "SCV_FAKE_ONCE_FILE="+filepath.Join(dir, "once"), "SCV_FAKE_BARRIER="+barrier+",2", "SCV_FAKE_HANDINS="+handIns)
 	return &taskRoomWorld{researchWorld: rw, roomArgs: args}
 }
 
@@ -68,7 +72,7 @@ func (w *taskRoomWorld) mergeFailures(id string) []domain.TaskMergeFailed {
 
 func TestRoomOpenersWalk_ABuildersBlockThatNamesAnotherTaskOpensARoomBetweenTheTwoBuildersAndTheDecisionRestartsTheBlockedTaskWithNoBlocker(t *testing.T) {
 	t.Parallel()
-	w := newPairRoomWorld(t)
+	w := newPairRoomWorld(t, "")
 	goalID, taskOf := w.startGoal("[block] Add the alpha and gamma modules")
 	alpha, gamma := taskOf("alpha"), taskOf("gamma")
 
@@ -123,7 +127,7 @@ func TestRoomOpenersWalk_ABuildersBlockThatNamesAnotherTaskOpensARoomBetweenTheT
 
 func TestRoomOpenersWalk_DeferringTheBlockedTaskWhileItsRoomTalksClosesTheRoomAndStopsTheTurn(t *testing.T) {
 	t.Parallel()
-	w := newPairRoomWorld(t)
+	w := newPairRoomWorld(t, "")
 	goalID, taskOf := w.startGoal("[block] [stall] Add the alpha and gamma modules")
 	gamma := taskOf("gamma")
 	room, runID := w.awaitStalledTurn(goalID)
@@ -140,22 +144,18 @@ func TestRoomOpenersWalk_DeferringTheBlockedTaskWhileItsRoomTalksClosesTheRoomAn
 
 func TestRoomOpenersWalk_TheSecondMergeConflictInARowOpensARoomBetweenTheTwoBuildersAndTheDecisionReachesTheAttemptThatMerges(t *testing.T) {
 	t.Parallel()
-	w := newPairRoomWorld(t)
+	w := newPairRoomWorld(t, "3,2")
 	goalID, taskOf := w.startGoal("[conflict] Add the alpha and gamma modules")
-	alpha, gamma := taskOf("alpha"), taskOf("gamma")
+	tasks := []string{taskOf("alpha"), taskOf("gamma"), taskOf("delta")}
 
 	opened := w.awaitRooms(goalID, 1)[0]
-	stuck, other := opened.TaskID, ""
-	for _, id := range []string{alpha, gamma} {
-		if id != stuck {
-			other = id
-		}
-	}
+	stuck, other := opened.TaskID, w.openerRooms(goalID)[0].OtherTaskID
 	decided := w.awaitRoom(goalID, 1, "decided")
 	w.a.awaitGoal(goalID, "ready_to_ship")
 
 	require.Equal(t, "merge_conflict", opened.Kind)
-	require.Contains(t, []string{alpha, gamma}, stuck)
+	require.Subset(t, tasks, []string{stuck, other})
+	require.NotEqual(t, stuck, other)
 	require.Contains(t, opened.Topic, "[conflict]")
 	require.Equal(t, 2, opened.Attempt, "the first conflict sent the task back with the report and no room")
 	require.Len(t, w.goalRooms(goalID), 1)
@@ -169,10 +169,12 @@ func TestRoomOpenersWalk_TheSecondMergeConflictInARowOpensARoomBetweenTheTwoBuil
 	require.Len(t, builders, 3)
 	require.Equal(t, []string{builders[0], builders[0], builders[0]}, builders, "the decision went to the builder who argued it")
 	require.Equal(t, builders[0], decided.Parties[0].ID)
-	require.Equal(t, w.startedBy(other)[0], decided.Parties[1].ID, "party B built the task that merged first")
+	require.Equal(t, w.startedBy(other)[0], decided.Parties[1].ID, "party B built the task that merged in between")
 	require.Equal(t, 8, decided.Statements)
 	require.Equal(t, "done", w.taskOnBoard(stuck).State, "the third attempt carried the decision and merged")
-	require.Equal(t, "done", w.taskOnBoard(other).State)
+	for _, id := range tasks {
+		require.Equal(t, "done", w.taskOnBoard(id).State)
+	}
 
 	roomOpened := w.roomOpenedSeq(opened.ID)
 	var failureSeqs []uint64
@@ -217,12 +219,10 @@ func (f *failsOnceAfterTheConflictRoom) MergeConflict(ctx context.Context, task,
 
 func TestRoomOpenersWalk_AnEngineStoppedBetweenTheConflictRoomsWriteAndTheSendBackComesBackWithOneRoomAndATaskThatIsSentBack(t *testing.T) {
 	t.Parallel()
-	w := newPairRoomWorld(t)
+	w := newPairRoomWorld(t, "3,2")
 	wrapper := &failsOnceAfterTheConflictRoom{inner: w.b.Room}
 	w.b.Integrate.WithRooms(wrapper)
 	goalID, taskOf := w.startGoal("[conflict] Add the alpha and gamma modules")
-	alpha, gamma := taskOf("alpha"), taskOf("gamma")
-
 	opened := w.awaitRooms(goalID, 1)[0]
 	eventually.Until(t, func() bool {
 		return wrapper.failed.Load() && len(w.mergeFailures(opened.TaskID)) == 1 && w.taskOnBoard(opened.TaskID).State == "verified"
@@ -234,6 +234,7 @@ func TestRoomOpenersWalk_AnEngineStoppedBetweenTheConflictRoomsWriteAndTheSendBa
 	require.Len(t, w.goalRooms(goalID), 1, "the replay found the room that was written")
 	require.Equal(t, opened.ID, w.goalRooms(goalID)[0].ID)
 	require.Len(t, w.mergeFailures(opened.TaskID), 2)
-	require.Equal(t, "done", w.taskOnBoard(alpha).State)
-	require.Equal(t, "done", w.taskOnBoard(gamma).State)
+	for _, key := range []string{"alpha", "gamma", "delta"} {
+		require.Equal(t, "done", w.taskOnBoard(taskOf(key)).State)
+	}
 }

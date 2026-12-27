@@ -65,3 +65,12 @@ func (a TaskAttempt) RootsOf(commit string) []RootSubject {
 	}
 	return nil
 }
+
+func SpentAttempts(started int, history []Event) int {
+	for _, e := range history {
+		if _, unmerged := e.(TaskMergeFailed); unmerged {
+			started--
+		}
+	}
+	return started
+}

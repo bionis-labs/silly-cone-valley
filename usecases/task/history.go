@@ -4,9 +4,22 @@ import (
 	"context"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/feed"
 )
 
-func WholeHistory(ctx context.Context, repo Repository, id domain.TaskID) ([]domain.Event, error) {
+type HistoryReader interface {
+	TaskHistory(ctx context.Context, id domain.TaskID, after uint64, limit int) ([]feed.Entry, error)
+}
+
+func SpentAttempts(ctx context.Context, reader HistoryReader, t domain.Task) (int, error) {
+	history, err := WholeHistory(ctx, reader, t.ID())
+	if err != nil {
+		return 0, err
+	}
+	return domain.SpentAttempts(t.Attempts(), history), nil
+}
+
+func WholeHistory(ctx context.Context, repo HistoryReader, id domain.TaskID) ([]domain.Event, error) {
 	var events []domain.Event
 	for after := uint64(0); ; {
 		page, err := repo.TaskHistory(ctx, id, after, historyPage)

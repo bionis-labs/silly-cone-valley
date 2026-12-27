@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -35,6 +36,7 @@ type board struct {
 	tasks   map[domain.TaskID]domain.Task
 	goals   map[domain.GoalID]domain.Goal
 	changes map[domain.TaskID]domain.Task
+	history map[domain.TaskID][]feed.Entry
 	project domain.Project
 }
 
@@ -49,6 +51,12 @@ func newBoard() *board {
 	branch, _ := domain.ParseBranch("main")
 	project, _ := domain.AddProject(projectID, name, domain.NewRepositoryRoot(domain.RootIDOf(repository), repository, branch), start)
 	return &board{tasks: map[domain.TaskID]domain.Task{}, goals: map[domain.GoalID]domain.Goal{goalID: goal}, changes: map[domain.TaskID]domain.Task{}, project: project}
+}
+
+func (b *board) TaskHistory(_ context.Context, id domain.TaskID, after uint64, _ int) ([]feed.Entry, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.DeleteFunc(slices.Clone(b.history[id]), func(e feed.Entry) bool { return e.Seq <= after }), nil
 }
 
 func (b *board) GetProject(_ context.Context, id domain.ProjectID) (domain.Project, error) {

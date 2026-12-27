@@ -29,7 +29,7 @@ func (f *fake) siteTurn(text string) {
 		f.result("planned", false, "completed")
 	case strings.Contains(text, reviewMarker):
 		hold("review", "review")
-		f.floorReviewTurn()
+		f.floorReviewTurn(text)
 	case strings.HasPrefix(text, "[scv-work]"):
 		f.siteBuildTurn(text)
 	default:

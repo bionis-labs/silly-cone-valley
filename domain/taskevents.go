@@ -133,6 +133,7 @@ type TaskSubmitted struct {
 	RunID     RunID
 	Commit    string
 	Tree      string
+	Bases     []RootCommit
 	Delivery  []RootSubject
 	Checklist []ChecklistEntry
 	At        time.Time

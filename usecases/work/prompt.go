@@ -173,7 +173,24 @@ func setupNote(t domain.Task) string {
 	if reviewed(t) {
 		submit += "; the reviewer can see the other tasks, and tells you what to change only as text"
 	}
-	return "How the work is set up: you are " + t.Role().Indefinite() + " and you work alone in your own worktree. Other personas work on other tasks of the goal at the same time, and you cannot see their work. When you submit, " + submit + ". The engine merges approved work into the goal's branch itself, and if a merge conflicts it sends the conflict back to you with a report and the commit you need. You never fetch, merge or push another task's work unless the engine's conflict message tells you to. Use work_block only when the task cannot be done in your worktree at all.\n\n" + kindNote + reviewLevelNote(t)
+	return "How the work is set up: you are " + t.Role().Indefinite() + " and you work alone in your own worktree. Other personas work on other tasks of the goal at the same time, and you cannot see their work. When you submit, " + submit + ". The engine merges approved work into the goal's branch itself, and if a merge conflicts it sends the conflict back to you with a report and the commit you need. You never fetch, merge or push another task's work unless the engine tells you to, in this message or in its answer to your hand-in. Use work_block only when the task cannot be done in your worktree at all.\n\n" + kindNote + reviewLevelNote(t)
+}
+
+func newestNote(newest []domain.RootCommit, several bool) string {
+	if len(newest) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\nStart from the goal's newest state. Other tasks of the goal were merged since your last run. Before anything else, bring their work into your branch, resolve every conflict so that both tasks' work survives, and commit:\n")
+	for _, base := range newest {
+		where := ""
+		if several {
+			where = " in the root " + base.Root.String()
+		}
+		fmt.Fprintf(&b, "- run `git merge %s`%s\n", base.Commit, where)
+	}
+	b.WriteString("These commits are already in your repository. If a report above names an older commit of the goal, use these instead.\n")
+	return b.String()
 }
 
 func reviewed(t domain.Task) bool { return t.Review().Level() != domain.ReviewNone }
@@ -224,7 +241,7 @@ func retryNote(t domain.Task, failures []Failure) string {
 		fmt.Fprintf(&b, "- check %s: %s\n", f.Gate, domain.ClipRunes(strings.TrimSpace(f.Summary), maxFailureRunes))
 	}
 	if slices.ContainsFunc(failures, func(f Failure) bool { return f.Review.Verdict() != "" }) {
-		b.WriteString("The reviewer reads the other tasks of the goal, but your worktree does not hold their work and the engine gives you no commit for a review request. Work from what the review says, edit the files in your worktree, and do not block to ask for a commit: block only when the task cannot be done at all.\n")
+		b.WriteString("The reviewer reads the other tasks of the goal, but your worktree may not hold their newest work. Work from what the review says, edit the files in your worktree, and do not block to ask for a commit: block only when the task cannot be done at all.\n")
 	}
 	b.WriteString("Fix this, commit, and submit again.\n")
 	return b.String()

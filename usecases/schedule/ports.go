@@ -15,6 +15,7 @@ import (
 type Reader interface {
 	Board(ctx context.Context) (task.Snapshot, error)
 	Snapshot(ctx context.Context) (roster.Snapshot, error)
+	task.HistoryReader
 }
 
 type Runs interface {

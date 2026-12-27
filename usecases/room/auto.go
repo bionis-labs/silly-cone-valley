@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
+	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
 const (
@@ -69,6 +70,10 @@ func (s *Service) openAuto(ctx context.Context, in autoOpening) (domain.Room, er
 	if err != nil {
 		return domain.Room{}, err
 	}
+	if limit != "" && in.trigger.Kind == domain.RoomTriggerMergeConflict {
+		s.settings.Logger.Info("room: no war room for a merge conflict, the task goes back to its builder", "task", in.task.ID().String(), "reason", limit)
+		return domain.Room{}, nil
+	}
 	opened, events, err := open(opening, limit, s.env.Now())
 	if err != nil {
 		return domain.Room{}, err
@@ -124,7 +129,11 @@ func (s *Service) limitOn(ctx context.Context, in autoOpening) (string, error) {
 	if slices.ContainsFunc(same.Rooms, func(r domain.Room) bool { return r.Trigger().Kind == in.trigger.Kind }) {
 		return "A war room already met about this task for the same reason, and it came back. It is yours to decide.", nil
 	}
-	if s.maxAttempts > 0 && in.task.Attempts() >= s.maxAttempts {
+	used, err := s.usedItsAttempts(ctx, in)
+	if err != nil {
+		return "", err
+	}
+	if used {
 		return fmt.Sprintf("The task has used its %d attempts, so an agreement could not start it again. It is yours to decide.", s.maxAttempts), nil
 	}
 	conversing, err := s.repo.Rooms(ctx, Filter{Goal: in.trigger.GoalID, Conversed: true})
@@ -135,6 +144,14 @@ func (s *Service) limitOn(ctx context.Context, in autoOpening) (string, error) {
 		return fmt.Sprintf("This goal already had %d war rooms. It is yours to decide.", MaxConversingRoomsPerGoal), nil
 	}
 	return "", nil
+}
+
+func (s *Service) usedItsAttempts(ctx context.Context, in autoOpening) (bool, error) {
+	if s.maxAttempts == 0 || in.task.Attempts() < s.maxAttempts || in.trigger.Kind == domain.RoomTriggerMergeConflict {
+		return false, nil
+	}
+	spent, err := task.SpentAttempts(ctx, s.board, in.task)
+	return spent >= s.maxAttempts, err
 }
 
 func partiesOf(people crowd, t domain.Task) ([2]domain.PersonaID, bool) {
