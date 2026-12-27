@@ -25,14 +25,14 @@ test("the pack seats exactly the personas of the engine's default team: the host
 const deskLines = readFileSync(new URL("../../domain/testdata/desks.txt", import.meta.url), "utf8").trim().split("\n");
 const markerOf = (desk: { id: string; own?: string }) => `${desk.id} ${desk.id === showPack.hostDesk ? "host" : (desk.own ?? "spare")}`;
 
-test("the pack has as many desks as the engine's cap on personas: the host desk, every seat and the spare desk", () => {
+test("the pack has as many desks as the engine's cap on personas: the host desk, every seat and the spare desks", () => {
   assert.equal(deskSpots(showPack).length, deskLines.length);
-  assert.equal(deskLines.length, 18);
+  assert.equal(deskLines.length, 19);
 });
 
 test("a desk's id is its room's slug, and inside the Stealth garage the slug with its row and column", () => {
   const rows = [3.6, 8.6, 13.6];
-  const columns = [11, 14, 17, 20, 23];
+  const columns = [12.4, 15.4, 18.4, 21.4, 24.4];
   for (const desk of showPack.desks) {
     if (desk.room !== "stealth-garage") {
       assert.equal(desk.id, desk.room, desk.id);
@@ -40,7 +40,7 @@ test("a desk's id is its room's slug, and inside the Stealth garage the slug wit
     }
     assert.equal(desk.id, `stealth-garage-${rows.indexOf(desk.at[1]) + 1}-${columns.indexOf(desk.at[0]) + 1}`, `${desk.id} at ${desk.at}`);
   }
-  assert.deepEqual(showPack.desks.map((desk) => desk.id), ["pitch-deck", ...Array.from({ length: 11 }, (_, i) => `stealth-garage-${Math.floor(i / 4) + 1}-${(i % 4) + 1}`), "goethe", "bansuri", "fife", "stealth-garage-3-4", "stealth-garage-1-5", "stealth-garage-2-5"]);
+  assert.deepEqual(showPack.desks.map((desk) => desk.id), ["pitch-deck", ...Array.from({ length: 11 }, (_, i) => `stealth-garage-${Math.floor(i / 4) + 1}-${(i % 4) + 1}`), "goethe", "bansuri", "fife", "stealth-garage-3-4", "stealth-garage-1-5", "stealth-garage-2-5", "stealth-garage-3-5"]);
 });
 
 test("the pack's desks are the engine's desk list exactly: same ids, same order, same host desk and same owners", () => {
@@ -48,7 +48,7 @@ test("the pack's desks are the engine's desk list exactly: same ids, same order,
   assert.equal(new Set(showPack.desks.map((desk) => desk.id)).size, showPack.desks.length);
   for (const id of showPack.desks.map((desk) => desk.id)) assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   assert.equal(hostDeskOf(showPack).id, "pitch-deck");
-  assert.deepEqual(spareDesksOf(showPack).map((desk) => desk.id), ["stealth-garage-3-4"]);
+  assert.deepEqual(spareDesksOf(showPack).map((desk) => desk.id), ["stealth-garage-3-4", "stealth-garage-3-5"]);
 });
 
 test("every seat lies inside its room, and two seats never share a place", () => {

@@ -130,6 +130,7 @@ func TestPersonaAdd_Refusals(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	h.addCeleste(t)
+	require.Equal(t, http.StatusOK, h.send(t, "persona.add", `{"id":"ada","name":"Ada","role":"pm"}`).StatusCode)
 
 	code, message, _ := h.refusal(t, "persona.add", `{"id":"celeste","name":"Again","role":"pm"}`, http.StatusConflict)
 	require.Equal(t, "conflict", code)
@@ -138,7 +139,7 @@ func TestPersonaAdd_Refusals(t *testing.T) {
 	code, message, _ = h.refusal(t, "persona.add", `{"id":"other","name":"Other","role":"pm"}`, http.StatusConflict)
 	require.Equal(t, "conflict", code)
 	require.Equal(t, "The office has no free desk.", message)
-	require.Len(t, h.snapshot(t).Personas, 18)
+	require.Len(t, h.snapshot(t).Personas, 19)
 }
 
 func TestPersonaAdd_RefusesBadInput(t *testing.T) {

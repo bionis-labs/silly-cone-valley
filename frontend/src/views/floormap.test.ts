@@ -393,7 +393,7 @@ test("the Map and the List agree: the same people, states, words and links, and 
   assert.equal(rows.length, 20);
   const rowOf = (id: string) => rows.find((row) => row.find("a")[0].getAttribute("href") === `#/team/${id}`)!;
   const mapped = tags(h.host);
-  assert.equal(mapped.length, 18, "the second and the third stranger have no desk to sit at");
+  assert.equal(mapped.length, 19, "the third stranger has no desk to sit at");
   assert.equal(mapped.some((link) => link.id === "tag-new-3"), false);
   for (const link of mapped) {
     const id = link.id.slice("tag-".length);

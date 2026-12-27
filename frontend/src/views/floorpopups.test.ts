@@ -212,7 +212,7 @@ test("a hire chip opens the hire popup titled with the place, and a hire from it
   const people = roster.filter((person) => !away.includes(person));
   const h = open({ people, hirable });
   const chips = h.host.find("button").filter((node) => node.id.startsWith("hire-desk-"));
-  assert.equal(chips.length, 2, "the spare desk and the desk of the person who is not hired are free");
+  assert.equal(chips.length, 3, "the spare desks and the desk of the person who is not hired are free");
   const chip = chips[0];
   const desk = showPack.desks.find((candidate) => `hire-desk-${candidate.id}` === chip.id)!;
   assert.equal(chip.getAttribute("aria-label"), `Hire someone at ${deskPlace(showPack, desk)}`);
@@ -499,7 +499,7 @@ test("a popup's close button comes first, so it can stay at the top while the po
 test("a popup says which bottom corners of the toasts it takes, when it takes the right one", () => {
   const h = open();
   const layer = byClass(h.host, "div", "floor-popups")[0];
-  buttonOf(h.host, "tag-dinesh").fire("click");
+  buttonOf(h.host, "tag-erlich").fire("click");
   const popup = popupOf(h.host, "details");
   let asked = 0;
   const placeIn = (x: number, width: number) => {

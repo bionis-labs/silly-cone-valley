@@ -150,12 +150,12 @@ test("an engine that says the person is already on the floor is shown as it said
 });
 
 test("a full office offers nobody and says so in one line", () => {
-  const people = Array.from({ length: 18 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
+  const people = Array.from({ length: 19 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
   const { root } = open({ people });
 
   assert.equal(cards(root).length, 0);
   assert.equal(root.find("button").length, 0);
-  assert.ok(root.textContent.includes("The office is full: all 18 desks are taken. Send someone home from the Team page to make room."));
+  assert.ok(root.textContent.includes("The office is full: all 19 desks are taken. Send someone home from the Team page to make room."));
 });
 
 test("when everyone is on the floor the list says that and has no cards", () => {

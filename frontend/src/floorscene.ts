@@ -197,7 +197,7 @@ export function seatedOf(view: FloorView): Seated[] {
   return view.desks.flatMap((desk) => (desk.at === null ? [] : [{ desk, at: desk.at }]));
 }
 
-const spotKey = (at: [number, number]): string => `${at[0]},${at[1]}`;
+const spotKey = (at: [number, number]): string => `${at[0].toFixed(2)},${at[1].toFixed(2)}`;
 
 export function spareDesks(view: FloorView): [number, number][] {
   const emptied = view.desks.flatMap((desk) => (desk.atWarRoom && desk.seat !== null ? [desk.seat.at] : []));

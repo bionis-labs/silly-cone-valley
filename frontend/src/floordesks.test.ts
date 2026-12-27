@@ -70,16 +70,16 @@ test("a desk id from an older build is no desk: the persona is seated automatica
 
   assert.equal(seats.get("gilfoyle")?.id, "goethe", "at his own desk");
   assert.equal(seats.get("celeste")?.id, "stealth-garage-3-4");
-  assert.equal(seats.get("visitor")?.id, "stealth-garage-1-1");
+  assert.equal(seats.get("visitor")?.id, "stealth-garage-3-5");
   assert.equal(old.every((id) => !deskIds.includes(id)), true);
 });
 
-test("with a small roster everyone still has a desk: the spare desk first, then the desks of people who are not hired, and every desk nobody sits at is free", () => {
+test("with a small roster everyone still has a desk: the spare desks first, then the desks of people who are not hired, and every desk nobody sits at is free", () => {
   const guests: Persona[] = ["a", "b", "c", "d"].map((id) => ({ id: `guest-${id}`, name: id, role: "pm", custom: true }));
   const view = floorOf(inputOf({ roster: [roster[0], ...guests] }));
 
-  assert.deepEqual(view.desks.map((desk) => desk.seat?.id), ["pitch-deck", "stealth-garage-3-4", "stealth-garage-1-1", "stealth-garage-1-2", "stealth-garage-1-3"]);
-  assert.equal(view.free.length, 13);
+  assert.deepEqual(view.desks.map((desk) => desk.seat?.id), ["pitch-deck", "stealth-garage-3-4", "stealth-garage-3-5", "stealth-garage-1-1", "stealth-garage-1-2"]);
+  assert.equal(view.free.length, 14);
 });
 
 test("a swap of two explicit desks moves only the two figures", () => {
@@ -100,12 +100,12 @@ function rng(seed: number) {
   };
 }
 
-test("property: over random rosters, explicit desks (valid or not) and swaps, no desk has two figures, everyone has a desk up to eighteen and the host sits at the host desk", () => {
+test("property: over random rosters, explicit desks (valid or not) and swaps, no desk has two figures, everyone has a desk up to nineteen and the host sits at the host desk", () => {
   const plan = planOf(showPack);
   const layout = layoutOf(plan, 1000, 760, fitCamera(plan));
   for (let seed = 1; seed <= 40; seed++) {
     const next = rng(seed * 2654435761);
-    const count = 2 + Math.floor(next() * 15);
+    const count = 2 + Math.floor(next() * 18);
     const pool = [...roster.slice(1)];
     const people: Persona[] = [roster[0]];
     while (people.length < count) {

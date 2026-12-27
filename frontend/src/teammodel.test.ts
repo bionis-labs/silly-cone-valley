@@ -8,7 +8,7 @@ import { team } from "./testing/floorkit.ts";
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 const celeste: Persona = { id: "celeste", name: "Celeste", role: "pm", custom: true };
-const full = (roster: Persona[]): Persona[] => [...roster, celeste];
+const full = (roster: Persona[]): Persona[] => [...roster, celeste, { ...celeste, id: "ada", name: "Ada" }];
 const fields = { name: "Ada", id: "ada", role: "builder", brief: "" };
 
 test("the desk count is the engine's cap", () => {

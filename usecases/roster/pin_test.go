@@ -39,7 +39,7 @@ func requireBystandersStayed(t *testing.T, before, after map[domain.PersonaID]do
 func crowd(t *testing.T) (*roster.Service, *memory.Store, *fakeActivity) {
 	t.Helper()
 	svc, store, activity := hostTeam(t)
-	for _, id := range []string{"celeste", "ada", "grace"} {
+	for _, id := range []string{"celeste", "hedy", "ada", "grace"} {
 		_, err := svc.Add(t.Context(), roster.AddInput{ID: id, Name: strings.ToUpper(id[:1]) + id[1:], Role: "pm"})
 		require.NoError(t, err)
 	}

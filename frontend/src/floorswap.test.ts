@@ -13,7 +13,8 @@ const ownSeats = Object.entries(everySeat).filter(([id]) => id !== "erlich");
 
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 const celeste: Persona = { id: "celeste", name: "Celeste", role: "pm", custom: true };
-const sixteen = [...roster, celeste];
+const ada: Persona = { id: "ada", name: "Ada", role: "pm", custom: true };
+const everyone = [...roster, celeste, ada];
 const plan = planOf(showPack);
 const layout = layoutOf(plan, 1000, 760, fitCamera(plan));
 const key = (at: [number, number]) => at.join(",");
@@ -47,7 +48,7 @@ function assertOneFloor(people: Persona[], rooms: Room[] = []): FloorView {
   return view;
 }
 
-test("the default roster: the host at the host seat, everyone else at their own desk, the spare desk empty", () => {
+test("the default roster: the host at the host seat, everyone else at their own desk, the spare desks empty", () => {
   const view = assertOneFloor(roster);
 
   assert.deepEqual(at(view, "erlich"), hostSeat.at);
@@ -55,8 +56,8 @@ test("the default roster: the host at the host seat, everyone else at their own 
   assert.deepEqual(sceneOf(showPack, view).spare, spareSeats.map((desk) => desk.at));
 });
 
-test("a custom persona made host takes the host seat and the old host takes the spare desk", () => {
-  const view = assertOneFloor(hostOf(sixteen, "celeste"));
+test("a custom persona made host takes the host seat and the old host takes the first spare desk", () => {
+  const view = assertOneFloor(hostOf(everyone, "celeste"));
 
   assert.deepEqual(at(view, "celeste"), hostSeat.at);
   assert.deepEqual(at(view, "erlich"), spareSeats[0].at);
@@ -65,11 +66,12 @@ test("a custom persona made host takes the host seat and the old host takes the 
 });
 
 test("a pack persona made host leaves their own desk to the next persona without one, in roster order", () => {
-  const view = assertOneFloor(hostOf(sixteen, "richard"));
+  const view = assertOneFloor(hostOf(everyone, "richard"));
 
   assert.deepEqual(at(view, "richard"), hostSeat.at);
   assert.deepEqual(at(view, "erlich"), spareSeats[0].at);
-  assert.deepEqual(at(view, "celeste"), everySeat.richard.at);
+  assert.deepEqual(at(view, "celeste"), spareSeats[1].at);
+  assert.deepEqual(at(view, "ada"), everySeat.richard.at);
   assert.deepEqual(sceneOf(showPack, view).spare, []);
   assert.deepEqual(deskOf(view, "richard").seat, hostSeat);
 });
@@ -78,45 +80,45 @@ test("a vacated desk nobody takes is drawn empty", () => {
   const view = assertOneFloor(hostOf(roster, "richard"));
 
   assert.deepEqual(at(view, "erlich"), spareSeats[0].at);
-  assert.deepEqual(sceneOf(showPack, view).spare, [everySeat.richard.at]);
+  assert.deepEqual(sceneOf(showPack, view).spare, [spareSeats[1].at, everySeat.richard.at]);
 });
 
 test("a desk in another room vacated by a new host is taken in that room", () => {
-  const view = assertOneFloor(hostOf(sixteen, "gilfoyle"));
+  const view = assertOneFloor(hostOf(everyone, "gilfoyle"));
 
-  assert.deepEqual(at(view, "celeste"), everySeat.gilfoyle.at);
-  assert.equal(deskOf(view, "celeste").room, "goethe");
+  assert.deepEqual(at(view, "ada"), everySeat.gilfoyle.at);
+  assert.equal(deskOf(view, "ada").room, "goethe");
 });
 
 test("swapping back puts every persona where they were", () => {
   const places = (view: FloorView) => view.desks.map((desk) => [desk.personaId, desk.room, desk.at]);
-  const before = places(viewOf(sixteen));
-  const there = assertOneFloor(hostOf(sixteen, "richard"));
-  const back = assertOneFloor(hostOf(hostOf(sixteen, "richard"), "erlich"));
+  const before = places(viewOf(everyone));
+  const there = assertOneFloor(hostOf(everyone, "richard"));
+  const back = assertOneFloor(hostOf(hostOf(everyone, "richard"), "erlich"));
 
   assert.notDeepEqual(places(there), before);
   assert.deepEqual(places(back), before);
 });
 
-test("eighteen personas with a custom host fill all eighteen desks", () => {
-  const view = assertOneFloor(hostOf(sixteen, "celeste"));
+test("nineteen personas with a custom host fill all nineteen desks", () => {
+  const view = assertOneFloor(hostOf(everyone, "celeste"));
 
-  assert.equal(seatedOf(view).length, 18);
-  assert.equal(new Set(seatedOf(view).map(({ at: spot }) => key(spot))).size, 18);
+  assert.equal(seatedOf(view).length, 19);
+  assert.equal(new Set(seatedOf(view).map(({ at: spot }) => key(spot))).size, 19);
   assert.equal(view.desks.every((desk) => desk.at !== null), true);
 });
 
-test("a nineteenth persona, which the engine refuses, has no desk and nothing crashes", () => {
+test("a twentieth persona, which the engine refuses, has no desk and nothing crashes", () => {
   const extra: Persona = { id: "extra", name: "Extra", role: "qa" };
-  const view = viewOf(hostOf([...sixteen, extra], "celeste"));
+  const view = viewOf(hostOf([...everyone, extra], "celeste"));
 
   assert.equal(deskOf(view, "extra").at, null);
-  assert.equal(seatedOf(view).length, 18);
-  assert.equal(sceneOf(showPack, view).seats.length, 18);
+  assert.equal(seatedOf(view).length, 19);
+  assert.equal(sceneOf(showPack, view).seats.length, 19);
 });
 
 test("a host in a war room sits in the Fishbowl and the host seat is drawn empty, then the host is back when the room closes", () => {
-  const people = hostOf(sixteen, "celeste");
+  const people = hostOf(everyone, "celeste");
   const open = room("r1", { moderator: { id: "celeste", name: "Celeste", role: "host" } });
   const during = assertOneFloor(people, [open]);
 
@@ -137,7 +139,7 @@ test("a host in a war room sits in the Fishbowl and the host seat is drawn empty
 });
 
 test("a war room moves nobody but the three in it, whoever the host is", () => {
-  const people = hostOf(sixteen, "celeste");
+  const people = hostOf(everyone, "celeste");
   const calm = assertOneFloor(people);
   const during = assertOneFloor(people, [room("r1")]);
 
@@ -159,7 +161,7 @@ function rng(seed: number) {
 test("over random sequences of swaps on a full and a short roster, with and without a war room, the List and the Map agree, no desk is shared and every desk is occupied or drawn empty unless its pack persona is off the roster", () => {
   for (let seed = 1; seed <= 25; seed++) {
     const next = rng(seed * 2654435761);
-    let people = next() < 0.5 ? sixteen : roster;
+    let people = next() < 0.5 ? everyone : roster;
     for (let step = 0; step < 12; step++) {
       people = hostOf(people, people[Math.floor(next() * people.length)].id);
       const host = people.find((person) => person.role === "host")!;

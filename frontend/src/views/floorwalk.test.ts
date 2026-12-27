@@ -387,7 +387,7 @@ const ingest = (h: Harness, type: string, data: object) => {
 };
 
 test("a hire's pins and its creation arrive one event at a time and only the newcomer walks, in from the entrance", () => {
-  const people: Persona[] = [roster[0], ...["celeste", "ada", "grace"].map((id) => ({ id, name: id, role: "pm", custom: true }))];
+  const people: Persona[] = [roster[0], ...["celeste", "hedy", "ada", "grace"].map((id) => ({ id, name: id, role: "pm", custom: true }))];
   const h = open({ people });
   const home = Object.fromEntries(people.map((person) => [person.id, positionOf(tagOf(h.host, person.id))]));
 

@@ -99,9 +99,9 @@ func seatRuleCases() []seatCase {
 		{Name: "the default full roster", Roster: castSitters()},
 		{Name: "the host alone", Roster: []seatSitter{sitter("erlich", "host")}},
 		{Name: "the host and one custom persona sit at the spare desk", Roster: []seatSitter{sitter("erlich", "host"), celeste}},
-		{Name: "a custom persona fills the last desk", Roster: append(castSitters(), celeste)},
+		{Name: "a custom persona fills the last desk", Roster: append(castSitters(), celeste, sitter("guest-a", "pm"))},
 		{Name: "a custom persona made host, the old host demoted", Roster: append(castWithRole("erlich", "pm"), pinnedAt(sitter("celeste", "host"), "stealth-garage-1-1"))},
-		{Name: "a pack persona made host, the old host and a custom persona take the spare and the vacated desks", Roster: append(erlichDemoted("richard"), celeste)},
+		{Name: "a pack persona made host, the old host and two custom personas take the spare and the vacated desks", Roster: append(erlichDemoted("richard"), celeste, sitter("guest-a", "pm"))},
 		{Name: "a pack persona made host, nobody takes the vacated desk", Roster: erlichDemoted("richard")},
 		{Name: "an explicit desk for a custom persona", Roster: []seatSitter{sitter("erlich", "host"), pinnedAt(celeste, "fife")}},
 		{Name: "an explicit desk on the desk of a pack persona who is not hired", Roster: []seatSitter{sitter("erlich", "host"), pinnedAt(celeste, "stealth-garage-1-1")}},
@@ -111,12 +111,12 @@ func seatRuleCases() []seatCase {
 		{Name: "an explicit desk of a sent-home persona is ignored", Roster: []seatSitter{sitter("erlich", "host"), home(pinnedAt(celeste, "stealth-garage-1-1")), sitter("dinesh", "builder")}},
 		{Name: "the host desk is never an explicit desk of someone else", Roster: []seatSitter{sitter("erlich", "host"), pinnedAt(celeste, "pitch-deck")}},
 		{Name: "two explicit claims on one desk: the first in roster order wins", Roster: []seatSitter{sitter("erlich", "host"), pinnedAt(celeste, "bansuri"), pinnedAt(sitter("guest-a", "qa"), "bansuri")}},
-		{Name: "personas with no desk of their own take absent desks after the spare desk", Roster: append([]seatSitter{sitter("erlich", "host")}, newcomers(4)...)},
+		{Name: "personas with no desk of their own take absent desks after the spare desks", Roster: append([]seatSitter{sitter("erlich", "host")}, newcomers(4)...)},
 		{Name: "a roster with no host leaves the host desk empty", Roster: []seatSitter{sitter("dinesh", "builder"), celeste}},
-		{Name: "the host and custom personas fill every desk", Roster: append([]seatSitter{sitter("erlich", "host")}, newcomers(17)...)},
-		{Name: "a pack host, the old host, a custom persona and two guests: spare, then the vacated desk, then the absent desks", Roster: []seatSitter{sitter("richard", "host"), sitter("erlich", "pm"), celeste, sitter("guest-a", "pm"), sitter("guest-b", "pm")}},
-		{Name: "an explicit desk leaves its own desk vacated and a second pack host vacates another: vacated desks in desk order before absent ones", Roster: []seatSitter{sitter("jared", "host"), pinnedAt(sitter("dinesh", "builder"), "fife"), celeste, sitter("guest-a", "pm"), sitter("guest-b", "pm"), sitter("guest-c", "pm")}},
-		{Name: "a hired pack persona's own desk is taken by an explicit claim, the absent desks come last", Roster: []seatSitter{sitter("erlich", "host"), sitter("dinesh", "builder"), pinnedAt(celeste, "stealth-garage-1-1"), sitter("guest-a", "pm"), sitter("guest-b", "pm")}},
+		{Name: "the host and custom personas fill every desk", Roster: append([]seatSitter{sitter("erlich", "host")}, newcomers(18)...)},
+		{Name: "a pack host, the old host, a custom persona and three guests: the spare desks, then the vacated desk, then the absent desks", Roster: []seatSitter{sitter("richard", "host"), sitter("erlich", "pm"), celeste, sitter("guest-a", "pm"), sitter("guest-b", "pm"), sitter("guest-c", "pm")}},
+		{Name: "an explicit desk leaves its own desk vacated and a second pack host vacates another: vacated desks in desk order before absent ones", Roster: []seatSitter{sitter("jared", "host"), pinnedAt(sitter("dinesh", "builder"), "fife"), celeste, sitter("guest-a", "pm"), sitter("guest-b", "pm"), sitter("guest-c", "pm"), sitter("guest-d", "pm")}},
+		{Name: "a hired pack persona's own desk is taken by an explicit claim, the absent desks come last", Roster: []seatSitter{sitter("erlich", "host"), sitter("dinesh", "builder"), pinnedAt(celeste, "stealth-garage-1-1"), sitter("guest-a", "pm"), sitter("guest-b", "pm"), sitter("guest-c", "pm")}},
 		{Name: "an explicit claim on a booth displaces its pack owner", Roster: []seatSitter{sitter("erlich", "host"), pinnedAt(celeste, "goethe"), sitter("gilfoyle", "reviewer")}},
 	}
 }
@@ -257,31 +257,36 @@ func TestAssignDesks_ReadsTheRuleOffTheTable(t *testing.T) {
 	require.Equal(t, "stealth-garage-1-1", seatOf("a swap leaves both with explicit desks", "jared"))
 	require.Equal(t, "stealth-garage-1-1", seatOf("an explicit desk on a hired pack persona's own desk sends them to the spare desk", "celeste"))
 	require.Equal(t, "stealth-garage-3-4", seatOf("an explicit desk on a hired pack persona's own desk sends them to the spare desk", "dinesh"))
-	vacatedThenAbsent := "a pack host, the old host, a custom persona and two guests: spare, then the vacated desk, then the absent desks"
+	vacatedThenAbsent := "a pack host, the old host, a custom persona and three guests: the spare desks, then the vacated desk, then the absent desks"
 	require.Equal(t, "stealth-garage-3-4", seatOf(vacatedThenAbsent, "erlich"))
-	require.Equal(t, "stealth-garage-2-1", seatOf(vacatedThenAbsent, "celeste"))
-	require.Equal(t, "stealth-garage-1-1", seatOf(vacatedThenAbsent, "guest-a"))
-	require.Equal(t, "stealth-garage-1-2", seatOf(vacatedThenAbsent, "guest-b"))
+	require.Equal(t, "stealth-garage-3-5", seatOf(vacatedThenAbsent, "celeste"))
+	require.Equal(t, "stealth-garage-2-1", seatOf(vacatedThenAbsent, "guest-a"))
+	require.Equal(t, "stealth-garage-1-1", seatOf(vacatedThenAbsent, "guest-b"))
+	require.Equal(t, "stealth-garage-1-2", seatOf(vacatedThenAbsent, "guest-c"))
 	mixed := "an explicit desk leaves its own desk vacated and a second pack host vacates another: vacated desks in desk order before absent ones"
 	require.Equal(t, "fife", seatOf(mixed, "dinesh"))
 	require.Equal(t, "stealth-garage-3-4", seatOf(mixed, "celeste"))
-	require.Equal(t, "stealth-garage-1-1", seatOf(mixed, "guest-a"))
-	require.Equal(t, "stealth-garage-1-2", seatOf(mixed, "guest-b"))
-	require.Equal(t, "stealth-garage-1-3", seatOf(mixed, "guest-c"))
+	require.Equal(t, "stealth-garage-3-5", seatOf(mixed, "guest-a"))
+	require.Equal(t, "stealth-garage-1-1", seatOf(mixed, "guest-b"))
+	require.Equal(t, "stealth-garage-1-2", seatOf(mixed, "guest-c"))
+	require.Equal(t, "stealth-garage-1-3", seatOf(mixed, "guest-d"))
 	taken := "a hired pack persona's own desk is taken by an explicit claim, the absent desks come last"
 	require.Equal(t, "stealth-garage-3-4", seatOf(taken, "dinesh"))
-	require.Equal(t, "stealth-garage-1-2", seatOf(taken, "guest-a"))
-	require.Equal(t, "stealth-garage-1-3", seatOf(taken, "guest-b"))
+	require.Equal(t, "stealth-garage-3-5", seatOf(taken, "guest-a"))
+	require.Equal(t, "stealth-garage-1-2", seatOf(taken, "guest-b"))
+	require.Equal(t, "stealth-garage-1-3", seatOf(taken, "guest-c"))
 	require.Equal(t, "stealth-garage-1-1", seatOf("an explicit desk of a sent-home persona is ignored", "dinesh"))
 	require.Equal(t, "stealth-garage-3-4", seatOf("the host desk is never an explicit desk of someone else", "celeste"))
 	require.Equal(t, "bansuri", seatOf("two explicit claims on one desk: the first in roster order wins", "celeste"))
 	require.Equal(t, "stealth-garage-3-4", seatOf("two explicit claims on one desk: the first in roster order wins", "guest-a"))
-	require.Equal(t, "stealth-garage-3-4", seatOf("personas with no desk of their own take absent desks after the spare desk", "guest-a"))
-	require.Equal(t, "stealth-garage-1-1", seatOf("personas with no desk of their own take absent desks after the spare desk", "guest-b"))
+	require.Equal(t, "stealth-garage-3-4", seatOf("personas with no desk of their own take absent desks after the spare desks", "guest-a"))
+	require.Equal(t, "stealth-garage-3-5", seatOf("personas with no desk of their own take absent desks after the spare desks", "guest-b"))
+	require.Equal(t, "stealth-garage-1-1", seatOf("personas with no desk of their own take absent desks after the spare desks", "guest-c"))
 	require.Equal(t, "stealth-garage-3-4", seatOf("a roster with no host leaves the host desk empty", "celeste"))
 	require.Equal(t, "stealth-garage-1-1", seatOf("a roster with no host leaves the host desk empty", "dinesh"))
-	require.Equal(t, "stealth-garage-3-4", seatOf("a pack persona made host, the old host and a custom persona take the spare and the vacated desks", "erlich"))
-	require.Equal(t, "stealth-garage-2-1", seatOf("a pack persona made host, the old host and a custom persona take the spare and the vacated desks", "celeste"))
+	require.Equal(t, "stealth-garage-3-4", seatOf("a pack persona made host, the old host and two custom personas take the spare and the vacated desks", "erlich"))
+	require.Equal(t, "stealth-garage-3-5", seatOf("a pack persona made host, the old host and two custom personas take the spare and the vacated desks", "celeste"))
+	require.Equal(t, "stealth-garage-2-1", seatOf("a pack persona made host, the old host and two custom personas take the spare and the vacated desks", "guest-a"))
 }
 
 func findCase(t *testing.T, name string) seatCase {
@@ -459,7 +464,7 @@ func TestPinBystanders_PinsOnlyWhoWouldMoveAtTheDeskTheySitAtNow(t *testing.T) {
 
 	require.Empty(t, pins, "Celeste keeps the spare desk when Dinesh arrives at his own")
 
-	absent := personasOf(t, []seatSitter{sitter("erlich", "host"), sitter("celeste", "pm"), sitter("guest-a", "pm"), sitter("guest-b", "pm")})
+	absent := personasOf(t, []seatSitter{sitter("erlich", "host"), sitter("celeste", "pm"), sitter("ada", "pm"), sitter("guest-a", "pm"), sitter("guest-b", "pm")})
 	hired := personasOf(t, []seatSitter{sitter("dinesh", "builder")})[0]
 	pins = domain.PinBystanders(absent, append(slices.Clone(absent), hired), "dinesh")
 	require.Equal(t, []domain.DeskPin{{ID: "guest-a", Desk: "stealth-garage-1-1"}, {ID: "guest-b", Desk: "stealth-garage-1-2"}}, pins, "guest-a sat on Dinesh's own desk, which he would now take, and guest-b would slide up behind him; Celeste on the spare desk is untouched")

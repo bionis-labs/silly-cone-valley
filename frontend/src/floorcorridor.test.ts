@@ -103,8 +103,8 @@ test("no walk from a bullpen desk to a leisure spot or a war room seat goes thro
   assert.ok(walks > 200, `${walks} walks`);
 });
 
-test("with the west walk closed the same walks do go through the offices, so the test above has teeth", () => {
-  const closed = withProp(officeOf(showPack), blockAt("lamp", 10, 8.3, 0.4));
+test("with the west walk and the aisle beside it closed the same walks do go through the offices, so the test above has teeth", () => {
+  const closed = withProp(officeOf(showPack), { name: "shelf", x0: 9, y0: 7.9, x1: 12.4, y1: 8.7 });
   const finder = pathFinder(closed);
   const dinesh = showPack.desks.find((desk) => desk.id === "stealth-garage-1-1")!;
   const spot = showPack.leisure.find((candidate) => candidate.id === "lounge-womb")!;
@@ -115,10 +115,11 @@ test("with the west walk closed the same walks do go through the offices, so the
 
 const figureOf = (state: WalkState): Figure => state.figures.get("p")!;
 
-test("a war room party walks from a desk on the west side of the bullpen to the Fishbowl along the west walk and the south walk, never through an office", () => {
+test("a war room party walks from a desk on the west side of the bullpen to the Fishbowl along the west walk or the aisle beside it and the south walk, never through an office", () => {
   const finder = pathFinder(officeOf(showPack));
   const west = showPack.art.walks[0].rect;
   const south = showPack.art.walks[1].rect;
+  const firstColumn = Math.min(...showPack.desks.filter((desk) => desk.room === "stealth-garage").map((desk) => desk.at[0]));
   const dinesh = showPack.desks.find((desk) => desk.id === "stealth-garage-1-1")!;
   const richard = showPack.desks.find((desk) => desk.id === "stealth-garage-2-1")!;
   for (const [desk, seat] of [[dinesh, showPack.warRoomSeats.partyA], [richard, showPack.warRoomSeats.host], [dinesh, showPack.warRoomSeats.partyB]] as const) {
@@ -130,9 +131,9 @@ test("a war room party walks from a desk on the west side of the bullpen to the 
     }
     assert.equal(isWalking(state), false, `${desk.id} to ${seat.at}`);
     assert.ok(seen.every((point) => !inRect(PITCH_DECK, point) && !inRect(OWNER_OFFICE, point)), `${desk.id}: the party walked through an office`);
-    const inWest = (point: Point) => point[0] >= west.x && point[0] <= west.x + west.w && point[1] >= west.y && point[1] <= west.y + west.h;
+    const inWest = (point: Point) => point[0] >= west.x && point[0] <= firstColumn && point[1] >= west.y && point[1] <= west.y + west.h;
     const inSouth = (point: Point) => point[0] >= south.x && point[0] <= south.x + south.w && point[1] >= south.y && point[1] <= south.y + south.h;
-    assert.ok(seen.some(inWest), `${desk.id}: the walk never used the west walk`);
+    assert.ok(seen.some(inWest), `${desk.id}: the walk never used the west walk or its aisle`);
     assert.ok(seen.some(inSouth), `${desk.id}: the walk never used the south walk`);
   }
 });

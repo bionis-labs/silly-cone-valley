@@ -189,7 +189,7 @@ test("the counter follows the brief, and a brief over the limit is refused befor
 });
 
 test("with every desk taken the form says so and sends nothing", async () => {
-  const { root } = open([...roster, celeste]);
+  const { root } = open([...roster, celeste, { ...celeste, id: "grace", name: "Grace" }]);
   type(root, "add-name", "Ada");
 
   await submit(root);

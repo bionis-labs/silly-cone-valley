@@ -87,6 +87,7 @@ func TestPersonaHire_AFullOfficeHasNoFreeDesk(t *testing.T) {
 	h := start(t)
 	h.login(t)
 	h.addCeleste(t)
+	require.Equal(t, http.StatusOK, h.send(t, "persona.add", `{"id":"ada","name":"Ada","role":"pm"}`).StatusCode)
 	require.Equal(t, http.StatusOK, h.send(t, "persona.dismiss", `{"persona_id":"dinesh"}`).StatusCode)
 	require.Equal(t, http.StatusOK, h.send(t, "persona.add", `{"id":"other","name":"Other","role":"pm"}`).StatusCode)
 

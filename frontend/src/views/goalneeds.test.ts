@@ -162,7 +162,7 @@ test("a refused approval after the hires says so and keeps the hires", async () 
 });
 
 test("when the office cannot take everyone it hires what fits, says what could not be hired and does not approve", async () => {
-  const people = Array.from({ length: 17 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
+  const people = Array.from({ length: 18 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
   const { root, stop } = await open([{ role: "builder", count: 3, reason: "r" }], { people });
 
   assert.ok(root.byId("goal-hire-preview")!.textContent.includes("The office has no free desk for 2 builders"));
@@ -177,7 +177,7 @@ test("when the office cannot take everyone it hires what fits, says what could n
 });
 
 test("a full office offers no Approve and hire, and says why on the card", async () => {
-  const people = Array.from({ length: 18 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
+  const people = Array.from({ length: 19 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
   const { root, stop } = await open(twoBuilders, { people });
 
   assert.equal(approveHire(root), null);

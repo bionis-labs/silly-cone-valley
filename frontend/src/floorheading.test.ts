@@ -247,7 +247,7 @@ test("arriving at a standing spot (the soft-serve machine, the fridge, both ping
       assert.equal(arrived.heading, quarterHeading(spot.facing));
       checked++;
     }
-  assert.equal(checked, 144);
+  assert.equal(checked, 152);
 });
 
 test("arriving at a seat (war room chairs, couches, stools, nap pods) from every desk still ends exactly on the seat's quarter, and the frame before is within the stretch of the step", () => {

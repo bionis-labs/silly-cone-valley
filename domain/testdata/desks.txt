@@ -16,3 +16,4 @@ fife laflamme
 stealth-garage-3-4 spare
 stealth-garage-1-5 becky
 stealth-garage-2-5 danny
+stealth-garage-3-5 spare

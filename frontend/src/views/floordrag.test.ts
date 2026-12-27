@@ -150,7 +150,7 @@ test("picking up a figure lifts it: every desk is marked by what a drop would do
   lift(h, "dinesh");
 
   assert.equal(lifting(h.host), true);
-  assert.equal(marks(h.host).length, 18);
+  assert.equal(marks(h.host).length, 19);
   const verdicts = Object.fromEntries(marks(h.host).map((node) => [node.getAttribute("data-desk")!, node.getAttribute("data-verdict")!]));
   assert.equal(verdicts["stealth-garage-3-4"], "free");
   assert.equal(verdicts["stealth-garage-1-2"], "swap");

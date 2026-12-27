@@ -47,7 +47,7 @@ test("an arrow key goes to the nearest desk in that direction on the screen, and
   assert.equal(go("richard", "down"), "gwart");
   assert.equal(go("dinesh", "left"), "erlich");
   assert.equal(go("richard", "left"), "erlich");
-  assert.equal(go("erlich", "up"), "richard");
+  assert.equal(go("erlich", "up"), "dinesh");
   assert.equal(go("erlich", "right"), "gwart");
   assert.equal(go("monica", "right"), "becky");
   assert.equal(go("becky", "right"), "gilfoyle");
@@ -185,7 +185,7 @@ test("a persona with no desk is not counted on the map", () => {
   const extra = [1, 2, 3].map((n) => ({ id: `new-${n}`, name: `New ${n}`, role: "builder" }));
   const view = floorOf(inputOf({ roster: [...roster, ...extra] }));
   assert.equal(view.desks.length, 20);
-  assert.equal(mapLabel(view), "Floor, 18 personas");
+  assert.equal(mapLabel(view), "Floor, 19 personas");
 });
 
 test("a selected desk keeps at least a name pill at dot level, and is a card at card level", () => {
@@ -205,7 +205,7 @@ test("a selection is kept while the persona has a desk, and dropped when it leav
   assert.equal(selectionOf({ ...view, desks: view.desks.filter((desk) => desk.personaId !== "gwart") }, "gwart"), null);
   const extra = [1, 2, 3].map((n) => ({ id: `new-${n}`, name: `New ${n}`, role: "builder" }));
   assert.equal(selectionOf(floorOf(inputOf({ roster: [...roster, ...extra] })), "new-3"), null);
-  assert.equal(selectionOf(floorOf(inputOf({ roster: [...roster, ...extra] })), "new-2"), null);
+  assert.equal(selectionOf(floorOf(inputOf({ roster: [...roster, ...extra] })), "new-2"), "new-2");
   assert.equal(selectionOf(floorOf(inputOf({ roster: [...roster, ...extra] })), "new-1"), "new-1");
 });
 

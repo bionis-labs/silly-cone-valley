@@ -285,7 +285,7 @@ test("every persona of the default team sits at the seat the pack gives it, and 
   assert.equal(deskOfPersona(renamed, "gwart").name, "Someone Else");
 });
 
-test("a persona the pack does not know takes the spare garage desk, and a second and a third have no desk but are still listed", () => {
+test("a persona the pack does not know takes the first spare garage desk, a second takes the other one, and a third has no desk but is still listed", () => {
   const extra: Persona[] = [
     { id: "new-1", name: "Newcomer", role: "builder" },
     { id: "new-2", name: "Second", role: "builder" },
@@ -294,8 +294,9 @@ test("a persona the pack does not know takes the spare garage desk, and a second
   const view = floorOf(inputOf({ roster: [...roster, ...extra] }));
 
   assert.deepEqual({ room: deskOfPersona(view, "new-1").room, at: deskOfPersona(view, "new-1").at }, { room: "stealth-garage", at: spareSeats[0].at });
-  assert.equal(spareSeats.length, 1);
-  for (const id of ["new-2", "new-3"]) assert.deepEqual({ room: deskOfPersona(view, id).room, at: deskOfPersona(view, id).at }, { room: null, at: null });
+  assert.deepEqual({ room: deskOfPersona(view, "new-2").room, at: deskOfPersona(view, "new-2").at }, { room: "stealth-garage", at: spareSeats[1].at });
+  assert.equal(spareSeats.length, 2);
+  assert.deepEqual({ room: deskOfPersona(view, "new-3").room, at: deskOfPersona(view, "new-3").at }, { room: null, at: null });
   assert.equal(view.desks.length, 20);
   assert.ok(byAttention(view).flatMap((group) => group.desks).some((desk) => desk.personaId === "new-3"));
 });

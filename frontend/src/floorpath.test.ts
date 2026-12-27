@@ -227,7 +227,7 @@ test("a point on a free cell is kept exactly as given", () => {
 
 test("the answer does not depend on the camera rotation: turning the office and the points together gives a path of the same length, within three cells", () => {
   const base = officeOf(showPack);
-  const pairs: [Point, Point][] = [[[29.15, 2.45], [3.35, 12.45]], [[3.35, 12.45], [20, 20]], [[12, 5], [30, 24]]];
+  const pairs: [Point, Point][] = [[[29.15, 2.45], [3.35, 12.45]], [[3.35, 12.45], [20, 20]], [[13.4, 5], [30, 24]]];
   for (const [from, to] of pairs) {
     const lengths = QUARTERS.map((turns) => {
       let [a, b, h] = [from, to, base.h];

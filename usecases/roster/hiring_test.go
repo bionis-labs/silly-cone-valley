@@ -133,6 +133,8 @@ func TestHire_RefusesWhoIsOnTheFloorWhoIsUnknownAndAFullOffice(t *testing.T) {
 	}
 	_, err := svc.Add(t.Context(), roster.AddInput{ID: "celeste", Name: "Celeste", Role: "pm"})
 	require.NoError(t, err)
+	_, err = svc.Add(t.Context(), roster.AddInput{ID: "ada", Name: "Ada", Role: "pm"})
+	require.NoError(t, err)
 	_, err = svc.SendHome(t.Context(), roster.SendHomeInput{PersonaID: "monica"})
 	require.NoError(t, err)
 	_, err = svc.Add(t.Context(), roster.AddInput{ID: "other", Name: "Other", Role: "pm"})

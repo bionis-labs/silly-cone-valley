@@ -124,8 +124,8 @@ test("every persona has a figure at its seat exactly once, the owner sits at the
   near(owner[0].y, showPack.you[1] - 0.5, "owner y");
   assert.equal(owner[0].pose, "still");
   assert.equal(owner[0].zb, 0);
-  assert.equal(scene.spare.length, 1);
-  assert.equal(scene.objects.filter((object) => object.kind === "model" && object.model === "desk").length, 19);
+  assert.equal(scene.spare.length, 2);
+  assert.equal(scene.objects.filter((object) => object.kind === "model" && object.model === "desk").length, 20);
   assert.equal(scene.objects.filter((object) => object.kind === "monitor").length, 17);
 });
 
@@ -135,10 +135,10 @@ test("a persona the pack does not seat takes a spare desk and gets a figure ther
   const figure = scene.objects.find((object) => object.kind === "figure" && object.personaId === "new-1");
   assert.ok(figure && figure.kind === "figure");
   near(figure.x, spareSeats[0].at[0] + 1, "x");
-  assert.equal(scene.spare.length, 0);
+  assert.deepEqual(scene.spare, [spareSeats[1].at]);
   assert.equal(scene.seats.length, 18);
   const nobody = sceneOf(showPack, floorOf(inputOf({ roster: [...extra, { id: "new-2", name: "N2", role: "x" }, { id: "new-3", name: "N3", role: "x" }] })));
-  assert.equal(nobody.objects.filter((object) => object.kind === "figure").length, 19);
+  assert.equal(nobody.objects.filter((object) => object.kind === "figure").length, 20);
   assert.equal(nobody.spare.length, 0);
 });
 
@@ -399,7 +399,7 @@ test("the owner's figure wears the look the owner saved, and the office's plain 
 test("a floor with no personas still has a scene: the walls, the owner and the spare desks", () => {
   const scene = sceneOf(showPack, floorOf(inputOf({ roster: [] })));
   assert.equal(scene.seats.length, 0);
-  assert.equal(scene.spare.length, 17);
+  assert.equal(scene.spare.length, 18);
   assert.equal(scene.objects.filter((object) => object.kind === "figure").length, 1);
   assert.deepEqual(tagsOf(showPack, floorOf(inputOf({ roster: [] })), stage(1000, 760)), []);
 });

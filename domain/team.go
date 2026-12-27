@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-const MaxPersonas = 18
+const MaxPersonas = 19
 
 func IsPack(id PersonaID) bool {
 	return slices.ContainsFunc(Cast(), func(p Persona) bool { return p.id == id })

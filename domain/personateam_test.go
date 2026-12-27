@@ -53,7 +53,7 @@ func TestMaxPersonas_IsTheNumberOfDesksInTheGoldenFile(t *testing.T) {
 	want := len(strings.Split(strings.TrimSpace(string(raw)), "\n"))
 
 	require.Equal(t, want, domain.MaxPersonas)
-	require.Equal(t, len(domain.Cast())+1, domain.MaxPersonas, "every pack desk and the one spare desk")
+	require.Equal(t, len(domain.Cast())+2, domain.MaxPersonas, "every pack desk and the two spare desks")
 }
 
 func TestIsPack_IsTrueForThePackPersonasOnly(t *testing.T) {
@@ -134,9 +134,12 @@ func TestAddPersona(t *testing.T) {
 
 	t.Run("the last desk takes one more persona and then the office is full", func(t *testing.T) {
 		team, _ := withCeleste(t)
+		last, _, err := domain.AddPersona(team, nil, "ada", mustName(t, "Ada"), domain.RolePM, domain.PersonaBrief{}, teamAt)
+		require.NoError(t, err)
+		team = append(team, last)
 		require.Len(t, team, domain.MaxPersonas)
 
-		_, _, err := domain.AddPersona(team, nil, "other", mustName(t, "Other"), domain.RoleBuilder, domain.PersonaBrief{}, teamAt)
+		_, _, err = domain.AddPersona(team, nil, "other", mustName(t, "Other"), domain.RoleBuilder, domain.PersonaBrief{}, teamAt)
 
 		var conflict *domain.ConflictError
 		require.ErrorAs(t, err, &conflict)

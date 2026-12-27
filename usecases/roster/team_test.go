@@ -97,8 +97,10 @@ func TestAdd_WritesACreatedEventWithTheBrief(t *testing.T) {
 
 func TestAdd_ReportsTheRefusalAsASentence(t *testing.T) {
 	svc, _, _ := teamService(t)
+	_, err := svc.Add(t.Context(), roster.AddInput{ID: "ada", Name: "Ada", Role: "pm"})
+	require.NoError(t, err)
 
-	_, err := svc.Add(t.Context(), roster.AddInput{ID: "other", Name: "Other", Role: "pm"})
+	_, err = svc.Add(t.Context(), roster.AddInput{ID: "other", Name: "Other", Role: "pm"})
 
 	var refused *roster.RefusedError
 	require.ErrorAs(t, err, &refused)
