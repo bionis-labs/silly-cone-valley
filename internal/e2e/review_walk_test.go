@@ -44,7 +44,7 @@ func (w *taskWorld) reviewerRuns(t *testing.T) []run.RunView {
 	require.NoError(t, err)
 	var out []run.RunView
 	for _, r := range desk.Runs {
-		if r.PersonaID == "gilfoyle" {
+		if r.PersonaID == "gilfoyle" || r.PersonaID == "danny" {
 			out = append(out, r)
 		}
 	}

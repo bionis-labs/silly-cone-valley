@@ -85,6 +85,7 @@ func TestReviewLevelsWalk_EachTaskIsReviewedAsItsLevelSaysAndTheBuilderTheEngine
 	require.NoError(t, os.Chmod(filepath.Join(ghDir, "gh"), 0o755))
 	w := withTest(t, newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=levels", "PATH="+ghDir+string(os.PathListSeparator)+os.Getenv("PATH")))
 	a := serveAPI(t, w)
+	a.ok("persona.dismiss", `{"persona_id":"danny"}`)
 	shell(t, w.source, "git", "config", "remote.origin.url", "https://github.com/acme/demo.git")
 	shell(t, w.source, "git", "config", "url."+w.origin+".pushInsteadOf", "https://github.com/acme/demo.git")
 
