@@ -20,6 +20,7 @@ import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.biometric.BiometricManager;
@@ -66,6 +67,11 @@ public class KeyVault {
     private static final String SWITCH_NAME = "&name=";
     private static final String PUSH_BRIDGE = "ScvPush";
     private static final String BARS_BRIDGE = "scvBars";
+    private static final String ASK_PAGE_BACK = "window.scvBack ? window.scvBack() : false";
+    private static final String WENT_BACK = "true";
+    private static final String LEAVE = "Press back again to see your Remotes";
+    private static final long PAGE_ANSWER_MS = 500;
+    private static final long LEAVE_WINDOW_MS = 2500;
 
     private static volatile boolean engineShown;
     private static volatile String engineHost = "";
@@ -87,6 +93,9 @@ public class KeyVault {
     private long unlockedAt = -1;
     private long leftAt = -1;
     private Boolean pageLight;
+    private long backAsked;
+    private long leaveUntil;
+    private Toast leaveToast;
 
     private KeyVault(FragmentActivity activity, WebView webView, WailsBridge bridge) {
         this.activity = activity;
@@ -96,7 +105,11 @@ public class KeyVault {
         this.backToApp = new OnBackPressedCallback(false) {
             @Override
             public void handleOnBackPressed() {
-                load(APP_URL, true);
+                if (reconnectCover != null) {
+                    leave();
+                    return;
+                }
+                askPageBack();
             }
         };
         this.backWhileLocked = new OnBackPressedCallback(false) {
@@ -116,6 +129,43 @@ public class KeyVault {
         nativeInit(vault);
         vault.followSystemBars();
         vault.guardTheApp();
+    }
+
+    private void askPageBack() {
+        long asked = ++backAsked;
+        ui.postDelayed(() -> pageAnsweredBack(asked, false), PAGE_ANSWER_MS);
+        webView.evaluateJavascript(ASK_PAGE_BACK, answer -> pageAnsweredBack(asked, WENT_BACK.equals(answer)));
+    }
+
+    private void pageAnsweredBack(long asked, boolean wentBack) {
+        if (asked != backAsked || !engineShown) {
+            return;
+        }
+        backAsked++;
+        if (wentBack) {
+            forgetLeave();
+            return;
+        }
+        if (SystemClock.elapsedRealtime() < leaveUntil) {
+            leave();
+            return;
+        }
+        leaveUntil = SystemClock.elapsedRealtime() + LEAVE_WINDOW_MS;
+        leaveToast = Toast.makeText(activity, LEAVE, Toast.LENGTH_SHORT);
+        leaveToast.show();
+    }
+
+    private void leave() {
+        forgetLeave();
+        load(APP_URL, true);
+    }
+
+    private void forgetLeave() {
+        leaveUntil = 0;
+        if (leaveToast != null) {
+            leaveToast.cancel();
+            leaveToast = null;
+        }
     }
 
     private void followSystemBars() {

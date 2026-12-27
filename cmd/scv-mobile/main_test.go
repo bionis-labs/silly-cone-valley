@@ -131,3 +131,13 @@ func TestTheVaultsPageBridgesTakeNoTextFromThePage(t *testing.T) {
 	require.Equal(t, []string{"void", "pick", ""}, bridge[0][1:])
 	require.Equal(t, []string{"void", "light", "boolean on"}, bridge[1][1:])
 }
+
+func TestBackAsksThePageForTheNameThePageAnswersTo(t *testing.T) {
+	t.Parallel()
+	java := read(t, "android/KeyVault.java")
+	asked := regexp.MustCompile(`ASK_PAGE_BACK = "window\.(\w+) \? window\.(\w+)\(\) : false"`).FindStringSubmatch(java)
+	require.NotNil(t, asked, "KeyVault.java does not ask the page about Back")
+	require.Equal(t, asked[1], asked[2])
+	require.Contains(t, read(t, "../../frontend/src/phoneback.ts"), "target."+asked[1]+" = () =>")
+	require.Contains(t, java, "Press back again to see your Remotes")
+}
