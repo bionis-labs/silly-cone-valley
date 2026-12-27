@@ -623,7 +623,7 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .request { box-shadow: 0 0 0 1px var(--signal), 0 0 12px rgb(255 82 217 / 0.25); } }
 :root[data-theme="dark"] .request { box-shadow: 0 0 0 1px var(--signal), 0 0 12px rgb(255 82 217 / 0.25); }
 
-.ask-list, .request-list { display: grid; gap: 0.75rem; }
+.ask-list, .request-list { display: grid; gap: 1rem; }
 .ask-group { display: grid; gap: 0.5rem; min-width: 0; }
 .ask-group-head { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9375rem; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
 .ask { container: ask / inline-size; min-width: 0; padding: 0.875rem 1rem 1rem; background: var(--raised); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: 2px; }
@@ -680,7 +680,7 @@ code { font-family: var(--mono); font-size: 0.875em; background: var(--sunken); 
 .ask-record > .record-main > * + * { margin-top: 0.75rem; }
 .ask-panel { min-width: 0; padding: 0.875rem; background: var(--surface); border: 1px solid var(--border); border-radius: 2px; }
 .ask-panel > * + * { margin-top: 0.75rem; }
-.ask-panel > .suggestions { margin-bottom: 0; }
+.ask-panel > .suggestions { margin-block: 1rem 0; }
 .waiting-pill { justify-self: start; align-self: flex-start; margin-block: 0.5rem; min-height: 2.25rem; padding: calc(0.25rem + var(--press)) 0.75rem calc(0.25rem + var(--face) - var(--press)); border-color: var(--accent); }
 .waiting-pill[hidden] { display: none; }
 .ask-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
@@ -891,10 +891,12 @@ html[data-mobile] .ba-task { display: inline-flex; align-items: center; min-heig
 .side-panel { min-width: 0; min-height: 0; }
 .side-panel:not([hidden]) { flex: 1 1 auto; display: flex; flex-direction: column; }
 .side-panel > * { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-.fold { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
-.fold-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 2.5rem; text-align: start; font-weight: 600; --edge: var(--signal); }
+.fold { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.fold-bar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 2.5rem; text-align: start; font-weight: 600; --edge: var(--signal); }
 .fold-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fold-verb { flex: none; color: var(--text-2); font-weight: 500; }
+.fold-body { min-width: 0; margin-top: calc(var(--step) * -2 - var(--face)); }
+.fold-body > :first-child { max-width: none; padding-block-start: calc(var(--step) * 2 + var(--face) + 0.75rem); }
 .fold[data-folded="true"] > .fold-body { display: none; }
 
 .desk-head { display: flex; align-items: center; gap: 0.5rem 1rem; margin: 0.25rem 0 1rem; }
@@ -1513,7 +1515,7 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .thread { position: relative; max-width: 52rem; }
 .thread .scroller { max-height: clamp(18rem, calc(100dvh - 18rem), 50rem); }
 .thread-card { max-width: 46rem; padding: 0.625rem 0.75rem; border-radius: 2px; background: var(--surface, var(--raised)); border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); }
-.suggestions { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.5rem; }
+.suggestions { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 1rem; }
 .thread-card[data-kind="suggestion"] { border-inline-start-color: var(--signal, var(--accent)); }
 .thread-card[data-kind="suggestion"] .actions { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .thread-card[data-kind="task"] { border-inline-start-color: var(--muted); }
@@ -1523,8 +1525,9 @@ progress { width: 8rem; height: 0.625rem; vertical-align: middle; accent-color: 
 .msg.queued, .msg.owner.queued { border: 1px dashed var(--signal); background: transparent; }
 .thread-link { font-size: 0.8125rem; }
 .long-text { min-width: 0; }
+:is(.goal, .task) .long-text { max-width: 62ch; }
 .long-text[data-open="false"] > p { max-height: 12lh; overflow: hidden; mask-image: linear-gradient(black 75%, transparent); }
-.long-text > button { margin-inline-start: -0.875rem; }
+.long-text > button { display: block; margin: 0.5rem auto 0; }
 .background-work { flex: none; max-width: 52rem; max-height: 9rem; margin: 0.5rem 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; border-top: 1px solid var(--border); }
 .background-work > li { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.125rem; font-size: 0.8125rem; }
 .background-state { flex: none; color: var(--working); font-weight: 600; }
@@ -2382,9 +2385,9 @@ main > section > :is(.project-roots, .project-knowledge, .auto-approval) { margi
 .dock-head h2 { min-width: 0; margin: 0; padding-top: 2px; overflow-wrap: anywhere; }
 .dock-head > :is(.dock-open, .dock-close) { grid-row: 1 / span 2; }
 .dock-head > .chips { grid-area: 2 / 2; align-self: end; justify-self: start; margin-bottom: 6px; }
-.dock-asks { display: grid; gap: 0.75rem; padding: 0.5rem; }
-.dock-asks-list { display: grid; gap: 0.75rem; }
-.dock-cards { display: grid; gap: 0.75rem; }
+.dock-asks { display: grid; gap: 1rem; padding: 0.5rem; }
+.dock-asks-list { display: grid; gap: 1rem; }
+.dock-cards { display: grid; gap: 1rem; }
 .dock > .side-pane { flex: 1 1 auto; min-height: 0; }
 .dock-chat { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .dock-asks { align-content: start; }
@@ -2850,7 +2853,7 @@ html[data-mobile] button, html[data-mobile] select, html[data-mobile] input:not(
 .mobile-inbox { display: grid; align-content: start; gap: 1rem; }
 .mobile-inbox > * { min-width: 0; margin: 0; }
 .mobile-inbox .section-head { margin: 0.5rem 0 0; }
-.mobile-requests, .mobile-inbox .ask-list, .mobile-inbox .hire-needs { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.mobile-requests, .mobile-inbox .ask-list, .mobile-inbox .hire-needs { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .mobile-inbox .request { padding: 0.75rem; }
 .mobile-inbox .command { max-height: 40dvh; }
 .mobile-inbox .snooze-button { width: 100%; }
