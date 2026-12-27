@@ -20,13 +20,12 @@ const footprint: Footprint = {
 
 const el = (node: unknown) => node as TestElement;
 
-test("the Footprint screen has a back link, the two counts as facts, and the app folder and each place with its numbers", async () => {
+test("the Footprint screen has the two counts as facts, and the app folder and each place with its numbers", async () => {
   page.reset({});
   const screen = createMobileFootprint(new Store(), async () => footprint);
   await page.settle();
   const node = el(screen.node);
   assert.equal(node.find("h1")[0]!.textContent, "Footprint");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to More")!.getAttribute("href"), "#/more");
   const facts = node.find("dl").find((list) => list.className === "mobile-facts")!;
   assert.deepEqual(facts.find("dt").map((term) => term.textContent), ["Places checked", "Places not checked"]);
   assert.deepEqual(facts.find("dd").map((value) => value.textContent), ["1", "1"]);

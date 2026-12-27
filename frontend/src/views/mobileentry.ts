@@ -22,7 +22,7 @@ export type MobileEntry = { node: HTMLElement; render: () => void; stop: () => v
 type Outcome = "loading" | "failed" | "notfound" | "ok";
 
 export function createMobileEntry(store: Store, id: string, load: (id: string) => Promise<KnowledgeDetail> = fetchKnowledgeEntry): MobileEntry {
-  const head = screenHead({ title: "Entry", back: { to: "Knowledge", href: routeHref("knowledge") } });
+  const head = screenHead({ title: "Entry" });
   const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, skeleton(3, "Loading the entry"));
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
@@ -171,7 +171,7 @@ export function createMobileEntry(store: Store, id: string, load: (id: string) =
     if (deleted !== null) {
       heading.textContent = visible(deleted.title);
       body.replaceChildren(
-        h("div", { class: "panel knowledge-deleted", role: "group", "aria-label": "Deleted entry" }, h("p", {}, bdi(deletedText(deleted.title))), deleted.problem === "" ? null : h("p", { class: "field-error", role: "alert" }, deleted.problem), h("div", { class: "mobile-decide" }, button(undoLabel, undo, "primary", deleted.restoring), h("a", { class: "mobile-back", href: routeHref("knowledge") }, "Back to Knowledge"))),
+        h("div", { class: "panel knowledge-deleted", role: "group", "aria-label": "Deleted entry" }, h("p", {}, bdi(deletedText(deleted.title))), deleted.problem === "" ? null : h("p", { class: "field-error", role: "alert" }, deleted.problem), h("div", { class: "mobile-decide" }, button(undoLabel, undo, "primary", deleted.restoring))),
       );
       return;
     }

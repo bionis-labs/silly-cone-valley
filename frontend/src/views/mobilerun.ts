@@ -7,7 +7,7 @@ import { screenHead } from "./pagehead.ts";
 export type MobileRun = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileRun(store: Store, runId: string): MobileRun {
-  const head = screenHead({ title: "Run", back: { to: "Runs", href: routeHref("runs") } });
+  const head = screenHead({ title: "Run" });
   const heading = head.title;
   const chips = h("p", { class: "chips" });
   const controls = h("div", { class: "mobile-decide" });

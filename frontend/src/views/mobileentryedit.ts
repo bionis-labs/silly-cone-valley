@@ -14,7 +14,7 @@ type Save = (payload: KnowledgeSave, key: string) => Promise<KnowledgeSaved>;
 
 export function createMobileEntryEdit(store: Store, id: string | null, load: (id: string) => Promise<KnowledgeDetail> = fetchKnowledgeEntry, save: Save = saveKnowledge): MobileEntryEdit {
   const creating = id === null;
-  const head = screenHead({ title: creating ? "New entry" : "Entry", back: creating ? { to: "Knowledge", href: routeHref("knowledge") } : { to: "the entry", href: routeHref("entry", id) } });
+  const head = screenHead({ title: creating ? "New entry" : "Entry" });
   const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, creating ? null : skeleton(3, "Loading the entry"));
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);

@@ -23,7 +23,7 @@ const filterOf = (query: string | null): KnowledgeFilter => {
 };
 
 export function createMobileKnowledge(store: Store, route: string | null, load: (query: string) => Promise<KnowledgeListing> = fetchKnowledge): MobileKnowledge {
-  const head = screenHead({ title: "Knowledge", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Knowledge" });
   const search = h("input", { id: "knowledge-search", type: "search", name: "q", autocomplete: "off", "aria-label": "Search knowledge", placeholder: "Words in a title, a when line or a text" });
   const staleBox = h("input", {}) as HTMLInputElement;
   const retiredBox = h("input", {}) as HTMLInputElement;

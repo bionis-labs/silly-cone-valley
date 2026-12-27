@@ -9,7 +9,7 @@ import { emptyState, skeleton } from "./ui.ts";
 export type MobileProject = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileProject(store: Store, id: string): MobileProject {
-  const head = screenHead({ title: "Project", back: { to: "Projects", href: routeHref("projects") } });
+  const head = screenHead({ title: "Project" });
   const loading = skeleton(3, "Loading the project");
   const missing = emptyState({ icon: "projects", title: "This project is gone.", body: "Go back and choose another one." });
   const roots = createRootsSection(store, id, true);

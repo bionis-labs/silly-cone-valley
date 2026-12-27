@@ -32,7 +32,7 @@ export const realBriefLoaders: BriefLoaders = {
 };
 
 export function createMobileBrief(store: Store, loaders: BriefLoaders = realBriefLoaders): MobileBrief {
-  const head = screenHead({ title: "Morning brief", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Morning brief" });
   const today = h("p", { class: "hint" });
   const lede = h("blockquote", { class: "mobile-lede", hidden: true });
   const loading = skeleton(4, "Reading the brief");

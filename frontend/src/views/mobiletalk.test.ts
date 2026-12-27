@@ -53,7 +53,7 @@ const rule = (selector: string): string => {
   return match[1]!;
 };
 
-test("the screen is one section whose heading is the person's name, with a Back link to People", async () => {
+test("the screen is one section whose heading is the person's name", async () => {
   const { node, screen } = await open();
   assert.equal(node.localName, "section");
   assert.equal(node.className, "mobile-screen mobile-talk");
@@ -61,9 +61,6 @@ test("the screen is one section whose heading is the person's name, with a Back 
   const heading = node.find("h1")[0]!;
   assert.equal(heading.textContent, "Dinesh");
   assert.equal(heading.getAttribute("tabindex"), "-1");
-  const back = node.find("a").find((link) => link.className.includes("mobile-back"))!;
-  assert.equal(back.getAttribute("href"), routeHref("people"));
-  assert.equal(back.textContent, "Back to Floor");
   screen.stop();
 });
 
@@ -124,7 +121,7 @@ test("the talk screen fills the viewport and the composer sits below the thread 
   assert.match(scroller, /flex: 1 1 auto/);
   assert.match(scroller, /min-height: 0/);
   assert.match(scroller, /max-height: none/);
-  const talkRules = css.split("\n").filter((line) => line.startsWith(".mobile-talk") || line.startsWith(".mobile-back"));
+  const talkRules = css.split("\n").filter((line) => line.startsWith(".mobile-talk"));
   assert.ok(talkRules.length > 8);
   assert.ok(talkRules.every((line) => !line.includes("position: sticky") && !line.includes("calc(100dvh")));
 });
@@ -132,7 +129,6 @@ test("the talk screen fills the viewport and the composer sits below the thread 
 test("the bottom safe area is kept by the tab bar the composer sits above, its controls are at least 44 px and a long name in its hint wraps", () => {
   assert.match(rule(".mobile-tabs"), /env\(safe-area-inset-bottom\)/);
   assert.match(rule(".mobile-talk textarea"), /min-height: var\(--composer-min, var\(--touch\)\)/);
-  assert.match(rule(".mobile-back"), /min-height: var\(--touch\)/);
   const hint = rule(".mobile-talk .composer .hint");
   assert.match(hint, /min-width: 0/);
   assert.match(hint, /overflow-wrap: anywhere/);
@@ -151,7 +147,6 @@ test("Profile is an icon button on the heading's row, at the right, not a link u
   const profile = node.find("a").find((link) => link.getAttribute("aria-label") === "Profile")!;
   assert.equal(profile.textContent, "");
   assert.ok(profile.className.includes("link-button"));
-  assert.ok(!profile.className.includes("mobile-back"));
   assert.equal(profile.parent, node.find("h1")[0]!.parent);
   assert.match(rule(".mobile-corner"), /width: var\(--touch\)[^}]*height: var\(--touch\)/);
   assert.match(rule(".screen-line"), /justify-content: space-between/);
@@ -176,11 +171,37 @@ test("the composer stacks Attach files above Send in one column beside the box",
 const sharing = () => ({ id: "s1", persona_id: "dinesh", run_id: "r1", task_id: "", title: "Settings", note: "", created_at: "2026-12-10T10:00:00Z", removed_at: null, files: [{ n: 1, name: "notes.md", kind: "markdown", media: "text/markdown", size: 2048, hash: "h", table: false, url: "/shared/s1/1/notes.md" }, ...pairFiles(2, 1, "Settings, dark")] });
 const shareItem = () => ({ seq: 2, at: null, run_id: "r1", message_id: "", text: "", kind: "share", goal: null, task: null, room: null, share: sharing() }) as unknown as ThreadItem;
 
-test("on the phone a pair is a slider in the card, and only the other files are download links", async () => {
+const plain = (n: number, name: string, kind: string) => ({ n, name, kind, media: "x/y", size: 2048, hash: "h", table: false, url: `/shared/s1/${n}/${name}` });
+const cardOf = (node: TestElement) => node.find("li").find((item) => item.getAttribute("data-share") === "s1")!;
+const mixedItem = () => ({ ...shareItem(), share: { ...sharing(), files: [plain(1, "wide.png", "image"), plain(2, "notes.md", "markdown"), plain(3, "narrow.png", "image"), plain(4, "report.html", "html"), plain(5, "plan.pdf", "pdf"), plain(6, "dump.bin", "file")] } }) as unknown as ThreadItem;
+
+test("on the phone a pair is a slider in the card, and the other files stand under it as buttons", async () => {
   const { node, screen } = await open([shareItem()]);
-  const card = node.find("li").find((item) => item.getAttribute("data-share") === "s1")!;
+  const card = cardOf(node);
   assert.equal(rangesIn(card).length, 1);
-  assert.deepEqual(card.find("a").map((link) => link.textContent), ["notes.md"]);
+  assert.equal(card.find("a").length, 0);
+  assert.ok(only(card.find("button"), (button) => button.className === "share-pill").textContent.includes("notes.md"));
+  screen.stop();
+});
+
+test("on the phone a shared file opens full screen, and the next one follows it", async () => {
+  const { node, screen } = await open([mixedItem()]);
+  const card = cardOf(node);
+  assert.deepEqual(card.find("img").map((picture) => picture.getAttribute("src")), ["/shared/s1/1/wide.png", "/shared/s1/3/narrow.png"]);
+  only(card.find("button"), (button) => button.getAttribute("aria-label") === "Open narrow.png full size").fire("click");
+  const dialog = page.body.find("dialog").at(-1)!;
+  assert.equal(dialog.find("h2")[0]!.textContent, "narrow.png (3 of 4)");
+  only(dialog.find("button"), (button) => button.getAttribute("aria-label") === "Next file").fire("click");
+  assert.equal(dialog.find("h2")[0]!.textContent, "report.html (4 of 4)");
+  assert.equal(dialog.find("iframe")[0]!.getAttribute("src"), "/shared/s1/4/report.html?frame=1");
+  screen.stop();
+});
+
+test("on the phone a PDF and a file with no view are handed to the phone, looking like the other buttons", async () => {
+  const { node, screen } = await open([mixedItem()]);
+  const links = cardOf(node).find("a");
+  assert.deepEqual(links.map((link) => link.getAttribute("href")), ["/shared/s1/5/plan.pdf?download=1", "/shared/s1/6/dump.bin?download=1"]);
+  assert.ok(links.every((link) => link.className === "link-button share-pill"));
   screen.stop();
 });
 

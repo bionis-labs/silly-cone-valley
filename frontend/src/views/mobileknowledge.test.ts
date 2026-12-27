@@ -45,11 +45,10 @@ const openList = async (entries: KnowledgeEntry[], route: string | null = null, 
   return { screen, asked, store };
 };
 
-test("the Knowledge list has a back link to More, level buttons with counts and a row per entry that opens the entry", async () => {
+test("the Knowledge list has level buttons with counts and a row per entry that opens the entry", async () => {
   const { screen } = await openList([entry(), entry({ id: "knowledge/global/x", level: "global", project_id: "", root_id: "", title: "Keep it short", when: "", author: "owner" })]);
   const node = el(screen.node);
   assert.equal(node.find("h1")[0]!.textContent, "Knowledge");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to More")!.getAttribute("href"), "#/more");
   const levels = node.find("button").filter((candidate) => candidate.getAttribute("aria-pressed") !== undefined && candidate.getAttribute("aria-pressed") !== null);
   assert.deepEqual(levels.map((candidate) => candidate.textContent), ["Everything 3", "All projects 1", "Billing 2"]);
   assert.equal(levels[0]!.getAttribute("aria-pressed"), "true");
@@ -135,7 +134,6 @@ test("the entry shows its title, text, facts and an Edit button that opens the e
   const screen = await openEntry(entry({ stale: true }));
   const node = el(screen.node);
   assert.equal(node.find("h1")[0]!.textContent, "API tests need Postgres on port 5433");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to Knowledge")!.getAttribute("href"), "#/knowledge");
   assert.match(node.textContent, /pg-test/);
   assert.match(node.textContent, /Running the API tests/);
   buttonNamed(node, "Edit")!.fire("click");
@@ -228,7 +226,6 @@ test("the new-entry screen uses the shared editor, saves, and goes to the saved 
   screen.render();
   const node = el(screen.node);
   assert.equal(node.find("h1")[0]!.textContent, "New entry");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to Knowledge")!.getAttribute("href"), "#/knowledge");
   const title = node.byId("knowledge-edit-title") as TestElement & { value: string };
   title.value = "Use pg-test";
   title.fire("input");
@@ -248,7 +245,6 @@ test("the edit screen loads the entry, and one that can't be saved says so", asy
   await page.settle();
   const node = el(screen.node);
   assert.equal(node.find("h1")[0]!.textContent, "API tests need Postgres on port 5433");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to the entry")!.getAttribute("href"), "#/knowledge/knowledge/p1/api/pg");
   assert.ok(node.byId("knowledge-edit-title"));
   screen.stop();
 

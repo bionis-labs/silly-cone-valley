@@ -56,10 +56,10 @@ export function pageHead({ title, kind = "page", crumb, purpose, numbers = [], a
 
 export type ScreenHead = { readonly node: HTMLElement; readonly title: HTMLElement };
 
-export function screenHead({ title, back, action }: { title: string; back?: { to: string; href: string }; action?: HTMLElement }): ScreenHead {
+export function screenHead({ title, action }: { title: string; action?: HTMLElement }): ScreenHead {
   const heading = h("h1", { id: "mobile-title", tabindex: -1 }, title);
   return {
-    node: h("div", { class: "screen-head" }, back && h("a", { class: "mobile-back", href: back.href }, `Back to ${back.to}`), h("div", { class: "screen-line" }, heading, action)),
+    node: h("div", { class: "screen-line" }, heading, action),
     title: heading,
   };
 }

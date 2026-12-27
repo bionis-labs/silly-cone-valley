@@ -35,12 +35,12 @@ async function open(schedules: Schedule[], command: () => { status: number; body
   return { node, stop: screen.stop, button, links, sent };
 }
 
-test("a schedule shows what it does, reads and last did, with Back to More and no way to edit or make one", async () => {
+test("a schedule shows what it does, reads and last did, with no way to edit or make one", async () => {
   const { node, stop, links } = await open([schedule]);
   assert.equal(node.find("h1")[0]!.textContent, "Schedules");
   for (const words of ["Error watch", "Failed", "Every 15 minutes, checks errors.jsonl", "Starts a goal in Unknown project", "Lines with level=error", "2 of 3", "Again", "Last run", "Next check", "the file could not be read", "Run now", "Remove"]) assert.ok(node.textContent.includes(words), words);
   assert.ok(!node.textContent.includes("Edit") && !node.textContent.includes("New schedule"));
-  assert.deepEqual(links(), ["#/more", "#/goal/g1"]);
+  assert.deepEqual(links(), ["#/goal/g1"]);
   stop();
 });
 
@@ -48,7 +48,7 @@ test("with nothing scheduled the screen says where schedules are made and offers
   const { node, stop, links } = await open([]);
   assert.ok(node.textContent.includes("No schedules yet."));
   assert.ok(node.textContent.includes("Ask your host to make one"));
-  assert.deepEqual(links(), ["#/more"]);
+  assert.deepEqual(links(), []);
   assert.equal(node.find("button").length, 0);
   stop();
 });

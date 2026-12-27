@@ -12,7 +12,7 @@ export type MobileRecords = { node: HTMLElement; render: () => void; stop: () =>
 const SEARCH_DELAY_MS = 300;
 
 export function createMobileRecords(store: Store, load: (query: string) => Promise<RecordsListing> = fetchRecords): MobileRecords {
-  const head = screenHead({ title: "Records", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Records" });
   const search = h("input", { id: "records-search", type: "search", name: "q", autocomplete: "off", "aria-label": "Search records", placeholder: "Words in a title or text" });
   const tabs = h("div", { class: "type-tabs", role: "group", "aria-label": "Type" });
   const summary = h("p", { class: "row-meta", role: "status" });

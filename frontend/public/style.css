@@ -2874,8 +2874,7 @@ html[data-mobile] .ask-key { display: none; }
 .mobile-inbox .hire-candidate > button { margin-inline-start: auto; }
 .mobile-work, .mobile-more { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .mobile-work > *, .mobile-more > * { min-width: 0; margin: 0; }
-.screen-head { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; min-width: 0; }
-.screen-line { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+.screen-line { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
 .screen-line > h1 { display: flex; align-items: center; min-width: 0; min-height: var(--touch); margin: 0; overflow-wrap: anywhere; }
 .mobile-corner { flex: none; display: grid; place-items: center; width: var(--touch); height: var(--touch); min-height: var(--touch); padding: var(--press) 0 calc(var(--face) - var(--press)); }
 .mobile-corner .px-icon { width: 18px; height: 18px; }
@@ -2959,7 +2958,6 @@ button.person-row { width: 100%; font: inherit; text-align: start; cursor: point
 .mobile[data-screen="talk"], .mobile[data-screen="run"] { height: 100dvh; min-height: 0; }
 .mobile-talk, .mobile-run { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; min-height: 0; }
 .mobile-talk > *, .mobile-run > * { min-width: 0; margin: 0; }
-.mobile-back { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--text-2); font-weight: 600; text-decoration: none; }
 .mobile-talk .thread { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; max-width: none; }
 .mobile-talk .scroller, .mobile-run .scroller { flex: 1 1 auto; max-height: none; min-height: 0; }
 .mobile-talk .thread-card, .mobile-talk .msg { max-width: none; }
@@ -2975,8 +2973,13 @@ button.person-row { width: 100%; font: inherit; text-align: start; cursor: point
 .mobile-talk .presence .bust { width: 3rem; height: 3rem; }
 .mobile-talk textarea, .mobile-run textarea { width: 100%; min-height: var(--composer-min, var(--touch)); box-sizing: border-box; font-size: 1rem; }
 .mobile-talk .composer .hint, .mobile-run .composer .hint { min-width: 0; overflow-wrap: anywhere; }
-.mobile-talk .share-files { display: grid; gap: 0.25rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
-.mobile-talk .share-files a { display: inline-flex; align-items: center; min-height: var(--touch); overflow-wrap: anywhere; }
+.share-pictures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+.share-pictures[data-one] { grid-template-columns: minmax(0, 1fr); }
+.share-picture { display: block; min-width: 0; min-height: var(--touch); padding: 0; border: 1px solid var(--border-strong); background: var(--sunken); box-shadow: none; }
+.share-picture img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; }
+.share-pictures[data-one] img { aspect-ratio: auto; max-height: 50dvh; object-fit: contain; }
+.share-rows { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.share-rows .share-pill { max-width: none; min-height: var(--touch); }
 .mobile-talk .jump, .mobile-run .jump { position: relative; top: calc(-1 * (var(--touch) + 0.5rem)); width: var(--touch); height: var(--touch); margin: 0 auto calc(-1 * var(--touch)); box-shadow: none; }
 .mobile-run-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
 .mobile-run-body > .side-requests { flex: 0 0 auto; max-height: 35dvh; overflow-y: auto; }

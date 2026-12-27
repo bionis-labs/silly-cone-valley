@@ -20,7 +20,7 @@ export function createMobileSkills(store: Store): MobileSkills {
   let stopped = false;
   let latest = 0;
 
-  const head = screenHead({ title: "Skills", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Skills" });
   const heading = head.title;
   const installLink = (id: string) => {
     const button = h("button", { type: "button", class: "primary", id }, "Install a skill") as HTMLButtonElement;

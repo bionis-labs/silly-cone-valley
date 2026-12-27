@@ -20,7 +20,7 @@ import { emptyState, sectionHead } from "./ui.ts";
 export type MobilePerson = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobilePerson(store: Store, id: string, rename: typeof renamePersona = renamePersona): MobilePerson {
-  const head = screenHead({ title: store.nameOf(id), back: { to: "the conversation", href: routeHref("talk", id) } });
+  const head = screenHead({ title: store.nameOf(id) });
   const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" });
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);

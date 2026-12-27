@@ -4,10 +4,7 @@ import { parseRoute } from "./mobilemodel.ts";
 export type BackWindow = Pick<Window, "location" | "addEventListener"> & { scvBack?: () => boolean };
 type BackPage = Pick<Document, "addEventListener" | "querySelectorAll">;
 
-const moveOf = (target: EventTarget | null): Move => {
-  const link = (target as Element | null)?.closest?.("a") ?? null;
-  return link?.matches(".mobile-tab") ? "tab" : link?.matches(".mobile-back") ? "up" : "go";
-};
+const moveOf = (target: EventTarget | null): Move => ((target as Element | null)?.closest?.("a")?.matches(".mobile-tab") ? "tab" : "go");
 
 function closeTop(page: BackPage): boolean {
   const dialog = [...page.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);

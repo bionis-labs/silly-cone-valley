@@ -54,13 +54,17 @@ test("only a number that changed ticks, never the first one a page shows", () =>
   assert.equal(asTest(head.node).find("dl")[0].hidden, true);
 });
 
-test("a phone screen head has the way back, then the title with its action on one line", () => {
-  const { node, title } = screenHead({ title: "Skills", back: { to: "More", href: "#/more" }, action: h("button", { type: "button" }, "Add") });
-  const [back, line] = asTest(node).children as TestElement[];
-  assert.deepEqual([back!.textContent, back!.getAttribute("href")], ["Back to More", "#/more"]);
-  assert.deepEqual((line!.children as TestElement[]).map((child) => child.textContent), ["Skills", "Add"]);
+test("a phone screen head is one line: the title and its action", () => {
+  const { node, title } = screenHead({ title: "Skills", action: h("button", { type: "button" }, "Add") });
+  assert.deepEqual((asTest(node).children as TestElement[]).map((child) => child.textContent), ["Skills", "Add"]);
   assert.equal(title.getAttribute("id"), "mobile-title");
-  assert.equal((asTest(screenHead({ title: "Inbox" }).node).children as TestElement[]).length, 1);
+});
+
+test("no phone screen spends a line on a link back, the phone's own back does that", () => {
+  const folder = new URL("./", import.meta.url);
+  const screens = readdirSync(folder).filter((name) => name.startsWith("mobile") && name.endsWith(".ts") && !name.endsWith(".test.ts"));
+  assert.ok(screens.length > 20);
+  assert.deepEqual(screens.filter((name) => /mobile-back|back: \{/.test(readFileSync(new URL(name, folder), "utf8"))), []);
 });
 
 const ownTitle = new Set(["pagehead.ts", "floor.ts", "welcome.ts", "remoteconnections.ts"]);
@@ -68,12 +72,12 @@ const ownTitle = new Set(["pagehead.ts", "floor.ts", "welcome.ts", "remoteconnec
 test("every page and phone screen takes its header from here", () => {
   const folder = new URL("./", import.meta.url);
   const files = readdirSync(folder).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts") && !ownTitle.has(name));
-  const homemade = files.filter((name) => /h\(\s*"h1"|"(page-head|page-actions|page-numbers|screen-head|screen-line|crumb)[ "]/.test(readFileSync(new URL(name, folder), "utf8")));
+  const homemade = files.filter((name) => /h\(\s*"h1"|"(page-head|page-actions|page-numbers|screen-line|crumb)[ "]/.test(readFileSync(new URL(name, folder), "utf8")));
   assert.deepEqual(homemade, []);
 });
 
 test("the header's styles belong to the header, not to one page", () => {
   const css = readFileSync(new URL("../../public/style.css", import.meta.url), "utf8");
-  const special = [...css.matchAll(/^([^{}\n]*\.(?:page-head|page-actions|screen-head|screen-line)[^{]*)\{/gm)].map((match) => match[1]!.trim()).filter((selector) => /\.page-head[^ ]*:has\(\.|#/.test(selector));
+  const special = [...css.matchAll(/^([^{}\n]*\.(?:page-head|page-actions|screen-line)[^{]*)\{/gm)].map((match) => match[1]!.trim()).filter((selector) => /\.page-head[^ ]*:has\(\.|#/.test(selector));
   assert.deepEqual(special, []);
 });

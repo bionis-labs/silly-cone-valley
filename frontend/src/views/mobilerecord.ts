@@ -13,7 +13,7 @@ import { emptyState, skeleton } from "./ui.ts";
 export type MobileRecord = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileRecord(store: Store, id: string, load: (id: string) => Promise<RecordDetail> = fetchRecord): MobileRecord {
-  const head = screenHead({ title: "Record", back: { to: "Records", href: routeHref("records") } });
+  const head = screenHead({ title: "Record" });
   const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, skeleton(3, "Loading the record"));
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);

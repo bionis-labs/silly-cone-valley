@@ -52,11 +52,10 @@ const openSkills = async (snapshot = library(), globals: GlobalSkill[] = [], cap
   return screen;
 };
 
-test("the Skills screen has a back link to More, the library as rows, and an Install a skill button that opens the install screen", async () => {
+test("the Skills screen has the library as rows, and an Install a skill button that opens the install screen", async () => {
   const screen = await openSkills();
   const node = el(screen.node);
   assert.equal(node.find("h1")[0]!.textContent, "Skills");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to More")!.getAttribute("href"), "#/more");
   assert.ok(part(screen.node, "skill-row-my-skill"));
   assert.ok(part(screen.node, "skill-row-small-changes"));
   part(screen.node, "mobile-skills-install").fire("click");
@@ -111,7 +110,6 @@ test("the install screen reviews a pasted skill, installs it with the reviewed f
   screen.render();
   const node = el(screen.node);
   assert.equal(node.find("h1")[0]!.textContent, "Install a skill");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to Skills")!.getAttribute("href"), "#/skills");
   part(screen.node, "skill-source-text").checked = true;
   part(screen.node, "skill-source-text").fire("change");
   const input = part(screen.node, "skill-value-text");

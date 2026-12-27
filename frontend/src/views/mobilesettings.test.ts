@@ -46,11 +46,10 @@ test("Settings is a place under More, reached at #/settings", () => {
   assert.ok(links.includes("#/settings"));
 });
 
-test("the screen has one heading, a way back to More and the engine's sections in order", async () => {
+test("the screen has one heading and the engine's sections in order", async () => {
   const { screen, node } = open();
   await page.settle();
   assert.deepEqual(node.find("h1").map((heading) => heading.textContent), ["Settings"]);
-  assert.equal(node.find("a").find((link) => link.className === "mobile-back")!.getAttribute("href"), "#/more");
   assert.deepEqual(node.find("h2").map((heading) => heading.textContent), ["GitHub", "Lane", "Notifications", "Weather", "Phones", "Engine"]);
   screen.stop();
 });

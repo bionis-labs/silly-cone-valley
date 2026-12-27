@@ -32,7 +32,7 @@ export function createMobileRoom(store: Store, id: string): MobileRoom {
   const postKey = onceKey();
   const decideKey = onceKey();
 
-  const head = screenHead({ title: "War room", back: { to: "War rooms", href: routeHref("rooms") } });
+  const head = screenHead({ title: "War room" });
   const heading = head.title;
   const chips = h("p", { class: "chips" });
   const why = h("p", { class: "mobile-note" });

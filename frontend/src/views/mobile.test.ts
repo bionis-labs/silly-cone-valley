@@ -86,7 +86,6 @@ test("a talk link for someone who is not on the floor shows the people list, and
   store.setPersonas(roster);
   store.load(deskOf([]), null, { board: boardOf([]), usage: {} as never, goals: [] });
   assert.equal(root.find("section")[0]!.find("h1")[0]!.textContent, "Dinesh");
-  assert.equal(root.find("section")[0]!.find("a").find((link) => link.className === "mobile-back")!.getAttribute("href"), "#/floor");
 });
 
 test("the page says which screen is showing, so the talk screen can fill the viewport", () => {

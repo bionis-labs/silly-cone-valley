@@ -26,7 +26,7 @@ export type MobileGoal = { node: HTMLElement; render: () => void; stop: () => vo
 const PLAN_POLL_MS = 3000;
 
 export function createMobileGoal(store: Store, id: string): MobileGoal {
-  const head = screenHead({ title: "Goal", back: { to: "Work", href: routeHref("work", "", "goals") } });
+  const head = screenHead({ title: "Goal" });
   const heading = head.title;
   const problem = h("p", { class: "banner", role: "alert", hidden: true });
   const body = h("div", { class: "mobile-goal-body" });

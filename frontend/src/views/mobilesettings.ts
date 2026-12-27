@@ -1,5 +1,4 @@
 import { h } from "../dom.ts";
-import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { createEngineSection } from "./enginesettings.ts";
 import { createGithubSection } from "./githubsettings.ts";
@@ -13,7 +12,7 @@ import { screenHead } from "./pagehead.ts";
 export type MobileSettings = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileSettings(store: Store): MobileSettings {
-  const head = screenHead({ title: "Settings", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Settings" });
   const github = createGithubSection(store);
   const lane = createLaneSection(store);
   const notifications = createNotifySection(null);

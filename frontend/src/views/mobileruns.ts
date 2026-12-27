@@ -1,5 +1,5 @@
 import { h } from "../dom.ts";
-import { routeHref, runRowsOf, type RunRow } from "../mobilemodel.ts";
+import { runRowsOf, type RunRow } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { screenHead } from "./pagehead.ts";
 import { emptyState, skeleton } from "./ui.ts";
@@ -20,7 +20,7 @@ const rowOf = (row: RunRow): HTMLLIElement =>
   );
 
 export function createMobileRuns(store: Store): MobileRuns {
-  const head = screenHead({ title: "Runs", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Runs" });
   const loading = skeleton(4, "Loading runs");
   const empty = emptyState({ icon: "activity", title: "No runs yet.", body: "When someone answers a message or works on a task, the run appears here." });
   const list = h("ul", { class: "work-list" });

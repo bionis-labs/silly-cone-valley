@@ -25,7 +25,7 @@ export type MobileTask = { node: HTMLElement; render: () => void; stop: () => vo
 const toneOf = (task: Task): string => (task.waiting_needs_you || task.attention === "approve" || task.state === "verified" ? "signal" : task.state === "active" || task.state === "verifying" ? "live" : "idle");
 
 export function createMobileTask(store: Store, id: string): MobileTask {
-  const head = screenHead({ title: "Task", back: { to: "Work", href: routeHref("work", "", "tasks") } });
+  const head = screenHead({ title: "Task" });
   const heading = head.title;
   const problem = h("p", { class: "banner", role: "alert", hidden: true });
   const body = h("div", { class: "mobile-goal-body" });

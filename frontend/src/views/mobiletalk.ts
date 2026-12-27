@@ -3,7 +3,6 @@ import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { createAwayNote } from "./awaynote.ts";
 import { cornerLink } from "./mobilecorner.ts";
-import { lastSearchHref } from "./search.ts";
 import { createThreadPane } from "./threadpane.ts";
 import { screenHead } from "./pagehead.ts";
 
@@ -11,12 +10,7 @@ export type MobileTalk = { node: HTMLElement; render: () => void; stop: () => vo
 
 export function createMobileTalk(store: Store, personaId: string, at?: number): MobileTalk {
   const profile = cornerLink("profile", "Profile", routeHref("person", personaId));
-  const floor = store.hostId() === personaId ? undefined : { to: "Floor", href: routeHref("floor") };
-  const head = screenHead({
-    title: store.nameOf(personaId),
-    back: at === undefined ? floor : { to: "Search", href: lastSearchHref(store) },
-    action: profile,
-  });
+  const head = screenHead({ title: store.nameOf(personaId), action: profile });
   const heading = head.title;
   const gone = h("p", { class: "mobile-gone", hidden: true }, "That person is not on the floor any more.");
   const pane = createThreadPane(store, personaId, {

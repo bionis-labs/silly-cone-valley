@@ -44,7 +44,6 @@ test("a run has its own route, found under More, and a bare or broken one falls 
 test("a run shows who it belongs to, its state and the facts of the run", () => {
   const { screen, node } = open([run("r1", "dinesh", { turns: 3, model: "opus", workspace: "/work/demo" })]);
   assert.equal(node.find("h1")[0]!.textContent, "Dinesh");
-  assert.ok(node.find("a").some((link) => link.className.includes("mobile-back") && link.getAttribute("href") === "#/runs"));
   assert.ok(node.textContent.includes("Live"));
   const facts = node.find("details")[0]!;
   assert.equal(facts.find("summary")[0]!.textContent, "This run");

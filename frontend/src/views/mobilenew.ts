@@ -10,8 +10,8 @@ import { screenHead } from "./pagehead.ts";
 
 export type MobileNew = { node: HTMLElement; render: () => void; stop: () => void };
 
-const screenOf = (title: string, back: { to: string; href: string }, ...body: (HTMLElement | null)[]): { node: HTMLElement } => {
-  return { node: h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, screenHead({ title, back }).node, ...body.filter((child): child is HTMLElement => child !== null)) };
+const screenOf = (title: string, ...body: (HTMLElement | null)[]): { node: HTMLElement } => {
+  return { node: h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, screenHead({ title }).node, ...body.filter((child): child is HTMLElement => child !== null)) };
 };
 
 const needsProject = (): HTMLElement => h("p", { class: "mobile-note", hidden: true }, "Add a project first. ", h("a", { href: routeHref("projects") }, "Open Projects"));
@@ -21,7 +21,6 @@ const showNeedsProject = (note: HTMLElement, store: Store) => {
 };
 
 export function createMobileNewGoal(store: Store): MobileNew {
-  const back = { to: "Work", href: routeHref("work", "", "goals") };
   const note = needsProject();
   const goalForm = createGoalForm(store, {
     prefix: "mobile-goal",
@@ -33,7 +32,7 @@ export function createMobileNewGoal(store: Store): MobileNew {
       window.location.hash = routeHref("work", "", "goals");
     },
   });
-  const { node } = screenOf("New goal", back, note, goalForm.form);
+  const { node } = screenOf("New goal", note, goalForm.form);
   return {
     node,
     render: () => {
@@ -45,7 +44,6 @@ export function createMobileNewGoal(store: Store): MobileNew {
 }
 
 export function createMobileNewTask(store: Store): MobileNew {
-  const back = { to: "Work", href: routeHref("work", "", "tasks") };
   const note = needsProject();
   const taskForm = createTaskForm(store, {
     onCreated: (task) => {
@@ -55,7 +53,7 @@ export function createMobileNewTask(store: Store): MobileNew {
       window.location.hash = routeHref("work", "", "tasks");
     },
   });
-  const { node } = screenOf("New task", back, note, taskForm.form);
+  const { node } = screenOf("New task", note, taskForm.form);
   return {
     node,
     render: () => {
@@ -67,7 +65,6 @@ export function createMobileNewTask(store: Store): MobileNew {
 }
 
 export function createMobileNewRoom(store: Store): MobileNew {
-  const back = { to: "War rooms", href: routeHref("rooms") };
   const roomForm = createRoomForm(store, {
     personaId: "",
     onOpened: (room) => {
@@ -77,12 +74,11 @@ export function createMobileNewRoom(store: Store): MobileNew {
       window.location.hash = routeHref("rooms");
     },
   });
-  const { node } = screenOf("Open a war room", back, roomForm.form);
+  const { node } = screenOf("Open a war room", roomForm.form);
   return { node, render: roomForm.fill, stop: () => {} };
 }
 
 export function createMobileNewPerson(store: Store): MobileNew {
-  const back = { to: "Floor", href: routeHref("floor") };
   const personaForm = createPersonaForm(store, {
     ended: () => {},
     heading: false,
@@ -90,12 +86,11 @@ export function createMobileNewPerson(store: Store): MobileNew {
       window.location.hash = routeHref("person", persona.id);
     },
   });
-  const { node } = screenOf("Add a persona", back, personaForm.root);
+  const { node } = screenOf("Add a persona", personaForm.root);
   return { node, render: personaForm.render, stop: () => {} };
 }
 
 export function createMobileNewProject(store: Store): MobileNew {
-  const back = { to: "Projects", href: routeHref("projects") };
   const projectForm = createProjectForm(
     store,
     (project, missed) => {
@@ -104,6 +99,6 @@ export function createMobileNewProject(store: Store): MobileNew {
     false,
     (id) => routeHref("project", id),
   );
-  const { node } = screenOf("Add a project", back, projectForm.form);
+  const { node } = screenOf("Add a project", projectForm.form);
   return { node, render: projectForm.render, stop: () => {} };
 }

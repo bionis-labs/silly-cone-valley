@@ -13,7 +13,7 @@ import { emptyState, skeleton, toast } from "./ui.ts";
 export type MobileEdit = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileEditTask(store: Store, id: string): MobileEdit {
-  const head = screenHead({ title: "Task", back: { to: "the task", href: routeHref("task", id) } });
+  const head = screenHead({ title: "Task" });
   const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" });
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);
@@ -44,7 +44,7 @@ export function createMobileEditTask(store: Store, id: string): MobileEdit {
 }
 
 export function createMobileEditRecord(store: Store, id: string, load: (id: string) => Promise<RecordDetail> = fetchRecord, save: (edit: RecordEdit, key?: string) => Promise<EditResult> = editRecord): MobileEdit {
-  const head = screenHead({ title: "Record", back: { to: "the record", href: routeHref("record", id) } });
+  const head = screenHead({ title: "Record" });
   const heading = head.title;
   const body = h("div", { class: "mobile-goal-body" }, skeleton(3, "Loading the record"));
   const node = h("section", { class: "mobile-screen mobile-goal", "aria-labelledby": "mobile-title" }, head.node, body);

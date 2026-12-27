@@ -29,7 +29,6 @@ test("the brief shows the lede, the standup sections with their counts, a link t
   const node = el(screen.node);
 
   assert.equal(node.find("h1")[0]!.textContent, "Morning brief");
-  assert.equal(node.find("a").find((link) => link.textContent === "Back to More")!.getAttribute("href"), "#/more");
   assert.equal(node.find("blockquote")[0]!.textContent, "Two goals shipped overnight.");
   assert.match(node.textContent, /Nothing needs you\./);
   assert.match(node.textContent, /Goal one/);

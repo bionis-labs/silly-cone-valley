@@ -386,7 +386,7 @@ test("loading for a message stops once an older message than the sought one is l
   t.stop();
 });
 
-test("the phone talk screen opened from a result goes back to Search, and hides the composer of someone sent home", async () => {
+test("the phone talk screen opened from a result hides the composer of someone sent home", async () => {
   serve(olderPages());
   const store = new Store();
   store.setHirable([{ id: "dinesh", name: "Dinesh", role: "builder", dismissed: true }]);
@@ -395,9 +395,6 @@ test("the phone talk screen opened from a result goes back to Search, and hides 
   await page.settle();
   screen.render();
   const node = screen.node as unknown as TestElement;
-  const back = node.find("a").find((link) => link.textContent.includes("Back to"))!;
-  assert.equal(back.textContent, "Back to Search");
-  assert.equal(back.getAttribute("href"), "#/search");
   assert.equal(node.find("form")[0]!.hidden, true);
   assert.ok(node.textContent.includes("was sent home."));
   screen.stop();

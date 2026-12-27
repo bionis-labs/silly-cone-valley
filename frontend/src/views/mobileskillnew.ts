@@ -8,7 +8,7 @@ import { toast } from "./ui.ts";
 export type MobileSkillNew = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileSkillNew(store: Store): MobileSkillNew {
-  const head = screenHead({ title: "Install a skill", back: { to: "Skills", href: routeHref("skills") } });
+  const head = screenHead({ title: "Install a skill" });
   const install = createSkillInstall(store, {
     onInstalled(installed) {
       toast(`Installed ${installed.id}. It is off for every persona until you switch it on.`);

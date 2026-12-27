@@ -10,7 +10,7 @@ import { emptyState, pixelIcon, skeleton, toast } from "./ui.ts";
 export type MobileProjects = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileProjects(store: Store): MobileProjects {
-  const head = screenHead({ title: "Projects", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Projects" });
   const create = h("button", { type: "button", class: "primary", id: "mobile-project-new" }, "Add a project");
   create.addEventListener("click", () => {
     window.location.hash = routeHref("projectnew");

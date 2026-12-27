@@ -20,7 +20,7 @@ const rowOf = (row: RoomRow): HTMLLIElement =>
   );
 
 export function createMobileRooms(store: Store): MobileRooms {
-  const head = screenHead({ title: "War rooms", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "War rooms" });
   const create = h("button", { type: "button", class: "primary", id: "mobile-room-new" }, "Open a war room");
   create.addEventListener("click", () => {
     window.location.hash = routeHref("roomnew");

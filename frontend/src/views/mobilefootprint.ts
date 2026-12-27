@@ -1,6 +1,5 @@
 import { fetchFootprint, messageOf, type Footprint } from "../api.ts";
 import { h } from "../dom.ts";
-import { routeHref } from "../mobilemodel.ts";
 import type { Store } from "../store.ts";
 import { footprintSections } from "./footprintbody.ts";
 import { mountLogCheck } from "./logcheck.ts";
@@ -10,7 +9,7 @@ import { alertBox, skeleton } from "./ui.ts";
 export type MobileFootprint = { node: HTMLElement; render: () => void; stop: () => void };
 
 export function createMobileFootprint(store: Store, load: () => Promise<Footprint> = fetchFootprint): MobileFootprint {
-  const head = screenHead({ title: "Footprint", back: { to: "More", href: routeHref("more") } });
+  const head = screenHead({ title: "Footprint" });
   const refresh = h("button", { type: "button", id: "mobile-footprint-refresh" }, "Check again") as HTMLButtonElement;
   const loading = skeleton(4, "Reading the footprint");
   const problem = h("div", { hidden: true });
