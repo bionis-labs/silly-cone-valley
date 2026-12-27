@@ -460,9 +460,9 @@ func TestParseResearchReport_ChecklistRules(t *testing.T) {
 		{"an id of another shape", func(in *domain.ResearchInput) { in.Checklist[0].Criterion = "criterion 1" }, nil, false, []string{`checklist entry 1 criterion: must be a1 to a50, got "criterion 1"`}},
 		{"an id with a leading zero", func(in *domain.ResearchInput) { in.Checklist[0].Criterion = "a01" }, nil, false, []string{`checklist entry 1 criterion: must be a1 to a50, got "a01"`}},
 		{"a duplicate id", func(in *domain.ResearchInput) { in.Checklist = append(in.Checklist, in.Checklist[0]) }, nil, false, []string{`checklist entry "a1" criterion: is listed twice`}},
-		{"empty evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = "  " }, nil, false, []string{`checklist entry "a1" evidence: must be 1 to 500 characters`}},
-		{"500 characters of evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = strings.Repeat("e", 500) }, nil, false, nil},
-		{"501 characters of evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = strings.Repeat("e", 501) }, nil, false, []string{`checklist entry "a1" evidence: must be 1 to 500 characters`}},
+		{"empty evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = "  " }, nil, false, []string{`checklist entry "a1" evidence: must be 1 to 4000 characters`}},
+		{"4000 characters of evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = strings.Repeat("e", 4000) }, nil, false, nil},
+		{"4001 characters of evidence", func(in *domain.ResearchInput) { in.Checklist[0].Evidence = strings.Repeat("e", 4001) }, nil, false, []string{`checklist entry "a1" evidence: must be 1 to 4000 characters`}},
 		{"an entry that is not met is fine", func(in *domain.ResearchInput) { in.Checklist[0].Met = false }, nil, false, nil},
 	})
 }
@@ -498,7 +498,7 @@ func TestParseResearchReport_EveryProblemIsListedTogetherInTheOrderOfTheReport(t
 		`source "s1" url: must start with https://`,
 		`source "s1" title: must be 1 to 200 characters on one line`,
 		`source "s1" id: is used by an earlier source`,
-		`checklist entry "a1" evidence: must be 1 to 500 characters`,
+		`checklist entry "a1" evidence: must be 1 to 4000 characters`,
 	}, reportProblems(t, err))
 }
 

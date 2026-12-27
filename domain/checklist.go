@@ -2,11 +2,12 @@ package domain
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-const maxEvidenceRunes = 500
+const maxEvidenceRunes = 4000
 
 type ChecklistEntry struct {
 	Criterion string
@@ -28,7 +29,7 @@ func ParseChecklist(criteria []Criterion, entries []ChecklistEntry) (Checklist, 
 		}
 		evidence := strings.TrimSpace(entries[i].Evidence)
 		if evidence == "" || utf8.RuneCountInString(evidence) > maxEvidenceRunes {
-			return Checklist{}, invalid("checklist", "needs 1 to 500 characters of evidence for "+criterion.ID)
+			return Checklist{}, invalid("checklist", "needs 1 to "+strconv.Itoa(maxEvidenceRunes)+" characters of evidence for "+criterion.ID)
 		}
 		parsed = append(parsed, ChecklistEntry{Criterion: criterion.ID, Met: entries[i].Met, Evidence: evidence})
 	}

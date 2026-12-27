@@ -13,7 +13,7 @@ const (
 	maxPlanItems      = 30
 	maxGoalTasks      = 200
 	maxPlanKeyLength  = 32
-	maxRationaleRunes = 1000
+	maxRationaleRunes = 4000
 	maxKeyEcho        = 40
 )
 
@@ -217,7 +217,7 @@ func parsePlan(in PlanInput, rules itemRules, proposed bool, most int) (Plan, er
 	p := &planParser{labels: make([]string, len(in.Items)), items: make([]PlanItem, len(in.Items)), keys: map[PlanKey]bool{}, rules: rules, proposed: proposed}
 	rationale := strings.TrimSpace(in.Rationale)
 	if utf8.RuneCountInString(rationale) > maxRationaleRunes || strings.ContainsRune(rationale, 0) {
-		p.add("", "rationale", "must be at most 1000 characters without a NUL character")
+		p.add("", "rationale", "must be at most "+strconv.Itoa(maxRationaleRunes)+" characters without a NUL character")
 	}
 	switch n := len(in.Items); {
 	case n == 0:

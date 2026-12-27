@@ -61,10 +61,12 @@ type actor struct {
 	halted           string
 	background       atomic.Pointer[[]domain.BackgroundWork]
 	tripped          map[tripKey]struct{}
+	unanswered       map[string]struct{}
+	answered         chan struct{}
 }
 
 func newActor(svc *Service, r domain.Run) *actor {
-	return &actor{svc: svc, persona: r.PersonaID(), runID: r.ID(), workspace: r.Workspace().String(), run: r, mail: newMailbox(), hub: newDeltaHub(), done: make(chan struct{}), stopped: make(chan struct{}), waiters: map[domain.ApprovalID]chan approvalResult{}, tripped: map[tripKey]struct{}{}}
+	return &actor{svc: svc, persona: r.PersonaID(), runID: r.ID(), workspace: r.Workspace().String(), run: r, mail: newMailbox(), hub: newDeltaHub(), done: make(chan struct{}), stopped: make(chan struct{}), waiters: map[domain.ApprovalID]chan approvalResult{}, tripped: map[tripKey]struct{}{}, unanswered: map[string]struct{}{}, answered: make(chan struct{})}
 }
 
 func (a *actor) attach(session Session) {
@@ -164,7 +166,14 @@ func (a *actor) beginEnd(mode endMode) {
 	if observer, ok := a.svc.observer.(EndingObserver); ok {
 		observer.RunEnding(a.runID)
 	}
+	waits := len(a.unanswered) > 0
 	a.svc.wg.Go(func() {
+		if waits {
+			select {
+			case <-a.answered:
+			case <-a.svc.env.After(a.svc.settings.AnswerGrace):
+			}
+		}
 		info, _ := a.session.Stop(context.WithoutCancel(a.svc.ctx), a.svc.settings.StopGrace)
 		a.mail.post(func(a *actor) bool { return a.ended(info) })
 	})

@@ -346,7 +346,7 @@ func TestTask_ASubmitNeedsEvidenceForEveryCriterionAndNothingElse(t *testing.T) 
 		"extra":     append(fullChecklist(), domain.ChecklistEntry{Criterion: "a1", Met: true, Evidence: "again"}),
 		"duplicate": {{Criterion: "a1", Met: true, Evidence: "x"}, {Criterion: "a1", Met: true, Evidence: "y"}},
 		"no proof":  {{Criterion: "a1", Met: true, Evidence: "x"}, {Criterion: "a2", Met: true, Evidence: "  "}},
-		"long":      {{Criterion: "a1", Met: true, Evidence: "x"}, {Criterion: "a2", Met: true, Evidence: strings.Repeat("x", 501)}},
+		"long":      {{Criterion: "a1", Met: true, Evidence: "x"}, {Criterion: "a2", Met: true, Evidence: strings.Repeat("x", 4001)}},
 	}
 	for name, entries := range cases {
 		t.Run(name, func(t *testing.T) {

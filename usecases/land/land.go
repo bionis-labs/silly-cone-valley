@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	maxBodyRunes = 20000
-	maxBodyBytes = 60 << 10
+	maxBodyRunes    = 20000
+	maxBodyBytes    = 60 << 10
+	prEvidenceRunes = 500
 )
 
 type Service struct {
@@ -185,7 +186,7 @@ func BuildBody(t domain.Task, receipts []domain.Receipt, names Names) string {
 		if entry.Met {
 			mark = "x"
 		}
-		fmt.Fprintf(&b, "- [%s] %s. %s: %s\n", mark, c.ID, c.Text, codeSpan(domain.FirstLine(entry.Evidence)))
+		fmt.Fprintf(&b, "- [%s] %s. %s: %s\n", mark, c.ID, c.Text, codeSpan(domain.ClipAtWord(domain.FirstLine(entry.Evidence), prEvidenceRunes)))
 	}
 	fmt.Fprintf(&b, "\nChecks on %s\n", shortDelivery(t.Delivery()))
 	for _, r := range receipts {

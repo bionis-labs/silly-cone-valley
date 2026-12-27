@@ -107,6 +107,7 @@ func (a *actor) onStatus(s Status) {
 
 func (a *actor) exited(e Exited) bool {
 	if a.ending != notEnding {
+		a.allAnswered()
 		return false
 	}
 	now := a.svc.env.Now()

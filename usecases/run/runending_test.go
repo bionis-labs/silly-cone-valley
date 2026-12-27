@@ -1,6 +1,7 @@
 package run_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -56,4 +57,59 @@ func TestRunEnding_AChatRunThatABreakerOnlyInterruptsKeepsItsToken(t *testing.T)
 	c.settle()
 
 	require.Empty(t, observer.ending())
+}
+
+func TestRunEnding_AStopLetsTheEnginesOwnToolAnswerFirstSoAWorkingHandInIsNotKeptAsFailed(t *testing.T) {
+	r := newRig(t)
+	c := r.taskRun(t, &watchObserver{})
+	c.call(domain.GatewayToolPrefix+"work_submit", []byte(`{}`))
+	c.r.waitForCount(t, c.runID, "tool.requested", 1)
+	stopped := make(chan error, 1)
+	go func() { stopped <- r.svc.Stop(t.Context(), c.runID) }()
+	eventually.Until(t, func() bool { return r.svc.Send(t.Context(), c.runID, "hello") != nil }, 5*time.Second, 5*time.Millisecond, "the run is ending")
+	require.Empty(t, c.session.stopCalls())
+
+	c.finish(false)
+
+	require.NoError(t, <-stopped)
+	require.Len(t, c.session.stopCalls(), 1)
+	require.Equal(t, 1, strings.Count(strings.Join(r.names(t, c.runID), " "), "tool.completed"))
+}
+
+func TestRunEnding_AStopWaitsForNothingWhenNoToolOfTheEngineIsOpen(t *testing.T) {
+	for name, leave := range map[string]func(*caller){
+		"a command of the persona": func(c *caller) { c.bash("sleep 600") },
+		"an engine tool that answered before": func(c *caller) {
+			c.call(domain.GatewayToolPrefix+"commit_read", []byte(`{}`))
+			c.finish(false)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			c := r.taskRun(t, &watchObserver{})
+			leave(c)
+			timers := r.env.timerCount()
+
+			require.NoError(t, r.svc.Stop(t.Context(), c.runID))
+
+			require.Equal(t, timers, r.env.timerCount())
+		})
+	}
+}
+
+func TestRunEnding_AStopGivesUpOnAnEngineToolThatNeverAnswers(t *testing.T) {
+	r := newRig(t)
+	c := r.taskRun(t, &watchObserver{})
+	c.call(domain.GatewayToolPrefix+"web_fetch", []byte(`{}`))
+	c.r.waitForCount(t, c.runID, "tool.requested", 1)
+	timers := r.env.timerCount()
+	stopped := make(chan error, 1)
+	go func() { stopped <- r.svc.Stop(t.Context(), c.runID) }()
+	eventually.Until(t, func() bool { return r.env.timerCount() > timers }, 5*time.Second, 5*time.Millisecond, "the stop waits for the answer")
+	require.Empty(t, c.session.stopCalls())
+
+	r.env.fire(timers)
+
+	require.NoError(t, <-stopped)
+	require.Len(t, c.session.stopCalls(), 1)
 }

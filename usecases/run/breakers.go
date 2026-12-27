@@ -2,6 +2,7 @@ package run
 
 import (
 	"context"
+	"strings"
 
 	"github.com/bionis-labs/silly-cone-valley/domain"
 )
@@ -34,6 +35,30 @@ func (a *actor) restoreWatch(ctx context.Context) {
 }
 
 func (a *actor) watched(e domain.Event, policy Decision) Decision {
+	decision := a.judged(e, policy)
+	switch e := e.(type) {
+	case domain.ToolRequested:
+		if a.ending == notEnding && decision.Verdict != VerdictDeny && strings.HasPrefix(e.Tool, domain.GatewayToolPrefix) {
+			a.unanswered[e.ToolUseID] = struct{}{}
+		}
+	case domain.ToolCompleted:
+		delete(a.unanswered, e.ToolUseID)
+		if a.ending != notEnding && len(a.unanswered) == 0 {
+			a.allAnswered()
+		}
+	}
+	return decision
+}
+
+func (a *actor) allAnswered() {
+	select {
+	case <-a.answered:
+	default:
+		close(a.answered)
+	}
+}
+
+func (a *actor) judged(e domain.Event, policy Decision) Decision {
 	next, trip := a.watch.Observe(e)
 	a.watch = next
 	if a.halted != "" && policy.Verdict != VerdictDeny {

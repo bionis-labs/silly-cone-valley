@@ -237,11 +237,11 @@ func TestParsePlan_TwoItemsThatWaitForEachOtherAreACycle(t *testing.T) {
 	require.Contains(t, problems[0].Reason, "a -> b -> a")
 }
 
-func TestParsePlan_ARationaleLongerThanAThousandRunesIsRefused(t *testing.T) {
-	_, err := domain.ParsePlan(domain.PlanInput{Rationale: strings.Repeat("é", 1000), Items: []domain.PlanItemInput{planItem("a")}})
+func TestParsePlan_ARationaleLongerThanFourThousandRunesIsRefused(t *testing.T) {
+	_, err := domain.ParsePlan(domain.PlanInput{Rationale: strings.Repeat("é", 4000), Items: []domain.PlanItemInput{planItem("a")}})
 	require.NoError(t, err)
 
-	problems := problemsOf(t, domain.PlanInput{Rationale: strings.Repeat("é", 1001), Items: []domain.PlanItemInput{planItem("a")}})
+	problems := problemsOf(t, domain.PlanInput{Rationale: strings.Repeat("é", 4001), Items: []domain.PlanItemInput{planItem("a")}})
 
 	require.Equal(t, "rationale", problems[0].Field)
 }
@@ -255,7 +255,7 @@ func TestParsePlan_CollectsEveryProblemInOneErrorWithOneLineEach(t *testing.T) {
 	noSize.Size = ""
 	cyc := planItem("four", "three")
 
-	_, err := domain.ParsePlan(domain.PlanInput{Rationale: strings.Repeat("x", 1001), Items: []domain.PlanItemInput{noCriteria, badRole, noSize, cyc}})
+	_, err := domain.ParsePlan(domain.PlanInput{Rationale: strings.Repeat("x", 4001), Items: []domain.PlanItemInput{noCriteria, badRole, noSize, cyc}})
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	lines := strings.Split(err.Error(), "\n")

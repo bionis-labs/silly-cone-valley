@@ -9,14 +9,16 @@ import (
 )
 
 const (
-	defaultModel     = "haiku"
-	defaultStopGrace = 10 * time.Second
+	defaultModel       = "haiku"
+	defaultStopGrace   = 10 * time.Second
+	defaultAnswerGrace = 2 * time.Second
 )
 
 type Settings struct {
 	Model        string
 	Live         func() domain.LiveSettings
 	StopGrace    time.Duration
+	AnswerGrace  time.Duration
 	StartGap     time.Duration
 	ResumeJitter func() time.Duration
 	FreshTasks   func(domain.Role) bool
@@ -30,6 +32,7 @@ type Settings struct {
 func (s Settings) normalized() Settings {
 	s.Model = cmp.Or(s.Model, defaultModel)
 	s.StopGrace = cmp.Or(s.StopGrace, defaultStopGrace)
+	s.AnswerGrace = cmp.Or(s.AnswerGrace, defaultAnswerGrace)
 	s.StartGap = cmp.Or(s.StartGap, defaultStartGap)
 	s.Logger = cmp.Or(s.Logger, slog.New(slog.DiscardHandler))
 	if s.Live == nil {
