@@ -333,6 +333,11 @@ func (f taskFixture) readyAfter(n int, persona domain.PersonaID, attempts int) d
 }
 
 func (f taskFixture) changes(task domain.Task, commit string, categories ...string) domain.Receipt {
+	f.t.Helper()
+	return f.changesBy("", task, commit, categories...)
+}
+
+func (f taskFixture) changesBy(wrote domain.PersonaID, task domain.Task, commit string, categories ...string) domain.Receipt {
 	t := f.t
 	t.Helper()
 	var findings []domain.FindingInput
@@ -341,7 +346,7 @@ func (f taskFixture) changes(task domain.Task, commit string, categories ...stri
 	}
 	review, err := domain.ParseVerdict(domain.VerdictInput{Verdict: "changes_requested", Reasoning: "I read the diff.", Findings: findings}, []string{"correctness", "tests"})
 	require.NoError(t, err)
-	return f.receipt(task, commit, review)
+	return f.receipt(task, commit, review.By(wrote))
 }
 
 func (f taskFixture) approval(task domain.Task, commit string) domain.Receipt {

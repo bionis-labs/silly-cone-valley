@@ -65,6 +65,28 @@ func TestReviewSettled_TwoRequestsForChangesInTheSameCategoryOpenOneRoomBetweenT
 	require.Equal(t, 1, count(r.eventNames(opened.ID().String()), "room.opened"))
 }
 
+func TestReviewSettled_WithTwoReviewersTheOneWhoWroteTheNewestReviewArguesAndTheFirstStandsInWhenTheyLeft(t *testing.T) {
+	cases := map[string]struct{ wrote, argues domain.PersonaID }{
+		"the second reviewer wrote it": {"danny", "danny"},
+		"the first reviewer wrote it":  {reviewer, reviewer},
+		"the writer is off the floor":  {"russ", reviewer},
+	}
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.holdTurns()
+			r.crew.add(persona("danny", "Danny", domain.RoleReviewer))
+			fix := newTaskFixture(t)
+			task := fix.verifying(1, partyA, 2, commitTwo)
+			r.board.put(task)
+
+			require.NoError(t, r.settle(task, []domain.Receipt{fix.changesBy(reviewer, task, commitOne, "tests"), fix.changesBy(tt.wrote, task, commitTwo, "tests")}))
+
+			require.Equal(t, [2]domain.PersonaID{partyA, tt.argues}, r.onlyRoomOf(task.ID()).Parties())
+		})
+	}
+}
+
 func TestReviewSettled_TheSameFiringTwiceWritesOneRoomAndStartsOneLoop(t *testing.T) {
 	r := newRig(t)
 	r.holdTurns()

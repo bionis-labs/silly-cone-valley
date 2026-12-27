@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import type { Board, Desk as Snapshot, GoalList, Persona } from "./api.ts";
+import type { Board, Desk as Snapshot, GoalList, Persona, Run } from "./api.ts";
 import { clockTime } from "./format.ts";
 import { byAttention, deskHref, deskLine, deskName, deskParts, describeFloor, floorOf, floorSignature, stateWord, waitingText, type Desk, type FloorView } from "./floormodel.ts";
 import { showPack } from "./pack.ts";
@@ -12,6 +12,7 @@ import { approval, boardOf, deskOf, goal, inputOf, noLane, run, task, team, type
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 
 const floor = (world: Partial<Omit<World, "roster">> = {}) => floorOf(inputOf({ roster, ...world }));
+const reads = (personaId: string, taskId: string, state: Run["state"] = "live") => run(`r-${personaId}`, personaId, { state, workspace: `/repo/.scv/worktrees/review-${taskId}-abc123` });
 const deskOfPersona = (view: FloorView, id: string): Desk => view.desks.find((desk) => desk.personaId === id)!;
 
 test("a card on Dinesh's run makes Dinesh need you, with the request's words", () => {
@@ -135,7 +136,7 @@ test("a builder's active task run makes the builder work, with the task title", 
 
 test("a builder's verifying task with no live run makes the builder in review, with the reviewer's current name", () => {
   const renamed = roster.map((persona) => (persona.role === "reviewer" ? { ...persona, name: "Hotdog Inspector" } : persona));
-  const view = floorOf(inputOf({ roster: renamed, tasks: [task("t1", { title: "Retry on 5xx", persona_id: "dinesh", state: "verifying" })] }));
+  const view = floorOf(inputOf({ roster: renamed, runs: [reads("gilfoyle", "t1")], tasks: [task("t1", { title: "Retry on 5xx", persona_id: "dinesh", state: "verifying" })] }));
   const dinesh = deskOfPersona(view, "dinesh");
 
   assert.equal(dinesh.state.kind, "in_review");
@@ -144,8 +145,22 @@ test("a builder's verifying task with no live run makes the builder in review, w
   assert.equal(deskHref(dinesh), "#/tasks/t1");
 });
 
+test("with two reviewers the line names the one whose run reads the task, a consulting colleague too, and nobody until one started", () => {
+  const people = [...roster.filter((persona) => persona.id !== "danny" && persona.id !== "becky"), ...team("danny\tDanny\treviewer\nbecky\tBecky\tux")];
+  const lineWith = (...runs: Run[]) => {
+    const dinesh = deskOfPersona(floorOf(inputOf({ roster: people, runs, tasks: [task("t1", { title: "Retry on 5xx", persona_id: "dinesh", state: "verifying" })] })), "dinesh");
+    return [deskLine(dinesh), dinesh.activity.map((part) => part.text).join("")];
+  };
+
+  assert.deepEqual(lineWith(reads("gilfoyle", "t2"), reads("danny", "t1")), ["Retry on 5xx, with Danny", ""]);
+  assert.deepEqual(lineWith(reads("becky", "t1")), ["Retry on 5xx, with Becky", ""]);
+  assert.deepEqual(lineWith(reads("danny", "t1", "ended")), ["Retry on 5xx", ""]);
+  assert.deepEqual(lineWith(), ["Retry on 5xx", ""]);
+});
+
 test("a persona with two tasks in review reads the first and counts the other", () => {
   const view = floor({
+    runs: [reads("gilfoyle", "t1")],
     tasks: [task("t1", { title: "First", persona_id: "dinesh", state: "verifying" }), task("t2", { title: "Second", persona_id: "dinesh", state: "verifying" })],
   });
 
@@ -460,7 +475,7 @@ test("a snapshot taken while three builders waited on review shows them in revie
   assert.deepEqual(groups.map(([state, names]) => [state, names.length]), [["working", 1], ["in_review", 3], ["idle", 13]]);
   assert.deepEqual(groups[0], ["working", ["Gilfoyle"]]);
   assert.equal(deskLine(deskOfPersona(view, "gilfoyle")), "3 tasks in review");
-  assert.equal(deskLine(deskOfPersona(view, "bighead")), "Build the beta module, with Gilfoyle");
+  assert.equal(deskLine(deskOfPersona(view, "bighead")), "Build the beta module");
   assert.equal(placedCount(view), store.waitingCount);
   assert.equal(view.waiting, 0);
 });
@@ -534,7 +549,7 @@ test("the line separates the words the app wrote from the words a model wrote", 
   const frozen = floor({ tasks: [task("t1", { title: "Split it", persona_id: "gwart", state: "frozen", attention: "frozen", frozen: "safety stop" })] });
   assert.deepEqual(kinds(deskOfPersona(frozen, "gwart")), ["model:safety stop", "app:: ", "model:Split it"]);
 
-  const review = floor({ tasks: [task("t1", { title: "Retry", persona_id: "dinesh", state: "verifying" })] });
+  const review = floor({ runs: [reads("gilfoyle", "t1")], tasks: [task("t1", { title: "Retry", persona_id: "dinesh", state: "verifying" })] });
   assert.deepEqual(kinds(deskOfPersona(review, "dinesh")), ["model:Retry", "app:, with ", "model:Gilfoyle"]);
 
   const planning = floor({ runs: [run("r1", "erlich")], goals: [goal("g1", { brief: "One" }), goal("g2", { brief: "Two" })] });

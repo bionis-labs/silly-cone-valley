@@ -40,10 +40,11 @@ export function leadSite(sites: readonly Site[]): Site {
 
 const stillBuilding = (open: readonly Site[]): boolean => (peopleOf(open) > 1 ? open.some((site) => site.phase === "building") : leadSite(open).phase === "building");
 
-export function inspectorOf(sites: readonly Site[], facts: { reviewer: string; verifying(taskId: string): boolean }): string {
+export function inspectorOf(sites: readonly Site[], facts: { reviewer(taskId: string): string; verifying(taskId: string): boolean }): string {
   const open = openOf(sites);
   if (open.length === 0 || peopleOf(open) === 0 || stillBuilding(open)) return "";
-  return facts.verifying(leadSite(open).taskId) ? facts.reviewer : "";
+  const { taskId } = leadSite(open);
+  return facts.verifying(taskId) ? facts.reviewer(taskId) : "";
 }
 
 export function siteLine(sites: readonly Site[], nameOf: (id: string) => string, inspector = ""): string {

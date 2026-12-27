@@ -5,7 +5,7 @@ import { inspectorOf, leadSite } from "./citysites.ts";
 import { lighten } from "./colour.ts";
 
 export type SitePlan = { scaffold: boolean; fence: "none" | "plain" | "striped"; frame: boolean; crane: "none" | "still" | "swinging"; flag: boolean; faces: string[]; inspector: string; van: string };
-export type SiteFacts = { live(taskId: string): boolean; reviewer: string; verifying(taskId: string): boolean; outfit(personaId: string): string };
+export type SiteFacts = { live(taskId: string): boolean; reviewer(taskId: string): string; verifying(taskId: string): boolean; outfit(personaId: string): string };
 export type Pen = {
   ctx: CanvasRenderingContext2D;
   px: (x: number, y: number, z: number) => [number, number];

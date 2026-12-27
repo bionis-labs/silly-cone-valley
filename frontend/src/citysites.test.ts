@@ -150,7 +150,7 @@ test("a site that clashes with the scan has no lot and still has a row", () => {
   assert.deepEqual(buildingRows(city).map((row) => [row.path, row.unbuilt, row.sites.length]), [["main.go/x.go", true, 1], ["src", true, 1]]);
 });
 
-const facts = { live: (taskId: string) => taskId === "t1", reviewer: "g", verifying: (taskId: string) => taskId === "t1", outfit: (persona: string) => `#${persona}` };
+const facts = { live: (taskId: string) => taskId === "t1", reviewer: () => "g", verifying: (taskId: string) => taskId === "t1", outfit: (persona: string) => `#${persona}` };
 const planOf = (path: string, ...sites: Site[]) => sitePlanOf(at(layoutCity(wire(), sites), path)!, facts);
 const plan = { scaffold: false, fence: "none", frame: false, crane: "none", flag: false, faces: [] as string[], inspector: "", van: "" } as const;
 const worked = { ...plan, faces: ["d"], van: "#d" };
@@ -197,7 +197,7 @@ test("the newest open site decides, its face alone, and no flag while one is ope
   assert.deepEqual(planOf("src/a.go", ...sites), { ...plan, fence: "striped", faces: ["e"], van: "#e" });
 });
 
-const checkers = { reviewer: "r", verifying: (taskId: string) => taskId !== "queued" };
+const checkers = { reviewer: () => "r", verifying: (taskId: string) => taskId !== "queued" };
 
 test("the newest open site leads, one with a person before one without", () => {
   const older = site("a");

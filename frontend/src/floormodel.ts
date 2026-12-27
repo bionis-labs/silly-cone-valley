@@ -9,6 +9,7 @@ import type { EffectMark } from "./floorcelebrate.ts";
 import { activityFor, shownName, type ActivityMark } from "./floordoing.ts";
 import { stackOf, type UsageStack } from "./floorusage.ts";
 import type { Outside } from "./floorweather.ts";
+import { reviewerOn } from "./reviewmodel.ts";
 import { wallOf, type WallView } from "./floorwall.ts";
 import { knownProps, type PropId } from "./deskmodel.ts";
 import { assignDesks, lookOfPersona, type Pack, type PackDesk, type RoomId, type Seat } from "./pack.ts";
@@ -75,8 +76,6 @@ export type FloorInput = {
 
 type Cone = { task: TaskRef; reason: string };
 type Pending = { need: Need; frozen: Cone | null };
-
-const reviewerOf = <T extends { role: string }>(roster: readonly T[]): T | undefined => roster.find((persona) => persona.role === "reviewer");
 
 const order: StateKind[] = ["needs_you", "coned_off", "working", "in_war_room", "done", "in_review", "away", "idle"];
 
@@ -223,7 +222,8 @@ function stateOf(persona: Persona, needs: Pending[], input: FloorInput): DeskSta
   if (talking.length > 0) return { kind: "in_war_room", warRoom: roomRefOf(talking[0], persona, input) };
   const reviewing = input.tasks.filter((task) => task.persona_id === persona.id && task.state === "verifying");
   if (reviewing.length > 0) {
-    const reviewer = reviewerOf(input.roster)?.name ?? "";
+    const reviewerId = reviewerOn(reviewing[0].id, input.runs, input.roster);
+    const reviewer = input.roster.find((person) => person.id === reviewerId)?.name ?? "";
     return { kind: "in_review", task: { id: reviewing[0].id, title: reviewing[0].title }, reviewer, more: reviewing.length - 1 };
   }
   const latest = mine.at(-1);
@@ -257,7 +257,7 @@ function activityOf(state: DeskState, personaId: string, runIds: ReadonlySet<str
     const words = doingNow(input.progress?.lists ?? [], runIds, input.now);
     return words === null ? { activity: tool, tool, doingNow: "" } : { activity: [model(shownName(words, NOW_LIMIT))], tool, doingNow: visible(words) };
   }
-  return state.kind === "in_review" && state.reviewer === "" ? { ...quiet, activity: [app("Waiting for a reviewer")] } : quiet;
+  return state.kind === "in_review" && state.reviewer === "" && !input.roster.some((person) => person.role === "reviewer") ? { ...quiet, activity: [app("Waiting for a reviewer")] } : quiet;
 }
 
 const stillDoing: ReadonlySet<StateKind> = new Set(["working", "in_war_room", "away", "coned_off", "needs_you"]);

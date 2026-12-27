@@ -219,6 +219,7 @@ func (g *fakeGit) discards() []string {
 type fakeRuns struct {
 	mu          sync.Mutex
 	busy        map[domain.PersonaID]bool
+	taken       map[domain.PersonaID]bool
 	blocked     error
 	startErr    error
 	started     []review.StartRun
@@ -277,7 +278,7 @@ func (f *fakeRuns) Start(_ context.Context, req review.StartRun) error {
 		defer f.mu.Unlock()
 		return f.startErr
 	}
-	if f.busy[req.Persona] {
+	if f.busy[req.Persona] || f.taken[req.Persona] {
 		defer f.mu.Unlock()
 		return fmt.Errorf("%w: %s already has a live run", run.ErrRunBusy, req.Persona)
 	}

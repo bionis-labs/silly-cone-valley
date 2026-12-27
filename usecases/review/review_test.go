@@ -227,6 +227,27 @@ func TestReview_AReviewerThatIsBusyIsWaitedForAndTheReviewStartsWhenItIsFree(t *
 	require.Greater(t, r.runs.callsToCanStart(), 1, "it asked again after waiting")
 }
 
+func TestReview_AReviewerTakenBetweenTheAskAndTheStartDoesNotTieTheReviewToThem(t *testing.T) {
+	r := newRig(t, persona("gilfoyle", domain.RoleReviewer), persona("danny", domain.RoleReviewer), persona("dinesh", domain.RoleBuilder))
+	tk := r.standalone(t, 1, "dinesh")
+	r.runs.taken = map[domain.PersonaID]bool{"gilfoyle": true}
+	r.runs.busy["danny"] = true
+	r.answers(approval())
+	free := func(i int) {
+		if i != 5 {
+			return
+		}
+		r.runs.mu.Lock()
+		delete(r.runs.busy, "danny")
+		r.runs.mu.Unlock()
+	}
+
+	got := r.reviewAsync(t.Context(), r.request(t, tk, domain.Goal{})).await(t, r, time.Minute, free)
+
+	require.NoError(t, got.err)
+	require.Equal(t, domain.PersonaID("danny"), got.review.Reviewer())
+}
+
 func TestReview_APausedLaneIsWaitedForAndAnOpenedLaneWakesTheWaitAtOnce(t *testing.T) {
 	r := newRig(t)
 	r.svc.WithSettings(review.Settings{PollEvery: time.Hour})

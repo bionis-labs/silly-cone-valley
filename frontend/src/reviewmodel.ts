@@ -1,5 +1,6 @@
+import type { Persona, Run } from "./api.ts";
 import type { Consult, ReviewChoice } from "./events.ts";
-import { gateLabel } from "./format.ts";
+import { gateLabel, isActive } from "./format.ts";
 import { factsOfRole } from "./profilemodel.ts";
 
 export type ReviewLevel = "none" | "light" | "full";
@@ -9,6 +10,13 @@ export const reviewLevels: readonly { id: ReviewLevel; label: string }[] = [
   { id: "light", label: "Light" },
   { id: "full", label: "Full" },
 ];
+
+export function reviewerOn(taskId: string, runs: readonly Pick<Run, "persona_id" | "state" | "workspace">[], roster: readonly Pick<Persona, "id" | "role">[]): string {
+  const reading = runs.find((run) => isActive(run) && run.workspace.includes(`/review-${taskId}-`));
+  if (reading !== undefined) return reading.persona_id;
+  const reviewers = roster.filter((persona) => persona.role === "reviewer");
+  return reviewers.length === 1 ? reviewers[0].id : "";
+}
 
 export function levelOf(choice: Pick<ReviewChoice, "level"> | undefined): ReviewLevel {
   return choice?.level === "none" || choice?.level === "light" ? choice.level : "full";

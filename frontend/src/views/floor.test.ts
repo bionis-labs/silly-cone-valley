@@ -125,7 +125,7 @@ test("keyboard focus on a desk's line link stays on it when the line's words cha
   before.focus();
   assert.equal(focusedId(), "line-carla");
 
-  reload(store, [run("r1", "carla", { state: "ended" })], [{ ...building("Build the beta module"), state: "verifying" }]);
+  reload(store, [run("r1", "carla", { state: "ended" }), run("r2", "gilfoyle", { workspace: "/w/review-t1-abc" })], [{ ...building("Build the beta module"), state: "verifying" }]);
 
   assert.equal(link(host, "#/tasks/t1")?.textContent, "Build the beta module, with Gilfoyle");
   assert.equal(focusedId(), "line-carla");
@@ -192,7 +192,7 @@ test("before the first load the page says it is loading and shows no table and n
 test("every untrusted piece of a line sits inside a bdi, so a right-to-left override cannot reorder the app's own words", () => {
   const override = "\u202eevil title";
   const personas = roster.map((persona) => (persona.role === "reviewer" ? { ...persona, name: "\u202ereviewer" } : persona.id === "dinesh" ? { ...persona, name: "\u202edinesh" } : persona));
-  const { host } = open(personas, [], [task("t1", { title: override, persona_id: "dinesh", state: "verifying" })]);
+  const { host } = open(personas, [run("r1", "gilfoyle", { workspace: "/w/review-t1-abc" })], [task("t1", { title: override, persona_id: "dinesh", state: "verifying" })]);
   const line = link(host, "#/tasks/t1")!;
 
   assert.deepEqual(line.directText(), [", with "]);

@@ -21,6 +21,7 @@ import { dateTime, isActive, tabTitle, visible } from "../format.ts";
 import type { AnyEvent } from "../events.ts";
 import { lookOfPersona, showPack } from "../pack.ts";
 import { motionAllowed, nightOn, sitePrefs } from "../prefs.ts";
+import { reviewerOn } from "../reviewmodel.ts";
 import { hrefOf } from "../router.ts";
 import type { Store } from "../store.ts";
 import { openCityFile } from "./cityfile.ts";
@@ -130,17 +131,12 @@ export function mountCity(host: HTMLElement, store: Store, projectId: string): (
 
   const lookFor = (personaId: string) => lookOfPersona(showPack, store.bustOf(personaId));
 
-  const soleReviewer = (): string => {
-    const reviewers = store.roster.filter((persona) => persona.role === "reviewer");
-    return reviewers.length === 1 ? reviewers[0].id : "";
-  };
-
   const facts = (): SiteFacts => ({
     live: (taskId) => {
       const run = store.runById(store.taskById(taskId)?.run_id ?? "");
       return run !== undefined && isActive(run);
     },
-    reviewer: soleReviewer(),
+    reviewer: (taskId) => reviewerOn(taskId, store.runs, store.roster),
     verifying: (taskId) => store.taskById(taskId)?.state === "verifying",
     outfit: (personaId) => lookFor(personaId).shirt,
   });

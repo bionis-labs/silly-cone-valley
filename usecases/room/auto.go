@@ -39,7 +39,7 @@ func (s *Service) ReviewSettled(ctx context.Context, t domain.Task, receipts []d
 		task: t, trigger: trigger,
 		topic:   "Review ping-pong on " + t.Contract().Title().String() + ": " + strings.Join(shared, ", "),
 		facts:   pingPongFacts(t, receipts, shared),
-		parties: func(people crowd) ([2]domain.PersonaID, bool) { return partiesOf(people, t) },
+		parties: func(people crowd) ([2]domain.PersonaID, bool) { return partiesOf(people, t, newestReviewer(receipts)) },
 	})
 	if errors.Is(err, errNobodyToArgue) {
 		s.settings.Logger.Warn("room: no war room opened for a review ping-pong", "task", t.ID().String(), "reason", err)
@@ -154,17 +154,23 @@ func (s *Service) usedItsAttempts(ctx context.Context, in autoOpening) (bool, er
 	return spent >= s.maxAttempts, err
 }
 
-func partiesOf(people crowd, t domain.Task) ([2]domain.PersonaID, bool) {
+func newestReviewer(receipts []domain.Receipt) domain.PersonaID {
+	reviews := domain.MainReviews(receipts)
+	return reviews[len(reviews)-1].Review().Reviewer()
+}
+
+func partiesOf(people crowd, t domain.Task, wrote domain.PersonaID) ([2]domain.PersonaID, bool) {
 	author, found := people.byID[t.Persona()]
 	if !found {
 		return [2]domain.PersonaID{}, false
 	}
+	var second domain.PersonaID
 	for _, p := range people.list {
-		if p.Role() == domain.RoleReviewer && p.ID() != author.ID() {
-			return [2]domain.PersonaID{author.ID(), p.ID()}, true
+		if p.Role() == domain.RoleReviewer && p.ID() != author.ID() && (second == "" || p.ID() == wrote) {
+			second = p.ID()
 		}
 	}
-	return [2]domain.PersonaID{}, false
+	return [2]domain.PersonaID{author.ID(), second}, second != ""
 }
 
 func (s *Service) lockGoal(goal domain.GoalID) (unlock func()) {

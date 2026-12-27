@@ -59,6 +59,12 @@ func (f *fakeRoster) Snapshot(context.Context) (roster.Snapshot, error) {
 	return roster.Snapshot{Personas: slices.Clone(f.personas), Dismissed: slices.Clone(f.gone)}, nil
 }
 
+func (f *fakeRoster) add(p domain.Persona) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.personas = append(f.personas, p)
+}
+
 func (f *fakeRoster) sendHome(id domain.PersonaID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

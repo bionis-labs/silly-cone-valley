@@ -727,7 +727,7 @@ test("a picture moved for a new camera has its buildings where a fresh one puts 
 });
 
 const worksite = (path: string, over: Partial<Site> = {}): Site => ({ root: "repo", path, change: "changed", phase: "building", size: 30000, taskId: "t1", goalId: "g", personaId: "d", ...over });
-const siteFacts = { live: () => true, reviewer: "g", verifying: () => true, outfit: () => "#123456" };
+const siteFacts = { live: () => true, reviewer: () => "g", verifying: () => true, outfit: () => "#123456" };
 const everyState = () => [
   worksite("d0/f0.go"),
   worksite("d1/new.go", { change: "added" }),

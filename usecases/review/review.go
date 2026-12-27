@@ -362,6 +362,7 @@ func (s *Service) tryStart(ctx context.Context, sess *session, persona domain.Pe
 	s.mu.Lock()
 	s.live[id] = sess
 	s.mu.Unlock()
+	asked := sess.reviewer()
 	sess.startedBy(persona.ID())
 	err = s.runs.Start(ctx, StartRun{
 		RunID: id, Persona: persona.ID(), Workspace: dir, Roots: sess.roots,
@@ -373,6 +374,7 @@ func (s *Service) tryStart(ctx context.Context, sess *session, persona domain.Pe
 		delete(s.live, id)
 		s.mu.Unlock()
 		s.runs.Close(id)
+		sess.startedBy(asked)
 		return "", err
 	}
 	return id, nil

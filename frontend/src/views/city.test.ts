@@ -1610,7 +1610,7 @@ async function onSite(over: Record<string, unknown> = {}, run: string | null = "
   const store = new Store();
   store.setCapabilities(["snapshot.city_work"]);
   store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }, { id: "g", name: "Gilfoyle", role: "reviewer" }] as never);
-  const ran = (state: string | null) => Object.assign(store, { desk: { runs: state === null ? [] : [{ id: "r1", persona_id: "d", state }] } });
+  const ran = (state: string | null) => Object.assign(store, { desk: { runs: state === null ? [] : [{ id: "r1", persona_id: "d", state, workspace: "" }] } });
   ran(run);
   Object.assign(store, { board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] } });
   const built = await city(hamlet, store);
@@ -1755,7 +1755,7 @@ test("no face is drawn over a reader's face", async () => {
   for (const [left, top, size] of faces) for (const [, x, y, w, h] of readers) assert.ok(!(left < x + w && left + size > x && top < y + h && top + size > y), `face ${[left, top, size]} over a reader ${[x, y]}`);
 });
 
-test("with two reviewers no one is named or drawn as the inspector", async () => {
+test("with two reviewers and no review running, no one is named or drawn as the inspector", async () => {
   const town = await onSite({ phase: "checking" }, "live", true);
   Object.assign(town.store, { board: { as_of_seq: 2, projects: [], tasks: [{ id: "t1", project_id: "p", state: "verifying", run_id: "r1" }] } });
   town.store.setPersonas([...town.store.roster, { id: "j", name: "Jared", role: "reviewer" } as never]);
@@ -1764,6 +1764,20 @@ test("with two reviewers no one is named or drawn as the inspector", async () =>
   assert.ok(cells.includes("Being checked"), cells.join("|"));
   assert.equal(town.faces().length, 1);
   assert.ok(!town.lastPicture().some((call) => call.fill === "#dfe6ff"), "no inspector's card");
+  town.leave();
+});
+
+test("with two reviewers the one whose run reads the task is named and drawn", async () => {
+  const town = await onSite({ phase: "checking" }, "live", true);
+  Object.assign(town.store, {
+    desk: { runs: [{ id: "r2", persona_id: "j", state: "live", workspace: "/r/.scv/worktrees/review-t1-abc" }] },
+    board: { as_of_seq: 2, projects: [], tasks: [{ id: "t1", project_id: "p", state: "verifying", run_id: "r1" }] },
+  });
+  town.store.setPersonas([...town.store.roster, { id: "j", name: "Jared", role: "reviewer" } as never]);
+  pass(100);
+  const cells = town.host.find("td").map((cell) => cell.textContent);
+  assert.ok(cells.includes("Being checked by Jared"), cells.join("|"));
+  assert.equal(town.faces().length, 2);
   town.leave();
 });
 
