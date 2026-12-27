@@ -40,3 +40,11 @@ test("the war room and the question page use the record layout: a side rail that
   assert.match(bodyOf(".record:has(> .record-side)"), /grid-template-columns: minmax\(0, 1fr\) 17rem/);
   assert.equal(declaration(bodyOf(".ask-page"), "max-width"), "none");
 });
+
+test("a wide table scrolls in its own box: no message is wider than its chat, and no plan card lets a table out", () => {
+  const messages = rules.filter(({ selector, body }) => /\.msg(?=,|$)/.test(selector) && declaration(body, "max-width") !== undefined);
+  assert.ok(messages.length >= 3, "the chat, the phone chat and the phone run page set a message's width");
+  for (const { selector, body } of messages) assert.match(declaration(body, "max-width") ?? "", /100%/, selector);
+  assert.equal(declaration(bodyOf(".md-table"), "overflow"), "auto");
+  assert.deepEqual(rules.filter(({ selector, body }) => selector.includes(".ask-plan .md-table") && declaration(body, "overflow") !== undefined), []);
+});
