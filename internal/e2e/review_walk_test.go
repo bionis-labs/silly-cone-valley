@@ -194,7 +194,6 @@ func TestReviewWalk_AnApprovalWithoutEvidenceIsRejectedAndTheReviewerFixesItInTh
 
 	reviewer := w.awaitReviewerEnded(t)
 	require.Len(t, w.reviewerRuns(t), 1, "one reviewer run, not a second one")
-	require.Contains(t, reviewer.Workspace, "/review-"+w.task.ID+"-", "the page reads the task from this folder")
 	texts, _ := w.runTexts(t, reviewer.ID)
 	require.True(t, hasText(texts, "review_verdict rejected"), "%v", texts)
 	require.True(t, hasText(texts, "needs evidence for"), "the model is told what is missing: %v", texts)

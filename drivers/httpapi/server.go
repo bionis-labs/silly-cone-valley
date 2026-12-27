@@ -71,6 +71,10 @@ type Rechecker interface {
 	Recheck(ctx context.Context, taskID string) (task.TaskView, error)
 }
 
+type Reviews interface {
+	TaskOfRun(id domain.RunID) (domain.TaskID, bool)
+}
+
 type Options struct {
 	Roster        *roster.Service
 	Run           *run.Service
@@ -112,6 +116,7 @@ type Options struct {
 	Skills        *skills.Service
 	Confirmations *confirmations.Service
 	Recheck       Rechecker
+	Reviews       Reviews
 	Footprint     *footprint.Service
 	Folders       *folders.Service
 	City          *city.Service

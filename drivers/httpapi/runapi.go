@@ -65,6 +65,7 @@ type runDTO struct {
 	Session     string        `json:"session"`
 	Resumes     bool          `json:"resumes_session"`
 	Approvals   []approvalDTO `json:"approvals"`
+	Reviews     string        `json:"reviews,omitempty"`
 }
 
 type interruptDTO struct {
@@ -125,6 +126,16 @@ func toRunDTO(v run.RunView) runDTO {
 	return dto
 }
 
+func (s *Server) withReview(dto runDTO) runDTO {
+	if s.opts.Reviews == nil {
+		return dto
+	}
+	if id, ok := s.opts.Reviews.TaskOfRun(domain.RunID(dto.ID)); ok {
+		dto.Reviews = id.String()
+	}
+	return dto
+}
+
 func (s *Server) sendToRun(ctx context.Context, p sendPayload) (any, error) {
 	return none{}, s.opts.Thread.SendToRun(ctx, p.RunID, p.Text)
 }
@@ -180,7 +191,7 @@ func (s *Server) deskSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	out := deskResponse{AsOfSeq: desk.AsOf, LanePaused: desk.LanePaused, Lane: toLaneDTO(desk.Lane), Runtimes: s.runtimesNow(), FirstRun: toFirstRunDTO(firstRun), Owner: ownerDTO{Look: lookDTOOf(ownerLook)}, Chip: desk.Chip, MaxLive: desk.MaxLive, Runs: []runDTO{}}
 	for _, v := range desk.Runs {
-		out.Runs = append(out.Runs, toRunDTO(v))
+		out.Runs = append(out.Runs, s.withReview(toRunDTO(v)))
 	}
 	writeJSON(w, http.StatusOK, out)
 }

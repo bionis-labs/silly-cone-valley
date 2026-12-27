@@ -40,6 +40,7 @@ export type Approval = {
 export type Run = {
   id: string; persona_id: string; state: RunState; waiting: boolean; turn_running: boolean; turns: number;
   model: string; workspace: string; confined: boolean; ended_as: string; started_at: string; ended_at: string; session: string; resumes_session: boolean; approvals: Approval[];
+  reviews?: string;
 };
 export type LaneReason = "login" | "owner" | "usage_limit";
 export type Lane = { paused: boolean; reason: LaneReason | ""; resumes_at: string | null; detail: string };

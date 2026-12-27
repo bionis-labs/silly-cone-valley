@@ -1610,7 +1610,7 @@ async function onSite(over: Record<string, unknown> = {}, run: string | null = "
   const store = new Store();
   store.setCapabilities(["snapshot.city_work"]);
   store.setPersonas([{ id: "d", name: "Dinesh", role: "builder" }, { id: "g", name: "Gilfoyle", role: "reviewer" }] as never);
-  const ran = (state: string | null) => Object.assign(store, { desk: { runs: state === null ? [] : [{ id: "r1", persona_id: "d", state, workspace: "" }] } });
+  const ran = (state: string | null) => Object.assign(store, { desk: { runs: state === null ? [] : [{ id: "r1", persona_id: "d", state }] } });
   ran(run);
   Object.assign(store, { board: { as_of_seq: 1, projects: [], tasks: [{ id: "t1", project_id: "p", state: "active", run_id: "r1" }] } });
   const built = await city(hamlet, store);
@@ -1770,7 +1770,7 @@ test("with two reviewers and no review running, no one is named or drawn as the 
 test("with two reviewers the one whose run reads the task is named and drawn", async () => {
   const town = await onSite({ phase: "checking" }, "live", true);
   Object.assign(town.store, {
-    desk: { runs: [{ id: "r2", persona_id: "j", state: "live", workspace: "/r/.scv/worktrees/review-t1-abc" }] },
+    desk: { runs: [{ id: "r2", persona_id: "j", state: "live", reviews: "t1" }] },
     board: { as_of_seq: 2, projects: [], tasks: [{ id: "t1", project_id: "p", state: "verifying", run_id: "r1" }] },
   });
   town.store.setPersonas([...town.store.roster, { id: "j", name: "Jared", role: "reviewer" } as never]);

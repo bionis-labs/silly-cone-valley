@@ -12,7 +12,7 @@ import { approval, boardOf, deskOf, goal, inputOf, noLane, run, task, team, type
 const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt", import.meta.url), "utf8"));
 
 const floor = (world: Partial<Omit<World, "roster">> = {}) => floorOf(inputOf({ roster, ...world }));
-const reads = (personaId: string, taskId: string, state: Run["state"] = "live") => run(`r-${personaId}`, personaId, { state, workspace: `/repo/.scv/worktrees/review-${taskId}-abc123` });
+const reads = (personaId: string, taskId: string, state: Run["state"] = "live") => run(`r-${personaId}`, personaId, { state, reviews: taskId });
 const deskOfPersona = (view: FloorView, id: string): Desk => view.desks.find((desk) => desk.personaId === id)!;
 
 test("a card on Dinesh's run makes Dinesh need you, with the request's words", () => {

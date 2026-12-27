@@ -78,6 +78,24 @@ func (w *siteWorld) cityWork(project string) []cityRootWork {
 	return answer.Roots
 }
 
+func (w *siteWorld) reviewers() map[string]string {
+	w.a.t.Helper()
+	var desk struct {
+		Runs []struct {
+			Persona string `json:"persona_id"`
+			Reviews string `json:"reviews"`
+		} `json:"runs"`
+	}
+	w.a.get("/api/v1/snapshot/desk", &desk)
+	got := map[string]string{}
+	for _, r := range desk.Runs {
+		if r.Reviews != "" {
+			got[r.Reviews] = r.Persona
+		}
+	}
+	return got
+}
+
 func what(sites []citySite) []string {
 	got := []string{}
 	for _, s := range sites {
@@ -115,8 +133,10 @@ func (w *siteWorld) builtAndChecked(t *testing.T, goal string) {
 		require.NotEmpty(t, s.Task)
 		require.NotEmpty(t, s.Persona)
 	}
+	require.Empty(t, w.reviewers())
 	w.let(t, "build")
 	w.reached(t, "review")
+	require.Equal(t, map[string]string{building.Sites[0].Task: "gilfoyle"}, w.reviewers())
 	require.Equal(t, siteLines("checking", ""), what(w.cityWork(w.project)[0].Sites))
 	w.let(t, "review")
 	w.a.awaitGoal(goal, "ready_to_ship")
@@ -268,9 +288,11 @@ func TestCityWorkWalk_AFolderIsBuiltInPlaceAndFlagsNothing(t *testing.T) {
 		w.let(t, "build")
 		w.reached(t, "review")
 		require.Equal(t, siteLines("checking", ""), what(w.cityWork(project)[0].Sites))
+		require.Equal(t, map[string]string{root.Sites[0].Task: "gilfoyle"}, w.reviewers(), "the page names the reviewer of a folder's task too")
 		w.let(t, "review")
 		w.a.awaitGoal(goal, "shipped")
 
+		require.Empty(t, w.reviewers())
 		require.Empty(t, w.cityWork(project)[0].Sites)
 	})
 	t.Run("two tasks", func(t *testing.T) {
