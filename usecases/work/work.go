@@ -934,15 +934,26 @@ func (s *Service) Recover(ctx context.Context) error {
 		if t.State() != domain.TaskStateActive {
 			continue
 		}
-		state, found, err := s.runs.State(ctx, t.Run())
-		if err != nil {
+		if err := s.releaseLeftover(ctx, t); err != nil {
 			return err
-		}
-		if !found || state == string(domain.RunStateEnded) {
-			s.release(ctx, t.Run(), domain.ReleaseRunFailed)
 		}
 	}
 	s.restartWaiting(ctx)
+	return nil
+}
+
+func (s *Service) releaseLeftover(ctx context.Context, t domain.Task) error {
+	if !s.beginStart(t.ID()) {
+		return nil
+	}
+	defer s.endStart(t.ID())
+	state, found, err := s.runs.State(ctx, t.Run())
+	if err != nil {
+		return err
+	}
+	if !found || state == string(domain.RunStateEnded) {
+		s.release(ctx, t.Run(), domain.ReleaseRunFailed)
+	}
 	return nil
 }
 

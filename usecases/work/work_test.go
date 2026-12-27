@@ -134,6 +134,11 @@ func (r *runs) Start(_ context.Context, req work.StartRun) error {
 	if hook != nil {
 		hook()
 	}
+	if err == nil {
+		r.mu.Lock()
+		r.states[req.RunID] = "live"
+		r.mu.Unlock()
+	}
 	return err
 }
 
@@ -790,6 +795,7 @@ func TestRecover_ReleasesTasksWhoseRunEndedOrVanishedAndKeepsTheOnesThatCanBeRes
 	third := r.readyTaskAgainWithID(t, "7a1c2b3a-1d4e-4f50-8a9b-0c1d2e3f4a78")
 	_, err = r.svc.Start(t.Context(), work.StartInput{TaskID: third.ID().String(), PersonaID: "richard"})
 	require.NoError(t, err)
+	delete(r.runs.states, r.stored(t, third.ID()).Run())
 	require.NoError(t, r.svc.Recover(t.Context()))
 	require.Equal(t, domain.TaskStateReady, r.stored(t, third.ID()).State(), "a run nobody knows is gone")
 }
@@ -938,6 +944,17 @@ func TestSettled_AFullLaneLeavesTheTaskWaitingAndTheNextRunToEndStartsItAgain(t 
 
 	require.Equal(t, domain.TaskStateActive, r.stored(t, started.ID()).State())
 	require.Equal(t, 2, r.runs.startCount())
+}
+
+func TestRecover_LeavesATaskAloneWhileItsRunIsStarting(t *testing.T) {
+	r := newRig(t)
+	ready := r.readyTask(t)
+	r.runs.startHook = func() { require.NoError(t, r.svc.Recover(t.Context())) }
+
+	_, err := r.svc.Start(t.Context(), work.StartInput{TaskID: ready.ID().String(), PersonaID: "dinesh"})
+
+	require.NoError(t, err)
+	require.Equal(t, domain.TaskStateActive, r.stored(t, ready.ID()).State())
 }
 
 func TestRecover_StartsTheTasksThatWereWaitingForAnotherTryWhenTheEngineStopped(t *testing.T) {
