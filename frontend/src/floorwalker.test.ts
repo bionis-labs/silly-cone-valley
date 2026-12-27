@@ -342,11 +342,11 @@ const EVERY_SEAT: [string, [number, number]][] = [
 const lengthBetween = (using: Finder, from: [number, number], to: [number, number]): number => figureOf(advance(settle(only("p", seatTarget(from))), 0, only("p", seatTarget(to)), using)).walk!.length;
 const firstCandidateOnly: Finder = { ...finder, approachesOf: (seat, facing) => finder.approachesOf(seat, facing).slice(0, 1) };
 
-test("there are 19 seats on the app's office", () => {
-  assert.equal(EVERY_SEAT.length, 19);
+test("there are 21 seats on the app's office", () => {
+  assert.equal(EVERY_SEAT.length, 21);
 });
 
-test("re-planning at every frame of a seat step, and every few frames elsewhere, for all 19 seats: nothing is marked unreachable, nothing jumps more than speed times dt, and the first new segment ends on a free cell", () => {
+test("re-planning at every frame of a seat step, and every few frames elsewhere, for all 21 seats: nothing is marked unreachable, nothing jumps more than speed times dt, and the first new segment ends on a free cell", () => {
   let replans = 0;
   EVERY_SEAT.forEach(([, from], i) => {
     const to = EVERY_SEAT[(i + 5) % EVERY_SEAT.length][1];
@@ -390,7 +390,7 @@ test("trying both sides of a seat never gives a longer trip than the nearest cel
       assert.ok(both <= one + 1e-9, `${a} to ${b}: ${both} against ${one}`);
       if (both < one - 0.01) shorter++;
     }
-  assert.equal(pairs, 342);
+  assert.equal(pairs, 420);
   assert.ok(shorter > 200, `${shorter} trips are shorter`);
 });
 

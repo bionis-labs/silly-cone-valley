@@ -40,25 +40,25 @@ test("every role of the cast has its own plain line, and the roles that take no 
 });
 
 test("the summary counts who can be hired and the desks that are free", () => {
-  assert.equal(hireListOf(hirableOf("dinesh", "bighead"), 3).line, "2 people can be hired. 13 desks are free.");
-  assert.equal(hireListOf(hirableOf("dinesh"), 15).line, "1 person can be hired. 1 desk is free.");
+  assert.equal(hireListOf(hirableOf("dinesh", "bighead"), 3).line, "2 people can be hired. 15 desks are free.");
+  assert.equal(hireListOf(hirableOf("dinesh"), 17).line, "1 person can be hired. 1 desk is free.");
   assert.equal(hireListOf([], 4).line, "Everyone is on the floor.");
 });
 
 test("a full office offers nobody and says so in one line", () => {
-  const view = hireListOf(hirableOf("dinesh", "bighead"), 16);
+  const view = hireListOf(hirableOf("dinesh", "bighead"), 18);
 
   assert.deepEqual(view.entries, []);
   assert.equal(view.full, true);
   assert.equal(view.line, officeFullLine);
-  assert.equal(officeFullLine, "The office is full: all 16 desks are taken. Send someone home from the Team page to make room.");
-  assert.equal(hireListOf(hirableOf("dinesh"), 15).full, false);
+  assert.equal(officeFullLine, "The office is full: all 18 desks are taken. Send someone home from the Team page to make room.");
+  assert.equal(hireListOf(hirableOf("dinesh"), 17).full, false);
 });
 
 test("the hire count says how many can be hired, or that the office is full", () => {
   assert.equal(hireCount(hireListOf(hirableOf("dinesh", "bighead"), 2)), "2 available");
   assert.equal(hireCount(hireListOf(hirableOf("dinesh"), 2)), "1 available");
-  assert.equal(hireCount(hireListOf(hirableOf("dinesh"), 16)), "Office full");
+  assert.equal(hireCount(hireListOf(hirableOf("dinesh"), 18)), "Office full");
   assert.equal(hireCount(hireListOf([], 2)), "0 available");
 });
 
@@ -161,8 +161,8 @@ test("an empty needs list and needs already met plan no hires", () => {
   assert.equal(canApproveAndHire(hirePlanOf([{ role: "builder", count: 1, reason: "r" }], [{ role: "host" }, { role: "builder" }], hirableOf("dinesh"))), false);
 });
 
-test("the 16 desk limit hires as many as fit, and the preview says it stops there", () => {
-  const plan = hirePlanOf([{ role: "builder", count: 4, reason: "r" }], floorOf(14, "qa"), hirableOf("dinesh", "bighead", "carla", "gabe"));
+test("the desk limit hires as many as fit, and the preview says it stops there", () => {
+  const plan = hirePlanOf([{ role: "builder", count: 4, reason: "r" }], floorOf(16, "qa"), hirableOf("dinesh", "bighead", "carla", "gwart"));
 
   assert.deepEqual(plan.steps.map((step) => step.id), ["dinesh", "bighead"]);
   assert.deepEqual(plan.desks, [{ role: "builder", count: 2 }]);
@@ -186,7 +186,7 @@ test("when the cast has nobody left the preview says so and says the plan is app
 });
 
 test("when both limits apply the preview names both, and says nobody is left in the cast either", () => {
-  const plan = hirePlanOf([{ role: "builder", count: 3, reason: "r" }, { role: "reviewer", count: 1, reason: "r" }], floorOf(15, "qa"), hirableOf("dinesh", "bighead"));
+  const plan = hirePlanOf([{ role: "builder", count: 3, reason: "r" }, { role: "reviewer", count: 1, reason: "r" }], floorOf(17, "qa"), hirableOf("dinesh", "bighead"));
 
   assert.deepEqual(plan.desks, [{ role: "builder", count: 1 }]);
   assert.deepEqual(plan.cast, [{ role: "builder", count: 1 }, { role: "reviewer", count: 1 }]);
@@ -197,7 +197,7 @@ test("when both limits apply the preview names both, and says nobody is left in 
 });
 
 test("a full office plans nothing and the preview points to the Team page", () => {
-  const plan = hirePlanOf([{ role: "reviewer", count: 1, reason: "r" }], floorOf(16, "qa"), hirableOf("gilfoyle"));
+  const plan = hirePlanOf([{ role: "reviewer", count: 1, reason: "r" }], floorOf(18, "qa"), hirableOf("gilfoyle"));
 
   assert.deepEqual(plan.steps, []);
   assert.equal(canApproveAndHire(plan), false);
@@ -279,7 +279,7 @@ test("a first hire that fails says only the engine's sentence and that nothing w
 });
 
 test("with the office too small it hires what fits, names what could not be hired and does not approve", async () => {
-  const plan = hirePlanOf([{ role: "builder", count: 4, reason: "r" }], floorOf(14, "qa"), hirableOf("dinesh", "bighead", "carla", "gabe"));
+  const plan = hirePlanOf([{ role: "builder", count: 4, reason: "r" }], floorOf(16, "qa"), hirableOf("dinesh", "bighead", "carla", "gwart"));
   const { calls, deps: run } = deps();
 
   const outcome = await approveAndHire(plan, run);
@@ -338,7 +338,7 @@ test("a Hire need becomes a card with its reason, the first three waiting tasks 
 test("a Hire card for a full office offers nobody and says so, and one with nobody left says that", () => {
   const need: HireNeed = { role: "reviewer", reason: "1 task is waiting for a reviewer.", tasks: [{ id: "t", title: "T" }], candidates: ["gilfoyle"] };
 
-  const [full] = hireCardsOf([need], hirableOf("gilfoyle"), 16);
+  const [full] = hireCardsOf([need], hirableOf("gilfoyle"), 18);
   const [nobody] = hireCardsOf([need], [], 5);
 
   assert.deepEqual(full.candidates, []);

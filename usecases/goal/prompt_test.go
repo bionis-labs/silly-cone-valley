@@ -413,12 +413,12 @@ func TestBuildHostPrompt_SaysHowManyPeopleOfEachRoleCanStillBeHiredAndHowManyDes
 
 	require.Contains(t, prompt, "Who the owner can still hire, by role:\n")
 	hiring := prompt[strings.Index(prompt, "Who the owner can still hire"):]
-	require.Contains(t, hiring, "- builder: 4\n", "carla, gabe and gwart never hired, big head sent home, dinesh on the floor")
+	require.Contains(t, hiring, "- builder: 3\n", "carla and gwart never hired, big head sent home, dinesh on the floor")
 	require.Contains(t, hiring, "- architect: 1\n")
-	require.NotContains(t, hiring, "- reviewer: ", "the only reviewer in the cast is on the floor, so none is left to hire")
+	require.Contains(t, hiring, "- reviewer: 1\n", "Gilfoyle is on the floor, so Danny is left")
 	require.NotContains(t, hiring, "- host: ", "a host is never offered")
 	require.Contains(t, prompt, "A role that is not listed has nobody left to hire, so never ask for it")
-	require.Contains(t, prompt, "The office has 13 free desks")
+	require.Contains(t, prompt, "The office has 15 free desks")
 }
 
 func TestBuildHostPrompt_WithNobodyLeftToHireItSaysNobodyAndCountsTheFreeDesks(t *testing.T) {

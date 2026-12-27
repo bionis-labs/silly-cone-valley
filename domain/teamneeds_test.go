@@ -45,8 +45,8 @@ func TestParsePlan_TeamNeedsAreCheckedWithThePlanAndEveryProblemIsListed(t *test
 		"the host":               {[]domain.TeamNeedInput{need("host", 1, "A second host.")}, "team need 1 role: must be a known role other than host"},
 		"an unknown role":        {[]domain.TeamNeedInput{need("wizard", 1, "Magic.")}, "team need 1 role: must be a known role other than host"},
 		"a role twice":           {[]domain.TeamNeedInput{need("builder", 1, "One."), need("builder", 1, "Two.")}, "names builder twice"},
-		"a count of zero":        {[]domain.TeamNeedInput{need("builder", 0, "None.")}, "team need 1 count: must be 1 to 16"},
-		"a count past the desks": {[]domain.TeamNeedInput{need("builder", 17, "Too many.")}, "team need 1 count: must be 1 to 16"},
+		"a count of zero":        {[]domain.TeamNeedInput{need("builder", 0, "None.")}, "team need 1 count: must be 1 to 18"},
+		"a count past the desks": {[]domain.TeamNeedInput{need("builder", 19, "Too many.")}, "team need 1 count: must be 1 to 18"},
 		"no reason":              {[]domain.TeamNeedInput{need("builder", 1, "  ")}, "team need 1 reason: needs a reason"},
 		"a long reason":          {[]domain.TeamNeedInput{need("builder", 1, long)}, "at most 200 characters"},
 		"two paragraphs":         {[]domain.TeamNeedInput{need("builder", 1, "One.\n\nTwo.")}, "one paragraph"},
@@ -64,7 +64,7 @@ func TestParsePlan_TeamNeedsAreCheckedWithThePlanAndEveryProblemIsListed(t *test
 		require.ErrorIs(t, err, domain.ErrInvalid, name)
 		require.ErrorContains(t, err, tt.expect, name)
 	}
-	_, err := domain.ParsePlan(planWithNeeds(need("host", 1, "x"), need("builder", 17, "y")))
+	_, err := domain.ParsePlan(planWithNeeds(need("host", 1, "x"), need("builder", 19, "y")))
 	require.ErrorContains(t, err, "the plan has 2 problems")
 }
 

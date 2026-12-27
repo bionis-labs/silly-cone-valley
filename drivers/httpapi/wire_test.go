@@ -38,7 +38,7 @@ func TestWire_EveryEventReachesTheClientInTheShapeTheClientDecodes(t *testing.T)
 	set := contract.SampleWorkSet(t)
 	require.NoError(t, h.store.SaveProject(t.Context(), set.Project))
 	require.NoError(t, h.store.SaveTask(t.Context(), set.Task, workEvents...))
-	resp := h.do(t, http.MethodGet, "/api/v1/events?after=15", "", nil)
+	resp := h.do(t, http.MethodGet, "/api/v1/events?after=17", "", nil)
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 

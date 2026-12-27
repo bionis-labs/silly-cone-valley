@@ -49,7 +49,7 @@ const looks: [string, Look][] = [...Object.entries(showPack.looks), ["you", show
 const digest = (value: unknown) => createHash("sha1").update(JSON.stringify(value)).digest("hex");
 
 test("every look renders in every pose without throwing, as a grid of 8 by 7 by 19 with voxels in it", () => {
-  assert.equal(looks.length, 17);
+  assert.equal(looks.length, 19);
   for (const [who, look] of looks) {
     for (const pose of poses) {
       for (const frame of [0, 1]) {

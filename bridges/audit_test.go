@@ -21,7 +21,7 @@ func TestNew_TheAuditServiceChecksTheRealDatabaseAndSeesATamperedEvent(t *testin
 
 	require.NoError(t, err)
 	require.True(t, intact.OK)
-	require.EqualValues(t, 15, intact.Events, "one event for each of the 15 personas")
+	require.EqualValues(t, 17, intact.Events, "one event for each persona")
 	require.False(t, intact.CheckedAt.IsZero())
 
 	raw, err := sql.Open("sqlite", "file:"+cfg.DatabasePath()+"?_pragma=busy_timeout(5000)")

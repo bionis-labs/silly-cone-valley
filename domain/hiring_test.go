@@ -16,10 +16,10 @@ func idsOfTeam(team []domain.Persona) []string {
 	return out
 }
 
-func TestStartingTeam_IsTheHostAloneAndTheCastIsTheShowsFifteen(t *testing.T) {
+func TestStartingTeam_IsTheHostAloneAndTheCastIsTheShowsPeople(t *testing.T) {
 	require.Equal(t, []string{"erlich"}, idsOfTeam(domain.StartingTeam()))
 	require.Equal(t, domain.RoleHost, domain.StartingTeam()[0].Role())
-	require.Len(t, domain.Cast(), 15)
+	require.Len(t, domain.Cast(), 17)
 	require.True(t, domain.IsPack("monica"))
 	require.False(t, domain.IsPack("celeste"))
 }
@@ -38,7 +38,7 @@ func TestHirable_ListsTheCastNotYetHiredThenTheTombstonesAndNeverWhoIsOnTheFloor
 		ids = append(ids, c.Persona.ID().String())
 		require.Equal(t, c.Persona.Dismissed(), c.Dismissed)
 	}
-	require.Equal(t, []string{"jared", "bighead", "carla", "gabe", "gwart", "jianyang", "laurie", "russ", "laflamme", "john", "monica", "richard", "dinesh", "celeste"}, ids)
+	require.Equal(t, []string{"jared", "bighead", "carla", "gabe", "gwart", "jianyang", "laurie", "russ", "laflamme", "john", "monica", "danny", "becky", "richard", "dinesh", "celeste"}, ids)
 }
 
 func TestDismissPersona_RefusesTheHostAnUnknownAndAnAlreadyDismissedPersonaButNotAQueuedMessageTheRosterWaitsFor(t *testing.T) {

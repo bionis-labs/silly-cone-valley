@@ -173,7 +173,7 @@ func TestFloorWalk_ThreeIndependentTasksStartTogetherOnThreeBuildersAndTheFourth
 
 	require.Len(t, map[string]bool{a.Persona: true, b.Persona: true, c.Persona: true}, 3, "three different builder personas")
 	for _, persona := range []string{a.Persona, b.Persona, c.Persona} {
-		require.Contains(t, []string{"dinesh", "bighead", "carla", "gabe", "gwart"}, persona)
+		require.Contains(t, []string{"dinesh", "bighead", "carla", "gwart"}, persona)
 	}
 	require.Equal(t, "ready", f.get(t, "d").State)
 	require.Equal(t, "waiting for Task a and 1 more", f.b.Schedule.Waiting(t.Context())[f.tasks["d"]])

@@ -205,7 +205,7 @@ func TestCommands_PropertyNoBystanderEverMovesOverRandomSequences(t *testing.T) 
 				named = []domain.PersonaID{domain.PersonaID(id)}
 				var at *string
 				if rng.IntN(3) == 0 {
-					d := domain.Desks()[rng.IntN(16)].String()
+					d := domain.Desks()[rng.IntN(domain.MaxPersonas)].String()
 					at = &d
 				}
 				_, err2 = svc.Hire(t.Context(), roster.HireInput{PersonaID: id, Desk: at})
@@ -223,7 +223,7 @@ func TestCommands_PropertyNoBystanderEverMovesOverRandomSequences(t *testing.T) 
 				named = []domain.PersonaID{domain.PersonaID(id)}
 				var at *string
 				if rng.IntN(4) != 0 {
-					d := domain.Desks()[rng.IntN(16)].String()
+					d := domain.Desks()[rng.IntN(domain.MaxPersonas)].String()
 					at = &d
 				}
 				_, err2 = svc.SetDesk(t.Context(), roster.SetDeskInput{PersonaID: id, Desk: at})

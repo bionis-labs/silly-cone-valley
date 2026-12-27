@@ -114,9 +114,9 @@ func TestPersona_CreatedCarriesItsIdentity(t *testing.T) {
 	require.Equal(t, at, event.OccurredAt())
 }
 
-func TestCast_HasTheFifteenPersonasWithValidIdentities(t *testing.T) {
+func TestCast_HasSeventeenPersonasWithValidIdentities(t *testing.T) {
 	team := domain.Cast()
-	require.Len(t, team, 15)
+	require.Len(t, team, 17)
 
 	seen := map[domain.PersonaID]bool{}
 	for _, p := range team {

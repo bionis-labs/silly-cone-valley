@@ -25,7 +25,7 @@ func TestSetJobTitle_StoresTheTitleWritesOneEventAndTheViewCarriesIt(t *testing.
 		}
 	}
 	require.Equal(t, "Chief of Vibes", found)
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 2, "the creation and the title")
 	require.Equal(t, domain.PersonaTitleSet{PersonaID: "celeste", JobTitle: mustTitleOf(t, "Chief of Vibes"), At: entries[1].Event.OccurredAt()}, entries[1].Event)
@@ -49,7 +49,7 @@ func TestSetJobTitle_ABlankTitleClearsItAndTheSameTitleTwiceWritesOnce(t *testin
 
 	require.NoError(t, err)
 	require.Empty(t, cleared.JobTitle)
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 3, "creation, title, cleared")
 }
@@ -85,7 +85,7 @@ func TestSetJobTitle_RefusesWithASentenceAndWritesNothing(t *testing.T) {
 	_, badID := svc.SetJobTitle(t.Context(), "Not An Id", "Chief of Vibes")
 	require.ErrorIs(t, badID, domain.ErrInvalid)
 
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 1, "only the creation")
 }
@@ -102,7 +102,7 @@ func TestSetDeskProps_StoresTheChoiceInThePickersOrderAndTheSameChoiceTwiceWrite
 	cleared, err := svc.SetDeskProps(t.Context(), "celeste", nil)
 	require.NoError(t, err)
 	require.Empty(t, cleared.DeskProps)
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 3, "creation, props, cleared")
 	require.IsType(t, domain.PersonaPropsSet{}, entries[1].Event)
@@ -131,7 +131,7 @@ func TestSetDeskProps_RefusesUnknownDuplicateAndTooManyAndWritesNothing(t *testi
 	_, unknown := svc.SetDeskProps(t.Context(), "nobody", []string{"mug"})
 	require.ErrorIs(t, unknown, domain.ErrNotFound)
 
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 }

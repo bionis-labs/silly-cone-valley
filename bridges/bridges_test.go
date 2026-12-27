@@ -43,13 +43,13 @@ func TestNew_WiresTheServicesOverAGivenStore(t *testing.T) {
 
 	view, err := b.Roster.List(t.Context())
 	require.NoError(t, err)
-	require.Len(t, view.Personas, 15)
-	require.EqualValues(t, 15, view.AsOf, "the fifteen creations")
+	require.Len(t, view.Personas, 17)
+	require.EqualValues(t, 17, view.AsOf, "one creation each")
 
 	before := time.Now()
 	_, err = b.Roster.Rename(t.Context(), roster.RenameInput{PersonaID: "erlich", Name: "Erlich B."})
 	require.NoError(t, err)
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 	require.False(t, entries[0].Event.OccurredAt().Before(before), "the rename is stamped by the system clock")
@@ -85,8 +85,8 @@ func TestNew_DefaultsToTheSQLiteDatabaseAndKeepsStateAcrossRestarts(t *testing.T
 	t.Cleanup(func() { require.NoError(t, second.Close()) })
 	view, err := second.Roster.List(t.Context())
 	require.NoError(t, err)
-	require.Len(t, view.Personas, 15)
-	require.EqualValues(t, 16, view.AsOf, "the cast and the rename")
+	require.Len(t, view.Personas, 17)
+	require.EqualValues(t, 18, view.AsOf, "the cast and the rename")
 	require.Equal(t, "Rich", view.Personas[1].Name)
 }
 
@@ -102,7 +102,7 @@ func TestNew_ANewDataFolderOnTheDefaultStartsWithTheHostAlone(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, view.Personas, 1)
 	require.Equal(t, "host", view.Personas[0].Role)
-	require.Len(t, view.Hirable, 14)
+	require.Len(t, view.Hirable, 16)
 }
 
 type allowEverything struct{}

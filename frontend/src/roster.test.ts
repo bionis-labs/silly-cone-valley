@@ -32,7 +32,7 @@ test("each Team card starts with a medium bust, hidden from assistive technology
   const { list } = open(roster);
   restore();
 
-  assert.equal(cards(list).length, 15);
+  assert.equal(cards(list).length, 17);
   for (const card of cards(list)) {
     const plate = plateOf(card);
     assert.equal(plate.className, "bust");
@@ -45,12 +45,12 @@ test("each Team card starts with a medium bust, hidden from assistive technology
   }
 });
 
-test("fifteen personas have fifteen different busts", () => {
+test("seventeen personas have seventeen different busts", () => {
   const restore = withCanvases(fake);
   const { list } = open(roster);
   restore();
 
-  assert.equal(new Set(cards(list).map(srcOf)).size, 15);
+  assert.equal(new Set(cards(list).map(srcOf)).size, 17);
 });
 
 test("a rename changes the name and keeps the bust", () => {
@@ -73,11 +73,11 @@ test("a persona created later gets a bust, and one the pack does not know gets t
   created.apply({ type: "persona.created", seq: 2, data: { persona_id: "newhire", name: "Newhire", role: "builder" } } as unknown as PersonaEvent);
   restore();
 
-  assert.equal(cards(list).length, 16);
+  assert.equal(cards(list).length, 18);
   const stranger = cards(list).at(-1)!;
   assert.equal(plateOf(stranger).className, "bust");
   assert.match(srcOf(stranger)!, /^data:image\/png/);
-  assert.equal(new Set(cards(list).map(srcOf)).size, 16);
+  assert.equal(new Set(cards(list).map(srcOf)).size, 18);
 });
 
 test("a hostile name reaches the card as text only, and not the bust at all", () => {
@@ -91,13 +91,13 @@ test("a hostile name reaches the card as text only, and not the bust at all", ()
   assert.equal(card.find("img").length, 1);
   assert.equal(plateOf(card).textContent, "");
   for (const element of [plateOf(card), ...plateOf(card).find("img")]) for (const value of element.attributes.values()) assert.doesNotMatch(value, /onerror|<|"/);
-  assert.equal(cards(list).flatMap((item) => item.find("img")).length, 15);
+  assert.equal(cards(list).flatMap((item) => item.find("img")).length, 17);
 });
 
 test("with no canvas the cards still show the plate and the name", () => {
   const { list } = open(roster);
 
-  assert.equal(cards(list).length, 15);
+  assert.equal(cards(list).length, 17);
   for (const card of cards(list)) assert.equal(plateOf(card).find("img").length, 1);
 });
 
@@ -290,7 +290,7 @@ test("a persona the owner added is created and says so on its card", () => {
   created.apply({ type: "persona.created", seq: 2, data: { persona_id: "celeste", name: "Celeste", role: "pm", custom: true } } as unknown as PersonaEvent);
   restore();
 
-  assert.equal(cards(list).length, 16);
+  assert.equal(cards(list).length, 18);
   const card = cards(list).at(-1)!;
   assert.equal(card.find("p").find((node) => node.className === "role")!.textContent, "pm, added by you");
   assert.equal(makeHostButton(card).hidden, false);
@@ -316,7 +316,7 @@ test("a custom persona's card is drawn with her own look, a pack card keeps the 
   assert.equal(again, expected.own);
   assert.notEqual(plateOf(celeste()), first, "the bust element was replaced");
   assert.equal(((celeste().children[0] as TestElement).children[1] as TestElement).children[0], celeste().find("h2")[0], "and it still sits before the name");
-  assert.equal(cards(list).length, 16);
+  assert.equal(cards(list).length, 18);
   assert.equal(srcOf(cards(list).find((card) => card.find("h2")[0].textContent === "Gilfoyle")!), expected.gilfoyle);
 });
 
@@ -398,7 +398,7 @@ test("a refusal from Send home shows beside the button and the card stays", asyn
   const problem = problemOf(card, "send-home-problem-");
   assert.equal(problem.textContent, sentence);
   assert.equal(button.getAttribute("aria-describedby"), problem.id);
-  assert.equal(cards(list).length, 15);
+  assert.equal(cards(list).length, 17);
 });
 
 test("a person sent home leaves the list at once, whether the page or the event says so, and the second report changes nothing", () => {
@@ -406,12 +406,12 @@ test("a person sent home leaves the list at once, whether the page or the event 
   const { list, created, empty } = open(roster);
 
   created.remove("dinesh");
-  assert.equal(cards(list).length, 14);
+  assert.equal(cards(list).length, 16);
   created.apply({ type: "persona.dismissed", seq: 2, data: { persona_id: "dinesh" } } as unknown as PersonaEvent);
   created.apply({ type: "persona.dismissed", seq: 3, data: { persona_id: "carla" } } as unknown as PersonaEvent);
   restore();
 
-  assert.equal(cards(list).length, 13);
+  assert.equal(cards(list).length, 15);
   assert.equal(cards(list).some((card) => ["Dinesh", "Carla"].includes(card.find("h2")[0].textContent)), false);
   assert.equal(empty.hidden, true);
 });

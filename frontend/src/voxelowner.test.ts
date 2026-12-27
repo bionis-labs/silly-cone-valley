@@ -34,7 +34,7 @@ test("no owner pose is a persona pose: the two lists share no name", () => {
 
 test("every pack look, the owner's look and the plain look wear the owner's poses voxel for voxel as pinned", () => {
   const now: Record<string, string> = ownerPoseHashes();
-  assert.equal(Object.keys(pinned).length, 17 * OWNER_POSES.length);
+  assert.equal(Object.keys(pinned).length, 19 * OWNER_POSES.length);
   const changed = Object.keys({ ...pinned, ...now }).filter((key) => pinned[key] !== now[key]);
   assert.deepEqual(changed, [], "An owner pose changed. If that is deliberate, run `node scripts/owner-pose-hashes.mjs --write` and say why in the build log.");
 });

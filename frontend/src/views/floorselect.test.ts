@@ -79,7 +79,7 @@ test("the floor is a region named with the number of personas, described by the 
   const { host } = open();
   const region = regionOf(host);
   assert.equal(region.tag, "section");
-  assert.equal(region.getAttribute("aria-label"), "Floor, 15 personas");
+  assert.equal(region.getAttribute("aria-label"), "Floor, 17 personas");
   assert.equal(region.getAttribute("aria-describedby"), "floor-help");
   const help = region.find("p").find((node) => node.id === "floor-help")!;
   assert.equal(help.textContent, `${floorHelp} ${chatHelp}`);
@@ -94,7 +94,7 @@ test("the floor is a region named with the number of personas, described by the 
 test("the tags are one tab stop: the first desk to begin with, then the last one focused, then the selected one", () => {
   const h = open();
   assert.deepEqual(stops(h.host), ["tag-erlich"]);
-  assert.equal(tags(h.host).filter((node) => node.getAttribute("tabindex") === "-1").length, 14);
+  assert.equal(tags(h.host).filter((node) => node.getAttribute("tabindex") === "-1").length, 16);
   focus(h, "gwart");
   assert.deepEqual(stops(h.host), ["tag-gwart"]);
   tagOf(h.host, "carla").fire("click");
@@ -353,7 +353,7 @@ test("D reads the summary of the floor aloud, again each time", () => {
   press(h, "D");
   const summary = describeFloor(floorOf(inputOf({ roster, runs: [run("r1", "dinesh", { approvals: [approval("a1")] })] })));
   assert.deepEqual(h.t.spoken, [summary, summary]);
-  assert.match(summary, /^15 personas: 1 needs you/);
+  assert.match(summary, /^17 personas: 1 needs you/);
 });
 
 test("plus, equals, minus and zero zoom by the same step, stop at the limits and fit", () => {
@@ -553,7 +553,7 @@ test("zooming in leaves no two visible tags on the same spot, and clicking one s
       const visible = visibleTags(h.host);
       const where = `${steps} steps at ${width}`;
       assert.ok(visible.length >= 1, where);
-      assert.equal(tags(h.host).length, 15, `${where}: the tags that are off are still there`);
+      assert.equal(tags(h.host).length, 17, `${where}: the tags that are off are still there`);
       const spots = visible.map((node) => positionOf(node));
       spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => assert.ok(Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1, `${where}: two tags on one spot ${JSON.stringify(a)}`)));
       let previous = "";
@@ -631,7 +631,7 @@ test("a change to one desk updates that desk's tag in place: no other tag or gro
   assert.equal(fake.activeElement, focused);
   assert.equal(tagOf(h.host, "carla").getAttribute("data-state"), "needs_you");
   assert.match(tagOf(h.host, "carla").getAttribute("aria-label") ?? "", /needs you/);
-  assert.equal(groupsBefore[1].getAttribute("aria-label"), "Stealth garage, 11 personas, 1 needs you", "the group's label follows its counts on the same element");
+  assert.equal(groupsBefore[1].getAttribute("aria-label"), "Stealth garage, 13 personas, 1 needs you", "the group's label follows its counts on the same element");
 });
 
 test("the Details region has one fixed name, and the persona's name is the heading inside it", () => {

@@ -36,7 +36,7 @@ func TestPersonaDismiss_SendsSomeoneHomeAndTheRosterStopsListingThemButHistorySt
 
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	roster := h.roster(t)
-	require.Len(t, roster.Personas, 14)
+	require.Len(t, roster.Personas, 16)
 	for _, p := range roster.Personas {
 		require.NotEqual(t, "dinesh", p.ID)
 	}
@@ -75,7 +75,7 @@ func TestPersonaHire_BringsASentHomePersonaBackAndRefusesWhoIsAlreadyHere(t *tes
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Equal(t, personaShape{ID: "gilfoyle", Name: "Gilfoyle", Role: "reviewer"}, decode[commandResult[personaShape]](t, resp).Result)
 	roster := h.roster(t)
-	require.Len(t, roster.Personas, 15)
+	require.Len(t, roster.Personas, 17)
 	require.Empty(t, roster.Hirable)
 	_, message, _ := h.refusal(t, "persona.hire", `{"persona_id":"gilfoyle"}`, http.StatusConflict)
 	require.Equal(t, "Gilfoyle is already on the floor.", message)

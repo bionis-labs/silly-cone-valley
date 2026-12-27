@@ -122,7 +122,7 @@ func TestHiringWalk_AGoalOnAHostOnlyTeamWaitsForABuilderThenForAReviewerAndFinis
 	board := a.awaitHire("builder")
 	need := board.Hires[0]
 	require.Equal(t, "builder", need.Role)
-	require.Equal(t, []string{"dinesh", "bighead", "carla", "gabe", "gwart"}, need.Candidates, "the cast, in the show's order")
+	require.Equal(t, []string{"dinesh", "bighead", "carla", "gwart"}, need.Candidates, "the cast, in the show's order")
 	require.NotEmpty(t, need.Tasks)
 	for _, tk := range board.Tasks {
 		if tk.State == "ready" && tk.Title == "Build the alpha module" {

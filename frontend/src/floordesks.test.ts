@@ -79,7 +79,7 @@ test("with a small roster everyone still has a desk: the spare desk first, then 
   const view = floorOf(inputOf({ roster: [roster[0], ...guests] }));
 
   assert.deepEqual(view.desks.map((desk) => desk.seat?.id), ["pitch-deck", "stealth-garage-3-4", "stealth-garage-1-1", "stealth-garage-1-2", "stealth-garage-1-3"]);
-  assert.equal(view.free.length, 11);
+  assert.equal(view.free.length, 13);
 });
 
 test("a swap of two explicit desks moves only the two figures", () => {
@@ -100,7 +100,7 @@ function rng(seed: number) {
   };
 }
 
-test("property: over random rosters, explicit desks (valid or not) and swaps, no desk has two figures, everyone has a desk up to sixteen and the host sits at the host desk", () => {
+test("property: over random rosters, explicit desks (valid or not) and swaps, no desk has two figures, everyone has a desk up to eighteen and the host sits at the host desk", () => {
   const plan = planOf(showPack);
   const layout = layoutOf(plan, 1000, 760, fitCamera(plan));
   for (let seed = 1; seed <= 40; seed++) {

@@ -111,7 +111,7 @@ test("the pose and the monitor of each state are the plan's: working types, need
 test("every persona has a figure at its seat exactly once, the owner sits at their own desk, and a spare desk is a desk and a chair", () => {
   const scene = sceneOf(showPack, calm());
   const figures = scene.objects.flatMap((object) => (object.kind === "figure" ? [object] : []));
-  assert.equal(figures.length, 16);
+  assert.equal(figures.length, 18);
   for (const id of Object.keys(everySeat)) {
     const own = figures.filter((figure) => figure.personaId === id);
     assert.equal(own.length, 1, id);
@@ -125,8 +125,8 @@ test("every persona has a figure at its seat exactly once, the owner sits at the
   assert.equal(owner[0].pose, "still");
   assert.equal(owner[0].zb, 0);
   assert.equal(scene.spare.length, 1);
-  assert.equal(scene.objects.filter((object) => object.kind === "model" && object.model === "desk").length, 17);
-  assert.equal(scene.objects.filter((object) => object.kind === "monitor").length, 15);
+  assert.equal(scene.objects.filter((object) => object.kind === "model" && object.model === "desk").length, 19);
+  assert.equal(scene.objects.filter((object) => object.kind === "monitor").length, 17);
 });
 
 test("a persona the pack does not seat takes a spare desk and gets a figure there, and the desk stops being spare", () => {
@@ -136,9 +136,9 @@ test("a persona the pack does not seat takes a spare desk and gets a figure ther
   assert.ok(figure && figure.kind === "figure");
   near(figure.x, spareSeats[0].at[0] + 1, "x");
   assert.equal(scene.spare.length, 0);
-  assert.equal(scene.seats.length, 16);
+  assert.equal(scene.seats.length, 18);
   const nobody = sceneOf(showPack, floorOf(inputOf({ roster: [...extra, { id: "new-2", name: "N2", role: "x" }, { id: "new-3", name: "N3", role: "x" }] })));
-  assert.equal(nobody.objects.filter((object) => object.kind === "figure").length, 17);
+  assert.equal(nobody.objects.filter((object) => object.kind === "figure").length, 19);
   assert.equal(nobody.spare.length, 0);
 });
 
@@ -282,12 +282,12 @@ test("the window bays sit in the middle of the window wall: the gap at each end 
 
 test("the tags are one link per seated desk, in plan order and then roster order, each to the persona's page", () => {
   const tags = tagsOf(showPack, calm(), stage(1000, 760));
-  assert.equal(tags.length, 15);
+  assert.equal(tags.length, 17);
   assert.deepEqual(
     tags.map((tag) => tag.room),
     [...showPack.rooms.map((room) => room.id).flatMap((id) => Object.values(everySeat).filter((seat) => seat.room === id).map(() => id))],
   );
-  assert.deepEqual(tags.filter((tag) => tag.room === "stealth-garage").map((tag) => tag.personaId), ["dinesh", "jared", "jianyang", "monica", "richard", "bighead", "carla", "gabe", "gwart", "russ", "john"].sort((a, b) => roster.findIndex((p) => p.id === a) - roster.findIndex((p) => p.id === b)));
+  assert.deepEqual(tags.filter((tag) => tag.room === "stealth-garage").map((tag) => tag.personaId), ["dinesh", "jared", "jianyang", "monica", "richard", "bighead", "carla", "gabe", "gwart", "russ", "john", "danny", "becky"].sort((a, b) => roster.findIndex((p) => p.id === a) - roster.findIndex((p) => p.id === b)));
   for (const tag of tags) assert.equal(tag.href, `#/team/${tag.personaId}`);
   const hostile = floorOf(inputOf({ roster: roster.map((persona) => (persona.id === "dinesh" ? { ...persona, id: "a/b c", name: "<img src=x onerror=alert(1)>" } : persona)) }));
   assert.equal(tagsOf(showPack, hostile, stage(1000, 760)).find((tag) => tag.name.startsWith("<img"))?.href, "#/team/a%2Fb%20c");
@@ -399,7 +399,7 @@ test("the owner's figure wears the look the owner saved, and the office's plain 
 test("a floor with no personas still has a scene: the walls, the owner and the spare desks", () => {
   const scene = sceneOf(showPack, floorOf(inputOf({ roster: [] })));
   assert.equal(scene.seats.length, 0);
-  assert.equal(scene.spare.length, 15);
+  assert.equal(scene.spare.length, 17);
   assert.equal(scene.objects.filter((object) => object.kind === "figure").length, 1);
   assert.deepEqual(tagsOf(showPack, floorOf(inputOf({ roster: [] })), stage(1000, 760)), []);
 });

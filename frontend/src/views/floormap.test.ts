@@ -158,11 +158,11 @@ test("the canvas is hidden from assistive technology, the tags are buttons in la
   assert.equal(byClass(host, "button", "floor-room").length, 0);
   const list = byClass(host, "div", "floor-tags")[0];
   assert.equal(list.getAttribute("role"), null);
-  assert.equal(list.find("button").length, 15);
+  assert.equal(list.find("button").length, 17);
   assert.equal(list.find("a").length, 0);
   const groups = list.find("div").filter((node) => node.className === "floor-group");
   assert.deepEqual(groups.map((group) => group.getAttribute("role")), Array(5).fill("group"));
-  assert.deepEqual(groups.map((group) => group.getAttribute("aria-label")), ["Pitch deck, 1 persona", "Stealth garage, 11 personas", "Goethe, 1 persona", "Bansuri, 1 persona", "Fife, 1 persona"]);
+  assert.deepEqual(groups.map((group) => group.getAttribute("aria-label")), ["Pitch deck, 1 persona", "Stealth garage, 13 personas", "Goethe, 1 persona", "Bansuri, 1 persona", "Fife, 1 persona"]);
 });
 
 test("the things of the office are buttons in one labelled group, named by what they open, and the empty desks are hire chips in another", () => {
@@ -192,7 +192,7 @@ test("the things of the office are buttons in one labelled group, named by what 
 test("each tag is a button named with the persona first and the state next, the model's words isolated", () => {
   const { host } = open();
   const links = tags(host);
-  assert.equal(links.length, 15);
+  assert.equal(links.length, 17);
   for (const link of links) {
     const id = link.id.slice("tag-".length);
     assert.equal(link.tag, "button");
@@ -337,7 +337,7 @@ test("nothing is drawn or laid out while the List is showing, and the Map draws 
   assert.equal(tags(h.host).length, 0);
   click(showMap(h.host));
   assert.equal(h.t.frames.length, 1);
-  assert.equal(tags(h.host).length, 15);
+  assert.equal(tags(h.host).length, 17);
   h.t.flush();
   assert.equal(drawn(h), 1);
   click(menuItem(h.host, "Show the list"));
@@ -390,10 +390,10 @@ test("the Map and the List agree: the same people, states, words and links, and 
     tasks: [task("t1", { title: "Page it", persona_id: "carla", run_id: "r1", state: "active" }), task("t2", { title: "Check it", persona_id: "gwart", state: "verifying" })],
   });
   const rows = h.host.find("tr").filter((row) => row.getAttribute("data-state") !== null);
-  assert.equal(rows.length, 18);
+  assert.equal(rows.length, 20);
   const rowOf = (id: string) => rows.find((row) => row.find("a")[0].getAttribute("href") === `#/team/${id}`)!;
   const mapped = tags(h.host);
-  assert.equal(mapped.length, 16, "the second and the third stranger have no desk to sit at");
+  assert.equal(mapped.length, 18, "the second and the third stranger have no desk to sit at");
   assert.equal(mapped.some((link) => link.id === "tag-new-3"), false);
   for (const link of mapped) {
     const id = link.id.slice("tag-".length);
@@ -412,7 +412,7 @@ test("the Map and the List agree: the same people, states, words and links, and 
 test("a hidden List is still complete: every persona is in it while the Map is showing", () => {
   const { host } = open();
   assert.equal(listBox(host).hidden, true);
-  assert.equal(host.find("tr").filter((row) => row.getAttribute("data-state") !== null).length, 15);
+  assert.equal(host.find("tr").filter((row) => row.getAttribute("data-state") !== null).length, 17);
 });
 
 test("leaving the page stops watching the stage, the close-up and the store, so nothing is drawn after it", () => {
@@ -498,7 +498,7 @@ test("every tag lies wholly inside the stage at 1440, 800, 375 and 320 by 480, h
       tasks: [task("t1", { persona_id: "gwart", state: "frozen", attention: "frozen", frozen: "safety stop" }), task("t2", { persona_id: "monica", state: "frozen", attention: "frozen", frozen: "safety stop" })],
     });
     const links = tags(h.host);
-    assert.equal(links.length, 15);
+    assert.equal(links.length, 17);
     for (const link of links) {
       const box = boxOf(link);
       assert.ok(box.l >= 0 && box.r <= width && box.t >= 0 && box.b <= height, `${link.id} at ${width}x${height}: ${JSON.stringify(box)}`);

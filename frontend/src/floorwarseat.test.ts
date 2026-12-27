@@ -81,7 +81,7 @@ test("the war room is a wait and not a need: the counts and the states do not ch
   assert.equal(withRooms.waiting, scattered.waiting);
   assert.equal(withRooms.waiting, 1);
   assert.deepEqual(withRooms.desks.flatMap((desk) => desk.needs.map((need) => need.key)), scattered.desks.flatMap((desk) => desk.needs.map((need) => need.key)));
-  assert.deepEqual(byAttention(withRooms).map((group) => [group.state, group.desks.length]), [["needs_you", 1], ["in_war_room", 2], ["idle", 12]]);
+  assert.deepEqual(byAttention(withRooms).map((group) => [group.state, group.desks.length]), [["needs_you", 1], ["in_war_room", 2], ["idle", 14]]);
   assert.match(describeFloor(floor({ rooms: [live()] })), /3 in a war room/);
 });
 
@@ -191,11 +191,11 @@ test("the tag, its label, the room's count and the needs list follow the persona
 
   assert.deepEqual([dinesh.room, dinesh.at], ["fishbowl", seats.partyA.at]);
   assert.match(dinesh.label, /Fishbowl\.$/);
-  assert.equal(tags.length, 15);
-  assert.equal(new Set(tags.map((tag) => tag.personaId)).size, 15);
+  assert.equal(tags.length, 17);
+  assert.equal(new Set(tags.map((tag) => tag.personaId)).size, 17);
   const counts = new Map(roomTagsOf(showPack, view, layout).map((tag) => [tag.id, tag.count]));
   assert.equal(counts.get("fishbowl"), 3);
-  assert.equal(counts.get("stealth-garage"), 10);
+  assert.equal(counts.get("stealth-garage"), 12);
   assert.equal(counts.get("pitch-deck"), 0);
   const needs = needsListOf(view);
   assert.deepEqual(needs.lines.map((line) => line.personaId), ["dinesh"]);

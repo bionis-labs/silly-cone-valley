@@ -19,7 +19,7 @@ const rectOf = (id: RoomId) => showPack.rooms.find((room) => room.id === id)!.re
 
 test("the pack seats exactly the personas of the engine's default team: the host at the host seat and everyone else at a seat of their own", () => {
   assert.deepEqual([goldenHost, ...showPack.desks.flatMap((desk) => (desk.own === undefined ? [] : [desk.own]))].sort(), [...golden].sort());
-  assert.equal(golden.length, 15);
+  assert.equal(golden.length, 17);
 });
 
 const deskLines = readFileSync(new URL("../../domain/testdata/desks.txt", import.meta.url), "utf8").trim().split("\n");
@@ -27,12 +27,12 @@ const markerOf = (desk: { id: string; own?: string }) => `${desk.id} ${desk.id =
 
 test("the pack has as many desks as the engine's cap on personas: the host desk, every seat and the spare desk", () => {
   assert.equal(deskSpots(showPack).length, deskLines.length);
-  assert.equal(deskLines.length, 16);
+  assert.equal(deskLines.length, 18);
 });
 
 test("a desk's id is its room's slug, and inside the Stealth garage the slug with its row and column", () => {
   const rows = [3.6, 8.6, 13.6];
-  const columns = [11, 14, 17, 20];
+  const columns = [11, 14, 17, 20, 23];
   for (const desk of showPack.desks) {
     if (desk.room !== "stealth-garage") {
       assert.equal(desk.id, desk.room, desk.id);
@@ -40,7 +40,7 @@ test("a desk's id is its room's slug, and inside the Stealth garage the slug wit
     }
     assert.equal(desk.id, `stealth-garage-${rows.indexOf(desk.at[1]) + 1}-${columns.indexOf(desk.at[0]) + 1}`, `${desk.id} at ${desk.at}`);
   }
-  assert.deepEqual(showPack.desks.map((desk) => desk.id), ["pitch-deck", ...Array.from({ length: 11 }, (_, i) => `stealth-garage-${Math.floor(i / 4) + 1}-${(i % 4) + 1}`), "goethe", "bansuri", "fife", "stealth-garage-3-4"]);
+  assert.deepEqual(showPack.desks.map((desk) => desk.id), ["pitch-deck", ...Array.from({ length: 11 }, (_, i) => `stealth-garage-${Math.floor(i / 4) + 1}-${(i % 4) + 1}`), "goethe", "bansuri", "fife", "stealth-garage-3-4", "stealth-garage-1-5", "stealth-garage-2-5"]);
 });
 
 test("the pack's desks are the engine's desk list exactly: same ids, same order, same host desk and same owners", () => {
@@ -77,7 +77,7 @@ test("the room names are the pack's, in the office's order, and the side rooms h
   const every = showPack.desks.filter((desk) => desk.id === showPack.hostDesk || desk.own !== undefined);
   for (const room of sides) assert.equal(every.filter((seat) => seat.room === room).length, 1, room);
   for (const room of ["office", "conjoined-triangles", "fishbowl", "nap-pod", "soft-serve"] as RoomId[]) assert.equal(every.filter((seat) => seat.room === room).length, 0, room);
-  assert.equal(every.filter((seat) => seat.room === "stealth-garage").length, 11);
+  assert.equal(every.filter((seat) => seat.room === "stealth-garage").length, 13);
 });
 
 test("every state has its own glyph", () => {

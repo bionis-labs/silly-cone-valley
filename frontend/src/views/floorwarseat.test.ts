@@ -47,9 +47,9 @@ const tabStops = (host: TestElement) => tags(host).filter((node) => node.getAttr
 test("with a live room the tags of its three people form the Fishbowl's group, each persona has one tag, and the group names count the people where they sit", () => {
   const h = open([room("r1")]);
 
-  assert.equal(tags(h.host).length, 15);
-  assert.equal(new Set(tags(h.host).map((node) => node.id)).size, 15);
-  assert.deepEqual(names(h.host), ["Stealth garage, 10 personas", "Bansuri, 1 persona", "Fife, 1 persona", "Fishbowl, 3 personas"]);
+  assert.equal(tags(h.host).length, 17);
+  assert.equal(new Set(tags(h.host).map((node) => node.id)).size, 17);
+  assert.deepEqual(names(h.host), ["Stealth garage, 12 personas", "Bansuri, 1 persona", "Fife, 1 persona", "Fishbowl, 3 personas"]);
   assert.match(tagOf(h.host, "dinesh").getAttribute("aria-label") ?? "", /Fishbowl\.$/);
 });
 

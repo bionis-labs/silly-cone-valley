@@ -98,21 +98,21 @@ test("swapping back puts every persona where they were", () => {
   assert.deepEqual(places(back), before);
 });
 
-test("sixteen personas with a custom host fill all sixteen desks", () => {
+test("eighteen personas with a custom host fill all eighteen desks", () => {
   const view = assertOneFloor(hostOf(sixteen, "celeste"));
 
-  assert.equal(seatedOf(view).length, 16);
-  assert.equal(new Set(seatedOf(view).map(({ at: spot }) => key(spot))).size, 16);
+  assert.equal(seatedOf(view).length, 18);
+  assert.equal(new Set(seatedOf(view).map(({ at: spot }) => key(spot))).size, 18);
   assert.equal(view.desks.every((desk) => desk.at !== null), true);
 });
 
-test("a seventeenth persona, which the engine refuses, has no desk and nothing crashes", () => {
+test("a nineteenth persona, which the engine refuses, has no desk and nothing crashes", () => {
   const extra: Persona = { id: "extra", name: "Extra", role: "qa" };
   const view = viewOf(hostOf([...sixteen, extra], "celeste"));
 
   assert.equal(deskOf(view, "extra").at, null);
-  assert.equal(seatedOf(view).length, 16);
-  assert.equal(sceneOf(showPack, view).seats.length, 16);
+  assert.equal(seatedOf(view).length, 18);
+  assert.equal(sceneOf(showPack, view).seats.length, 18);
 });
 
 test("a host in a war room sits in the Fishbowl and the host seat is drawn empty, then the host is back when the room closes", () => {
@@ -195,7 +195,7 @@ test("a short roster with a custom host leaves the vacated desks and the absent 
   const view = assertOneFloor(hostOf([...short, named("celeste")], "celeste"));
 
   assert.deepEqual(at(view, "erlich"), spareSeats[0].at);
-  assert.equal(seatedOf(view).length, 14);
+  assert.equal(seatedOf(view).length, 16);
 });
 
 test("tags of neighbouring desks in a row are never both low, the spare desk's included", () => {

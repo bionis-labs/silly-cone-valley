@@ -680,7 +680,7 @@ test("while the camera glides back to Fit no tag is off", () => {
   for (let time = 1000; time <= 1000 + PAN_MS; time += 20) {
     h.t.state.time = time;
     h.t.flush();
-    assert.deepEqual(Object.values(positions(h)).map((tag) => tag.off), Array(15).fill("false"), `no tag is off at ${time - 1000} ms`);
+    assert.deepEqual(Object.values(positions(h)).map((tag) => tag.off), Array(17).fill("false"), `no tag is off at ${time - 1000} ms`);
   }
 });
 
@@ -736,7 +736,7 @@ test("a press early in a zoom from Fit, while the camera is still at Fit, ends t
   assert.equal(stageOf(h.host).dataset.zoomed, "false");
   stage.fire("pointermove", { clientX: 40, clientY: 60 });
   assert.deepEqual(positions(h), stopped, "no drag began");
-  assert.deepEqual(Object.values(stopped).map((tag) => tag.off), Array(15).fill("false"), "no tag is off and none is piled at an edge");
+  assert.deepEqual(Object.values(stopped).map((tag) => tag.off), Array(17).fill("false"), "no tag is off and none is piled at an edge");
   const spots = Object.values(stopped).map(({ x, y }) => `${Math.round(x)},${Math.round(y)}`);
   assert.equal(new Set(spots).size, spots.length, "no two tags share a spot");
   h.t.state.time = 600;

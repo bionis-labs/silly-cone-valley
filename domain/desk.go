@@ -34,6 +34,8 @@ var deskRows = []deskRow{
 	{id: "bansuri", owner: "laurie"},
 	{id: "fife", owner: "laflamme"},
 	{id: "stealth-garage-3-4", spare: true},
+	{id: "stealth-garage-1-5", owner: "becky"},
+	{id: "stealth-garage-2-5", owner: "danny"},
 }
 
 func Desks() []DeskID {

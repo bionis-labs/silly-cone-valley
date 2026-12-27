@@ -258,12 +258,12 @@ const seatsOf = (scene: ReturnType<typeof sceneOf>) => scene.seats.map(({ at }) 
 test("at every quarter turn and zoom a plate has a place for every desk of the pack, clear of the seated figure and of every other card tag", () => {
   const view = everyoneTitled();
   const scene = sceneOf(showPack, view);
-  assert.equal(scene.plates.length, 15);
+  assert.equal(scene.plates.length, 17);
   for (const [width, height, k] of [[1000, 760, 3], [1000, 760, 5], [600, 500, 6]] as const) {
     for (let turn = 0; turn < 4; turn++) {
       const layout = layoutOf(plan, width, height, { ...fitCamera(plan, turn), k });
       const tags = tagsOf(showPack, view, layout).filter((tag) => tag.level === "card");
-      assert.equal(tags.length, 15, "card tags at this zoom");
+      assert.equal(tags.length, 17, "card tags at this zoom");
       for (const plate of scene.plates) {
         const spot = plateSpot(layout, plate.seat, seatsOf(scene));
         assert.ok(spot, `turn ${turn} ${plate.personaId} has a place`);

@@ -97,7 +97,7 @@ test("a war room opens: the logical place changes at once and the figures walk t
   assert.equal(walkLine(h.host), "Walking to the Fishbowl");
   const rows = h.host.find("tr").filter((row) => /Dinesh/.test(row.textContent));
   assert.match(rows.map((row) => row.textContent).join("|"), /builder, Fishbowl/);
-  assert.deepEqual(groups(h.host).map((group) => group.getAttribute("aria-label")), ["Stealth garage, 10 personas", "Bansuri, 1 persona", "Fife, 1 persona", "Fishbowl, 3 personas"]);
+  assert.deepEqual(groups(h.host).map((group) => group.getAttribute("aria-label")), ["Stealth garage, 12 personas", "Bansuri, 1 persona", "Fife, 1 persona", "Fishbowl, 3 personas"]);
   assert.equal(walkingNow(h), true, "a frame is scheduled while someone walks");
   assert.deepEqual(positionOf(tagOf(h.host, "dinesh")), before, "the tag has not left the desk yet");
   h.step(500);

@@ -181,6 +181,8 @@ func TestSettle_DropsASwapWhoseRoleRuleNoLongerHoldsAndSaysWhy(t *testing.T) {
 	require.NoError(t, svc.Bootstrap(t.Context(), roster.TeamFull))
 	_, err := svc.Add(t.Context(), roster.AddInput{ID: "second-reviewer", Name: "Second", Role: "reviewer"})
 	require.NoError(t, err)
+	_, err = svc.SendHome(t.Context(), roster.SendHomeInput{PersonaID: "danny"})
+	require.NoError(t, err)
 	activity.live["erlich"] = true
 	_, err = svc.MakeHost(t.Context(), roster.MakeHostInput{PersonaID: "gilfoyle", OldHostRole: "qa"})
 	require.NoError(t, err)

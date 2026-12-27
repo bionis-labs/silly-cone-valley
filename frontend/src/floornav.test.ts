@@ -49,7 +49,9 @@ test("an arrow key goes to the nearest desk in that direction on the screen, and
   assert.equal(go("richard", "left"), "erlich");
   assert.equal(go("erlich", "up"), "richard");
   assert.equal(go("erlich", "right"), "gwart");
-  assert.equal(go("monica", "right"), "gilfoyle");
+  assert.equal(go("monica", "right"), "becky");
+  assert.equal(go("becky", "right"), "gilfoyle");
+  assert.equal(go("becky", "down"), "danny");
   assert.equal(go("gilfoyle", "down"), "laurie");
   assert.equal(go("laurie", "down"), "laflamme");
   assert.equal(go("laflamme", "left"), "john");
@@ -169,12 +171,12 @@ test("every letter key that commandOf answers to appears in the keys list", () =
 });
 
 test("the floor is a region named with the number of personas on the map, and a room's group says how many need you", () => {
-  assert.equal(mapLabel(calm()), "Floor, 15 personas");
+  assert.equal(mapLabel(calm()), "Floor, 17 personas");
   assert.equal(mapLabel({ ...calm(), desks: [calm().desks[0]] }), "Floor, 1 persona");
   assert.equal(mapLabel({ ...calm(), desks: [] }), "Floor, 0 personas");
   const view = flagged({ dinesh: "needs_you", jared: "needs_you", gwart: "coned_off" });
   const garage = view.desks.filter((desk) => desk.room === "stealth-garage");
-  assert.equal(groupLabel("Stealth garage", garage), "Stealth garage, 11 personas, 2 need you, 1 coned off");
+  assert.equal(groupLabel("Stealth garage", garage), "Stealth garage, 13 personas, 2 need you, 1 coned off");
   assert.equal(groupLabel("Stealth garage", garage.slice(0, 1).map((desk) => ({ ...desk, state: { kind: "needs_you" } }))), "Stealth garage, 1 persona, 1 needs you");
   assert.equal(groupLabel("Pitch deck", view.desks.filter((desk) => desk.room === "pitch-deck")), "Pitch deck, 1 persona");
 });
@@ -182,8 +184,8 @@ test("the floor is a region named with the number of personas on the map, and a 
 test("a persona with no desk is not counted on the map", () => {
   const extra = [1, 2, 3].map((n) => ({ id: `new-${n}`, name: `New ${n}`, role: "builder" }));
   const view = floorOf(inputOf({ roster: [...roster, ...extra] }));
-  assert.equal(view.desks.length, 18);
-  assert.equal(mapLabel(view), "Floor, 16 personas");
+  assert.equal(view.desks.length, 20);
+  assert.equal(mapLabel(view), "Floor, 18 personas");
 });
 
 test("a selected desk keeps at least a name pill at dot level, and is a card at card level", () => {

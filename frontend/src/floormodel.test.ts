@@ -276,7 +276,7 @@ test("the waiting text says nothing is waiting, one thing, or how many", () => {
 test("every persona of the default team sits at the seat the pack gives it, and keeps it when renamed", () => {
   const view = floor();
 
-  assert.equal(view.desks.length, 15);
+  assert.equal(view.desks.length, 17);
   for (const desk of view.desks) {
     assert.deepEqual(desk.seat, everySeat[desk.personaId]);
   }
@@ -296,14 +296,14 @@ test("a persona the pack does not know takes the spare garage desk, and a second
   assert.deepEqual({ room: deskOfPersona(view, "new-1").room, at: deskOfPersona(view, "new-1").at }, { room: "stealth-garage", at: spareSeats[0].at });
   assert.equal(spareSeats.length, 1);
   for (const id of ["new-2", "new-3"]) assert.deepEqual({ room: deskOfPersona(view, id).room, at: deskOfPersona(view, id).at }, { room: null, at: null });
-  assert.equal(view.desks.length, 18);
+  assert.equal(view.desks.length, 20);
   assert.ok(byAttention(view).flatMap((group) => group.desks).some((desk) => desk.personaId === "new-3"));
 });
 
 test("a persona the pack seats but the roster lacks has no desk", () => {
   const view = floorOf(inputOf({ roster: roster.filter((persona) => persona.id !== "dinesh") }));
 
-  assert.equal(view.desks.length, 14);
+  assert.equal(view.desks.length, 16);
   assert.equal(view.desks.find((desk) => desk.personaId === "dinesh"), undefined);
 });
 
@@ -321,15 +321,15 @@ test("groups come in attention order and empty groups are left out", () => {
     tasks: [task("t1", { persona_id: "gabe", state: "verifying" }), task("t2", { persona_id: "bighead", attention: "frozen", frozen: "x", state: "frozen" }), holding("r2", "carla")],
   });
 
-  assert.deepEqual(byAttention(view).map((group) => [group.state, group.desks.length]), [["needs_you", 1], ["coned_off", 1], ["working", 1], ["in_review", 1], ["away", 1], ["idle", 10]]);
+  assert.deepEqual(byAttention(view).map((group) => [group.state, group.desks.length]), [["needs_you", 1], ["coned_off", 1], ["working", 1], ["in_review", 1], ["away", 1], ["idle", 12]]);
   assert.deepEqual(byAttention(floor()).map((group) => group.state), ["idle"]);
 });
 
 test("the summary names every group that has people, and says need or needs", () => {
   const view = floor({ runs: [run("r1", "dinesh", { approvals: [approval("a1")] }), run("r2", "carla", { approvals: [approval("a2")] }), run("r3", "gabe")] });
 
-  assert.equal(describeFloor(view), "15 personas: 2 need you, 1 working, 12 idle");
-  assert.equal(describeFloor(floor({ runs: [run("r1", "dinesh", { approvals: [approval("a1")] })] })), "15 personas: 1 needs you, 14 idle");
+  assert.equal(describeFloor(view), "17 personas: 2 need you, 1 working, 14 idle");
+  assert.equal(describeFloor(floor({ runs: [run("r1", "dinesh", { approvals: [approval("a1")] })] })), "17 personas: 1 needs you, 16 idle");
   assert.equal(describeFloor(floorOf(inputOf({ roster: [] }))), "No personas yet");
   assert.equal(describeFloor(floorOf(inputOf({ roster: [roster[0]] }))), "1 persona: 1 idle");
 });
@@ -447,7 +447,7 @@ test("a snapshot taken while the demo's plan was ready puts the plan on Erlich a
   const { view, store, groups } = floorOfFixture("floor-plan-ready");
 
   assert.deepEqual(groups[0], ["needs_you", ["Erlich"]]);
-  assert.equal(groups[1][1].length, 14);
+  assert.equal(groups[1][1].length, 16);
   assert.equal(deskLine(deskOfPersona(view, "erlich")), "Read the plan and approve it");
   assert.equal(placedCount(view), store.waitingCount);
   assert.equal(view.waiting, 1);
@@ -456,7 +456,7 @@ test("a snapshot taken while the demo's plan was ready puts the plan on Erlich a
 test("a snapshot taken while three builders waited on review shows them in review and Gilfoyle working", () => {
   const { view, store, groups } = floorOfFixture("floor-building");
 
-  assert.deepEqual(groups.map(([state, names]) => [state, names.length]), [["working", 1], ["in_review", 3], ["idle", 11]]);
+  assert.deepEqual(groups.map(([state, names]) => [state, names.length]), [["working", 1], ["in_review", 3], ["idle", 13]]);
   assert.deepEqual(groups[0], ["working", ["Gilfoyle"]]);
   assert.equal(deskLine(deskOfPersona(view, "gilfoyle")), "3 tasks in review");
   assert.equal(deskLine(deskOfPersona(view, "bighead")), "Build the beta module, with Gilfoyle");
@@ -467,7 +467,7 @@ test("a snapshot taken while three builders waited on review shows them in revie
 test("a snapshot taken when the goal was ready to push puts the push on Erlich and nobody else", () => {
   const { view, store, groups } = floorOfFixture("floor-ready-to-push");
 
-  assert.deepEqual(groups.map(([state, names]) => [state, names.length]), [["needs_you", 1], ["idle", 14]]);
+  assert.deepEqual(groups.map(([state, names]) => [state, names.length]), [["needs_you", 1], ["idle", 16]]);
   assert.equal(deskLine(deskOfPersona(view, "erlich")), "Approve the push");
   assert.equal(deskHref(deskOfPersona(view, "erlich")), "#/goals/e9eadd1a-5a74-4b91-bd36-c19cc87f8ed1");
   assert.equal(placedCount(view), store.waitingCount);

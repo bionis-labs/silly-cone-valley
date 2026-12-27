@@ -56,7 +56,7 @@ func TestMaxPersonas_IsTheNumberOfDesksInTheGoldenFile(t *testing.T) {
 	require.Equal(t, len(domain.Cast())+1, domain.MaxPersonas, "every pack desk and the one spare desk")
 }
 
-func TestIsPack_IsTrueForTheFifteenPackPersonasOnly(t *testing.T) {
+func TestIsPack_IsTrueForThePackPersonasOnly(t *testing.T) {
 	for _, p := range domain.Cast() {
 		require.True(t, domain.IsPack(p.ID()), p.ID())
 		require.False(t, p.Custom())
@@ -132,7 +132,7 @@ func TestAddPersona(t *testing.T) {
 		require.NoError(t, near)
 	})
 
-	t.Run("the sixteenth persona fits and the seventeenth has no desk", func(t *testing.T) {
+	t.Run("the last desk takes one more persona and then the office is full", func(t *testing.T) {
 		team, _ := withCeleste(t)
 		require.Len(t, team, domain.MaxPersonas)
 
@@ -256,7 +256,7 @@ func TestRestorePersona_KeepsTheBrief(t *testing.T) {
 }
 
 func TestStrandedRole(t *testing.T) {
-	team := domain.Cast()
+	team := domain.Cast()[:15]
 	gilfoyle := team[8]
 	dinesh := team[3]
 
@@ -267,5 +267,7 @@ func TestStrandedRole(t *testing.T) {
 	_, takenByTheOldHost := domain.StrandedRole(team, gilfoyle, domain.RoleReviewer)
 	require.False(t, takenByTheOldHost)
 	_, anotherBuilder := domain.StrandedRole(team, dinesh, domain.RoleQA)
-	require.False(t, anotherBuilder, "four other builders remain")
+	require.False(t, anotherBuilder, "three other builders remain")
+	_, anotherReviewer := domain.StrandedRole(domain.Cast(), gilfoyle, domain.RoleQA)
+	require.False(t, anotherReviewer, "Danny reviews too")
 }

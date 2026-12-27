@@ -3,6 +3,7 @@ package goal
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -161,7 +162,7 @@ func writeFloor(b *strings.Builder, floor []domain.Persona, hirable []domain.Can
 	}
 	writeLoad(b, loads)
 	writeHirable(b, floor, hirable)
-	b.WriteString(domain.RolesByKindSentence() + " If the plan needs people the floor lacks, say so in team_needs: at most 4 items of a role other than host, a count of 1 to 16, which is the whole number of people of that role you want with those already on the floor, and a reason of at most 200 characters in one paragraph. The owner decides; team_needs is a request, never a command. Leave it out when the floor is enough.\n")
+	b.WriteString(domain.RolesByKindSentence() + " If the plan needs people the floor lacks, say so in team_needs: at most 4 items of a role other than host, a count of 1 to " + strconv.Itoa(domain.MaxPersonas) + ", which is the whole number of people of that role you want with those already on the floor, and a reason of at most 200 characters in one paragraph. The owner decides; team_needs is a request, never a command. Leave it out when the floor is enough.\n")
 }
 
 func writeLoad(b *strings.Builder, loads []domain.RoleLoad) {

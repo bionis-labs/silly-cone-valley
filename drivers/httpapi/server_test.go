@@ -383,8 +383,8 @@ func TestSnapshot_ListsTheCastAtTheCurrentSequence(t *testing.T) {
 
 	snap := h.snapshot(t)
 
-	require.Len(t, snap.Personas, 15)
-	require.EqualValues(t, 15, snap.AsOfSeq, "fifteen creations")
+	require.Len(t, snap.Personas, 17)
+	require.EqualValues(t, 17, snap.AsOfSeq, "one creation each")
 	require.Equal(t, "erlich", snap.Personas[0].ID)
 }
 
@@ -401,7 +401,7 @@ func TestCommand_RenameChangesTheRosterOnce(t *testing.T) {
 	require.Equal(t, "true", replay.Header.Get("Idempotent-Replayed"))
 
 	snap := h.snapshot(t)
-	require.EqualValues(t, 16, snap.AsOfSeq)
+	require.EqualValues(t, 18, snap.AsOfSeq)
 	require.Equal(t, "Rich", snap.Personas[1].Name)
 }
 
@@ -441,7 +441,7 @@ func TestCommand_Refusals(t *testing.T) {
 			require.Equal(t, tt.field, got.Error.Field)
 		})
 	}
-	require.EqualValues(t, 15, h.snapshot(t).AsOfSeq)
+	require.EqualValues(t, 17, h.snapshot(t).AsOfSeq)
 }
 
 func readEvent(t *testing.T, sc *bufio.Scanner) (name string, data string) {
@@ -464,19 +464,19 @@ func readEvent(t *testing.T, sc *bufio.Scanner) (name string, data string) {
 func TestEvents_ReplaysAfterTheSnapshotThenFollowsLive(t *testing.T) {
 	h := start(t)
 	h.login(t)
-	resp := h.do(t, http.MethodGet, "/api/v1/events?after=14", "", nil)
+	resp := h.do(t, http.MethodGet, "/api/v1/events?after=16", "", nil)
 	require.Equal(t, "text/event-stream", resp.Header.Get("Content-Type"))
 	sc := bufio.NewScanner(resp.Body)
 
 	name, data := readEvent(t, sc)
 	require.Equal(t, "persona.created", name)
-	require.Contains(t, data, `"seq":15`)
-	require.Contains(t, data, `"persona_id":"monica"`)
+	require.Contains(t, data, `"seq":17`)
+	require.Contains(t, data, `"persona_id":"becky"`)
 
 	require.Equal(t, http.StatusOK, h.command(t, "live-1", `{"type":"persona.rename","payload":{"persona_id":"richard","name":"Rich"}}`).StatusCode)
 	name, data = readEvent(t, sc)
 	require.Equal(t, "persona.updated", name)
-	require.Contains(t, data, `"seq":16`)
+	require.Contains(t, data, `"seq":18`)
 	require.Contains(t, data, fmt.Sprintf(`"to":%q`, "Rich"))
 }
 
@@ -492,12 +492,12 @@ func TestEvents_RejectsABadCursor(t *testing.T) {
 func TestEvents_LastEventIDWinsOverTheQueryCursor(t *testing.T) {
 	h := start(t)
 	h.login(t)
-	resp := h.do(t, http.MethodGet, "/api/v1/events?after=0", "", map[string]string{"Last-Event-ID": "14"})
+	resp := h.do(t, http.MethodGet, "/api/v1/events?after=0", "", map[string]string{"Last-Event-ID": "16"})
 	sc := bufio.NewScanner(resp.Body)
 
 	_, data := readEvent(t, sc)
 
-	require.Contains(t, data, `"seq":15`)
+	require.Contains(t, data, `"seq":17`)
 }
 
 func TestSession_TheOldestIsEvictedSoNewWindowsAlwaysConnect(t *testing.T) {

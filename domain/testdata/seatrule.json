@@ -40,7 +40,7 @@
 			},
 			{
 				"id": "gabe",
-				"role": "builder",
+				"role": "qa",
 				"desk": null,
 				"home": false
 			},
@@ -88,6 +88,18 @@
 			},
 			{
 				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "danny",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "becky",
 				"role": "ux",
 				"desk": null,
 				"home": false
@@ -153,6 +165,14 @@
 			{
 				"id": "monica",
 				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "danny",
+				"desk": "stealth-garage-2-5"
+			},
+			{
+				"id": "becky",
+				"desk": "stealth-garage-1-5"
 			}
 		]
 	},
@@ -201,7 +221,7 @@
 		]
 	},
 	{
-		"name": "a custom sixteenth persona fills the last desk",
+		"name": "a custom persona fills the last desk",
 		"roster": [
 			{
 				"id": "erlich",
@@ -241,7 +261,7 @@
 			},
 			{
 				"id": "gabe",
-				"role": "builder",
+				"role": "qa",
 				"desk": null,
 				"home": false
 			},
@@ -289,6 +309,18 @@
 			},
 			{
 				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "danny",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "becky",
 				"role": "ux",
 				"desk": null,
 				"home": false
@@ -362,6 +394,14 @@
 				"desk": "stealth-garage-1-4"
 			},
 			{
+				"id": "danny",
+				"desk": "stealth-garage-2-5"
+			},
+			{
+				"id": "becky",
+				"desk": "stealth-garage-1-5"
+			},
+			{
 				"id": "celeste",
 				"desk": "stealth-garage-3-4"
 			}
@@ -408,7 +448,7 @@
 			},
 			{
 				"id": "gabe",
-				"role": "builder",
+				"role": "qa",
 				"desk": null,
 				"home": false
 			},
@@ -456,6 +496,18 @@
 			},
 			{
 				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "danny",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "becky",
 				"role": "ux",
 				"desk": null,
 				"home": false
@@ -529,6 +581,14 @@
 				"desk": "stealth-garage-1-4"
 			},
 			{
+				"id": "danny",
+				"desk": "stealth-garage-2-5"
+			},
+			{
+				"id": "becky",
+				"desk": "stealth-garage-1-5"
+			},
+			{
 				"id": "celeste",
 				"desk": "pitch-deck"
 			}
@@ -575,7 +635,7 @@
 			},
 			{
 				"id": "gabe",
-				"role": "builder",
+				"role": "qa",
 				"desk": null,
 				"home": false
 			},
@@ -623,6 +683,18 @@
 			},
 			{
 				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "danny",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "becky",
 				"role": "ux",
 				"desk": null,
 				"home": false
@@ -694,6 +766,14 @@
 			{
 				"id": "monica",
 				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "danny",
+				"desk": "stealth-garage-2-5"
+			},
+			{
+				"id": "becky",
+				"desk": "stealth-garage-1-5"
 			},
 			{
 				"id": "celeste",
@@ -742,7 +822,7 @@
 			},
 			{
 				"id": "gabe",
-				"role": "builder",
+				"role": "qa",
 				"desk": null,
 				"home": false
 			},
@@ -790,6 +870,18 @@
 			},
 			{
 				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "danny",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "becky",
 				"role": "ux",
 				"desk": null,
 				"home": false
@@ -855,6 +947,14 @@
 			{
 				"id": "monica",
 				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "danny",
+				"desk": "stealth-garage-2-5"
+			},
+			{
+				"id": "becky",
+				"desk": "stealth-garage-1-5"
 			}
 		]
 	},
@@ -953,7 +1053,7 @@
 			},
 			{
 				"id": "gabe",
-				"role": "builder",
+				"role": "qa",
 				"desk": null,
 				"home": false
 			},
@@ -1001,6 +1101,18 @@
 			},
 			{
 				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "danny",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "becky",
 				"role": "ux",
 				"desk": null,
 				"home": false
@@ -1066,6 +1178,14 @@
 			{
 				"id": "monica",
 				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "danny",
+				"desk": "stealth-garage-2-5"
+			},
+			{
+				"id": "becky",
+				"desk": "stealth-garage-1-5"
 			}
 		]
 	},
@@ -1110,7 +1230,7 @@
 			},
 			{
 				"id": "gabe",
-				"role": "builder",
+				"role": "qa",
 				"desk": null,
 				"home": false
 			},
@@ -1158,6 +1278,18 @@
 			},
 			{
 				"id": "monica",
+				"role": "ux",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "danny",
+				"role": "reviewer",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "becky",
 				"role": "ux",
 				"desk": null,
 				"home": false
@@ -1229,6 +1361,14 @@
 			{
 				"id": "monica",
 				"desk": "stealth-garage-1-4"
+			},
+			{
+				"id": "danny",
+				"desk": "stealth-garage-2-5"
+			},
+			{
+				"id": "becky",
+				"desk": "stealth-garage-1-5"
 			},
 			{
 				"id": "celeste",
@@ -1475,7 +1615,7 @@
 		]
 	},
 	{
-		"name": "sixteen custom personas fill every desk",
+		"name": "the host and custom personas fill every desk",
 		"roster": [
 			{
 				"id": "erlich",
@@ -1572,6 +1712,18 @@
 				"role": "pm",
 				"desk": null,
 				"home": false
+			},
+			{
+				"id": "guest-p",
+				"role": "pm",
+				"desk": null,
+				"home": false
+			},
+			{
+				"id": "guest-q",
+				"role": "pm",
+				"desk": null,
+				"home": false
 			}
 		],
 		"seats": [
@@ -1638,6 +1790,14 @@
 			{
 				"id": "guest-o",
 				"desk": "fife"
+			},
+			{
+				"id": "guest-p",
+				"desk": "stealth-garage-1-5"
+			},
+			{
+				"id": "guest-q",
+				"desk": "stealth-garage-2-5"
 			}
 		]
 	},

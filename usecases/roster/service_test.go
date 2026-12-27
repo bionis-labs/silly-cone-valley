@@ -141,8 +141,8 @@ func TestBootstrap_SeedsTheCastOnceWithCreatedEvents(t *testing.T) {
 	require.NoError(t, svc.Bootstrap(t.Context(), roster.TeamFull))
 	require.NoError(t, svc.Bootstrap(t.Context(), roster.TeamFull))
 
-	require.Len(t, repo.personas, 15)
-	require.Len(t, repo.events, 15, "fifteen creations, once")
+	require.Len(t, repo.personas, 17)
+	require.Len(t, repo.events, 17, "one creation each, once")
 	created, ok := repo.events[0].(domain.PersonaCreated)
 	require.True(t, ok)
 	require.Equal(t, fixedNow, created.OccurredAt())

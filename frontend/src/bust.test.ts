@@ -53,7 +53,7 @@ test("a bust is deterministic: the same look gives the same pixels, and every pe
     assert.equal(seen.get(first), undefined, `${id} looks like ${seen.get(first)}`);
     seen.set(first, id);
   }
-  assert.equal(seen.size, 15);
+  assert.equal(seen.size, 17);
   for (const look of [showPack.youLook, showPack.fallbackLook]) assert.equal(seen.get(hashOf(bustCells(look))), undefined);
 });
 
@@ -70,7 +70,7 @@ test("painting skips empty cells and puts one px-sized square at each cell's pla
   ]);
 });
 
-test("the bust of each of the fifteen pack looks is pinned, so a change to the pose or the crop shows up as a failure and not as a new face", () => {
+test("the bust of each of the seventeen pack looks is pinned, so a change to the pose or the crop shows up as a failure and not as a new face", () => {
   const pinned: Record<string, string> = JSON.parse(readFileSync(new URL("./testdata/pack_bust_hashes.json", import.meta.url), "utf8"));
   assert.deepEqual(Object.keys(pinned).sort(), [...ids].sort());
   for (const id of ids) assert.equal(createHash("sha1").update(JSON.stringify(bustCells(showPack.looks[id]))).digest("hex"), pinned[id], id);

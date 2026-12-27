@@ -221,7 +221,7 @@ func TestHostWalk_AGoalIsPlannedByTheHostApprovedAndRunsThroughItsFiveTasksToRea
 	alpha, beta, gamma := f.awaitLive(t, "alpha"), f.awaitLive(t, "beta"), f.awaitLive(t, "gamma")
 	require.Len(t, map[string]bool{alpha.Persona: true, beta.Persona: true, gamma.Persona: true}, 3, "three different builders at the same time")
 	for _, persona := range []string{alpha.Persona, beta.Persona, gamma.Persona} {
-		require.Contains(t, []string{"dinesh", "bighead", "carla", "gabe", "gwart"}, persona)
+		require.Contains(t, []string{"dinesh", "bighead", "carla", "gwart"}, persona)
 	}
 	require.Equal(t, "ready", f.get(t, "delta").State)
 	require.Equal(t, "ready", f.get(t, "docs").State)

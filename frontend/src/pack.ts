@@ -113,6 +113,8 @@ export const showPack: Pack = {
     { id: "bansuri", room: "bansuri", at: [29.9, 8.4], own: "laurie" },
     { id: "fife", room: "fife", at: [29.9, 14.8], own: "laflamme" },
     { id: "stealth-garage-3-4", room: "stealth-garage", at: [20, 13.6] },
+    { id: "stealth-garage-1-5", room: "stealth-garage", at: [23, 3.6], own: "becky" },
+    { id: "stealth-garage-2-5", room: "stealth-garage", at: [23, 8.6], own: "danny" },
   ],
   warRoomSeats: {
     partyA: { room: "fishbowl", at: [11.6, 22.25] },
@@ -164,6 +166,8 @@ export const showPack: Pack = {
     laflamme: { skin: "#f0cdb4", hair: "#3a2a22", style: "quiff", shirt: "#2f5f9a", outfit: "vneck", under: "#eef1f8", pants: "#c9c0b0", acc: ["necklace", "watch"] },
     john: { skin: "#e8c9ad", hair: "#b4ab9c", style: "ponytail", shirt: "#9b958c", outfit: "shirt", pattern: "plaid", accent: "#6f6a64", pants: "#3a3f4d", acc: ["stubble", "badge"] },
     monica: { skin: "#efc6aa", hair: "#8a4f35", style: "long", shirt: "#1f6b4a", outfit: "vneck", under: "#efc6aa", bottom: "skirt", pants: "#b89a80", acc: [] },
+    danny: { skin: "#eec9a6", hair: "#1c1a1e", style: "part", shirt: "#a9c0cf", outfit: "shirt", pattern: "plaid", accent: "#27304a", under: "#eef1f8", pants: "#3a3f4d", frame: "#161824", acc: ["glasses"] },
+    becky: { skin: "#f3dcc8", hair: "#bd7747", style: "shoulder", shirt: "#1d1f2b", outfit: "ziphoodie", accent: "#d9763c", under: "#3a3f4d", pants: "#2b4a6a", frame: "#4a3426", acc: ["glasses", "headphones", "emblem"], acc_colours: { headphones: "#dfe4ee" } },
   },
   youLook: { skin: "#f0c4a0", hair: "#d98a5c", style: "part", shirt: "#f2a87c", acc: ["headset"] },
   fallbackLook: { skin: "#d9b08c", hair: "#5a5f6b", style: "part", shirt: "#8a8f9c", outfit: "tee", acc: [] },

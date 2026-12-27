@@ -183,7 +183,7 @@ test("a needs-you desk gets the speech bubble, the glow and the page's pink, a c
   assert.equal(main.calls.filter((call) => call.name === "stroke" && call.stroke === "#1c2030").length, 1);
   const cone = drawer.atlasOf(drawer.models()!.cone);
   assert.equal(main.calls.filter((call) => call.name === "drawImage" && call.args[0] === cone.canvas).length, cone.has.filter(Boolean).length);
-  assert.equal(main.calls.filter((call) => call.name === "stroke" && call.stroke === "#aab6d8").length, 12 * 3);
+  assert.equal(main.calls.filter((call) => call.name === "stroke" && call.stroke === "#aab6d8").length, 14 * 3);
   const glowOf = (colour: string) => made.find((canvas) => canvas.calls.some((call) => call.name === "addColorStop" && call.args[1] === colour.replace(/^#(..)(..)(..)$/i, (_, r: string, g: string, b: string) => `rgba(${parseInt(r, 16)},${parseInt(g, 16)},${parseInt(b, 16)},1)`)));
   const needsGlow = glowOf(pink);
   const workingGlow = glowOf(ringOf(showPack, "working", "night"));
@@ -279,9 +279,9 @@ test("a stage that cannot make a 2D canvas fails loudly where the stage can catc
 
 test("only an idle desk gets z's: an away, working, in-review, needs-you or coned-off desk gets none", () => {
   const zs = (states: Record<string, StateKind>) => paint(inStates(states)).main.calls.filter((call) => call.name === "stroke" && call.stroke === "#aab6d8").length;
-  assert.equal(zs({}), 15 * 3);
-  assert.equal(zs({ dinesh: "away", jared: "away" }), 13 * 3);
-  assert.equal(zs({ dinesh: "working", jared: "in_review", gwart: "needs_you", carla: "coned_off" }), 11 * 3);
+  assert.equal(zs({}), 17 * 3);
+  assert.equal(zs({ dinesh: "away", jared: "away" }), 15 * 3);
+  assert.equal(zs({ dinesh: "working", jared: "in_review", gwart: "needs_you", carla: "coned_off" }), 13 * 3);
 });
 
 test("figures and furniture are drawn crisp once a voxel is two device pixels or more, and smoothed below that, as the floor study does", () => {

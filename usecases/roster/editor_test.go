@@ -27,7 +27,7 @@ func TestSetModel_StoresTheTierForAnyPersonaWritesOneEventAndNullClearsIt(t *tes
 	require.NoError(t, err)
 
 	require.Equal(t, "", cleared.ModelTier)
-	entries, err := store.After(t.Context(), 15, 20)
+	entries, err := store.After(t.Context(), 17, 20)
 	require.NoError(t, err)
 	require.Len(t, entries, 5, "creation, deep, richard, erlich and the clearing: the repeat wrote nothing")
 	require.Equal(t, domain.PersonaModelSet{PersonaID: "celeste", From: domain.ModelTierDeep, At: entries[4].Event.OccurredAt()}, entries[4].Event)
@@ -50,7 +50,7 @@ func TestSetModel_ANamedModelTakesThePlaceOfTheTierAndNullClearsBoth(t *testing.
 	require.NoError(t, err)
 	require.Equal(t, "", cleared.ModelTier+cleared.ModelName)
 
-	entries, err := store.After(t.Context(), 15, 20)
+	entries, err := store.After(t.Context(), 17, 20)
 	require.NoError(t, err)
 	require.Len(t, entries, 5)
 	require.Equal(t, domain.PersonaModelSet{PersonaID: "celeste", From: domain.ModelTierDeep, Name: domain.RestoreModelName("claude-haiku-4-5"), At: entries[2].Event.OccurredAt()}, entries[2].Event)
@@ -79,7 +79,7 @@ func TestSetModel_RefusesANameOutsideTheClosedShapeAndATierWithAName(t *testing.
 		_, err := svc.SetModel(t.Context(), "celeste", nil, &good)
 		require.NoError(t, err, good)
 	}
-	entries, err := store.After(t.Context(), 15, 20)
+	entries, err := store.After(t.Context(), 17, 20)
 	require.NoError(t, err)
 	require.Len(t, entries, 6, "the creation and the five accepted names")
 }
@@ -96,7 +96,7 @@ func TestSetModel_RefusesAnUnknownTierAndAnUnknownPersona(t *testing.T) {
 
 	require.ErrorIs(t, unknown, domain.ErrNotFound)
 	require.ErrorIs(t, badID, domain.ErrInvalid)
-	entries, err := store.After(t.Context(), 15, 20)
+	entries, err := store.After(t.Context(), 17, 20)
 	require.NoError(t, err)
 	require.Len(t, entries, 1, "only the creation: nothing refused was written")
 }
@@ -113,7 +113,7 @@ func TestSetNotes_SwitchesNotesOffAndOnWithOneEventEach(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, on.NotesEnabled)
 
-	entries, err := store.After(t.Context(), 15, 20)
+	entries, err := store.After(t.Context(), 17, 20)
 	require.NoError(t, err)
 	require.Len(t, entries, 3, "creation, off, on")
 	require.IsType(t, domain.PersonaMemorySet{}, entries[1].Event)

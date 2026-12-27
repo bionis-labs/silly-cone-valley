@@ -87,7 +87,7 @@ func hostsOf(t *testing.T, store *memory.Store) []string {
 func TestAdd_WritesACreatedEventWithTheBrief(t *testing.T) {
 	_, store, _ := teamService(t)
 
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
@@ -114,7 +114,7 @@ func TestMakeHost_LeavesExactlyOneHostAndWritesTwoRoleEvents(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"celeste"}, hostsOf(t, store))
 	require.Equal(t, "qa", change.OldHost.Role)
-	entries, err := store.After(t.Context(), 16, 10)
+	entries, err := store.After(t.Context(), 18, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 2)
 	require.IsType(t, domain.PersonaRoleChanged{}, entries[0].Event)
@@ -247,7 +247,7 @@ func TestSetLook_StoresTheLookWritesOneEventAndTheViewCarriesIt(t *testing.T) {
 		}
 	}
 	require.Equal(t, []string{"headset", "freckles"}, celeste.Look.Parts().Accessories)
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 2, "the creation and the look")
 	require.IsType(t, domain.PersonaLookSet{}, entries[1].Event)
@@ -264,7 +264,7 @@ func TestSetLook_ANullLookClearsItAndSettingTheSameLookTwiceWritesOnce(t *testin
 
 	require.NoError(t, err)
 	require.True(t, cleared.Look.IsZero())
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 3, "creation, look, cleared")
 }
@@ -281,7 +281,7 @@ func TestSetLook_DressesAPackPersonaAndTheHostAndAnEmptyLookReturnsToTheShow(t *
 		require.NoError(t, err, id)
 		require.True(t, back.Look.IsZero(), id)
 	}
-	entries, err := store.After(t.Context(), 15, 10)
+	entries, err := store.After(t.Context(), 17, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 5, "creation and two looks and two clears")
 }
@@ -321,6 +321,8 @@ func TestMakeHost_TheOldHostTakesTheIncomingPersonasRoleByDefaultSoMakeHostOnThe
 
 func TestMakeHost_ARoleThatWouldBeLeftWithNobodyIsRefusedUnlessTheOldHostTakesIt(t *testing.T) {
 	svc, store, _ := teamService(t)
+	_, err := svc.SendHome(t.Context(), roster.SendHomeInput{PersonaID: "danny"})
+	require.NoError(t, err)
 
 	_, stranded := svc.MakeHost(t.Context(), roster.MakeHostInput{PersonaID: "gilfoyle", OldHostRole: "qa"})
 	same, takes := svc.MakeHost(t.Context(), roster.MakeHostInput{PersonaID: "gilfoyle", OldHostRole: "reviewer"})

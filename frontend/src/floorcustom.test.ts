@@ -14,40 +14,40 @@ const roster = team(readFileSync(new URL("../../domain/testdata/default_team.txt
 const celeste: Persona = { id: "celeste", name: "Celeste", role: "pm", custom: true };
 const sixteen = [...roster, celeste];
 
-test("a sixteenth persona the pack does not list sits at the spare desk, has the plain look and breaks nothing", () => {
+test("an eighteenth persona the pack does not list sits at the spare desk, has the plain look and breaks nothing", () => {
   const view = floorOf(inputOf({ roster: sixteen }));
   const desk = view.desks.find((candidate) => candidate.personaId === "celeste")!;
 
-  assert.equal(view.desks.length, 16);
+  assert.equal(view.desks.length, 18);
   assert.equal(desk.room, "stealth-garage");
   assert.deepEqual(desk.at, spareSeats[0].at);
   assert.equal(desk.state.kind, "idle");
   assert.equal(lookOfPersona(showPack, celeste), showPack.fallbackLook);
   assert.equal(desk.look, showPack.fallbackLook);
   const scene = sceneOf(showPack, view);
-  assert.equal(seatedOf(view).length, 16);
-  assert.equal(scene.objects.filter((object) => object.kind === "figure" && object.personaId).length, 16);
+  assert.equal(seatedOf(view).length, 18);
+  assert.equal(scene.objects.filter((object) => object.kind === "figure" && object.personaId).length, 18);
   assert.equal(scene.spare.length, 0, "the spare desk is taken");
   assert.equal(scene.objects.some((object) => object.kind === "figure" && object.personaId === "celeste"), true);
 });
 
-test("a seventeenth persona, which the engine refuses, still leaves the page working with no desk for them", () => {
+test("a nineteenth persona, which the engine refuses, still leaves the page working with no desk for them", () => {
   const view = floorOf(inputOf({ roster: [...sixteen, { id: "extra", name: "Extra", role: "qa" }] }));
   const extra = view.desks.find((candidate) => candidate.personaId === "extra")!;
 
-  assert.equal(view.desks.length, 17);
+  assert.equal(view.desks.length, 19);
   assert.equal(extra.at, null);
   assert.equal(extra.room, null);
-  assert.equal(sceneOf(showPack, view).objects.filter((object) => object.kind === "figure" && object.personaId).length, 16);
+  assert.equal(sceneOf(showPack, view).objects.filter((object) => object.kind === "figure" && object.personaId).length, 18);
 });
 
-test("after a swap the floor still shows one host and all sixteen", () => {
+test("after a swap the floor still shows one host and all eighteen", () => {
   const swapped = sixteen.map((persona) => (persona.id === "erlich" ? { ...persona, role: "pm" } : persona.id === "celeste" ? { ...persona, role: "host" } : persona));
   const view = floorOf(inputOf({ roster: swapped }));
 
   assert.equal(view.desks.filter((desk) => desk.role === "host").length, 1);
   assert.equal(view.desks.find((desk) => desk.role === "host")!.personaId, "celeste");
-  assert.equal(view.desks.length, 16);
+  assert.equal(view.desks.length, 18);
 });
 
 test("a custom persona's own look is the figure's look on the Map and in the Details, and every pack figure keeps the pack's look", () => {

@@ -475,8 +475,8 @@ export function tagLabel(desk: Desk, room: string): string {
 
 export function lifted(pack: Pack, at: [number, number]): boolean {
   const bullpen = pack.desks.filter((desk) => desk.room === "stealth-garage").map((desk) => desk.at);
-  const index = bullpen.findIndex((spot) => spotKey(spot) === spotKey(at));
-  return index >= 0 && (index & 1) === 1;
+  if (!bullpen.some((spot) => spotKey(spot) === spotKey(at))) return false;
+  return (bullpen.filter(([x, y]) => y === at[1] && x < at[0]).length & 1) === 1;
 }
 
 const highAt = (pack: Pack, at: [number, number]): boolean => spotKey(at) === spotKey(pack.warRoomSeats.host.at) || lifted(pack, at);

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-const MaxPersonas = 16
+const MaxPersonas = 18
 
 func IsPack(id PersonaID) bool {
 	return slices.ContainsFunc(Cast(), func(p Persona) bool { return p.id == id })
@@ -180,7 +180,7 @@ func Cast() []Persona {
 		{"dinesh", "Dinesh", RoleBuilder},
 		{"bighead", "Big Head", RoleBuilder},
 		{"carla", "Carla", RoleBuilder},
-		{"gabe", "Gabe", RoleBuilder},
+		{"gabe", "Gabe", RoleQA},
 		{"gwart", "Gwart", RoleBuilder},
 		{"gilfoyle", "Gilfoyle", RoleReviewer},
 		{"jianyang", "Jian-Yang", RoleQA},
@@ -189,6 +189,8 @@ func Cast() []Persona {
 		{"laflamme", "LaFlamme", RoleLegal},
 		{"john", "John", RoleDevops},
 		{"monica", "Monica", RoleUX},
+		{"danny", "Danny", RoleReviewer},
+		{"becky", "Becky", RoleUX},
 	}
 	team := make([]Persona, 0, len(members))
 	for _, m := range members {

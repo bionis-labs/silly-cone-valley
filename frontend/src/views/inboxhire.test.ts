@@ -150,13 +150,13 @@ test("a double click sends one hire and the button says it is working", async ()
 });
 
 test("when the office is full the need says so and offers nobody to hire", () => {
-  const people = Array.from({ length: 16 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
+  const people = Array.from({ length: 18 }, (_, index) => ({ id: `p${index}`, name: `P${index}`, role: index === 0 ? "host" : "qa" }));
   const { root, stop } = open({ people });
 
   assert.equal(needs(root).length, 2);
   for (const card of needs(root)) {
     assert.equal(card.find("button").filter((button) => button.className !== "snooze-button" && button.getAttribute("role") !== "menuitem").length, 0);
-    assert.ok(card.textContent.includes("The office is full: all 16 desks are taken."));
+    assert.ok(card.textContent.includes("The office is full: all 18 desks are taken."));
   }
   stop();
 });

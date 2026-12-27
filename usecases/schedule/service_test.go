@@ -652,17 +652,18 @@ func TestPass_AStoppedRunIsNotResumedWhileClaudeIsUnusableAndIsOnceItPasses(t *t
 func TestPass_AStartedTaskKeepsItsPersonaBusyForTheNextDecision(t *testing.T) {
 	r := newRig(t)
 	r.starter.store = r.store.Store
+	r.runs.set(func(f *fakeRuns) { f.live = run.LiveView{Limit: 3} })
 	for range 6 {
 		r.goalTask("t")
 	}
 	r.svc.Start()
-	r.awaitStarted(4)
+	r.awaitStarted(3)
 	r.idle()
 
 	r.svc.Kick()
 	r.idle()
 
-	require.Len(t, r.started(), 5, "four slots filled by the first pass, the fifth builder takes the next one only when a slot is free")
+	require.Len(t, r.started(), 4, "three slots filled by the first pass, the fourth builder takes the next one only when a slot is free")
 }
 
 func TestSnapshot_APersonaWithALiveRunOrAnActiveTaskIsBusy(t *testing.T) {

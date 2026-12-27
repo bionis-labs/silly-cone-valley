@@ -232,7 +232,7 @@ function lastFrame(finder: Finder, from: Target, to: Target, dt: number): { last
   return { last, arrived: figureOf(state) };
 }
 
-test("arriving at a standing spot (the soft-serve machine, the fridge, both ping-pong ends, the four Always Blue spots) from all 16 desks, the heading on the last walking frame is within one frame's turn of the spot's facing; before, it was a quarter or more off", () => {
+test("arriving at a standing spot (the soft-serve machine, the fridge, both ping-pong ends, the four Always Blue spots) from every desk, the heading on the last walking frame is within one frame's turn of the spot's facing; before, it was a quarter or more off", () => {
   const { finder, standing } = arrivals();
   assert.equal(standing.length, 8);
   let checked = 0;
@@ -247,10 +247,10 @@ test("arriving at a standing spot (the soft-serve machine, the fridge, both ping
       assert.equal(arrived.heading, quarterHeading(spot.facing));
       checked++;
     }
-  assert.equal(checked, 128);
+  assert.equal(checked, 144);
 });
 
-test("arriving at a seat (war room chairs, couches, stools, nap pods) from all 16 desks still ends exactly on the seat's quarter, and the frame before is within the stretch of the step", () => {
+test("arriving at a seat (war room chairs, couches, stools, nap pods) from every desk still ends exactly on the seat's quarter, and the frame before is within the stretch of the step", () => {
   const { finder, seats } = arrivals();
   let checked = 0;
   for (const to of seats)

@@ -18,7 +18,7 @@ const digest = (lines: string[]): string => createHash("sha256").update(lines.jo
 const themes = ["night", "day"] as const;
 const tinted = presets.map((preset) => ({ preset, tint: tintOf(preset.primary, preset.accent), art: tintArt(showPack.art, tintOf(preset.primary, preset.accent)) }));
 
-const today = { office: { night: "30b7086b4f342a46", day: "4a005e9df828c603" }, closeup: { night: "ebee426aeb77105d", day: "8d4021c433909b7c" }, figures: "bb2e579f1d4e9334" };
+const today = { office: { night: "49b395c7497ad2a9", day: "70985acf871161c9" }, closeup: { night: "ebee426aeb77105d", day: "8d4021c433909b7c" }, figures: "993720d6ad7d8d1d" };
 
 test("the Blue preset draws today's office call for call, with no tint and with the Blue tint", () => {
   for (const theme of themes) {
@@ -30,11 +30,11 @@ test("the Blue preset draws today's office call for call, with no tint and with 
 });
 
 const tintedGolden: Record<string, { office: Record<"night" | "day", string>; closeup: Record<"night" | "day", string> }> = {
-  violet: { office: { night: "f2de522405c59767", day: "2af029ef316a563f" }, closeup: { night: "5d441d5b35a6636e", day: "d9aff472ccdbb39d" } },
-  purple: { office: { night: "9741b3b81b49ffb4", day: "8605f2f597bcc94d" }, closeup: { night: "0bb42a567bf9c38f", day: "46acdd304a25bc43" } },
-  black: { office: { night: "17fdb4480075d006", day: "e001867b85b74043" }, closeup: { night: "d4de39020a78d796", day: "3fa70e387c7a2132" } },
-  graphite: { office: { night: "f7a8c04e6909ea0d", day: "dbb354f80f88ebf6" }, closeup: { night: "414a10ce3f8e87b7", day: "19aea6ae8e8939c6" } },
-  laguna: { office: { night: "3138804a73f8452e", day: "02fdff78640cd110" }, closeup: { night: "a8abed0796a55225", day: "9d1a2f15556a3a75" } },
+  violet: { office: { night: "e047ab93a5e2e53b", day: "e2b5ac4241b31e4f" }, closeup: { night: "5d441d5b35a6636e", day: "d9aff472ccdbb39d" } },
+  purple: { office: { night: "9976aa68566f505b", day: "238f136a79fc1d52" }, closeup: { night: "0bb42a567bf9c38f", day: "46acdd304a25bc43" } },
+  black: { office: { night: "941b245bba617c4f", day: "894a2619e22cd1a4" }, closeup: { night: "d4de39020a78d796", day: "3fa70e387c7a2132" } },
+  graphite: { office: { night: "e30e428458e4e8a8", day: "f62c14b30ba3d3d9" }, closeup: { night: "414a10ce3f8e87b7", day: "19aea6ae8e8939c6" } },
+  laguna: { office: { night: "44fe04a3c64b6235", day: "7393154159d2260b" }, closeup: { night: "a8abed0796a55225", day: "9d1a2f15556a3a75" } },
 };
 
 test("every other preset draws its own office and close-up, pinned call for call, night and day", () => {

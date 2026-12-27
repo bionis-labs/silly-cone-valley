@@ -218,11 +218,11 @@ func TestRoute_HandsToTheRankedColleagueNotTheFirst(t *testing.T) {
 			w.personas.idle["gwart"] = noon
 		}, "bighead"},
 		{"the one idle longest comes next", func(w *world) {
-			for _, id := range []domain.PersonaID{"bighead", "carla", "dinesh", "gabe", "gwart"} {
+			for _, id := range []domain.PersonaID{"bighead", "carla", "dinesh", "gwart"} {
 				w.personas.idle[id] = noon.Add(time.Hour)
 			}
-			w.personas.idle["gabe"] = noon.Add(-time.Hour)
-		}, "gabe"},
+			w.personas.idle["dinesh"] = noon.Add(-time.Hour)
+		}, "dinesh"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

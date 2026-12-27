@@ -60,12 +60,12 @@ test("a desk's phase is fixed by the desk, whoever sits at it, and desks do not 
   assert.equal(phaseOf(showPack, null), phases[0]);
 });
 
-test("the default team keeps the phases it had when the host was an entry of the seats", () => {
+test("the first fifteen seats keep the phases they had when the host was an entry of the seats", () => {
   const was = (index: number) => {
     const x = Math.sin(index * 127.1 + 3 * 311.7) * 43758.5453;
     return Math.floor((x - Math.floor(x)) * 6.28);
   };
-  Object.values(everySeat).forEach((seat, index) => assert.equal(phaseOf(showPack, seat), was(index), String(index)));
+  Object.values(everySeat).slice(0, 15).forEach((seat, index) => assert.equal(phaseOf(showPack, seat), was(index), String(index)));
 });
 
 test("the loop is wanted only while Motion is on, a desk animates or a figure walks, and the page is visible", () => {

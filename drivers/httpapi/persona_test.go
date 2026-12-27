@@ -117,8 +117,8 @@ func TestPersonaAdd_AddsACustomPersonaAndKeepsTheBriefOutOfTheRoster(t *testing.
 	resp := h.do(t, http.MethodGet, "/api/v1/snapshot/roster", "", nil)
 	raw := decode[map[string]any](t, resp)
 	personas := raw["personas"].([]any)
-	require.Len(t, personas, 16)
-	last := personas[15].(map[string]any)
+	require.Len(t, personas, 18)
+	last := personas[17].(map[string]any)
 	require.Equal(t, "celeste", last["id"])
 	require.Equal(t, true, last["custom"])
 	require.NotContains(t, last, "brief")
@@ -138,7 +138,7 @@ func TestPersonaAdd_Refusals(t *testing.T) {
 	code, message, _ = h.refusal(t, "persona.add", `{"id":"other","name":"Other","role":"pm"}`, http.StatusConflict)
 	require.Equal(t, "conflict", code)
 	require.Equal(t, "The office has no free desk.", message)
-	require.Len(t, h.snapshot(t).Personas, 16)
+	require.Len(t, h.snapshot(t).Personas, 18)
 }
 
 func TestPersonaAdd_RefusesBadInput(t *testing.T) {
@@ -168,7 +168,7 @@ func TestPersonaAdd_RefusesBadInput(t *testing.T) {
 	code, message, _ := h.refusal(t, "persona.add", `{"id":"c","name":"C","role":"host"}`, http.StatusBadRequest)
 	require.Equal(t, "invalid", code)
 	require.Contains(t, message, "Make host")
-	require.Len(t, h.snapshot(t).Personas, 15)
+	require.Len(t, h.snapshot(t).Personas, 17)
 }
 
 func TestPersonaAdd_AcceptsTheBriefLimitExactly(t *testing.T) {
@@ -335,7 +335,7 @@ func TestPersonaDismiss_WaitsForALiveRunAndTheOwnerCanCancelIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.True(t, decode[commandResult[pendingShape]](t, resp).Result.GoingHome)
 	require.True(t, h.pendingOf(t, "dinesh").GoingHome)
-	require.Len(t, h.roster(t).Personas, 15)
+	require.Len(t, h.roster(t).Personas, 17)
 
 	cancel := h.send(t, "persona.cancel_pending", `{"persona_id":"dinesh"}`)
 
@@ -427,7 +427,7 @@ func TestPersonaCommands_NeedTheSameGuardsAsEveryCommand(t *testing.T) {
 	resp := h.do(t, http.MethodPost, "/api/v1/commands", `{"type":"persona.add","payload":{"id":"c","name":"C","role":"pm"}}`, map[string]string{"Origin": "http://evil.example", "X-SCV-Client": "1", "Idempotency-Key": "k"})
 
 	require.Equal(t, http.StatusForbidden, resp.StatusCode)
-	require.Len(t, h.snapshot(t).Personas, 15)
+	require.Len(t, h.snapshot(t).Personas, 17)
 }
 
 func TestPersonaAdd_RefusesTheReservedIds(t *testing.T) {
@@ -440,7 +440,7 @@ func TestPersonaAdd_RefusesTheReservedIds(t *testing.T) {
 		require.Equal(t, "conflict", code, id)
 		require.Equal(t, "That id is reserved.", message, id)
 	}
-	require.Len(t, h.snapshot(t).Personas, 15)
+	require.Len(t, h.snapshot(t).Personas, 17)
 }
 
 func TestPersonaMakeHost_AMessageSentWhileTheSwapHoldsTheHostsSlotIsQueuedAndTheSwapWaitsForItNotStartedOnTheOldRole(t *testing.T) {

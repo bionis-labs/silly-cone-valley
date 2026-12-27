@@ -48,6 +48,7 @@ func TestConsultsWalk_AUXConsultWaitsForAHireThenSendsTheWorkBackOnceAndApproves
 	w := newTaskWorldOn(t, true, "SCV_FAKE_CLAUDE=consults")
 	a := serveAPI(t, w)
 	a.ok("persona.dismiss", `{"persona_id":"monica"}`)
+	a.ok("persona.dismiss", `{"persona_id":"becky"}`)
 
 	submitted := a.submit(w)
 	a.awaitGoal(submitted.ID, "proposed")

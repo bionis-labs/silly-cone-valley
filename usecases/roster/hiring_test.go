@@ -127,7 +127,7 @@ func TestHire_RefusesWhoIsOnTheFloorWhoIsUnknownAndAFullOffice(t *testing.T) {
 	var refused *roster.RefusedError
 	require.ErrorAs(t, onFloor, &refused)
 
-	for _, id := range []string{"richard", "jared", "dinesh", "bighead", "carla", "gabe", "gwart", "gilfoyle", "jianyang", "laurie", "russ", "laflamme", "john", "monica"} {
+	for _, id := range []string{"richard", "jared", "dinesh", "bighead", "carla", "gabe", "gwart", "gilfoyle", "jianyang", "laurie", "russ", "laflamme", "john", "monica", "danny", "becky"} {
 		_, err := svc.Hire(t.Context(), roster.HireInput{PersonaID: id})
 		require.NoError(t, err, id)
 	}
@@ -299,7 +299,7 @@ func TestHireList_NamesTheCastNotYetHiredThenTheTombstonesInTheShowsOrder(t *tes
 			require.False(t, h.Dismissed, h.ID)
 		}
 	}
-	require.Equal(t, []string{"richard", "jared", "bighead", "carla", "gabe", "gwart", "jianyang", "laurie", "russ", "laflamme", "john", "dinesh", "monica"}, names)
+	require.Equal(t, []string{"richard", "jared", "bighead", "carla", "gabe", "gwart", "jianyang", "laurie", "russ", "laflamme", "john", "danny", "becky", "dinesh", "monica"}, names)
 	require.Equal(t, []string{"erlich", "gilfoyle"}, idsOf(personasOf(list)))
 }
 

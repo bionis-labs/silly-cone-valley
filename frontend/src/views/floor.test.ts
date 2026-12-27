@@ -34,9 +34,9 @@ test("the List has every persona once, grouped, in a table with a caption and co
   assert.equal(host.find("h1")[0].textContent, "Floor");
   assert.equal(table.find("caption").length, 1);
   assert.deepEqual(table.find("th").filter((th) => th.getAttribute("scope") === "col").map((th) => th.textContent), ["Name", "Role", "Room", "State", "Details"]);
-  assert.equal(rows(host).length, 15);
-  assert.equal(table.find("th").filter((th) => th.getAttribute("scope") === "row").length, 15);
-  assert.equal(summary(host).textContent, "15 personas: 15 idle");
+  assert.equal(rows(host).length, 17);
+  assert.equal(table.find("th").filter((th) => th.getAttribute("scope") === "row").length, 17);
+  assert.equal(summary(host).textContent, "17 personas: 17 idle");
   assert.equal(link(host, "#/team/gwart")?.textContent, "Gwart");
 });
 
@@ -53,7 +53,7 @@ test("a persona's name and a model-written task title with markup stay text and 
   const title = "<b>bold</b> & <script>alert(2)</script>";
   const { host } = open(personas, [run("r1", "carla")], [task("t1", { title, persona_id: "carla", run_id: "r1", state: "active" })]);
 
-  assert.equal(host.find("img").length, 15);
+  assert.equal(host.find("img").length, 17);
   assert.ok(host.find("img").every((image) => image.getAttribute("alt") === "" && [...image.attributes.keys()].every((name) => name === "alt" || name === "src")));
   assert.equal(host.find("b").length, 0);
   assert.equal(host.find("script").length, 0);
@@ -71,7 +71,7 @@ test("the waiting link shows the whole Inbox count and follows the store, and ne
 
   assert.equal(store.waitingCount, 4);
   assert.equal(waitingLink(host).textContent, "4 things are waiting for you.");
-  assert.equal(summary(host).textContent, "15 personas: 2 need you, 13 idle");
+  assert.equal(summary(host).textContent, "17 personas: 2 need you, 15 idle");
   assert.deepEqual(rows(host).slice(0, 2).map((row) => row.find("a")[0].getAttribute("href")), ["#/team/erlich", "#/team/dinesh"]);
   assert.equal(host.find("tbody")[0].getAttribute("data-state"), "needs_you");
 });
@@ -102,7 +102,7 @@ test("a persona the pack does not seat is still in the List, with a room that sa
   const third = rows(host).find((row) => row.find("a")[0].getAttribute("href") === "#/team/new-3")!;
 
   assert.ok(third.textNodes().includes("No desk"));
-  assert.equal(rows(host).length, 18);
+  assert.equal(rows(host).length, 20);
 });
 
 test("the page writes no markup: no innerHTML, outerHTML or style attribute anywhere in its code", () => {
@@ -183,7 +183,7 @@ test("before the first load the page says it is loading and shows no table and n
   assert.equal(waiting().hidden, true);
 
   reload(store, [], []);
-  assert.equal(summary(host).textContent, "15 personas: 15 idle");
+  assert.equal(summary(host).textContent, "17 personas: 17 idle");
   assert.equal(box().hidden, false);
   assert.equal(waiting().hidden, false);
   assert.equal(waitingLink(host).textContent, "Nothing is waiting for you.");
@@ -289,7 +289,7 @@ test("each row has one small bust beside the name, hidden from assistive technol
   const { host } = open(roster);
   restore();
 
-  assert.equal(host.find("img").length, 15);
+  assert.equal(host.find("img").length, 17);
   for (const row of rows(host)) {
     const plate = plateOf(row);
     assert.equal(plate.className, "bust sm");
@@ -332,17 +332,17 @@ test("a bust survives a rebuild of the table and a hostile name does not reach t
   restore();
 
   const images = host.find("img");
-  assert.equal(images.length, 15);
+  assert.equal(images.length, 17);
   for (const image of images) for (const value of image.attributes.values()) assert.doesNotMatch(value, /onerror|"|</);
 });
 
 const celeste: Persona = { id: "celeste", name: "Celeste", role: "pm", custom: true };
 
-test("a sixteenth persona is a row of the List with their role and the spare desk's room, and nothing throws", () => {
+test("an eighteenth persona is a row of the List with their role and the spare desk's room, and nothing throws", () => {
   const { host } = open([...roster, celeste]);
 
-  assert.equal(rows(host).length, 16);
-  assert.equal(summary(host).textContent, "16 personas: 16 idle");
+  assert.equal(rows(host).length, 18);
+  assert.equal(summary(host).textContent, "18 personas: 18 idle");
   const row = rows(host).find((candidate) => candidate.find("a")[0].getAttribute("href") === "#/team/celeste")!;
   assert.ok(row.textNodes().includes("pm"));
   assert.ok(row.textNodes().includes("Stealth garage"));
