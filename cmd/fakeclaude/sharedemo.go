@@ -12,6 +12,18 @@ import (
 	"strings"
 )
 
+const planPDF = `%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
+4 0 obj<</Length 44>>stream
+BT /F1 24 Tf 40 100 Td (Latency plan) Tj ET 
+endstream endobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
+trailer<</Root 1 0 R>>
+%%EOF
+`
+
 func chartPNG() []byte {
 	picture := image.NewRGBA(image.Rect(0, 0, 480, 240))
 	for y := 0; y < 240; y++ {
@@ -50,6 +62,8 @@ func (f *fake) shareDemoTurn() {
 		{"latency.csv", []byte(rows.String())},
 		{"report.html", []byte(report)},
 		{"notes.md", []byte("# Notes\n\nThe fast path is **twice** as quick.\n\n| path | median | p95 |\n|:--|--:|--:|\n| fast | 41 ms | 93 ms |\n| slow | 88 ms | 190 ms |\n")},
+		{"wide.png", chartPNG()},
+		{"plan.pdf", []byte(planPDF)},
 		{"trace.bin", bytes.Repeat([]byte{0, 1, 2, 3}, 2048)},
 	}
 	paths := make([]string, 0, len(files))
