@@ -26,7 +26,7 @@ export function phoneFiles(share: Share): HTMLElement[] {
     h("span", { class: "share-pill-text" }, h("span", { class: "share-pill-title" }, bdi(file.name)), h("span", { class: "share-pill-meta" }, `${viewWord(file)}, ${sizeText(file.size)}`)),
   ];
   const pictures = files.filter(isPicture).map((file) => opens(file, h("button", { type: "button", class: "share-picture", "aria-label": `Open ${file.name} full size` }, h("img", { src: file.url, alt: "", loading: "lazy" }))));
-  const rows = files.filter((file) => !isPicture(file)).map((file) => (phoneShows(file) ? opens(file, h("button", { type: "button", class: "share-pill" }, ...face(file))) : h("a", { class: "link-button share-pill", href: urlWith(file.url, "download=1"), download: file.name }, ...face(file))));
+  const rows = files.filter((file) => !isPicture(file)).map((file) => (phoneShows(file) ? opens(file, h("button", { type: "button", class: "share-pill" }, ...face(file))) : h("a", { class: "link-button quiet share-pill", href: urlWith(file.url, "download=1"), download: file.name }, ...face(file))));
   return [
     ...(pictures.length === 0 ? [] : [h("div", { class: "share-pictures", "data-one": pictures.length === 1 }, ...pictures)]),
     ...(rows.length === 0 ? [] : [h("div", { class: "share-rows" }, ...rows)]),

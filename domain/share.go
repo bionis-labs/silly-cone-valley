@@ -214,7 +214,7 @@ func shareKindOf(name string, content ShareContent) (ShareKind, string, bool) {
 	if looksLikeSVG(content.Head) {
 		return ShareKindSVG, "image/svg+xml", false
 	}
-	if !content.Plain {
+	if !content.Plain || bytes.HasPrefix(content.Head, []byte("%PDF-")) {
 		return ShareKindFile, "application/octet-stream", false
 	}
 	ext := strings.ToLower(path.Ext(name))

@@ -61,6 +61,7 @@ func TestParseShareFile_TellsAFileByItsContent(t *testing.T) {
 		{"a control character makes it a file", "a.txt", []byte("a\x00b"), domain.ShareKindFile, "application/octet-stream", false},
 		{"invalid utf-8 is a file", "a.txt", []byte{0xff, 0xfe, 'a'}, domain.ShareKindFile, "application/octet-stream", false},
 		{"a pdf is a file", "a.pdf", []byte("%PDF-1.7\n\x00\x01"), domain.ShareKindFile, "application/octet-stream", false},
+		{"a pdf of plain characters is a file", "a.pdf", []byte("%PDF-1.4\n%%EOF\n"), domain.ShareKindFile, "application/octet-stream", false},
 		{"html by extension but binary is a file", "a.html", []byte{0, 1, 2}, domain.ShareKindFile, "application/octet-stream", false},
 	}
 	for _, c := range cases {

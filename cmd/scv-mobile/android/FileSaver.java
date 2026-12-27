@@ -91,7 +91,7 @@ final class FileSaver {
         Uri file = saved;
         activity.runOnUiThread(() -> {
             say(activity, "Saved " + name + " to Downloads.");
-            if (!shownByThePage(type)) {
+            if (opensElsewhere(type)) {
                 open(activity, file, type);
             }
         });
@@ -124,8 +124,8 @@ final class FileSaver {
         }
     }
 
-    private static boolean shownByThePage(String type) {
-        return type.startsWith("image/") || type.startsWith("text/");
+    private static boolean opensElsewhere(String type) {
+        return !type.equals(UNKNOWN_TYPE) && !type.startsWith("image/") && !type.startsWith("text/");
     }
 
     private static void open(Activity activity, Uri file, String type) {

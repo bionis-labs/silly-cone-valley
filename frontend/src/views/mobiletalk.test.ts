@@ -201,7 +201,7 @@ test("on the phone a PDF and a file with no view are handed to the phone, lookin
   const { node, screen } = await open([mixedItem()]);
   const links = cardOf(node).find("a");
   assert.deepEqual(links.map((link) => link.getAttribute("href")), ["/shared/s1/5/plan.pdf?download=1", "/shared/s1/6/dump.bin?download=1"]);
-  assert.ok(links.every((link) => link.className === "link-button share-pill"));
+  assert.ok(links.every((link) => link.className === "link-button quiet share-pill"));
   screen.stop();
 });
 
