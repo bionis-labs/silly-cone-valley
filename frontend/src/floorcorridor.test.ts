@@ -113,6 +113,18 @@ test("with the west walk and the aisle beside it closed the same walks do go thr
   assert.ok(sampled(path).some((point) => inRect(PITCH_DECK, point) || inRect(OWNER_OFFICE, point)));
 });
 
+test("the aisle between the last desk column and the booths is walked straight from the windows to the south walk", () => {
+  const lastColumn = Math.max(...showPack.desks.filter((desk) => desk.room === "stealth-garage").map((desk) => desk.at[0])) + 2;
+  const booths = roomRect("goethe").x;
+  const x = (lastColumn + booths) / 2;
+  const [from, to]: [Point, Point] = [[x, 1.2], [x, 18.4]];
+  const path = pathFinder(officeOf(showPack)).pathOf(from, to);
+  assert.ok(path);
+  assert.ok(sampled(path).every((point) => point[0] > lastColumn && point[0] < booths), "the walk leaves the aisle");
+  const furnished = newPathFinder(withProp(officeOf(showPack), blockAt("plant", 27.4, 11.9, 0.44))).pathOf(from, to);
+  assert.ok(furnished === null || lengthOf(furnished) > lengthOf(path) * 2, "a plant in the aisle no longer closes it");
+});
+
 const figureOf = (state: WalkState): Figure => state.figures.get("p")!;
 
 test("a war room party walks from a desk on the west side of the bullpen to the Fishbowl along the west walk or the aisle beside it and the south walk, never through an office", () => {

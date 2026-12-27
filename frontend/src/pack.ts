@@ -254,8 +254,6 @@ export const showPack: Pack = {
       { model: "plant", at: [8.1, 10.5] },
       { model: "desk", at: [5.4, 2.7] },
       { model: "chair", at: [5.4, 1.65] },
-      { model: "plant", at: [27.4, 11.9] },
-      { model: "lamp", at: [27.4, 5.5] },
       { model: "plant", at: [13, 16.7] },
       { model: "plant", at: [19.4, 16.7] },
       { model: "plant", at: [25.8, 16.7] },

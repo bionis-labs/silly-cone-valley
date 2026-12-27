@@ -354,7 +354,7 @@ test("at every turn every prop stands where the projection puts it, drawn with t
 });
 
 test("the lamps, the owner's lamp at night, the pendant lamps and the neon sign each cast their glow, in the colours of the theme", () => {
-  const expected: Record<Theme, number[]> = { night: [4, 3, 1], day: [3, 3, 1] };
+  const expected: Record<Theme, number[]> = { night: [3, 3, 1], day: [2, 3, 1] };
   for (const [theme, colours] of [["night", ["#ffb347", "#ffd98a", "#ff5a82"]], ["day", ["#ffe0a8", "#fff0c8", "#ff8aa4"]]] as [Theme, string[]][]) {
     const { main, made } = paintAt(calm(), 0, theme);
     const glowOf = (colour: string) => made.find((canvas) => canvas.calls.some((call) => call.name === "addColorStop" && call.args[1] === colour.replace(/^#(..)(..)(..)$/i, (_, r: string, g: string, b: string) => `rgba(${parseInt(r, 16)},${parseInt(g, 16)},${parseInt(b, 16)},1)`)));
