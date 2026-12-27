@@ -143,7 +143,7 @@ test("an idle person waits their random wait, walks to the spot, stays 30, and w
   assert.deepEqual(at(h, "dinesh"), home);
   h.elapse(1);
   assert.equal(line(h.host), "Walking to the Soft-serve machine");
-  until(h, () => line(h.host) === "Taking a break at the Soft-serve machine", 10);
+  until(h, () => line(h.host) === "Taking a break at the Soft-serve machine", 20);
   assert.notDeepEqual(at(h, "dinesh"), home);
   const parked = at(h, "dinesh");
   h.elapse(STAY_MIN - 1);
@@ -151,7 +151,7 @@ test("an idle person waits their random wait, walks to the spot, stays 30, and w
   assert.equal(line(h.host), "Taking a break at the Soft-serve machine");
   h.elapse(2);
   assert.equal(line(h.host), "Walking to their desk");
-  until(h, () => line(h.host) === null, 10);
+  until(h, () => line(h.host) === null, 20);
   assert.deepEqual(at(h, "dinesh"), home);
 });
 
@@ -216,7 +216,7 @@ test("the moment their state is anything but idle they head back to the desk, an
     onBreak(h);
     h.set(change);
     assert.match(line(h.host) ?? "", change.rooms === undefined ? /^Walking to their desk$/ : /^Walking to the Fishbowl$/);
-    h.elapse(12);
+    h.elapse(20);
     const direct = open({ ...change });
     assert.deepEqual(at(h, "dinesh"), at(direct, "dinesh"), "they end where a person in that state sits");
     assert.equal(h.t.spoken.length, 0);

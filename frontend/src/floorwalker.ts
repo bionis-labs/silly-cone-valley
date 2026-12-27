@@ -1,9 +1,8 @@
 import { facingOf, headingOf, type Facing, type PathFinder, type Waypoint } from "./floorpath.ts";
 import type { Pose } from "./voxel.js";
 
-export const WALK_SPEED = 2.4;
-export const WALK_LIMIT = 10;
-export const STRIDE = 0.5;
+export const WALK_SPEED = 3;
+export const STRIDE = 0.6;
 export const MAX_FRAME = 0.1;
 export const HIDDEN_SNAP = 1;
 const TURN_SECONDS = 0.15;
@@ -14,7 +13,7 @@ const FULL_TURN = 2 * Math.PI;
 const SAME = 1e-9;
 
 export type Target = { place: Waypoint; facing: Facing; seated: boolean; lounge?: boolean };
-export type Route = { points: readonly Waypoint[]; index: number; speed: number; length: number; out: boolean; into: boolean; outSeat?: Waypoint; inSeat?: Waypoint };
+export type Route = { points: readonly Waypoint[]; index: number; length: number; out: boolean; into: boolean; outSeat?: Waypoint; inSeat?: Waypoint };
 export type Figure = { pos: Waypoint; facing: Facing; heading: number; stride: number; goal: Target; home: Waypoint; walk: Route | null };
 export type WalkState = { figures: ReadonlyMap<string, Figure>; unreachable: readonly string[] };
 export type Finder = Pick<PathFinder, "pathOf" | "approachesOf" | "lengthOf">;
@@ -98,9 +97,8 @@ function planned(figure: Figure, target: Target, finder: Finder): Figure | null 
     }
   if (best === null) return null;
   if (best.points.length < 2) return placed(target);
-  const speed = Math.max(WALK_SPEED, best.length / WALK_LIMIT);
   const outSeat = sitting ? (figure.goal.lounge ? figure.goal.place : undefined) : stepping ? walk.outSeat : settling ? walk.inSeat : undefined;
-  const route: Route = { points: best.points, index: 0, speed, length: best.length, out: sitting || stepping || settling, into: target.seated, outSeat, inSeat: target.lounge ? target.place : undefined };
+  const route: Route = { points: best.points, index: 0, length: best.length, out: sitting || stepping || settling, into: target.seated, outSeat, inSeat: target.lounge ? target.place : undefined };
   return { ...figure, goal: target, facing: facingOf(best.points[0], best.points[1]), walk: route };
 }
 
@@ -108,9 +106,8 @@ function step(figure: Figure, seconds: number): Figure {
   const walk = figure.walk!;
   let { pos, facing, heading, stride } = figure;
   let { index } = walk;
-  let left = walk.speed * seconds;
-  const legs = STRIDE * (walk.speed / WALK_SPEED);
-  const reach = TURN_SECONDS * walk.speed;
+  let left = WALK_SPEED * seconds;
+  const reach = TURN_SECONDS * WALK_SPEED;
   const aim = quarterHeading(figure.goal.facing);
   while (left > 0 && index + 1 < walk.points.length) {
     const end = walk.points[index + 1];
@@ -123,7 +120,7 @@ function step(figure: Figure, seconds: number): Figure {
     if (away > 0) {
       const settling = last && !approaching;
       const target = settling ? aim : headingOf(pos, end);
-      const limit = (TURN_RATE * run) / walk.speed;
+      const limit = (TURN_RATE * run) / WALK_SPEED;
       heading = turnToward(heading, target, settling ? Math.max(limit, Math.abs(arcBetween(heading, target)) * (run / away)) : limit);
     }
     if (run >= away) {
@@ -134,7 +131,7 @@ function step(figure: Figure, seconds: number): Figure {
       pos = [pos[0] + (end[0] - pos[0]) * k, pos[1] + (end[1] - pos[1]) * k];
     }
     left -= run;
-    stride += run / legs;
+    stride += run / STRIDE;
   }
   if (index + 1 >= walk.points.length) return placed(figure.goal);
   return { ...figure, pos, facing, heading, stride, walk: { ...walk, index } };

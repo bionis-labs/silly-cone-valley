@@ -6,7 +6,7 @@ import type { Persona } from "./api.ts";
 import { floorOf, type FloorView } from "./floormodel.ts";
 import { officeOf } from "./flooroffice.ts";
 import { clear, facingOf, pathFinder, type Path, type Waypoint } from "./floorpath.ts";
-import { advance, emptyWalk, HIDDEN_SNAP, isWalking, MAX_FRAME, poseOf, seatTarget, settle, STRIDE, WALK_LIMIT, WALK_SPEED, walkingOf, type Figure, type Finder, type Target, type WalkState } from "./floorwalker.ts";
+import { advance, emptyWalk, HIDDEN_SNAP, isWalking, MAX_FRAME, poseOf, seatTarget, settle, STRIDE, WALK_SPEED, walkingOf, type Figure, type Finder, type Target, type WalkState } from "./floorwalker.ts";
 import { gridOf, turned } from "./floorwalk.ts";
 import { showPack } from "./pack.ts";
 import { everySeat, hostSeat, inputOf, room, spareSeats, team } from "./testing/floorkit.ts";
@@ -59,30 +59,20 @@ test("a persona seen for the first time sits at their place with no walk", () =>
   assert.equal(walkingOf(state).size, 0);
 });
 
-test("a figure covers speed times dt in every frame (a leg change every STRIDE tiles at the base pace, scaled with the speed), and a walk of any length ends within the cap", () => {
-  for (const [from, to] of [["bighead", "richard"], ["dinesh", "jared"], ["erlich", "laflamme"], ["gilfoyle", "gwart"], ["richard", "russ"]]) {
-    const { first, targets } = walkFrom(from, to);
-    const walk = figureOf(first).walk!;
-    const length = lengthOf(walk.points);
-    assert.equal(walk.speed, Math.max(WALK_SPEED, length / WALK_LIMIT), `${from} to ${to}`);
-    const { frames, seconds } = run(first, targets);
-    const strides = [figureOf(first).stride, ...frames.map((frame) => figureOf(frame).stride)];
-    for (let k = 1; k < frames.length; k++) if (figureOf(frames[k]).walk !== null) assert.ok(Math.abs(strides[k + 1] - strides[k] - (walk.speed * FRAME) / (STRIDE * (walk.speed / WALK_SPEED))) < 1e-9, `${from} to ${to}: frame ${k}`);
-    assert.ok(seconds <= WALK_LIMIT + 2 * FRAME, `${from} to ${to} took ${seconds}`);
-    assert.ok(seconds >= length / walk.speed - 2 * FRAME, `${from} to ${to} took ${seconds} for ${length}`);
-    assert.deepEqual(figureOf(frames[frames.length - 1]).pos, at(to).place);
-  }
-});
-
-test("a short walk takes proportionally less than a long one, and a long one takes the cap", () => {
-  const time = (from: string, to: string) => run(walkFrom(from, to).first, only("p", at(to))).seconds;
-  const short = time("bighead", "richard");
-  const far = time("erlich", "laflamme");
-  assert.ok(short < 3, `${short}`);
-  assert.ok(far > WALK_LIMIT - 1 && far <= WALK_LIMIT + 2 * FRAME, `${far}`);
-  const lengths = [walkFrom("bighead", "richard"), walkFrom("erlich", "laflamme")].map(({ first }) => lengthOf(figureOf(first).walk!.points));
-  assert.ok(lengths[1] / WALK_SPEED > WALK_LIMIT, "the long walk would take longer than the cap at the base speed");
-  assert.ok(Math.abs(short - lengths[0] / WALK_SPEED) < 0.1);
+test("every walk goes at one speed, between any two desks and to any break spot, so a longer walk takes longer", () => {
+  const breaks = showPack.leisure.map((spot): Target => ({ place: spot.at, facing: spot.facing, seated: spot.activity === "sit" || spot.activity === "nap" }));
+  const desks = Object.keys(everySeat).map(at);
+  for (const from of desks)
+    for (const to of [...desks, ...breaks]) {
+      if (from.place === to.place || (from.place[0] === to.place[0] && from.place[1] === to.place[1])) continue;
+      const first = advance(settle(only("p", from)), 0, only("p", to), finder);
+      const { length } = figureOf(first).walk!;
+      const { state, frames, seconds } = run(first, only("p", to));
+      assert.ok(Math.abs(seconds - length / WALK_SPEED) <= 2 * FRAME, `${from.place} to ${to.place}: ${length} tiles took ${seconds}`);
+      const strides = [figureOf(first).stride, ...frames.map((frame) => figureOf(frame).stride)];
+      for (let k = 1; k < frames.length; k++) if (figureOf(frames[k]).walk !== null) assert.ok(Math.abs(strides[k + 1] - strides[k] - (WALK_SPEED * FRAME) / STRIDE) < 1e-9, `${from.place} to ${to.place}: frame ${k}`);
+      assert.deepEqual(figureOf(state).pos, to.place);
+    }
 });
 
 test("the figure walks the planned waypoints in order and never leaves the polyline", () => {
@@ -134,7 +124,7 @@ test("random walks on the app's office in all four rotations keep every middle s
       if (from === to) continue;
       const first = advance(settle(only("p", place(from))), 0, only("p", place(to)), using);
       const { frames, seconds } = run(first, only("p", place(to)), using);
-      assert.ok(seconds <= WALK_LIMIT + 2 * FRAME, `${from} to ${to} turned ${turns}: ${seconds}`);
+      assert.ok(Math.abs(seconds - figureOf(first).walk!.length / WALK_SPEED) <= 2 * FRAME, `${from} to ${to} turned ${turns}: ${seconds}`);
       const points = figureOf(first).walk!.points;
       for (const frame of [first, ...frames]) {
         const { pos, walk } = figureOf(frame);
@@ -188,7 +178,7 @@ test("the walk poses alternate by distance, one change per STRIDE tiles at the b
     }
     assert.equal(pose, Math.floor(figure.stride) % 2 === 0 ? "walk0" : "walk1");
   }
-  changes.forEach((value, i) => assert.ok(Math.abs(value - (i + 1)) < (FRAME * figureOf(first).walk!.speed) / (STRIDE * (figureOf(first).walk!.speed / WALK_SPEED)) + 1e-9, `change ${i} at ${value} leg changes`));
+  changes.forEach((value, i) => assert.ok(Math.abs(value - (i + 1)) < (FRAME * WALK_SPEED) / STRIDE + 1e-9, `change ${i} at ${value} leg changes`));
   assert.ok(changes.length >= 8);
 });
 
@@ -216,7 +206,7 @@ test("a new target while walking re-plans from where the figure is: no jump, the
   assert.deepEqual(after.walk!.points[0], before.pos);
   assert.deepEqual(after.walk!.points[after.walk!.points.length - 1], at("jared").place);
   const frame = advance(state, FRAME, only("p", at("jared")), finder);
-  assert.ok(Math.hypot(figureOf(frame).pos[0] - before.pos[0], figureOf(frame).pos[1] - before.pos[1]) <= after.walk!.speed * FRAME + 1e-9);
+  assert.ok(Math.hypot(figureOf(frame).pos[0] - before.pos[0], figureOf(frame).pos[1] - before.pos[1]) <= WALK_SPEED * FRAME + 1e-9);
   const { state: done } = run(replanned, only("p", at("jared")));
   assert.deepEqual(figureOf(done).pos, at("jared").place);
 });
@@ -273,16 +263,14 @@ test("a long step through several corners in one frame lands where the sum of th
   const route: Waypoint[] = [[10, 10], [10, 9], [14, 9], [14, 12]];
   const using = straight(route);
   const first = advance(settle(only("p", target(route[0]))), 0, only("p", target(route[3])), using.finder);
-  const speed = figureOf(first).walk!.speed;
-  const moved = advance(first, 2.5 / speed, only("p", target(route[3])), using.finder);
+  const moved = advance(first, 2.5 / WALK_SPEED, only("p", target(route[3])), using.finder);
   const figure = figureOf(moved);
   assert.ok(Math.abs(figure.pos[0] - 11.5) < 1e-9 && Math.abs(figure.pos[1] - 9) < 1e-9, `${figure.pos}`);
   assert.equal(figure.facing, 3);
 });
 
-test("the two caps are what the brief says", () => {
-  assert.equal(WALK_SPEED, 2.4);
-  assert.equal(WALK_LIMIT, 10);
+test("the walk's constants", () => {
+  assert.equal(WALK_SPEED, 3);
   assert.equal(MAX_FRAME, 0.1);
   assert.equal(HIDDEN_SNAP, 1);
 });
@@ -306,7 +294,8 @@ test("a war room opens: the three walk from their desks to the Fishbowl chairs w
   for (const desk of others) assert.equal(state.figures.get(desk.personaId)!.walk, null);
 
   const there = run(state, targetsOf(opened));
-  assert.ok(there.seconds <= WALK_LIMIT + 2 * FRAME);
+  const farthest = Math.max(...[...state.figures.values()].map((figure) => figure.walk?.length ?? 0));
+  assert.ok(Math.abs(there.seconds - farthest / WALK_SPEED) <= 2 * FRAME);
   for (const desk of parties) assert.deepEqual(there.state.figures.get(desk.personaId)!.pos, seatTarget(desk.at!).place);
 
   let back = advance(there.state, 0, targetsOf(calm), finder);
@@ -369,7 +358,7 @@ test("re-planning at every frame of a seat step, and every few frames elsewhere,
         const after = advance(planned, FRAME, only("p", seatTarget(again)), finder);
         const here = figureOf(planned).pos;
         const moved = figureOf(after).pos;
-        assert.ok(Math.hypot(moved[0] - here[0], moved[1] - here[1]) <= route.speed * FRAME + 1e-9, `seat ${i} frame ${k}: jumped ${Math.hypot(moved[0] - here[0], moved[1] - here[1])}`);
+        assert.ok(Math.hypot(moved[0] - here[0], moved[1] - here[1]) <= WALK_SPEED * FRAME + 1e-9, `seat ${i} frame ${k}: jumped ${Math.hypot(moved[0] - here[0], moved[1] - here[1])}`);
         assert.deepEqual(figureOf(planned).pos, figureOf(state).pos, "planning moves nobody");
       }
       state = advance(state, FRAME, only("p", seatTarget(to)), finder);

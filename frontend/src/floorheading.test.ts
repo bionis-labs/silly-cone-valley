@@ -9,7 +9,7 @@ import { officeOf } from "./flooroffice.ts";
 import { spotTarget } from "./flooridle.ts";
 import { headingOf, pathFinder, type Path, type Waypoint } from "./floorpath.ts";
 import { ATLAS_PAD, ATLAS_SCALE, depthOrder, figureFoot, fitCamera, headingFoot, layoutOf, planOf, project, sceneOf, SQUASH, withCarried, withWalkers, type Layout, type Scene, type SceneObject } from "./floorscene.ts";
-import { advance, arcBetween, emptyWalk, isWalking, placed, quarterHeading, seatTarget, settle, TURN_RATE, turnToward, walkingOf, type Figure, type Finder, type Target, type WalkState, type Walking } from "./floorwalker.ts";
+import { advance, arcBetween, emptyWalk, isWalking, placed, quarterHeading, seatTarget, settle, TURN_RATE, turnToward, walkingOf, WALK_SPEED, type Figure, type Finder, type Target, type WalkState, type Walking } from "./floorwalker.ts";
 import { showPack } from "./pack.ts";
 import { inputOf, team } from "./testing/floorkit.ts";
 import { asContext, recordingCanvas, recordingFactory } from "./testing/recording.ts";
@@ -192,8 +192,7 @@ test("a walk to a spot that is not a seat aims at the spot's facing only over th
   const spot = { place: route[1], facing: 2 as const, seated: false };
   const first = advance(settle(only("p", target(route[0]))), 0, only("p", spot), using.finder);
   const run = frames(first, only("p", spot), using.finder, 0.005);
-  const speed = figureOf(first).walk!.speed;
-  const reach = 0.15 * speed;
+  const reach = 0.15 * WALK_SPEED;
   const along = headingOf(route[0], route[1]);
   const early = run.filter((state) => figureOf(state).walk !== null && route[1][0] - figureOf(state).pos[0] > reach + 0.05);
   const late = run.filter((state) => figureOf(state).walk !== null && route[1][0] - figureOf(state).pos[0] <= reach);
@@ -241,8 +240,8 @@ test("arriving at a standing spot (the soft-serve machine, the fridge, both ping
       const { last, arrived } = lastFrame(finder, seatTarget(desk.at), spotTarget(spot), FRAME);
       const points = last.walk!.points;
       const finalLength = Math.hypot(points[points.length - 1][0] - points[points.length - 2][0], points[points.length - 1][1] - points[points.length - 2][1]);
-      const reach = Math.min(0.15 * last.walk!.speed, finalLength);
-      const bound = Math.max(TURN_RATE * FRAME, (Math.PI * last.walk!.speed * FRAME) / reach) + 1e-9;
+      const reach = Math.min(0.15 * WALK_SPEED, finalLength);
+      const bound = Math.max(TURN_RATE * FRAME, (Math.PI * WALK_SPEED * FRAME) / reach) + 1e-9;
       assert.ok(apart(last.heading, quarterHeading(spot.facing)) <= bound, `${desk.id} to ${spot.id}: ${apart(last.heading, quarterHeading(spot.facing))} rad off one frame before arrival`);
       assert.equal(arrived.heading, quarterHeading(spot.facing));
       checked++;
@@ -259,7 +258,7 @@ test("arriving at a seat (war room chairs, couches, stools, nap pods) from every
       assert.equal(arrived.heading, quarterHeading(to.facing));
       const points = last.walk!.points;
       const step = Math.hypot(points[points.length - 1][0] - points[points.length - 2][0], points[points.length - 1][1] - points[points.length - 2][1]);
-      assert.ok(apart(last.heading, quarterHeading(to.facing)) <= Math.max(TURN_RATE * FRAME, (Math.PI * last.walk!.speed * FRAME) / step) + 1e-9, `${desk.id} to ${to.place.join(",")}`);
+      assert.ok(apart(last.heading, quarterHeading(to.facing)) <= Math.max(TURN_RATE * FRAME, (Math.PI * WALK_SPEED * FRAME) / step) + 1e-9, `${desk.id} to ${to.place.join(",")}`);
       checked++;
     }
   assert.ok(checked >= 8 * (seats.length - 1));
@@ -285,7 +284,7 @@ test("on the app's office every walk between desks, leisure spots and war room c
           const last = now.walk.index === points.length - 2;
           const seatStep = (now.walk.into && last) || (now.walk.out && now.walk.index === 0);
           const finalLength = Math.hypot(points[points.length - 1][0] - points[points.length - 2][0], points[points.length - 1][1] - points[points.length - 2][1]);
-          if (!seatStep && !(last && finalLength <= 0.15 * now.walk.speed + 1e-6)) assert.ok(apart(previous.heading, now.heading) <= TURN_RATE * dt + 1e-9 || last, "turned faster than the rate away from the end of the walk");
+          if (!seatStep && !(last && finalLength <= 0.15 * WALK_SPEED + 1e-6)) assert.ok(apart(previous.heading, now.heading) <= TURN_RATE * dt + 1e-9 || last, "turned faster than the rate away from the end of the walk");
           if (now.walk.index > 0 && !last && apart(now.heading, now.facing * (Math.PI / 2)) > 0.2) diagonals++;
         }
         checked++;

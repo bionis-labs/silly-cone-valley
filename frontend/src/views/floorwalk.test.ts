@@ -8,7 +8,7 @@ import { floorOf } from "../floormodel.ts";
 import { officeOf } from "../flooroffice.ts";
 import { pathFinder } from "../floorpath.ts";
 import { fitCamera, layoutOf, planOf, project, tagsOf } from "../floorscene.ts";
-import { advance, MAX_FRAME, seatTarget, settle, walkingOf, type Target, type WalkState } from "../floorwalker.ts";
+import { advance, MAX_FRAME, seatTarget, settle, WALK_SPEED, walkingOf, type Target, type WalkState } from "../floorwalker.ts";
 import { showPack } from "../pack.ts";
 import { Store } from "../store.ts";
 import { approval, boardOf, deskOf, inputOf, room, run, team } from "../testing/floorkit.ts";
@@ -328,7 +328,7 @@ function wallSeconds(paintMs: number, frameMs: number): { took: number; intended
   const opened = floorOf(inputOf({ roster, rooms: [room("r1")] }));
   const targets = (view: typeof calm): ReadonlyMap<string, Target> => new Map(view.desks.flatMap((desk) => (desk.at === null ? [] : [[desk.personaId, seatTarget(desk.at)] as const])));
   const planned = advance(settle(targets(calm)), 0, targets(opened), pathFinder(officeOf(showPack)));
-  const intended = Math.max(...[...planned.figures.values()].map((figure) => (figure.walk === null ? 0 : figure.walk.length / figure.walk.speed)));
+  const intended = Math.max(...[...planned.figures.values()].map((figure) => (figure.walk === null ? 0 : figure.walk.length / WALK_SPEED)));
   const start = h.t.state.time!;
   for (let frames = 0; h.t.frames.length > 0 && frames < 5000; frames++) {
     const next = start + Math.ceil((h.t.state.time! - start + 1e-9) / frameMs) * frameMs;
