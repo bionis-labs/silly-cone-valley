@@ -12,8 +12,8 @@ import { createPresenceBust } from "./presencebust.ts";
 import { createShareViewer, type ShareViewer } from "./shareviewer.ts";
 import { drafts } from "./threaddrafts.ts";
 import { createThreadMinimap, type MinimapEntry } from "./threadminimap.ts";
-import { parseShare, plainFilesOf, removedText, sizeText, type Share } from "../sharemodel.ts";
-import { openerOf, sharePill } from "./sharepill.ts";
+import { parseShare, removedText, type Share } from "../sharemodel.ts";
+import { openerOf, phoneFiles, sharePill } from "./sharepill.ts";
 import { webLinks } from "./weblink.ts";
 import { roleWord, roomStateLabel, roomStateTone } from "../roommodel.ts";
 import { hrefOf } from "../router.ts";
@@ -118,12 +118,11 @@ function shareLine(raw: unknown, who: string, known: Share | undefined, open: ((
 }
 
 function shareCard(share: Share, who: string): HTMLElement[] {
-  const files = plainFilesOf(share);
   return [
     h("p", { class: "who" }, `${who} shared`),
     h("p", { class: "card-title" }, bdi(share.title)),
     ...(share.note === "" ? [] : [h("p", { class: "said" }, share.note)]),
-    ...(files.length === 0 ? [] : [h("ul", { class: "share-files" }, ...files.map((file) => h("li", {}, h("a", { href: `${file.url}?download=1`, download: file.name }, bdi(file.name)), " ", h("span", { class: "row-meta" }, sizeText(file.size)))))]),
+    ...phoneFiles(share),
   ];
 }
 

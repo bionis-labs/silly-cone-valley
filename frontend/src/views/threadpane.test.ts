@@ -63,13 +63,11 @@ test("with mobile on there is no share viewer, and a reply's link shows its addr
   pane.close();
 });
 
-test("with mobile on a share is a card with a download link per file, never a button that opens a frame", async () => {
+test("with mobile on a share is a card with a button per file, and nothing is framed in the chat", async () => {
   const { pane, host } = await open([item(2, "share", "", { share })], true);
-  assert.equal(host.find("button").filter((node) => node.className === "share-pill").length, 0);
-  const links = host.find("a").filter((node) => node.getAttribute("href")?.startsWith("/shared/s1/1/report.html") === true);
-  assert.equal(links.length, 1);
-  assert.equal(links[0]!.getAttribute("href"), "/shared/s1/1/report.html?download=1");
-  assert.ok(links[0]!.textContent.includes("report.html"));
+  const [button, ...more] = host.find("button").filter((node) => node.className === "share-pill");
+  assert.equal(more.length, 0);
+  assert.ok(button!.textContent.includes("report.html"));
   assert.equal(host.find("iframe").length, 0);
   pane.close();
 });

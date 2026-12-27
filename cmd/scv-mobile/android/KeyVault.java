@@ -127,6 +127,7 @@ public class KeyVault {
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backToApp);
         activity.getOnBackPressedDispatcher().addCallback(activity, vault.backWhileLocked);
         nativeInit(vault);
+        FileSaver.install(activity, webView);
         vault.followSystemBars();
         vault.guardTheApp();
     }

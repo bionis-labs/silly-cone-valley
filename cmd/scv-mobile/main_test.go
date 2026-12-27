@@ -141,3 +141,13 @@ func TestBackAsksThePageForTheNameThePageAnswersTo(t *testing.T) {
 	require.Contains(t, read(t, "../../frontend/src/phoneback.ts"), "target."+asked[1]+" = () =>")
 	require.Contains(t, java, "Press back again to see your Remotes")
 }
+
+func TestTheFileSaverTakesOnlyTheEnginesSharedFiles(t *testing.T) {
+	t.Parallel()
+	saver := read(t, "android/FileSaver.java")
+	require.Contains(t, saver, `SHARED = "/shared/"`)
+	require.Contains(t, saver, "if (!KeyVault.fromEngine(uri) || path == null || !path.startsWith(SHARED)) {")
+	require.Contains(t, saver, "setInstanceFollowRedirects(false)")
+	require.NotContains(t, saver, "addJavascriptInterface")
+	require.Contains(t, read(t, "android/KeyVault.java"), "FileSaver.install(activity, webView);")
+}

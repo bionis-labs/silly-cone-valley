@@ -114,6 +114,7 @@ func TestPatchScript_PatchesAFreshProjectAndASecondRunChangesNothing(t *testing.
 	require.Less(t, strings.Index(activity, "ShareTarget.serve(request)"), strings.Index(activity, "String path ="))
 	require.Greater(t, strings.Index(activity, "ShareTarget.accept(this, webView, getIntent());"), strings.Index(activity, "KeyVault.install"))
 	require.Contains(t, after[filepath.Join(dir, "app/src/main/java/com/wails/app/ShareTarget.java")], "class ShareTarget")
+	require.Contains(t, read("app/src/main/java/com/wails/app/FileSaver.java"), "class FileSaver")
 
 	for _, name := range []string{"values/ic_launcher_background.xml", "drawable/ic_launcher_foreground.xml", "drawable/ic_launcher_monochrome.xml", "mipmap-anydpi-v26/ic_launcher.xml", "mipmap-anydpi-v26/ic_launcher_round.xml", "mipmap-xxxhdpi/ic_launcher_round.png"} {
 		require.Contains(t, after, filepath.Join(dir, "app/src/main/res", filepath.FromSlash(name)), name)
