@@ -38,10 +38,17 @@ func (a *actor) watched(e domain.Event, policy Decision) Decision {
 	decision := a.judged(e, policy)
 	switch e := e.(type) {
 	case domain.ToolRequested:
+		if _, done := a.completed[e.ToolUseID]; done {
+			delete(a.completed, e.ToolUseID)
+			return decision
+		}
 		if a.ending == notEnding && decision.Verdict != VerdictDeny && strings.HasPrefix(e.Tool, domain.GatewayToolPrefix) {
 			a.unanswered[e.ToolUseID] = struct{}{}
 		}
 	case domain.ToolCompleted:
+		if _, asked := a.unanswered[e.ToolUseID]; !asked {
+			a.completed[e.ToolUseID] = struct{}{}
+		}
 		delete(a.unanswered, e.ToolUseID)
 		if a.ending != notEnding && len(a.unanswered) == 0 {
 			a.allAnswered()

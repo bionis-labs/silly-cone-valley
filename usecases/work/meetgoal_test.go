@@ -2,6 +2,8 @@ package work_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,10 +15,14 @@ import (
 type fakeGoals struct {
 	met   integrate.Meeting
 	asked int
+	err   error
 }
 
 func (f *fakeGoals) Meet(_ context.Context, t domain.Task, delivered []domain.RootSubject) (integrate.Meeting, error) {
 	f.asked++
+	if f.err != nil {
+		return integrate.Meeting{}, f.err
+	}
 	met := f.met
 	if met.Delivered == nil {
 		met.Delivered = delivered
@@ -61,6 +67,32 @@ func TestSubmit_WorkTheGoalAlreadyHoldsIsNothingToHandIn(t *testing.T) {
 	_, err := w.svc.Submit(t.Context(), alpha.Run(), done, domain.ReviewChoiceInput{}, domain.ConsultInput{})
 
 	require.ErrorIs(t, err, domain.ErrInvalid)
+	require.ErrorContains(t, err, "the goal already holds every commit of your branch")
+}
+
+func TestSubmit_AFaultOfGitWhileTryingTheMergeDoesNotKeepTheWorkFromBeingHandedIn(t *testing.T) {
+	w := newThreeTasks(t)
+	w.svc.WithGoals(&fakeGoals{err: errors.New("git: index.lock exists")})
+	alpha := w.start(t, alphaUID, "dinesh")
+
+	_, err := w.svc.Submit(t.Context(), alpha.Run(), done, domain.ReviewChoiceInput{}, domain.ConsultInput{})
+	w.svc.Wait()
+
+	require.NoError(t, err)
+	handedIn := w.stored(t, alphaUID)
+	require.Equal(t, domain.TaskStateVerifying, handedIn.State())
+	require.Equal(t, alpha.Pin(), handedIn.Pin())
+}
+
+func TestSubmit_ABranchTheGoalRefusesIsRefusedInTheRun(t *testing.T) {
+	w := newThreeTasks(t)
+	w.svc.WithGoals(&fakeGoals{err: fmt.Errorf("%w: the branch moved", domain.ErrConflict)})
+	alpha := w.start(t, alphaUID, "dinesh")
+
+	_, err := w.svc.Submit(t.Context(), alpha.Run(), done, domain.ReviewChoiceInput{}, domain.ConsultInput{})
+
+	require.ErrorIs(t, err, domain.ErrConflict)
+	require.Equal(t, alpha, w.stored(t, alphaUID))
 }
 
 func TestStart_ARestartIsToldToBringInTheNewestGoalFirst(t *testing.T) {
@@ -72,6 +104,7 @@ func TestStart_ARestartIsToldToBringInTheNewestGoalFirst(t *testing.T) {
 	require.NoError(t, w.store.SaveTask(t.Context(), released))
 	other := "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
 	w.source.pin = alpha.Pin().WithBase("", hash(t, other))
+	w.source.missing = w.source.pin.Bases()
 
 	again := w.start(t, alphaUID, "dinesh")
 

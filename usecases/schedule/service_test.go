@@ -334,7 +334,7 @@ func (r *rig) submit(id domain.TaskID) {
 	})
 }
 
-func (r *rig) sendBackByMerge(id domain.TaskID) {
+func (r *rig) sendBackByMerge(id domain.TaskID, conflicts ...string) {
 	r.t.Helper()
 	r.submit(id)
 	r.update(id, func(t domain.Task) (domain.Task, []domain.Event, error) {
@@ -347,7 +347,7 @@ func (r *rig) sendBackByMerge(id domain.TaskID) {
 		}
 		verified, _, err := t.Settle(profile, receipts, r.clock.Now())
 		require.NoError(r.t, err)
-		return verified.MergeFailed("conflict", t.Submitted().Commit(), r.clock.Now())
+		return verified.MergeFailedOn("", "conflict", conflicts, t.Submitted().Commit(), r.clock.Now())
 	})
 }
 
@@ -850,12 +850,23 @@ func TestSnapshot_AMergeConflictCostsNoAttempt(t *testing.T) {
 		r.release(unlucky)
 	}
 	r.activate(unlucky, "dinesh")
-	r.sendBackByMerge(unlucky)
+	r.sendBackByMerge(unlucky, "a.go")
 	require.NotContains(t, r.svc.Waiting(t.Context()), unlucky)
 
 	r.activate(unlucky, "dinesh")
 	r.release(unlucky)
 	require.Equal(t, "needs you: it has used its 3 attempts", r.svc.Waiting(t.Context())[unlucky], "three runs ended without a merge conflict")
+}
+
+func TestSnapshot_AMergeThatFailedWithoutAConflictCostsAnAttempt(t *testing.T) {
+	r := newRig(t)
+	moved := r.goalTask("moved")
+	for range 3 {
+		r.activate(moved, "dinesh")
+		r.sendBackByMerge(moved)
+	}
+
+	require.Equal(t, "needs you: it has used its 3 attempts", r.svc.Waiting(t.Context())[moved])
 }
 
 func TestObservers_SettledAndIntegratedKickAPass(t *testing.T) {

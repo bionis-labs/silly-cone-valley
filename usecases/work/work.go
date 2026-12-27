@@ -33,8 +33,9 @@ type Store interface {
 }
 
 type Prepared struct {
-	Root string
-	Pin  domain.Pin
+	Root    string
+	Pin     domain.Pin
+	Missing []domain.RootCommit
 }
 
 type Source interface {
@@ -255,7 +256,7 @@ func (s *Service) Start(ctx context.Context, in StartInput) (task.TaskView, erro
 	if err != nil {
 		return task.TaskView{}, err
 	}
-	prompt := promptOf(started, project, s.failuresOf(ctx, started), brief, movedBases(current.Pin(), prepared.Pin))
+	prompt := promptOf(started, project, s.failuresOf(ctx, started), brief, prepared.Missing)
 	err = s.runs.Start(ctx, StartRun{RunID: runID, TaskRuns: append(earlier, runID), Persona: persona, Workspace: prepared.Root, Place: PlaceOf(started, project), Prompt: prompt, Kind: started.Kind(), Inputs: len(brief.inputs) > 0, Agent: s})
 	if err != nil {
 		s.release(context.WithoutCancel(ctx), runID, domain.ReleaseRunNotStarted)
@@ -324,18 +325,11 @@ type startBrief struct {
 	checkLogs domain.CheckLogs
 }
 
-func movedBases(from, to domain.Pin) []domain.RootCommit {
-	if from.IsZero() {
-		return nil
-	}
-	return slices.DeleteFunc(to.Bases(), func(base domain.RootCommit) bool { return from.Base(base.Root) == base.Commit })
-}
-
-func promptOf(t domain.Task, project domain.Project, failures []Failure, b startBrief, newest []domain.RootCommit) string {
+func promptOf(t domain.Task, project domain.Project, failures []Failure, b startBrief, missing []domain.RootCommit) string {
 	if t.Kind() == domain.KindResearch {
 		return BuildResearchPrompt(t, project, failures, b.inputs, b.decisions...)
 	}
-	return BuildGoalPrompt(t, project, failures, b.inputs, b.siblings, b.decisions...) + newestNote(newest, len(t.Pin().Bases()) > 1) + string(b.checkLogs)
+	return BuildGoalPrompt(t, project, failures, b.inputs, b.siblings, b.decisions...) + newestNote(missing, len(t.Pin().Bases()) > 1) + string(b.checkLogs)
 }
 
 func (s *Service) siblingsOf(ctx context.Context, t domain.Task, goal domain.Goal) ([]Sibling, error) {
@@ -561,22 +555,35 @@ func (s *Service) Submit(ctx context.Context, id domain.RunID, checklist []domai
 	if err != nil {
 		return Submission{}, err
 	}
-	pin := current.Pin()
-	if s.goals != nil && current.InGoal() {
-		met, err := s.goals.Meet(ctx, current, delivered)
-		if err != nil {
-			return Submission{}, err
-		}
-		if met.Report != "" {
-			return Submission{}, fmt.Errorf("%w: %s", domain.ErrConflict, met.Report)
-		}
-		pin, delivered = met.Pin, met.Delivered
+	if _, err := domain.NewDelivery(delivered); err != nil {
+		return Submission{}, fmt.Errorf("%w: %s", domain.ErrInvalid, nothingYet(project, current))
+	}
+	pin, delivered, err := s.meetGoal(ctx, current, delivered)
+	if err != nil {
+		return Submission{}, err
 	}
 	delivery, err := domain.NewDelivery(delivered)
 	if err != nil {
-		return Submission{}, fmt.Errorf("%w: %s", domain.ErrInvalid, nothingYet(project, current))
+		return Submission{}, fmt.Errorf("%w: the goal already holds every commit of your branch, so there is nothing new to hand in. Commit what is still missing, or call work_block and name the task that already did the work", domain.ErrInvalid)
 	}
 	return s.handIn(ctx, id, current, pin, delivery, checklist, review, consult)
+}
+
+func (s *Service) meetGoal(ctx context.Context, t domain.Task, delivered []domain.RootSubject) (domain.Pin, []domain.RootSubject, error) {
+	if s.goals == nil || !t.InGoal() {
+		return t.Pin(), delivered, nil
+	}
+	met, err := s.goals.Meet(ctx, t, delivered)
+	switch {
+	case errors.Is(err, domain.ErrConflict) || errors.Is(err, domain.ErrInvalid):
+		return domain.Pin{}, nil, err
+	case err != nil:
+		s.settings.Logger.Warn("work: the merge into the goal could not be tried at the hand-in, the merge step will report it", "task", t.ID().String(), "error", err)
+		return t.Pin(), delivered, nil
+	case met.Report != "":
+		return domain.Pin{}, nil, fmt.Errorf("%w: %s", domain.ErrConflict, met.Report)
+	}
+	return met.Pin, met.Delivered, nil
 }
 
 func nothingYet(project domain.Project, t domain.Task) string {

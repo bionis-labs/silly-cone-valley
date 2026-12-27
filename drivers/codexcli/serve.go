@@ -48,8 +48,11 @@ func (s *session) serve(m message) {
 		if len(input) == 0 {
 			input = []byte("{}")
 		}
-		id := string(m.ID)
-		s.answerWith(m, s.authorize(id, "mcp__"+p.ServerName+"__"+p.Meta.ToolName, input), map[string]any{"action": "accept", "content": map[string]any{}}, map[string]any{"action": "decline"})
+		id, tool := string(m.ID), "mcp__"+p.ServerName+"__"+p.Meta.ToolName
+		s.mu.Lock()
+		s.asked[tool] = append(s.asked[tool], id)
+		s.mu.Unlock()
+		s.answerWith(m, s.authorize(id, tool, input), map[string]any{"action": "accept", "content": map[string]any{}}, map[string]any{"action": "decline"})
 	default:
 		_ = s.rpc.refuse(m.ID, "this client does not handle "+m.Method)
 	}

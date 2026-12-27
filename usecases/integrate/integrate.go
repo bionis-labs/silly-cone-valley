@@ -887,7 +887,7 @@ func unrelatedReport(a attempt) string {
 }
 
 func forkReport(a attempt) string {
-	return fmt.Sprintf("Your branch%s meets the goal branch %s at more than one commit, or at a different commit than the one its review compared it against, so the diff a review reads is not the change the engine would merge. This happens when your branch holds merged work of other tasks in a way that hides a change, or when its history was rewritten. The engine moved your base to the latest state of the goal, commit %s, which is already in your repository. Run `git merge %s` on your branch%s (do not rebase), make sure no work of other tasks is removed or altered by accident, commit, and submit again.", a.ofRoot(), a.goal.Branch(), a.prev.Commit(), a.prev.Commit(), a.ofRoot())
+	return fmt.Sprintf("Your branch%s meets the goal branch %s at more than one commit, or at a different commit than the one its review compared it against, so the diff a review reads is not the change the engine would merge. This happens when your branch holds merged work of other tasks in a way that hides a change, or when its history was rewritten. The goal's latest state is commit %s, which is already in your repository. Run `git merge %s` on your branch%s (do not rebase), make sure no work of other tasks is removed or altered by accident, commit, and submit again.", a.ofRoot(), a.goal.Branch(), a.prev.Commit(), a.prev.Commit(), a.ofRoot())
 }
 
 func movedReport(a attempt) string {

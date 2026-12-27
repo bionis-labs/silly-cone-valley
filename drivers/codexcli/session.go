@@ -56,6 +56,7 @@ type session struct {
 	queue      []string
 	items      map[string]item
 	decided    map[string]bool
+	asked      map[string][]string
 	last       tokens
 	answer     string
 	cancelling bool
@@ -64,7 +65,7 @@ type session struct {
 func newSession(spec run.SessionSpec, log *slog.Logger, p *process) *session {
 	s := &session{
 		spec: spec, log: log, proc: p, rpc: newRPC(p), events: make(chan run.Event, eventBuffer), abandon: make(chan struct{}),
-		items: map[string]item{}, decided: map[string]bool{}, initWait: defaultInitWait, cancelFor: defaultCancelFor,
+		items: map[string]item{}, decided: map[string]bool{}, asked: map[string][]string{}, initWait: defaultInitWait, cancelFor: defaultCancelFor,
 	}
 	s.ctx, s.cancel = context.WithCancelCause(context.Background())
 	return s
@@ -232,15 +233,26 @@ func (s *session) onItem(it item) {
 		}
 	case it.isTool():
 		s.mu.Lock()
-		known := s.decided[it.ID]
+		id := s.askedAs(it)
+		known := s.decided[id]
 		delete(s.items, it.ID)
-		delete(s.decided, it.ID)
+		delete(s.decided, id)
 		s.mu.Unlock()
 		if !known {
 			s.serving.Go(func() { s.observe(it) })
 		}
-		s.emit(run.ToolCompleted{ToolUseID: it.ID, IsError: it.failed(), Size: len(it.AggregatedOutput), Output: it.AggregatedOutput})
+		s.emit(run.ToolCompleted{ToolUseID: id, IsError: it.failed(), Size: len(it.AggregatedOutput), Output: it.AggregatedOutput})
 	}
+}
+
+func (s *session) askedAs(it item) string {
+	tool, _ := it.request()
+	ids := s.asked[tool]
+	if it.Type != "mcpToolCall" || len(ids) == 0 {
+		return it.ID
+	}
+	s.asked[tool] = ids[1:]
+	return ids[0]
 }
 
 func (s *session) observe(it item) {

@@ -219,6 +219,16 @@ func TestWorkSource_ALaterAttemptOfAGoalTaskKeepsItsWorkAndTakesTheNewestGoalAsI
 	require.NotEqual(t, first.Pin, again.Pin)
 	require.Equal(t, head, git(t, again.Root, "rev-parse", "HEAD"))
 	require.NoFileExists(t, filepath.Join(again.Root, "merged.txt"))
+
+	require.Empty(t, first.Missing)
+	require.Equal(t, again.Pin.Bases(), again.Missing)
+	third, err := w.source.Prepare(t.Context(), started, w.project, w.persona, goal)
+	require.NoError(t, err)
+	require.Equal(t, again.Missing, third.Missing, "asked again until the branch holds the goal")
+	git(t, again.Root, "merge", "--quiet", "--no-edit", again.Pin.Base("").String())
+	merged, err := w.source.Prepare(t.Context(), started, w.project, w.persona, goal)
+	require.NoError(t, err)
+	require.Empty(t, merged.Missing)
 }
 
 func TestWorkSource_AFirstStartThatFailedAfterItsWorktreeWasMadeIsCutAgainFromTheTipAsItIsNow(t *testing.T) {

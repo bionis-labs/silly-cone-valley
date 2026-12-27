@@ -106,6 +106,19 @@ func TestSession_ADeniedCommandIsDeclinedAndTheToolCompletesWithAnError(t *testi
 	require.Contains(t, got, run.Message{Role: "assistant", Text: "done decline"})
 }
 
+func TestSession_AnEngineToolThatWasAskedAboutCompletesWithTheIdOfItsRequestAndTheNextOneWithItsOwn(t *testing.T) {
+	s, err := fakeRuntime(t).Start(t.Context(), spec(t, &scripted{verdict: run.VerdictAllow}))
+	require.NoError(t, err)
+	defer func() { _, _ = s.Stop(context.Background(), time.Second) }()
+
+	require.NoError(t, s.Send(t.Context(), "hand in"))
+	got := collect(t, s, turnEnd)
+
+	require.Contains(t, got, run.ToolCompleted{ToolUseID: "901"})
+	require.Contains(t, got, run.ToolCompleted{ToolUseID: "t2"})
+	require.NotContains(t, got, run.ToolCompleted{ToolUseID: "t1"})
+}
+
 func TestSession_AnAskedCommandWaitsForTheOwnersApproval(t *testing.T) {
 	controller := &scripted{verdict: run.VerdictLeftToRuntime, allow: true}
 	s, err := fakeRuntime(t).Start(t.Context(), spec(t, controller))

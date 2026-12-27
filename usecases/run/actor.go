@@ -62,11 +62,12 @@ type actor struct {
 	background       atomic.Pointer[[]domain.BackgroundWork]
 	tripped          map[tripKey]struct{}
 	unanswered       map[string]struct{}
+	completed        map[string]struct{}
 	answered         chan struct{}
 }
 
 func newActor(svc *Service, r domain.Run) *actor {
-	return &actor{svc: svc, persona: r.PersonaID(), runID: r.ID(), workspace: r.Workspace().String(), run: r, mail: newMailbox(), hub: newDeltaHub(), done: make(chan struct{}), stopped: make(chan struct{}), waiters: map[domain.ApprovalID]chan approvalResult{}, tripped: map[tripKey]struct{}{}, unanswered: map[string]struct{}{}, answered: make(chan struct{})}
+	return &actor{svc: svc, persona: r.PersonaID(), runID: r.ID(), workspace: r.Workspace().String(), run: r, mail: newMailbox(), hub: newDeltaHub(), done: make(chan struct{}), stopped: make(chan struct{}), waiters: map[domain.ApprovalID]chan approvalResult{}, tripped: map[tripKey]struct{}{}, unanswered: map[string]struct{}{}, completed: map[string]struct{}{}, answered: make(chan struct{})}
 }
 
 func (a *actor) attach(session Session) {

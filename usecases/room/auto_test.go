@@ -177,7 +177,7 @@ func TestReviewSettled_AMergeConflictIsNotAnAttemptSoTheRoomStillTalks(t *testin
 	r := newRig(t)
 	r.holdTurns()
 	task, receipts := r.stuck(1, 3)
-	r.board.history = map[domain.TaskID][]feed.Entry{task.ID(): {{Seq: 1, Event: domain.TaskMergeFailed{TaskScope: domain.TaskScope{TaskID: task.ID()}}}}}
+	r.board.history = map[domain.TaskID][]feed.Entry{task.ID(): {{Seq: 1, Event: domain.TaskMergeFailed{TaskScope: domain.TaskScope{TaskID: task.ID()}, Conflicts: []string{"a.go"}}}}}
 
 	require.NoError(t, r.settle(task, receipts))
 

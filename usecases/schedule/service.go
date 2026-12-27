@@ -345,7 +345,7 @@ func (s *Service) view(ctx context.Context) (Snapshot, Limits, error) {
 		snapshot.Tasks = append(snapshot.Tasks, Task{
 			ID: t.ID(), Title: t.Contract().Title().String(), Goal: t.GoalID(), State: t.State(), Deps: t.Deps(), Role: t.Role(), Priority: t.Priority(),
 			Persona: t.Persona(), Blocker: t.Blocker(), Attempts: s.spentAttempts(ctx, t), Position: i, Held: s.heldFor(t.ID(), asked, now), Room: rooms.holds[t.ID()],
-			Unmerged: t.State() == domain.TaskStateChangesRequested && t.MergeReport() != "", RunStopped: stoppedTasks[t.ID()], Resumes: s.resumesOf(t.ID()),
+			RunStopped: stoppedTasks[t.ID()], Resumes: s.resumesOf(t.ID()),
 		})
 	}
 	for id := range stoppedTasks {

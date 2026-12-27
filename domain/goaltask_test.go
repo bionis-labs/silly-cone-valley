@@ -344,9 +344,9 @@ func TestMeetGoal_MovesTheBaseOfAGoalTaskOnTheSameRootsAndTheHandInRecordsIt(t *
 	require.ErrorIs(t, err, domain.ErrConflict)
 }
 
-func TestSpentAttempts_AMergeConflictCostsNoAttempt(t *testing.T) {
+func TestSpentAttempts_AMergeConflictCostsNoAttemptAndAMergeThatFailedOtherwiseCostsOne(t *testing.T) {
 	require.Equal(t, 3, domain.SpentAttempts(3, []domain.Event{domain.TaskStarted{}, domain.TaskSubmitted{}}))
-	require.Equal(t, 1, domain.SpentAttempts(3, []domain.Event{domain.TaskStarted{}, mergeFailed("a.go"), domain.TaskStarted{}, mergeFailed()}))
+	require.Equal(t, 2, domain.SpentAttempts(3, []domain.Event{domain.TaskStarted{}, mergeFailed("a.go"), domain.TaskStarted{}, mergeFailed()}))
 }
 
 func TestStandaloneTask_TheBaseStillNeverMoves(t *testing.T) {

@@ -1,6 +1,7 @@
 package run_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -95,6 +96,22 @@ func TestRunEnding_AStopWaitsForNothingWhenNoToolOfTheEngineIsOpen(t *testing.T)
 			require.Equal(t, timers, r.env.timerCount())
 		})
 	}
+}
+
+func TestRunEnding_AStopDoesNotWaitForAnEngineToolWhoseAnswerWasSeenBeforeItsRequest(t *testing.T) {
+	r := newRig(t)
+	c := r.taskRun(t, &watchObserver{})
+	id := fmt.Sprintf("toolu_%s_1", c.runID[:4])
+	c.session.emit(run.ToolCompleted{ToolUseID: id, Size: 10})
+	r.waitForCount(t, c.runID, "tool.completed", 1)
+	c.call(domain.GatewayToolPrefix+"work_submit", []byte(`{}`))
+	require.Equal(t, id, c.lastID)
+	r.waitForCount(t, c.runID, "tool.requested", 1)
+	timers := r.env.timerCount()
+
+	require.NoError(t, r.svc.Stop(t.Context(), c.runID))
+
+	require.Equal(t, timers, r.env.timerCount())
 }
 
 func TestRunEnding_AStopGivesUpOnAnEngineToolThatNeverAnswers(t *testing.T) {

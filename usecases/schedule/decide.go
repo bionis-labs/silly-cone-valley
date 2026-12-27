@@ -25,7 +25,6 @@ type Task struct {
 	Held     Reason
 	Room     domain.RoomHold
 
-	Unmerged   bool
 	RunStopped bool
 	Resumes    int
 }
@@ -220,7 +219,7 @@ func blocked(t Task, goals []Goal, index map[domain.TaskID]Task, l Limits) Reaso
 		return ownerMust(t.Room.Reason)
 	case t.Blocker != "" && !resumes:
 		return ownerMust("needs you: the " + t.Role.String() + " reported a block")
-	case l.MaxAttempts > 0 && t.Attempts >= l.MaxAttempts && !t.Unmerged && !pastAttempts:
+	case l.MaxAttempts > 0 && t.Attempts >= l.MaxAttempts && !pastAttempts:
 		return ownerMust(fmt.Sprintf("needs you: it has used its %d attempts", l.MaxAttempts))
 	case !slices.Contains(workingRoles, t.Role):
 		return because(fmt.Sprintf("the %s role takes no tasks yet", t.Role))

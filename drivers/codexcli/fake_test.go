@@ -52,6 +52,10 @@ func fakeServer() {
 			if strings.Contains(text, "hang") {
 				continue
 			}
+			if strings.Contains(text, "hand in") {
+				out(map[string]any{"id": 901, "method": "mcpServer/elicitation/request", "params": map[string]any{"threadId": thread, "serverName": "scv", "_meta": map[string]any{"codex_approval_kind": "mcp_tool_call", "tool_name": "work_submit", "tool_params": map[string]any{}}}})
+				continue
+			}
 			out(map[string]any{"method": "item/started", "params": map[string]any{"threadId": thread, "item": map[string]any{"type": "commandExecution", "id": "c1", "command": "/bin/zsh -lc 'ls -la'"}}})
 			out(map[string]any{"id": 900, "method": "item/commandExecution/requestApproval", "params": map[string]any{"threadId": thread, "itemId": "c1", "command": "/bin/zsh -lc 'ls -la'"}})
 		case "turn/steer":
@@ -62,6 +66,12 @@ func fakeServer() {
 		default:
 			if !hasID || method != "" {
 				continue
+			}
+			if id == float64(901) {
+				for _, call := range []string{"t1", "t2"} {
+					out(map[string]any{"method": "item/completed", "params": map[string]any{"threadId": thread, "item": map[string]any{"type": "mcpToolCall", "id": call, "server": "scv", "tool": "work_submit", "status": "completed"}}})
+				}
+				out(map[string]any{"method": "turn/completed", "params": map[string]any{"threadId": thread, "turn": map[string]any{"id": current, "status": "completed"}}})
 			}
 			if id == float64(900) {
 				decision, _ := m["result"].(map[string]any)["decision"].(string)

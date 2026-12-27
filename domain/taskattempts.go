@@ -68,7 +68,7 @@ func (a TaskAttempt) RootsOf(commit string) []RootSubject {
 
 func SpentAttempts(started int, history []Event) int {
 	for _, e := range history {
-		if _, unmerged := e.(TaskMergeFailed); unmerged {
+		if failed, ok := e.(TaskMergeFailed); ok && len(failed.Conflicts) > 0 {
 			started--
 		}
 	}

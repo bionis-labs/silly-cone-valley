@@ -106,7 +106,7 @@ func (s workSource) Prepare(ctx context.Context, t domain.Task, p domain.Project
 	if t.Kind() == domain.KindResearch {
 		return s.prepareResearch(ctx, t, p, goal)
 	}
-	var bases []domain.RootCommit
+	var bases, missing []domain.RootCommit
 	for _, root := range p.RootsOf(t) {
 		if root.IsFolder() {
 			base, err := s.prepareFolder(ctx, t, root, root.ID() == p.Home().ID())
@@ -134,6 +134,13 @@ func (s workSource) Prepare(ctx context.Context, t domain.Task, p domain.Project
 			if base, err = s.startAt(ctx, t, root, goal); err != nil {
 				return work.Prepared{}, err
 			}
+			holds, err := s.holds(ctx, t, root, base)
+			if err != nil {
+				return work.Prepared{}, err
+			}
+			if !holds {
+				missing = append(missing, domain.RootCommit{Root: root.ID(), Commit: base})
+			}
 		}
 		bases = append(bases, domain.RootCommit{Root: root.ID(), Commit: base})
 	}
@@ -141,7 +148,15 @@ func (s workSource) Prepare(ctx context.Context, t domain.Task, p domain.Project
 	if err := folders(place); err != nil {
 		return work.Prepared{}, err
 	}
-	return work.Prepared{Root: place.Worktree, Pin: domain.NewPin(bases)}, nil
+	return work.Prepared{Root: place.Worktree, Pin: domain.NewPin(bases), Missing: missing}, nil
+}
+
+func (s workSource) holds(ctx context.Context, t domain.Task, root domain.Root, commit domain.GitHash) (bool, error) {
+	head, err := s.git.Head(ctx, root.Repository().String(), t.Branch())
+	if err != nil {
+		return false, err
+	}
+	return s.git.IsAncestor(ctx, root.Repository().String(), commit, head.Commit())
 }
 
 func (s workSource) prepareFolder(ctx context.Context, t domain.Task, root domain.Root, home bool) (domain.GitHash, error) {

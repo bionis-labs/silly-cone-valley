@@ -42,6 +42,7 @@ func (e *counterEnv) NewID() string {
 }
 
 type source struct {
+	missing     []domain.RootCommit
 	mu          sync.Mutex
 	prepared    []string
 	prepareErr  error
@@ -91,7 +92,7 @@ func (s *source) Prepare(_ context.Context, t domain.Task, p domain.Project, per
 	if s.prepareErr != nil {
 		return work.Prepared{}, s.prepareErr
 	}
-	return work.Prepared{Root: p.Home().Repository().TaskWorktree(t.ID()), Pin: s.pin}, nil
+	return work.Prepared{Root: p.Home().Repository().TaskWorktree(t.ID()), Pin: s.pin, Missing: s.missing}, nil
 }
 
 func (s *source) Head(_ context.Context, repository domain.Repository, _ domain.Branch) (domain.Subject, error) {

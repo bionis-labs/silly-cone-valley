@@ -176,13 +176,13 @@ func setupNote(t domain.Task) string {
 	return "How the work is set up: you are " + t.Role().Indefinite() + " and you work alone in your own worktree. Other personas work on other tasks of the goal at the same time, and you cannot see their work. When you submit, " + submit + ". The engine merges approved work into the goal's branch itself, and if a merge conflicts it sends the conflict back to you with a report and the commit you need. You never fetch, merge or push another task's work unless the engine tells you to, in this message or in its answer to your hand-in. Use work_block only when the task cannot be done in your worktree at all.\n\n" + kindNote + reviewLevelNote(t)
 }
 
-func newestNote(newest []domain.RootCommit, several bool) string {
-	if len(newest) == 0 {
+func newestNote(missing []domain.RootCommit, several bool) string {
+	if len(missing) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\nStart from the goal's newest state. Other tasks of the goal were merged since your last run. Before anything else, bring their work into your branch, resolve every conflict so that both tasks' work survives, and commit:\n")
-	for _, base := range newest {
+	b.WriteString("\nStart from the goal's newest state. Your branch does not hold all the merged work of the goal's other tasks. Before anything else, bring it into your branch, resolve every conflict so that both tasks' work survives, and commit:\n")
+	for _, base := range missing {
 		where := ""
 		if several {
 			where = " in the root " + base.Root.String()
