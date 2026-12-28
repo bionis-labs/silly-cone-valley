@@ -36,7 +36,7 @@ func (w *wiring) schedules() error {
 		WithHost(hostTeller{team: w.store, offer: b.Thread.Offer}).
 		WithSignalsFolder(w.cfg.SignalsDir()).
 		WithLogger(w.logger)
-	desk := scheduleDesk{Service: b.Schedules, hosts: b.Suggestion, turns: b.Thread, store: w.store, now: clock.Now}
+	desk := scheduleDesk{Service: b.Schedules, hostDesk: b.hostDesk(w.store), now: clock.Now}
 	b.Toolbox.WithSchedules(desk)
 	b.Thread.WithSchedules(desk)
 	return nil
@@ -44,33 +44,13 @@ func (w *wiring) schedules() error {
 
 type scheduleDesk struct {
 	*schedules.Service
-	hosts interface {
-		IsHost(ctx context.Context, persona domain.PersonaID) bool
-	}
-	turns interface {
-		OwnerAsked(persona domain.PersonaID) bool
-	}
-	store Store
-	now   func() time.Time
+	hostDesk
+	now func() time.Time
 }
-
-func (d scheduleDesk) IsHost(ctx context.Context, persona domain.PersonaID) bool {
-	return d.hosts.IsHost(ctx, persona)
-}
-
-func (d scheduleDesk) OwnerAsked(persona domain.PersonaID) bool { return d.turns.OwnerAsked(persona) }
 
 func (d scheduleDesk) Note(ctx context.Context, note domain.ScheduleNote) error {
 	note.At = d.now()
 	return d.store.NoteSchedule(ctx, note)
-}
-
-func (d scheduleDesk) Projects(ctx context.Context) ([]domain.Project, error) {
-	board, err := d.store.Board(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return board.Projects, nil
 }
 
 func (d scheduleDesk) Cards(ctx context.Context, persona domain.PersonaID) ([]thread.ScheduleCard, error) {

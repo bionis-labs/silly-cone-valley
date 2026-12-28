@@ -57,12 +57,16 @@ func (f *fake) foldersBuildTurn(text string) {
 	}
 	home := folderHome.FindStringSubmatch(text)
 	m := rootFiles.FindStringSubmatch(text)
-	if m == nil || len(repos)+len(folders) == 0 && home == nil {
+	if m == nil {
 		f.text("This stand-in only builds tasks that name their root files.")
 		f.result("failed", true, "completed")
 		return
 	}
 	files := strings.Fields(m[1])
+	if len(repos)+len(folders) == 0 && home == nil {
+		root, _, _ := strings.Cut(files[0], "/")
+		repos[root], _ = os.Getwd()
+	}
 	if strings.Contains(text, folderTogether) {
 		f.barrier(filepath.Base(files[0]))
 	}

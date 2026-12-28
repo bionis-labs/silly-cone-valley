@@ -37,6 +37,8 @@ export const hasProject = (facts: SetupFacts): boolean => facts.projects.length 
 
 export const hasGoal = (facts: SetupFacts): boolean => facts.goals.length > 0;
 
+export const chatCanStart = (facts: SetupFacts): boolean => !hasProject(facts) && agentReady(facts);
+
 export const needsFirstProject = (facts: SetupFacts): boolean => facts.loaded && !hasProject(facts);
 
 export const redirectsToSetup = (facts: SetupFacts): boolean => facts.loaded && facts.state === "open" && !hasProject(facts) && !hasGoal(facts);

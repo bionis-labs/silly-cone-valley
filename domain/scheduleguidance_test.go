@@ -14,3 +14,10 @@ func TestSessionToolsGuidance_PointsToSchedulesOnlyWhenTheRunCanMakeThem(t *test
 	require.Contains(t, domain.SessionToolsGuidance([]string{"mcp__scv__schedule_save"}), line)
 	require.NotContains(t, domain.SessionToolsGuidance([]string{"mcp__scv__memory_save"}), "schedule_save")
 }
+
+func TestSessionToolsGuidance_SaysTheHostsChatNeedsNoProjectOnlyWhenTheRunCanMakeOne(t *testing.T) {
+	const line = "Your chat needs no project: answer general questions here. When the owner wants a new project, or to change what one works in, do it yourself with your shell, mcp__scv__project_add and mcp__scv__project_change; the set-up-a-project skill says how."
+
+	require.Contains(t, domain.SessionToolsGuidance([]string{"mcp__scv__project_add"}), line)
+	require.NotContains(t, domain.SessionToolsGuidance([]string{"mcp__scv__schedule_save"}), "project")
+}

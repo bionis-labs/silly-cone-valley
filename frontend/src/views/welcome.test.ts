@@ -456,6 +456,37 @@ test("Start goal is off with the reason beside it while there is no project", ()
   stop();
 });
 
+const chatLinks = (host: TestElement) => host.find("a").filter((link) => link.getAttribute("href") === "#/team/erlich" && !link.parent!.hidden);
+
+test("with an agent and no project the host step opens the host's chat and shows no goal form", () => {
+  answer();
+  const { host, stop } = open(storeOf(), "host");
+
+  assert.deepEqual(chatLinks(host).map((link) => link.textContent), ["Chat with Erlich"]);
+  assert.equal(host.find("form")[0].hidden, true);
+  stop();
+});
+
+test("the project step offers to ask the host for one until a project exists", () => {
+  answer();
+  const empty = open(storeOf(), "project");
+  assert.deepEqual(chatLinks(empty.host).map((link) => link.textContent), ["Ask Erlich to make one"]);
+  empty.stop();
+
+  const added = open(storeOf({ projects: [demo] }), "project");
+  assert.deepEqual(chatLinks(added.host), []);
+  added.stop();
+});
+
+test("no step offers the host's chat while no agent works", () => {
+  answer();
+  for (const step of ["project", "host"] as Step[]) {
+    const { host, stop } = open(storeOf({ check: claude("missing") }), step);
+    assert.deepEqual(chatLinks(host), [], step);
+    stop();
+  }
+});
+
 test("with a project and a passing check Start goal is on and says nothing against itself", () => {
   answer();
   const { host, stop } = open(storeOf({ projects: [demo] }), "host");
@@ -763,23 +794,34 @@ test("whatever answers a click in any step is a real button, link or field, and 
   }
 });
 
-function floorPrompt(store: Store) {
+function floorPrompt(store: Store, env = testStage(fake, { narrow: true }).env) {
   const host = new TestElement("section", fake);
   const restore = withCanvases(fake);
-  mountFloor(host as unknown as HTMLElement, store, testStage(fake, { narrow: true }).env);
+  mountFloor(host as unknown as HTMLElement, store, env);
   restore();
   return { host, prompt: host.find("section").find((node) => node.getAttribute("data-notice") === "first-project")! };
 }
 
-test("an empty Floor says so and offers Add a project and Setup guide, also after setup was skipped", () => {
+test("an empty Floor says so and offers the host's chat, Add a project and Setup guide, also after setup was skipped", () => {
   answer();
   for (const state of ["open", "skipped", "finished"] as FirstRunState[]) {
     const { prompt } = floorPrompt(storeOf({ state }));
 
     assert.equal(prompt.hidden, false, state);
     assert.equal(prompt.find("h2")[0].textContent, "Nobody is working yet");
+    assert.deepEqual(prompt.find("button").map((node) => node.textContent), ["Chat with Erlich"]);
     assert.deepEqual(prompt.find("a").map((link) => [link.textContent, link.getAttribute("href")]), [["Add a project", "#/projects"], ["Setup guide", "#/welcome"]]);
   }
+});
+
+test("the chat button of an empty Floor opens the host's chat", () => {
+  answer();
+  const stage = testStage(fake, { narrow: true });
+  const { prompt } = floorPrompt(storeOf(), stage.env);
+
+  prompt.find("button")[0].fire("click");
+
+  assert.equal(stage.chats.count, 1);
 });
 
 test("the Floor shows no prompt once a project exists, and none before the engine has answered", () => {

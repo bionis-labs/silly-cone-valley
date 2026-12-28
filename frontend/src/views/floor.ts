@@ -190,12 +190,13 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
   const waiting = h("p", { class: "floor-waiting", hidden: true }, youLink);
   const claude = h("div", { class: "banner", hidden: true, "data-notice": "claude" });
   const lane = h("div", { class: "banner", hidden: true, "data-notice": "lane" });
+  const firstChat = h("button", { type: "button", class: "primary", onclick: () => env.chat() });
   const noProject = h(
     "section",
     { class: "panel setup-prompt", hidden: true, "data-notice": "first-project", "aria-labelledby": "no-project-title" },
     h("h2", { id: "no-project-title" }, "Nobody is working yet"),
-    h("p", {}, "The team needs a repository to work on. Add a project, then give the host a goal."),
-    h("div", { class: "actions" }, h("a", { class: "link-button", href: hrefOf.projects }, "Add a project"), h("a", { class: "link-button quiet", href: hrefOf.welcome() }, "Setup guide")),
+    h("p", {}, "Say what you want to make, or add a project yourself."),
+    h("div", { class: "actions" }, firstChat, h("a", { class: "link-button quiet", href: hrefOf.projects }, "Add a project"), h("a", { class: "link-button quiet", href: hrefOf.welcome() }, "Setup guide")),
   );
   const heading = h("h1", { tabindex: -1 }, "Floor");
   const table = h("table", { class: "table floor-table" });
@@ -327,6 +328,7 @@ export function mountFloor(host: HTMLElement, store: Store, env: FloorEnv = brow
     renderRuntimeBanner(claude, store, store.bannerRuntime, () => heading.focus());
     renderLane(lane, store);
     noProject.hidden = !needsFirstProject(store.setupFacts);
+    firstChat.textContent = `Chat with ${store.hostName()}`;
     board.sync();
     const loaded = store.desk !== null;
     const line = loaded ? emptyFloorLine(store.roster, (store.goals ?? []).length, store.hostName()) : "";

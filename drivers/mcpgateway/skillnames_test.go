@@ -12,7 +12,7 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/room"
 )
 
-var toolLike = regexp.MustCompile("`((?:owner|work|task|plan|review|research|web|records|memory|knowledge|room|commit|goal|schedule|schedules)_[a-z_]+)`")
+var toolLike = regexp.MustCompile("`((?:owner|work|task|plan|review|research|web|records|memory|knowledge|room|commit|goal|schedule|schedules|project|projects)_[a-z_]+)`")
 
 func TestShippedSkills_EveryGatewayToolTheyNameExists(t *testing.T) {
 	box, client, builder := toolboxRig(t)
@@ -36,6 +36,7 @@ func TestShippedSkills_EveryGatewayToolTheyNameExists(t *testing.T) {
 	require.NoError(t, err)
 	collect(tokenOf(t, access))
 	box.WithSchedules(newStubDesk())
+	box.WithProjects(&stubProjects{})
 	access, err = box.OpenPersona(t.Context(), "run-host-chat", &keeperPersona{})
 	require.NoError(t, err)
 	collect(tokenOf(t, access))

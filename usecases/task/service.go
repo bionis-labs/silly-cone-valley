@@ -286,8 +286,8 @@ func refuseOverlap(projects []domain.Project, candidate domain.Root, self domain
 }
 
 func overlap(p domain.Project, r, candidate domain.Root) error {
-	if r.IsFolder() && candidate.IsFolder() && domain.Nested(r.Repository(), candidate.Repository()) {
-		return &domain.ConflictError{Reason: fmt.Sprintf("this folder is the folder root %s of the project %s, or inside or above it. A folder belongs to one project.", r.ID(), echoed(p.Name().String()))}
+	if r.IsFolder() && candidate.IsFolder() && r.Repository() == candidate.Repository() {
+		return &domain.ConflictError{Reason: fmt.Sprintf("this folder is already the root %s of the project %s", r.ID(), echoed(p.Name().String()))}
 	}
 	return nil
 }

@@ -187,7 +187,7 @@ func TestAddProject_AFolderBecomesAFolderHomeRootWithNoBranch(t *testing.T) {
 	require.NoError(t, err, "a repository root may join a folder project")
 }
 
-func TestAddRoot_AFolderIsRefusedWithABranchInsideTheAppAtTheTopOfARepositoryOrInsideAnotherProjectsFolder(t *testing.T) {
+func TestAddRoot_AFolderIsRefusedWithABranchInsideTheAppAtTheTopOfARepositoryOrAlreadyAnotherProjectsFolder(t *testing.T) {
 	r := newSiteRig(t)
 	r.svc = r.svc.WithEngineRoot("/home/me/.scv")
 	project, err := r.add(t)
@@ -201,7 +201,7 @@ func TestAddRoot_AFolderIsRefusedWithABranchInsideTheAppAtTheTopOfARepositoryOrI
 
 	require.ErrorContains(t, add("/home/me/docs", "main"), "a folder has no branch")
 	require.ErrorContains(t, add("/home/me/.scv/x", ""), "the app's own folder")
-	require.ErrorContains(t, add("/home/me/notes/2026", ""), "A folder belongs to one project.")
+	require.ErrorContains(t, add("/home/me/notes", ""), "this folder is already the root notes of the project Notes")
 	_, err = r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: project.ID, Kind: "plain", Repository: "/home/me/docs"})
 	require.ErrorIs(t, err, domain.ErrInvalid)
 	r.git.folderErr = fmt.Errorf("%w: /home/me/api", task.ErrRepositoryTop)
@@ -211,17 +211,25 @@ func TestAddRoot_AFolderIsRefusedWithABranchInsideTheAppAtTheTopOfARepositoryOrI
 	require.NoError(t, add("/home/me/site/web", ""), "a folder inside the home repository")
 }
 
-func TestAddRoot_AFolderMayHoldAnotherProjectsRepositoryAndOnlyFoldersOfTwoProjectsNeverOverlap(t *testing.T) {
+func TestAddProject_FoldersAndRepositoriesOfOtherProjectsMaySitInsideOrAroundAProjectsFolder(t *testing.T) {
 	r := newSiteRig(t)
 	site, err := r.add(t)
 	require.NoError(t, err)
-	_, err = r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Home", Kind: "folder", Repository: "/home/me"})
+	for _, in := range []task.AddProjectInput{
+		{Name: "Development", Kind: "folder", Repository: "/home/me/dev"},
+		{Name: "Shop", Repository: "/home/me/dev/shop", BaseBranch: "main"},
+		{Name: "Notes", Kind: "folder", Repository: "/home/me/dev/notes"},
+		{Name: "Recipes", Kind: "folder", Repository: "/home/me/dev/notes/recipes"},
+		{Name: "Everything", Kind: "folder", Repository: "/home/me"},
+	} {
+		_, err := r.svc.AddProject(t.Context(), in)
+		require.NoError(t, err, in.Name)
+	}
+	_, err = r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: site.ID, Kind: "folder", Repository: "/home/me/dev/drafts"})
 	require.NoError(t, err)
 
-	_, err = r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Inner", Repository: "/home/me/notes/inner", BaseBranch: "main"})
-	require.NoError(t, err)
-	_, err = r.svc.AddRoot(t.Context(), task.AddRootInput{ProjectID: site.ID, Kind: "folder", Repository: "/home/me/notes"})
-	require.EqualError(t, err, "conflict: this folder is the folder root me of the project Home, or inside or above it. A folder belongs to one project.")
+	_, err = r.svc.AddProject(t.Context(), task.AddProjectInput{Name: "Again", Kind: "folder", Repository: "/home/me/dev/notes"})
+	require.EqualError(t, err, "conflict: this folder is already the root notes of the project Notes")
 }
 
 func TestReview_AFolderRootShowsItsChangesAgainstTheCopiesKeptInTheHomeRootsBackupFolder(t *testing.T) {

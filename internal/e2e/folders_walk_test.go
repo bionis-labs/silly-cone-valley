@@ -84,7 +84,7 @@ func TestFoldersWalk_TwoTasksChangeOneFolderAtOnceItsOwnersProcessSurvivesAndThe
 	require.NoError(t, err)
 	require.Equal(t, resolved, project.Roots[0].Path, "a folder added through a link is kept as the folder it leads to")
 	_, err = w.b.Task.AddProject(t.Context(), task.AddProjectInput{Name: "Again", Kind: "folder", Repository: link})
-	require.ErrorContains(t, err, "A folder belongs to one project.", "the link is the same folder")
+	require.ErrorContains(t, err, "already the root notes of the project Notes", "the link is the same folder")
 	a := serveAPI(t, w)
 
 	var submitted struct {

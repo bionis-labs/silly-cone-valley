@@ -37,6 +37,7 @@ type Toolbox struct {
 	pullReviewer PullReviewer
 	amender      GoalAmender
 	schedules    ScheduleDesk
+	projects     ProjectDesk
 	history      HistoryDesk
 }
 

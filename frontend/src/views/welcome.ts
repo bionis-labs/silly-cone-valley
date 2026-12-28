@@ -1,7 +1,7 @@
 import { closeFirstRun, isSessionEnded, messageOf, setTeamRuntime, submitGoal, type Goal } from "../api.ts";
 import { APP_NAME, tabTitle } from "../format.ts";
 import { personaBust } from "../bust.ts";
-import { allDone, canContinue, emptyGoalText, entryStep, exampleGoals, firstGoal, fixText, nextOf, previousOf, startBlock, stepCount, stepLabels, stepStates, steps, stepTitle, summaryOf, useForEveryone, waitText, type SetupFacts, type Step } from "../firstrunmodel.ts";
+import { allDone, canContinue, chatCanStart, emptyGoalText, entryStep, exampleGoals, firstGoal, fixText, nextOf, previousOf, startBlock, stepCount, stepLabels, stepStates, steps, stepTitle, summaryOf, useForEveryone, waitText, type SetupFacts, type Step } from "../firstrunmodel.ts";
 import { runtimeKinds, runtimeLabel } from "../runtimemodel.ts";
 import { announce, chip, fillSelect, h, keepFocus, sendsOnEnter } from "../dom.ts";
 import { firstLine, goalStateLabel, goalStateTone } from "../goalmodel.ts";
@@ -90,6 +90,19 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
   skipStep.addEventListener("click", () => following && go(hrefOf.welcome(following)));
   skipSetup.addEventListener("click", () => void close("skipped"));
 
+  function chatInstead(words: () => string): { node: HTMLElement; render: () => void } {
+    const link = h("a", { class: "link-button" });
+    const node = h("div", { class: "actions", hidden: true }, link);
+    return {
+      node,
+      render() {
+        node.hidden = !chatCanStart(facts()) || store.hostId() === "";
+        link.textContent = words();
+        link.setAttribute("href", hrefOf.persona(store.hostId()));
+      },
+    };
+  }
+
   function welcomeBody(): Body {
     return { nodes: [], render() {} };
   }
@@ -135,11 +148,13 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
       missed.hidden = text === "";
       next.focus();
     }, false);
+    const ask = chatInstead(() => `Ask ${hostSentence()} to make one`);
     let shown = "";
     return {
-      nodes: [added, missed, form.form],
+      nodes: [ask.node, added, missed, form.form],
       render() {
         form.render();
+        ask.render();
         const projects = facts().projects;
         form.form.hidden = projects.length > 0;
         added.hidden = projects.length === 0;
@@ -247,7 +262,7 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
     function renderForm() {
       const current = facts();
       const goal = firstGoal(current);
-      form.hidden = goal !== undefined;
+      form.hidden = goal !== undefined || chatCanStart(current);
       started.hidden = goal === undefined;
       const block = startBlock(current, hostSentence(), store.can("goal.submit"));
       start.disabled = submitting || block.text !== "";
@@ -283,10 +298,12 @@ function mountStep(host: HTMLElement, store: Store, step: Step): Mounted {
       intro.replaceChildren(personaBust(store.personaOf(id) ?? { id }, "xl", "idle"));
     }
 
+    const chat = chatInstead(() => `Chat with ${hostSentence()}`);
     return {
-      nodes: [intro, form, started],
+      nodes: [intro, chat.node, form, started],
       render() {
         renderIntro();
+        chat.render();
         renderForm();
       },
     };

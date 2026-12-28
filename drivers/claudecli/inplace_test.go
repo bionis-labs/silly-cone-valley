@@ -66,3 +66,55 @@ func TestInPlace_TwoSessionsShareAFolderRootAndStoppingThemSweepsNothingStartedT
 		require.True(t, runningNow(cmd.Process.Pid), "a process started in the folder outlives the sessions: %v", cmd.Args)
 	}
 }
+
+func TestInPlace_ASessionInARepositoryUnderAFolderRootRunsBesideTheOneInTheFolder(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	folder := filepath.Join(base, "development")
+	worktree := filepath.Join(folder, "shop", ".scv", "worktrees", "task-1")
+	personas := filepath.Join(base, "persona")
+	require.NoError(t, os.MkdirAll(worktree, 0o755))
+	require.NoError(t, os.MkdirAll(personas, 0o755))
+	script := filepath.Join(t.TempDir(), "claude")
+	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\nsleep 30\n"), 0o755))
+	around := run.SessionSpec{Dir: folder, InPlace: true}
+	inside := run.SessionSpec{Dir: worktree}
+	for _, tc := range []struct {
+		name  string
+		order []run.SessionSpec
+	}{
+		{"the folder first", []run.SessionSpec{around, inside}},
+		{"the repository first", []run.SessionSpec{inside, around}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rt := fakeRuntime("echo", func(o *claudecli.Options) { o.PersonaRoot, o.SweepGrace = personas, 200*time.Millisecond })
+			sessions := map[string]run.Session{}
+			for _, spec := range tc.order {
+				spec.ID, spec.Model, spec.Regular, spec.Controller = uuid.New().String(), "fake", true, newController()
+				session, err := rt.Start(t.Context(), spec)
+				require.NoError(t, err)
+				sessions[spec.Dir] = session
+			}
+			left := exec.Command(script, "-p", "--input-format", "stream-json")
+			left.Dir = worktree
+			require.NoError(t, left.Start())
+			gone := make(chan struct{})
+			go func() {
+				_, _ = left.Process.Wait()
+				close(gone)
+			}()
+			t.Cleanup(func() { _ = left.Process.Kill() })
+
+			info, err := sessions[worktree].Stop(context.Background(), time.Second)
+			require.NoError(t, err)
+			require.GreaterOrEqual(t, info.Swept, 1, "the repository's own leftovers are swept while the folder's session lives")
+			select {
+			case <-gone:
+			case <-time.After(5 * time.Second):
+				require.Fail(t, "the process left in the worktree still runs")
+			}
+			_, err = sessions[folder].Stop(context.Background(), time.Second)
+			require.NoError(t, err)
+		})
+	}
+}

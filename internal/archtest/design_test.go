@@ -160,12 +160,12 @@ func TestDesign_EveryOwnerOnlyPersonaNameIsStillDeclaredSoARenameCannotQuietlyDr
 
 var projectRootsNames = []string{"WithRootsOf", "RestoreRoot", "AddRoot", "RemoveRoot", "ChangeRoot", "SetRoot"}
 
-func TestDesign_OnlyTheTaskServiceTheStoresAndTheWireChangeTheRootsAProjectKeepsSoNoRunCanChangeWhatItWorksOn(t *testing.T) {
+func TestDesign_OnlyTheTaskServiceTheStoresTheWireAndTheHostsOwnChatChangeTheRootsAProjectKeepsSoNoTaskCanChangeWhatItWorksOn(t *testing.T) {
 	t.Parallel()
 	allowed := func(rel string) bool {
 		return strings.HasPrefix(rel, "domain/") || strings.HasPrefix(rel, "usecases/task/") || strings.HasPrefix(rel, "internal/contract/") ||
 			strings.HasPrefix(rel, "drivers/sqlite/") || strings.HasPrefix(rel, "drivers/memory/") ||
-			rel == "drivers/httpapi/projectrootsapi.go"
+			rel == "drivers/httpapi/projectrootsapi.go" || rel == "drivers/mcpgateway/projecttools.go"
 	}
 	var seen int
 	for _, f := range production(loadSources(t)) {
@@ -176,7 +176,7 @@ func TestDesign_OnlyTheTaskServiceTheStoresAndTheWireChangeTheRootsAProjectKeeps
 			}
 			seen++
 			if !allowed(f.Path) {
-				t.Errorf("%s: %s changes the roots a project keeps, which only the task service, the stores and the owner's commands do; a run, a gateway tool or a prompt never does", f.Path, sel.Sel.Name)
+				t.Errorf("%s: %s changes the roots a project keeps, which only the task service, the stores, the owner's commands and the project tools of the host's own chat do; a task, a review or a prompt never does", f.Path, sel.Sel.Name)
 			}
 			return true
 		})

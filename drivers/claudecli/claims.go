@@ -16,15 +16,21 @@ func newClaims() *claims { return &claims{live: map[*claim]struct{}{}} }
 
 func overlaps(a, b string) bool { return within(a, b) || within(b, a) }
 
+func (c *claim) sharedAround(dir string) bool { return c.shared && c.dir != dir && within(c.dir, dir) }
+
+func (c *claim) bars(other *claim) bool {
+	return overlaps(c.dir, other.dir) && !(c.shared && other.shared) && !c.sharedAround(other.dir) && !other.sharedAround(c.dir)
+}
+
 func (c *claims) acquire(dir string, shared bool) (*claim, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	mine := &claim{dir: dir, shared: shared}
 	for other := range c.live {
-		if overlaps(other.dir, dir) && !(shared && other.shared) {
+		if mine.bars(other) {
 			return nil, false
 		}
 	}
-	mine := &claim{dir: dir, shared: shared}
 	c.live[mine] = struct{}{}
 	return mine, true
 }
@@ -39,7 +45,7 @@ func (c *claims) busy(dir string, except *claim) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for other := range c.live {
-		if other != except && overlaps(other.dir, dir) {
+		if other != except && overlaps(other.dir, dir) && !other.sharedAround(dir) {
 			return true
 		}
 	}

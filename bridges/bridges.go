@@ -329,6 +329,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, opts ...Op
 	b.AlwaysBlue = newAlwaysBlue(cfg, b.Roster, b.Environment.Now, logger)
 	b.Footprint = footprint.New(store, diskstat.New(), footprint.Settings{Home: resolved(cfg.Home), AppRoot: resolved(cfg.Root), OS: runtime.GOOS, PhoneKeys: phoneKeysPath(resolved(cfg.Home))})
 	b.Folders = folderlisting.New(folderfs.New(), b.Git, cfg.Home)
+	toolbox.WithProjects(projectDesk{Service: b.Task, hostDesk: b.hostDesk(store), folders: b.Folders})
 	b.City = city.New(store, b.Git, folderfs.New(), b.Environment.Now).WithWork(store, workSource{git: b.Git, lists: folderlist.New(cfg.FolderListsDir())}).WithLogger(logger)
 	b.Wrap = wrap.New(wrap.Sources{Events: store, Goals: b.Goal, Receipts: b.Task, Records: b.Records, Board: b.AlwaysBlue}, b.Environment.Now)
 	if err := b.bootstrapRoster(ctx, cfg.Team); err != nil {

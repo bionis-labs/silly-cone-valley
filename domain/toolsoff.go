@@ -55,6 +55,9 @@ func SessionToolsGuidance(gateway []string) string {
 	if slices.Contains(gateway, GatewayToolPrefix+"schedule_save") {
 		off += " When the owner wants something done again and again, or when a file shows something, make it with " + GatewayToolPrefix + "schedule_save; the watch-and-schedule skill says how. Every schedule repeats. For something that happens once, tell the owner it cannot be scheduled yet."
 	}
+	if slices.Contains(gateway, GatewayToolPrefix+"project_add") {
+		off += " Your chat needs no project: answer general questions here. When the owner wants a new project, or to change what one works in, do it yourself with your shell, " + GatewayToolPrefix + "project_add and " + GatewayToolPrefix + "project_change; the set-up-a-project skill says how."
+	}
 	if asks := AskGuidance(gateway); asks != "" {
 		return asks + " " + off
 	}
