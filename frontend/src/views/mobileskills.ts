@@ -1,5 +1,6 @@
 import { fetchGlobalSkills, fetchSkills, isSessionEnded, messageOf } from "../api.ts";
 import { announce, h } from "../dom.ts";
+import { onHostChange } from "../hostchange.ts";
 import { routeHref } from "../mobilemodel.ts";
 import { bulkResultText, notRefreshedText, type GlobalSkill, type SkillsSnapshot } from "../skillsmodel.ts";
 import type { Store } from "../store.ts";
@@ -131,6 +132,7 @@ export function createMobileSkills(store: Store): MobileSkills {
 
   retry.addEventListener("click", () => void load());
   void load();
+  const stopHost = onHostChange(store, () => void load());
 
   return {
     node,
@@ -142,6 +144,7 @@ export function createMobileSkills(store: Store): MobileSkills {
     },
     stop() {
       stopped = true;
+      stopHost();
       library.close();
       flow.close();
       bulk.close();

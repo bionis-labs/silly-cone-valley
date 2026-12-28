@@ -17,6 +17,7 @@ The embedded copy is the source. `domain.ShippedSkillIDs` and the role table in 
 | `share-with-the-owner` | `owner_share` | a file or a table in the reply, one share per thing with a title and a note, what each kind of file looks like to the owner, when a before and after pair helps, no secrets |
 | `watch-and-schedule` | `schedules_read`, `schedule_save`, `schedule_remove` | when a time is enough and when to watch a file, the signals folder, each measure and repeat mode, a health check, telling against starting a goal; host only |
 | `set-up-a-project` | `projects_read`, `project_add`, `project_change` | folder or repository, where to put it, the first commit, adding it to the app, the goal in the right project, GitHub only when asked; host only |
+| `run-the-app` | `app_read`, `app_change` | hiring and sending home, making someone up, briefs, roles, looks, desks and models, reviewing and installing a skill, switching it on, weather and notifications, what stays the owner's; host only |
 | `find-the-edge-cases` | | the empty, the huge, the repeated, the interrupted |
 | `flag-the-risk` | `owner_ask` | clauses that cost money or freedom, in plain words |
 | `change-safely` | `owner_ask`, `work_submit` | reversible, tried where it cannot hurt, in steps |

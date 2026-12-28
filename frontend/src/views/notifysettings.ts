@@ -6,7 +6,7 @@ import { deliveryLine, kindChoices, needKinds, quietTimes, quietValue, type Need
 
 type Inputs = { kinds: Map<NeedKind, HTMLInputElement>; quietOn: HTMLInputElement; from: HTMLInputElement; to: HTMLInputElement };
 
-export function createNotifySection(browser: BrowserNotifications | null, ...extra: HTMLElement[]): { node: HTMLElement; stop: () => void } {
+export function createNotifySection(browser: BrowserNotifications | null, ...extra: HTMLElement[]): { node: HTMLElement; reload: () => void; stop: () => void } {
   const problem = h("p", { class: "field-error", id: "notify-problem", role: "alert", hidden: true });
   const retry = h("button", { type: "button", hidden: true }, "Read the notification settings again");
   const delivery = h("p", { class: "hint", id: "notify-delivery" });
@@ -166,6 +166,7 @@ export function createNotifySection(browser: BrowserNotifications | null, ...ext
   );
   return {
     node,
+    reload: () => void load(false),
     stop() {
       closed = true;
     },

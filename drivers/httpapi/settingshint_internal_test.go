@@ -9,7 +9,7 @@ import (
 )
 
 func TestSettingsSet_TheHintNamesEveryLiveKey(t *testing.T) {
-	_, err := settingsCommands["settings.set"](&Server{}, commandRequest{Type: "settings.set", Payload: []byte(`{"nope":1}`)})
+	_, err := settingsCommands["settings.set"].build(&Server{}, commandRequest{Type: "settings.set", Payload: []byte(`{"nope":1}`)})
 
 	require.Error(t, err)
 	for _, key := range domain.LiveKeys() {

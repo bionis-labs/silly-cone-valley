@@ -1,4 +1,5 @@
 import { h } from "../dom.ts";
+import { onHostChange } from "../hostchange.ts";
 import type { Store } from "../store.ts";
 import { createEngineSection } from "./enginesettings.ts";
 import { createGithubSection } from "./githubsettings.ts";
@@ -30,6 +31,10 @@ export function createMobileSettings(store: Store): MobileSettings {
   );
   void store.refreshGithub();
   void store.refreshWeather();
+  const stopHost = onHostChange(store, () => {
+    notifications.reload();
+    void store.refreshWeather();
+  });
   return {
     node,
     render() {
@@ -45,6 +50,7 @@ export function createMobileSettings(store: Store): MobileSettings {
       }
     },
     stop() {
+      stopHost();
       notifications.stop();
       engine.stop();
     },

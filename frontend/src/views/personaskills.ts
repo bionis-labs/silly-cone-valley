@@ -1,5 +1,6 @@
 import { fetchGlobalSkills, fetchSkills, isSessionEnded, messageOf, setPersonaSkill, type Persona } from "../api.ts";
 import { announce, chip, h, keepFocus } from "../dom.ts";
+import { onHostChange } from "../hostchange.ts";
 import { visible } from "../format.ts";
 import { onceKey } from "../idempotency.ts";
 import { hrefOf } from "../router.ts";
@@ -205,6 +206,7 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
 
   retry.addEventListener("click", () => void load(false));
   void load(false);
+  const stopHost = onHostChange(store, () => busy === "" && void load(false));
 
   return {
     node,
@@ -221,6 +223,7 @@ export function createPersonaSkills(store: Store, personaId: string, onEnded: (e
     },
     close() {
       closed = true;
+      stopHost();
       flow.close();
       bulk.close();
     },

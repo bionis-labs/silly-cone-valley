@@ -12,12 +12,15 @@ import (
 	"github.com/bionis-labs/silly-cone-valley/usecases/task"
 )
 
-type commandSpec func(s *Server, req commandRequest) (command, error)
+type commandSpec struct {
+	shape string
+	build func(s *Server, req commandRequest) (command, error)
+}
 
 func spec[P any](shape string, handler func(*Server) func(context.Context, P) (any, error)) commandSpec {
-	return func(s *Server, req commandRequest) (command, error) {
+	return commandSpec{shape: shape, build: func(s *Server, req commandRequest) (command, error) {
 		return bind(req, shape, handler(s))
-	}
+	}}
 }
 
 func bound[P any](do func(*Server, context.Context, P) (any, error)) func(*Server) func(context.Context, P) (any, error) {
@@ -41,22 +44,22 @@ var commandTables = []map[string]commandSpec{
 var allCommands = sync.OnceValue(func() map[string]commandSpec {
 	merged := map[string]commandSpec{}
 	for _, table := range commandTables {
-		for name, build := range table {
+		for name, known := range table {
 			if _, twice := merged[name]; twice {
 				panic("httpapi: command " + name + " is in two command tables")
 			}
-			merged[name] = build
+			merged[name] = known
 		}
 	}
 	return merged
 })
 
 func (s *Server) commandFor(req commandRequest) (command, error) {
-	build, known := allCommands()[req.Type]
+	spec, known := allCommands()[req.Type]
 	if !known {
 		return command{}, fmt.Errorf("%w: unknown command type %q", domain.ErrInvalid, req.Type)
 	}
-	return build(s, req)
+	return spec.build(s, req)
 }
 
 var snapshotCapabilities = []string{

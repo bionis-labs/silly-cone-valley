@@ -2,12 +2,12 @@ package main
 
 import "cmp"
 
-func (f *fake) projectTurn() {
+func (f *fake) hostToolTurn(tool string) {
 	f.init()
-	reply, err := f.hookedCall("project_add", f.command)
+	reply, err := f.hookedCall(tool, f.command)
 	if err != nil {
-		reply.text = "project_add failed: " + err.Error()
+		reply.text = tool + " failed: " + err.Error()
 	}
-	f.text(cmp.Or(reply.text, "project_add answered nothing"))
-	f.result("added", false, "completed")
+	f.text(cmp.Or(reply.text, tool+" answered nothing"))
+	f.result("done", false, "completed")
 }

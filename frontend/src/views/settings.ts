@@ -1,4 +1,5 @@
 import { announce, h } from "../dom.ts";
+import { onHostChange } from "../hostchange.ts";
 import { siteNotifications, type BrowserNotifications } from "../notifybrowser.ts";
 import { motionAllowed, sitePrefs, steppedTextSize, type PrefStore, type Prefs } from "../prefs.ts";
 import { hrefOf } from "../router.ts";
@@ -222,9 +223,14 @@ export function mountSettings(host: HTMLElement, store: Store, prefs: PrefStore 
   void store.refreshGithub();
   const stopPrefs = prefs.subscribe(render);
   const stopStore = store.subscribe(renderEngineSide);
+  const stopHost = onHostChange(store, () => {
+    notifications.reload();
+    void store.refreshWeather();
+  });
   return () => {
     stopPrefs();
     stopStore();
+    stopHost();
     unwatch();
     engine.stop();
     phone.stop();

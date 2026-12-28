@@ -21,3 +21,10 @@ func TestSessionToolsGuidance_SaysTheHostsChatNeedsNoProjectOnlyWhenTheRunCanMak
 	require.Contains(t, domain.SessionToolsGuidance([]string{"mcp__scv__project_add"}), line)
 	require.NotContains(t, domain.SessionToolsGuidance([]string{"mcp__scv__schedule_save"}), "project")
 }
+
+func TestSessionToolsGuidance_SaysTheHostChangesTheAppOnlyWhenTheRunCan(t *testing.T) {
+	const line = "do it yourself with mcp__scv__app_change; the run-the-app skill says how."
+
+	require.Contains(t, domain.SessionToolsGuidance([]string{"mcp__scv__app_change"}), line)
+	require.NotContains(t, domain.SessionToolsGuidance([]string{"mcp__scv__project_add"}), "app_change")
+}

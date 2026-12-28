@@ -1,5 +1,6 @@
 import { fetchShares, messageOf, isSessionEnded, fixPull, fetchSnoozes, fetchAsk, fetchAsks, fetchBoard, fetchDesk, fetchConfirmations, fetchGoals, fetchMetrics, fetchNoteProposals, fetchRooms, fetchRun, fetchRunHistory, fetchRunPage, fetchUsage, fetchWeather, fetchGithub, fetchPush, type GithubWire, type RedPullWire, type Board, type RuntimeCheck, type Desk, type FirstRunState, type Goal, type HireNeed, type Hirable, type NoteProposal, type Metrics, type Persona, type Room, type RoomList, type Root, type Run, type SuggestionWaiting, type Task, type Usage } from "./api.ts";
 import type { WeatherWire } from "./floorweather.ts";
+import { onHostChange } from "./hostchange.ts";
 import type { PushView } from "./pushmodel.ts";
 import { sharedOfTask, type Share } from "./sharemodel.ts";
 import { AskDrafts, forOwner, isPastDeadline, isWaiting, orderAsks, type Ask, type AskList } from "./askmodel.ts";
@@ -1025,7 +1026,9 @@ export class Store {
   followWeather(): () => void {
     this.weatherFollowers++;
     if (this.weatherFollowers === 1) void this.refreshWeather();
+    const stopHost = onHostChange(this, () => void this.refreshWeather());
     return () => {
+      stopHost();
       this.weatherFollowers = Math.max(0, this.weatherFollowers - 1);
       if (this.weatherFollowers > 0 || this.weatherTimer === undefined) return;
       window.clearTimeout(this.weatherTimer);

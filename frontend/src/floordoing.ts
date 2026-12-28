@@ -43,6 +43,11 @@ const plainWords: Record<string, string> = {
   mcp__scv__task_progress: "Updating the checklist",
   mcp__scv__knowledge_save: "Keeping a knowledge entry",
   mcp__scv__knowledge_retire: "Retiring a knowledge entry",
+  mcp__scv__projects_read: "Looking at the projects",
+  mcp__scv__project_add: "Adding a project",
+  mcp__scv__project_change: "Changing a project",
+  mcp__scv__app_read: "Looking around the app",
+  mcp__scv__app_change: "Changing the app for you",
 };
 
 const SECRET_PART = /^(\.env.*|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.ssh|\.aws|\.gnupg|\.kube|\.docker|id_(rsa|dsa|ecdsa|ed25519).*|.*\.(pem|key|p12|pfx|keystore|jks|kdbx|gpg|asc|ppk|p8|keychain|keychain-db)|service-account.*\.json|.*(secret|token|credential|passwd|password|apikey|api[-_]key|private[-_]?key).*)$/i;

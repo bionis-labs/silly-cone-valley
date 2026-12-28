@@ -38,6 +38,7 @@ type Toolbox struct {
 	amender      GoalAmender
 	schedules    ScheduleDesk
 	projects     ProjectDesk
+	app          AppDesk
 	history      HistoryDesk
 }
 

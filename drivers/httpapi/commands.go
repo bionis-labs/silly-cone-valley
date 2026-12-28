@@ -138,7 +138,7 @@ var accountCommands = map[string]commandSpec{
 	"persona.set_look":         spec(`{"persona_id": "...", "look": {"skin": "#rrggbb", "hair": "#rrggbb", "style": "...", "shirt": "#rrggbb"} or null}`, bound((*Server).setLook)),
 	"persona.set_title":        spec(`{"persona_id": "...", "title": "..." or null (the key is needed)}`, bound((*Server).setTitle)),
 	"persona.set_props":        spec(`{"persona_id": "...", "props": ["plant", "mug"] or null (the key is needed)}`, bound((*Server).setProps)),
-	"persona.set_model":        spec(`{"persona_id": "...", "tier": "fast|deep" or null (the key is needed)}`, bound((*Server).setModel)),
+	"persona.set_model":        spec(`{"persona_id": "...", "tier": "fast|deep" or null, "model": "a model name" or null (either or both)}`, bound((*Server).setModel)),
 	"persona.set_memory":       spec(`{"persona_id": "...", "notes_enabled": true|false, "notes_proposals": true|false (either or both)}`, bound((*Server).setMemory)),
 	"persona.set_setup":        spec(`{"persona_id": "...", "own_setup": true|false}`, bound((*Server).setSetup)),
 	"persona.set_chrome":       spec(`{"persona_id": "...", "chrome": "on|off" or null (the key is needed)}`, bound((*Server).setChrome)),

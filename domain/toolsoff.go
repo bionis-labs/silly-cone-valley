@@ -58,6 +58,9 @@ func SessionToolsGuidance(gateway []string) string {
 	if slices.Contains(gateway, GatewayToolPrefix+"project_add") {
 		off += " Your chat needs no project: answer general questions here. When the owner wants a new project, or to change what one works in, do it yourself with your shell, " + GatewayToolPrefix + "project_add and " + GatewayToolPrefix + "project_change; the set-up-a-project skill says how."
 	}
+	if slices.Contains(gateway, GatewayToolPrefix+"app_change") {
+		off += " When the owner wants someone hired, sent home or changed, a skill added, or the weather or notifications set, do it yourself with " + GatewayToolPrefix + "app_change; the run-the-app skill says how."
+	}
 	if asks := AskGuidance(gateway); asks != "" {
 		return asks + " " + off
 	}

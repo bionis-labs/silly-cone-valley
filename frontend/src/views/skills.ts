@@ -1,5 +1,6 @@
 import { fetchGlobalSkills, fetchSkills, isSessionEnded, messageOf } from "../api.ts";
 import { announce, h } from "../dom.ts";
+import { onHostChange } from "../hostchange.ts";
 import { pageHead } from "./pagehead.ts";
 import { alertBox, skeleton, toast } from "./ui.ts";
 import { bulkResultText, notRefreshedText, type GlobalSkill, type SkillInfo, type SkillsSnapshot } from "../skillsmodel.ts";
@@ -137,6 +138,7 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
   install.paint();
   void load(false);
 
+  const stopHost = onHostChange(store, () => void load(false));
   const stop = store.subscribe(() => {
     install.paint();
     computer.render(globals, globalsProblem);
@@ -149,6 +151,7 @@ export function mountSkills(host: HTMLElement, store: Store): () => void {
     install.close();
     flow.close();
     bulk.close();
+    stopHost();
     stop();
   };
 }
