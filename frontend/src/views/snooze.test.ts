@@ -88,10 +88,12 @@ function boxes(mounted: ReturnType<typeof mount>, trigger: { x: number; y: numbe
   mounted.menu.box = { x: 0, y: 0, ...menu };
 }
 
-test("the menu is as tall as its options and never spreads them, whatever height the browser gives a popover", () => {
-  const rule = readFileSync(new URL("../../public/style.css", import.meta.url), "utf8").match(/^\.snooze-menu \{([^}]*)\}/m)![1];
-  assert.match(rule, /[;\s]height: auto;/);
-  assert.match(rule, /align-content: start;/);
+test("every popover sets its own height, because the browser's default can fill the window", () => {
+  const css = readFileSync(new URL("../../public/style.css", import.meta.url), "utf8");
+  const fixed = (name: string) => css.match(new RegExp(`^\\s*\\.${name} \\{ position: fixed;([^}]*)\\}`, "m"))![1];
+  for (const name of ["snooze-menu", "nav-more-list", "toasts"]) assert.match(fixed(name), /\sheight: auto;/, name);
+  for (const name of ["snooze-menu", "nav-more-list"]) assert.match(fixed(name), /align-content: start;/, name);
+  assert.match(fixed("page-hand"), /\sheight: 96px;/);
 });
 
 test("the menu is a manual popover, shown in the top layer while open and taken out of it when closed", () => {

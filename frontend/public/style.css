@@ -231,7 +231,7 @@ h1:focus, :is(h2, h3)[tabindex="-1"]:focus { outline: none; }
 .nav-more-button:active { --press: var(--face); }
 .nav-more-list { margin: 0; padding: 0; list-style: none; }
 @media (min-width: 46.0625rem) {
-  .nav-more-list { position: fixed; inset: auto; height: auto; margin: 0; gap: 2px; min-width: 12rem; padding: 0.25rem; color: inherit; overflow: visible; background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.22); }
+  .nav-more-list { position: fixed; inset: auto; height: auto; align-content: start; margin: 0; gap: 2px; min-width: 12rem; padding: 0.25rem; color: inherit; overflow: visible; background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 24px rgb(0 0 0 / 0.22); }
   .nav-more-list:popover-open { display: grid; }
   .nav-more-list a { flex-direction: row; justify-content: flex-start; gap: 0.75rem; min-height: 2.5rem; padding-inline: 0.75rem; font-size: 0.875rem; text-align: start; }
   .nav-more-list a[aria-current="page"]::before { content: none; }
@@ -453,7 +453,7 @@ input[type="checkbox"][role="switch"]:disabled { opacity: 0.55; cursor: not-allo
 .more-list > .quiet-danger { color: var(--danger); }
 .more-list > hr { margin: 0.125rem 0; border: 0; border-top: 1px solid var(--border); }
 
-.toasts { position: fixed; inset: auto; bottom: 1rem; inset-inline-end: 1rem; z-index: 40; margin: 0; padding: 0; overflow: visible; color: inherit; background: none; border: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; width: min(24rem, calc(100vw - 2rem)); pointer-events: none; }
+.toasts { position: fixed; inset: auto; height: auto; bottom: 1rem; inset-inline-end: 1rem; z-index: 40; margin: 0; padding: 0; overflow: visible; color: inherit; background: none; border: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; width: min(24rem, calc(100vw - 2rem)); pointer-events: none; }
 .toasts:empty { display: none; }
 .toasts:not(:popover-open):not(:empty) { display: flex; }
 .toast { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.625rem; padding: 0.5rem 0.375rem 0.5rem 0.75rem; color: var(--text); background: var(--raised); border: 1px solid var(--border-strong); border-inline-start: 4px solid var(--success); box-shadow: 0 8px 24px rgb(0 0 0 / 0.24); pointer-events: auto; }
