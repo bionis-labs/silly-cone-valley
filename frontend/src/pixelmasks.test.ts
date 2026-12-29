@@ -14,7 +14,7 @@ test("the mask file is generated from the icon set and holds every icon the styl
 });
 
 test("every page links the mask file before the stylesheet", () => {
-  for (const page of ["../index.html", "../mini.html", "../mobile.html"]) {
+  for (const page of ["../index.html", "../mobile.html"]) {
     const html = read(page);
     assert.ok(html.indexOf('href="/pixel-masks.css"') > 0 && html.indexOf('href="/pixel-masks.css"') < html.indexOf('href="/style.css"'), page);
   }

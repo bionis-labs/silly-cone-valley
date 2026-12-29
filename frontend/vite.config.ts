@@ -28,7 +28,7 @@ const keepPlaceholder = {
 
 export default defineConfig({
   plugins: [keepPlaceholder],
-  build: { outDir, emptyOutDir: false, rollupOptions: { input: { index: join(import.meta.dirname, "index.html"), mini: join(import.meta.dirname, "mini.html"), mobile: join(import.meta.dirname, "mobile.html") } } },
+  build: { outDir, emptyOutDir: false, rollupOptions: { input: { index: join(import.meta.dirname, "index.html"), mobile: join(import.meta.dirname, "mobile.html") } } },
   server: {
     host: "127.0.0.1",
     port: Number(process.env.SCV_DEV_PORT) || 9245,

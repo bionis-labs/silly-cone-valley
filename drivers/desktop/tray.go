@@ -13,7 +13,7 @@ var trayTemplateIcon []byte
 //go:embed tray-colour.png
 var trayColourIcon []byte
 
-func addTray(app *application.App, p *panel) *application.SystemTray {
+func addTray(app *application.App, p *panel) {
 	menu := app.NewMenu()
 	menu.Add("Show or hide").SetAccelerator(summonShortcut).OnClick(func(*application.Context) { p.toggle() })
 	menu.AddSeparator()
@@ -27,6 +27,6 @@ func addTray(app *application.App, p *panel) *application.SystemTray {
 	}
 	tray.SetTooltip("Silly-Cone Valley")
 	tray.SetMenu(menu)
+	tray.OnClick(p.show)
 	tray.OnRightClick(tray.OpenMenu)
-	return tray
 }

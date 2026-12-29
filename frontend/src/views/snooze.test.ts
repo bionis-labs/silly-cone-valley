@@ -88,6 +88,12 @@ function boxes(mounted: ReturnType<typeof mount>, trigger: { x: number; y: numbe
   mounted.menu.box = { x: 0, y: 0, ...menu };
 }
 
+test("the menu is as tall as its options and never spreads them, whatever height the browser gives a popover", () => {
+  const rule = readFileSync(new URL("../../public/style.css", import.meta.url), "utf8").match(/^\.snooze-menu \{([^}]*)\}/m)![1];
+  assert.match(rule, /[;\s]height: auto;/);
+  assert.match(rule, /align-content: start;/);
+});
+
 test("the menu is a manual popover, shown in the top layer while open and taken out of it when closed", () => {
   const { trigger, menu, items } = mount("approval:a1");
   assert.equal(menu.getAttribute("popover"), "manual");

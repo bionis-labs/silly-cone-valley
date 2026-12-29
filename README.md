@@ -27,7 +27,7 @@ You can also:
 
 ## Summon it
 
-`Option+S` shows or hides the office from anywhere. There is a small icon in the menu bar too, and it shows who is busy.
+`Option+S` shows or hides the office from anywhere. Clicking the small icon in the menu bar opens it too.
 
 
 ## What it will not do

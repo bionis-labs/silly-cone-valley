@@ -3,7 +3,6 @@ import { glyph, h } from "../dom.ts";
 import { activityDue } from "../floordoing.ts";
 import { doneDue } from "../floormodel.ts";
 import { hireListOf } from "../hiremodel.ts";
-import { earliest } from "../minimodel.ts";
 import { rowsOf, routeHref, type PersonRow } from "../mobilemodel.ts";
 import { showPack } from "../pack.ts";
 import { progressDue } from "../progressmodel.ts";
@@ -15,6 +14,11 @@ import { stateTones } from "./floorchip.ts";
 import { cornerButton } from "./mobilecorner.ts";
 import { screenHead } from "./pagehead.ts";
 import { emptyState, sectionHead, skeleton } from "./ui.ts";
+
+const earliest = (times: readonly (number | null)[]): number | null => {
+  const due = times.filter((at) => at !== null);
+  return due.length === 0 ? null : Math.min(...due);
+};
 
 export type MobileFloor = { node: HTMLElement; render: () => void; stop: () => void };
 

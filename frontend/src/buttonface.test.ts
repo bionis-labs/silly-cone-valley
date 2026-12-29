@@ -9,7 +9,7 @@ const sources = readdirSync(new URL(".", import.meta.url), { recursive: true, en
   .join("\n");
 
 const looks = new Set(["primary", "quiet", "quiet-danger", "quiet-warning", "danger", "icon", "has-icon", "link-button", "mono", "visually-hidden"]);
-const flat = new Set(["pick", "calls-toggle", "calls-row-toggle", "folder-crumb", "folder-entry", "issue-row", "person-row", "strip-person", "mini-tile", "md-image-open", "md-open", "share-zoom", "share-picture", "look-swatch", "floor-hire", "floor-tag", "floor-thing"]);
+const flat = new Set(["pick", "calls-toggle", "calls-row-toggle", "folder-crumb", "folder-entry", "issue-row", "person-row", "strip-person", "md-image-open", "md-open", "share-zoom", "share-picture", "look-swatch", "floor-hire", "floor-tag", "floor-thing"]);
 
 export function buttonClasses(source: string): Set<string> {
   const buttons = [...source.matchAll(/\bh\("button", \{[^\n]*?\bclass: [`"]([^`"$]+)/g)].map((match) => match[1]);

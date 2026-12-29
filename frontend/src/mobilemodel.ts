@@ -1,11 +1,10 @@
 import type { Goal, Project, Room, Run, Task } from "./api.ts";
 import { parseChatAt, parseKnowledge, parseSearch } from "./router.ts";
 import { stageOf, stageTitle } from "./board.ts";
-import type { FloorView, StateKind } from "./floormodel.ts";
+import { byAttention, deskLine, stateWord, type Desk, type FloorView, type StateKind } from "./floormodel.ts";
 import { dateTime, outcomeLabel, stateLabel } from "./format.ts";
 import { isLive, partiesLine, roomStateLabel, roomStateTone } from "./roommodel.ts";
 import { goalStateLabel, goalStateTone, goalTitle, progressOf, progressText } from "./goalmodel.ts";
-import { tilesOf } from "./minimodel.ts";
 import type { PixelIcon } from "./pixelart.ts";
 import type { Store } from "./store.ts";
 import type { Look } from "./voxel.js";
@@ -94,8 +93,16 @@ export function routeHref(screen: MobileScreen, persona = "", part: WorkPart = "
 
 export const resolveRoute = (route: MobileRoute, known: ReadonlySet<string> | null): MobileRoute => ((route.screen === "person" || (route.screen === "talk" && route.item === null)) && known !== null && !known.has(route.persona ?? "") ? floorRoute : route);
 
+const lineOfDesk = (desk: Desk): string => {
+  if (desk.state.kind === "working" && desk.doingNow !== "") return desk.doingNow;
+  if (desk.state.kind === "working" && desk.activity.length > 0) return desk.activity.map((part) => part.text).join("");
+  return deskLine(desk);
+};
+
 export const rowsOf = (view: FloorView): PersonRow[] =>
-  tilesOf(view).map((tile) => ({ id: tile.id, name: tile.name, look: tile.look, state: tile.state, word: tile.word, line: tile.line, needsYou: tile.state === "needs_you", href: routeHref("talk", tile.id) }));
+  byAttention(view).flatMap((group) =>
+    group.desks.map((desk) => ({ id: desk.personaId, name: desk.name, look: desk.look, state: desk.state.kind, word: stateWord(desk.state), line: lineOfDesk(desk), needsYou: desk.state.kind === "needs_you", href: routeHref("talk", desk.personaId) })),
+  );
 
 export const tabsOf = (hostId: string, needs: number, hostName = "Host", loaded = true): Tab[] => [
   { id: "inbox", label: "Inbox", href: routeHref("inbox"), count: needs, icon: "inbox" },
