@@ -72,7 +72,10 @@ func TestDecideRegular_ATurnedOffToolIsDeniedWithAPointerToWhatToUseInstead(t *t
 func TestSessionToolsGuidance_NamesTheEngineToolsTheRunHasAndEveryToolThatIsOff(t *testing.T) {
 	off := "Claude Code's AskUserQuestion, EnterPlanMode, ExitPlanMode, TodoWrite, TaskCreate, TaskGet, TaskList, TaskUpdate, CronCreate, CronDelete, CronList, ScheduleWakeup, RemoteTrigger, EnterWorktree and ExitWorktree are off in this app." +
 		" There is no plan mode: when you plan before you build, do it in your reply and go on." +
-		" The app schedules work itself and gives you your worktree."
+		" The app schedules work itself and gives you your worktree." +
+		"\n\nFor a screenshot or a test in a hidden browser, prefer a headless shell: Playwright's own Chromium in its default headless mode (npx playwright install --only-shell chromium), or Puppeteer with headless: 'shell' (npx puppeteer browsers install chrome-headless-shell)." +
+		" On a Mac, Google Chrome and Chrome for Testing make an icon jump in the owner's Dock at every hidden start, and so does Playwright with its channel set to chrome or chromium." +
+		" Leave a project's own tests as they are."
 	every := []string{"mcp__scv__owner_ask", "mcp__scv__owner_propose", "mcp__scv__owner_ask_withdraw", "mcp__scv__task_progress", "mcp__scv__work_submit"}
 
 	require.Equal(t, domain.AskGuidance(every)+" "+off, domain.SessionToolsGuidance(every))

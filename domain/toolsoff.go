@@ -61,11 +61,16 @@ func SessionToolsGuidance(gateway []string) string {
 	if slices.Contains(gateway, GatewayToolPrefix+"app_change") {
 		off += " When the owner wants someone hired, sent home or changed, a skill added, or the weather or notifications set, do it yourself with " + GatewayToolPrefix + "app_change; the run-the-app skill says how."
 	}
+	off += "\n\n" + hiddenBrowserGuidance
 	if asks := AskGuidance(gateway); asks != "" {
 		return asks + " " + off
 	}
 	return off
 }
+
+const hiddenBrowserGuidance = "For a screenshot or a test in a hidden browser, prefer a headless shell: Playwright's own Chromium in its default headless mode (npx playwright install --only-shell chromium), or Puppeteer with headless: 'shell' (npx puppeteer browsers install chrome-headless-shell)." +
+	" On a Mac, Google Chrome and Chrome for Testing make an icon jump in the owner's Dock at every hidden start, and so does Playwright with its channel set to chrome or chromium." +
+	" Leave a project's own tests as they are."
 
 const BackgroundGuidance = `Run commands that take time in the background. You cannot read the owner's messages while a command runs in the foreground.
 

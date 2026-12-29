@@ -19,7 +19,7 @@ func TestSessionToolsGuidance_SaysTheHostsChatNeedsNoProjectOnlyWhenTheRunCanMak
 	const line = "Your chat needs no project: answer general questions here. When the owner wants a new project, or to change what one works in, do it yourself with your shell, mcp__scv__project_add and mcp__scv__project_change; the set-up-a-project skill says how."
 
 	require.Contains(t, domain.SessionToolsGuidance([]string{"mcp__scv__project_add"}), line)
-	require.NotContains(t, domain.SessionToolsGuidance([]string{"mcp__scv__schedule_save"}), "project")
+	require.NotContains(t, domain.SessionToolsGuidance([]string{"mcp__scv__schedule_save"}), "project_add")
 }
 
 func TestSessionToolsGuidance_SaysTheHostChangesTheAppOnlyWhenTheRunCan(t *testing.T) {
